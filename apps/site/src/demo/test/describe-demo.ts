@@ -129,6 +129,14 @@ export async function walkDemoAsReader<State>(
   expect(view.read(), 'Reader actions must reach the server end state.').toEqual(server);
 }
 
+/**
+ * A paint attribute without the number OpenChart's page-wide id counter gives a pattern or
+ * gradient ("url(#oc-pattern-81)"), which differs between two mounts of the same chart.
+ */
+function paint(node: Element, attribute: string): string | null {
+  return node.getAttribute(attribute)?.replace(/^url\(#([\w-]+?)-\d+\)$/, 'url(#$1)') ?? null;
+}
+
 /** Rendered text, data and mark colors; chapter comparisons also include SVG geometry. */
 function readChart<State>(view: DemoView<State>, geometry = false) {
   const chart = view.root.getByRole('region', { name: 'Chart', exact: true }).element();
@@ -136,9 +144,9 @@ function readChart<State>(view: DemoView<State>, geometry = false) {
     (node) => ({
       text: node.textContent,
       shape: node.tagName,
-      fill: node.getAttribute('fill'),
+      fill: paint(node, 'fill'),
       opacity: node.getAttribute('opacity'),
-      stroke: node.getAttribute('stroke'),
+      stroke: paint(node, 'stroke'),
       ...(geometry && {
         geometry: Object.fromEntries(
           ['d', 'x', 'y', 'width', 'height', 'transform'].map((attribute) => [

@@ -37,7 +37,7 @@ A `.studio.json` file is one chart as JSON: the data as imported, the steps that
 | `format` | Yes | Always `"openchart-studio"` |
 | `version` | Yes | `2` |
 | `writtenBy` | Yes | The version of the OpenStudio build that last saved the file |
-| `chartType` | Written, not read | The gallery id from [Chart types](/docs/chart-types/list/), or `map` or `custom`. Reading a file works it out again from `spec` |
+| `chartType` | Written, not read | The gallery id from [Chart types](/docs/chart-types/list/), such as `choropleth` or `symbolMap`, or `map` or `custom`. Reading a file works it out again from `spec` |
 | `spec` | Yes | The chart, table or map: an [OpenChart](https://openchart.steamfield.io) spec over the prepared rows |
 | `source` | Yes | The rows as imported, before the recipe, as a list of objects. At most 20,000 |
 | `recipe` | Yes | The steps from `source` to the rows in `spec`, in order |
@@ -49,12 +49,35 @@ A `.studio.json` file is one chart as JSON: the data as imported, the steps that
 | `sourceReading` | No | `headerRow` and `transposed`, both true or false. Absent means the first row is the header and nothing is swapped |
 | `theme` | No | The theme the chart follows, as `ref` (`id` and `name`), and `darkMode`. The theme's values themselves are in `spec.theme` |
 | `dataOrigin` | No | Where the rows came from when the assistant fetched them from OpenData: `kind` (`"opendata"`), `title`, `datasets`, `sql`, `params`, `retrievedAt` and `url`. It never holds a key |
-| `geography`, `linkedSource`, `tables` | No | Reserved for later versions. Each must be an object, and it's kept as written |
+| `geography` | No | A map's boundaries and how its rows match them. See [Maps](#maps) |
+| `linkedSource`, `tables` | No | Reserved for later versions. Each must be an object, and it's kept as written |
 | `story` | No | Reserved. Must be a list of objects, kept as written |
 
 Any other top-level field is kept and written back unchanged, so a file from a later 2.x build survives a round trip through an older one. A saved file can be at most 20 MB.
 
 Reading a file of any version gives every annotation an id it can keep. One with a missing, empty or repeated id gets `annotation-<n>`, where n is its position counting from 1, or the next unused number above that.
+
+## Maps
+
+A map made as in [Make a map](/docs/make-the-chart/maps/) has a `geography` field:
+
+```json
+"geography": {
+  "source": { "kind": "bundled", "id": "us-states" },
+  "match": { "columns": ["State"], "assign": { "Pennsylvnia": "42" }, "ignore": ["United States"] }
+}
+```
+
+| Field | What it holds |
+| --- | --- |
+| `source` | Where the boundaries come from. `{ "kind": "bundled", "id": ... }` names a set that ships with OpenStudio: `world-countries`, `us-states`, `us-counties` or `europe-countries`. `{ "kind": "embedded", "name": ... }` is a set you uploaded, and `name` is optional |
+| `match.columns` | One or two place columns: the column rows are matched by, or a county column and its state column |
+| `match.assign` | Optional. Places matched by hand, each mapped to a region's id |
+| `match.ignore` | Optional. Places left off the map |
+
+A bundled map saves only the set's id: its `spec.geo.features` holds a small placeholder, and the editor loads the set's boundaries again when the file opens. An uploaded set's boundaries are saved whole in `spec.geo.features`. The rows in `spec` never carry the region ids that matching gives them; the editor works those out again from `match`.
+
+A `geography` with any other key is refused with `The project's "geography" field has an unknown key` and the key. A bundled id this build doesn't ship is refused with `This map uses the geography “<id>”, which this version does not have. Update OpenStudio to open it.`
 
 ## Recipe steps
 
