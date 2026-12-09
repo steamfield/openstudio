@@ -134,16 +134,21 @@ function shippedSpec(project: StudioProject, shipped: ShippedData): SupportedSpe
 }
 
 /**
+ * The refusal for exporting a map whose boundaries are not attached, which would draw the saved
+ * placeholder. Embeds and image export both refuse with it.
+ */
+export const UNATTACHED_EXPORT_REFUSAL =
+  "This map's boundaries have not loaded, so it cannot be exported. Press Try again on the map, then export.";
+
+/**
  * Builds the embed document from the project's spec (not the preview-year spec) and shipped data.
  * @throws {EmbedRefusedError} When an explicit published column list omits a column the spec reads.
- * @throws {ProjectFormatError} "This map's boundaries have not loaded, so it cannot be exported. Press Try again on the map, then export." for a map whose boundaries are not attached.
+ * @throws {ProjectFormatError} {@link UNATTACHED_EXPORT_REFUSAL} for a map whose boundaries are not attached.
  */
 export function embedDocument(project: StudioProject, input: EmbedDocumentInput): EmbedDocument {
   const map = mapOf(project.spec);
   if (map && isUnattached(map.geo.features))
-    throw new ProjectFormatError(
-      "This map's boundaries have not loaded, so it cannot be exported. Press Try again on the map, then export.",
-    );
+    throw new ProjectFormatError(UNATTACHED_EXPORT_REFUSAL);
   const shipped = shippedData(project);
   const columns = embedColumns(shipped);
   if (Array.isArray(project.published?.columns)) {

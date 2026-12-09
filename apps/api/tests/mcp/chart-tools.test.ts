@@ -417,7 +417,7 @@ test.each([
   [{ rows: [1] }, 'rows.0: Invalid input: expected record, received number'],
   [
     { csv: 'a\n1', type: 'bad' },
-    'type: Invalid option: expected one of "bar"|"stacked-bar"|"grouped-bar"|"split-bars"|"lollipop"|"dot"|"range"|"column"|"stacked-column"|"grouped-column"|"line"|"area"|"stacked-area"|"pie"|"donut"|"election-donut"|"histogram"|"point"|"table"',
+    'type: Invalid option: expected one of "bar"|"stacked-bar"|"grouped-bar"|"split-bars"|"lollipop"|"dot"|"range"|"column"|"stacked-column"|"grouped-column"|"line"|"area"|"stacked-area"|"pie"|"donut"|"election-donut"|"histogram"|"point"|"table"|"choropleth"',
   ],
 ] as const)('create_chart rejects malformed rows or type %#', async (input, detail) => {
   const { client, store } = await mcpClient({ era: 'modern' });

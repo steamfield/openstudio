@@ -344,7 +344,8 @@ describe('assistant reply loop', () => {
       [call('b', 'text_set', invalid), done(2, 'toolCalls')],
       [call('c', 'text_set', invalid), done(3, 'toolCalls')],
     ]);
-    const message = '“key” must be one of title, subtitle, source, byline, footer.';
+    const message =
+      '“key” must be one of title, subtitle, source, byline, footer; received "headline".';
     const toolMessage = (id: string): NativeMessage => ({
       provider: 'openai',
       message: {
@@ -591,7 +592,8 @@ describe('assistant reply loop', () => {
       [done(3)],
     ]);
     const before = structuredClone(s.options.project());
-    const message = '“key” must be one of title, subtitle, source, byline, footer.';
+    const message =
+      '“key” must be one of title, subtitle, source, byline, footer; received "invalid".';
     const refusal: NativeMessage = {
       provider: 'openai',
       message: {
@@ -753,7 +755,8 @@ describe('assistant reply loop', () => {
       ending: {
         kind: 'failed',
         operation: 'text_set',
-        message: '“key” must be one of title, subtitle, source, byline, footer.',
+        message:
+          '“key” must be one of title, subtitle, source, byline, footer; received "headline".',
       },
       messages: history,
       changes: [],

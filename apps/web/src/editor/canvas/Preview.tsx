@@ -1,7 +1,9 @@
 /** React callbacks, selection and design review around the shared visualization mount. */
 import type { ElementRef } from '@opendata-ai/openchart-core';
 import { elementFromEdit } from '@openstudio/core/edit';
+import { geographyLoadMessage } from '@openstudio/core/errors';
 import { isUnattached } from '@openstudio/core/geography/predicates';
+import { BUNDLED_GEOGRAPHY_NAMES, type BundledGeographyId } from '@openstudio/core/geography/types';
 import { chartOf, mapOf } from '@openstudio/core/spec-kind';
 import { type MountedVisualization, mountVisualization } from '@openstudio/mount';
 import { forwardRef, type JSX, useEffect, useImperativeHandle, useRef, useState } from 'react';
@@ -17,13 +19,13 @@ export { isSupported, type SupportedSpec } from '@openstudio/core/spec-kind';
 /** Imperative preview controls. @throws Never. */
 export type { PreviewHandle } from './preview-contract';
 
-/** In place of a bundled map whose boundaries did not load: what happened, and Try again. */
-function BoundariesNotice(): JSX.Element {
+/** In place of a bundled map whose boundaries did not load: which set, and Try again. */
+function BoundariesNotice({ set }: { set: BundledGeographyId }): JSX.Element {
   return (
     <div className="p-6">
       <Notice
         tone="warning"
-        title="The map's boundaries could not be loaded."
+        title={geographyLoadMessage(BUNDLED_GEOGRAPHY_NAMES[set])}
         actions={<Button onPress={requestBoundaryRetry}>Try again</Button>}
       >
         <p>Your data and settings are kept, and edits still save. The map draws once they load.</p>
@@ -34,11 +36,14 @@ function BoundariesNotice(): JSX.Element {
 
 /**
  * Renders the visualization and exposes selection. A bundled map whose boundaries are not attached
- * shows the boundaries notice in its place, since the saved placeholder would draw a triangle.
+ * shows the boundaries notice for the set it waits for in its place, since the saved placeholder
+ * would draw a triangle.
  * @throws Never; rendering failures reach onError.
  */
 export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(props, ref) {
-  if (isUnattached(mapOf(props.spec)?.geo.features)) return <BoundariesNotice />;
+  const { waitingFor } = props;
+  if (waitingFor !== undefined && isUnattached(mapOf(props.spec)?.geo.features))
+    return <BoundariesNotice set={waitingFor} />;
   return <MountedPreview {...props} ref={ref} />;
 });
 

@@ -240,7 +240,9 @@ it('shows a refused operation and clears it on a successful change, Undo, reset 
   await expect.element(field).toHaveValue('Refused draft');
   await expect
     .element(refusal)
-    .toHaveTextContent('“key” must be one of title, subtitle, source, byline, footer.');
+    .toHaveTextContent(
+      '“key” must be one of title, subtitle, source, byline, footer; received "nope".',
+    );
   for (const action of ['Apply title', 'Undo', 'Reset', 'Show end']) {
     await click('Refuse');
     await expect.element(refusal).toHaveTextContent(message ?? '');
@@ -290,7 +292,7 @@ it('checkpoint calls match individual edits and resolve after the committed DOM,
   await click('Bad checkpoint');
   expect(snapshot()).toEqual(beforeRefusal);
   expect(root().getByLabelText('Checkpoint result').element().textContent).toBe(
-    "DemoScriptError: The demo's text.set step was refused: “key” must be one of title, subtitle, source, byline, footer. Update the section's script to match the operation.",
+    'DemoScriptError: The demo\'s text.set step was refused: “key” must be one of title, subtitle, source, byline, footer; received "nope". Update the section\'s script to match the operation.',
   );
 });
 
@@ -404,7 +406,9 @@ it('clears a draft and refusal without changing the committed project or Undo la
   await click('Refuse');
   await expect
     .element(root().getByLabelText('Refusal'))
-    .toHaveTextContent('“key” must be one of title, subtitle, source, byline, footer.');
+    .toHaveTextContent(
+      '“key” must be one of title, subtitle, source, byline, footer; received "nope".',
+    );
   await click('Clear draft');
   expect(snapshot()).toEqual(committed);
   await expect.element(field).toHaveValue('Finished');

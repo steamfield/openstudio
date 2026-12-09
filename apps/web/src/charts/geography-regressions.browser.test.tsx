@@ -43,8 +43,10 @@ import { geographiesNamedBy, loadedGeography, loadStillApplies } from './geograp
 
 type Row = Record<string, string | number>;
 
-const NOT_LOADED = "The map's boundaries could not be loaded.";
-const EXPORT_REFUSED = "Load the map's boundaries before exporting.";
+const NOT_LOADED =
+  'The World countries boundaries could not be loaded. Check the connection and try again.';
+const EXPORT_REFUSED =
+  "This map's boundaries have not loaded, so it cannot be exported. Press Try again on the map, then export.";
 const CHART_ID = 'chart-under-test';
 
 const STATE_ROWS: Row[] = [
@@ -153,7 +155,12 @@ test('The assistant chooses a choropleth on a set not yet loaded and it applies 
     )
     .toHaveAccessibleDescription('Assistant: Change chart type to Choropleth map');
   await expect
-    .element(studio.getByText("Load the map's boundaries first.", { exact: true }))
+    .element(
+      studio.getByText(
+        'The US states boundaries are not loaded, so this change cannot run. Try again.',
+        { exact: true },
+      ),
+    )
     .not.toBeInTheDocument();
 });
 
@@ -279,7 +286,7 @@ test('A press whose set will not load says so with the canvas sentence, logs onc
   ).resolves.toEqual({ status: 'not-loaded', message: NOT_LOADED });
   expect(actions).toEqual([]);
   expect(warn.mock.calls.map(([message]) => message)).toEqual([
-    'Could not load the world-countries boundaries for chartType.choose.',
+    'Could not load the World countries boundaries for chartType.choose.',
   ]);
 });
 

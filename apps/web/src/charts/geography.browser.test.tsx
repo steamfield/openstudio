@@ -34,9 +34,14 @@ import { goToStep, preview } from '../test/visualize-step';
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 type Row = Record<string, string | number>;
 
-const NOT_LOADED = "The map's boundaries could not be loaded.";
-const EXPORT_REFUSED = "Load the map's boundaries before exporting.";
-const UNKNOWN_GEOGRAPHY = 'This map uses a geography this version does not have.';
+const NOT_LOADED =
+  'The World countries boundaries could not be loaded. Check the connection and try again.';
+const STATES_NOT_LOADED =
+  'The US states boundaries could not be loaded. Check the connection and try again.';
+const EXPORT_REFUSED =
+  "This map's boundaries have not loaded, so it cannot be exported. Press Try again on the map, then export.";
+const UNKNOWN_GEOGRAPHY =
+  'This map uses the geography “atlantis”, which this version does not have. Update OpenStudio to open it.';
 const ATLAS_LOADS = /(states-10m|counties-10m|countries-50m)/;
 
 const STATE_ROWS: Row[] = [
@@ -147,7 +152,9 @@ test('Opening a saved bundled map from the library draws its regions and shows n
   await expect.element(region(studio, 'Texas: 4.20')).toBeVisible();
   await expect.element(region(studio, 'Ohio: 3.10')).toBeVisible();
   await expect.element(region(studio, 'Alabama: no data')).toBeVisible();
-  await expect.element(studio.getByText(NOT_LOADED, { exact: true })).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByText(STATES_NOT_LOADED, { exact: true }))
+    .not.toBeInTheDocument();
 });
 
 test('Importing a saved project with a bundled geography attaches its boundaries', async () => {
@@ -159,7 +166,9 @@ test('Importing a saved project with a bundled geography attaches its boundaries
   await goToStep(studio, 'Visualize');
   await expect.element(region(studio, 'Texas: 4.20')).toBeVisible();
   await expect.element(region(studio, 'Alabama: no data')).toBeVisible();
-  await expect.element(studio.getByText(NOT_LOADED, { exact: true })).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByText(STATES_NOT_LOADED, { exact: true }))
+    .not.toBeInTheDocument();
 });
 
 test('Importing a saved project with an unknown geography id is refused with its sentence', async () => {
@@ -206,7 +215,9 @@ test('A local file changed outside the editor attaches before it replaces the ma
   await expect.element(chartTitle(studio, 'Outside rates')).toBeVisible();
   await expect.element(region(studio, 'Texas: 9')).toBeVisible();
   await expect.element(region(studio, 'California: no data')).toBeVisible();
-  await expect.element(studio.getByText(NOT_LOADED, { exact: true })).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByText(STATES_NOT_LOADED, { exact: true }))
+    .not.toBeInTheDocument();
   await expect
     .element(undoButton(studio))
     .toHaveAccessibleDescription('change made outside the editor');

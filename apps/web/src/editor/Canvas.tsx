@@ -1,5 +1,6 @@
 /** The chart canvas, preview controls and observation details. */
 import type { ReaderSelection } from '@opendata-ai/openchart-core';
+import { needsGeography } from '@openstudio/core/geography/reference';
 import { type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
 import { darkModeOf } from '@openstudio/core/theme/dark-mode';
 import { type JSX, type RefObject, useEffect, useRef, useState } from 'react';
@@ -172,6 +173,7 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
             onPlacementToolChange={(tool) => dispatch({ type: 'placementToolChanged', tool })}
             onReview={(diagnostics) => dispatch({ type: 'diagnosticsChanged', diagnostics })}
             spec={previewSpec}
+            waitingFor={needsGeography(state.history.present)}
             darkMode={darkMode}
             editSource={spec}
             replay={state.replay}

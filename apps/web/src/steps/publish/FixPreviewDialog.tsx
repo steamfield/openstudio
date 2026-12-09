@@ -1,6 +1,8 @@
 /** Previews a check's suggested improvement before applying it to the project. */
 
 import type { SpecPatch } from '@opendata-ai/openchart-core';
+import { needsGeography } from '@openstudio/core/geography/reference';
+import type { BundledGeographyId } from '@openstudio/core/geography/types';
 import { applyPublishFix } from '@openstudio/core/operations/publish';
 import { OperationRefusedError } from '@openstudio/core/operations/types';
 import { staticPreviewSpec } from '@openstudio/core/preview-spec';
@@ -35,16 +37,19 @@ interface StaticPreviewProps {
   spec: SupportedSpec;
   /** The project color scheme. */
   darkMode: DarkModeSetting;
+  /** The bundled set the project's map waits for, when its boundaries are not attached. */
+  waitingFor: BundledGeographyId | undefined;
 }
 
 /** A read-only chart under a heading. */
-function StaticPreview({ heading, spec, darkMode }: StaticPreviewProps): JSX.Element {
+function StaticPreview({ heading, spec, darkMode, waitingFor }: StaticPreviewProps): JSX.Element {
   return (
     <section className="grid gap-2">
       <h3 className="type-label-strong text-ink">{heading}</h3>
       <Preview
         darkMode={darkMode}
         spec={staticPreviewSpec(spec)}
+        waitingFor={waitingFor}
         replay={0}
         onInspect={ignoreChange}
       />
@@ -57,6 +62,7 @@ export function FixPreviewDialog(): JSX.Element {
   const { state, dispatch, spec, applyInDialog } = useEditor();
   const { patch } = state;
   const darkMode = darkModeOf(state.history.present);
+  const waitingFor = needsGeography(state.history.present);
   const preview = useMemo(() => proposeSpec(spec, patch), [spec, patch]);
   const [applyError, setApplyError] = useState<string | null>(null);
   const error = applyError ?? preview?.message;
@@ -93,8 +99,13 @@ export function FixPreviewDialog(): JSX.Element {
       </p>
       {preview?.spec && (
         <>
-          <StaticPreview darkMode={darkMode} heading="Before" spec={spec} />
-          <StaticPreview darkMode={darkMode} heading="After" spec={preview.spec} />
+          <StaticPreview darkMode={darkMode} heading="Before" spec={spec} waitingFor={waitingFor} />
+          <StaticPreview
+            darkMode={darkMode}
+            heading="After"
+            spec={preview.spec}
+            waitingFor={waitingFor}
+          />
         </>
       )}
       {error && <Notice tone="danger" title={error} />}
