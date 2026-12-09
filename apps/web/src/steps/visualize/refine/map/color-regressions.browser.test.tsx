@@ -5,6 +5,7 @@
  */
 import { expect, test } from 'vitest';
 import { select } from '../../../../test/data-step';
+import { legendColors, regionFills } from '../../../../test/map-fills';
 import { expectUndo, pressChoice, typeNumber } from '../../../../test/refine-controls';
 import { renderStudio } from '../../../../test/studio';
 import { preview, type Studio, sectionHead } from '../../../../test/visualize-step';
@@ -67,27 +68,37 @@ test('A new choropleth draws a ramp and the section reads Continuous before any 
   await expect.element(legend(studio)).toHaveAccessibleName('Color scale from 2.90 to 4.60');
 });
 
-test('A Value change that leaves no scale reads as the five equal steps the map draws', async () => {
-  const studio = await renderStudio({ project: await choroplethFrom(FIVE_STATES) });
+async function chooseValue(studio: Studio, field: string) {
   await select(studio, 'Value').click();
-  await studio
-    .getByRole('listbox')
-    .getByRole('option', { name: 'Households', exact: true })
-    .click();
-  await expectUndo(studio, 'Set the map measure to Households');
-  await expectSummary(studio, '5 steps, equal ranges');
+  await studio.getByRole('listbox').getByRole('option', { name: field, exact: true }).click();
+  await expectUndo(studio, `Set the map measure to ${field}`);
+}
+
+const splitBy = (studio: Studio, label: string) =>
+  studio
+    .getByRole('radiogroup', { name: 'Split by', exact: true })
+    .getByRole('radio', { name: label, exact: true });
+
+test('A Value change keeps the scale: continuous stays continuous, equal ranges are cut again', async () => {
+  const studio = await renderStudio({ project: await choroplethFrom(FIVE_STATES) });
+  await chooseValue(studio, 'Households');
+  await expectSummary(studio, 'Continuous');
+  await expect.element(legend(studio)).toHaveAccessibleName('Color scale from 0.60 to 11');
+
+  await pressChoice(studio, 'Scale', 'Steps');
+  await pressChoice(studio, 'Split by', 'Equal ranges');
+  await typeNumber(studio, 'Number of steps', '4');
+  await expectUndo(studio, 'Color the map in 4 steps with equal ranges');
+  await chooseValue(studio, 'Rate');
+  await expectSummary(studio, '4 steps, equal ranges');
+  await expect.element(splitBy(studio, 'Equal ranges')).toBeChecked();
+  await expectFieldValue(steps(studio), '4');
+  // Rate runs 2.9 to 4.6, so its four equal ranges break at 3.325, 3.75 and 4.175.
   await expect
-    .element(scale(studio).getByRole('radio', { name: 'Steps', exact: true }))
-    .toBeChecked();
-  await expect
-    .element(
-      studio
-        .getByRole('radiogroup', { name: 'Split by', exact: true })
-        .getByRole('radio', { name: 'Equal ranges', exact: true }),
-    )
-    .toBeChecked();
-  await expectFieldValue(steps(studio), '5');
-  await expect.element(mapImage(studio)).toHaveAccessibleName(/Color ranges: /);
+    .element(mapImage(studio))
+    .toHaveAccessibleName(
+      'Map showing 56 regions with quantitative data. Color ranges: Less than 3.33; 3.33 inclusive to 3.75 exclusive; 3.75 inclusive to 4.17 exclusive; 4.17 or greater.',
+    );
 });
 
 test('A Value with no numbers in any row says so, sends the author to Data and offers no scale', async () => {
@@ -198,4 +209,159 @@ test('The theme palette clears the scheme with the automatic palette label', asy
   await choosePalette(studio, 'Theme');
   await expectUndo(studio, 'Use the automatic map palette');
   await expect.element(midpointField(studio)).not.toBeInTheDocument();
+});
+
+/** Ten states whose Rate has six ties at 1, so equal counts leave steps with no places. */
+const TIED_STATES = [
+  'State,Rate',
+  ...['Texas', 'Ohio', 'Utah', 'Iowa', 'Maine', 'Idaho'].map((state) => `${state},1`),
+  'Oregon,2',
+  'Nevada,2',
+  'Kansas,3',
+  'Alaska,4',
+].join('\n');
+
+test('Equal counts with ties count the empty steps and say how many colors the map shows', async () => {
+  const project = await choroplethFrom(TIED_STATES, {
+    name: 'map.setColorScale',
+    input: { mode: 'stepped', method: 'quantile', classes: 5 },
+  });
+  const studio = await renderStudio({ project });
+  await expectSummary(studio, '5 steps, equal counts');
+  await expectFieldValue(steps(studio), '5');
+  await expect
+    .element(
+      histogram(studio).getByText(
+        'Places per step: 0, 0, 6, 2, 2. 2 of the 5 steps hold no places, so the map shows 3 colors.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+});
+
+test('An older equal-range scale OpenChart rounds shows the steps it draws and why', async () => {
+  const project = await colorMapProject();
+  const map = project.spec;
+  if (!('type' in map) || map.type !== 'map' || !map.encoding.color)
+    throw new Error('Expected a map.');
+  // A file saved before equal ranges were cut exactly: quantize over four colors draws three.
+  const older = {
+    ...project,
+    spec: {
+      ...map,
+      encoding: {
+        ...map.encoding,
+        color: {
+          ...map.encoding.color,
+          scale: { type: 'quantize' as const, range: ['#deebf7', '#9ecae1', '#4292c6', '#08519c'] },
+        },
+      },
+    },
+  };
+  const studio = await renderStudio({ project: older });
+  await expectSummary(studio, '3 steps, equal ranges');
+  await expectFieldValue(steps(studio), '3');
+  const rounded = histogram(studio).getByText(
+    "OpenChart rounds this map's equal ranges, so it draws 3 steps where the scale asks for 4. Set the number of steps to cut exact ranges.",
+    { exact: true },
+  );
+  await expect.element(rounded).toBeVisible();
+  await expect.element(mapImage(studio)).toHaveAccessibleName(rangesOf(3));
+
+  await typeNumber(studio, 'Number of steps', '4');
+  await expectUndo(studio, 'Color the map in 4 steps with equal ranges');
+  await expectSummary(studio, '4 steps, equal ranges');
+  await expect.element(mapImage(studio)).toHaveAccessibleName(rangesOf(4));
+  await expect.element(rounded).not.toBeInTheDocument();
+});
+
+test('Equal ranges take no midpoint, and pressing them clears the one equal counts had', async () => {
+  const studio = await renderStudio({
+    project: await colorMapProject(RED_BLUE, {
+      name: 'map.setColorScale',
+      input: { mode: 'stepped', method: 'quantile', classes: 5, midpoint: 4 },
+    }),
+  });
+  await expect.element(midpointField(studio)).toBeVisible();
+  // OpenChart splits five equal counts at the midpoint into six, and the field says what is drawn.
+  await expectSummary(studio, '6 steps, equal counts');
+  await expectFieldValue(steps(studio), '6');
+  await expect
+    .element(
+      histogram(studio).getByText(
+        'OpenChart splits equal counts at the midpoint, so it draws 6 steps where the scale asks for 5.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await pressChoice(studio, 'Split by', 'Equal ranges');
+  await expectUndo(studio, 'Color the map in 6 steps with equal ranges');
+  await expectSummary(studio, '6 steps, equal ranges');
+  await expect.element(midpointField(studio)).not.toBeInTheDocument();
+  await expect
+    .element(histogram(studio).getByRole('img', { name: /^Midpoint at / }))
+    .not.toBeInTheDocument();
+});
+
+/**
+ * The map's region fills: at least three different colors among regions with different values,
+ * the lowest value (Alabama, 1.8) in the legend's lightest color and the highest (Wyoming, 5.4) in
+ * its darkest.
+ */
+async function expectColoredByLegend(studio: Studio) {
+  await expect
+    .poll(async () => {
+      const fills = await regionFills(studio);
+      const colors = await legendColors(studio);
+      return {
+        distinct: new Set(fills.values()).size >= 3,
+        lowest: fills.get('Alabama') === colors[0],
+        highest: fills.get('Wyoming') === colors.at(-1),
+      };
+    })
+    .toEqual({ distinct: true, lowest: true, highest: true });
+}
+
+test.each([
+  ['a new choropleth (continuous)', []],
+  [
+    'equal ranges',
+    [{ name: 'map.setColorScale', input: { mode: 'stepped', method: 'equal', classes: 4 } }],
+  ],
+  [
+    'equal counts',
+    [{ name: 'map.setColorScale', input: { mode: 'stepped', method: 'quantile', classes: 5 } }],
+  ],
+  [
+    'custom breaks',
+    [
+      {
+        name: 'map.setColorScale',
+        input: { mode: 'stepped', method: 'custom', breaks: [3, 4, 5] },
+      },
+    ],
+  ],
+] satisfies [
+  string,
+  Step[],
+][])('The canvas colors %s the way its legend says', async (_name, steps) => {
+  const studio = await renderStudio({ project: await colorMapProject(...steps) });
+  await expectColoredByLegend(studio);
+});
+
+test('A refused break entry leaves every region in the color it had', async () => {
+  const studio = await renderStudio({
+    project: await colorMapProject({
+      name: 'map.setColorScale',
+      input: { mode: 'stepped', method: 'custom', breaks: [3, 4, 5] },
+    }),
+  });
+  await expectColoredByLegend(studio);
+  const before = await regionFills(studio);
+  const fields = studio.getByRole('group', { name: 'Breaks at', exact: true }).getByRole('textbox');
+  await fields.nth(2).fill('3.5');
+  await studio.userEvent.keyboard('{Enter}');
+  await expectSummary(studio, 'Not applied');
+  expect(await regionFills(studio)).toEqual(before);
+  await expectColoredByLegend(studio);
 });

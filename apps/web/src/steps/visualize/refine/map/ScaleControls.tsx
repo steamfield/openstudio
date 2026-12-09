@@ -8,7 +8,7 @@ import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import type { ColorScaleModel } from '@openstudio/core/geography/color-scale';
 import type { MapDataIssue } from '@openstudio/core/geography/data-checks';
 import { paletteName } from '@openstudio/core/refine/palettes';
-import { type JSX, useEffect, useMemo } from 'react';
+import { type JSX, useMemo } from 'react';
 import { Field, NumberField, Segmented } from '../../../../ui';
 import { BreakFields } from './BreakFields';
 import { isDiverging, schemeOf } from './color-options';
@@ -22,20 +22,25 @@ import {
   type SplitMethod,
   splitBy,
   stepsOf,
+  takesMidpoint,
   withMidpoint,
   withSteps,
 } from './scale-choices';
-import { drawnBreaks, histogramBins, median } from './scale-reading';
+import { histogramBins, median } from './scale-reading';
 import { histogramSentences, midpointHelp } from './scale-wording';
 import type { ColorEdits } from './use-color-edits';
 
 /** Props for {@link ScaleControls}. */
 export interface ScaleControlsProps {
   map: GeoMapSpec;
-  /** The scale as `readColorScale` reads it from `map`. */
+  /** The scale as the map draws it (`useScaleReading`), which every control shows. */
   model: ColorScaleModel;
+  /** The step count the spec asks for, when it is not the count drawn. */
+  asked?: number;
   /** The measure's values in the rows the map draws. */
   values: readonly number[];
+  /** The breaks OpenChart draws, ascending; none for a continuous scale. */
+  breaks: readonly number[];
   /** The map's data checks; the midpoint check shows under the Midpoint field. */
   issues: readonly MapDataIssue[];
   edits: ColorEdits;
@@ -52,27 +57,8 @@ const SPLIT_OPTIONS = [
   { value: 'custom', label: 'Custom' },
 ] as const;
 
-/**
- * The breaks OpenChart draws for `model`, or none when it cannot compile the channel, which the
- * preview reports in its own words; the cause is logged once.
- */
-function useDrawnBreaks(map: GeoMapSpec, model: ColorScaleModel) {
-  const reading = useMemo(() => {
-    try {
-      return { breaks: drawnBreaks(map, model) };
-    } catch (cause) {
-      return { breaks: [] as number[], cause };
-    }
-  }, [map, model]);
-  useEffect(() => {
-    if ('cause' in reading)
-      console.error('Refine could not read the color steps the map draws.', reading.cause);
-  }, [reading]);
-  return reading.breaks;
-}
-
 /** Steps' split and count, shown while the scale is stepped. */
-function StepFields({ model, values, breaks, edits }: ScaleControlsProps & { breaks: number[] }) {
+function StepFields({ model, values, breaks, edits }: ScaleControlsProps) {
   if (model.mode !== 'stepped') return null;
   const method: SplitMethod = model.method;
   return (
@@ -86,7 +72,7 @@ function StepFields({ model, values, breaks, edits }: ScaleControlsProps & { bre
           onChange={(next) => edits.changeScale(splitBy(model, next, values, breaks))}
         />
       </Field>
-      <Field label="Steps">
+      <Field label="Number of steps">
         <div className="w-15">
           <NumberField
             label="Number of steps"
@@ -106,11 +92,13 @@ function StepFields({ model, values, breaks, edits }: ScaleControlsProps & { bre
   );
 }
 
-/** The Midpoint field, offered only where the operation takes one: a diverging palette, not custom. */
+/**
+ * The Midpoint field, offered only where the operation takes one: a diverging palette on a
+ * continuous scale or equal counts.
+ */
 function MidpointField({ map, model, values, issues, edits }: ScaleControlsProps) {
   const scheme = schemeOf(map);
-  const custom = model.mode === 'stepped' && model.method === 'custom';
-  if (!isDiverging(scheme) || custom) return null;
+  if (!isDiverging(scheme) || !takesMidpoint(model)) return null;
   const outside = issues.find(({ code }) => code === 'midpoint-outside-data');
   return (
     <>
@@ -136,8 +124,7 @@ function MidpointField({ map, model, values, issues, edits }: ScaleControlsProps
 
 /** The scale controls, histogram and break fields for a numeric measure. */
 export function ScaleControls(props: ScaleControlsProps): JSX.Element {
-  const { map, model, values, edits } = props;
-  const breaks = useDrawnBreaks(map, model);
+  const { model, asked, values, breaks, edits } = props;
   const bins = useMemo(() => histogramBins(values), [values]);
   const custom = model.mode === 'stepped' && model.method === 'custom' ? model : undefined;
   return (
@@ -151,13 +138,13 @@ export function ScaleControls(props: ScaleControlsProps): JSX.Element {
           onChange={(mode) => edits.changeScale(inMode(model, mode))}
         />
       </Field>
-      <StepFields {...props} breaks={breaks} />
+      <StepFields {...props} />
       <MidpointField {...props} />
       <ScaleHistogram
         bins={bins}
         breaks={breaks}
         midpoint={midpointOf(model)}
-        sentences={histogramSentences(values, model, breaks)}
+        sentences={histogramSentences(values, model, breaks, asked)}
       />
       {custom && (
         <BreakFields

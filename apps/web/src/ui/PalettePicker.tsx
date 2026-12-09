@@ -8,6 +8,7 @@ import {
   SelectValue,
   Text,
 } from 'react-aria-components';
+import { classes } from './classes';
 import { useFieldContext } from './Field';
 import { Icon } from './Icon';
 
@@ -20,11 +21,18 @@ export interface PalettePickerProps {
   onChange(id: string): void;
 }
 
-function ColorStrip({ colors }: { colors: readonly string[] }) {
+/**
+ * Up to seven swatches of a palette, 80px wide. In the trigger the strip `yields` its width, down
+ * to 20px, so the chosen palette's name shows whole.
+ */
+function ColorStrip({ colors, yields }: { colors: readonly string[]; yields?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className="flex h-3 w-20 shrink-0 overflow-hidden border border-swatch-edge"
+      className={classes(
+        'flex h-3 w-20 overflow-hidden border border-swatch-edge',
+        yields ? 'min-w-5' : 'shrink-0',
+      )}
     >
       {colors.slice(0, 7).map((color, index) => (
         <span key={`${index}-${color}`} className="flex-1" style={{ backgroundColor: color }} />
@@ -52,8 +60,8 @@ export function PalettePicker({ label, options, value, onChange, isDisabled }: P
       className="group w-full"
     >
       <Button className="type-body flex h-control w-full cursor-pointer items-center gap-2 rounded-xs border border-line-control bg-canvas px-2 text-ink transition-chrome data-hovered:border-line-strong aria-expanded:border-line-strong group-data-invalid:border-danger data-focus-visible:focus-ring data-disabled:cursor-not-allowed data-disabled:border-line data-disabled:bg-panel data-disabled:text-muted">
-        {selected && <ColorStrip colors={selected.colors} />}
-        <SelectValue className="min-w-0 flex-1 truncate text-left">
+        {selected && <ColorStrip colors={selected.colors} yields />}
+        <SelectValue className="max-w-full shrink-0 grow truncate text-left">
           {({ selectedText }) => selectedText}
         </SelectValue>
         <Icon name="caret-down" />

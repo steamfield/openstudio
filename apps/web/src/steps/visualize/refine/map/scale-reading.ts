@@ -57,15 +57,20 @@ export function histogramBins(values: readonly number[]): HistogramBin[] {
 }
 
 /**
- * The breaks OpenChart draws `map`'s stepped color scale with, read off the legend it lays out for
- * the same channel over the placeholder boundaries; `[]` for a continuous scale. Equal ranges round
- * their breaks, so the engine may draw fewer classes than asked for, and this says how many.
+ * The breaks OpenChart draws `map`'s stepped color scale with; `[]` for a continuous scale.
+ * Threshold breaks (equal ranges and custom steps) are the scale's own. Equal counts, and the
+ * rounded equal ranges of an older map's `quantize` scale, are read off the legend OpenChart lays
+ * out for the same channel over the placeholder boundaries: quantize may draw fewer classes than
+ * asked for, and ties repeat a quantile break.
  * @throws {Error} Whatever OpenChart throws for a channel it cannot compile.
  */
 export function drawnBreaks(map: GeoMapSpec, model: ColorScaleModel): number[] {
   if (model.mode === 'continuous') return [];
   if (model.method === 'custom') return model.breaks;
   const { color, key } = map.encoding;
+  const scale = color?.scale;
+  if (scale?.type === 'threshold' && Array.isArray(scale.domain))
+    return scale.domain.filter((value): value is number => typeof value === 'number');
   if (!color || !key) return [];
   const probe: GeoMapSpec = {
     type: 'map',
@@ -77,7 +82,13 @@ export function drawnBreaks(map: GeoMapSpec, model: ColorScaleModel): number[] {
   };
   const layout = compileGeoMap(structuredClone(probe), { ...PROBE_SIZE, onWarn: () => {} });
   const legend = layout.continuousLegend;
-  return legend?.mode === 'binned' ? legend.ticks.map(({ value }) => tidy(value)) : [];
+  if (legend?.mode !== 'binned') return [];
+  const ticks = legend.ticks.map(({ value }) => tidy(value));
+  // The legend also labels a midpoint that is not a break; the bins say how many breaks there are.
+  const midpoint = color?.scale?.domainMid;
+  const extra = ticks.length - (legend.bins.length - 1);
+  if (extra > 0 && typeof midpoint === 'number') ticks.splice(ticks.indexOf(tidy(midpoint)), 1);
+  return ticks;
 }
 
 /** How many values fall in each class `breaks` cut, a value on a break counting above it. */
@@ -99,19 +110,24 @@ export function median(values: readonly number[]): number | undefined {
   return value === undefined ? undefined : tidy(value);
 }
 
+/** The round step (1, 2 or 5 times a power of ten) nearest above `rough`. */
+function roundStep(rough: number): number {
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const multiple = [1, 2, 5, 10].find((candidate) => candidate * power >= rough) ?? 10;
+  return multiple * power;
+}
+
 /**
- * `count - 1` breaks evenly between the lowest and highest value, rounded to the fewest decimals
- * that keep them apart, for a custom scale that does not start from the breaks already drawn.
+ * `count - 1` ascending breaks at round numbers (a 1, 2 or 5 step) from just above the lowest
+ * value, for custom steps that do not start from the breaks already drawn. Round numbers are what
+ * an author types, and they keep a new custom scale from landing on the equal ranges exactly,
+ * which would read back as equal ranges.
  */
-export function evenBreaks(values: readonly number[], count: number): number[] {
+export function roundBreaks(values: readonly number[], count: number): number[] {
   const lowest = values.length ? Math.min(...values) : 0;
   const highest = values.length ? Math.max(...values) : count;
   const span = highest > lowest ? highest - lowest : count;
-  const step = span / count;
-  const decimals = Math.max(0, 2 - Math.floor(Math.log10(step)));
-  const factor = 10 ** decimals;
-  return Array.from(
-    { length: count - 1 },
-    (_, index) => Math.round((lowest + step * (index + 1)) * factor) / factor,
-  );
+  const step = roundStep(span / count);
+  const first = Math.floor(lowest / step) * step + step;
+  return Array.from({ length: count - 1 }, (_, index) => tidy(first + index * step));
 }

@@ -190,7 +190,9 @@ test('Steps starts at five steps and Undo returns the control to Continuous', as
 
 test('Equal counts cuts the values into five steps of ten places with a marker at each break', async () => {
   const studio = await openColor(equalSteps(5));
-  await expect.element(breakMarkers(studio)).toHaveLength(0);
+  // Every stepped scale marks its breaks: five equal ranges over 1.8 to 5.4 break at 2.52 to 4.68.
+  await expect.element(breakMarkers(studio)).toHaveLength(4);
+  await expect.element(histogram(studio).getByRole('img', { name: 'Break at 2.52' })).toBeVisible();
   await pressChoice(studio, 'Split by', 'Equal counts');
   await expectUndo(studio, 'Color the map in 5 steps with equal counts');
   await expectSummary(studio, /^Color\s*5 steps, equal counts$/);
@@ -340,7 +342,8 @@ test('Steps after Continuous starts again at the default step count, not the las
 test('The canvas legend is a ramp for Continuous and one range per step for Steps', async () => {
   const studio = await openColor(equalSteps(4));
   await expect.element(mapImage(studio)).toHaveAccessibleName(rangesOf(4));
-  await expect.element(legend(studio)).toHaveAccessibleName('Color scale from 2 to 4');
+  // Four equal ranges over 1.8 to 5.4 break at 2.7, 3.6 and 4.5; the legend runs first to last break.
+  await expect.element(legend(studio)).toHaveAccessibleName('Color scale from 2.70 to 4.50');
 
   await pressChoice(studio, 'Scale', 'Continuous');
   await expect

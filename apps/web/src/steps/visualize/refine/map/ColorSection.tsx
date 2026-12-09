@@ -4,12 +4,11 @@
  * Redo and outside changes always show; only refused custom breaks are held while they are fixed.
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
-import { readColorScale } from '@openstudio/core/geography/color-scale';
 import type { MapDataIssue } from '@openstudio/core/geography/data-checks';
 import type { OperationName } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { mapOf } from '@openstudio/core/spec-kind';
-import { type JSX, useMemo } from 'react';
+import type { JSX } from 'react';
 import { useEditor } from '../../../../editor/EditorProvider';
 import { Button, Field, PalettePicker, Section, Select } from '../../../../ui';
 import {
@@ -22,10 +21,11 @@ import {
 import { DataCheckNotice } from './DataCheckNotice';
 import { ScaleControls } from './ScaleControls';
 import { ScaleHistogram } from './ScaleHistogram';
-import { measureValues } from './scale-reading';
+import { stepsOf } from './scale-choices';
 import { categoriesSentence, noValuesSentence, scaleSummary } from './scale-wording';
 import { type ColorEdits, useColorEdits } from './use-color-edits';
 import { useMapData } from './use-map-data';
+import { type ScaleReading, useScaleReading } from './use-scale-reading';
 
 /** Props for {@link ColorSection}. */
 export interface ColorSectionProps {
@@ -80,22 +80,35 @@ function PaletteField({
 /** What sits under the palette: the scale controls, or why there is no scale. */
 function ColorBody({
   map,
+  reading,
   issues,
   edits,
 }: {
   map: GeoMapSpec;
+  reading: ScaleReading;
   issues: readonly MapDataIssue[];
   edits: ColorEdits;
 }) {
   const { navigate } = useEditor();
-  const model = useMemo(() => readColorScale(map), [map]);
-  const values = useMemo(() => measureValues(map), [map]);
+  const { asked, drawn, values, breaks } = reading;
   const field = map.encoding.color?.field ?? '';
   const textCheck = issues.find(({ code }) => code === 'value-is-text');
   if (textCheck) return <DataCheckNotice issue={textCheck} />;
-  if (model && values.length > 0)
-    return <ScaleControls map={map} model={model} values={values} issues={issues} edits={edits} />;
-  const distinct = model ? 0 : distinctValues(map, field);
+  if (asked && drawn && values.length > 0) {
+    const askedSteps = stepsOf(asked);
+    return (
+      <ScaleControls
+        map={map}
+        model={drawn}
+        asked={askedSteps === stepsOf(drawn) ? undefined : askedSteps}
+        values={values}
+        breaks={breaks}
+        issues={issues}
+        edits={edits}
+      />
+    );
+  }
+  const distinct = asked ? 0 : distinctValues(map, field);
   if (distinct > 0)
     return <p className="type-caption text-muted">{categoriesSentence(field, distinct)}</p>;
   return (
@@ -108,30 +121,26 @@ function ColorBody({
   );
 }
 
-/** The head's summary: the scale, Categories for text, or No values when nothing is filled in. */
-function summaryOf(map: GeoMapSpec, edits: ColorEdits): string {
+/**
+ * The head's summary: the scale as the map draws it, Categories for text, or No values when
+ * nothing is filled in.
+ */
+function summaryOf(map: GeoMapSpec, reading: ScaleReading, edits: ColorEdits): string {
   const field = map.encoding.color?.field;
-  const model = readColorScale(map);
-  const empty = model
-    ? measureValues(map).length === 0
+  const empty = reading.drawn
+    ? reading.values.length === 0
     : !field || distinctValues(map, field) === 0;
-  return empty ? 'No values' : scaleSummary(model, edits.breakDraft !== undefined);
+  return empty ? 'No values' : scaleSummary(reading.drawn, edits.breakDraft !== undefined);
 }
 
-/**
- * The Value select (`map.setMeasure`), the Palette (`map.setPalette`), and the scale, Continuous
- * or Steps with its split, step count, breaks and midpoint (`map.setColorScale`), over the
- * measure's histogram.
- */
-export function ColorSection({ project }: ColorSectionProps): JSX.Element {
-  const map = mapOf(project.spec);
+/** The section for a map: its head's summary and every control, from one reading of the scale. */
+function MapColor({ project, map }: { project: StudioProject; map: GeoMapSpec }): JSX.Element {
   const { issues } = useMapData(project);
   const edits = useColorEdits();
-  if (!map) return <Section title="Color">{null}</Section>;
+  const reading = useScaleReading(map);
   const field = map.encoding.color?.field;
-  const numeric = readColorScale(map) !== undefined;
   return (
-    <Section title="Color" meta={summaryOf(map, edits)}>
+    <Section title="Color" meta={summaryOf(map, reading, edits)}>
       <Field label="Value">
         <Select
           label="Value"
@@ -141,8 +150,8 @@ export function ColorSection({ project }: ColorSectionProps): JSX.Element {
           onChange={(next) => edits.change({ name: 'map.setMeasure', input: { field: next } })}
         />
       </Field>
-      <PaletteField map={map} numeric={numeric} edits={edits} />
-      <ColorBody map={map} issues={issues} edits={edits} />
+      <PaletteField map={map} numeric={reading.asked !== undefined} edits={edits} />
+      <ColorBody map={map} reading={reading} issues={issues} edits={edits} />
       {edits.refusal && (
         <p role="alert" className="type-caption text-danger">
           {edits.refusal}
@@ -150,4 +159,15 @@ export function ColorSection({ project }: ColorSectionProps): JSX.Element {
       )}
     </Section>
   );
+}
+
+/**
+ * The Value select (`map.setMeasure`), the Palette (`map.setPalette`), and the scale, Continuous
+ * or Steps with its split, step count, breaks and midpoint (`map.setColorScale`), over the
+ * measure's histogram.
+ */
+export function ColorSection({ project }: ColorSectionProps): JSX.Element {
+  const map = mapOf(project.spec);
+  if (!map) return <Section title="Color">{null}</Section>;
+  return <MapColor project={project} map={map} />;
 }

@@ -66,9 +66,26 @@ function stepsSentence(
     const last = breaks.at(-1) as number;
     return `Under ${numberText(first)}: ${places(counts[0] ?? 0)}. ${numberText(last)} and up: ${places(counts.at(-1) ?? 0)}.`;
   }
+  const empty = counts.filter((count) => count === 0).length;
   const uneven = method === 'quantile' && new Set(counts).size > 1;
-  const ties = uneven ? ' Ties keep the counts from being equal.' : '';
-  return `Places per step: ${counts.join(', ')}.${ties}`;
+  const note =
+    empty > 0
+      ? ` ${empty} of the ${counts.length} steps hold no places, so the map shows ${counts.length - empty} colors.`
+      : uneven
+        ? ' Ties keep the counts from being equal.'
+        : '';
+  return `Places per step: ${counts.join(', ')}.${note}`;
+}
+
+/**
+ * The sentence for a scale OpenChart draws in another number of steps than it asks for, so the
+ * Steps field's number (the steps drawn) is explained: an older map's equal ranges it rounds, or
+ * equal counts it splits at a midpoint.
+ */
+function drawnStepsSentence(method: 'equal' | 'quantile', drawn: number, asked: number): string {
+  if (method === 'equal')
+    return `OpenChart rounds this map's equal ranges, so it draws ${drawn} steps where the scale asks for ${asked}. Set the number of steps to cut exact ranges.`;
+  return `OpenChart splits equal counts at the midpoint, so it draws ${drawn} steps where the scale asks for ${asked}.`;
 }
 
 /** The sentence about the dashed midpoint line: how many places fall on each side. */
@@ -78,24 +95,32 @@ function midpointSentence(values: readonly number[], midpoint: number): string {
 }
 
 /**
- * The sentences under the histogram for `model` over `values`, cut at `breaks` (the classes the
- * map draws); one per line. A midpoint within the values takes the place of the span on a
- * continuous scale and follows the counts on a stepped one; a midpoint outside them gets no line,
- * since its check says so.
+ * The sentences under the histogram for `model` (as the map draws it) over `values`, cut at
+ * `breaks`; one per line. `asked` is the step count the scale asks for, when OpenChart draws fewer.
+ * A midpoint within the values takes the place of the span on a continuous scale and follows the
+ * counts on a stepped one; a midpoint outside them gets no line, since its check says so.
  */
 export function histogramSentences(
   values: readonly number[],
   model: ColorScaleModel,
   breaks: readonly number[],
+  asked?: number,
 ): string[] {
   if (values.length === 0) return [];
+  const rounded =
+    model.mode === 'stepped' &&
+    model.method !== 'custom' &&
+    asked !== undefined &&
+    model.classes !== asked
+      ? [drawnStepsSentence(model.method, model.classes, asked)]
+      : [];
   const midpoint = midpointOf(model);
   const centered =
     midpoint !== undefined && midpoint >= Math.min(...values) && midpoint <= Math.max(...values)
       ? [midpointSentence(values, midpoint)]
       : [];
   if (model.mode === 'stepped' && breaks.length > 0)
-    return [stepsSentence(values, breaks, model.method), ...centered];
+    return [stepsSentence(values, breaks, model.method), ...rounded, ...centered];
   return centered.length ? centered : [spanSentence(values)];
 }
 
