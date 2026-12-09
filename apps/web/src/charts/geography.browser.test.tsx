@@ -283,7 +283,13 @@ test('Export image of an unattached map is refused with its sentence and writes 
     .getByRole('group', { name: 'Image', exact: true })
     .getByRole('button', { name: 'Export image', exact: true })
     .click();
-  await expect.element(studio.getByText(EXPORT_REFUSED, { exact: true })).toBeVisible();
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification' })
+        .getByText(EXPORT_REFUSED, { exact: true }),
+    )
+    .toBeVisible();
   expect(files).toEqual([]);
 });
 

@@ -4,17 +4,21 @@ import type { ApplyOutcome } from '@openstudio/assistant/loop';
 import { callRef } from '@openstudio/core/assistant/call-ref';
 import { assistantReplyLabel } from '@openstudio/core/assistant/labels';
 import { formatRef } from '@openstudio/core/chart-ref';
+import { BUNDLED_GEOGRAPHY_NAMES } from '@openstudio/core/geography/types';
 import { recordOperation } from '@openstudio/core/history';
 import { applyOperation, applyOperations } from '@openstudio/core/operations/apply';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { isRepeatRetry, repeatsCause } from '@openstudio/core/operations/repeat-fixes';
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
+import { parseAppRoute } from '../../app/routes';
 import {
   attachIfLoaded,
-  geographiesNamedBy,
+  BoundariesNotLoadedError,
+  ensureGeography,
   loadedGeography,
-  startLoading,
+  loadStillApplies,
+  unloadedSetsFor,
 } from '../../charts/geography';
 import type { CommandDeps } from './commands';
 
@@ -49,18 +53,16 @@ export const OPERATION_CONTEXT = {
 };
 
 /**
- * Applies `calls` to `project` with the editor's context and returns a changed map's project with
- * its boundaries attached when its set has loaded, so the attach lands in the same undo step.
- * Starts loading any set the calls name that has not loaded: the operation refuses with "Load the
- * map's boundaries first." until it has, and succeeds when asked again.
+ * Runs `apply` on `project` and returns a changed map's project with its boundaries attached when
+ * its set has loaded, so the attach lands in the same undo step. A set the calls need that has not
+ * loaded is the operation's own refusal; `runOperationWithBoundaries` and
+ * `applyAssistantCallWithBoundaries` load it first.
  * @throws Never.
  */
 function applyWithBoundaries(
   project: StudioProject,
-  calls: readonly OperationCall[],
   apply: () => OperationResult,
 ): OperationResult {
-  startLoading(geographiesNamedBy(calls));
   const applied = apply();
   if (!applied.ok || applied.project === project) return applied;
   try {
@@ -131,7 +133,7 @@ export function applyOperationResult(
   const project = history.present;
   const labelBefore =
     group !== undefined && group === history.group ? history.past.at(-1)?.project : undefined;
-  const applied = applyWithBoundaries(project, [call], () =>
+  const applied = applyWithBoundaries(project, () =>
     applyOperation(project, call, OPERATION_CONTEXT, labelBefore),
   );
   logUnexpected(call.name, applied);
@@ -156,7 +158,7 @@ export function applyAssistantCall(
   if (refusal) return { ok: false, message: refusal.message };
   const history = deps.getState().history;
   const project = history.present;
-  const applied = applyWithBoundaries(project, [call], () =>
+  const applied = applyWithBoundaries(project, () =>
     applyOperation(project, call, OPERATION_CONTEXT),
   );
   logUnexpected(call.name, applied);
@@ -228,11 +230,92 @@ export function runOperations(
   const project = deps.getState().history.present;
   const applied =
     refusal ??
-    applyWithBoundaries(project, calls, () =>
-      applyOperations(project, calls, OPERATION_CONTEXT, label),
-    );
+    applyWithBoundaries(project, () => applyOperations(project, calls, OPERATION_CONTEXT, label));
   logUnexpected(calls.map(({ name }) => name).join(', '), applied);
   commit(deps, applied, project);
   if (!applied.ok) report(applied.message);
   return applied.ok;
+}
+
+/** The open chart's id from the route, or null off a chart route. */
+function routedChartId(): string | null {
+  const route = parseAppRoute(location.hash);
+  return route.name === 'chart' ? route.id : null;
+}
+
+/**
+ * Loads every set `call` on the present project needs and has not loaded.
+ * @throws {BoundariesNotLoadedError} When a set's module fails to load.
+ */
+async function loadNeededSets(deps: CommandDeps, call: OperationCall): Promise<void> {
+  const unloaded = unloadedSetsFor(deps.getState().history.present, [call]);
+  await Promise.all(unloaded.map((id) => ensureGeography(id)));
+}
+
+/** What a press that may wait for map boundaries came to. */
+export type BoundaryRun =
+  /** Applied as one undo step. */
+  | { status: 'applied' }
+  /** The operation refused, or this tab is a viewer; show `message` where the press was made. */
+  | { status: 'refused'; message: string }
+  /** A set would not load; show `message` with Try again where the press was made. */
+  | { status: 'not-loaded'; message: string }
+  /** The chart changed or closed while the set loaded, or a press was already waiting: nothing to show. */
+  | { status: 'dropped' };
+
+/** The editors with a press waiting for boundaries, keyed by their dispatch, so a second press is ignored. */
+const waitingPresses = new WeakSet<CommandDeps['dispatch']>();
+
+/**
+ * Applies `call` from a control once the map boundaries it needs have loaded: a set its input
+ * names, or the set the open map waits for. While the returned promise is pending the control
+ * shows its pending state; a second press meanwhile resolves `dropped`. The result applies
+ * through `applyOperationResult` as one undo step, and is dropped when the author opened another
+ * chart, closed it or edited it while the set loaded. A load that fails is logged here, once.
+ * @throws Never.
+ */
+export async function runOperationWithBoundaries(
+  deps: CommandDeps,
+  call: OperationCall,
+): Promise<BoundaryRun> {
+  if (waitingPresses.has(deps.dispatch)) return { status: 'dropped' };
+  const started = { chartId: routedChartId(), project: deps.getState().history.present };
+  waitingPresses.add(deps.dispatch);
+  try {
+    await loadNeededSets(deps, call);
+  } catch (error) {
+    if (!(error instanceof BoundariesNotLoadedError)) throw error;
+    console.warn(`Could not load the ${error.id} boundaries for ${call.name}.`, error);
+    return { status: 'not-loaded', message: error.message };
+  } finally {
+    waitingPresses.delete(deps.dispatch);
+  }
+  const open = { chartId: routedChartId(), project: deps.getState().history.present };
+  if (!loadStillApplies(started, open)) return { status: 'dropped' };
+  const result = applyOperationResult(deps, call);
+  return result.ok ? { status: 'applied' } : { status: 'refused', message: result.message };
+}
+
+/**
+ * Loads the map boundaries an assistant tool call needs before the host applies it with
+ * `applyAssistantCall`. Resolves undefined once they have loaded, or the answer the model reads
+ * when a set will not load: what happened and what to tell the author. Logged here, once.
+ * @throws Never.
+ */
+export async function loadBoundariesForAssistant(
+  deps: CommandDeps,
+  call: OperationCall,
+): Promise<ApplyOutcome | undefined> {
+  try {
+    await loadNeededSets(deps, call);
+    return undefined;
+  } catch (error) {
+    if (!(error instanceof BoundariesNotLoadedError)) throw error;
+    console.warn(`Could not load the ${error.id} boundaries for ${call.name}.`, error);
+    const name = BUNDLED_GEOGRAPHY_NAMES[error.id];
+    return {
+      ok: false,
+      message: `The map's boundaries for ${name} could not be loaded, so nothing changed. Tell the author the map needs a connection, and to ask again once they are online.`,
+    };
+  }
 }

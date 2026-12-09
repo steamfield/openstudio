@@ -1,18 +1,12 @@
 /** Opens the routed chart from the library store, and returns to the library with a notice. */
 
-import { needsGeography } from '@openstudio/core/geography/reference';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartStore } from '@openstudio/library/types';
 import { type Dispatch, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { type AppNotice, showAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
 import { type ChartSession, createChartSession, openChart } from '../charts/chart-session';
-import {
-  attachOpened,
-  ensureGeography,
-  loadStillApplies,
-  onBoundaryRetry,
-} from '../charts/geography';
+import { attachOpened } from '../charts/geography';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { storeWords } from '../charts/store-words';
 import type { EditorAction, EditorState } from './state/state';
@@ -97,44 +91,5 @@ export function useOpenChart(
     void reload();
     return () => opening.current?.abort();
   }, [reload]);
-  useBoundaryRetry(chartId, latestState, reload);
   return { session, reload };
-}
-
-/** The id of the chart the route opens now, or null off a chart route. */
-function routedChartId(): string | null {
-  const route = parseAppRoute(location.hash);
-  return route.name === 'chart' ? route.id : null;
-}
-
-/**
- * Answers the canvas's Try again: loads the set the open map waits for and, once it loads, opens
- * the chart again from the store so it attaches like any open. The answer is dropped when the
- * author has moved to another chart or the chart stopped naming that set while it loaded, and
- * waits for the next Try again while an edit is still unsaved, since reopening reads the store.
- */
-function useBoundaryRetry(
-  chartId: string,
-  latestState: RefObject<EditorState>,
-  reload: () => Promise<void>,
-): void {
-  useEffect(
-    () =>
-      onBoundaryRetry(() => {
-        const id = needsGeography(latestState.current.history.present);
-        if (!id) return;
-        ensureGeography(id).then(
-          () => {
-            const open = {
-              chartId: routedChartId(),
-              project: latestState.current.history.present,
-            };
-            if (!loadStillApplies({ chartId, id }, open)) return;
-            if (latestState.current.unsavedSince === null) void reload();
-          },
-          (error: unknown) => console.warn(`Could not load the ${id} boundaries again.`, error),
-        );
-      }),
-    [chartId, latestState, reload],
-  );
 }

@@ -82,6 +82,26 @@ it('constructs outsideChartChanged exactly once in autosave and nowhere else', (
   expect(offenders).toEqual([]);
 });
 
+it('constructs boundariesAttached exactly once in autosave and nowhere else', () => {
+  const constructions = (source: Source) =>
+    matches(
+      source,
+      /\btype\s*:\s*['"]boundariesAttached['"](?!\s*;)/g,
+      'constructs boundariesAttached',
+    );
+  const autosave = 'apps/web/src/editor/autosave.ts';
+  expect(constructions(readSource(autosave))).toEqual([
+    expect.stringMatching(
+      /^apps\/web\/src\/editor\/autosave\.ts:\d+: constructs boundariesAttached$/,
+    ),
+  ]);
+  const offenders = sourceFiles('apps/web/src')
+    .filter((file) => file !== autosave)
+    .map(readSource)
+    .flatMap(constructions);
+  expect(offenders).toEqual([]);
+});
+
 function specSpreads(source: Source): string[] {
   const spread =
     /(?<=[{,]\s*)\.\.\.\s*(?:(?:spec|chart|table|map|project)|\(\s*(?:spec|chart|table|map|project)\s*\))(?=\s*[,}])/g;
