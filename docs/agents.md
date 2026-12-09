@@ -145,7 +145,7 @@ Matched 2 of 4 places; 2 not matched (“Texs” (maybe Texas (48)), “Atlantis
 | `N rows with no place` | Rows whose place cell is empty. Shown only when there are some. |
 | `N regions with more than one row (...)` | Several rows point at one region, so it is drawn with a neutral fill. The first five are named with their row counts. |
 
-The measured report above it repeats the same problems in [OpenChart](https://openchart.steamfield.io)'s words (`Map warning: 2 data row(s) have no map key`), counted in rows. Rows left off the map are not counted there.
+The measured report above it repeats the same problems in [OpenChart](https://openchart.steamfield.io)'s words (`Map warning: 2 data row(s) have no map key`), counted in rows. Rows left off the map are not counted there, and a region with more than one row is reported once, as a duplicate map key, not also as a key that matched nothing or a region with no data.
 
 ### Fix what did not match
 

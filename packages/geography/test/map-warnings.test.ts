@@ -110,6 +110,19 @@ describe('regions the projection leaves out', () => {
   });
 });
 
+describe('a region with two rows', () => {
+  it('is reported once as ambiguous, not as a row matching nothing or a region without data', () => {
+    // OpenChart 9.14 also counts the duplicated key's rows as matching no feature, and Ohio among
+    // the 55 features without data, though both rows name Ohio. The 54 left are the 49 drawn states
+    // and DC with no row and the 5 territories, as OpenChart counts them.
+    const ohioTwice = pasted(['State,Rate', 'California,9.1', 'Ohio,7.3', 'Ohio,6.1']);
+    expect(shownWarnings(chosen(ohioTwice, 'choropleth', 'us-states'))).toEqual([
+      '1 duplicate map key(s) are ambiguous and will use neutral fill. Filter or aggregate to one observation per feature.',
+      '54 geo feature(s) have no matching data and will use neutral fill.',
+    ]);
+  });
+});
+
 describe('symbols on regions whose places match nothing', () => {
   it('names the places that are not drawn', () => {
     const visits = pasted(['State,Visits', 'Texas,5', 'Ohio,4', 'Atlantis,3', 'Narnia,2']);
