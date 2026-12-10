@@ -22,6 +22,16 @@ function project(repeats = false) {
     chrome: { title: 'Regional values' },
   });
 }
+/** The paper once the chart has drawn, so a height read from it is the drawn height. */
+async function drawnPaper(studio: Studio): Promise<HTMLElement> {
+  const paper = await preview(studio).findElement();
+  if (!(paper instanceof HTMLElement)) throw new Error('Expected HTML paper');
+  // The chart draws once its fonts load; before that the paper has a provisional height.
+  await document.fonts.ready;
+  await expect.element(preview(studio).getByRole('img').first()).toBeVisible();
+  return paper;
+}
+
 async function start(studio: Studio, handle: Locator) {
   await studio.userEvent.pointer({ target: handle, keys: '[MouseLeft>]' });
   const rect = handle.element().getBoundingClientRect();
@@ -38,8 +48,7 @@ async function release(studio: Studio) {
 
 test('a bottom drag previews 100 pixels then commits exactly one undo step', async () => {
   const studio = await renderStudio({ project: project() });
-  const paper = await preview(studio).findElement();
-  if (!(paper instanceof HTMLElement)) throw new Error('Expected HTML paper');
+  const paper = await drawnPaper(studio);
   const before = await readDocument(studio);
   const height = paper.offsetHeight;
   const handle = studio.getByRole('separator', { name: 'Chart height', exact: true });
@@ -66,8 +75,7 @@ test('a bottom drag on a grow layout moves the saved height, not the drawn one',
   const studio = await renderStudio({
     project: { ...grown, spec: { ...grown.spec, chromeLayout: 'grow', height: 400 } },
   });
-  const paper = await preview(studio).findElement();
-  if (!(paper instanceof HTMLElement)) throw new Error('Expected HTML paper');
+  const paper = await drawnPaper(studio);
   const before = await readDocument(studio);
   const drawn = paper.offsetHeight;
   const handle = studio.getByRole('separator', { name: 'Chart height', exact: true });
@@ -82,8 +90,7 @@ test('a bottom drag on a grow layout moves the saved height, not the drawn one',
 
 test('Escape cancels a draft without history or losing the selected bar', async () => {
   const studio = await renderStudio({ project: project() });
-  const paper = await preview(studio).findElement();
-  if (!(paper instanceof HTMLElement)) throw new Error('Expected HTML paper');
+  const paper = await drawnPaper(studio);
   await preview(studio).getByLabelText('North: 10', { exact: true }).click();
   const selected = () => paper.querySelector('.oc-selection-overlay') !== null;
   await expect.poll(selected).toBe(true);
@@ -102,8 +109,7 @@ test('right dragging doubles a centred width and follows one-for-one beyond the 
   const studio = await renderStudio({ project: project() });
   await studio.getByRole('button', { name: /^Zoom, / }).click();
   await studio.getByRole('menuitem', { name: '100%', exact: true }).click();
-  const paper = await preview(studio).findElement();
-  if (!(paper instanceof HTMLElement)) throw new Error('Expected HTML paper');
+  const paper = await drawnPaper(studio);
   const handle = studio.getByRole('separator', { name: 'Chart width', exact: true });
   await typeNumber(studio, 'Width in pixels', '500');
   const centred = await start(studio, handle);
@@ -127,8 +133,7 @@ test('right dragging doubles a centred width and follows one-for-one beyond the 
 
 test('height arrow runs group into one undo step and the edges reset from the keyboard', async () => {
   const studio = await renderStudio({ project: project() });
-  const paper = await preview(studio).findElement();
-  if (!(paper instanceof HTMLElement)) throw new Error('Expected HTML paper');
+  const paper = await drawnPaper(studio);
   const height = paper.offsetHeight;
   const handle = studio.getByRole('separator', { name: 'Chart height', exact: true });
   await handle.click();
@@ -149,7 +154,7 @@ test('height arrow runs group into one undo step and the edges reset from the ke
   await studio.userEvent.keyboard('{Home}');
   await expect.poll(() => paper.offsetWidth).toBe(280);
   await studio.userEvent.keyboard('{End}');
-  await expect.poll(() => paper.offsetWidth).toBe(1600);
+  await expect.poll(() => paper.offsetWidth).toBe(2400);
   await studio.userEvent.keyboard('{Enter}');
   await expect.poll(() => paper.offsetWidth).toBe(768);
   await handle.click();
@@ -173,8 +178,7 @@ test('Desktop paper stays 1280 with the assistant docked while the repeat banner
     .getByRole('radiogroup', { name: 'Preview width' })
     .getByText('Desktop', { exact: true })
     .click();
-  const paper = await preview(studio).findElement();
-  if (!(paper instanceof HTMLElement)) throw new Error('Expected HTML paper');
+  const paper = await drawnPaper(studio);
   const desk = await studio.getByRole('region', { name: 'Chart desk', exact: true }).findElement();
   const banner = await studio
     .getByRole('main', { name: 'Canvas' })
@@ -200,8 +204,7 @@ test('the corner snaps both dimensions and dragging clamps at the height and wid
   await typeNumber(studio, 'Width in pixels', '500');
   await typeNumber(studio, 'Chart height in pixels', '500');
   const before = await readDocument(studio);
-  const paper = await preview(studio).findElement();
-  if (!(paper instanceof HTMLElement)) throw new Error('Expected HTML paper');
+  const paper = await drawnPaper(studio);
   await expect.poll(() => [paper.offsetWidth, paper.offsetHeight]).toEqual([500, 500]);
   const rect = paper.getBoundingClientRect();
   const origin = { x: rect.right - 1, y: rect.bottom - 1 };
@@ -225,22 +228,31 @@ test('the corner snaps both dimensions and dragging clamps at the height and wid
   await expect.poll(() => paper.offsetHeight).toBe(200);
   await move(studio, heightOrigin, 0, 3000);
   await expect.poll(() => paper.offsetHeight).toBe(2400);
+  await expect
+    .element(studio.getByRole('status').filter({ hasText: /×/ }))
+    .toHaveTextContent(`${paper.offsetWidth} × 2400 max`);
   await release(studio);
   await expectUndo(studio, 'Set chart height');
   await studio.userEvent.keyboard('{Enter}');
   const width = studio.getByRole('separator', { name: 'Chart width', exact: true });
   const widthOrigin = await start(studio, width);
+  const readout = studio.getByRole('status').filter({ hasText: /×/ });
+  await move(studio, widthOrigin, 400, 0);
+  await expect
+    .poll(() => readout.element().textContent)
+    .toMatch(new RegExp(`^\\d+ × ${paper.offsetHeight}$`));
   await move(studio, widthOrigin, -1000, 0);
   await expect.poll(() => paper.offsetWidth).toBe(280);
-  await move(studio, widthOrigin, 2000, 0);
-  await expect.poll(() => paper.offsetWidth).toBe(1600);
+  await expect.element(readout).toHaveTextContent(`280 min × ${paper.offsetHeight}`);
+  await move(studio, widthOrigin, 3000, 0);
+  await expect.poll(() => paper.offsetWidth).toBe(2400);
+  await expect.element(readout).toHaveTextContent(`2400 max × ${paper.offsetHeight}`);
   await release(studio);
 });
 
 test('pointer cancellation and Undo or Redo during a drag discard the draft', async () => {
   const studio = await renderStudio({ project: project() });
-  const paper = await preview(studio).findElement();
-  if (!(paper instanceof HTMLElement)) throw new Error('Expected HTML paper');
+  const paper = await drawnPaper(studio);
   const original = paper.offsetHeight;
   const before = await readDocument(studio);
   await typeNumber(studio, 'Chart height in pixels', '600');
@@ -280,8 +292,7 @@ test('an outside chart change cancels the drag without adding a height edit', as
   const initial = project();
   const studio = await renderStudio({ project: initial, store: 'local' });
   if (!studio.local) throw new Error('Expected local mode');
-  const paper = await preview(studio).findElement();
-  if (!(paper instanceof HTMLElement)) throw new Error('Expected HTML paper');
+  const paper = await drawnPaper(studio);
   const original = paper.offsetHeight;
   const height = studio.getByRole('separator', { name: 'Chart height', exact: true });
   const origin = await start(studio, height);
@@ -323,8 +334,7 @@ test('a width-only drag updates the readout when the automatic height reflows', 
       },
     },
   });
-  const paper = await preview(studio).findElement();
-  if (!(paper instanceof HTMLElement)) throw new Error('Expected HTML paper');
+  const paper = await drawnPaper(studio);
   const before = await readDocument(studio);
   const height = paper.offsetHeight;
   const handle = studio.getByRole('separator', { name: 'Chart width', exact: true });
@@ -360,8 +370,7 @@ test('a grow chart reports its saved height within the separator range, then mea
   const studio = await renderStudio({
     project: { ...initial, spec: { ...initial.spec, chromeLayout: 'grow', height: 2400 } },
   });
-  const paper = await preview(studio).findElement();
-  if (!(paper instanceof HTMLElement)) throw new Error('Expected HTML paper');
+  const paper = await drawnPaper(studio);
   const handle = studio.getByRole('separator', { name: 'Chart height', exact: true });
   await expect.poll(() => paper.offsetHeight).toBeGreaterThan(2400);
   await expect

@@ -183,12 +183,24 @@ export function ResizeHandles({
   const keepZoom = (level: number) => {
     if (state.zoom.fit) dispatch({ type: 'zoomChanged', zoom: { fit: false, level } });
   };
+  // Scrolls the desk sideways only, so the moved edge stays in view once the new width draws.
+  const revealEdge = (handle: HTMLElement) =>
+    requestAnimationFrame(() => {
+      const desk = deskRef.current;
+      if (!desk) return;
+      const view = desk.getBoundingClientRect();
+      const edge = handle.getBoundingClientRect();
+      const right =
+        view.left + desk.clientWidth - Number.parseFloat(getComputedStyle(desk).paddingRight);
+      if (edge.right > right) desk.scrollLeft += edge.right - right;
+      else if (edge.left < view.left) desk.scrollLeft -= view.left - edge.left;
+    });
   const finish = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerId !== drag.current?.pointerId) return;
     const current = clear();
     if (current && current.edge !== 'height' && current.width !== current.startWidth) {
       keepZoom(Math.round(current.scale * 100));
-      current.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      revealEdge(current.target);
     }
     if (current && current.edge !== 'width' && current.height !== current.startHeight)
       apply({ name: 'layout.setHeight', input: { height: current.height } });
@@ -220,8 +232,10 @@ export function ResizeHandles({
     event.preventDefault();
     next = clamp(next, min, max);
     if (edge === 'width') {
+      if (next === state.width) return;
       keepZoom(Math.round(scale * 100));
       dispatch({ type: 'widthChanged', width: next });
+      revealEdge(event.currentTarget);
     } else applyLive({ name: 'layout.setHeight', input: { height: next } }, HEIGHT_KEYS);
   };
   const activeWidth = cornerHovered || (size !== null && drag.current?.edge !== 'height');
@@ -300,10 +314,20 @@ export function ResizeHandles({
       )}
       {size && (
         <output className="type-data pointer-events-none absolute inset-x-0 top-full pt-2 text-center text-ink-2">
-          {size.width} {'\u00d7'}{' '}
+          {size.width}
+          {drag.current?.edge !== 'height' &&
+            limitOf(size.width, PREVIEW_WIDTH_RANGE.min, PREVIEW_WIDTH_RANGE.max)}{' '}
+          {'\u00d7'}{' '}
           {drag.current?.edge === 'width' ? (savedHeight ?? measuredHeight) : size.height}
+          {drag.current?.edge !== 'width' &&
+            limitOf(size.height, minHeight, CHART_HEIGHT_RANGE.max)}
         </output>
       )}
     </div>
   );
+}
+
+/** Names the limit a dimension has reached, so an edge that stops moving says why. */
+function limitOf(value: number, min: number, max: number): string {
+  return value === max ? ' max' : value === min ? ' min' : '';
 }
