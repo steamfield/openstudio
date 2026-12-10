@@ -48,8 +48,7 @@ type Row = Record<string, string | number>;
 
 const NOT_LOADED =
   'The World countries boundaries could not be loaded. Check the connection and try again.';
-const EXPORT_REFUSED =
-  "This map's boundaries have not loaded, so it cannot be exported. Press Try again on the map, then export.";
+const EXPORT_REFUSED = "The map hasn't loaded yet. Press Try again on the map, then export.";
 const CHART_ID = 'chart-under-test';
 
 const STATE_ROWS: Row[] = [
@@ -269,7 +268,10 @@ test('Download embed of an unattached map returns its sentence, logs nothing and
   const files = captureProjectDownloadBytes();
   const log = vi.spyOn(console, 'error');
   const { deps, actions, state } = editorOver(bundledMap('us-states', 'State', STATE_ROWS));
-  await expect(downloadCurrentEmbed(deps)).resolves.toBe(EXPORT_REFUSED);
+  await expect(downloadCurrentEmbed(deps)).resolves.toEqual({
+    tone: 'warning',
+    message: EXPORT_REFUSED,
+  });
   expect(actions.map(({ type }) => type)).toEqual(['exportStarted', 'exportStopped']);
   expect(state().notice).toBeNull();
   expect(log.mock.calls).toEqual([]);
@@ -307,7 +309,9 @@ test('Publish for an unattached map says the export refusal once, in Embed, with
   const embed = studio.getByRole('group', { name: 'Embed', exact: true });
   const download = embed.getByRole('button', { name: 'Download embed', exact: true });
   await expect.element(download).toHaveAccessibleDescription(EXPORT_REFUSED);
-  await expect.element(embed.getByText(EXPORT_REFUSED, { exact: true })).toBeVisible();
+  await expect
+    .element(embed.getByRole('status'))
+    .toHaveTextContent("The map hasn't loaded yet.Press Try again on the map, then export.");
   await expect.element(embed.getByRole('region', { name: 'Embed code' })).not.toBeInTheDocument();
   await expect
     .element(

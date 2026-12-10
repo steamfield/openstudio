@@ -3,7 +3,11 @@
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import { EmbedRefusedError, embedDocument } from '@openstudio/core/embed-document';
 import { ProjectFormatError } from '@openstudio/core/errors';
-import { IMAGE_FORMAT_LABELS, imageFileName } from '@openstudio/core/export-options';
+import {
+  IMAGE_FORMAT_LABELS,
+  type ImageOptions,
+  imageFileName,
+} from '@openstudio/core/export-options';
 import { shippedData } from '@openstudio/core/shipped-data';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import { downloadBlob } from '../../shared/download';
@@ -18,8 +22,14 @@ import { downloadEmbed } from './embed-download';
 import { downloadImageFile, ImageTooLargeError } from './image-export';
 import { openTestEmbed, TestEmbedBlockedError } from './test-embed';
 
-/** Downloads the shipped rows as CSV; the notice reports a browser refusal once. */
-export function downloadData(deps: CommandDeps): void {
+/** A failure returned to the control that started the export; unexpected errors are logged once. */
+export interface ExportFailure {
+  message: string;
+  tone: 'warning' | 'danger';
+}
+
+/** Downloads the shipped rows as CSV, returning failures for inline feedback. */
+export function downloadData(deps: CommandDeps): ExportFailure | undefined {
   try {
     const project = deps.getState().history.present;
     saveFile(
@@ -30,10 +40,7 @@ export function downloadData(deps: CommandDeps): void {
     deps.dispatch({ type: 'exportEnded', message: 'Your CSV export is ready.' });
   } catch (error) {
     console.error('Data download failed.', error);
-    deps.dispatch({
-      type: 'exportFailed',
-      message: 'The data could not be downloaded. Try again.',
-    });
+    return { tone: 'danger', message: 'The data could not be downloaded. Try again.' };
   }
 }
 
@@ -43,19 +50,24 @@ export function saveFile(contents: string, name: string, type = 'application/jso
 }
 
 /**
- * Downloads a sized image of the preview. Never rejects: failures show in the notice row.
+ * Downloads a sized image of the preview, returning failures for inline feedback.
  */
-export async function exportImage(deps: CommandDeps): Promise<void> {
+export async function exportImage(
+  deps: CommandDeps,
+  retryOptions?: ImageOptions,
+  retryPreviewWidth?: number,
+): Promise<ExportFailure | undefined> {
   const state = deps.getState();
-  const options = effectiveImageOptions(state.imageOptions, selectIsTable(selectSpec(state)));
-  await reportExport(
+  const options =
+    retryOptions ?? effectiveImageOptions(state.imageOptions, selectIsTable(selectSpec(state)));
+  return reportExport(
     deps,
     () =>
       downloadImageFile(
         state.history.present,
         selectPreviewSpec(selectSpec(state), state.previewYear),
         options,
-        state.previewWidth,
+        retryPreviewWidth ?? state.previewWidth,
         deps.chartExports.signal,
         exportThemes(deps),
       ),
@@ -70,7 +82,7 @@ async function reportExport(
   work: () => Promise<void>,
   message: string,
   kind: 'image' | 'embed',
-): Promise<string | undefined> {
+): Promise<ExportFailure | undefined> {
   if (deps.getState().exporting) return;
   const signal = deps.chartExports.signal;
   deps.dispatch({ type: 'exportStarted' });
@@ -90,25 +102,26 @@ async function reportExport(
       (kind === 'embed' && error instanceof ProjectFormatError)
     ) {
       deps.dispatch({ type: 'exportStopped' });
-      return error.message;
+      return { tone: 'warning', message: error.message };
     }
     // A refusal's sentence is shown as it is; anything else is a bug, logged once.
     const refused = error instanceof ImageTooLargeError || error instanceof ProjectFormatError;
     if (!refused)
       console.error(kind === 'embed' ? 'Embed export failed.' : 'Export failed.', error);
-    deps.dispatch({
-      type: 'exportFailed',
+    deps.dispatch({ type: 'exportStopped' });
+    return {
+      tone: refused ? 'warning' : 'danger',
       message: refused
         ? error.message
         : kind === 'embed'
-          ? 'The embed could not be made. Reload the page and try again.'
-          : 'The image could not be made. Try again.',
-    });
+          ? "The embed couldn't be made. Try again."
+          : "The image couldn't be made. Try again, or export SVG.",
+    };
   }
 }
 
 /** Downloads the published chart folder through the shared export lifecycle. */
-export function downloadCurrentEmbed(deps: CommandDeps): Promise<string | undefined> {
+export function downloadCurrentEmbed(deps: CommandDeps): Promise<ExportFailure | undefined> {
   const { history, width } = deps.getState();
   return reportExport(
     deps,
@@ -128,7 +141,7 @@ export function downloadCurrentEmbed(deps: CommandDeps): Promise<string | undefi
 }
 
 /** Opens the published chart locally through the shared export lifecycle. */
-export function testCurrentEmbed(deps: CommandDeps): Promise<string | undefined> {
+export function testCurrentEmbed(deps: CommandDeps): Promise<ExportFailure | undefined> {
   const { history, width } = deps.getState();
   return reportExport(
     deps,

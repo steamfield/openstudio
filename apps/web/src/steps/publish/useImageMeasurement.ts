@@ -6,7 +6,6 @@ import type { exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { useEffect, useState } from 'react';
 import { measureImage } from '../../editor/commands/image-export';
 import { useEditor } from '../../editor/EditorProvider';
-import type { EditorAction } from '../../editor/state/state';
 
 /** Cancels obsolete renders and reports genuine measurement failures once. */
 export function useImageMeasurement(
@@ -15,13 +14,13 @@ export function useImageMeasurement(
   previewWidth: number,
   darkMode: ReturnType<typeof exportDarkMode>,
   enabled: boolean,
-  dispatch: (action: EditorAction) => void,
 ) {
   const { themeFonts } = useEditor();
   const [result, setResult] = useState<{
     size: { width: number; height: number } | null;
     finished: boolean;
     failed: boolean;
+    error?: string;
     options: ImageOptions | null;
     spec: SupportedSpec | null;
     previewWidth: number;
@@ -50,6 +49,7 @@ export function useImageMeasurement(
             size,
             finished: true,
             failed: false,
+            error: undefined,
             options,
             spec,
             previewWidth,
@@ -63,6 +63,10 @@ export function useImageMeasurement(
           ...previous,
           finished: true,
           failed: true,
+          error:
+            error instanceof ProjectFormatError
+              ? undefined
+              : "The image couldn't be made. Try again, or export SVG.",
           options,
           spec,
           previewWidth,
@@ -73,13 +77,14 @@ export function useImageMeasurement(
         // button on: pressing it shows the sentence, so it is not announced twice on open.
         if (error instanceof ProjectFormatError) return;
         console.error('Image measurement failed.', error);
-        dispatch({ type: 'exportFailed', message: 'The image could not be made. Try again.' });
       },
     );
     return () => controller.abort();
-  }, [spec, options, previewWidth, enabled, dispatch, darkMode, themeFonts]);
+  }, [spec, options, previewWidth, enabled, darkMode, themeFonts]);
   return {
     measurement: result.size,
+    clearError: () => setResult((previous) => ({ ...previous, error: undefined })),
+    error: result.options === options && result.spec === spec ? result.error : undefined,
     finished:
       result.finished &&
       result.options === options &&

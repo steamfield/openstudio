@@ -303,7 +303,7 @@ test("A finished export's notice closes itself after 3 seconds", async () => {
   expect(notifications(studio).element().textContent).toBe('');
 });
 
-test("A failed export's notice stays until dismissed", async () => {
+test("A failed export's inline feedback stays until retried", async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {
     throw new Error('Download blocked');
@@ -311,14 +311,18 @@ test("A failed export's notice stays until dismissed", async () => {
   onTestFinished(() => click.mockRestore());
   holdClock();
   await studio.getByRole('button', { name: 'Download data', exact: true }).click();
-  const alert = notice(studio).getByRole('alert');
+  const alert = studio
+    .getByRole('group', { name: 'Published data', exact: true })
+    .getByRole('alert');
   await expect
-    .element(alert.getByText('The data could not be downloaded. Try again.', { exact: true }))
+    .element(alert.getByText('The data could not be downloaded.', { exact: true }))
     .toBeVisible();
   await advanceClock(3000);
   expect(alert.query()).not.toBeNull();
-  await alert.getByRole('button', { name: 'Dismiss notification', exact: true }).click();
-  await expect.element(notice(studio)).not.toBeInTheDocument();
+  click.mockRestore();
+  captureProjectDownload();
+  await alert.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect.element(alert).not.toBeInTheDocument();
 });
 
 test("The close button sits at the right end of the notice's title line", async () => {
@@ -449,9 +453,11 @@ test('An older export timer leaves a newer failure visible', async () => {
   });
   onTestFinished(() => click.mockRestore());
   await studio.userEvent.keyboard('{Enter}');
-  const failure = notice(studio).getByRole('alert');
+  const failure = studio
+    .getByRole('group', { name: 'Published data', exact: true })
+    .getByRole('alert');
   await expect
-    .element(failure.getByText('The data could not be downloaded. Try again.', { exact: true }))
+    .element(failure.getByText('The data could not be downloaded.', { exact: true }))
     .toBeVisible();
   await advanceClock(3000);
   expect(failure.query()).not.toBeNull();
