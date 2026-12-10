@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { referencePatterns } from '../../samples/patterns';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
-import { prepareProject, type StudioProject } from '../project';
+import { newProject, prepareProject, type StudioProject } from '../project';
 import { applyOperation } from './apply';
 import type { OperationContext } from './types';
 
@@ -172,4 +173,73 @@ describe('data.setCells for a block', () => {
       message: 'The row identity cannot be edited.',
     });
   });
+});
+
+const ranking = newProject(
+  structuredClone(referencePatterns.find(({ id }) => id === 'ranking')!.spec),
+);
+
+describe('editing a visible key', () => {
+  it('refuses a duplicate visible key', () => {
+    const before = structuredClone(ranking);
+    expect(setCells(ranking, { row: 0, column: 'country' }, [['China']])).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: 'Another row already uses China. Each country must be different.',
+    });
+    expect(ranking).toEqual(before);
+  });
+
+  it("accepts a row's own key written back", () => {
+    expect(
+      setCells(ranking, { row: 0, column: 'country' }, [[String(ranking.source[0].country)]]),
+    ).toEqual({
+      ok: true,
+      project: prepareProject(ranking, ranking.recipe),
+      label: 'Edit country, row 1',
+    });
+  });
+
+  it.each(['', '   '])('refuses an empty visible key %j without changing the project', (text) => {
+    const before = structuredClone(ranking);
+    expect(setCells(ranking, { row: 0, column: 'country' }, [[text]])).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: 'Each row needs a country. Enter one that no other row uses.',
+    });
+    expect(ranking).toEqual(before);
+  });
+
+  it('checks a pasted key swap against the final rows', () => {
+    const source = ranking.source.map((row, index) =>
+      index < 2 ? { ...row, country: ranking.source[1 - index].country } : row,
+    );
+    expect(
+      setCells(ranking, { row: 0, column: 'country' }, [
+        [String(source[0].country)],
+        [String(source[1].country)],
+      ]),
+    ).toEqual({
+      ok: true,
+      project: prepareProject({ ...ranking, source }, ranking.recipe),
+      label: 'Paste 2 cells',
+    });
+  });
+});
+
+it.each([
+  ['China', 'Another row already uses China. Each Country name must be different.'],
+  ['', 'Each row needs a Country name. Enter one that no other row uses.'],
+])('uses the visible key label when refusing %j', (value, message) => {
+  const project: StudioProject = {
+    ...ranking,
+    sourceFields: { country: { type: 'text', label: 'Country name' } },
+  };
+  const before = structuredClone(project);
+  expect(setCells(project, { row: 0, column: 'country' }, [[value]])).toEqual({
+    ok: false,
+    reason: 'refused',
+    message,
+  });
+  expect(project).toEqual(before);
 });
