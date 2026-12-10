@@ -34,10 +34,10 @@ it('keeps Refine refusals plain while Data refusals carry the edit to retry', ()
     false,
   );
   expect(state.notice).toEqual({
-    tone: 'info',
+    tone: 'warning',
     source: 'command',
-    message:
-      '1 category repeats. Choose fields that tell them apart, or set a Summary on the Data step.',
+    message: '1 category repeats.',
+    body: 'Choose fields that tell them apart, or set a Summary on the Data step.',
   });
   expect(state.history).toEqual(original);
   const retry = {
@@ -46,9 +46,10 @@ it('keeps Refine refusals plain while Data refusals carry the edit to retry', ()
   } satisfies TypedOperationCall;
   expect(commands.apply(retry)).toBe(false);
   expect(state.notice).toEqual({
-    tone: 'info',
+    tone: 'warning',
     source: 'command',
-    message: '1 category repeats. Sum them, average them, or show a table.',
+    message: '1 category repeats.',
+    body: 'Sum them, average them, or show a table.',
     repeats: { error: new RepeatedObservationsError(1, ['region'], 'sales'), retry },
   });
   expect(state.history).toEqual(original);

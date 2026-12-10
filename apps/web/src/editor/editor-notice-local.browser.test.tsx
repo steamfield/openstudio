@@ -66,7 +66,7 @@ test.each(
     notice
       .getByRole('button')
       .elements()
-      .map((button) => button.textContent),
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent),
   ).toEqual(['Load the newer version', "Keep this tab's version"]);
 });
 
@@ -161,7 +161,7 @@ test('a deleted chart file shows the complete folder failed-save notice', async 
       .getByRole('button')
       .elements()
       .map((button) => button.getAttribute('aria-label') ?? button.textContent),
-  ).toEqual(['Download project', 'Dismiss notification']);
+  ).toEqual(['Dismiss notification', 'Download project']);
 });
 
 test('a dropped-edit notice remains visible while the local server is stopped', async () => {

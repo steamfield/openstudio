@@ -11,6 +11,7 @@ import { isRepeatRetry, repeatsCause } from '@openstudio/core/operations/repeat-
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { attachIfLoaded, loadedGeography } from '../../charts/geography';
+import type { EditorNotice } from '../state/state';
 import type { CommandDeps } from './commands';
 
 export {
@@ -30,7 +31,10 @@ export {
  */
 
 /** Where a refused operation's message goes: the notice row, or a dialog's own field. @throws From the callback. */
-export type OperationReport = (message: string) => void;
+export type OperationReport = (
+  message: string,
+  result: Extract<OperationResult, { ok: false }>,
+) => void;
 
 /** One assistant reply's identity and history-recording state for grouped undo. */
 export interface AssistantReply {
@@ -194,8 +198,62 @@ export function runOperation(
   report: OperationReport,
 ): boolean {
   const result = applyOperationResult(deps, call);
-  if (!result.ok) report(result.message);
+  if (!result.ok) report(result.message, result);
   return result.ok;
+}
+
+/** Splits the first sentence without breaking quoted values or decimal numbers. */
+export function splitNoticeMessage(message: string): { message: string; body?: string } {
+  let quote: string | undefined;
+  for (let index = 0; index < message.length; index++) {
+    const character = message[index];
+    if (quote) {
+      if (character === quote) quote = undefined;
+      continue;
+    }
+    if (character === '“') quote = '”';
+    else if (character === '‘') quote = '’';
+    else if (character === '"' || character === '`') quote = character;
+    else if (character === "'" && (index === 0 || /\s/.test(message[index - 1]))) quote = character;
+    else if (/[.!?]/.test(character) && /\s/.test(message[index + 1] ?? '')) {
+      const body = message.slice(index + 1).trim();
+      if (body) return { message: message.slice(0, index + 1), body };
+    }
+  }
+  return { message };
+}
+
+/** The editor's presentation of a failed operation; other callers keep the complete message. */
+export function operationFailureNotice(
+  result: Extract<OperationResult, { ok: false }>,
+): Pick<EditorNotice, 'message' | 'body' | 'details' | 'tone' | 'actions'> {
+  if (result.reason === 'invalid') {
+    const [body, ...details] = result.message.split('\n');
+    return {
+      tone: 'warning',
+      message: 'This change would break the chart',
+      body,
+      ...(details.length > 0 && { details }),
+    };
+  }
+  return {
+    ...splitNoticeMessage(result.message),
+    tone: result.reason === 'unexpected' || result.reason === 'unknown' ? 'danger' : 'warning',
+    ...(result.reason === 'unexpected' && { actions: ['downloadProject'] }),
+  };
+}
+
+/** Only a recoverable edit refusal goes stale after another edit or step. */
+export function clearsAfterEdit(
+  deps: CommandDeps,
+  result: Extract<OperationResult, { ok: false }>,
+): boolean {
+  return (
+    deps.getState().access !== 'viewer' &&
+    result.reason !== 'unexpected' &&
+    result.reason !== 'unknown' &&
+    !repeatsCause(result.cause)
+  );
 }
 
 /**
@@ -208,8 +266,8 @@ export function applyWithNotice(deps: CommandDeps, call: TypedOperationCall): bo
   const error = repeatsCause(result.cause);
   deps.dispatch({
     type: 'noticeShown',
-    message: result.message,
-    tone: 'info',
+    ...operationFailureNotice(result),
+    ...(clearsAfterEdit(deps, result) && { refusal: true }),
     ...(error && isRepeatRetry(call) && { repeats: { error, retry: call } }),
   });
   return false;
@@ -229,7 +287,7 @@ export function runOperations(
   label?: string,
 ): boolean {
   const applied = applyBatchResult(deps, calls, label);
-  if (!applied.ok) report(applied.message);
+  if (!applied.ok) report(applied.message, applied);
   return applied.ok;
 }
 

@@ -3,6 +3,7 @@
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { openDB, unwrap } from 'idb';
+import { act } from 'react';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
 import { App } from '../app/App';
@@ -244,11 +245,12 @@ test('the Notifications live region starts mounted and empty', async () => {
   await expect.element(notifications(studio)).toMatchTextContent(/^$/);
 });
 
-test('an export notice persists across steps and dismissal empties the live region', async () => {
+test('an export notice persists across steps within 3 seconds and dismissal empties the live region', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   captureProjectDownload();
   const liveRegion = notifications(studio);
   const message = /^Your PNG export is ready\.$/;
+  holdClock();
   const announcement = await liveRegion.findElement();
   await studio
     .getByRole('group', { name: 'Image', exact: true })
@@ -258,7 +260,8 @@ test('an export notice persists across steps and dismissal empties the live regi
 
   const steps = studio.getByRole('navigation', { name: 'Steps' });
   for (const name of [/^Data$/, /^Visualize$/, /^Publish(, \d+ checks?)?$/]) {
-    await steps.getByRole('link', { name }).click();
+    steps.getByRole('link', { name }).element().focus();
+    await studio.userEvent.keyboard('{Enter}');
     await expect.element(steps.getByRole('link', { name })).toHaveAttribute('aria-current', 'step');
     await expect.element(notice(studio).getByText(message)).toBeVisible();
   }
@@ -267,4 +270,184 @@ test('an export notice persists across steps and dismissal empties the live regi
   await expect.element(notice(studio)).not.toBeInTheDocument();
   await expect.element(liveRegion).toMatchTextContent(/^$/);
   expect(liveRegion.element()).toBe(announcement);
+});
+
+/** Hold the notice's delay and elapsed time together until cleanup. */
+function holdClock() {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
+
+async function readyCsv(studio: Studio) {
+  const download = studio.getByRole('button', { name: 'Download data', exact: true });
+  await studio.getByRole('banner').hover();
+  download.element().focus();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect
+    .element(notice(studio).getByText('Your CSV export is ready.', { exact: true }))
+    .toBeVisible();
+}
+
+test("A finished export's notice closes itself after 3 seconds", async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  captureProjectDownload();
+  holdClock();
+  await readyCsv(studio);
+  // No waiting commands between the boundary checks: those advance held timers.
+  await act(() => vi.advanceTimersByTimeAsync(2999));
+  expect(notice(studio).query()).not.toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(notice(studio).query()).toBeNull();
+  expect(notifications(studio).element().textContent).toBe('');
+});
+
+test("A failed export's notice stays until dismissed", async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {
+    throw new Error('Download blocked');
+  });
+  onTestFinished(() => click.mockRestore());
+  holdClock();
+  await studio.getByRole('button', { name: 'Download data', exact: true }).click();
+  const alert = notice(studio).getByRole('alert');
+  await expect
+    .element(alert.getByText('The data could not be downloaded. Try again.', { exact: true }))
+    .toBeVisible();
+  await advanceClock(3000);
+  expect(alert.query()).not.toBeNull();
+  await alert.getByRole('button', { name: 'Dismiss notification', exact: true }).click();
+  await expect.element(notice(studio)).not.toBeInTheDocument();
+});
+
+test("The close button sits at the right end of the notice's title line", async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  captureProjectDownload();
+  holdClock();
+  await readyCsv(studio);
+  const region = notice(studio).getByRole('status');
+  const title = region
+    .getByText('Your CSV export is ready.', { exact: true })
+    .element()
+    .getBoundingClientRect();
+  const close = region
+    .getByRole('button', { name: 'Dismiss notification', exact: true })
+    .element()
+    .getBoundingClientRect();
+  const bounds = region.element().getBoundingClientRect();
+  const centre = (close.top + close.bottom) / 2;
+  expect(centre).toBeGreaterThanOrEqual(title.top);
+  expect(centre).toBeLessThanOrEqual(title.bottom);
+  expect(close.left).toBeGreaterThanOrEqual(title.right);
+  expect(Math.abs(close.right - bounds.right)).toBeLessThanOrEqual(1);
+});
+
+/** Observe the new notice's appearance, so rendering time is outside its three seconds. */
+async function finishExport(studio: Studio, buttonName: string, message: string) {
+  await studio.getByRole('banner').hover();
+  const button = studio.getByRole('button', { name: buttonName, exact: true });
+  await expect.element(button).toBeEnabled();
+  button.element().focus();
+  const title = notice(studio).getByText(message, { exact: true });
+  const appeared = new Promise<number>((resolve) => {
+    const observer = new MutationObserver(() => {
+      const next = title.query();
+      if (next) {
+        observer.disconnect();
+        resolve(Date.now());
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    onTestFinished(() => observer.disconnect());
+  });
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(title).toBeVisible();
+  return appeared;
+}
+
+async function advanceClock(milliseconds: number) {
+  await act(() => vi.advanceTimersByTimeAsync(milliseconds));
+}
+
+test.each([
+  'PNG',
+  'SVG',
+  'embed',
+] as const)('A finished %s export notice closes after 3 seconds', async (format) => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  captureProjectDownload();
+  if (format === 'SVG') {
+    await studio
+      .getByRole('radiogroup', { name: 'Format', exact: true })
+      .getByText('SVG', { exact: true })
+      .click();
+  }
+  holdClock();
+  const appeared = await finishExport(
+    studio,
+    format === 'embed' ? 'Download embed' : 'Export image',
+    format === 'embed' ? 'Your embed is ready.' : `Your ${format} export is ready.`,
+  );
+  await advanceClock(2999 - (Date.now() - appeared));
+  expect(notice(studio).query()).not.toBeNull();
+  await advanceClock(1);
+  expect(notice(studio).query()).toBeNull();
+});
+
+test.each([
+  'hover',
+  'focus',
+] as const)('An export notice pauses while it has %s', async (interaction) => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  captureProjectDownload();
+  holdClock();
+  await readyCsv(studio);
+  await advanceClock(1000);
+  if (interaction === 'hover') await notice(studio).hover();
+  else
+    await act(() =>
+      notice(studio).getByRole('button', { name: 'Dismiss notification' }).element().focus(),
+    );
+  await advanceClock(5000);
+  expect(notice(studio).query()).not.toBeNull();
+  if (interaction === 'hover') await studio.getByRole('banner').hover();
+  else
+    await act(() =>
+      studio.getByRole('button', { name: 'Download data', exact: true }).element().focus(),
+    );
+  await advanceClock(2000);
+  expect(notice(studio).query()).toBeNull();
+});
+
+test('A second export restarts the notice countdown', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  captureProjectDownload();
+  holdClock();
+  await readyCsv(studio);
+  await advanceClock(2000);
+  await readyCsv(studio);
+  await advanceClock(2999);
+  expect(notice(studio).query()).not.toBeNull();
+  await advanceClock(1);
+  expect(notice(studio).query()).toBeNull();
+});
+
+test('An older export timer leaves a newer failure visible', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  captureProjectDownload();
+  holdClock();
+  await readyCsv(studio);
+  await advanceClock(2000);
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {
+    throw new Error('Download blocked');
+  });
+  onTestFinished(() => click.mockRestore());
+  await studio.userEvent.keyboard('{Enter}');
+  const failure = notice(studio).getByRole('alert');
+  await expect
+    .element(failure.getByText('The data could not be downloaded. Try again.', { exact: true }))
+    .toBeVisible();
+  await advanceClock(3000);
+  expect(failure.query()).not.toBeNull();
 });

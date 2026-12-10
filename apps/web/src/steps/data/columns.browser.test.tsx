@@ -171,10 +171,13 @@ test('Hide is refused for a column the chart uses, and the column stays as it wa
 
   await expect
     .element(
-      notification(studio).getByText('Rate is used by the chart. Choose another field first.', {
+      notification(studio).getByText('Rate is used by the chart.', {
         exact: true,
       }),
     )
+    .toBeVisible();
+  await expect
+    .element(notification(studio).getByText('Choose another field first.', { exact: true }))
     .toBeVisible();
   await expect
     .element(header(studio, 'Rate').getByText('Hidden', { exact: true }))
@@ -202,20 +205,26 @@ test('Delete is refused for a column the chart uses and for a column a filter us
   await chooseColumnAction(studio, 'Rate', /^Delete/);
   await expect
     .element(
-      notification(studio).getByText('Rate is used by the chart. Choose another field first.', {
+      notification(studio).getByText('Rate is used by the chart.', {
         exact: true,
       }),
     )
     .toBeVisible();
 
+  await expect
+    .element(notification(studio).getByText('Choose another field first.', { exact: true }))
+    .toBeVisible();
   await chooseColumnAction(studio, 'Region', /^Delete/);
   await expect
     .element(
       notification(studio).getByText(
-        'Region is used by the recipe step “Filtered: Region = North”. Remove that step first.',
+        'Region is used by the recipe step “Filtered: Region = North”.',
         { exact: true },
       ),
     )
+    .toBeVisible();
+  await expect
+    .element(notification(studio).getByText('Remove that step first.', { exact: true }))
     .toBeVisible();
   await expect.element(columnButton(grid(studio), 'Rate')).toBeVisible();
   await expect.element(columnButton(grid(studio), 'Region')).toBeVisible();

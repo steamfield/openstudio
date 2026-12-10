@@ -14,8 +14,7 @@ import { failChartWrites, restoreChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 
 const FULL_TITLE = 'This browser is out of space';
-const FULL_BODY =
-  'Closing this tab will lose your unsaved edits. Download this project to keep your work. Saving starts again when you choose Try saving again.';
+const FULL_BODY = 'Download the project to keep them.';
 const CONFLICT_TITLE = 'This chart was changed in another tab.';
 
 test('a full store offers Download project first and retries the same edit', async () => {

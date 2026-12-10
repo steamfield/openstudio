@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Button } from './Button';
 import { classes } from './classes';
 import { Icon } from './Icon';
 
@@ -21,6 +22,8 @@ export interface NoticeProps {
   children?: ReactNode;
   /** Buttons that fix it, set in a row beside or under the text. */
   actions?: ReactNode;
+  /** Closes the notice from the right end of its title row. */
+  onDismiss?(): void;
   /**
    * Whether the notice is a live region with its tone's role (default true).
    * False renders it with no role, for a caller whose own live region already
@@ -42,7 +45,14 @@ const TITLE_COLOR_BY_TONE: Record<NoticeTone, string> = {
 };
 
 /** An inline notice. */
-export function Notice({ tone = 'info', title, children, actions, isLive = true }: NoticeProps) {
+export function Notice({
+  tone = 'info',
+  title,
+  children,
+  actions,
+  onDismiss,
+  isLive = true,
+}: NoticeProps) {
   const showsWarningIcon = tone !== 'info';
 
   return (
@@ -50,10 +60,38 @@ export function Notice({ tone = 'info', title, children, actions, isLive = true 
       role={isLive ? ROLE_BY_TONE[tone] : undefined}
       className="flex flex-col gap-2 border-t border-t-line-strong border-b border-b-line py-3 text-ink-2"
     >
-      <p className={classes('type-body-strong flex items-center gap-2', TITLE_COLOR_BY_TONE[tone])}>
-        {showsWarningIcon && <Icon name="warning" />}
-        {title}
-      </p>
+      {onDismiss ? (
+        <div className="flex items-start gap-2">
+          <p
+            className={classes(
+              'type-body-strong flex min-w-0 flex-1 items-center gap-2 self-center',
+              TITLE_COLOR_BY_TONE[tone],
+            )}
+          >
+            {showsWarningIcon && (
+              <span role="img" aria-label="Warning" className="inline-flex shrink-0">
+                <Icon name="warning" />
+              </span>
+            )}
+            {title}
+          </p>
+          <span className="shrink-0">
+            <Button
+              variant="ghost"
+              icon="close"
+              aria-label="Dismiss notification"
+              onPress={onDismiss}
+            />
+          </span>
+        </div>
+      ) : (
+        <p
+          className={classes('type-body-strong flex items-center gap-2', TITLE_COLOR_BY_TONE[tone])}
+        >
+          {showsWarningIcon && <Icon name="warning" />}
+          {title}
+        </p>
+      )}
       {children && <div className="type-body">{children}</div>}
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>

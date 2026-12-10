@@ -29,8 +29,11 @@ import {
   applyAssistantCall,
   applyOperationResult,
   applyWithNotice,
+  clearsAfterEdit,
+  operationFailureNotice,
   runOperation,
   runOperations,
+  splitNoticeMessage,
 } from './run-operation';
 import {
   chooseSample,
@@ -159,11 +162,15 @@ export interface EditorCommands {
 }
 
 const DOWNLOAD_FAILED_MESSAGE =
-  'The project could not be downloaded. Reload the page and try again.';
+  "The project file couldn't be made. Keep this tab open, your edits are still here.";
 
-/** Shows `message` in the notice row. */
-function showNotice(deps: CommandDeps, message: string, tone: 'info' | 'danger' = 'info'): void {
-  deps.dispatch({ type: 'noticeShown', message, tone });
+/** Shows an operation failure with its severity and recovery actions. */
+function showNotice(deps: CommandDeps, result: Extract<OperationResult, { ok: false }>): void {
+  deps.dispatch({
+    type: 'noticeShown',
+    ...operationFailureNotice(result),
+    ...(clearsAfterEdit(deps, result) && { refusal: true }),
+  });
 }
 
 /** The document as it is when the command runs. */
@@ -195,11 +202,13 @@ async function deleteOpenChart(deps: CommandDeps): Promise<void> {
     await deleteChart(chart.store, chart.id, Date.now(), chart.location);
   } catch (error) {
     console.error('Could not delete the chart.', error);
-    showNotice(
-      deps,
-      `Could not delete this chart. ${libraryFailureDetail(error, chart.location)}`,
-      'danger',
-    );
+    deps.dispatch({
+      type: 'noticeShown',
+      ...splitNoticeMessage(
+        `Could not delete this chart. ${libraryFailureDetail(error, chart.location)}`,
+      ),
+      tone: 'danger',
+    });
     return;
   }
   if (chart.currentHash() === from) {
@@ -219,7 +228,8 @@ function downloadProject(deps: CommandDeps): void {
     if (!refused) console.error('Project download failed.', error);
     deps.dispatch({
       type: 'noticeShown',
-      message: refused ? error.message : DOWNLOAD_FAILED_MESSAGE,
+      ...splitNoticeMessage(refused ? error.message : DOWNLOAD_FAILED_MESSAGE),
+      actions: ['downloadProject', 'openJson'],
       tone: 'danger',
     });
   }
@@ -262,13 +272,18 @@ export function createCommands(deps: CommandDeps): EditorCommands {
     applyAssistantCall: (call, reply) => applyAssistantCall(deps, call, reply),
     apply: (call) => applyWithNotice(deps, call),
     applyAll: (calls, label, onRefused) =>
-      runOperations(deps, calls, onRefused ?? ((message) => showNotice(deps, message)), label),
+      runOperations(
+        deps,
+        calls,
+        onRefused ?? ((_message, result) => showNotice(deps, result)),
+        label,
+      ),
     undo: () => deps.dispatch({ type: 'undone' }),
     redo: () => deps.dispatch({ type: 'redone' }),
     chooseSample: (id) => chooseSample(deps, id),
     rename(title) {
-      runOperation(deps, { name: 'document.rename', input: { title } }, (message) =>
-        showNotice(deps, message),
+      runOperation(deps, { name: 'document.rename', input: { title } }, (_message, result) =>
+        showNotice(deps, result),
       );
     },
     duplicateChart: () => duplicateOpenChart(deps),

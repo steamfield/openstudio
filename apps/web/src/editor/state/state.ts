@@ -85,6 +85,8 @@ export interface EditorNotice {
   message: string;
   /** What to do next, under the title. */
   body?: string;
+  /** Further validation messages, behind Details. */
+  details?: readonly string[];
   /** Set on a refused operation, the kind of notice a later good edit may clear. */
   refusal?: true;
   /** Recoveries offered as buttons, in order. */
@@ -328,6 +330,7 @@ export type EditorAction =
       message: string;
       tone: EditorNoticeTone;
       body?: string;
+      details?: readonly string[];
       refusal?: true;
       actions?: readonly EditorNoticeAction[];
       repeats?: EditorNotice['repeats'];
@@ -358,7 +361,13 @@ function applyHistory(state: EditorState, history: NamedHistory): EditorState {
   if (history === state.history || state.access === 'viewer') return state;
   // The edit actions carry no time and their dispatchers live outside this module, so the
   // first unsaved edit is stamped here. Later edits keep the earlier time.
-  return { ...state, history, autosaveArmed: true, unsavedSince: state.unsavedSince ?? Date.now() };
+  return {
+    ...state,
+    history,
+    autosaveArmed: true,
+    unsavedSince: state.unsavedSince ?? Date.now(),
+    notice: state.notice?.refusal ? null : state.notice,
+  };
 }
 
 /** An undo or redo: the history step, with the open table column checked against the restored spec. */
@@ -432,6 +441,7 @@ const documentReducers = {
               // Equal outside projects must still become the saved snapshot autosave tracks.
               present: project,
             },
+      notice: state.notice?.refusal ? null : state.notice,
       patch: null,
       assistantRequest: null,
       markedChange: null,
@@ -555,7 +565,8 @@ const reducers: ActionReducers = {
     return next === state || state.changeReveal === null ? next : { ...next, changeReveal: null };
   },
   routeChanged: (state, action) => {
-    const next = canvasReducers.routeChanged(state, action);
+    const routed = canvasReducers.routeChanged(state, action);
+    const next = routed.notice?.refusal ? { ...routed, notice: null } : routed;
     const { route } = action;
     const stays = route.name === 'visualize' && route.tab === state.changeReveal?.tab;
     return state.changeReveal === null || stays ? next : { ...next, changeReveal: null };
