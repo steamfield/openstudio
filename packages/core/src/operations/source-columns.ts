@@ -7,7 +7,7 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { regionKeyMatch } from '../geography/predicates';
 import { RESERVED_HEADINGS } from '../import/table';
-import { prepareProject, type StudioProject, sourceIdentityField } from '../project';
+import { lockedIdentityField, prepareProject, type StudioProject } from '../project';
 import type { ColumnMeta, PublishedDataPolicy } from '../project-format/types';
 import { stepColumns } from '../recipe/broken';
 import { kindOf } from '../recipe/kinds';
@@ -52,9 +52,6 @@ export interface SetColumnHiddenInput {
   hidden: boolean;
 }
 
-const HEADING_SENTENCE = 'Give every column a unique, nonempty heading.';
-const RESERVED_SENTENCE = 'Rename the reserved column heading before importing.';
-
 /** Every key in the source rows, identity included, in first-seen order. */
 function sourceKeys(source: readonly DataRow[]): string[] {
   return [...new Set(source.flatMap(Object.keys))];
@@ -62,7 +59,7 @@ function sourceKeys(source: readonly DataRow[]): string[] {
 
 /** The source columns the grid shows: every key except the row identity. */
 function dataColumns(project: StudioProject): string[] {
-  const identity = sourceIdentityField(project);
+  const identity = lockedIdentityField(project);
   return sourceKeys(project.source).filter(
     (key) => key !== identity && project.sourceFields?.[key]?.role !== 'identity',
   );
@@ -74,7 +71,16 @@ function dataColumns(project: StudioProject): string[] {
  */
 function checkedColumn(project: StudioProject, column: string): string {
   if (dataColumns(project).includes(column)) return column;
-  throw new OperationRefusedError(`“${column}” is not an editable source column.`);
+  if (
+    column === lockedIdentityField(project) ||
+    project.sourceFields?.[column]?.role === 'identity'
+  )
+    throw new OperationRefusedError(
+      'This column is set by the import and can’t be edited. Edit another column instead.',
+    );
+  throw new OperationRefusedError(
+    `“${column}” is not in the table. Choose a column in the table to edit.`,
+  );
 }
 
 /**
@@ -84,8 +90,13 @@ function checkedColumn(project: StudioProject, column: string): string {
 function checkedHeading(project: StudioProject, name: string, renaming?: string): string {
   const heading = name.trim();
   const taken = sourceKeys(project.source).filter((key) => key !== renaming);
-  if (!heading || taken.includes(heading)) throw new OperationRefusedError(HEADING_SENTENCE);
-  if (RESERVED_HEADINGS.has(heading)) throw new OperationRefusedError(RESERVED_SENTENCE);
+  if (!heading) throw new OperationRefusedError('The heading is empty. Enter a column name.');
+  if (taken.includes(heading))
+    throw new OperationRefusedError(
+      `Another column is already called “${heading}”. Choose a different heading.`,
+    );
+  if (RESERVED_HEADINGS.has(heading))
+    throw new OperationRefusedError(`“${heading}” is reserved. Choose another heading.`);
   const writer = sourceKeys(project.source).includes(heading)
     ? undefined
     : project.recipe.find((step) =>
@@ -95,44 +106,48 @@ function checkedHeading(project: StudioProject, name: string, renaming?: string)
       );
   if (writer)
     throw new OperationRefusedError(
-      `${heading} is written by the recipe step “${stepLabel(writer)}”. Choose another name.`,
+      `${heading} is created by “${stepLabel(writer)}”. Choose another heading.`,
     );
   return heading;
 }
 
 /**
  * Refuses when the chart reads `column`.
- * @throws {OperationRefusedError} "Rate is used by the chart. Choose another field first."
+ * @throws {OperationRefusedError} "Rate is in the chart. Take it out in Visualize before deleting or hiding it."
  */
 function refuseIfChartReads(project: StudioProject, column: string): void {
   if (chartColumns(project.spec).includes(column))
-    throw new OperationRefusedError(`${column} is used by the chart. Choose another field first.`);
+    throw new OperationRefusedError(
+      `${column} is in the chart. Take it out in Visualize before deleting or hiding it.`,
+    );
 }
 
 /**
  * Refuses when the map matches its places on `column`, since removing it would leave every
  * place unmatched.
- * @throws {OperationRefusedError} "The map matches places on State. Choose another place column first."
+ * @throws {OperationRefusedError} With the place column and where to choose another.
  */
 function refuseIfMapMatches(project: StudioProject, column: string): void {
   if (regionKeyMatch(project)?.columns.includes(column))
     throw new OperationRefusedError(
-      `The map matches places on ${column}. Choose another place column first.`,
+      `The map uses ${column} to match places. Choose another place column in Visualize first.`,
     );
 }
 
 /**
  * Refuses when one of `steps` reads `column`, naming the first such step.
  * @throws {OperationRefusedError} The Columns sentence for a step RFC 05's Columns owns, else
- * "Rate is used by the recipe step “Filtered: Rate = 5”. Remove that step first."
+ * "Rate is used by “Filtered: Rate = 5”. Remove that step in Data first."
  */
 export function refuseIfStepReads(steps: readonly RecipeStep[], column: string): void {
   const step = steps.find((candidate) => stepColumns(candidate).includes(column));
   if (!step) return;
   if (step.owner === 'columns')
-    throw new OperationRefusedError(`${column} is a value in Columns. Remove it there first.`);
+    throw new OperationRefusedError(
+      `${column} is a value in Columns. Remove it in Visualize before deleting or hiding it.`,
+    );
   throw new OperationRefusedError(
-    `${column} is used by the recipe step “${stepLabel(step)}”. Remove that step first.`,
+    `${column} is used by “${stepLabel(step)}”. Remove that step in Data first.`,
   );
 }
 
@@ -202,10 +217,8 @@ export function addColumn(project: StudioProject, input: AddColumnInput): Studio
 /**
  * The project with `column` renamed everywhere it is named, through `renameColumn` in
  * `src/core/rename-column.ts`, keeping `columns[name].importedAs`.
- * @throws {OperationRefusedError} "Give every column a unique, nonempty heading." for an empty
- * name or one another column (the row identity included) has; "Rename the reserved column
- * heading before importing." for a reserved name; "“Rate” is not an editable source column."
- * for an unknown column or the row identity; the recipe-writer sentence for a name a step writes.
+ * @throws {OperationRefusedError} With the heading and next step for an empty, duplicate,
+ * reserved or recipe-created name, or a column that cannot be edited.
  * @throws {ProjectFormatError} When the renamed recipe or chart does not prepare.
  */
 export function renameSourceColumn(
@@ -234,11 +247,8 @@ function policyWithout(policy: PublishedDataPolicy, column: string): PublishedDa
 /**
  * The project without `column` in the source, its field and column metadata, a table's source
  * columns or the published policy's lists.
- * @throws {OperationRefusedError} "Rate is used by the chart. Choose another field first.";
- * "Rate is used by the recipe step “Filtered: Rate = 5”. Remove that step first." (named with
- * `stepLabel`, found with `stepColumns`); "Rate is a value in Columns. Remove it there first."
- * for a Columns-owned step; "The map matches places on State. Choose another place column
- * first." for a map's place column; "Keep at least one column." for the last column.
+ * @throws {OperationRefusedError} Naming where the column is used and how to remove it,
+ * or offering an alternative when deleting would leave no columns.
  * @throws {ProjectFormatError} When the recipe or chart no longer prepares.
  */
 export function deleteSourceColumn(
@@ -246,11 +256,11 @@ export function deleteSourceColumn(
   { column }: DeleteColumnInput,
 ): StudioProject {
   checkedColumn(project, column);
+  if (dataColumns(project).length === 1)
+    throw new OperationRefusedError('A table needs at least one column. Clear its cells instead.');
   refuseIfChartReads(project, column);
   refuseIfMapMatches(project, column);
   refuseIfStepReads(project.recipe, column);
-  if (dataColumns(project).length === 1)
-    throw new OperationRefusedError('Keep at least one column.');
   const { sourceFields, columns, sourceColumns, published } = project;
   const next: StudioProject = {
     ...project,

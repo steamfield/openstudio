@@ -11,9 +11,13 @@ import { Icon } from './Icon';
  * section is in view.
  * @throws Never.
  */
-export type SectionMark =
+export type SectionMark = (
   | { revealKey: string; clearLabel: string; onClear(): void; flash?: never }
-  | { revealKey: string; flash: true; onFlashEnd?(): void };
+  | { revealKey: string; flash: true; onFlashEnd?(): void }
+) & {
+  /** A one-shot focus handoff after this section expands. Color inputs keep their caret. */
+  focus?: { key: string; field: string; group?: string; selectText?: boolean; onHandled(): void };
+};
 
 /** The mark for the immediate section, never its nested disclosures. @throws Never. */
 export const SectionMarkContext = createContext<SectionMark | null>(null);
@@ -34,6 +38,8 @@ export interface SectionProps {
   defaultExpanded?: boolean;
   /** The section body, usually {@link Field} rows. Hidden while collapsed. */
   children: ReactNode;
+  /** A pointer-selected field when this section has no selection mark. */
+  focusRequest?: SectionMark['focus'];
 }
 
 const HEAD_CLASSES =
@@ -98,13 +104,19 @@ function SectionHead({
 }
 
 /** A collapsible inspector section; its head is a button with `aria-expanded`. @throws Never. */
-export function Section({ title, meta, defaultExpanded = true, children }: SectionProps) {
+export function Section({
+  title,
+  meta,
+  defaultExpanded = true,
+  children,
+  focusRequest,
+}: SectionProps) {
   const mark = useContext(SectionMarkContext);
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [revealed, setRevealed] = useState<string | undefined>(undefined);
   const [flashKey, setFlashKey] = useState<string | undefined>(undefined);
   const section = useRef<HTMLDivElement>(null);
-  const revealKey = mark?.revealKey;
+  const revealKey = mark?.revealKey ?? focusRequest?.key;
   if (revealKey !== revealed) {
     setRevealed(revealKey);
     if (revealKey !== undefined) setExpanded(true);
@@ -113,6 +125,39 @@ export function Section({ title, meta, defaultExpanded = true, children }: Secti
   useEffect(() => {
     if (revealKey !== undefined) section.current?.scrollIntoView({ block: 'nearest' });
   }, [revealKey]);
+  const focus = focusRequest ?? mark?.focus;
+  useEffect(() => {
+    if (!focus) return;
+    // OpenChart focuses its SVG after reporting selection. Wait until that event and the
+    // disclosure's expansion finish, and cancel when a newer selection or chart replaces it.
+    const frame = requestAnimationFrame(() => {
+      const scope = focus.group
+        ? Array.from(
+            section.current?.querySelectorAll<HTMLElement>('[role="group"], fieldset') ?? [],
+          ).find((group) => group.getAttribute('aria-label') === focus.group)
+        : section.current;
+      const controls = scope?.querySelectorAll<HTMLElement>('input, textarea, [role="radiogroup"]');
+      const named = Array.from(controls ?? []).find(
+        (control) =>
+          control.getAttribute('aria-label') === focus.field && control.checkVisibility(),
+      );
+      const input = named?.matches('[role="radiogroup"]')
+        ? named.querySelector<HTMLInputElement>('input:checked')
+        : named;
+      if (input && !input.closest('[inert]')) {
+        input.scrollIntoView({ block: 'nearest' });
+        input.focus({ preventScroll: true });
+        if (
+          focus.selectText !== false &&
+          (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) &&
+          input.type !== 'radio'
+        )
+          input.select();
+      }
+      focus.onHandled();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focus]);
   const flash = mark?.flash ? mark : null;
   // Under reduced motion the flash has no animation to end, so it ends once the section is in view.
   useEffect(() => {

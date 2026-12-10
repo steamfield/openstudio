@@ -184,8 +184,8 @@ function chartReads(project: StudioProject): string[] {
  * The project prepared again for its new headings: as it is when the chart still finds every
  * column it reads, else with the chart's fields picked again for its type from the new columns.
  * A map is never picked again, since its build needs the loaded boundaries.
- * @throws {OperationRefusedError} "year is used by the chart. Choose another field first." when
- * the chart is a map or custom chart, whose fields cannot be picked again.
+ * @throws {OperationRefusedError} When a map or custom chart loses a column, naming the column
+ * to take out in Visualize before changing the header row or swapping rows and columns.
  * @throws {CompositionError} When the new columns cannot make the chart's type.
  */
 function preparedAgain(
@@ -197,8 +197,15 @@ function preparedAgain(
   const lost = chartReads(previous).find((column) => !available.has(column));
   if (lost === undefined) return prepareProject(project, project.recipe);
   const def = chartTypeDef(previous.chartType);
-  if (!def || mapOf(previous.spec))
-    throw new OperationRefusedError(`${lost} is used by the chart. Choose another field first.`);
+  if (!def || mapOf(previous.spec)) {
+    const action =
+      readingOf(previous).transposed !== readingOf(project).transposed
+        ? 'swapping rows and columns'
+        : 'changing the header row';
+    throw new OperationRefusedError(
+      `${lost} is in the chart. Take it out in Visualize before ${action}.`,
+    );
+  }
   const spec = def.build(
     table.spec,
     autoAssign(

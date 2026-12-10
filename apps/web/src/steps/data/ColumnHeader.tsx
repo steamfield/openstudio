@@ -9,15 +9,21 @@
 
 import type { DataRow } from '@opendata-ai/openchart-core';
 import type { FieldType } from '@openstudio/core/document';
+import { CellReadError } from '@openstudio/core/errors';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import type { OperationResult } from '@openstudio/core/operations/types';
 import { cellText, columnFormat } from '@openstudio/core/reading/cells';
 import { columnSummary } from '@openstudio/core/reading/column-summary';
 import { readColumn } from '@openstudio/core/reading/detect';
 import { formatLabel } from '@openstudio/core/reading/format-label';
 import type { ColumnFormat, ColumnReading } from '@openstudio/core/reading/types';
-import { type JSX, useMemo, useState } from 'react';
+import { type JSX, useId, useMemo, useRef, useState } from 'react';
+import { Popover } from 'react-aria-components';
+import { reportOperationFailure } from '../../editor/commands/run-operation';
+import { useEditor } from '../../editor/EditorProvider';
 import { Badge, Button, HoverCard, Icon, type IconName } from '../../ui';
 import { ColumnMenu } from './ColumnMenu';
+import { ColumnReadingRefusal } from './ColumnNotices';
 import type { GridColumn } from './grid/types';
 import { RenameColumnDialog } from './RenameColumnDialog';
 
@@ -45,10 +51,10 @@ export interface ColumnHeaderProps {
   /** Whether the project hides the column from the chart and readers; the grid sizes its header row from the same value. */
   hidden: boolean;
   /**
-   * Applies one operation, such as `data.setColumnType`, as one undo step; false when it is
-   * refused, and the notice row says why.
+   * Applies one operation, such as `data.setColumnType`, as one undo step, returning its
+   * result for a refusal beside the header.
    */
-  onApply(call: TypedOperationCall): boolean;
+  onApply(call: TypedOperationCall): OperationResult;
 }
 
 const TYPE_ICONS: Record<FieldType, IconName> = {
@@ -180,19 +186,43 @@ export function ColumnHeader({
     () => readHeader(rows, column, type, format),
     [rows, column, type, format],
   );
+  const { commandDeps } = useEditor();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const errorId = useId();
   const [renaming, setRenaming] = useState(false);
+  const [attempt, setFailure] = useState<{
+    rows: readonly DataRow[];
+    call: Extract<TypedOperationCall, { name: 'data.setColumnType' }>;
+  } | null>(null);
+  if (attempt && attempt.rows !== rows) setFailure(null);
+  const failure = attempt?.rows === rows ? attempt : null;
+  function apply(call: TypedOperationCall): boolean {
+    const result = onApply(call);
+    if (!result.ok && result.cause instanceof CellReadError && call.name === 'data.setColumnType')
+      setFailure({ call, rows });
+    else {
+      setFailure(null);
+      if (!result.ok) reportOperationFailure(commandDeps, call, result);
+    }
+    return result.ok;
+  }
   const trigger = (
     <HoverCard
       content={<HeaderCard label={label} summary={summary} samples={samples} type={type} />}
     >
-      <Button variant="ghost" aria-label={`${column} column, ${label}. Open column menu`}>
+      <Button
+        ref={triggerRef}
+        aria-describedby={failure ? errorId : undefined}
+        variant="ghost"
+        aria-label={`${column} column, ${label}. Open column menu`}
+      >
         <Icon name={TYPE_ICONS[type]} />
         <span className="type-label-strong max-w-48 truncate">{column}</span>
       </Button>
     </HoverCard>
   );
   return (
-    <div className="grid gap-1">
+    <div className="relative grid gap-1">
       <div className={type === 'number' ? 'flex justify-end' : 'flex'}>
         <ColumnMenu
           column={column}
@@ -203,9 +233,31 @@ export function ColumnHeader({
           trigger={trigger}
           hidden={hidden}
           onRename={() => setRenaming(true)}
-          onApply={onApply}
+          onApply={apply}
         />
       </div>
+      {failure && (
+        <Popover
+          triggerRef={triggerRef}
+          isOpen
+          isNonModal
+          placement="bottom start"
+          shouldCloseOnInteractOutside={() => false}
+          className="z-20 w-80 overlay-frame px-3 text-left"
+        >
+          <section id={errorId} aria-label={`${column} column error`}>
+            <ColumnReadingRefusal
+              column={column}
+              texts={texts}
+              format={columnFormat(failure.call.input.type, failure.call.input.format)}
+              onDismiss={() => setFailure(null)}
+              onRead={() =>
+                apply({ ...failure.call, input: { ...failure.call.input, unreadable: 'empty' } })
+              }
+            />
+          </section>
+        </Popover>
+      )}
       <RenameColumnDialog column={column} isOpen={renaming} onClose={() => setRenaming(false)} />
       {hasSubline(rows, { key: column, type, format, hidden }) && (
         <div

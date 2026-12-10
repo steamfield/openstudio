@@ -82,7 +82,7 @@ function useShownValue<T>(value: T, isHidden: boolean): T | undefined {
 interface ColumnSelect {
   selectColumns: boolean;
   selectedColumn: TableColumnSelection | null;
-  onColumnSelect: (selection: TableColumnSelection | null) => void;
+  onColumnSelect: (selection: TableColumnSelection | null, pointer?: boolean) => void;
 }
 
 /**
@@ -96,8 +96,14 @@ function useColumnSelect(spec: SupportedSpec, isHidden: boolean): ColumnSelect {
   const index = table ? selectedColumnIndex(table, state.tableColumn) : null;
   const selectedColumn =
     index === null || !state.tableColumn ? null : { field: state.tableColumn.field, index };
-  const onColumnSelect = (selection: TableColumnSelection | null): void => {
-    dispatch({ type: 'tableColumnSelected', selection });
+  const onColumnSelect = (selection: TableColumnSelection | null, pointer?: boolean): void => {
+    const changed =
+      selection?.field !== selectedColumn?.field || selection?.index !== selectedColumn?.index;
+    dispatch({
+      type: 'tableColumnSelected',
+      selection,
+      field: pointer && changed ? 'Column heading' : undefined,
+    });
     if (selection && route.name === 'visualize' && route.tab !== 'refine')
       navigate({ name: 'visualize', tab: 'refine' });
   };

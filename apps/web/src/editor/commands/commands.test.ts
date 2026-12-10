@@ -88,7 +88,13 @@ describe('editor commands: operation batches', () => {
       ]),
     ).toBe(false);
     expect(dispatched).toEqual([
-      { type: 'noticeShown', message: 'Motion applies to charts. Choose a chart type first.' },
+      {
+        type: 'noticeShown',
+        message: 'Motion applies to charts.',
+        body: 'Choose a chart type first.',
+        tone: 'warning',
+        refusal: true,
+      },
     ]);
   });
 
@@ -112,7 +118,10 @@ describe('editor commands: failures that are bugs', () => {
     expect(dispatched).toEqual([
       {
         type: 'noticeShown',
-        message: 'This change could not be applied. Reload the page and try again.',
+        message: "That change didn't work.",
+        body: 'Your chart is unchanged. If it keeps failing, download the project, then reload.',
+        tone: 'danger',
+        actions: ['downloadProject'],
       },
     ]);
     expect(log.mock.calls).toEqual([['Operation layout.setMotion failed', expect.any(TypeError)]]);
@@ -194,8 +203,10 @@ describe('editor commands: downloadProject', () => {
     expect(dispatched).toEqual([
       {
         type: 'noticeShown',
-        message: 'This project exceeds 20 MB. Reduce the source data before saving.',
+        message: 'This project exceeds 20 MB.',
+        body: 'Reduce the source data before saving.',
         tone: 'danger',
+        actions: ['downloadProject', 'openJson'],
       },
     ]);
   });
@@ -224,7 +235,15 @@ describe('editor commands: refused edits', () => {
         input: { title: 'x'.repeat(MAX_PROJECT_BYTES) },
       }),
     ).toBe(false);
-    expect(dispatched).toEqual([{ type: 'noticeShown', message: OVERSIZE_MESSAGE }]);
+    expect(dispatched).toEqual([
+      {
+        type: 'noticeShown',
+        message: 'This change would break the chart',
+        body: OVERSIZE_MESSAGE,
+        tone: 'warning',
+        refusal: true,
+      },
+    ]);
     expect(commands.apply({ name: 'document.rename', input: { title: 'Revenue' } })).toBe(true);
     expect(dispatched.slice(1)).toEqual([
       { type: 'operationApplied', project: titled('Revenue'), label: 'Rename to “Revenue”' },
@@ -327,18 +346,18 @@ describe('exports without an open chart', () => {
   }>([
     {
       command: 'exportImage',
-      message: 'The image could not be made. Try again.',
+      message: "The image couldn't be made. Try again, or export SVG.",
       label: 'Export failed.',
     },
     {
       command: 'downloadEmbed',
       label: 'Embed export failed.',
-      message: 'The embed could not be made. Reload the page and try again.',
+      message: "The embed couldn't be made. Try again.",
     },
     {
       command: 'openTestEmbed',
       label: 'Embed export failed.',
-      message: 'The embed could not be made. Reload the page and try again.',
+      message: "The embed couldn't be made. Try again.",
     },
   ])('refuses $command instead of omitting the theme store', async ({
     command,
@@ -348,8 +367,8 @@ describe('exports without an open chart', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       const { commands, dispatched } = commandsOver(stateWith(untitled));
-      await commands[command]();
-      expect(dispatched).toEqual([{ type: 'exportStarted' }, { type: 'exportFailed', message }]);
+      expect(await commands[command]()).toEqual({ tone: 'danger', message });
+      expect(dispatched).toEqual([{ type: 'exportStarted' }, { type: 'exportStopped' }]);
       expect(error.mock.calls).toEqual([
         [label, new Error('A chart must be open to export its fonts.')],
       ]);

@@ -8,17 +8,41 @@ import type { EditorRoute, VisualizeTab } from '../../app/routes';
 export interface PartRoute {
   part: ChartRef;
   tab?: VisualizeTab;
+  field?: string;
 }
 
-/** Keeps Annotate in place and opens the inspector for parts selected on other Visualize tabs. @throws Never. */
+/** Opens the inspector that owns a part; pointer selections may also request its named input. @throws Never. */
 export function routeSelection(
   element: ElementRef,
   spec: SupportedSpec,
   route: EditorRoute,
+  pointer = false,
+  placing = false,
 ): PartRoute | null {
   if (route.name !== 'visualize') return null;
   const part = refFromElement(element, spec);
-  if (!part || !['axis', 'series', 'legend', 'annotation'].includes(part.kind)) return null;
-  if (route.tab === 'annotate') return { part };
-  return { part, tab: part.kind === 'annotation' ? 'annotate' : 'refine' };
+  if (!part || !['axis', 'series', 'legend', 'annotation', 'chrome'].includes(part.kind))
+    return null;
+  if (route.tab === 'annotate' && placing && part.kind === 'axis') return { part };
+  const tab = part.kind === 'annotation' || part.kind === 'chrome' ? 'annotate' : 'refine';
+  let field: string | undefined;
+  if (pointer) {
+    if (part.kind === 'chrome')
+      field = {
+        title: 'Title',
+        subtitle: 'Description',
+        footer: 'Notes',
+        source: 'Source name',
+        byline: 'Byline',
+      }[part.key];
+    if (part.kind === 'annotation') {
+      const note =
+        'annotations' in spec ? spec.annotations?.find(({ id }) => id === part.id) : null;
+      field = note?.type === 'text' ? 'Text' : 'Label';
+    }
+    if (part.kind === 'axis') field = `${part.axis.toUpperCase()} axis title`;
+    if (part.kind === 'series') field = part.name ? `${part.name} color` : 'Blank series color';
+    if (part.kind === 'legend') field = 'Legend position';
+  }
+  return { part, ...(route.tab === tab ? {} : { tab }), ...(field ? { field } : {}) };
 }

@@ -9,7 +9,7 @@
  * and "Cancel". A refusal stays on the dialog's error line.
  */
 
-import { type StudioProject, sourceIdentityField } from '@openstudio/core/project';
+import { lockedIdentityField, type StudioProject } from '@openstudio/core/project';
 import type { RecipeStep } from '@openstudio/core/recipe/types';
 import { type JSX, useState } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
@@ -20,7 +20,7 @@ const TITLE = 'Stack columns into series';
 
 /** The source columns an author can stack: every grid column except the row identity. */
 function stackableColumns(project: StudioProject): string[] {
-  const identity = sourceIdentityField(project);
+  const identity = lockedIdentityField(project);
   return gridColumns(project.source, project.sourceFields).filter((column) => column !== identity);
 }
 

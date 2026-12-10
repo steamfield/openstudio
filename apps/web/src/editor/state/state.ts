@@ -71,12 +71,26 @@ export type EditorDialog = 'import' | 'json' | 'fix';
  */
 export type NoticeSource = 'draft' | 'save' | 'export' | 'command' | 'conflict';
 
+/** `info` for progress and recoveries, `warning` for a refusal the author can fix, `danger` for a failure. */
+export type EditorNoticeTone = 'info' | 'warning' | 'danger';
+
+/** A recovery the notice row offers as a button. */
+export type EditorNoticeAction = 'downloadProject' | 'openJson';
+
 /** A message in the notice row under the top bar. */
 export interface EditorNotice {
-  /** `info` for progress and recoveries, `danger` for a failure that needs action. */
-  tone: 'info' | 'danger';
-  /** What happened, then what to do. */
+  /** How the row shows it: its title color, icon and live-region role. */
+  tone: EditorNoticeTone;
+  /** What happened: the row's title. */
   message: string;
+  /** What to do next, under the title. */
+  body?: string;
+  /** Further validation messages, behind Details. */
+  details?: readonly string[];
+  /** Set on a refused operation, the kind of notice a later good edit may clear. */
+  refusal?: true;
+  /** Recoveries offered as buttons, in order. */
+  actions?: readonly EditorNoticeAction[];
   /** What raised it, which decides the actions the row offers. */
   source: NoticeSource;
   /** The reason a write failed, when the source is save. */
@@ -128,6 +142,8 @@ export interface EditorState {
   unavailableReason: string | null;
   /** The Visualize tab the step link reopens. */
   visualizeTab: VisualizeTab;
+  /** The step the last `routeChanged` named, so a refusal clears on a step change and not a tab change. */
+  routeStep: EditorRoute['name'] | null;
 
   /** The question the chart type suggestions answer. */
   question: DesignQuestion | null;
@@ -169,6 +185,8 @@ export interface EditorState {
    * route leaves its Visualize tab, so returning never replays it.
    */
   changeReveal: ChangeReveal | null;
+  /** A pointer-selected Inspector input, consumed after its section opens. Never saved. */
+  focusRequest: { key: string; field: string } | null;
   /** Stable ids of notes the canonical layout could not place. */
   unplaced: string[];
   /** Numeric ticks drawn in the canonical layout. */
@@ -219,6 +237,7 @@ export function initialEditorState(): EditorState {
     access: 'owner',
     unavailableReason: null,
     visualizeTab: 'refine',
+    routeStep: null,
     question: null,
     roles: {},
     width: 768,
@@ -231,6 +250,7 @@ export function initialEditorState(): EditorState {
     assistantSetupVisible: false,
     markedChange: null,
     changeReveal: null,
+    focusRequest: null,
     unplaced: [],
     drawnTicks: {},
     placementTool: null,
@@ -285,7 +305,8 @@ export type EditorAction =
         ref?: string;
       } | null;
     }
-  | { type: 'partSelected'; part: ChartRef }
+  | { type: 'partSelected'; part: ChartRef; field?: string }
+  | { type: 'focusRequestHandled'; key: string }
   | { type: 'partDeselected'; part: ChartRef }
   | { type: 'placementReported'; ids: string[] }
   | { type: 'ticksReported'; ticks: DrawnTicks }
@@ -296,7 +317,7 @@ export type EditorAction =
   | { type: 'replayed' }
   | { type: 'previewYearChanged'; year: string }
   | { type: 'diagnosticsChanged'; diagnostics: DesignDiagnostic[] }
-  | { type: 'tableColumnSelected'; selection: TableColumnSelection | null }
+  | { type: 'tableColumnSelected'; selection: TableColumnSelection | null; field?: string }
   | { type: 'renderFailed'; message: string }
   | { type: 'renderRecovered' }
   | { type: 'dataViewChanged'; view: DataView }
@@ -307,14 +328,17 @@ export type EditorAction =
   | { type: 'exportStarted' }
   | { type: 'exportStopped' }
   | { type: 'exportEnded'; message: string }
-  | { type: 'exportFailed'; message: string }
   | { type: 'dialogOpened'; dialog: 'import' | 'json'; importDraft?: string | null }
   | { type: 'fixPreviewed'; patch: SpecPatch }
   | { type: 'dialogClosed' }
   | {
       type: 'noticeShown';
       message: string;
-      tone?: EditorNotice['tone'];
+      tone: EditorNoticeTone;
+      body?: string;
+      details?: readonly string[];
+      refusal?: true;
+      actions?: readonly EditorNoticeAction[];
       repeats?: EditorNotice['repeats'];
     }
   | { type: 'noticeDismissed' }
@@ -343,7 +367,13 @@ function applyHistory(state: EditorState, history: NamedHistory): EditorState {
   if (history === state.history || state.access === 'viewer') return state;
   // The edit actions carry no time and their dispatchers live outside this module, so the
   // first unsaved edit is stamped here. Later edits keep the earlier time.
-  return { ...state, history, autosaveArmed: true, unsavedSince: state.unsavedSince ?? Date.now() };
+  return {
+    ...state,
+    history,
+    autosaveArmed: true,
+    unsavedSince: state.unsavedSince ?? Date.now(),
+    notice: state.notice?.refusal ? null : state.notice,
+  };
 }
 
 /** An undo or redo: the history step, with the open table column checked against the restored spec. */
@@ -354,6 +384,7 @@ function restoreHistory(state: EditorState, history: NamedHistory): EditorState 
     ...next,
     markedChange: null,
     changeReveal: null,
+    focusRequest: null,
     tableColumn: selectionAfterHistory(next.tableColumn, history.present.spec),
     selectedPart: partAfterHistory(next.selectedPart, history.present.spec),
   };
@@ -386,6 +417,7 @@ function openedProject(
     selectedPart: null,
     markedChange: null,
     changeReveal: null,
+    focusRequest: null,
     assistantSetupVisible: false,
     unplaced: [],
     drawnTicks: {},
@@ -417,10 +449,12 @@ const documentReducers = {
               // Equal outside projects must still become the saved snapshot autosave tracks.
               present: project,
             },
+      notice: state.notice?.refusal ? null : state.notice,
       patch: null,
       assistantRequest: null,
       markedChange: null,
       changeReveal: null,
+      focusRequest: null,
       dialog: state.dialog === 'fix' ? null : state.dialog,
       saveStatus: 'saved',
       saveFailureKind: null,
@@ -470,6 +504,7 @@ const documentReducers = {
     selectedPart: null,
     markedChange: null,
     changeReveal: null,
+    focusRequest: null,
     unplaced: [],
     drawnTicks: {},
     placementTool: null,
@@ -502,19 +537,31 @@ const inspectorReducers = {
     state.assistantSetupVisible === visible ? state : { ...state, assistantSetupVisible: visible },
   // A reveal replaces an earlier pressed mark, which would otherwise shadow it.
   changeRevealed: (state, { reveal }) =>
-    withChangedColumn({ ...state, changeReveal: reveal, markedChange: null }, reveal),
+    withChangedColumn(
+      { ...state, changeReveal: reveal, focusRequest: null, markedChange: null },
+      reveal,
+    ),
   changeRevealEnded: (state, { key }) =>
     state.changeReveal?.key === key ? { ...state, changeReveal: null } : state,
   changeMarked: (state, { change }) =>
     withChangedColumn(
-      { ...state, markedChange: change, changeReveal: null, selectedPart: null },
+      {
+        ...state,
+        markedChange: change,
+        changeReveal: null,
+        focusRequest: null,
+        selectedPart: null,
+      },
       change,
     ),
-  tableColumnSelected: (state, { selection }) => ({
+  focusRequestHandled: (state, { key }) =>
+    state.focusRequest?.key === key ? { ...state, focusRequest: null } : state,
+  tableColumnSelected: (state, { selection, field }) => ({
     ...state,
     tableColumn: selection,
     markedChange: null,
     changeReveal: null,
+    focusRequest: field ? { key: crypto.randomUUID(), field } : null,
   }),
 } satisfies Partial<ActionReducers>;
 
@@ -540,8 +587,10 @@ const reducers: ActionReducers = {
     return next === state || state.changeReveal === null ? next : { ...next, changeReveal: null };
   },
   routeChanged: (state, action) => {
-    const next = canvasReducers.routeChanged(state, action);
     const { route } = action;
+    const routed = { ...canvasReducers.routeChanged(state, action), routeStep: route.name };
+    const stepChanged = state.routeStep !== null && state.routeStep !== route.name;
+    const next = stepChanged && routed.notice?.refusal ? { ...routed, notice: null } : routed;
     const stays = route.name === 'visualize' && route.tab === state.changeReveal?.tab;
     return state.changeReveal === null || stays ? next : { ...next, changeReveal: null };
   },

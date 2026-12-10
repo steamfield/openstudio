@@ -1,21 +1,24 @@
 /** Rows-to-chart guidance through the real editor, sessions and external network boundary. */
-import { pendingTableProject } from '@openstudio/core/new-chart';
+import { newChartFromText, pendingTableProject } from '@openstudio/core/new-chart';
 import { parseProject } from '@openstudio/core/project';
 import { beforeAll, expect, it, onTestFinished, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
-import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
+import { openSentOptions, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
 import {
   buildFindDataChart,
   findDataKeys,
   modelText,
+  modelTools,
   proposalAnswers,
   sendFindData,
   stubFindDataModel,
 } from '../test/find-data';
+import { annotatedProject } from '../test/fixtures/annotate-projects';
 import { candidates, openData } from '../test/one-composer';
 import { renderStudio } from '../test/studio';
+import { sectionHead } from '../test/visualize-step';
 import { buildTurnMessage } from './assistant-preview';
 import { forgetKey, keepKey } from './keys/vault';
 
@@ -28,7 +31,6 @@ const CHOOSE_SENTENCE = 'Choose a chart type in Visualize.';
 const EXAMPLES = [
   'Show Rent by State as a bar chart',
   'Write a title and description that say what the data shows',
-  'Point out the highest Rent',
 ];
 
 it('clears the composer after Use and guides empty chat with local examples, route choices and Suggest charts', async () => {
@@ -54,8 +56,8 @@ it('clears the composer after Use and guides empty chat with local examples, rou
   const next = panel.getByRole('region', { name: 'Next step', exact: true });
   await expect.element(next.getByRole('heading', { name: HEADING, exact: true })).toBeVisible();
   await expect
-    .element(next)
-    .toHaveTextContent(
+    .poll(() => next.element().textContent)
+    .toBe(
       `${HEADING}${SENTENCE}Suggest chartsChoose a chart typeOr ask for something specific${EXAMPLES.join('')}`,
     );
   expect(
@@ -81,8 +83,8 @@ it('clears the composer after Use and guides empty chat with local examples, rou
     .element(next.getByRole('button', { name: 'Suggest charts', exact: true }))
     .not.toBeInTheDocument();
   await expect
-    .element(next)
-    .toHaveTextContent(
+    .poll(() => next.element().textContent)
+    .toBe(
       `${HEADING}${CHOOSE_SENTENCE}Choose a chart typeOr ask for something specific${EXAMPLES.join('')}`,
     );
   await expect.element(request).toHaveValue('Keep this chat draft');
@@ -124,7 +126,12 @@ it('clears the composer after Use and guides empty chat with local examples, rou
 it('empty guidance disappears after Send and stays absent for a restored conversation and a chart without data', async () => {
   await findDataKeys();
   const model = stubFindDataModel([() => modelText('Revenue differs across companies.')]);
-  const studio = await renderStudio({ hash: '#/data', charts: [pendingTableProject('No data')] });
+  // A plain table still has guidance; the revenue sample is a finished line chart, which has none.
+  const studio = await renderStudio({
+    project: newChartFromText('year,Rate\n2024,4\n2025,5'),
+    hash: '#/data',
+    charts: [pendingTableProject('No data')],
+  });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   const next = panel.getByRole('heading', { name: HEADING, exact: true });
@@ -178,7 +185,10 @@ it('empty guidance explains a missing model and is removed in a viewer', async (
     vi.unstubAllGlobals();
   });
   const model = { bodies };
-  const studio = await renderStudio({ hash: '#/data' });
+  const studio = await renderStudio({
+    project: newChartFromText('year,Rate\n2024,4\n2025,5'),
+    hash: '#/data',
+  });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   const next = panel.getByRole('region', { name: 'Next step', exact: true });
@@ -197,4 +207,229 @@ it('empty guidance explains a missing model and is removed in a viewer', async (
   await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toBeDisabled();
   await expect.element(next).not.toBeInTheDocument();
   expect(model.bodies).toEqual([]);
+});
+
+it('After picking a suggested chart, the next step no longer asks to choose a chart type', async () => {
+  await findDataKeys();
+  stubFindDataModel([
+    () =>
+      modelTools([
+        {
+          name: 'start_candidate',
+          input: { title: 'Rates over time', caption: 'Shows the trend' },
+        },
+        {
+          name: 'chartType_choose',
+          input: { type: 'line', assignment: { labels: ['year'], values: ['Rate'] } },
+        },
+        { name: 'text_set', input: { key: 'title', text: 'Rates over time' } },
+      ]),
+    () => modelText('Choose a chart.'),
+  ]);
+  const studio = await renderStudio({
+    project: newChartFromText('year,Rate\n2024,4\n2025,5'),
+    hash: '#/data',
+  });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  const next = panel.getByRole('region', { name: 'Next step', exact: true });
+  await next.getByRole('button', { name: 'Choose a chart type', exact: true }).click();
+  await expect
+    .poll(() => next.element().textContent)
+    .toBe(
+      `${HEADING}${CHOOSE_SENTENCE}Choose a chart typeOr ask for something specificShow Rate by year as a line chartWrite a title and description that say what the data shows`,
+    );
+  await studio.getByRole('link', { name: 'Data', exact: true }).click();
+  await next.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  const suggestions = panel.getByRole('group', { name: 'Suggested charts' });
+  await suggestions.getByRole('button', { name: 'Rates over time', exact: true }).click();
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Chart preview', exact: true })
+        .getByRole('img', { name: /^Line chart/ }),
+    )
+    .toBeVisible();
+  await expect
+    .poll(() => next.element().textContent)
+    .toBe(
+      'Next stepOr ask for something specificWrite a title and description that say what the data shows',
+    );
+});
+
+it('choosing a chart type and writing its description leaves only row-sharing offers', async () => {
+  await findDataKeys();
+  stubFindDataModel([]);
+  const studio = await renderStudio({ project: newChartFromText('year,Rate\n2024,4\n2025,5') });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  const next = panel.getByRole('region', { name: 'Next step', exact: true });
+  await expect
+    .element(next.getByRole('button', { name: 'Choose a chart type', exact: true }))
+    .toBeVisible();
+  await studio.getByRole('tab', { name: 'Chart type', exact: true }).click();
+  await studio
+    .getByRole('grid', { name: 'Lines and areas', exact: true })
+    .getByRole('row', { name: 'Line', exact: true })
+    .click();
+  await expect
+    .poll(() => next.element().textContent)
+    .toBe(
+      'Next stepOr ask for something specificWrite a title and description that say what the data shows',
+    );
+  await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
+  await studio
+    .getByRole('textbox', { name: 'Description', exact: true })
+    .fill('Rates across two years');
+  await expect.element(next).not.toBeInTheDocument();
+  const options = await openSentOptions(studio);
+  await options.getByText('Send rows for this chart', { exact: true }).click();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect
+    .poll(() => next.element().textContent)
+    .toBe('Next stepOr ask for something specificPoint out the highest Rate');
+  await next.getByRole('button', { name: 'Point out the highest Rate', exact: true }).click();
+  await expect
+    .element(panel.getByRole('textbox', { name: 'Request', exact: true }))
+    .toHaveValue('Point out the highest Rate');
+  const rows = await openSentOptions(studio);
+  await rows.getByText('Send rows for this chart', { exact: true }).click();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(next).not.toBeInTheDocument();
+  await expect
+    .element(panel.getByText('Or ask for something specific', { exact: true }))
+    .not.toBeInTheDocument();
+});
+
+it('A stale change row explains itself under the row', async () => {
+  await findDataKeys();
+  stubFindDataModel([
+    () =>
+      modelTools([
+        {
+          name: 'annotation_update',
+          input: { ref: 'annotation:later', changes: { text: 'Updated note' } },
+        },
+        { name: 'text_set', input: { key: 'title', text: 'A chart title' } },
+      ]),
+    () => modelText('Updated the chart.'),
+  ]);
+  const studio = await renderStudio({
+    project: annotatedProject(),
+    viewport: { width: 1440, height: 900 },
+  });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await panel
+    .getByRole('textbox', { name: 'Request', exact: true })
+    .fill('Update the note and title');
+  await panel.getByRole('button', { name: 'Send', exact: true }).click();
+  const changes = panel.getByRole('list', { name: 'What changed', exact: true });
+  const change = changes.getByRole('button', { name: 'Edit the note “Later”', exact: true });
+  await change.click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Text', exact: true }))
+    .toHaveValue('Updated note');
+  await studio.getByRole('button', { name: 'Remove Updated note', exact: true }).click();
+  await expect
+    .element(studio.getByRole('grid', { name: 'Annotations', exact: true }))
+    .toHaveTextContent('PeakTextRemove');
+  await change.click();
+  const row = changes.getByRole('group', { name: 'Edit the note “Later”', exact: true });
+  await expect
+    .poll(() => row.element().textContent)
+    .toBe('Edit the note “Later”That part of the chart is gone.');
+  await expect
+    .element(studio.getByRole('region', { name: 'Notification', exact: true }))
+    .not.toBeInTheDocument();
+  await changes
+    .getByRole('button', { name: 'Set the title to “A chart title”', exact: true })
+    .click();
+  await expect.poll(() => row.element().textContent).toBe('Edit the note “Later”');
+  await change.click();
+  await expect
+    .poll(() => row.element().textContent)
+    .toBe('Edit the note “Later”That part of the chart is gone.');
+  await panel.getByRole('button', { name: 'Assistant options', exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'New conversation', exact: true }).click();
+  await expect.element(changes).not.toBeInTheDocument();
+});
+
+it.each([
+  {
+    operation: 'annotation.remove',
+    tool: 'annotation_remove',
+    project: () => annotatedProject(),
+    input: { ref: 'annotation:later' },
+    label: 'Remove the note “Later”',
+    tab: 'Annotate',
+    section: 'Annotations',
+  },
+  {
+    operation: 'tableColumn.hide',
+    tool: 'tableColumn_hide',
+    project: () => newChartFromText('State,Rate\nIllinois,5\nWisconsin,4'),
+    input: { ref: 'column:Rate' },
+    label: 'Hide the Rate column',
+    tab: 'Refine',
+    section: 'Columns',
+  },
+])('a removing change row still opens its section: $operation', async ({
+  tool,
+  project,
+  input,
+  label,
+  tab,
+  section,
+}) => {
+  await findDataKeys();
+  stubFindDataModel([
+    () => modelTools([{ name: tool, input }]),
+    () => modelText('Removed the part.'),
+  ]);
+  const studio = await renderStudio({ project: project(), viewport: { width: 1440, height: 900 } });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await panel.getByRole('textbox', { name: 'Request', exact: true }).fill('Remove this part');
+  await panel.getByRole('button', { name: 'Send', exact: true }).click();
+  const row = panel
+    .getByRole('list', { name: 'What changed', exact: true })
+    .getByRole('group', { name: label, exact: true });
+  await expect.poll(() => row.element().textContent).toBe(label);
+  await expect
+    .element(panel.getByRole('log', { name: 'Conversation', exact: true }))
+    .toHaveAttribute('aria-busy', 'false');
+  await studio.getByRole('tab', { name: tab, exact: true }).click();
+  const head = sectionHead(studio, new RegExp(`^${section}(?: |$)`));
+  await expect.element(head).toHaveAttribute('aria-expanded', 'true');
+  if (section === 'Annotations') {
+    await expect
+      .poll(
+        () => studio.getByRole('grid', { name: 'Annotations', exact: true }).element().textContent,
+      )
+      .toBe('PeakTextRemove');
+  } else {
+    await expect
+      .element(studio.getByRole('checkbox', { name: 'Show Rate', exact: true }))
+      .not.toBeChecked();
+  }
+  await head.click();
+  await expect.element(head).toHaveAttribute('aria-expanded', 'false');
+  await studio.getByRole('tab', { name: 'Layout', exact: true }).click();
+  await row.getByRole('button', { name: label, exact: true }).click();
+  await expect
+    .element(studio.getByRole('tab', { name: tab, exact: true }))
+    .toHaveAttribute('aria-selected', 'true');
+  await expect.element(head).toHaveAttribute('aria-expanded', 'true');
+  await expect
+    .element(
+      studio
+        .getByRole('heading', { name: `${section} Clear the mark`, exact: true })
+        .getByRole('button', { name: 'Clear the mark', exact: true }),
+    )
+    .toBeVisible();
+  await expect.poll(() => row.element().textContent).toBe(label);
+  await expect
+    .element(studio.getByRole('region', { name: 'Notification', exact: true }))
+    .not.toBeInTheDocument();
 });

@@ -17,9 +17,11 @@ test('a download the browser refuses shows a danger notice without the raw error
 
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   await expect
-    .element(notice.getByRole('alert'))
-    .toHaveTextContent('The image could not be made. Try again.');
-  await expect.element(notice).not.toHaveTextContent('Blocked by the sandbox');
+    .element(studio.getByRole('group', { name: 'Image', exact: true }).getByRole('alert'))
+    .toHaveTextContent("The image couldn't be made.Try again, or export SVG.Try again");
+  await expect
+    .element(studio.getByRole('group', { name: 'Image', exact: true }).getByRole('alert'))
+    .not.toHaveTextContent('Blocked by the sandbox');
   expect(log.mock.calls).toEqual([['Export failed.', expect.any(DOMException)]]);
 
   click.mockRestore();
@@ -47,10 +49,12 @@ test('a refused data download reports one failure and a later download succeeds'
   await button.click();
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   await expect
-    .element(notice.getByRole('alert'))
-    .toHaveTextContent('The data could not be downloaded. Try again.');
+    .element(studio.getByRole('group', { name: 'Published data', exact: true }).getByRole('alert'))
+    .toHaveTextContent('The data could not be downloaded.Try again.Try again');
   expect(log.mock.calls).toEqual([['Data download failed.', failure]]);
-  await expect.element(notice).not.toHaveTextContent('Your CSV export is ready.');
+  await expect
+    .element(notice.getByText('Your CSV export is ready.', { exact: true }))
+    .not.toBeInTheDocument();
   click.mockRestore();
   const files = captureProjectDownload();
   await button.click();

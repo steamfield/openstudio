@@ -162,7 +162,7 @@ function shippedSpec(project: StudioProject, shipped: ShippedData): SupportedSpe
  * placeholder. Embeds and image export both refuse with it.
  */
 export const UNATTACHED_EXPORT_REFUSAL =
-  "This map's boundaries have not loaded, so it cannot be exported. Press Try again on the map, then export.";
+  "The map hasn't loaded yet. Press Try again on the map, then export.";
 
 /**
  * Builds the embed document from the project's spec (not the preview-year spec) and shipped data.

@@ -47,6 +47,7 @@ export interface CandidateBuilder {
 export function createCandidateBuilder(
   requestProject: StudioProject,
   onFinished: () => void,
+  signal?: AbortSignal,
 ): CandidateBuilder {
   let finished: ChartCandidate[] = [];
   let open: ChartCandidate | null = null;
@@ -54,7 +55,7 @@ export function createCandidateBuilder(
   function closeOpen(): void {
     const closing = open;
     open = null;
-    if (!closing?.calls.length) return;
+    if (signal?.aborted || !closing?.calls.length) return;
     finished = [...finished, closing];
     onFinished();
   }
@@ -63,14 +64,17 @@ export function createCandidateBuilder(
     finished: () => finished,
     project: () => open?.project ?? requestProject,
     open(title, caption) {
+      if (signal?.aborted) return;
       closeOpen();
       open = { title, caption, calls: [], project: requestProject };
     },
     async apply(call) {
+      if (signal?.aborted) return { ok: false, message: 'Stopped.' };
       if (!open) throw new Error(`${call.name} ran before any candidate opened.`);
       // The loop awaits each call before the next event, so the open candidate stays this one.
       const target = open;
       const unloaded = await loadBoundariesFor(target.project, call);
+      if (signal?.aborted) return { ok: false, message: 'Stopped.' };
       if (unloaded) return unloaded;
       const applied = applyWithBoundaries(target.project, () =>
         applyOperation(target.project, call, OPERATION_CONTEXT),

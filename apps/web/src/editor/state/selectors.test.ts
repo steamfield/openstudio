@@ -226,7 +226,11 @@ describe('editor selectors: the one primary per screen', () => {
     });
     expect(selectPrimaryAction(failed, route)).toBe('downloadProject');
 
-    const interrupted = editorReducer(failed, { type: 'noticeShown', message: 'Chart exported.' });
+    const interrupted = editorReducer(failed, {
+      type: 'noticeShown',
+      message: 'Chart exported.',
+      tone: 'info',
+    });
     expect(interrupted.notice).toEqual({
       tone: 'info',
       message: 'Chart exported.',

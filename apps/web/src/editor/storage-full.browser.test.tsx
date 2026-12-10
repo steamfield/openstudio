@@ -14,8 +14,7 @@ import { failChartWrites, restoreChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 
 const FULL_TITLE = 'This browser is out of space';
-const FULL_BODY =
-  'Closing this tab will lose your unsaved edits. Download this project to keep your work. Saving starts again when you choose Try saving again.';
+const FULL_BODY = 'Download the project to keep them.';
 const CONFLICT_TITLE = 'This chart was changed in another tab.';
 
 test('a full store offers Download project first and retries the same edit', async () => {
@@ -89,7 +88,14 @@ test('a refused edit leaves the full-storage recovery actions available', async 
 
   await readAs(studio, 'company', 'Number');
 
-  await expect.element(notice.getByText(/is not a number/)).toBeVisible();
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'company column error', exact: true })
+        .getByRole('status')
+        .getByText("Some company values aren't numbers", { exact: true }),
+    )
+    .toBeVisible();
   await expect.element(status).toHaveTextContent('Not saved');
   await expect.element(download).toBeVisible();
   await expect.element(retry).toBeVisible();
@@ -123,7 +129,14 @@ test('another editor message leaves both save conflict actions available', async
   await expect.element(notice.getByText(CONFLICT_TITLE, { exact: true })).toBeVisible();
 
   await readAs(studio, 'company', 'Number');
-  await expect.element(notice.getByText(/is not a number/)).toBeVisible();
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'company column error', exact: true })
+        .getByRole('status')
+        .getByText("Some company values aren't numbers", { exact: true }),
+    )
+    .toBeVisible();
   await expect.element(notice.getByText(CONFLICT_TITLE, { exact: true })).toBeVisible();
   await expect
     .element(notice.getByRole('button', { name: "Keep this tab's version", exact: true }))

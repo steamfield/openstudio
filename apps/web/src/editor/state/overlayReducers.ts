@@ -55,7 +55,6 @@ export const overlayReducers = {
   exportStarted: (state) => ({ ...state, exporting: true }),
   exportStopped: (state) => ({ ...state, exporting: false }),
   exportEnded: (state, { message }) => exportOutcome(state, message, 'info'),
-  exportFailed: (state, { message }) => exportOutcome(state, message, 'danger'),
   dialogOpened: (state, { dialog, importDraft = null }) => ({
     ...state,
     dialog,
@@ -65,9 +64,18 @@ export const overlayReducers = {
   dialogClosed: (state) => ({ ...state, dialog: null, importDraft: null, patch: null }),
   dataCellRevealed: (state, { cell }) => ({ ...state, revealedCell: cell }),
   dataCellRevealHandled: (state) => ({ ...state, revealedCell: null }),
-  noticeShown: (state, { message, tone = 'info', repeats }) => ({
+  noticeShown: (state, { message, tone, body, details, refusal, actions, repeats }) => ({
     ...state,
-    notice: { tone, message, source: 'command', ...(repeats && { repeats }) },
+    notice: {
+      tone,
+      message,
+      source: 'command',
+      ...(body !== undefined && { body }),
+      ...(details && { details }),
+      ...(refusal && { refusal }),
+      ...(actions && { actions }),
+      ...(repeats && { repeats }),
+    },
   }),
   noticeDismissed: (state) => ({ ...state, notice: null }),
   saveScheduled: (state) =>

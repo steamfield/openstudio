@@ -10,7 +10,6 @@ import {
   type OpenDataClient,
   OpenDataError,
 } from './client';
-import { OPENDATA_EXPIRED_COPY, UNREACHABLE_COPY } from './copy';
 
 /** How many datasets a search asks for and shows. */
 const RESULT_LIMIT = 10;
@@ -22,7 +21,9 @@ export type SearchStatus =
   | { kind: 'found'; lastFreeSearch: boolean }
   | { kind: 'noMatch' }
   | { kind: 'signupRequired' }
-  | { kind: 'failed'; message: string };
+  | { kind: 'disconnected' }
+  | { kind: 'unreachable' }
+  | { kind: 'refused'; detail: string; rateLimited: boolean };
 
 /** The datasets on show and the search text that found them. */
 interface ShownResults {
@@ -45,7 +46,7 @@ async function readOpenDataKey(): Promise<string | undefined> {
 
 /**
  * Forgets the stored OpenData key after OpenData rejected it. A failure is logged and not
- * rethrown: the author still learns the connection expired, which is what they can act on.
+ * rethrown: the author still gets a way to reconnect.
  */
 async function forgetRejectedKey(): Promise<void> {
   try {
@@ -69,13 +70,12 @@ function foundStatus(found: DiscoverResult, searchedWithKey: boolean): SearchSta
   return { kind: 'found', lastFreeSearch: !searchedWithKey && found.remaining === 1 };
 }
 
-/** The status a failed search shows: OpenData's own words where they help the author. */
+/** Keeps service detail separate from the page's recovery instructions. */
 function failureStatus(cause: unknown): SearchStatus {
-  if (!(cause instanceof OpenDataError)) return { kind: 'failed', message: UNREACHABLE_COPY };
+  if (!(cause instanceof OpenDataError)) return { kind: 'unreachable' };
   if (cause.kind === 'signupRequired') return { kind: 'signupRequired' };
-  if (cause.kind === 'network' || cause.kind === 'unavailable')
-    return { kind: 'failed', message: UNREACHABLE_COPY };
-  return { kind: 'failed', message: cause.message };
+  if (cause.kind === 'network' || cause.kind === 'unavailable') return { kind: 'unreachable' };
+  return { kind: 'refused', detail: cause.message, rateLimited: cause.kind === 'rateLimit' };
 }
 
 /**
@@ -156,9 +156,9 @@ export function useDatasetSearch(client: OpenDataClient, cache: DatasetSearchCac
         await forgetRejectedKey();
         setHasKey(false);
         if (!controller.signal.aborted) {
-          const failed: SearchStatus = { kind: 'failed', message: OPENDATA_EXPIRED_COPY };
-          cache.set(question, { shown, status: failed });
-          setStatus(failed);
+          // A revisit must try again, including when this question had an earlier cached answer.
+          cache.delete(question);
+          setStatus({ kind: 'disconnected' });
         }
         return;
       }

@@ -308,7 +308,7 @@ test('A manifest 404 shows one embed failure, no partial zip, and permits retry'
   await download(studio).click();
   await expect
     .element(studio.getByRole('alert'))
-    .toHaveTextContent('The embed could not be made. Reload the page and try again.');
+    .toHaveTextContent("The embed couldn't be made.Try again.Try again");
   expect(log.mock.calls).toEqual([
     [
       'Embed export failed.',
@@ -364,7 +364,7 @@ test('A failed fallback render logs its path once and downloads no partial embed
   await download(studio).click();
   await expect
     .element(studio.getByRole('alert'))
-    .toHaveTextContent('The embed could not be made. Reload the page and try again.');
+    .toHaveTextContent("The embed couldn't be made.Try again.Try again");
   expect(log.mock.calls).toEqual([
     ['Embed export failed.', new Error('Could not render fallback.png.', { cause: failure })],
   ]);
@@ -672,7 +672,7 @@ for (const body of ['json', 'arrayBuffer'] as const) {
     await download(studio).click();
     await expect
       .element(studio.getByRole('alert'))
-      .toHaveTextContent('The embed could not be made. Reload the page and try again.');
+      .toHaveTextContent("The embed couldn't be made.Try again.Try again");
     expect(log.mock.calls).toEqual([
       ['Embed export failed.', new Error(`Could not fetch ${path}.`, { cause: failure })],
     ]);

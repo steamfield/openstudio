@@ -8,11 +8,12 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import { fieldType, MAX_IMPORT_ROWS } from '../document';
-import { prepareProject, type StudioProject, sourceIdentityField } from '../project';
+import { lockedIdentityField, prepareProject, type StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
 import type { ColumnMeta } from '../project-format/types';
 import { columnFormat, readCell } from '../reading/cells';
 import { callInput, defineOperation, readNumber, readObject, readString } from './define';
+import { withRowIdentity } from './row-identity';
 import { emptyRows, ROW_LIMIT_SENTENCE, sourceColumnNames } from './source-rows';
 import {
   type AnyOperationDef,
@@ -80,12 +81,17 @@ export function setCellsLabel({ start, cells }: SetCellsInput): string {
  */
 function startColumnIndex(project: StudioProject, columns: readonly string[], column: string) {
   if (
-    column === sourceIdentityField(project) ||
+    column === lockedIdentityField(project) ||
     project.sourceFields?.[column]?.role === 'identity'
   )
-    throw new OperationRefusedError('The row identity cannot be edited.');
+    throw new OperationRefusedError(
+      'This column is set by the import and can’t be edited. Edit another column instead.',
+    );
   const index = columns.indexOf(column);
-  if (index < 0) throw new OperationRefusedError(`“${column}” is not an editable source column.`);
+  if (index < 0)
+    throw new OperationRefusedError(
+      `“${column}” is not in the table. Choose a column in the table to edit.`,
+    );
   return index;
 }
 
@@ -180,10 +186,45 @@ function preparedWithSource(project: StudioProject, source: DataRow[]): StudioPr
 }
 
 /**
+ * Checks only keys the block writes, so an added, unfinished row can stay empty while its
+ * other cells are edited. Compare the final rows so a paste may swap two existing keys.
+ * @throws {OperationRefusedError} When an edited visible key is empty or another row uses it.
+ */
+function checkEditedKeys(
+  project: StudioProject,
+  source: DataRow[],
+  targets: readonly string[],
+  top: number,
+  values: readonly unknown[][],
+): void {
+  const key = project.sourceKey;
+  if (!key || project.sourceFields?.[key]?.role === 'identity') return;
+  const label = project.sourceFields?.[key]?.label ?? key;
+  const column = targets.indexOf(key);
+  if (column < 0) return;
+  const counts = new Map<string, number>();
+  for (const row of source) {
+    const value = String(row[key] ?? '');
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  for (const [index, row] of values.entries()) {
+    if (column >= row.length) continue;
+    const value = String(source[top + index][key] ?? '');
+    if (!value.trim())
+      throw new OperationRefusedError(
+        `Each row needs a ${label}. Enter one that no other row uses.`,
+      );
+    if ((counts.get(value) ?? 0) > 1)
+      throw new OperationRefusedError(
+        `Another row already uses “${value}”. Each ${label} must be different.`,
+      );
+  }
+}
+
+/**
  * The project with the block written and the recipe replayed.
  * @throws {OperationRefusedError} When the block starts in the row identity column or a column
- * the source lacks, or would take the source past 20,000 rows ("Studio accepts up to 20,000
- * rows."), or when the written rows fail the table check.
+ * the source lacks, or would take the table past the 20,000-row limit, or when the written rows fail the table check.
  * @throws {CellReadError} With the cell sentence when a value does not read in its column's format.
  * @throws {ProjectFormatError} When the recipe or chart no longer fits the source.
  */
@@ -202,12 +243,17 @@ export function setCells(
   const targets = [...existing, ...added];
   const values = readBlock(project, targets, cells);
   const withColumns = withAddedColumns(project, added);
+  const addressed =
+    start.row + cells.length > project.source.length
+      ? withRowIdentity(withColumns, context)
+      : withColumns;
   const source = writtenSource(
-    withColumns,
+    addressed,
     { top: start.row, targets, added, values },
     context.newId,
   );
-  return preparedWithSource(withColumns, source);
+  checkEditedKeys(addressed, source, targets, start.row, values);
+  return preparedWithSource(addressed, source);
 }
 
 /** Every operation in this module, registered by `registry.ts`. */

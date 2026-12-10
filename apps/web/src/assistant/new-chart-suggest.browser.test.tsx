@@ -9,7 +9,7 @@ import type { OperationCall } from '@openstudio/core/operations/types';
 import { newProject } from '@openstudio/core/project';
 import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { svgDataUrl } from '../library/ChartThumb';
 import { openStore } from '../store/open-store';
 import { forgetProvider, openSentOptions } from '../test/assistant';
@@ -43,17 +43,29 @@ afterEach(async () => {
 function provider(exchanges: readonly RecordedExchange[] = candidates.exchanges, holdAt = -1) {
   const original = globalThis.fetch;
   let turn = 0;
+  const requests: unknown[] = [];
+  let heldSignal: AbortSignal | undefined;
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
     if (!request.url.startsWith('http://localhost:11434/')) return original(input, init);
     if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
+    requests.push(JSON.parse(await request.text()));
     const current = turn++;
     if (current === holdAt) {
+      heldSignal = request.signal;
       const body = new ReadableStream<Uint8Array>({
         start(controller) {
-          request.signal.addEventListener('abort', () => controller.error(request.signal.reason), {
-            once: true,
-          });
+          held.resolve();
+          // Hold cancellation settlement so the next message must work before finally runs.
+          request.signal.addEventListener(
+            'abort',
+            () => {
+              void release.promise.then(() => controller.error(request.signal.reason));
+            },
+            { once: true },
+          );
         },
       });
       return new Response(body, { headers: { 'content-type': 'text/event-stream' } });
@@ -71,6 +83,51 @@ function provider(exchanges: readonly RecordedExchange[] = candidates.exchanges,
       request.signal,
     );
   });
+  onTestFinished(() => release.resolve());
+  return {
+    requests,
+    held: held.promise,
+    release: () => release.resolve(),
+    aborted: () => heldSignal?.aborted === true,
+  };
+}
+
+/** A documented OpenAI turn with two model sequencing errors. */
+function failedTurn(): RecordedExchange {
+  const event = (choices: unknown[]) => ({
+    frame: `data: ${JSON.stringify({
+      id: 'chatcmpl-failed',
+      object: 'chat.completion.chunk',
+      created: 1796140900,
+      model: 'test-model',
+      choices,
+    })}\n\n`,
+  });
+  return {
+    ...candidates.exchanges[0],
+    events: [
+      event([
+        {
+          index: 0,
+          delta: {
+            role: 'assistant',
+            tool_calls: [0, 1].map((index) => ({
+              index,
+              id: `bad${index}`,
+              type: 'function',
+              function: {
+                name: 'start_candidate',
+                arguments: JSON.stringify({ title: '', caption: 'Compare revenue' }),
+              },
+            })),
+          },
+          finish_reason: null,
+        },
+      ]),
+      event([{ index: 0, delta: {}, finish_reason: 'tool_calls' }]),
+      { frame: 'data: [DONE]\n\n' },
+    ],
+  };
 }
 
 async function connect(studio: Studio, remember = false) {
@@ -258,22 +315,101 @@ it.each([
   await expect.element(group).not.toBeInTheDocument();
 });
 
+it('Picks a finished suggestion while the next is still building', async () => {
+  const network = provider(candidates.exchanges, 1);
+  const project = newProject(structuredClone(revenueSpec));
+  const studio = await renderStudio({ hash: '#/data', project });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await connect(studio);
+  await suggest(studio);
+  await network.held;
+  await expect
+    .element(studio.getByRole('status', { name: 'Building Revenue trend', exact: true }))
+    .toHaveTextContent('Building Revenue trend');
+  const group = studio.getByRole('group', { name: 'Suggested charts' });
+  await expect.element(group.getByRole('button', { name: TITLES[0], exact: true })).toBeEnabled();
+  expect(
+    group
+      .getByRole('button')
+      .elements()
+      .map((button) => button.textContent),
+  ).toEqual([`${TITLES[0]}${CAPTIONS[0]}`]);
+  await group.getByRole('button', { name: TITLES[0], exact: true }).click();
+  await expect
+    .element(studio.getByRole('link', { name: 'Visualize', exact: true }))
+    .toHaveAttribute('aria-current', 'step');
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Assistant: Revenue by company');
+  const changed = applyOperations(project, FIRST_CALLS, { now: Date.now, newId: () => 'id' });
+  if (!changed.ok) throw new Error(changed.message);
+  expect(await readDocument(studio)).toEqual(changed.project.spec);
+  network.release();
+});
+
+it('Picking mid-run stops the run', async () => {
+  const network = provider(candidates.exchanges, 1);
+  const studio = await renderStudio({ hash: '#/data' });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await connect(studio);
+  await suggest(studio);
+  await network.held;
+  const beforePick = structuredClone(network.requests);
+  await studio
+    .getByRole('group', { name: 'Suggested charts' })
+    .getByRole('button', { name: TITLES[0], exact: true })
+    .click();
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toBeEnabled();
+  await expect
+    .element(studio.getByRole('button', { name: 'Stop', exact: true }))
+    .not.toBeInTheDocument();
+  expect(network.requests).toEqual(beforePick);
+  expect(network.aborted()).toBe(true);
+  await request.fill('Update the title');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(studio.getByRole('log').getByText('Here are three candidates.', { exact: true }))
+    .toBeVisible();
+  await expect.element(request).toBeEnabled();
+  const messageRequests = structuredClone(network.requests);
+  expect(messageRequests.slice(0, -1)).toEqual(beforePick);
+  expect(messageRequests.at(-1)).toEqual(
+    expect.objectContaining({
+      messages: [
+        expect.objectContaining({ role: 'system' }),
+        expect.objectContaining({
+          role: 'user',
+          content: expect.stringContaining('Update the title'),
+        }),
+      ],
+    }),
+  );
+  network.release();
+  await studio.getByRole('link', { name: 'Data', exact: true }).click();
+  await expect
+    .element(studio.getByRole('region', { name: 'Chart suggestions' }))
+    .not.toBeInTheDocument();
+  expect(network.requests).toEqual(messageRequests);
+});
+
 it('shows finished candidates during a run, stops through the composer and clears them without an edit', async () => {
-  provider(candidates.exchanges, 1);
+  const network = provider(candidates.exchanges, 1);
   const studio = await renderStudio({ hash: '#/data' });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio);
   await suggest(studio);
   const group = studio.getByRole('group', { name: 'Suggested charts' });
-  await expect.element(group.getByRole('button', { name: TITLES[0], exact: true })).toBeDisabled();
+  await expect.element(group.getByRole('button', { name: TITLES[0], exact: true })).toBeEnabled();
   await expect
-    .element(studio.getByRole('status').filter({ hasText: 'Suggesting charts' }))
+    .element(studio.getByRole('status', { name: 'Building Revenue trend', exact: true }))
     .toBeVisible();
   await expect.element(studio.getByRole('button', { name: 'Clear suggestions' })).toBeDisabled();
   await studio.getByRole('button', { name: 'Stop', exact: true }).click();
+  network.release();
   await expect.element(group.getByRole('button', { name: TITLES[0], exact: true })).toBeEnabled();
   await expect
-    .element(studio.getByText('Suggesting charts', { exact: true }))
+    .element(studio.getByRole('status', { name: 'Building Revenue trend', exact: true }))
     .not.toBeInTheDocument();
   expect(
     group
@@ -295,6 +431,92 @@ it('shows finished candidates during a run, stops through the composer and clear
         .getByRole('button', { name: 'Suggest charts' }),
     )
     .toBeDisabled();
+});
+
+it('A refused pick explains the mismatch and offers Suggest again', async () => {
+  provider([...candidates.exchanges, ...candidates.exchanges]);
+  const studio = await renderStudio({ hash: '#/data' });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await connect(studio);
+  await suggest(studio);
+  const group = studio.getByRole('group', { name: 'Suggested charts' });
+  await expect.element(group.getByRole('button', { name: TITLES[2], exact: true })).toBeEnabled();
+  await studio
+    .getByRole('button', { name: 'company column, Text. Open column menu', exact: true })
+    .click();
+  await studio.getByRole('menuitem', { name: /^Rename/ }).click();
+  const dialog = studio.getByRole('dialog', { name: /^Rename/ });
+  await dialog.getByRole('textbox').fill('Business');
+  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+  const before = await readDocument(studio);
+  await group.getByRole('button', { name: TITLES[2], exact: true }).click();
+  const notice = studio.getByRole('region', { name: 'Chart suggestions' }).getByRole('status');
+  await expect
+    .element(notice.getByText('This suggestion no longer fits the data', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      notice.getByText('“company” is not in the table. Choose a column in the table to edit.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  expect(await readDocument(studio)).toEqual(before);
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Rename company to Business');
+  await notice.getByRole('button', { name: 'Suggest again', exact: true }).click();
+  await expect.element(group.getByRole('button', { name: TITLES[2], exact: true })).toBeEnabled();
+  await expect.element(notice).not.toBeInTheDocument();
+});
+
+it('A failed suggestion run offers Try again above the list', async () => {
+  provider([candidates.exchanges[0], failedTurn(), ...candidates.exchanges]);
+  const studio = await renderStudio({ hash: '#/data' });
+  const before = await readDocument(studio);
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await connect(studio);
+  await suggest(studio);
+  const region = studio.getByRole('region', { name: 'Chart suggestions' });
+  const notice = region.getByRole('alert');
+  await expect.element(notice.getByText("Couldn't suggest charts", { exact: true })).toBeVisible();
+  await expect.element(notice.getByText('Your chart is unchanged.', { exact: true })).toBeVisible();
+  const retry = notice.getByRole('button', { name: 'Try again', exact: true });
+  await expect.element(retry).toBeEnabled();
+  const group = region.getByRole('group', { name: 'Suggested charts' });
+  expect(
+    group
+      .getByRole('button')
+      .elements()
+      .map((button) => button.textContent),
+  ).toEqual([`${TITLES[0]}${CAPTIONS[0]}`]);
+  expect(retry.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    group.element().getBoundingClientRect().top,
+  );
+  expect(await readDocument(studio)).toEqual(before);
+  await retry.click();
+  await expect.element(group.getByRole('button', { name: TITLES[2], exact: true })).toBeEnabled();
+  await expect.element(notice).not.toBeInTheDocument();
+});
+
+it("A failed run's model text is under Details", async () => {
+  provider([failedTurn()]);
+  const studio = await renderStudio({ hash: '#/data' });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await connect(studio);
+  await suggest(studio);
+  const notice = studio.getByRole('region', { name: 'Chart suggestions' }).getByRole('alert');
+  await expect.element(notice.getByText("Couldn't suggest charts", { exact: true })).toBeVisible();
+  await expect.element(notice.getByText('Your chart is unchanged.', { exact: true })).toBeVisible();
+  const details = notice.getByRole('button', { name: 'Details', exact: true });
+  await expect.element(details).toHaveAttribute('aria-expanded', 'false');
+  await expect
+    .element(notice.getByText('“title” must be 1 to 80 characters; it has 0.', { exact: true }))
+    .not.toBeVisible();
+  await details.click();
+  await expect
+    .element(notice.getByText('“title” must be 1 to 80 characters; it has 0.', { exact: true }))
+    .toHaveTextContent('“title” must be 1 to 80 characters; it has 0.');
 });
 
 it('shows the session limit message and allows a new suggestion run', async () => {

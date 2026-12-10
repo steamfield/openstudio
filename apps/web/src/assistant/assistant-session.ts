@@ -4,7 +4,6 @@
  */
 
 import {
-  CANDIDATE_FIRST_MESSAGE,
   type ReplyEnding,
   type ReplyEvent,
   type ReplyResult,
@@ -140,6 +139,8 @@ export interface OrganizationView {
   host: string;
   status: 'on' | 'off' | 'noModels' | 'unavailable';
   notice?: string;
+  /** A failed policy refresh while the workspace connection remains usable. */
+  error?: string;
   ownKeys: boolean;
   rows: boolean;
   usage?: MemberUsage;
@@ -188,7 +189,17 @@ export interface AssistantView {
   costUsd?: number;
   readOnly: boolean;
   /** The latest suggestion run's finished candidates, kept until picked, cleared or the chart's record is replaced. */
-  candidates?: { request: string; items: ChartCandidate[]; running: boolean; error?: string };
+  candidates?: {
+    request: string;
+    items: ChartCandidate[];
+    running: boolean;
+    building?: string;
+    error?: string;
+    body?: string;
+    detail?: string;
+    tone?: 'warning' | 'danger';
+    retry?: 'tryAgain' | 'suggestAgain';
+  };
 }
 
 /** The running reply's status line. */
@@ -265,7 +276,8 @@ export interface AssistantSession {
   /**
    * Replays a finished candidate's calls on the present project with `runOperations` as one undo
    * step labelled `Assistant: <title>`, then clears the candidates. Returns false on a refusal,
-   * whose message goes in `candidates.error`, while a suggestion runs, or when there is nothing to pick.
+   * whose message goes in `candidates.body`, or when there is nothing to pick.
+   * Picking during a suggestion run cancels it and leaves the session idle immediately.
    */
   pickCandidate(index: number): boolean;
   clearCandidates(): void;
@@ -325,24 +337,16 @@ function readInitialRecord(record: AssistantRecord | null): AssistantRecord {
 /** Shown when a suggestion run hits any of its limits; candidates never enter history, so there is nothing to undo or continue. */
 export const CANDIDATES_LIMIT_COPY =
   'The assistant reached its limit before finishing. Only the charts it finished are shown.';
-/** Shown when a suggestion run fails on the model's own candidate sequencing, whose messages are written for the model. */
-export const CANDIDATES_FAILED_COPY =
-  'The assistant could not build the charts. Try again, or describe the chart another way.';
+/** Plain title for a crashed or failed suggestion run; model-facing text belongs in Details. */
+export const CANDIDATES_FAILED_COPY = "Couldn't suggest charts";
+const CANDIDATES_UNCHANGED_COPY = 'Your chart is unchanged.';
+const CANDIDATE_REFUSED_COPY = 'This suggestion no longer fits the data';
 
-/**
- * The sentence shown for a suggestion run's ending. A stop shows nothing, since the finished
- * candidates stay. An operation's refusal keeps its typed message.
- */
+/** A stopped run keeps its finished candidates without showing an error. */
 function candidatesEndingCopy(ending: ReplyEnding, provider: ProviderId): string | undefined {
   if (ending.kind === 'stopped') return undefined;
   if (ending.kind === 'limit') return CANDIDATES_LIMIT_COPY;
-  if (
-    ending.kind === 'failed' &&
-    (ending.operation === 'start_candidate' || ending.message === CANDIDATE_FIRST_MESSAGE)
-  )
-    return CANDIDATES_FAILED_COPY;
-  // Candidates have no Details disclosure, so the typed refusal is the sentence.
-  if (ending.kind === 'failed') return ending.message;
+  if (ending.kind === 'failed') return CANDIDATES_FAILED_COPY;
   return endingCopy(ending, provider);
 }
 
@@ -799,8 +803,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         notify();
         return true;
       }
-      if (connection.state === 'connected' && connection.organization) {
-        deps.commands.dispatch({ type: 'noticeShown', message: result.message, tone: 'danger' });
+      if (connection.state === 'connected' && connection.organization && organization) {
+        organization = { ...organization, error: result.message };
         return true;
       }
       organization = {
@@ -1423,7 +1427,14 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   /** Replaces the given candidates fields and drops any earlier error unless `next` sets one. */
   function updateCandidates(next: Partial<NonNullable<AssistantView['candidates']>>): void {
     if (!candidates) return;
-    const { error: _error, ...rest } = candidates;
+    const {
+      error: _error,
+      body: _body,
+      detail: _detail,
+      tone: _tone,
+      retry: _retry,
+      ...rest
+    } = candidates;
     candidates = { ...rest, ...next };
     notify();
   }
@@ -1433,6 +1444,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     builder: CandidateBuilder,
     provider: ProviderId,
     model: string,
+    current: () => boolean,
   ): Promise<void> {
     if ('unexpected' in result) {
       console.error('Assistant suggestion failed unexpectedly.', {
@@ -1441,7 +1453,14 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         errorClass:
           result.unexpected instanceof Error ? result.unexpected.name : typeof result.unexpected,
       });
-      updateCandidates({ running: false, error: UNEXPECTED_REPLY_COPY });
+      updateCandidates({
+        running: false,
+        building: undefined,
+        error: CANDIDATES_FAILED_COPY,
+        body: CANDIDATES_UNCHANGED_COPY,
+        tone: 'danger',
+        retry: 'tryAgain',
+      });
       return;
     }
     const { ending } = result;
@@ -1449,9 +1468,24 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     if (ending.kind === 'done') builder.finish();
     if (ending.kind === 'providerError' && ending.error.kind === 'auth') {
       await discardRejectedKey(provider);
+      if (!current()) return;
     }
     const error = candidatesEndingCopy(ending, provider);
-    updateCandidates({ running: false, ...(error === undefined ? {} : { error }) });
+    updateCandidates({
+      running: false,
+      building: undefined,
+      ...(error === undefined ? {} : { error }),
+      ...(ending.kind === 'failed'
+        ? {
+            body: CANDIDATES_UNCHANGED_COPY,
+            detail: ending.message,
+            tone: 'danger',
+            retry: 'tryAgain',
+          }
+        : ending.kind === 'limit'
+          ? { tone: 'warning' }
+          : {}),
+    });
   }
 
   function suggestCharts(request: string, withRows = effectiveRows()): void {
@@ -1475,10 +1509,15 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     const controller = new AbortController();
     const runConversation = conversation;
     const runRecordVersion = recordVersion;
-    const current = () => !disposed && recordVersion === runRecordVersion;
-    const builder = createCandidateBuilder(requestProject, () => {
-      if (current()) updateCandidates({ items: builder.finished() });
-    });
+    const current = () =>
+      !disposed && recordVersion === runRecordVersion && activeAbort === controller;
+    const builder = createCandidateBuilder(
+      requestProject,
+      () => {
+        if (current()) updateCandidates({ items: builder.finished() });
+      },
+      controller.signal,
+    );
     // Candidates never touch history, so only a lost chart lock interrupts them.
     checkInterruption = () => {
       if (deps.commands.getState().access === 'viewer') controller.abort();
@@ -1503,8 +1542,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       sendRows: withRows && organization?.rows !== false,
       signal: controller.signal,
       onEvent(event) {
-        if (event.type === 'candidate') builder.open(event.title, event.caption);
-        else if (event.type === 'usage' && event.costUsd !== undefined) {
+        if (!current() || controller.signal.aborted) return;
+        if (event.type === 'candidate') {
+          builder.open(event.title, event.caption);
+          updateCandidates({ building: event.title });
+        } else if (event.type === 'usage' && event.costUsd !== undefined) {
           if (conversation !== runConversation || !current()) return;
           costUsd = (costUsd ?? 0) + event.costUsd;
           notify();
@@ -1513,13 +1555,15 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     })
       .then(
         (result) => {
-          if (current()) return settleSuggestion(result, builder, provider, model);
+          if (current()) return settleSuggestion(result, builder, provider, model, current);
         },
         (cause) => {
-          if (current()) return settleSuggestion({ unexpected: cause }, builder, provider, model);
+          if (current())
+            return settleSuggestion({ unexpected: cause }, builder, provider, model, current);
         },
       )
       .finally(() => {
+        if (activeAbort !== controller) return;
         checkInterruption = null;
         activeAbort = null;
         running = false;
@@ -1531,7 +1575,18 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function pickCandidate(index: number): boolean {
     const picked = candidates?.items[index];
-    if (disposed || running || !candidates || candidates.running || !picked) return false;
+    // A chat reply may be editing the chart; only a suggestion run gives way to a pick.
+    if (disposed || !candidates || !picked || (running && !candidates.running)) return false;
+    if (candidates.running) {
+      stop();
+      activeAbort = null;
+      checkInterruption = null;
+      running = false;
+      candidates = { ...candidates, running: false, building: undefined };
+      // The cancelled run's own settle returns early once it is no longer active, so the
+      // usage it spent is refreshed here.
+      void refreshUsage();
+    }
     let refusal: string | undefined;
     const ok = runOperations(
       deps.commands,
@@ -1545,7 +1600,13 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     if (ok) {
       candidates = undefined;
       notify();
-    } else updateCandidates({ error: refusal });
+    } else
+      updateCandidates({
+        error: CANDIDATE_REFUSED_COPY,
+        body: refusal,
+        tone: 'warning',
+        retry: 'suggestAgain',
+      });
     return ok;
   }
 

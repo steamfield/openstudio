@@ -291,7 +291,7 @@ test('a running server write failure shows failed-save recovery rather than stop
       .evaluateAll((buttons) =>
         buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent),
       ),
-  ).toEqual(['Download project', 'Dismiss notification']);
+  ).toEqual(['Dismiss notification', 'Download project']);
   expect(await readFile(path, 'utf8')).toBe(before);
 });
 

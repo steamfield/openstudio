@@ -4,6 +4,7 @@ import type { ReplyChange, TranscriptEntry } from '@openstudio/core/assistant/tr
 import { memo, useRef, useState } from 'react';
 import type { useStickToBottom } from 'use-stick-to-bottom';
 import { Button, classes, Disclosure, Notice, Working } from '../ui';
+import { UNEXPECTED_STOP_COPY } from './assistant-copy';
 import { ReplyChanges } from './ReplyChanges';
 import { ReplyText } from './ReplyText';
 
@@ -19,6 +20,7 @@ export interface ConversationProps {
   onRetry?(id: string, undo: boolean): void;
   onChange(replyId: string, index: number, change: ReplyChange): void;
   markedChange?: { replyId: string; changeIndex: number };
+  staleChange?: { replyId: string; changeIndex: number };
   /** The running reply's status line. */
   progress?: string;
   bottom: ReturnType<typeof useStickToBottom>;
@@ -46,12 +48,27 @@ function EndingNotice({
   onRetry?: (undo: boolean) => void;
 }) {
   if (!entry.error) return null;
-  const kept = keptLine(entry, undoable);
+  // These endings carry a short title and body in the saved transcript's single error string.
+  const split =
+    entry.status === 'stopped' || entry.status === 'limit' || entry.error === UNEXPECTED_STOP_COPY
+      ? entry.error.indexOf('. ')
+      : -1;
+  const title = split < 0 ? entry.error : entry.error.slice(0, split);
+  const kept =
+    split < 0 || entry.error === UNEXPECTED_STOP_COPY
+      ? keptLine(entry, undoable)
+      : entry.error.slice(split + 2);
+  const tone =
+    entry.status === 'stopped'
+      ? 'info'
+      : entry.status === 'limit' || entry.status === 'refused' || entry.status === 'hostEnded'
+        ? 'warning'
+        : 'danger';
   return (
     <Notice
-      tone="danger"
-      title={entry.error}
       isLive={false}
+      tone={tone}
+      title={title}
       actions={
         onRetry && (
           <>
@@ -82,6 +99,7 @@ const Entry = memo(function Entry({
   onRetry,
   onChange,
   markedChange,
+  staleChange,
 }: {
   entry: TranscriptEntry;
   /** Added during this session, so it fades in; entries restored with the chart appear at once. */
@@ -93,6 +111,7 @@ const Entry = memo(function Entry({
   onRetry?: (undo: boolean) => void;
   onChange(replyId: string, index: number, change: ReplyChange): void;
   markedChange?: { replyId: string; changeIndex: number };
+  staleChange?: { replyId: string; changeIndex: number };
 }) {
   if (entry.role === 'divider')
     return (
@@ -124,6 +143,7 @@ const Entry = memo(function Entry({
         <ReplyChanges
           changes={entry.changes}
           currentIndex={markedChange?.replyId === entry.id ? markedChange.changeIndex : undefined}
+          staleIndex={staleChange?.replyId === entry.id ? staleChange.changeIndex : undefined}
           onChange={(index, change) => onChange(entry.id, index, change)}
         />
       )}
@@ -151,6 +171,7 @@ export function Conversation({
   onRetry,
   onChange,
   markedChange,
+  staleChange,
   progress,
   bottom,
 }: ConversationProps) {
@@ -196,6 +217,7 @@ export function Conversation({
                 }
                 onChange={onChange}
                 markedChange={markedChange}
+                staleChange={staleChange}
                 undoable={undoable}
                 onUndo={undoable ? () => onUndo(entry.id) : undefined}
                 onContinue={settledLatest && entry.id === continueReplyId ? onContinue : undefined}

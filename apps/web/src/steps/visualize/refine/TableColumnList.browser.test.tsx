@@ -196,13 +196,36 @@ test('hiding the default sort column is refused and Price stays', async () => {
   await toggleShown(studio, 'Price');
   await expect
     .element(
-      notice(studio).getByText('The table is sorted by Price. Choose another default sort first.', {
-        exact: true,
-      }),
+      notice(studio)
+        .getByRole('status')
+        .getByText('The table is sorted by Price.', { exact: true }),
+    )
+    .toBeVisible();
+  await expect
+    .element(
+      notice(studio)
+        .getByRole('status')
+        .getByText('Choose another default sort first.', { exact: true }),
     )
     .toBeVisible();
   await expectHeaders(studio, stockHeadings);
   await expect.element(showBox(studio, 'Price')).toBeChecked();
+});
+
+test('a refusal on Refine stays when the author opens another Visualize tab', async () => {
+  const studio = await renderStudio();
+  await chooseSample(studio, tableSample);
+  await select(studio, /Default sort$/, 'Price');
+  await toggleShown(studio, 'Price');
+  const title = notice(studio)
+    .getByRole('status')
+    .getByText('The table is sorted by Price.', { exact: true });
+  await expect.element(title).toBeVisible();
+  await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
+  await expect
+    .element(studio.getByRole('tab', { name: 'Annotate', exact: true }))
+    .toHaveAttribute('aria-selected', 'true');
+  await expect.element(title).toBeVisible();
 });
 
 test('pressing a column opens its settings above the list, switches between columns and closes', async () => {

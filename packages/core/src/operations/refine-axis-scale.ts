@@ -93,7 +93,7 @@ function tickCountInput(input: unknown) {
   const { count } = readObject(input, []);
   if (count === null || (typeof count === 'number' && Number.isInteger(count) && count >= 2))
     return { axis, count };
-  throw new OperationInputError('“count” must be a whole number of at least 2.');
+  throw new OperationInputError('Use 2 ticks or more.');
 }
 
 function withTickCount(channel: EncodingChannel, axis: Axis, count: number | null) {
@@ -151,7 +151,7 @@ export const refineAxisScaleOperations = [
     parse: (input) => {
       const axis = axisInput(input);
       const step = readNullable(input, 'step', readNumber);
-      if (step !== null && step <= 0) throw new OperationInputError('“step” must be above 0.');
+      if (step !== null && step <= 0) throw new OperationInputError('Use a tick interval above 0.');
       return { axis, step };
     },
     label: ({ axis, step }) =>

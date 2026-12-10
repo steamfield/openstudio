@@ -150,16 +150,14 @@ test('reading a column as Date refuses with the cell sentence and changes nothin
   const studio = await renderStudio({ hash: '#/data' });
   await importTable(studio, 'Region,value\nNorth,10\nSouth,20');
   await readAs(studio, 'Region', 'Date');
-  const notice = studio.getByRole('region', { name: 'Notification', exact: true });
+  const notice = studio
+    .getByRole('region', { name: 'Region column error', exact: true })
+    .getByRole('status');
   await expect
-    .element(
-      notice.getByText(
-        '“North” is not a date in Region. Correct the value or read Region as text.',
-        {
-          exact: true,
-        },
-      ),
-    )
+    .element(notice.getByText("Some Region values aren't dates", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(notice.getByText('“North” and others would become empty.', { exact: true }))
     .toBeVisible();
   await expect
     .element(columnButton(grid(studio), 'Region'))

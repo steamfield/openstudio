@@ -6,7 +6,7 @@
 import { CellReadError } from '../errors';
 import { dateText, readDate } from './dates';
 import { numberText, PLAIN_NUMBER, readNumber } from './numbers';
-import type { ColumnFormat, NumberFormat } from './types';
+import type { ColumnFormat } from './types';
 
 /** Values that mean "no value" in number and date columns, so they count as empty. */
 const PLACEHOLDERS: ReadonlySet<string> = new Set(['-', '–', '—', 'n/a', 'N/A', 'NA', '..', '…']);
@@ -53,10 +53,7 @@ export function readValue(text: string, format: ColumnFormat): number | string |
  * text itself, or null for empty text and, in number and date columns, placeholders. No
  * `format` means a text column. A number or date column with no stored format is read with
  * today's strict format (plain numbers, ISO dates), which the caller passes in.
- * @throws {CellReadError} When the text does not read in the format, with the sentence
- * "“8.1*” is not a number in Rate (1,234.5). Correct the value or read Rate as text."
- * The parenthesis is left out for today's strict formats:
- * "“8.1*” is not a number in Rate. Correct the value or read Rate as text."
+ * @throws {CellReadError} Names the rejected value, the column and its expected form.
  */
 export function readCell(
   text: string,
@@ -88,18 +85,12 @@ function unreadSentence(
   format: Exclude<ColumnFormat, { type: 'text' }>,
   column: string,
 ): string {
-  const example = formatExample(format);
-  const where = example ? `${column} (${example})` : column;
-  return `“${text}” is not a ${format.type} in ${where}. Correct the value or read ${column} as text.`;
-}
-
-/** How the format writes values, such as "1,234.5" or "DD/MM/YYYY"; null for today's strict formats. */
-function formatExample(format: Exclude<ColumnFormat, { type: 'text' }>): string | null {
-  if (format.type === 'date') return format.date === 'ISO' ? null : format.date;
-  return isPlainNumber(format.number) ? null : numberText(SAMPLE_NUMBER, format.number);
-}
-
-function isPlainNumber(format: NumberFormat): boolean {
-  const keys = Object.keys(PLAIN_NUMBER) as (keyof NumberFormat)[];
-  return keys.every((key) => format[key] === PLAIN_NUMBER[key]);
+  const noun = format.type === 'number' ? 'numbers' : 'dates';
+  const example =
+    format.type === 'date'
+      ? format.date === 'ISO'
+        ? 'YYYY-MM-DD'
+        : format.date
+      : numberText(SAMPLE_NUMBER, format.number);
+  return `“${text}” isn't a ${format.type}. ${column} reads ${noun} like ${example}.`;
 }

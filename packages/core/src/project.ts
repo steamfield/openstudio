@@ -129,13 +129,18 @@ export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject
   };
 }
 
-/** The source field holding each row's identity value, if the source has one. */
-export function sourceIdentityField({
+/** The row address: a hidden identity when present, otherwise the chart's source key. */
+export function sourceIdentityField(project: StudioProject): string | undefined {
+  return lockedIdentityField(project) ?? project.sourceKey;
+}
+
+/** The hidden identity column authors cannot see or edit; a visible chart key is ordinary data. */
+export function lockedIdentityField({
   sourceKey,
   sourceFields,
 }: StudioProject): string | undefined {
-  return (
-    sourceKey ??
-    Object.keys(sourceFields ?? {}).find((field) => sourceFields?.[field]?.role === 'identity')
+  if (sourceKey && sourceFields?.[sourceKey]?.role === 'identity') return sourceKey;
+  return Object.keys(sourceFields ?? {}).find(
+    (field) => sourceFields?.[field]?.role === 'identity',
   );
 }

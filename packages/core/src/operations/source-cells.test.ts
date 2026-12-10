@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { referencePatterns } from '../../samples/patterns';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
-import { prepareProject, type StudioProject } from '../project';
+import { newProject, prepareProject, type StudioProject } from '../project';
 import { applyOperation } from './apply';
 import type { OperationContext } from './types';
 
@@ -34,18 +35,20 @@ describe('data.setCells for one cell', () => {
     ).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: '“not a number” is not a number in value. Correct the value or read value as text.',
+      message: "“not a number” isn't a number. value reads numbers like 1234.5.",
     });
   });
 
   it('refuses an edit to the row identity column', () => {
+    const before = structuredClone(original);
     expect(
       run(original, 'data.setCells', { start: { row: 0, column: '_rowId' }, cells: [['9']] }),
     ).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: 'The row identity cannot be edited.',
+      message: 'This column is set by the import and can’t be edited. Edit another column instead.',
     });
+    expect(original).toEqual(before);
   });
 
   it.each([
@@ -67,7 +70,14 @@ function setCells(
   start: { row: number; column: string },
   cells: string[][],
 ) {
-  return applyOperation(project, { name: 'data.setCells', input: { start, cells } }, newIds());
+  const before = structuredClone(project);
+  const result = applyOperation(
+    project,
+    { name: 'data.setCells', input: { start, cells } },
+    newIds(),
+  );
+  expect(project).toEqual(before);
+  return result;
 }
 
 const people = tableProject(
@@ -149,7 +159,7 @@ describe('data.setCells for a block', () => {
     expect(result).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: '“41x” is not a number in age. Correct the value or read age as text.',
+      message: "“41x” isn't a number. age reads numbers like 1234.5.",
     });
   });
 
@@ -158,7 +168,8 @@ describe('data.setCells for a block', () => {
     expect(setCells(people, { row: 3, column: 'name' }, rows(20_000))).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: 'Studio accepts up to 20,000 rows.',
+      message:
+        'These rows would exceed the 20,000-row limit. Delete rows to make room, then try again.',
     });
     const exact = setCells(people, { row: 3, column: 'name' }, rows(19_997));
     if (!exact.ok) throw new Error(exact.message);
@@ -169,7 +180,101 @@ describe('data.setCells for a block', () => {
     expect(setCells(people, { row: 0, column: '_rowId' }, [['9', '8']])).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: 'The row identity cannot be edited.',
+      message: 'This column is set by the import and can’t be edited. Edit another column instead.',
     });
+  });
+});
+
+const ranking = newProject(
+  structuredClone(referencePatterns.find(({ id }) => id === 'ranking')!.spec),
+);
+
+describe('editing a visible key', () => {
+  it('refuses a duplicate visible key', () => {
+    const before = structuredClone(ranking);
+    expect(setCells(ranking, { row: 0, column: 'country' }, [['China']])).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: 'Another row already uses “China”. Each country must be different.',
+    });
+    expect(ranking).toEqual(before);
+  });
+
+  it("accepts a row's own key written back", () => {
+    expect(
+      setCells(ranking, { row: 0, column: 'country' }, [[String(ranking.source[0].country)]]),
+    ).toEqual({
+      ok: true,
+      project: prepareProject(ranking, ranking.recipe),
+      label: 'Edit country, row 1',
+    });
+  });
+
+  it.each(['', '   '])('refuses an empty visible key %j without changing the project', (text) => {
+    const before = structuredClone(ranking);
+    expect(setCells(ranking, { row: 0, column: 'country' }, [[text]])).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: 'Each row needs a country. Enter one that no other row uses.',
+    });
+    expect(ranking).toEqual(before);
+  });
+
+  it('checks a pasted key swap against the final rows', () => {
+    const source = ranking.source.map((row, index) =>
+      index < 2 ? { ...row, country: ranking.source[1 - index].country } : row,
+    );
+    expect(
+      setCells(ranking, { row: 0, column: 'country' }, [
+        [String(source[0].country)],
+        [String(source[1].country)],
+      ]),
+    ).toEqual({
+      ok: true,
+      project: prepareProject({ ...ranking, source }, ranking.recipe),
+      label: 'Paste 2 cells',
+    });
+  });
+});
+
+it.each([
+  ['China', 'Another row already uses “China”. Each Country name must be different.'],
+  ['', 'Each row needs a Country name. Enter one that no other row uses.'],
+])('uses the visible key label when refusing %j', (value, message) => {
+  const project: StudioProject = {
+    ...ranking,
+    sourceFields: { country: { type: 'text', label: 'Country name' } },
+  };
+  const before = structuredClone(project);
+  expect(setCells(project, { row: 0, column: 'country' }, [[value]])).toEqual({
+    ok: false,
+    reason: 'refused',
+    message,
+  });
+  expect(project).toEqual(before);
+});
+
+it('refuses a duplicate dotted key with the full value quoted', () => {
+  const project = prepareProject(
+    {
+      ...ranking,
+      source: ranking.source.map((row, index) =>
+        index === 1 ? { ...row, country: 'St. Louis' } : row,
+      ),
+    },
+    ranking.recipe,
+  );
+  expect(setCells(project, { row: 0, column: 'country' }, [['St. Louis']])).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: 'Another row already uses “St. Louis”. Each country must be different.',
+  });
+});
+
+it('refuses editing a column no longer in the table', () => {
+  expect(setCells(people, { row: 0, column: 'Missing' }, [['value']])).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: '“Missing” is not in the table. Choose a column in the table to edit.',
   });
 });

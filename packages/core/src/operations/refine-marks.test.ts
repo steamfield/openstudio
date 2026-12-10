@@ -157,8 +157,8 @@ test.each([
     'refused',
     'Bar spacing does not apply to a line chart.',
   ],
-  ['bar', 'bars.setSpacing', { percent: 95 }, 'input', '“percent” must be between 0 and 90.'],
-  ['line', 'lines.setWidth', { width: 9 }, 'input', '“width” must be between 0.5 and 8.'],
+  ['bar', 'bars.setSpacing', { percent: 95 }, 'input', 'Use spacing from 0% to 90%.'],
+  ['line', 'lines.setWidth', { width: 9 }, 'input', 'Use a width from 0.5 to 8.'],
   [
     'line',
     'lines.setSeriesStyle',

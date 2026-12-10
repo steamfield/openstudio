@@ -112,7 +112,10 @@ test('a calculated Value offers only Show a table in the Data notice with the re
   const before = await downloadProject(studio);
   await editCell(studio, 'Region', 2, 'North');
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
-  await expect.element(notice.getByText(repeats, { exact: true })).toBeVisible();
+  await expect.element(notice.getByText('1 category repeats.', { exact: true })).toBeVisible();
+  await expect
+    .element(notice.getByText('Sum them, average them, or show a table.', { exact: true }))
+    .toBeVisible();
   await expect
     .element(notice.getByRole('button', { name: /^(Sum|Average|Show a table)$/ }))
     .toHaveLength(1);
@@ -148,7 +151,10 @@ test('Sum clears a Data repeat notice after applying the edit and summary', asyn
   await importData(studio, 'Year,Value\n2023-01-01,10\n2024-01-01,20');
   await editCell(studio, 'Year', 2, '2023-01-01');
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
-  await expect.element(notice.getByText(repeats, { exact: true })).toBeVisible();
+  await expect.element(notice.getByText('1 category repeats.', { exact: true })).toBeVisible();
+  await expect
+    .element(notice.getByText('Sum them, average them, or show a table.', { exact: true }))
+    .toBeVisible();
   await notice.getByRole('button', { name: 'Sum', exact: true }).click();
   await expect.element(notice).not.toBeInTheDocument();
   const after = await downloadProject(studio);

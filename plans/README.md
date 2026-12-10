@@ -118,6 +118,7 @@ OpenStudio should be the chart tool an organization can run itself in place of D
 | --- | --- | --- |
 | Who is the first team to win | A newsroom graphics desk | Hosted publish and republish come as early as possible; maps, live data and Datawrapper import follow directly |
 | When AI arrives | After the chart catalog and refine controls | The operations layer is built in phase 0 so controls are AI-ready from the start; the assistant ships late in phase 1 |
+| bugs | [Bug sweep and error states](sprint-bug-sweep/README.md) | Done 2026-12-10 (`bug-sweep-final`): key column editable, notices by tone with the close on the title line, OpenData reconnect, suggestions pickable as they arrive, next step after a pick, canvas click focuses the part's field, rejected grid edits stay open with their reason, plain Data refusals, export failures beside their buttons, inspector field errors under the field, assistant endings by tone | Deferred: 30-day OpenData session (opendata repo), 403 to sign-in mapping, action buttons on refusals; note-id repair cut (every path already repairs) | none |
 | Business model | Fully open, self-host only | No held-back features, no hosted service, no seats |
 | Engine gaps | They are landed in OpenChart. OpenStudio is a builder on top of it | RFC 21 lists the engine work and schedules it ahead of each consuming spec |
 | Treemap and hierarchy charts | In scope | Treemap joins RFC 18, with the layout built in OpenChart |

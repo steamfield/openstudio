@@ -8,7 +8,11 @@ import { annotationLabel, TYPE_WORDS } from './annotations';
 function useNoteList() {
   const { spec, state, apply, dispatch, previewRef } = useEditor();
   const missingId = () =>
-    dispatch({ type: 'noticeShown', message: 'This note needs an id. Give it one in View JSON.' });
+    dispatch({
+      type: 'noticeShown',
+      message: 'This note needs an id. Give it one in View JSON.',
+      tone: 'info',
+    });
   const status = (note: Annotation) =>
     note.id && state.unplaced.includes(note.id) ? 'Not on the chart' : TYPE_WORDS[note.type];
   const select = (note: Annotation) => {

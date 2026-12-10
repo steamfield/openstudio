@@ -75,7 +75,11 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
   });
 
   it('shows notices as info by default and dismisses them', () => {
-    const shown = run(initialEditorState(), { type: 'noticeShown', message: 'Ready.' });
+    const shown = run(initialEditorState(), {
+      type: 'noticeShown',
+      message: 'Ready.',
+      tone: 'info',
+    });
     expect(shown.notice).toEqual({ tone: 'info', message: 'Ready.', source: 'command' });
     const danger = run(shown, { type: 'noticeShown', message: 'Failed.', tone: 'danger' });
     expect(danger.notice).toEqual({ tone: 'danger', message: 'Failed.', source: 'command' });
@@ -86,6 +90,7 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
     const initial = run(initialEditorState(), {
       type: 'noticeShown',
       message: 'Keep this notice.',
+      tone: 'info',
     });
     const started = run(initial, { type: 'exportStarted' });
     expect(started.exporting).toBe(true);
@@ -134,7 +139,7 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
     [
       'after another notice replaced it',
       [
-        { type: 'noticeShown', message: 'Not saved.' },
+        { type: 'noticeShown', message: 'Not saved.', tone: 'info' },
         { type: 'saveFailed', kind: 'failed', message: 'Not saved.' },
       ],
     ],
@@ -250,7 +255,7 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
       { type: 'dialogOpened', dialog: 'json' },
       { type: 'fixPreviewed', patch },
       { type: 'dialogClosed' },
-      { type: 'noticeShown', message: 'Note.' },
+      { type: 'noticeShown', message: 'Note.', tone: 'info' },
       { type: 'noticeDismissed' },
       { type: 'saveScheduled' },
       { type: 'saveSucceeded' },

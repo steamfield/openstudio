@@ -37,11 +37,23 @@ export const NO_MATCH_COPY = 'OpenData has nothing on this yet.';
 export const REQUEST_DATASET_URL = `${OPENDATA_SITE}/request`;
 
 /** When OpenData can't be reached or failed. */
-export const UNREACHABLE_COPY =
-  'Couldn’t reach OpenData. Try again, or go back to New chart to use your own data.';
+export const UNREACHABLE_TITLE = 'Couldn’t reach OpenData';
+export const UNREACHABLE_BODY = 'Check your connection and search again.';
+
+/** When OpenData refuses a search; service detail stays in a disclosure. */
+export const SEARCH_REFUSED_TITLE = 'OpenData couldn’t run this search';
+export const SEARCH_REFUSED_BODY = 'Try shorter or different words.';
+export const SEARCH_RATE_LIMIT_BODY = 'Wait a minute, then search again.';
 
 /** When OpenData rejects the stored key, which is then forgotten. */
-export const OPENDATA_EXPIRED_COPY = 'Your OpenData connection expired.';
+export const OPENDATA_DISCONNECTED_TITLE = 'OpenData didn’t accept your connection';
+export const OPENDATA_DISCONNECTED_BODY = 'Reconnect OpenData to keep searching.';
+/** The assistant's shared sentence for the same rejection. */
+export const OPENDATA_EXPIRED_COPY = `${OPENDATA_DISCONNECTED_TITLE}. ${OPENDATA_DISCONNECTED_BODY}`;
+
+/** A connection failure, with technical detail kept behind Details. */
+export const CONNECT_FAILED_TITLE = 'OpenData didn’t finish connecting';
+export const CONNECT_FAILED_BODY = 'Try connecting again.';
 
 /** App-written steps while find-data tools work; query steps use the model's description. */
 export function searchingOpenDataCopy(queries: readonly string[]): string {

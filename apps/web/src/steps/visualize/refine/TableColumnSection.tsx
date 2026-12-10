@@ -24,7 +24,8 @@ export interface TableColumnSectionProps {
 
 /** Heading, Show as, alignment, width, priority and sorting for the selected column, with a number format for numeric fields and a date format for date fields. */
 export function TableColumnSection({ spec, index }: TableColumnSectionProps): JSX.Element {
-  const { apply, dispatch } = useEditor();
+  const { apply, dispatch, state, route } = useEditor();
+  const focus = route.name === 'visualize' && route.tab === 'refine' ? state.focusRequest : null;
   const column = spec.columns[index];
   const target = { ref: formatRef({ kind: 'column', field: column.key }), columnIndex: index };
   const heading = column.label || column.key;
@@ -33,7 +34,18 @@ export function TableColumnSection({ spec, index }: TableColumnSectionProps): JS
     apply({ name: 'tableColumn.setFormat', input: { ...target, format } });
 
   return (
-    <Section title={heading} meta="Column">
+    <Section
+      title={heading}
+      meta="Column"
+      focusRequest={
+        focus
+          ? {
+              ...focus,
+              onHandled: () => dispatch({ type: 'focusRequestHandled', key: focus.key }),
+            }
+          : undefined
+      }
+    >
       <div className="flex justify-end">
         <Button
           variant="ghost"

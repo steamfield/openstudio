@@ -172,7 +172,7 @@ export class ImageTooLargeError extends Error {
     super(
       maximum === 0
         ? 'Too large at 1x. Choose a smaller size.'
-        : `Too large at ${maximum + 1}x. Largest available: ${maximum}x`,
+        : `Too large at ${maximum + 1}x. Choose ${maximum}x or smaller.`,
     );
     this.name = 'ImageTooLargeError';
   }

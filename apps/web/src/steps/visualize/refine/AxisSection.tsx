@@ -81,7 +81,14 @@ function AxisIdentity({ chart, axis }: AxisSectionProps) {
 }
 
 function AxisGridRows({ chart, axis, operations = [] }: AxisSectionProps) {
-  const { apply, state } = useEditor();
+  const { apply, applyInDialog, state } = useEditor();
+  const project = state.history.present;
+  const [refused, setRefused] = useState<{
+    project: typeof project;
+    count: number | null;
+    message: string;
+  } | null>(null);
+  if (refused && refused.project !== project) setRefused(null);
   const channel = chart.encoding[axis];
   if (!channel) return null;
   const config = axisConfigOf(channel);
@@ -99,15 +106,15 @@ function AxisGridRows({ chart, axis, operations = [] }: AxisSectionProps) {
         </Field>
       )}
       {numeric && operations.includes('axis.setTickCount') && (
-        <Field label="Ticks">
+        <Field label="Ticks" error={refused?.message}>
           <NumberField
             label="Number of ticks"
-            minValue={2}
-            maxValue={20}
-            step={1}
-            value={config.tickCount ?? null}
+            value={refused ? refused.count : (config.tickCount ?? null)}
             placeholder={state.drawnTicks[axis] && String(state.drawnTicks[axis].count)}
-            onChange={(count) => apply({ name: 'axis.setTickCount', input: { axis, count } })}
+            onChange={(count) => {
+              const outcome = applyInDialog({ name: 'axis.setTickCount', input: { axis, count } });
+              setRefused(outcome.ok ? null : { project, count, message: outcome.message });
+            }}
           />
         </Field>
       )}

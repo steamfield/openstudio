@@ -321,8 +321,6 @@ describe('table refusals are typed and say what to do', () => {
     const error = thrownBy(() => readCell('8.1*', PLAIN_NUMBER, 'Rate'));
     expect(error).toBeInstanceOf(CellReadError);
     expect(error).toBeInstanceOf(ProjectFormatError);
-    expect((error as Error).message).toBe(
-      '“8.1*” is not a number in Rate. Correct the value or read Rate as text.',
-    );
+    expect((error as Error).message).toBe("“8.1*” isn't a number. Rate reads numbers like 1234.5.");
   });
 });

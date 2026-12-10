@@ -178,9 +178,13 @@ test('losing the chart lock with an edit pending reports it unsaved and never wr
   // Delete chart flushes before deleting, which reaches the save itself as a viewer.
   await documentTrigger(studio).click();
   await studio.getByRole('button', { name: 'Delete chart', exact: true }).click();
+  const failure = studio
+    .getByRole('region', { name: 'Notification', exact: true })
+    .getByRole('alert');
   await expect
-    .element(studio.getByRole('region', { name: 'Notification', exact: true }))
-    .toHaveTextContent(`Could not delete this chart. ${LOCKED_REASON}`);
+    .element(failure.getByText('Could not delete this chart.', { exact: true }))
+    .toBeVisible();
+  await expect.element(failure.getByText(LOCKED_REASON, { exact: true })).toBeVisible();
   expect(await storedTitle(route.id)).toBe('Saved before lock loss');
 });
 

@@ -6,6 +6,7 @@ import { canvasEditCall } from '@openstudio/core/canvas-edit';
 import { elementFromRef, refFromElement } from '@openstudio/core/chart-ref';
 import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 import { useEditor } from '../EditorProvider';
+import { samePart } from '../state/selection';
 import type { PreviewProps } from './preview-contract';
 import { routeSelection } from './selection-route';
 
@@ -17,7 +18,11 @@ export function useCanvasEdit(
   return (element, transaction) => {
     const edit = canvasEditCall(spec, element, transaction, () => crypto.randomUUID());
     if (!edit) {
-      dispatch({ type: 'noticeShown', message: 'This note has no unique id. Edit another note.' });
+      dispatch({
+        type: 'noticeShown',
+        message: 'This note has no unique id. Edit another note.',
+        tone: 'info',
+      });
       return;
     }
     if (apply(edit.call) && edit.appended) dispatch({ type: 'partSelected', part: edit.target });
@@ -32,10 +37,17 @@ export function useCanvasParts(
   const { state, dispatch, route, navigate } = useEditor();
   return {
     selectedElement: state.selectedPart ? elementFromRef(state.selectedPart, spec) : null,
-    onSelect(element) {
-      const selected = routeSelection(element, spec, route);
+    onSelect(element, pointer) {
+      const part = refFromElement(element, spec);
+      const selected = routeSelection(
+        element,
+        spec,
+        route,
+        pointer && !samePart(state.selectedPart, part),
+        state.placementTool !== null,
+      );
       if (!selected) return;
-      dispatch({ type: 'partSelected', part: selected.part });
+      dispatch({ type: 'partSelected', part: selected.part, field: selected.field });
       if (selected.tab && (route.name !== 'visualize' || route.tab !== selected.tab))
         navigate({ name: 'visualize', tab: selected.tab });
     },

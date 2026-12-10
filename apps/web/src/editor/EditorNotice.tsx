@@ -1,14 +1,14 @@
 /** The editor's inline notices and the actions that recover from failed saves. */
 
 import type { StudioProject } from '@openstudio/core/project';
-import { type JSX, useState } from 'react';
+import { type HTMLAttributes, type JSX, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useChartStore } from '../app/StoreProvider';
 import { storeWords } from '../charts/store-words';
-import { Button, Notice } from '../ui';
+import { Button, Disclosure, Notice } from '../ui';
 import { useEditor } from './EditorProvider';
 import { RepeatFixes } from './RepeatFixes';
 import { selectActionVariant, selectNoticeOffersDownload } from './state/selectors';
-import type { EditorNotice as EditorNoticeState } from './state/state';
+import type { EditorNoticeAction, EditorNotice as EditorNoticeState } from './state/state';
 
 /** Shared appearance for notice actions that open another page. */
 const NOTICE_LINK_CLASS =
@@ -26,15 +26,11 @@ function DownloadProject(): JSX.Element {
   );
 }
 
-function DismissNotice(): JSX.Element {
+function NoticeActionButton({ action }: { action: EditorNoticeAction }): JSX.Element {
   const { dispatch } = useEditor();
+  if (action === 'downloadProject') return <DownloadProject />;
   return (
-    <Button
-      variant="ghost"
-      icon="close"
-      aria-label="Dismiss notification"
-      onPress={() => dispatch({ type: 'noticeDismissed' })}
-    />
+    <Button onPress={() => dispatch({ type: 'dialogOpened', dialog: 'json' })}>View JSON</Button>
   );
 }
 
@@ -65,10 +61,7 @@ function StorageFullNotice(): JSX.Element {
           <span>Edits since {unsavedTime} are only in this tab.</span>{' '}
         </>
       )}
-      <span>
-        Closing this tab will lose your unsaved edits. Download this project to keep your work.
-        Saving starts again when you choose Try saving again.
-      </span>
+      <span>Download the project to keep {unsavedTime ? 'them' : 'your unsaved edits'}.</span>
     </Notice>
   );
 }
@@ -108,19 +101,41 @@ function RepeatNoticeActions({
 
 function NoticeContent({ notice }: { notice: EditorNoticeState }): JSX.Element {
   const { location } = useChartStore();
+  const { dispatch } = useEditor();
+  // Every notice from the notice row closed before; the stopped, storage-full and conflict
+  // notices are drawn elsewhere and stay until the author acts.
+  const onDismiss = () => dispatch({ type: 'noticeDismissed' });
   if (!selectNoticeOffersDownload(notice)) {
     return (
       <Notice
         tone={notice.tone}
         isLive={notice.tone !== 'info'}
+        onDismiss={onDismiss}
         title={notice.message}
         actions={
-          <>
-            {notice.repeats && <RepeatNoticeActions repeats={notice.repeats} />}
-            <DismissNotice />
-          </>
+          (notice.repeats || notice.actions?.length) && (
+            <>
+              {notice.repeats && <RepeatNoticeActions repeats={notice.repeats} />}
+              {notice.actions?.map((action) => (
+                <NoticeActionButton key={action} action={action} />
+              ))}
+            </>
+          )
         }
-      />
+      >
+        {(notice.body || notice.details) && (
+          <>
+            {notice.body}
+            {notice.details && (
+              <Disclosure label="Details">
+                {notice.details.map((detail, index) => (
+                  <p key={`${index}:${detail}`}>{detail}</p>
+                ))}
+              </Disclosure>
+            )}
+          </>
+        )}
+      </Notice>
     );
   }
   const recovered = notice.kind === 'full';
@@ -128,13 +143,9 @@ function NoticeContent({ notice }: { notice: EditorNoticeState }): JSX.Element {
     <Notice
       tone={recovered ? 'info' : notice.tone}
       isLive={!recovered}
+      onDismiss={onDismiss}
       title={recovered ? 'Your changes are saved' : storeWords(location).notSaved}
-      actions={
-        <>
-          <DownloadProject />
-          <DismissNotice />
-        </>
-      }
+      actions={<DownloadProject />}
     >
       {!recovered && notice.message}
     </Notice>
@@ -150,6 +161,43 @@ function useNoticeSerial(notice: EditorNoticeState | null): number {
     return next.serial;
   }
   return seen.serial;
+}
+
+/** A fresh serial owns a fresh countdown; interaction preserves its remaining time. */
+function ExportNoticeTimer({
+  notice,
+  children,
+}: {
+  notice: EditorNoticeState;
+  children: ReactNode;
+}): JSX.Element {
+  const { dispatch } = useEditor();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const remaining = useRef(3000);
+  const expires = notice.source === 'export' && notice.tone === 'info';
+  useEffect(() => {
+    if (!expires || hovered || focused) return;
+    const started = Date.now();
+    const timer = setTimeout(() => dispatch({ type: 'noticeDismissed' }), remaining.current);
+    return () => {
+      clearTimeout(timer);
+      remaining.current = Math.max(0, remaining.current - (Date.now() - started));
+    };
+  }, [expires, hovered, focused, dispatch]);
+  const interactionHandlers: HTMLAttributes<HTMLDivElement> = {
+    onMouseEnter: () => setHovered(true),
+    onMouseLeave: () => setHovered(false),
+    onFocusCapture: () => setFocused(true),
+    onBlurCapture: (event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+    },
+  };
+  return (
+    <div className="min-w-0" {...interactionHandlers}>
+      {children}
+    </div>
+  );
 }
 
 /** Announces new notices through a mounted status region or the visible alert. */
@@ -191,7 +239,11 @@ export function EditorNotice(): JSX.Element {
           )}
           {showsStorageFull && <StorageFullNotice />}
           {showsConflict && <ConflictNotice />}
-          {otherNotice && <NoticeContent key={serial} notice={otherNotice} />}
+          {otherNotice && (
+            <ExportNoticeTimer key={serial} notice={otherNotice}>
+              <NoticeContent notice={otherNotice} />
+            </ExportNoticeTimer>
+          )}
         </section>
       )}
     </>

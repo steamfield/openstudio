@@ -13,6 +13,6 @@ test.each([
   expect(run(refineProject('line'), 'axis.setTickCount', { axis: 'y', count })).toEqual({
     ok: false,
     reason: 'input',
-    message: '“count” must be a whole number of at least 2.',
+    message: 'Use 2 ticks or more.',
   });
 });

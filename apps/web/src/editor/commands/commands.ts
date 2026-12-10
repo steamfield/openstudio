@@ -4,6 +4,7 @@ import { validateSpec } from '@opendata-ai/openchart-engine';
 import type { ApplyOutcome } from '@openstudio/assistant/loop';
 import type { ImportedData } from '@openstudio/core/document';
 import { ImportRefusedError, ProjectFormatError, type Result } from '@openstudio/core/errors';
+import type { ImageOptions } from '@openstudio/core/export-options';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
@@ -19,6 +20,7 @@ import type { EditorAction, EditorState } from '../state/state';
 import {
   downloadCurrentEmbed,
   downloadData,
+  type ExportFailure,
   exportImage,
   saveFile,
   testCurrentEmbed,
@@ -29,8 +31,11 @@ import {
   applyAssistantCall,
   applyOperationResult,
   applyWithNotice,
+  clearsAfterEdit,
+  operationFailureNotice,
   runOperation,
   runOperations,
+  splitNoticeMessage,
 } from './run-operation';
 import {
   chooseSample,
@@ -145,13 +150,13 @@ export interface EditorCommands {
   /** Loads the newer version or keeps this tab's version. */
   resolveConflict(choice: 'reload' | 'keep'): Promise<void>;
   /** Downloads a sized image of the preview and reports success or failure. */
-  exportImage(): Promise<void>;
+  exportImage(options?: ImageOptions, previewWidth?: number): Promise<ExportFailure | undefined>;
   /** Downloads the shipped rows as CSV and reports success or failure. */
-  downloadData(): void;
-  /** Downloads the embed; returns an expected refusal for the inline message. */
-  downloadEmbed(): Promise<string | undefined>;
-  /** Opens a local embed; returns a refusal or blocked-tab sentence for the inline message. */
-  openTestEmbed(): Promise<string | undefined>;
+  downloadData(): ExportFailure | undefined;
+  /** Downloads the embed; returns a failure for the inline message. */
+  downloadEmbed(): Promise<ExportFailure | undefined>;
+  /** Opens a local embed; returns a failure for the inline message. */
+  openTestEmbed(): Promise<ExportFailure | undefined>;
   /** Downloads the document as `openchart.studio.json`; a failure shows a danger notice instead. */
   downloadProject(): void;
   /** Downloads `contents` as a file called `name`, as JSON unless `type` says otherwise. */
@@ -159,11 +164,15 @@ export interface EditorCommands {
 }
 
 const DOWNLOAD_FAILED_MESSAGE =
-  'The project could not be downloaded. Reload the page and try again.';
+  "The project file couldn't be made. Keep this tab open, your edits are still here.";
 
-/** Shows `message` in the notice row. */
-function showNotice(deps: CommandDeps, message: string, tone?: 'danger'): void {
-  deps.dispatch(tone ? { type: 'noticeShown', message, tone } : { type: 'noticeShown', message });
+/** Shows an operation failure with its severity and recovery actions. */
+function showNotice(deps: CommandDeps, result: Extract<OperationResult, { ok: false }>): void {
+  deps.dispatch({
+    type: 'noticeShown',
+    ...operationFailureNotice(result),
+    ...(clearsAfterEdit(deps, result) && { refusal: true }),
+  });
 }
 
 /** The document as it is when the command runs. */
@@ -195,11 +204,13 @@ async function deleteOpenChart(deps: CommandDeps): Promise<void> {
     await deleteChart(chart.store, chart.id, Date.now(), chart.location);
   } catch (error) {
     console.error('Could not delete the chart.', error);
-    showNotice(
-      deps,
-      `Could not delete this chart. ${libraryFailureDetail(error, chart.location)}`,
-      'danger',
-    );
+    deps.dispatch({
+      type: 'noticeShown',
+      ...splitNoticeMessage(
+        `Could not delete this chart. ${libraryFailureDetail(error, chart.location)}`,
+      ),
+      tone: 'danger',
+    });
     return;
   }
   if (chart.currentHash() === from) {
@@ -219,7 +230,8 @@ function downloadProject(deps: CommandDeps): void {
     if (!refused) console.error('Project download failed.', error);
     deps.dispatch({
       type: 'noticeShown',
-      message: refused ? error.message : DOWNLOAD_FAILED_MESSAGE,
+      ...splitNoticeMessage(refused ? error.message : DOWNLOAD_FAILED_MESSAGE),
+      actions: ['downloadProject', 'openJson'],
       tone: 'danger',
     });
   }
@@ -262,13 +274,18 @@ export function createCommands(deps: CommandDeps): EditorCommands {
     applyAssistantCall: (call, reply) => applyAssistantCall(deps, call, reply),
     apply: (call) => applyWithNotice(deps, call),
     applyAll: (calls, label, onRefused) =>
-      runOperations(deps, calls, onRefused ?? ((message) => showNotice(deps, message)), label),
+      runOperations(
+        deps,
+        calls,
+        onRefused ?? ((_message, result) => showNotice(deps, result)),
+        label,
+      ),
     undo: () => deps.dispatch({ type: 'undone' }),
     redo: () => deps.dispatch({ type: 'redone' }),
     chooseSample: (id) => chooseSample(deps, id),
     rename(title) {
-      runOperation(deps, { name: 'document.rename', input: { title } }, (message) =>
-        showNotice(deps, message),
+      runOperation(deps, { name: 'document.rename', input: { title } }, (_message, result) =>
+        showNotice(deps, result),
       );
     },
     duplicateChart: () => duplicateOpenChart(deps),
@@ -280,7 +297,7 @@ export function createCommands(deps: CommandDeps): EditorCommands {
       if (choice === 'reload') await deps.chart?.reload();
       else await deps.chart?.save(true);
     },
-    exportImage: () => exportImage(deps),
+    exportImage: (options, previewWidth) => exportImage(deps, options, previewWidth),
     downloadData: () => downloadData(deps),
     downloadEmbed: () => downloadCurrentEmbed(deps),
     openTestEmbed: () => testCurrentEmbed(deps),

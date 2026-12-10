@@ -2,6 +2,7 @@
 
 import { sourceIdentityField } from '@openstudio/core/project';
 import { type JSX, useMemo } from 'react';
+import { applyBatchResult, applyOperationResult } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
 import { Section } from '../../ui';
 import { StepFooter } from '../StepFooter';
@@ -18,7 +19,7 @@ import { usePasteData } from './usePasteData';
 
 /** The source grid over the present project, with its columns kept while the source is unchanged. */
 function SourceGrid(): JSX.Element {
-  const { state, apply } = useEditor();
+  const { state, apply, commandDeps } = useEditor();
   const project = state.history.present;
   const { source, sourceFields, columns: meta } = project;
   const columns = useMemo(
@@ -31,6 +32,8 @@ function SourceGrid(): JSX.Element {
       rowKey={sourceIdentityField(project) ?? ''}
       columns={columns}
       onApply={apply}
+      onApplyResult={(call) => applyOperationResult(commandDeps, call)}
+      onApplyBatch={(calls, label) => applyBatchResult(commandDeps, calls, label)}
     />
   );
 }

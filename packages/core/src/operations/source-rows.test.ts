@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { referencePatterns } from '../../samples/patterns';
 import { expectBadInput } from '../../test/fixtures/operation-assertions';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
-import { prepareProject, type StudioProject } from '../project';
+import { newProject, prepareProject, type StudioProject } from '../project';
 import { applyOperation } from './apply';
 import type { OperationCall, OperationContext } from './types';
 
@@ -19,7 +20,10 @@ function newIds(): OperationContext {
 }
 
 function apply(project: StudioProject, call: OperationCall) {
-  return applyOperation(project, call, newIds());
+  const before = structuredClone(project);
+  const result = applyOperation(project, call, newIds());
+  expect(project).toEqual(before);
+  return result;
 }
 
 function insert(project: StudioProject, at: number, count: number) {
@@ -80,7 +84,8 @@ describe('data.insertRows', () => {
     expect(insert(nearlyFull, 0, 2)).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: 'Studio accepts up to 20,000 rows.',
+      message:
+        'These rows would exceed the 20,000-row limit. Delete rows to make room, then try again.',
     });
     const exact = insert(nearlyFull, 0, 1);
     if (!exact.ok) throw new Error(exact.message);
@@ -125,15 +130,15 @@ describe('data.deleteRows', () => {
     expect(remove(mixed, ids)).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: 'Keep at least one data row.',
+      message: 'A table needs at least one row. Clear the cells instead.',
     });
   });
 
-  it('refuses an identity that is not in the data, naming it, and changes nothing', () => {
+  it('refuses a stale row without exposing its identity and changes nothing', () => {
     expect(remove(mixed, [ids[0], 'missing'])).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: 'Row missing is not in the data.',
+      message: 'That row is no longer in the table. Select a row in the table and try again.',
     });
   });
 
@@ -149,5 +154,62 @@ describe('inserting and deleting together', () => {
     const removed = remove(inserted.project, ['new1', 'new2']);
     if (!removed.ok) throw new Error(removed.message);
     expect(removed.project).toEqual(mixed);
+  });
+});
+
+it('a paste across a visible key column writes it', () => {
+  const project = newProject(
+    structuredClone(referencePatterns.find(({ id }) => id === 'ranking')!.spec),
+  );
+  const source = [
+    { ...project.source[0], country: 'Canada', population: 40_000_000 },
+    ...project.source.slice(1),
+  ];
+  expect(
+    apply(project, {
+      name: 'data.setCells',
+      input: { start: { row: 0, column: 'country' }, cells: [['Canada', '40000000']] },
+    }),
+  ).toEqual({
+    ok: true,
+    project: prepareProject({ ...project, source }, project.recipe),
+    label: 'Paste 2 cells',
+  });
+});
+
+it('a paste past a visible key adds hidden identities without changing the chart key', () => {
+  const project = newProject(
+    structuredClone(referencePatterns.find(({ id }) => id === 'ranking')!.spec),
+  );
+  const source = [
+    ...project.source.map((row, index) => ({ _rowId: `new${index + 1}`, ...row })),
+    { _rowId: 'new11', country: 'Canada', population: 40_000_000 },
+  ];
+  const expected = prepareProject(
+    {
+      ...project,
+      source,
+      sourceFields: { ...project.sourceFields, _rowId: { type: 'text', role: 'identity' } },
+    },
+    project.recipe,
+  );
+  const result = apply(project, {
+    name: 'data.setCells',
+    input: { start: { row: 10, column: 'country' }, cells: [['Canada', '40000000']] },
+  });
+  expect(result).toEqual({ ok: true, project: expected, label: 'Paste 2 cells' });
+  if (!result.ok) throw new Error(result.message);
+  expect(remove(result.project, ['new11'])).toEqual({
+    ok: true,
+    project: prepareProject({ ...expected, source: source.slice(0, -1) }, expected.recipe),
+    label: 'Delete row 11',
+  });
+});
+
+it('refuses adding rows beyond the table and names the next available row', () => {
+  expect(insert(mixed, 9, 1)).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: 'Rows can’t be added beyond the end of the table. Add them at row 8 or earlier.',
   });
 });

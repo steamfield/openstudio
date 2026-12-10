@@ -7,9 +7,15 @@
 
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { MAX_IMPORT_ROWS } from '../document';
-import { prepareProject, type StudioProject, sourceIdentityField } from '../project';
+import {
+  lockedIdentityField,
+  prepareProject,
+  type StudioProject,
+  sourceIdentityField,
+} from '../project';
 import { isPlainObject } from '../project-format/fields';
 import { callInput, defineOperation, readNumber } from './define';
+import { withRowIdentity } from './row-identity';
 import {
   type AnyOperationDef,
   type OperationContext,
@@ -21,7 +27,8 @@ import {
 const MAX_INSERTED_ROWS = 1000;
 
 /** The refusal when an edit would take the source past Studio's row limit. */
-export const ROW_LIMIT_SENTENCE = 'Studio accepts up to 20,000 rows.';
+export const ROW_LIMIT_SENTENCE =
+  'These rows would exceed the 20,000-row limit. Delete rows to make room, then try again.';
 
 /** A `data.insertRows` input. Label: "Add a row", "Add 3 rows". */
 export interface InsertRowsInput {
@@ -43,7 +50,7 @@ export interface DeleteRowsInput {
  * @throws Never.
  */
 export function sourceColumnNames(project: StudioProject): string[] {
-  const identity = sourceIdentityField(project);
+  const identity = lockedIdentityField(project);
   return [...new Set(project.source.flatMap(Object.keys))].filter(
     (column) => column !== identity && project.sourceFields?.[column]?.role !== 'identity',
   );
@@ -60,7 +67,7 @@ export function emptyRows(
   count: number,
   newId: OperationContext['newId'],
 ): DataRow[] {
-  const identity = sourceIdentityField(project);
+  const identity = lockedIdentityField(project);
   return Array.from({ length: count }, () => {
     const row: DataRow = identity ? { [identity]: newId() } : {};
     for (const column of columns) row[column] = null;
@@ -98,8 +105,8 @@ function readDeleteRows(input: unknown): DeleteRowsInput {
 /**
  * The project with `count` empty rows at `at`, each with a new identity value from
  * `context.newId()`, and the recipe replayed.
- * @throws {OperationRefusedError} "Studio accepts up to 20,000 rows." when the rows would pass the
- * limit, and a sentence naming the last row when `at` is past the end.
+ * @throws {OperationRefusedError} With the row limit and how to make room, or where to add
+ * rows when `at` is past the end.
  * @throws {ProjectFormatError} When the recipe or chart no longer fits the source.
  */
 export function insertRows(
@@ -107,29 +114,37 @@ export function insertRows(
   { at, count }: InsertRowsInput,
   context: OperationContext,
 ): StudioProject {
-  const { source } = project;
-  if (at > source.length)
-    throw new OperationRefusedError(`Rows can be added up to row ${source.length + 1}.`);
-  if (source.length + count > MAX_IMPORT_ROWS) throw new OperationRefusedError(ROW_LIMIT_SENTENCE);
-  const added = emptyRows(project, sourceColumnNames(project), count, context.newId);
+  if (at > project.source.length)
+    throw new OperationRefusedError(
+      `Rows can’t be added beyond the end of the table. Add them at row ${project.source.length + 1} or earlier.`,
+    );
+  if (project.source.length + count > MAX_IMPORT_ROWS)
+    throw new OperationRefusedError(ROW_LIMIT_SENTENCE);
+  const addressed = withRowIdentity(project, context);
+  const { source } = addressed;
+  const added = emptyRows(addressed, sourceColumnNames(addressed), count, context.newId);
   const next = [...source.slice(0, at), ...added, ...source.slice(at)];
-  return prepareProject({ ...project, source: next }, project.recipe);
+  return prepareProject({ ...addressed, source: next }, addressed.recipe);
 }
 
 /**
  * The project without the rows whose identity values are listed, and the recipe replayed.
- * @throws {OperationRefusedError} "Row … is not in the data." for the first unknown identity
- * value, and "Keep at least one data row." when every row is listed.
+ * @throws {OperationRefusedError} With a next step for a row no longer in the table, or
+ * when deleting would leave no rows.
  * @throws {ProjectFormatError} When the recipe or chart no longer fits the source.
  */
 export function deleteRows(project: StudioProject, { rows }: DeleteRowsInput): StudioProject {
   const identity = sourceIdentityField(project);
   const known = new Set(identity ? project.source.map((row) => String(row[identity])) : []);
   const unknown = rows.find((id) => !known.has(id));
-  if (unknown !== undefined) throw new OperationRefusedError(`Row ${unknown} is not in the data.`);
+  if (unknown !== undefined)
+    throw new OperationRefusedError(
+      `That row is no longer in the table. Select a row in the table and try again.`,
+    );
   const gone = new Set(rows);
   const next = project.source.filter((row) => !gone.has(String(row[identity ?? ''])));
-  if (next.length === 0) throw new OperationRefusedError('Keep at least one data row.');
+  if (next.length === 0)
+    throw new OperationRefusedError('A table needs at least one row. Clear the cells instead.');
   return prepareProject({ ...project, source: next }, project.recipe);
 }
 

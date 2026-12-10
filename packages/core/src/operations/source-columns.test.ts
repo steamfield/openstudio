@@ -1,6 +1,7 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { run } from '../../test/fixtures/operation-assertions';
+import { referencePatterns } from '../../samples/patterns';
+import { run as runOperation } from '../../test/fixtures/operation-assertions';
 import { filteredPublication } from '../../test/fixtures/phase-3-projects';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
@@ -8,6 +9,13 @@ import { newProject, prepareProject, type StudioProject } from '../project';
 import type { RecipeStep } from '../recipe/types';
 import { shippedData } from '../shipped-data';
 import type { OperationName } from './types';
+
+function run(project: StudioProject, name: OperationName, input: unknown) {
+  const before = structuredClone(project);
+  const result = runOperation(project, name, input);
+  expect(project).toEqual(before);
+  return result;
+}
 
 /** Row identities row-1, row-2 and on, so rows can be compared in full. */
 function counter(): () => string {
@@ -138,14 +146,21 @@ describe('data.renameColumn', () => {
   });
 
   it.each([
-    ['an empty name', ''],
-    ['a name another column has', 'Note'],
-  ])('refuses %s with the heading sentence and changes nothing', (_, name) => {
-    expect(run(namedEverywhere(), 'data.renameColumn', { column: 'Rate', name })).toMatchObject({
+    ['an empty name', '', 'The heading is empty. Enter a column name.'],
+    [
+      'a name another column has',
+      'Note',
+      'Another column is already called “Note”. Choose a different heading.',
+    ],
+  ])('refuses %s with the heading sentence and changes nothing', (_, name, message) => {
+    const project = namedEverywhere();
+    const before = structuredClone(project);
+    expect(run(project, 'data.renameColumn', { column: 'Rate', name })).toEqual({
       ok: false,
       reason: 'refused',
-      message: 'Give every column a unique, nonempty heading.',
+      message,
     });
+    expect(project).toEqual(before);
   });
 });
 
@@ -191,7 +206,7 @@ describe('data.setColumnHidden', () => {
     ).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: 'Rate is used by the chart. Choose another field first.',
+      message: 'Rate is in the chart. Take it out in Visualize before deleting or hiding it.',
     });
   });
 
@@ -223,7 +238,7 @@ describe('data.setColumnHidden', () => {
         ok: false,
         reason: 'refused',
         message:
-          'Salary is used by the recipe step “Derived: adjusted = Salary + 1”. Remove that step first.',
+          'Salary is used by “Derived: adjusted = Salary + 1”. Remove that step in Data first.',
       });
     });
 
@@ -263,7 +278,7 @@ describe('data.setColumnHidden', () => {
         ok: false,
         reason: 'refused',
         message:
-          'Meta is used by the recipe step “Stacked 2 columns into company / revenue”. Remove that step first.',
+          'Meta is used by “Stacked 2 columns into company / revenue”. Remove that step in Data first.',
       });
       expect(shippedData(start).rows.map(({ company }) => company)).toContain('Meta');
     });
@@ -274,7 +289,7 @@ describe('data.setColumnHidden', () => {
       ).toMatchObject({
         ok: false,
         reason: 'refused',
-        message: 'Meta is a value in Columns. Remove it there first.',
+        message: 'Meta is a value in Columns. Remove it in Visualize before deleting or hiding it.',
       });
     });
   });
@@ -307,7 +322,7 @@ describe('data.deleteColumn', () => {
     expect(run(filteredPublication(), 'data.deleteColumn', { column: 'Rate' })).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: 'Rate is used by the chart. Choose another field first.',
+      message: 'Rate is in the chart. Take it out in Visualize before deleting or hiding it.',
     });
   });
 
@@ -315,8 +330,67 @@ describe('data.deleteColumn', () => {
     expect(run(filteredPublication(), 'data.deleteColumn', { column: 'Region' })).toMatchObject({
       ok: false,
       reason: 'refused',
-      message:
-        'Region is used by the recipe step “Filtered: Region = North”. Remove that step first.',
+      message: 'Region is used by “Filtered: Region = North”. Remove that step in Data first.',
     });
+  });
+});
+
+it('renames a visible key column everywhere the chart uses it', () => {
+  const project = newProject(
+    structuredClone(referencePatterns.find(({ id }) => id === 'ranking')!.spec),
+  );
+  const result = applied(project, 'data.renameColumn', { column: 'country', name: 'Country' });
+  expect(result.label).toBe('Rename country to Country');
+  expect(result.project.sourceKey).toBe('Country');
+  expect(result.project.source).toEqual(
+    project.source.map(({ country, ...row }) => ({ ...row, Country: country })),
+  );
+  expect(result.project.spec).toMatchObject({
+    encoding: { key: { field: 'Country' }, y: { field: 'Country' } },
+  });
+});
+
+it('refuses deleting a visible key used by the chart with the chart reason', () => {
+  const project = newProject(
+    structuredClone(referencePatterns.find(({ id }) => id === 'ranking')!.spec),
+  );
+  expect(run(project, 'data.deleteColumn', { column: 'country' })).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: 'country is in the chart. Take it out in Visualize before deleting or hiding it.',
+  });
+});
+
+it.each([
+  'data.addColumn',
+  'data.renameColumn',
+] as const)('%s refuses a reserved heading by name', (operation) => {
+  expect(run(namedEverywhere(), operation, { column: 'Rate', name: '__proto__' })).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: '“__proto__” is reserved. Choose another heading.',
+  });
+});
+
+it.each([
+  'data.deleteColumn',
+  'data.renameColumn',
+  'data.setColumnHidden',
+] as const)('%s explains why an imported column cannot be edited', (operation) => {
+  expect(
+    run(namedEverywhere(), operation, { column: '_rowId', name: 'Row', hidden: true }),
+  ).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: 'This column is set by the import and can’t be edited. Edit another column instead.',
+  });
+});
+
+it('refuses deleting the last column and offers clearing its cells', () => {
+  const project = tableProject(importDelimited('Note\nEstimate\nFinal', counter()));
+  expect(run(project, 'data.deleteColumn', { column: 'Note' })).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: 'A table needs at least one column. Clear its cells instead.',
   });
 });

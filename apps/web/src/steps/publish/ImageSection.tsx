@@ -1,4 +1,5 @@
 /** Image controls for a separate, sized render of the current preview. */
+
 import {
   IMAGE_FORMAT_LABELS,
   type ImageOptions,
@@ -11,10 +12,12 @@ import {
 } from '@openstudio/core/export-options';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { type JSX, useMemo, useState } from 'react';
+import type { ExportFailure } from '../../editor/commands/downloads';
 import { canEncodeWebp } from '../../editor/commands/image-export';
+import { splitNoticeMessage } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
 import { effectiveImageOptions } from '../../editor/state/selectors';
-import { Button, Checkbox, Field, NumberField, Section, Segmented, Select } from '../../ui';
+import { Button, Checkbox, Field, Notice, NumberField, Section, Segmented, Select } from '../../ui';
 import { useImageMeasurement } from './useImageMeasurement';
 
 /** Explains a measured raster limit, including a figure that exceeds the limit at 1x. */
@@ -22,7 +25,7 @@ function scaleLimitText(maximum: number): string | undefined {
   if (maximum >= 3) return undefined;
   return maximum === 0
     ? 'Too large at 1x. Choose a smaller size.'
-    : `Too large at ${maximum + 1}x. Largest available: ${maximum}x`;
+    : `Too large at ${maximum + 1}x. Choose ${maximum}x or smaller.`;
 }
 
 /** A preset's fixed pixels, shown beside its name in the Size list. */
@@ -40,15 +43,42 @@ export function ImageSection(): JSX.Element {
   const name = imageFileName(state.history.present, options.format);
   const change = (patch: Partial<ImageOptions>) =>
     dispatch({ type: 'imageOptionsChanged', options: { ...options, ...patch } });
-  const { measurement, finished, current } = useImageMeasurement(
+  const {
+    measurement,
+    finished,
+    current,
+    error: measurementError,
+    clearError: clearMeasurementError,
+  } = useImageMeasurement(
     previewSpec,
     options,
     // A preset with its own width measures the same at any preview width.
     imageSize(options).width ?? state.previewWidth,
     exportDarkMode(darkModeOf(state.history.present)),
     hasData && state.renderError === null,
-    dispatch,
   );
+  const project = state.history.present;
+  const [feedback, setFeedback] = useState<{
+    project: typeof project;
+    options: ImageOptions;
+    previewWidth: number;
+    failure?: ExportFailure;
+  }>();
+  const currentFeedback =
+    feedback?.project === project &&
+    feedback.options === options &&
+    feedback.previewWidth === state.previewWidth
+      ? feedback
+      : undefined;
+  const failure: ExportFailure | undefined =
+    currentFeedback?.failure ??
+    (measurementError ? { message: measurementError, tone: 'danger' } : undefined);
+  const message = failure ? splitNoticeMessage(failure.message) : undefined;
+  async function run(exportOptions = options, previewWidth = state.previewWidth) {
+    const failure = await exportImage(exportOptions, previewWidth);
+    setFeedback({ project, options: exportOptions, previewWidth, failure });
+    if (!failure) clearMeasurementError();
+  }
   const vector = options.format === 'svg';
   const maximum = vector || !measurement ? 3 : largestScale(measurement.width, measurement.height);
   const disabled =
@@ -128,7 +158,7 @@ export function ImageSection(): JSX.Element {
           />
         </Field>
       )}
-      <Field label="Scale" help={tooLarge}>
+      <Field label="Scale" help={failure?.message === tooLarge ? undefined : tooLarge}>
         <Segmented
           label="Scale"
           isDisabled={vector}
@@ -179,10 +209,32 @@ export function ImageSection(): JSX.Element {
             </>
           ) : null}
         </p>
-        <Button variant="secondary" isDisabled={disabled} onPress={() => void exportImage()}>
+        <Button variant="secondary" isDisabled={disabled} onPress={() => void run()}>
           {state.exporting ? 'Exporting…' : 'Export image'}
         </Button>
       </div>
+      {failure && message && (
+        <Notice
+          tone={failure.tone}
+          title={message.message}
+          actions={
+            failure.tone === 'danger' && (
+              <Button
+                variant="secondary"
+                isDisabled={state.exporting || !hasData || state.renderError !== null}
+                onPress={() => {
+                  const retry = currentFeedback?.failure ? currentFeedback : undefined;
+                  void run(retry?.options ?? options, retry?.previewWidth ?? state.previewWidth);
+                }}
+              >
+                Try again
+              </Button>
+            )
+          }
+        >
+          {message.body}
+        </Notice>
+      )}
     </Section>
   );
 }

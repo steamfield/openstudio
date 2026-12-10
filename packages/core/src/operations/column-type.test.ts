@@ -144,7 +144,7 @@ describe('Reading a column as a type in a format', () => {
     ).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: '“8.1*” is not a number in Rate. Correct the value or read Rate as text.',
+      message: "“8.1*” isn't a number. Rate reads numbers like 1234.5.",
     });
   });
 
