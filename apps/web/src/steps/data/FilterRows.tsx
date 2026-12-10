@@ -17,7 +17,7 @@ import {
   MAX_CONDITIONS,
   type SetFilterInput,
 } from '@openstudio/core/operations/recipe-filter';
-import { type StudioProject, sourceIdentityField } from '@openstudio/core/project';
+import { lockedIdentityField, type StudioProject } from '@openstudio/core/project';
 import { editableFilter, filterColumnsAt } from '@openstudio/core/recipe/data-steps';
 import type { FilterRecipeStep } from '@openstudio/core/recipe/filter';
 import { filterInsertIndex } from '@openstudio/core/recipe/order';
@@ -105,7 +105,7 @@ function useConditionDrafts(project: StudioProject, step: FilterRecipeStep | und
 /** The column choices for a filter at `index`, with type icons; rerun only when the data changes. */
 function useColumnOptions(project: StudioProject, index: number) {
   const { source, sourceFields, recipe } = project;
-  const identity = sourceIdentityField(project);
+  const identity = lockedIdentityField(project);
   return useMemo(
     () => fieldOptions(source, sourceFields, filterColumnsAt(source, recipe, index, identity)),
     [source, sourceFields, recipe, index, identity],

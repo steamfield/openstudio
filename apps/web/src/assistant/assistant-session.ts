@@ -1581,6 +1581,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       checkInterruption = null;
       running = false;
       candidates = { ...candidates, running: false, building: undefined };
+      // The cancelled run's own settle returns early once it is no longer active, so the
+      // usage it spent is refreshed here.
+      void refreshUsage();
     }
     let refusal: string | undefined;
     const ok = runOperations(

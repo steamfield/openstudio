@@ -155,3 +155,18 @@ test('Adding a row to a sample, then deleting it, works', async () => {
   expect(restored.sourceFields).toEqual(sample.sourceFields);
   expect(restored.sourceKey).toBe(sample.sourceKey);
 });
+
+test("Filter rows offers a sample's key column before any row is added", async () => {
+  const studio = await openSample();
+  await studio.getByRole('button', { name: 'Filter rows', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Filter rows' });
+  await dialog
+    .getByRole('group', { name: 'Condition 1', exact: true })
+    .getByRole('button', { name: /Column/ })
+    .click();
+  const options = studio.getByRole('listbox').getByRole('option');
+  await expect.element(options.first()).toBeVisible();
+  expect(options.elements().map((option) => option.textContent)).toEqual(
+    Object.keys(sample.source[0]),
+  );
+});

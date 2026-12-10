@@ -142,6 +142,8 @@ export interface EditorState {
   unavailableReason: string | null;
   /** The Visualize tab the step link reopens. */
   visualizeTab: VisualizeTab;
+  /** The step the last `routeChanged` named, so a refusal clears on a step change and not a tab change. */
+  routeStep: EditorRoute['name'] | null;
 
   /** The question the chart type suggestions answer. */
   question: DesignQuestion | null;
@@ -233,6 +235,7 @@ export function initialEditorState(): EditorState {
     access: 'owner',
     unavailableReason: null,
     visualizeTab: 'refine',
+    routeStep: null,
     question: null,
     roles: {},
     width: 768,
@@ -565,9 +568,10 @@ const reducers: ActionReducers = {
     return next === state || state.changeReveal === null ? next : { ...next, changeReveal: null };
   },
   routeChanged: (state, action) => {
-    const routed = canvasReducers.routeChanged(state, action);
-    const next = routed.notice?.refusal ? { ...routed, notice: null } : routed;
     const { route } = action;
+    const routed = { ...canvasReducers.routeChanged(state, action), routeStep: route.name };
+    const stepChanged = state.routeStep !== null && state.routeStep !== route.name;
+    const next = stepChanged && routed.notice?.refusal ? { ...routed, notice: null } : routed;
     const stays = route.name === 'visualize' && route.tab === state.changeReveal?.tab;
     return state.changeReveal === null || stays ? next : { ...next, changeReveal: null };
   },
