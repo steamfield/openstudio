@@ -212,14 +212,17 @@ test('an imported tooltip format refusal stays quiet until blur and keeps the la
   await label.fill('Annual sales');
   // A frame after the field's queued apply makes the absence check meaningful.
   await new Promise(requestAnimationFrame);
-  await expect
-    .element(studio.getByRole('status', { name: 'Notifications' }))
-    .toMatchTextContent(/^$/);
+  const notice = studio.getByRole('region', { name: 'Notification', exact: true });
+  await expect.element(notice).not.toBeInTheDocument();
   await expect.element(label).toHaveFocus();
   await studio.userEvent.tab();
   await expect
-    .element(studio.getByRole('status', { name: 'Notifications' }))
-    .toHaveTextContent('“lots” is not a number format, such as ,.1f.');
+    .element(
+      notice
+        .getByRole('status')
+        .getByText('“lots” is not a number format, such as ,.1f.', { exact: true }),
+    )
+    .toBeVisible();
   await expect.element(label).toHaveValue('Annual sales');
   await expect.element(undo(studio)).toBeDisabled();
 });

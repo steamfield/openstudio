@@ -87,9 +87,13 @@ test('Adding a row to a sample leaves its key column empty', async () => {
 test('A duplicate key edit is refused with the reason', async () => {
   const studio = await openSample();
   await editCell(studio, 'country', 1, 'China');
+  const warning = notice(studio).getByRole('status');
   await expect
-    .element(notice(studio))
-    .toMatchTextContent(/^Another row already uses China\.\s*Each country must be different\.$/);
+    .element(warning.getByText('Another row already uses China.', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(warning.getByText('Each country must be different.', { exact: true }))
+    .toBeVisible();
   await expectCell(studio, 'country', 1, 'India');
   await expectCell(studio, 'country', 2, 'China');
   await expect.element(undo(studio)).toBeDisabled();

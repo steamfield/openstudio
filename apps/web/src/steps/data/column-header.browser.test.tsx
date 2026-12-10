@@ -153,12 +153,14 @@ test('reading a column as Date refuses with the cell sentence and changes nothin
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   await expect
     .element(
-      notice.getByText(
-        '“North” is not a date in Region. Correct the value or read Region as text.',
-        {
-          exact: true,
-        },
-      ),
+      notice.getByRole('status').getByText('“North” is not a date in Region.', { exact: true }),
+    )
+    .toBeVisible();
+  await expect
+    .element(
+      notice
+        .getByRole('status')
+        .getByText('Correct the value or read Region as text.', { exact: true }),
     )
     .toBeVisible();
   await expect

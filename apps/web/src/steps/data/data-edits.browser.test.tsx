@@ -150,15 +150,14 @@ test('a value that does not read in the column format is refused with the format
   const studio = await renderStudio({ hash: '#/data' });
   await importTable(studio, 'Region;Rate\nNorth;2.000,5\nSouth;3,25');
   await editCell(studio, 'Rate', 1, 'abc');
+  const warning = studio
+    .getByRole('region', { name: 'Notification', exact: true })
+    .getByRole('status');
   await expect
-    .element(
-      studio
-        .getByRole('region', { name: 'Notification', exact: true })
-        .getByText(
-          '“abc” is not a number in Rate (1.234,5). Correct the value or read Rate as text.',
-          { exact: true },
-        ),
-    )
+    .element(warning.getByText('“abc” is not a number in Rate (1.234,5).', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(warning.getByText('Correct the value or read Rate as text.', { exact: true }))
     .toBeVisible();
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await goToStep(studio, 'Visualize');
@@ -186,10 +185,13 @@ for (const [fix, undoLabel, chartType] of [
     await editCell(studio, 'Year', 2, '2023-01-01');
     const notice = studio.getByRole('region', { name: 'Notification', exact: true });
     await expect
+      .element(notice.getByRole('status').getByText('1 category repeats.', { exact: true }))
+      .toBeVisible();
+    await expect
       .element(
-        notice.getByText('1 category repeats. Sum them, average them, or show a table.', {
-          exact: true,
-        }),
+        notice
+          .getByRole('status')
+          .getByText('Sum them, average them, or show a table.', { exact: true }),
       )
       .toBeVisible();
     for (const name of ['Sum', 'Average', 'Show a table'])
@@ -254,10 +256,16 @@ test('an invalid numeric edit shows its format refusal without repeat fixes', as
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   await expect
     .element(
-      notice.getByText(
-        '“abc” is not a number in Rate (1.234,5). Correct the value or read Rate as text.',
-        { exact: true },
-      ),
+      notice
+        .getByRole('status')
+        .getByText('“abc” is not a number in Rate (1.234,5).', { exact: true }),
+    )
+    .toBeVisible();
+  await expect
+    .element(
+      notice
+        .getByRole('status')
+        .getByText('Correct the value or read Rate as text.', { exact: true }),
     )
     .toBeVisible();
   for (const name of ['Sum', 'Average', 'Show a table'])

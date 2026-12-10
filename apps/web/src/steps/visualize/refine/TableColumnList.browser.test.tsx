@@ -196,9 +196,16 @@ test('hiding the default sort column is refused and Price stays', async () => {
   await toggleShown(studio, 'Price');
   await expect
     .element(
-      notice(studio).getByText('The table is sorted by Price. Choose another default sort first.', {
-        exact: true,
-      }),
+      notice(studio)
+        .getByRole('status')
+        .getByText('The table is sorted by Price.', { exact: true }),
+    )
+    .toBeVisible();
+  await expect
+    .element(
+      notice(studio)
+        .getByRole('status')
+        .getByText('Choose another default sort first.', { exact: true }),
     )
     .toBeVisible();
   await expectHeaders(studio, stockHeadings);
