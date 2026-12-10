@@ -206,7 +206,7 @@ it(
     await expect
       .poll(() => next.element().textContent)
       .toBe(
-        'Next stepThe assistant can suggest charts with a title and description, or you can choose a chart type in Visualize.Suggest chartsChoose a chart typeOr ask for something specificShow Rent by State as a bar chartWrite a title and description that say what the data showsPoint out the highest Rent',
+        'Next stepThe assistant can suggest charts with a title and description, or you can choose a chart type in Visualize.Suggest chartsChoose a chart typeOr ask for something specificShow Rent by State as a bar chartWrite a title and description that say what the data shows',
       );
     await next.getByRole('button', { name: EXAMPLE, exact: true }).click();
     await expect.element(request).toHaveValue(EXAMPLE);

@@ -1,13 +1,14 @@
 /** Composes the assistant's connection, transcript, request and provider controls. */
 
 import { PROVIDERS } from '@openstudio/assistant/providers';
-import type { ReplyChange } from '@openstudio/core/assistant/transcript';
+import type { ReplyChange, TranscriptEntry } from '@openstudio/core/assistant/transcript';
 import { formatRef, parseRef, refLabel } from '@openstudio/core/chart-ref';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStickToBottom } from 'use-stick-to-bottom';
 import { LazySurface } from '../app/LazySurface';
 import { useEditor } from '../editor/EditorProvider';
 import { useLayoutPrefs, writeLayout } from '../editor/state/browser-settings';
+import { partAfterHistory } from '../editor/state/selection';
 import { hasSourceColumns } from '../editor/state/source-data';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { changeSection } from '../steps/visualize/change-section';
@@ -124,6 +125,13 @@ export default function AssistantPanel({
   const signIn = useFinishSignIn(session, Boolean(connected));
   const connecting = view.restoring || signIn.finishing;
   const hasTranscript = view.transcript.entries.length > 0;
+  const [staleChange, setStaleChange] = useState<{
+    replyId: string;
+    changeIndex: number;
+    reply: Extract<TranscriptEntry, { role: 'assistant' }>;
+  }>();
+  const currentStaleChange =
+    staleChange && view.transcript.entries.includes(staleChange.reply) ? staleChange : undefined;
   // Change provider shows setup in place of the conversation until a new key connects or Cancel.
   // It holds while a new key is checked, since a failed check restores the old connection.
   const [changeFrom, setChangeFrom] = useState<KeyLine | undefined>();
@@ -200,16 +208,20 @@ export default function AssistantPanel({
   }
   const openChange = useCallback(
     (replyId: string, changeIndex: number, change: ReplyChange) => {
+      setStaleChange(undefined);
+      const stale = () => {
+        const reply = view.transcript.entries.find((entry) => entry.id === replyId);
+        if (reply?.role === 'assistant') setStaleChange({ replyId, changeIndex, reply });
+      };
       if (change.ref) {
         try {
-          parseRef(change.ref);
+          if (!partAfterHistory(parseRef(change.ref), editor.spec)) {
+            stale();
+            return;
+          }
         } catch (cause) {
           if (!(cause instanceof Error)) throw cause;
-          editor.dispatch({
-            type: 'noticeShown',
-            message: 'This change no longer identifies a chart part.',
-            tone: 'info',
-          });
+          stale();
           return;
         }
       }
@@ -226,7 +238,7 @@ export default function AssistantPanel({
       const target = changeSection(change.operation, editor.spec);
       if (target?.route) editor.navigate(target.route);
     },
-    [editor.dispatch, editor.navigate, editor.spec],
+    [editor.dispatch, editor.navigate, editor.spec, view.transcript.entries],
   );
   return (
     <section
@@ -360,6 +372,7 @@ export default function AssistantPanel({
       {showingNextStep && (
         <NextStep
           project={editor.state.history.present}
+          rows={view.sendRows}
           onSuggest={canSuggest ? () => suggestCharts(NEXT_STEP_SUGGEST_REQUEST) : undefined}
           blocked={blocked}
           running={view.running}
@@ -397,6 +410,7 @@ export default function AssistantPanel({
           }
           onChange={openChange}
           markedChange={editor.state.markedChange ?? undefined}
+          staleChange={currentStaleChange}
           progress={view.progress}
         />
       )}
