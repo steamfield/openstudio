@@ -100,6 +100,8 @@ test('Escape cancels a draft without history or losing the selected bar', async 
 
 test('right dragging doubles a centred width and follows one-for-one beyond the desk', async () => {
   const studio = await renderStudio({ project: project() });
+  await studio.getByRole('button', { name: /^Zoom, / }).click();
+  await studio.getByRole('menuitem', { name: '100%', exact: true }).click();
   const paper = await preview(studio).findElement();
   if (!(paper instanceof HTMLElement)) throw new Error('Expected HTML paper');
   const handle = studio.getByRole('separator', { name: 'Chart width', exact: true });
@@ -164,6 +166,8 @@ test('height arrow runs group into one undo step and the edges reset from the ke
 
 test('Desktop paper stays 1280 with the assistant docked while the repeat banner fits the desk', async () => {
   const studio = await renderStudio({ project: project(true) });
+  await studio.getByRole('button', { name: /^Zoom, / }).click();
+  await studio.getByRole('menuitem', { name: '100%', exact: true }).click();
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await studio
     .getByRole('radiogroup', { name: 'Preview width' })
@@ -300,4 +304,82 @@ test('an outside chart change cancels the drag without adding a height edit', as
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect.poll(() => paper.offsetHeight).toBe(original);
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+});
+
+test('a width-only drag updates the readout when the automatic height reflows', async () => {
+  const initial = project();
+  const studio = await renderStudio({
+    project: {
+      ...initial,
+      spec: {
+        ...initial.spec,
+        chromeLayout: 'grow',
+        chrome: {
+          title:
+            'A detailed regional comparison with enough context to wrap as the paper narrows. '.repeat(
+              4,
+            ),
+        },
+      },
+    },
+  });
+  const paper = await preview(studio).findElement();
+  if (!(paper instanceof HTMLElement)) throw new Error('Expected HTML paper');
+  const before = await readDocument(studio);
+  const height = paper.offsetHeight;
+  const handle = studio.getByRole('separator', { name: 'Chart width', exact: true });
+  const origin = await start(studio, handle);
+  await expect
+    .poll(() =>
+      studio
+        .getByRole('status')
+        .filter({ hasText: /^768 ×/ })
+        .element()
+        .textContent?.trim(),
+    )
+    .toBe(`768 × ${height}`);
+  await move(studio, origin, -100, 0);
+  await expect.poll(() => paper.offsetWidth).toBe(568);
+  await expect.poll(() => paper.offsetHeight).not.toBe(height);
+  await expect
+    .poll(
+      () =>
+        studio
+          .getByRole('status')
+          .filter({ hasText: /^568 ×/ })
+          .element().textContent,
+    )
+    .toBe(`568 × ${paper.offsetHeight}`);
+  await release(studio);
+  expect(await readDocument(studio)).toEqual(before);
+  await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+});
+
+test('a grow chart reports its saved height within the separator range, then measures Auto', async () => {
+  const initial = project();
+  const studio = await renderStudio({
+    project: { ...initial, spec: { ...initial.spec, chromeLayout: 'grow', height: 2400 } },
+  });
+  const paper = await preview(studio).findElement();
+  if (!(paper instanceof HTMLElement)) throw new Error('Expected HTML paper');
+  const handle = studio.getByRole('separator', { name: 'Chart height', exact: true });
+  await expect.poll(() => paper.offsetHeight).toBeGreaterThan(2400);
+  await expect
+    .poll(() => [
+      handle.element().getAttribute('aria-valuenow'),
+      handle.element().getAttribute('aria-valuemin'),
+      handle.element().getAttribute('aria-valuemax'),
+    ])
+    .toEqual(['2400', '200', '2400']);
+  await studio.getByRole('button', { name: 'Clear height', exact: true }).click();
+  await expect.poll(() => paper.offsetHeight).toBeLessThan(2400);
+  await expect
+    .poll(() => [
+      handle.element().getAttribute('aria-valuenow'),
+      handle.element().getAttribute('aria-valuemin'),
+      handle.element().getAttribute('aria-valuemax'),
+    ])
+    .toEqual([String(paper.offsetHeight), '200', '2400']);
+  await expectUndo(studio, 'Reset chart height');
+  expect(await readDocument(studio)).toEqual({ ...initial.spec, chromeLayout: 'grow' });
 });

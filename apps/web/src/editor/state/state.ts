@@ -114,6 +114,9 @@ export interface TableColumnSelection {
   index: number;
 }
 
+/** Session-only canvas scale; Fit follows the available desk width. */
+export type CanvasZoom = { fit: true } | { fit: false; level: number };
+
 /** Everything the editor remembers between renders, grouped by the part of the screen that uses it. */
 export interface EditorState {
   /** The document and its undo history. */
@@ -152,6 +155,8 @@ export interface EditorState {
 
   /** The paper's maximum width in pixels. */
   width: number;
+  /** Kept while this editor is mounted, never serialized with a project. */
+  zoom: CanvasZoom;
   /** Bumped to replay the chart's entrance. */
   replay: number;
   /** The last year the preview shows, or null for every year. */
@@ -241,6 +246,7 @@ export function initialEditorState(): EditorState {
     question: null,
     roles: {},
     width: 768,
+    zoom: { fit: true },
     replay: 0,
     previewYear: null,
     selectionResets: 0,
@@ -314,6 +320,7 @@ export type EditorAction =
   | { type: 'questionChanged'; question: DesignQuestion | null }
   | { type: 'rolesChanged'; roles: RecommendationRoles }
   | { type: 'widthChanged'; width: number }
+  | { type: 'zoomChanged'; zoom: CanvasZoom }
   | { type: 'replayed' }
   | { type: 'previewYearChanged'; year: string }
   | { type: 'diagnosticsChanged'; diagnostics: DesignDiagnostic[] }
@@ -398,6 +405,7 @@ function openedProject(
 ): EditorState {
   return {
     ...state,
+    // chartOpened and imported keep zoom; a newly mounted editor starts at Fit width.
     history: { past: [], present: project, future: [] },
     assistant,
     // Taking ownership reloads this chart before granting access; keep its pending search.
@@ -493,6 +501,7 @@ const documentReducers = {
   redone: (state) => restoreHistory(state, redoHistory(state.history)),
   imported: (state) => ({
     ...state,
+    // Zoom belongs to the desk, so imports keep it, as chartOpened does.
     assistant: null,
     findDataRequest: null,
     assistantRequest: null,
