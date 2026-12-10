@@ -1,6 +1,6 @@
 /** The "Find public data" page, driven through the real app with only OpenData's network faked. */
 
-import { expect, onTestFinished, test } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { forgetOpenDataKey, getOpenDataKey, keepOpenDataKey } from '../assistant/keys/vault';
 import { paste } from '../test/clipboard';
 import {
@@ -35,13 +35,11 @@ import {
   EXAMPLE_SEARCHES,
   LAST_FREE_SEARCH_COPY,
   NO_MATCH_COPY,
-  OPENDATA_EXPIRED_COPY,
   REQUEST_DATASET_URL,
   SEARCH_SENT_COPY,
   SIGNUP_REQUIRED_BODY,
   SIGNUP_REQUIRED_TITLE,
   TOO_LARGE_COPY,
-  UNREACHABLE_COPY,
 } from './copy';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
@@ -204,7 +202,12 @@ test('when OpenData cannot be reached the page says so and a pasted table still 
   });
   const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'rent by state');
-  await expect.element(studio.getByText(UNREACHABLE_COPY, { exact: true })).toBeVisible();
+  const notice = studio.getByRole('status', { name: 'Search status' }).getByRole('alert');
+  await expect
+    .element(notice)
+    .toHaveTextContent(
+      'Couldn’t reach OpenDataCheck your connection and search again.Search againUse your own data',
+    );
 
   await paste(document.body, TABLE);
   await expectCell(studio, 'country', 1, 'Japan');
@@ -236,7 +239,7 @@ test('a stored OpenData key is sent as a bearer token and the free-search captio
   ]);
 });
 
-test('a stored key OpenData rejects is forgotten, said to have expired, and not sent again', async () => {
+test('a stored key OpenData rejects is forgotten and not sent again', async () => {
   const key = `od_live_${'a1B2c3D4'.repeat(4)}`;
   await keepOpenDataKey(key, { remember: false });
   onTestFinished(() => forgetOpenDataKey());
@@ -251,9 +254,11 @@ test('a stored key OpenData rejects is forgotten, said to have expired, and not 
   await search(studio, 'inflation');
   await expect
     .element(studio.getByRole('status', { name: 'Search status' }))
-    .toHaveTextContent(OPENDATA_EXPIRED_COPY);
+    .toHaveTextContent(
+      'OpenData didn’t accept your connectionReconnect OpenData to keep searching.Reconnect OpenData',
+    );
   await expect.element(studio.getByText(SEARCH_SENT_COPY, { exact: true })).toBeVisible();
-  expect(requests.length).toBe(1);
+  expect(requests.map((request) => request.headers.authorization)).toEqual([`Bearer ${key}`]);
 
   await search(studio, 'inflation');
   expect(await datasetNames(studio)).toEqual(['BLS Consumer Price Index']);
@@ -261,6 +266,207 @@ test('a stored key OpenData rejects is forgotten, said to have expired, and not 
     `Bearer ${key}`,
     undefined,
   ]);
+});
+
+test('A rejected stored key offers Reconnect, which reruns the search with the new key', async () => {
+  const oldKey = `od_live_${'z9Y8x7W6'.repeat(4)}`;
+  await keepOpenDataKey(oldKey, { remember: false });
+  onTestFinished(forgetOpenDataKey);
+  const popup = fakeOpenDataPopup();
+  const network = stubOpenData({
+    [DISCOVER]: (request) =>
+      request.headers.authorization === `Bearer ${oldKey}`
+        ? Response.json({ detail: 'Key revoked.' }, { status: 401 })
+        : discoverResponse([
+            FAIR_MARKET_RENTS,
+            CONSUMER_PRICE_INDEX,
+            MEDIAN_HOUSEHOLD_INCOME,
+            STATE_UNEMPLOYMENT,
+          ]),
+    '/v1/auth/app-keys': connectedResponse,
+  });
+  const studio = await renderStudio({ hash: '#/new/find?q=rent' });
+  const status = studio.getByRole('status', { name: 'Search status' });
+  const notice = status.getByRole('status');
+  await expect
+    .element(notice)
+    .toHaveTextContent(
+      'OpenData didn’t accept your connectionReconnect OpenData to keep searching.Reconnect OpenData',
+    );
+  await notice.getByRole('button', { name: 'Reconnect OpenData', exact: true }).click();
+  await expect.element(status.getByText('Waiting for OpenData', { exact: true })).toBeVisible();
+  await popup.reply();
+  expect(await datasetNames(studio)).toEqual([
+    FAIR_MARKET_RENTS.name,
+    CONSUMER_PRICE_INDEX.name,
+    MEDIAN_HOUSEHOLD_INCOME.name,
+    STATE_UNEMPLOYMENT.name,
+  ]);
+  await expect
+    .element(status.getByText('OpenData didn’t accept your connection', { exact: true }))
+    .not.toBeInTheDocument();
+  expect(
+    network.requests
+      .filter(({ path }) => path === DISCOVER)
+      .map(({ headers }) => headers.authorization),
+  ).toEqual([`Bearer ${oldKey}`, `Bearer ${OD_KEY}`]);
+});
+
+test('Revisiting a question whose key was rejected searches again', async () => {
+  await keepOpenDataKey(OD_KEY, { remember: false });
+  onTestFinished(forgetOpenDataKey);
+  let calls = 0;
+  const { requests } = answerSearches(() => {
+    calls += 1;
+    return calls === 2
+      ? Response.json({ detail: 'Key revoked.' }, { status: 401 })
+      : discoverResponse(
+          calls === 1 ? [CONSUMER_PRICE_INDEX] : [FAIR_MARKET_RENTS, CONSUMER_PRICE_INDEX],
+        );
+  });
+  const studio = await renderStudio({ hash: '#/new/find?q=rent' });
+  expect(await datasetNames(studio)).toEqual([CONSUMER_PRICE_INDEX.name]);
+  await search(studio, 'rent');
+  const status = studio.getByRole('status', { name: 'Search status' });
+  await expect
+    .element(status.getByText('OpenData didn’t accept your connection', { exact: true }))
+    .toBeVisible();
+  await studio.getByRole('link', { name: 'New chart', exact: true }).click();
+  await expect
+    .element(studio.getByRole('heading', { level: 1, name: 'New chart', exact: true }))
+    .toBeVisible();
+  location.hash = '#/new/find?q=rent';
+  expect(await datasetNames(studio)).toEqual([FAIR_MARKET_RENTS.name, CONSUMER_PRICE_INDEX.name]);
+  await expect
+    .element(status.getByText('OpenData didn’t accept your connection', { exact: true }))
+    .not.toBeInTheDocument();
+  expect(
+    requests.map(({ headers, body }) => ({ authorization: headers.authorization, body })),
+  ).toEqual([
+    { authorization: `Bearer ${OD_KEY}`, body: { queries: ['rent'], limit_per_query: 10 } },
+    { authorization: `Bearer ${OD_KEY}`, body: { queries: ['rent'], limit_per_query: 10 } },
+    { authorization: undefined, body: { queries: ['rent'], limit_per_query: 10 } },
+  ]);
+});
+
+test('Couldn’t reach OpenData offers Search again, which searches again', async () => {
+  let unreachable = true;
+  const { requests } = answerSearches(() => {
+    if (unreachable) throw new TypeError('Failed to fetch');
+    return discoverResponse([FAIR_MARKET_RENTS, CONSUMER_PRICE_INDEX]);
+  });
+  const studio = await renderStudio({ hash: '#/new/find?q=rent' });
+  const status = studio.getByRole('status', { name: 'Search status' });
+  const notice = status.getByRole('alert');
+  await expect
+    .element(notice)
+    .toHaveTextContent(
+      'Couldn’t reach OpenDataCheck your connection and search again.Search againUse your own data',
+    );
+  await expect
+    .element(notice.getByRole('link', { name: 'Use your own data', exact: true }))
+    .toHaveAttribute('href', '#/new');
+  // Retry the question that failed even if the author has started typing another one.
+  await studio.getByRole('textbox', SEARCH_BOX).fill('unfinished question');
+  unreachable = false;
+  await notice.getByRole('button', { name: 'Search again', exact: true }).click();
+  expect(await datasetNames(studio)).toEqual([FAIR_MARKET_RENTS.name, CONSUMER_PRICE_INDEX.name]);
+  await expect.element(notice).not.toBeInTheDocument();
+  expect(requests.map(searchedQuery)).toEqual(['rent', 'rent']);
+});
+
+test.each([
+  400, 429,
+])('A refused search shows OpenData’s detail under Details, not in the title (%s)', async (code) => {
+  const detail = 'Search service diagnostic: reduce query terms.';
+  answerSearches(() => Response.json({ detail }, { status: code }));
+  const studio = await renderStudio({ hash: '#/new/find?q=rent' });
+  const notice = studio.getByRole('status', { name: 'Search status' }).getByRole('status');
+  await expect
+    .element(notice)
+    .toHaveTextContent(
+      `OpenData couldn’t run this search${code === 429 ? 'Wait a minute, then search again.' : 'Try shorter or different words.'}Details${detail}Search againUse your own data`,
+    );
+  await expect.element(notice.getByText(detail, { exact: true })).not.toBeVisible();
+  await notice.getByRole('button', { name: 'Details', exact: true }).click();
+  await expect.element(notice.getByText(detail, { exact: true })).toBeVisible();
+});
+
+test('A failed connect offers Connect again', async () => {
+  await forgetOpenDataKey();
+  onTestFinished(forgetOpenDataKey);
+  let failed = true;
+  stubOpenData({
+    [DISCOVER]: (request) =>
+      request.headers.authorization
+        ? discoverResponse([FAIR_MARKET_RENTS, CONSUMER_PRICE_INDEX])
+        : signupRequiredResponse('https://tryopendata.ai/sign-up'),
+    '/v1/auth/app-keys': () =>
+      failed
+        ? Response.json({ detail: 'Invalid exchange code.' }, { status: 400 })
+        : connectedResponse(),
+  });
+  let popup = fakeOpenDataPopup();
+  const studio = await renderStudio({ hash: '#/new/find?q=rent' });
+  const status = studio.getByRole('status', { name: 'Search status' });
+  await status.getByRole('button', { name: 'Sign up free', exact: true }).click();
+  await popup.reply();
+  const notice = status.getByRole('alert');
+  await expect
+    .element(notice)
+    .toHaveTextContent(
+      'OpenData didn’t finish connectingTry connecting again.DetailsInvalid exchange code.Connect again',
+    );
+  await expect
+    .element(notice.getByText('Invalid exchange code.', { exact: true }))
+    .not.toBeVisible();
+  await notice.getByRole('button', { name: 'Details', exact: true }).click();
+  await expect.element(notice.getByText('Invalid exchange code.', { exact: true })).toBeVisible();
+  failed = false;
+  popup = fakeOpenDataPopup();
+  await notice.getByRole('button', { name: 'Connect again', exact: true }).click();
+  await popup.reply();
+  expect(await datasetNames(studio)).toEqual([FAIR_MARKET_RENTS.name, CONSUMER_PRICE_INDEX.name]);
+  await expect.element(notice).not.toBeInTheDocument();
+});
+
+test('Reconnect keeps its button after denied consent, a closed popup and Cancel, or a blocked popup', async () => {
+  await keepOpenDataKey(OD_KEY, { remember: false });
+  onTestFinished(forgetOpenDataKey);
+  answerSearches(() => Response.json({ detail: 'Key revoked.' }, { status: 401 }));
+  let popup = fakeOpenDataPopup();
+  const studio = await renderStudio({ hash: '#/new/find?q=rent' });
+  const status = studio.getByRole('status', { name: 'Search status' });
+  const reconnect = status.getByRole('button', { name: 'Reconnect OpenData', exact: true });
+  await reconnect.click();
+  await popup.reply({ error: 'access_denied' });
+  await expect
+    .element(status.getByText('OpenData wasn’t connected.', { exact: true }))
+    .toBeVisible();
+  await expect.element(reconnect).toBeEnabled();
+  popup = fakeOpenDataPopup();
+  await reconnect.click();
+  await popup.address;
+  popup.close();
+  // COOP can report a closed popup during consent, so only Cancel ends the wait.
+  await expect.element(status.getByText('Waiting for OpenData', { exact: true })).toBeVisible();
+  await status.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect
+    .element(status.getByText('Waiting for OpenData', { exact: true }))
+    .not.toBeInTheDocument();
+  await expect.element(reconnect).toBeEnabled();
+  await expect.element(status.getByRole('alert')).not.toBeInTheDocument();
+  vi.stubGlobal('open', () => null);
+  await reconnect.click();
+  await expect
+    .element(status.getByRole('button', { name: 'Connect in this tab', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      status.getByRole('alert').getByText('OpenData didn’t finish connecting', { exact: true }),
+    )
+    .toBeVisible();
+  await expect.element(reconnect).toBeEnabled();
 });
 
 test('a table pasted on the page creates a chart while the search field is present but unfocused', async () => {
@@ -484,9 +690,9 @@ test.each([
   savedOpenDataReturn();
   sessionStorage.setItem(CONNECT_RESUME, saved);
   const studio = await renderStudio({ hash: '#/new/find' });
-  await expect
-    .element(studio.getByRole('status', { name: 'Search status' }))
-    .toHaveTextContent(message);
+  const notice = studio.getByRole('status', { name: 'Search status' }).getByRole('alert');
+  await notice.getByRole('button', { name: 'Details', exact: true }).click();
+  await expect.element(notice.getByText(message, { exact: true })).toBeVisible();
   expect(network.requests.map(({ path, body }) => ({ path, body }))).toEqual([
     { path: '/v1/auth/app-keys', body: { code: 'returned-code', code_verifier: 'a'.repeat(43) } },
   ]);

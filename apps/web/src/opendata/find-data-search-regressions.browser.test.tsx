@@ -20,7 +20,7 @@ import {
 import { fakeOpenDataPopup } from '../test/opendata-connect';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
-import { TOO_LARGE_COPY, UNREACHABLE_COPY } from './copy';
+import { TOO_LARGE_COPY } from './copy';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
@@ -109,13 +109,14 @@ test('a refused search shows OpenData’s reason, and a server failure the unrea
 
   await search(studio, 'inflation');
   const reason = studio.getByText('Slow down: try again in 30 seconds.', { exact: true });
+  await searchStatus(studio).getByRole('button', { name: 'Details', exact: true }).click();
   await expect.element(reason).toBeVisible();
 
   await search(studio, 'inflation again');
   await expect
     .element(searchStatus(studio))
     .toHaveTextContent(
-      'Couldn’t reach OpenData. Try again, or go back to New chart to use your own data.',
+      'Couldn’t reach OpenDataCheck your connection and search again.Search againUse your own data',
     );
   await expect.element(reason).not.toBeInTheDocument();
 });
@@ -221,7 +222,7 @@ test('leaving the page during a search cancels the request', async () => {
 test.each([
   'blocked',
   'denied',
-] as const)('a new search clears a %s connection outcome without nesting alerts', async (outcome) => {
+] as const)('a new search clears a %s connection outcome', async (outcome) => {
   const popup = fakeOpenDataPopup();
   if (outcome === 'blocked') vi.stubGlobal('open', () => null);
   answerSearches((request) =>
@@ -238,11 +239,15 @@ test.each([
   await studio.getByRole('button', { name: 'Sign up free', exact: true }).click();
   if (outcome === 'denied') await popup.reply({ error: 'access_denied' });
   const message =
-    outcome === 'blocked'
-      ? 'Allow popups or connect OpenData in this tab.'
-      : 'OpenData wasn’t connected.';
+    outcome === 'blocked' ? 'Allow popups, or connect in this tab.' : 'OpenData wasn’t connected.';
   await expect.element(searchStatus(studio).getByText(message, { exact: true })).toBeVisible();
-  await expect.element(searchStatus(studio).getByRole('alert')).not.toBeInTheDocument();
+  if (outcome === 'blocked')
+    await expect
+      .element(searchStatus(studio).getByRole('alert'))
+      .toHaveTextContent(
+        'OpenData didn’t finish connectingAllow popups, or connect in this tab.DetailsAllow popups or connect OpenData in this tab.Connect again',
+      );
+  else await expect.element(searchStatus(studio).getByRole('alert')).not.toBeInTheDocument();
   if (outcome === 'blocked')
     await expect
       .element(searchStatus(studio).getByRole('button', { name: 'Connect in this tab' }))
@@ -273,6 +278,10 @@ test('an unexpected authenticated search failure logs only its error class', asy
   });
   const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'inflation');
-  await expect.element(searchStatus(studio)).toHaveTextContent(UNREACHABLE_COPY);
+  await expect
+    .element(searchStatus(studio))
+    .toHaveTextContent(
+      'Couldn’t reach OpenDataCheck your connection and search again.Search againUse your own data',
+    );
   expect(log.mock.calls).toEqual([['OpenData search failed.', { errorClass: 'RangeError' }]]);
 });
