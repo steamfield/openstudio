@@ -6,6 +6,7 @@ import { encodingFields, encodingRows } from '@openstudio/core/composition';
 import { fieldType } from '@openstudio/core/document';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
+import { useState } from 'react';
 import type { EditorCommands } from '../../../editor/commands/commands';
 import { Field, Section, SectionMarkContext, Select, Switch } from '../../../ui';
 import { fieldOptions, fromOption, NONE, toOption, withNone } from '../../field-options';
@@ -64,19 +65,24 @@ export function ColumnsSection({
   );
 }
 
-function SmallMultiplesSwitch({ spec, commands, commit }: ColumnsSectionProps) {
+function SmallMultiplesSwitch({ spec, commands }: ColumnsSectionProps) {
+  const [refused, setRefused] = useState<{ spec: SupportedSpec; message: string } | null>(null);
+  if (refused && refused.spec !== spec) setRefused(null);
   return (
-    <Switch
-      label="Small multiples"
-      value={Boolean(chartOf(spec)?.encoding.facet)}
-      onChange={(on) => {
-        const call = {
-          name: 'columns.setSmallMultiples',
-          input: { on },
-        } satisfies TypedOperationCall;
-        commit.attempt(() => commands.applyInDialog(call));
-      }}
-    />
+    <Field label="Small multiples" hideLabel error={refused?.message}>
+      <Switch
+        label="Small multiples"
+        value={Boolean(chartOf(spec)?.encoding.facet)}
+        onChange={(on) => {
+          const call = {
+            name: 'columns.setSmallMultiples',
+            input: { on },
+          } satisfies TypedOperationCall;
+          const outcome = commands.applyInDialog(call);
+          setRefused(outcome.ok ? null : { spec, message: outcome.message });
+        }}
+      />
+    </Field>
   );
 }
 

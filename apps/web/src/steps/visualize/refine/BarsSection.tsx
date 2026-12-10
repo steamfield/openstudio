@@ -16,7 +16,18 @@ export function BarsSection({
   chart: ChartSpec;
   operations: readonly OperationName[];
 }) {
-  const { apply } = useEditor();
+  const { applyInDialog, state } = useEditor();
+  const project = state.history.present;
+  const [refused, setRefused] = useState<{
+    project: typeof project;
+    percent: number;
+    message: string;
+  } | null>(null);
+  const [stackError, setStackError] = useState<{ project: typeof project; message: string } | null>(
+    null,
+  );
+  if (refused && refused.project !== project) setRefused(null);
+  if (stackError && stackError.project !== project) setStackError(null);
   const [draft, setDraft] = useState<number | null>(null);
   const noun = sortNoun(chart) === 'columns' ? 'Column' : 'Bar';
   const stacked = operations.includes('mark.setStack');
@@ -28,26 +39,33 @@ export function BarsSection({
       meta={stacked ? `${stackLabel}, spacing ${spacing}` : `Spacing ${spacing}`}
     >
       {stacked && (
-        <Field label="Stack" layout="stack">
+        <Field label="Stack" layout="stack" error={stackError?.message}>
           <Segmented
             label="Stack mode"
             options={STACK_OPTIONS_BARS}
             value={stackOf(chart)}
-            onChange={(choice) => apply({ name: 'mark.setStack', input: { choice } })}
+            onChange={(choice) => {
+              const outcome = applyInDialog({ name: 'mark.setStack', input: { choice } });
+              setStackError(outcome.ok ? null : { project, message: outcome.message });
+            }}
           />
         </Field>
       )}
-      <Field label="Spacing">
+      <Field label="Spacing" error={refused?.message}>
         <Slider
           label={`${noun} spacing`}
           unit="%"
           minValue={0}
           maxValue={90}
-          value={draft ?? spacing}
+          value={draft ?? refused?.percent ?? spacing}
+          allowsOutOfRange
           onChange={setDraft}
           onChangeEnd={(percent) => {
             setDraft(null);
-            if (percent !== spacing) apply({ name: 'bars.setSpacing', input: { percent } });
+            if (percent !== spacing || refused) {
+              const outcome = applyInDialog({ name: 'bars.setSpacing', input: { percent } });
+              setRefused(outcome.ok ? null : { project, percent, message: outcome.message });
+            }
           }}
         />
       </Field>

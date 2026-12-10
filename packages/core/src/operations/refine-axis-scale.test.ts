@@ -108,11 +108,11 @@ test('automatic ticks remove only the authored count', () => {
 test.each([1, 2.5])('tick count %s needs a whole number of at least two', (count) => {
   const project = refineProject('line');
   const input = { axis: 'y', count };
-  expectBadInput(project, 'axis.setTickCount', input, 'count');
+  expectBadInput(project, 'axis.setTickCount', input, 'Use 2 ticks or more.');
   expect(run(project, 'axis.setTickCount', input)).toEqual({
     ok: false,
     reason: 'input',
-    message: '“count” must be a whole number of at least 2.',
+    message: 'Use 2 ticks or more.',
   });
 });
 test.each([

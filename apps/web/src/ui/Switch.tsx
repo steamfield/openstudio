@@ -4,8 +4,9 @@
  * for a setting that takes effect at once, such as "Show value labels".
  */
 
-import { Switch as AriaSwitch } from 'react-aria-components';
+import { SwitchButton, SwitchField } from 'react-aria-components';
 import { classes } from './classes';
+import { useFieldContext } from './Field';
 
 /** Props for {@link Switch}. */
 export interface SwitchProps {
@@ -29,30 +30,39 @@ export function Switch({
   isDisabled,
   'aria-describedby': describedBy,
 }: SwitchProps) {
+  const field = useFieldContext();
+  const description = [describedBy, field?.descriptionId, field?.errorId].filter(Boolean).join(' ');
   return (
-    <AriaSwitch
+    <SwitchField
       isSelected={value}
       onChange={onChange}
       isDisabled={isDisabled}
-      aria-describedby={describedBy}
-      className="group relative type-body inline-flex min-h-control w-fit max-w-full cursor-pointer items-center gap-2 text-ink data-disabled:cursor-not-allowed data-disabled:text-muted"
+      aria-describedby={description || undefined}
+      isInvalid={field?.isInvalid}
+      validationBehavior="aria"
+      className="contents"
     >
-      <span
-        aria-hidden="true"
-        className={classes(
-          'flex h-icon w-7 shrink-0 items-center rounded-xs border border-line-control bg-canvas px-1',
-          'transition-chrome',
-          'group-data-hovered:not-group-data-selected:border-line-strong group-data-selected:justify-end',
-          'group-data-selected:not-group-data-disabled:border-ink group-data-selected:not-group-data-disabled:bg-ink',
-          'group-data-focus-visible:focus-ring',
-          'group-data-disabled:border-line group-data-disabled:bg-panel',
-        )}
-      >
-        <span className="size-2 bg-muted transition-chrome group-data-selected:not-group-data-disabled:bg-canvas" />
-      </span>
-      <span className="truncate" title={label}>
-        {label}
-      </span>
-    </AriaSwitch>
+      <SwitchButton className="group relative type-body inline-flex min-h-control w-fit max-w-full cursor-pointer items-center gap-2 text-ink data-disabled:cursor-not-allowed data-disabled:text-muted">
+        <span
+          aria-hidden="true"
+          className={classes(
+            'flex h-icon w-7 shrink-0 items-center rounded-xs border bg-canvas px-1',
+            'transition-chrome',
+            field?.isInvalid
+              ? 'border-2 border-danger'
+              : 'border-line-control group-data-hovered:not-group-data-selected:border-line-strong group-data-selected:not-group-data-disabled:border-ink',
+            'group-data-selected:justify-end',
+            'group-data-selected:not-group-data-disabled:bg-ink',
+            'group-data-focus-visible:focus-ring',
+            'group-data-disabled:border-line group-data-disabled:bg-panel',
+          )}
+        >
+          <span className="size-2 bg-muted transition-chrome group-data-selected:not-group-data-disabled:bg-canvas" />
+        </span>
+        <span className="truncate" title={label}>
+          {label}
+        </span>
+      </SwitchButton>
+    </SwitchField>
   );
 }
