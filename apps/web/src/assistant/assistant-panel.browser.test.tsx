@@ -20,7 +20,7 @@ import { renderStudio } from '../test/studio';
 import { buildTurnMessage } from './assistant-preview';
 import { forgetKey } from './keys/vault';
 
-const STOPPED = 'Stopped. The changes made before that are kept as one step you can undo.';
+const STOPPED = 'StoppedChanges so far are one undo step.';
 const encoder = new TextEncoder();
 afterEach(async () => {
   await forgetKey('custom');
@@ -660,8 +660,7 @@ const SETUP_LABELS = [
   ...SETUP_TITLES.map((text) => `Set the title to “${text}”`),
   'Set the description to “Setup description”',
 ];
-const TOOL_LIMIT_COPY =
-  'Stopped at 40 edits and data checks, the most one reply can make, so a single request can’t run on indefinitely. The changes so far are kept as one step you can undo.';
+const TOOL_LIMIT_COPY = 'Stopped at the 40-edit limitChanges so far are one undo step.';
 
 async function limitedReply(after: (() => Response)[] = []) {
   const studio = await panel([
@@ -781,14 +780,15 @@ it('Continue on a limit reply is absent for a viewer', async () => {
     .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
     .toBeDisabled();
   const reply = studio.getByRole('log').getByRole('article', { name: 'Assistant reply' });
-  await expect.element(reply.getByText(TOKEN_LIMIT_COPY, { exact: true })).toBeVisible();
+  await expect
+    .element(reply.getByText('Stopped at the answer length limit', { exact: true }))
+    .toBeVisible();
   await expect
     .element(reply.getByRole('button', { name: 'Continue', exact: true }))
     .not.toBeInTheDocument();
 });
 
-const TOKEN_LIMIT_COPY =
-  'Stopped because the model’s answer reached the longest one reply allows. The changes so far are kept as one step you can undo.';
+const TOKEN_LIMIT_COPY = 'Stopped at the answer length limitChanges so far are one undo step.';
 
 /**
  * A reply that ends on the model's token limit with no edits. Continue's offer doesn't depend

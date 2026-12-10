@@ -475,7 +475,7 @@ for (const [recording, copy] of [
     await studio.request.fill('Change it');
     await studio.getByRole('button', { name: 'Send', exact: true }).click();
     await expect.element(studio.log).toHaveTextContent(`Change it${copy}`);
-    await expect.element(studio.log.getByRole('alert')).not.toBeInTheDocument();
+    await expect.element(studio.log.getByRole('alert')).toHaveTextContent(copy);
     await expect.element(undo).toBeDisabled();
   });
 

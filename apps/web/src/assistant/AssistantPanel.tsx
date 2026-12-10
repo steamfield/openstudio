@@ -304,6 +304,7 @@ export default function AssistantPanel({
         )}
         <Button variant="ghost" icon="close" aria-label="Close the assistant" onPress={onClose} />
       </header>
+      {view.organization?.error && <Notice tone="danger" title={view.organization.error} />}
       {connecting && <p className="type-caption p-3 text-muted">Connecting</p>}
       {signIn.error && <Notice tone="danger" title={signIn.error} />}
       {(connecting || !view.findData) && (

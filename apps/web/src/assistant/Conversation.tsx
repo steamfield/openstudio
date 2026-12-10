@@ -4,6 +4,7 @@ import type { ReplyChange, TranscriptEntry } from '@openstudio/core/assistant/tr
 import { memo, useRef, useState } from 'react';
 import type { useStickToBottom } from 'use-stick-to-bottom';
 import { Button, classes, Disclosure, Notice, Working } from '../ui';
+import { UNEXPECTED_STOP_COPY } from './assistant-copy';
 import { ReplyChanges } from './ReplyChanges';
 import { ReplyText } from './ReplyText';
 
@@ -47,12 +48,23 @@ function EndingNotice({
   onRetry?: (undo: boolean) => void;
 }) {
   if (!entry.error) return null;
-  const kept = keptLine(entry, undoable);
+  // These endings carry a short title and body in the saved transcript's single error string.
+  const split =
+    entry.status === 'stopped' || entry.status === 'limit' || entry.error === UNEXPECTED_STOP_COPY
+      ? entry.error.indexOf('. ')
+      : -1;
+  const title = split < 0 ? entry.error : entry.error.slice(0, split);
+  const kept = split < 0 ? keptLine(entry, undoable) : entry.error.slice(split + 2);
+  const tone =
+    entry.status === 'stopped'
+      ? 'info'
+      : entry.status === 'limit' || entry.status === 'refused' || entry.status === 'hostEnded'
+        ? 'warning'
+        : 'danger';
   return (
     <Notice
-      tone="danger"
-      title={entry.error}
-      isLive={false}
+      tone={tone}
+      title={title}
       actions={
         onRetry && (
           <>

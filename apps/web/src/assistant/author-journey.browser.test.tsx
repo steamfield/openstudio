@@ -68,8 +68,7 @@ const SETUP_LABELS = [
   ...SETUP_TITLES.map((title) => `Set the title to “${title}”`),
   `Set the description to “${SETUP_DESCRIPTION}”`,
 ];
-const LIMIT_COPY =
-  'Stopped at 40 edits and data checks, the most one reply can make, so a single request can’t run on indefinitely. The changes so far are kept as one step you can undo.';
+const LIMIT_COPY = 'Stopped at the 40-edit limitChanges so far are one undo step.';
 
 it(
   'carries corrected OpenData into a chart, then continues a limited setup without losing its edits',

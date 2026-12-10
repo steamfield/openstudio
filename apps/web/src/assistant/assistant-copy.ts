@@ -11,9 +11,9 @@ export const UNEXPECTED_REPLY_COPY =
   'The assistant stopped unexpectedly. Your chart is as it was before this reply.';
 
 /** Sentence shown under a reply that hit an unexpected adapter or loop failure; its changes stay. */
-export const UNEXPECTED_STOP_COPY = 'The assistant stopped on an unexpected error.';
+export const UNEXPECTED_STOP_COPY = 'The assistant hit an error. Changes so far are kept.';
 
-const STOPPED_COPY = 'Stopped. The changes made before that are kept as one step you can undo.';
+const STOPPED_COPY = 'Stopped. Changes so far are one undo step.';
 const REFUSED_COPY = 'The model declined this request. Rephrase it, or make the change by hand.';
 const CONTEXT_LENGTH_COPY =
   'This request is too large for the model. Turn off rows, or choose a larger model.';
@@ -68,17 +68,17 @@ function providerErrorCopy(error: ProviderError, label: string): string {
   }
 }
 
-const LIMIT_NEXT_STEP = 'The changes so far are kept as one step you can undo.';
+const LIMIT_NEXT_STEP = 'Changes so far are one undo step.';
 
-/** Says which per-reply limit stopped it and why the limit exists, then the way forward. */
+/** Names the per-reply limit; the conversation offers Continue. */
 function limitCopy(which: 'toolCalls' | 'turns' | 'maxTokens'): string {
   if (which === 'toolCalls') {
-    return `Stopped at ${REPLY_LIMITS.toolCalls} edits and data checks, the most one reply can make, so a single request can’t run on indefinitely. ${LIMIT_NEXT_STEP}`;
+    return `Stopped at the ${REPLY_LIMITS.toolCalls}-edit limit. ${LIMIT_NEXT_STEP}`;
   }
   if (which === 'turns') {
-    return `Stopped at ${REPLY_LIMITS.turns} rounds with the model, the most one reply can take, so a single request can’t run on indefinitely. ${LIMIT_NEXT_STEP}`;
+    return `Stopped at the ${REPLY_LIMITS.turns}-round limit. ${LIMIT_NEXT_STEP}`;
   }
-  return `Stopped because the model’s answer reached the longest one reply allows. ${LIMIT_NEXT_STEP}`;
+  return `Stopped at the answer length limit. ${LIMIT_NEXT_STEP}`;
 }
 
 /**

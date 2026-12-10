@@ -18,7 +18,7 @@ import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opend
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';
 
-const STOPPED = 'Stopped. The changes made before that are kept as one step you can undo.';
+const STOPPED = 'StoppedChanges so far are one undo step.';
 const encoder = new TextEncoder();
 afterEach(async () => {
   await forgetKey('custom');
@@ -152,7 +152,7 @@ it('shows Working on the chart after a change without text and Stop keeps the ch
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'Set a titleSet the title to “Assistant title”Stopped. The changes made before that are kept as one step you can undo.Undo',
+      'Set a titleSet the title to “Assistant title”StoppedChanges so far are one undo step.Undo',
     );
   await expect.element(studio.request).toHaveFocus();
   await studio.log.getByRole('button', { name: 'Undo', exact: true }).click();
