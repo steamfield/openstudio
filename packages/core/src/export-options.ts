@@ -13,7 +13,7 @@ export const MAX_IMAGE_DIMENSION = 16_384;
 /** The largest canvas area every engine draws, WebKit's 4096 by 4096. */
 export const MAX_CANVAS_AREA = 16_777_216;
 
-/** A named image size. Width presets leave the height to the engine; fixed presets set both. */
+/** A named image size. Width presets keep an authored height; fixed presets set both. */
 export type SizePreset =
   | { id: 'chart'; label: 'Chart size' }
   | { id: 'phone' | 'tablet' | 'desktop'; label: string; width: number }
@@ -104,9 +104,10 @@ export function imageSpec(spec: SupportedSpec, options: ImageOptions): Supported
   if (size.height !== undefined && !('type' in next && next.type === 'table')) {
     return { ...next, width: size.width, height: size.height, chromeLayout: 'subtract' };
   }
-  // The render host supplies the height for width-only exports.
   if (!('type' in next)) {
-    delete next.height;
+    if (next.height !== undefined)
+      return { ...next, width: size.width, responsive: next.responsive ?? true };
+    // Without an authored height, the render host supplies it as before.
     delete next.chromeLayout;
   }
   return { ...next, width: size.width };

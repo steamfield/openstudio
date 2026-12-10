@@ -80,7 +80,7 @@ it.each([
   { size: { preset: 'tablet' }, width: 768 },
   { size: { preset: 'desktop' }, width: 1280 },
   { size: { preset: 'custom', width: 875 }, width: 875 },
-] as const)('lets the engine choose the height at width $width', ({ size, width }) => {
+] as const)('keeps the saved height at width $width', ({ size, width }) => {
   expect(
     imageSpec(
       { ...rates, height: 900, chromeLayout: 'grow' },
@@ -89,7 +89,7 @@ it.each([
         size,
       },
     ),
-  ).toEqual({ ...rates, width });
+  ).toEqual({ ...rates, width, height: 900, chromeLayout: 'grow', responsive: true });
 });
 
 it('lets table rows determine height even for a fixed preset', () => {

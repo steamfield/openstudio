@@ -16,6 +16,12 @@ function tableSpec() {
 }
 
 describe('thumbnailFor', () => {
+  it('draws a chart with a saved size in the thumbnail box', () => {
+    const plain = thumbnailFor(newProject(revenueSpec).spec);
+    expect(thumbnailFor(newProject({ ...revenueSpec, width: 900, height: 1100 }).spec)).toBe(plain);
+    expect(plain).toContain('viewBox="0 0 128 80"');
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });

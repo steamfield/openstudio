@@ -19,8 +19,17 @@ const MAX_THUMBNAIL_ROWS = 2000;
 // 2,000 rows takes about 1.5 ms. The series summary is chrome too: since OpenChart 9.14.1 a
 // chart whose end labels do not fit lists its series under the plot instead (its issue 182), and with
 // `chromeLayout: 'grow'` that list makes a 128x80 line chart 193 px tall.
+// An authored size wins over renderStaticSVG's size, so a saved height would
+// draw a 128x1100 thumbnail; the thumbnail always takes its own box.
 function withoutDecoration(spec: ChartSpec): ChartSpec {
-  const { chrome: _chrome, annotations: _annotations, animation: _animation, ...rest } = spec;
+  const {
+    chrome: _chrome,
+    annotations: _annotations,
+    animation: _animation,
+    width: _width,
+    height: _height,
+    ...rest
+  } = spec;
   const authored = typeof rest.responsive === 'object' ? rest.responsive : {};
   const responsive = rest.responsive === false ? false : { ...authored, labelSummary: false };
   return structuredClone({ ...rest, responsive, chrome: { logo: false } });

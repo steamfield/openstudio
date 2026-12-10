@@ -35,6 +35,8 @@ export interface NumberFieldProps {
   placeholder?: string;
   /** Overrides the surrounding Field's invalid state. */
   isInvalid?: boolean;
+  /** Ids of text that describes the field outside a Field, such as a caption elsewhere. */
+  'aria-describedby'?: string;
 }
 
 /** A number input with an optional unit. @throws Never. */
@@ -46,10 +48,11 @@ export function NumberField({
   isRequired,
   placeholder,
   isInvalid,
+  'aria-describedby': describedBy,
   ...props
 }: NumberFieldProps) {
   const field = useFieldContext();
-  const description = [field?.descriptionId, field?.errorId].filter(Boolean).join(' ');
+  const description = [field?.descriptionId, field?.errorId, describedBy].filter(Boolean).join(' ');
 
   return (
     <AriaNumberField

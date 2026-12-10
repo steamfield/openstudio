@@ -3,7 +3,7 @@ import type { ReaderSelection } from '@opendata-ai/openchart-core';
 import { needsGeography } from '@openstudio/core/geography/reference';
 import { type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
 import { darkModeOf } from '@openstudio/core/theme/dark-mode';
-import { type JSX, type RefObject, useEffect, useRef, useState } from 'react';
+import { type JSX, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { classes } from '../ui';
 import { CanvasToolbar } from './CanvasToolbar';
 import { NoDataScreen } from './canvas/NoDataScreen';
@@ -11,8 +11,10 @@ import { ObservationDetails } from './canvas/ObservationDetails';
 import { Preview } from './canvas/Preview';
 import { RenderErrorNotice } from './canvas/RenderErrorNotice';
 import { RepeatsBanner } from './canvas/RepeatsBanner';
+import { ResizeHandles } from './canvas/ResizeHandles';
 import { useCanvasEdit, useCanvasParts } from './canvas/useCanvasParts';
 import { useRevealInView } from './canvas/useRevealInView';
+import { steppedZoom, ZOOM_LEVELS, ZoomControl } from './canvas/ZoomControl';
 import { useEditor } from './EditorProvider';
 import { EMPTY_SELECTION } from './state/selection';
 import { canvasInteraction } from './state/selectors';
@@ -50,13 +52,14 @@ export interface CanvasProps {
 const CANVAS_CLASSES = 'min-w-0 row-start-3 grid min-h-0 grid-rows-[auto_minmax(0,1fr)]';
 const HIDDEN_CLASSES = 'invisible pointer-events-none h-0 overflow-hidden';
 /**
- * Rows keep their content height (`auto-rows-max`). The paper clips its overflow, so as a plain
- * auto row it would shrink to the desk's height, cropping the chart, whenever a notice shortens it.
+ * Rows keep their content height. The desk's padding leaves room beyond the scaled paper
+ * and its screen-size handles; notices stay in the desk-width grid track.
  */
-const DESK_CLASSES = 'grid min-w-0 auto-rows-max content-start gap-4 bg-panel overflow-auto p-6';
+const DESK_CLASSES =
+  'grid grid-cols-[minmax(0,1fr)] min-w-0 auto-rows-max content-start gap-4 bg-panel overflow-auto [scrollbar-gutter:stable] pt-6 pb-16';
 /** The hairline is a ring, which takes no layout width, so the chart gets the whole preview width. */
 const PAPER_CLASSES =
-  'mx-auto w-full min-w-0 overflow-hidden bg-canvas ring-1 ring-line focus-visible:focus-ring';
+  'relative min-w-0 origin-top-left bg-canvas ring-1 ring-line focus-visible:focus-ring';
 /** Without data the chart keeps its element but takes no room, no pointer and no focus. */
 const NO_DATA_PREVIEW_CLASSES = 'invisible h-0 overflow-hidden';
 
@@ -112,12 +115,26 @@ function useColumnSelect(spec: SupportedSpec, isHidden: boolean): ColumnSelect {
 
 interface PaperProps {
   paperRef: RefObject<HTMLElement | null>;
+  deskRef: RefObject<HTMLElement | null>;
+  onDraftHeight(height: number | undefined): void;
+  onDragLevel(level: number | null): void;
   isHidden: boolean;
   onInspect: (selection: ReaderSelection) => void;
+  draftHeight: number | undefined;
+  scale: number;
 }
 
 /** The paper: the chart at the preview width, as the reader will see it. */
-function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
+function Paper({
+  paperRef,
+  deskRef,
+  onDraftHeight,
+  onDragLevel,
+  isHidden,
+  onInspect,
+  draftHeight,
+  scale,
+}: PaperProps): JSX.Element {
   const {
     state,
     dispatch,
@@ -168,7 +185,7 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
       aria-label="Chart preview"
       tabIndex={-1}
       className={PAPER_CLASSES}
-      style={{ maxWidth: state.width }}
+      style={{ width: state.width, transform: `scale(${scale})` }}
     >
       <PaperState />
       <div inert={!hasData} className={hasData ? undefined : NO_DATA_PREVIEW_CLASSES}>
@@ -179,6 +196,7 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
             onPlacementToolChange={(tool) => dispatch({ type: 'placementToolChanged', tool })}
             onReview={(diagnostics) => dispatch({ type: 'diagnosticsChanged', diagnostics })}
             spec={previewSpec}
+            draftHeight={draftHeight}
             waitingFor={needsGeography(state.history.present)}
             darkMode={darkMode}
             editSource={spec}
@@ -193,6 +211,15 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
           />
         )}
       </div>
+      {!isHidden && route.name === 'visualize' && (
+        <ResizeHandles
+          paperRef={paperRef}
+          deskRef={deskRef}
+          scale={scale}
+          onDraftHeight={onDraftHeight}
+          onDragLevel={onDragLevel}
+        />
+      )}
     </section>
   );
 }
@@ -212,10 +239,150 @@ function useReaderSelection(resets: number): {
 
 /** The desk with its toolbar, the paper holding the chart, and the observation details. @throws Never. */
 export function Canvas({ isHidden, column }: CanvasProps): JSX.Element {
-  const { state, spec, previewSpec, route, previewRef } = useEditor();
+  const { state, spec, previewSpec, route, previewRef, dispatch } = useEditor();
   const canvasRef = useRef<HTMLElement>(null);
   const paperRef = useRef<HTMLElement>(null);
+  const deskRef = useRef<HTMLElement>(null);
   const selection = useReaderSelection(state.selectionResets);
+  const [draftHeight, setDraftHeight] = useState<number>();
+  const [paperHeight, setPaperHeight] = useState(0);
+  const [fitLevel, setFitLevel] = useState(100);
+  const [dragLevel, setDragLevel] = useState<number | null>(null);
+  const [space, setSpace] = useState(false);
+  const [panning, setPanning] = useState(false);
+  const pointerInside = useRef(false);
+  const wheelGesture = useRef({ pixels: 0, direction: 0, time: 0 });
+  const pan = useRef<{ id: number; x: number; y: number; left: number; top: number } | null>(null);
+  const anchor = useRef<{ x: number; y: number; clientX: number; clientY: number } | null>(null);
+  // Fit keeps following geometry behind the drag, but the paper holds the starting scale
+  // until release or cancellation so its handle continues to follow the pointer.
+  const level = dragLevel ?? (state.zoom.fit ? fitLevel : state.zoom.level);
+  const scale = level / 100;
+  useLayoutEffect(() => {
+    const desk = deskRef.current;
+    const paper = paperRef.current;
+    if (!desk || !paper || isHidden) return;
+    const measure = () => {
+      if (desk.clientWidth <= 0 || desk.clientHeight <= 0) return;
+      setPaperHeight(paper.offsetHeight);
+      const padding = getComputedStyle(desk);
+      const available =
+        desk.clientWidth -
+        Number.parseFloat(padding.paddingLeft) -
+        Number.parseFloat(padding.paddingRight);
+      setFitLevel(
+        [...ZOOM_LEVELS]
+          .reverse()
+          .find((value) => value <= 100 && (state.width * value) / 100 <= available) ?? 25,
+      );
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(desk);
+    observer.observe(paper);
+    measure();
+    return () => observer.disconnect();
+  }, [isHidden, state.width]);
+  useLayoutEffect(() => {
+    const desk = deskRef.current;
+    const paper = paperRef.current;
+    const point = anchor.current;
+    anchor.current = null;
+    if (!desk || !paper || !point) return;
+    const rect = paper.getBoundingClientRect();
+    desk.scrollLeft += rect.left + point.x * scale - point.clientX;
+    desk.scrollTop += rect.top + point.y * scale - point.clientY;
+  }, [scale]);
+  useEffect(() => {
+    const desk = deskRef.current;
+    if (!desk || isHidden) {
+      pointerInside.current = false;
+      setSpace(false);
+      setPanning(false);
+      pan.current = null;
+      return;
+    }
+    const surface = desk.parentElement ?? desk;
+    const setLevel = (next: number) =>
+      dispatch({ type: 'zoomChanged', zoom: { fit: false, level: next } });
+    const wheel = (event: WheelEvent) => {
+      if ((!event.ctrlKey && !event.metaKey) || !event.deltaY) return;
+      // Maps own their wheel and pinch, including the engine's map-zoom policy.
+      if (event.target instanceof Element && event.target.closest('[data-kind="map"]')) return;
+      event.preventDefault();
+      const direction = event.deltaY < 0 ? 1 : -1;
+      const gesture = wheelGesture.current;
+      if (direction !== gesture.direction || event.timeStamp - gesture.time >= 200)
+        gesture.pixels = 0;
+      gesture.direction = direction;
+      gesture.time = event.timeStamp;
+      const pixels =
+        event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? desk.clientHeight : 1);
+      gesture.pixels += pixels;
+      const steps = Math.min(
+        ZOOM_LEVELS.length,
+        // Line and page deltas come only from notched wheels, so each one is at least a step.
+        event.deltaMode !== 0 || Math.abs(pixels) >= 100
+          ? Math.max(1, Math.ceil(Math.abs(pixels) / 100))
+          : Math.floor(Math.abs(gesture.pixels) / 50),
+      );
+      gesture.pixels %= 50;
+      let next = level;
+      for (let i = 0; i < steps; i++) next = steppedZoom(next, direction);
+      if (next === level) return;
+      const rect = paperRef.current?.getBoundingClientRect();
+      if (rect)
+        anchor.current = {
+          x: (event.clientX - rect.left) / scale,
+          y: (event.clientY - rect.top) / scale,
+          clientX: event.clientX,
+          clientY: event.clientY,
+        };
+      setLevel(next);
+    };
+    const keyDown = (event: KeyboardEvent) => {
+      const focused = document.activeElement;
+      const inDesk = pointerInside.current || (focused !== null && surface.contains(focused));
+      if ((event.ctrlKey || event.metaKey) && inDesk) {
+        if (event.key === '0') {
+          event.preventDefault();
+          setLevel(100);
+        } else if (event.key === '=' || event.key === '+' || event.key === '-') {
+          event.preventDefault();
+          setLevel(steppedZoom(level, event.key === '-' ? -1 : 1));
+        }
+      }
+      if (
+        event.code !== 'Space' ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        !inDesk ||
+        event.defaultPrevented ||
+        (focused !== document.body && focused !== desk && focused !== canvasRef.current)
+      )
+        return;
+      event.preventDefault();
+      setSpace(true);
+    };
+    const release = () => {
+      setSpace(false);
+      setPanning(false);
+      pan.current = null;
+    };
+    const keyUp = (event: KeyboardEvent) => {
+      if (event.code === 'Space') release();
+    };
+    surface.addEventListener('wheel', wheel, { passive: false });
+    window.addEventListener('keydown', keyDown);
+    window.addEventListener('keyup', keyUp);
+    window.addEventListener('blur', release);
+    return () => {
+      surface.removeEventListener('wheel', wheel);
+      window.removeEventListener('keydown', keyDown);
+      window.removeEventListener('keyup', keyUp);
+      window.removeEventListener('blur', release);
+    };
+  }, [dispatch, isHidden, level, scale]);
   useRevealInView(canvasRef, isHidden);
   const closeObservationDetails = (): void => {
     previewRef.current?.clearSelection();
@@ -231,17 +398,100 @@ export function Canvas({ isHidden, column }: CanvasProps): JSX.Element {
       style={{ gridColumn: column }}
       className={classes(CANVAS_CLASSES, isHidden && HIDDEN_CLASSES)}
     >
-      <CanvasToolbar />
-      <div className={DESK_CLASSES}>
-        <RepeatsBanner />
-        <Paper paperRef={paperRef} isHidden={isHidden} onInspect={selection.set} />
-        {canvasInteraction(route, previewSpec, spec) === 'read' && (
-          <ObservationDetails
-            selection={selection.current}
-            spec={spec}
-            onClose={closeObservationDetails}
-          />
-        )}
+      <CanvasToolbar draftHeight={draftHeight} />
+      <div
+        className="relative min-h-0 min-w-0"
+        onPointerEnter={() => {
+          pointerInside.current = true;
+        }}
+        onPointerLeave={() => {
+          pointerInside.current = false;
+        }}
+      >
+        <section
+          ref={deskRef}
+          aria-label="Chart desk"
+          tabIndex={-1}
+          className={classes(
+            DESK_CLASSES,
+            'h-full px-6',
+            space && (panning ? 'cursor-grabbing' : 'cursor-grab'),
+          )}
+          onPointerDownCapture={(event) => {
+            if (!space || event.button !== 0) return;
+            event.stopPropagation();
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            pan.current = {
+              id: event.pointerId,
+              x: event.clientX,
+              y: event.clientY,
+              left: event.currentTarget.scrollLeft,
+              top: event.currentTarget.scrollTop,
+            };
+            setPanning(true);
+          }}
+          onPointerMove={(event) => {
+            const current = pan.current;
+            if (!current || current.id !== event.pointerId) return;
+            event.currentTarget.scrollLeft = current.left + current.x - event.clientX;
+            event.currentTarget.scrollTop = current.top + current.y - event.clientY;
+          }}
+          onPointerUp={() => {
+            pan.current = null;
+            setPanning(false);
+          }}
+          onLostPointerCapture={() => {
+            pan.current = null;
+            setPanning(false);
+          }}
+          onPointerCancel={() => {
+            pan.current = null;
+            setPanning(false);
+          }}
+        >
+          <div className="min-w-0 empty:hidden">
+            <RepeatsBanner />
+          </div>
+          <div className="w-max min-w-full">
+            <div
+              className="relative mx-auto"
+              style={{ width: state.width * scale, height: paperHeight * scale }}
+            >
+              <div
+                className={classes(
+                  'absolute inset-y-0 -inset-x-6 px-6',
+                  space && '[&_*]:pointer-events-none',
+                )}
+              >
+                <Paper
+                  paperRef={paperRef}
+                  deskRef={deskRef}
+                  onDraftHeight={setDraftHeight}
+                  onDragLevel={setDragLevel}
+                  isHidden={isHidden}
+                  onInspect={selection.set}
+                  draftHeight={draftHeight}
+                  scale={scale}
+                />
+              </div>
+            </div>
+          </div>
+          {canvasInteraction(route, previewSpec, spec) === 'read' && (
+            <div className="min-w-0">
+              <ObservationDetails
+                selection={selection.current}
+                spec={spec}
+                onClose={closeObservationDetails}
+              />
+            </div>
+          )}
+        </section>
+        <ZoomControl
+          level={level}
+          onLevel={(next) => dispatch({ type: 'zoomChanged', zoom: { fit: false, level: next } })}
+          onFit={() => dispatch({ type: 'zoomChanged', zoom: { fit: true } })}
+        />
       </div>
     </section>
   );

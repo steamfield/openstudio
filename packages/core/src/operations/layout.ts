@@ -1,8 +1,15 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { updateSpec } from '../project';
-import { chartOf } from '../spec-kind';
-import { callInput, defineOperation, readBoolean, readOneOf } from './define';
-import { type AnyOperationDef, OperationRefusedError } from './types';
+import { chartOf, mapOf } from '../spec-kind';
+import {
+  callInput,
+  defineOperation,
+  readBoolean,
+  readNullable,
+  readNumber,
+  readOneOf,
+} from './define';
+import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 /**
  * Operations for the Layout tab: motion, the theme logo and OpenChart attribution.
@@ -19,6 +26,18 @@ export function withMotion(chart: ChartSpec, value: MotionChoice): ChartSpec {
   if (value === 'off') return { ...chart, animation: false };
   if (value === 'default') return { ...chart, animation: true };
   return { ...chart, animation: value };
+}
+
+/** The heights an author can save on a chart or map, in pixels. */
+export const CHART_HEIGHT_RANGE = { min: 200, max: 2400 } as const;
+
+/** The smallest height for a chart split into small multiples, which a fixed height stops growing. */
+export const FACET_HEIGHT_MIN = 320;
+
+/** The smallest height `spec` accepts: higher for small multiples. */
+export function minimumHeight(chart: ChartSpec | null): number {
+  const { facet, row, column } = chart?.encoding ?? {};
+  return facet || row || column ? FACET_HEIGHT_MIN : CHART_HEIGHT_RANGE.min;
 }
 
 /** Every operation in this area, in the order the registry lists them. */
@@ -47,6 +66,29 @@ export const layoutOperations = [
       const { logo: _logo, ...chrome } = previous ?? {};
       if (!show) return updateSpec(project, { ...spec, chrome: { ...chrome, logo: false } });
       return updateSpec(project, Object.keys(chrome).length ? { ...spec, chrome } : spec);
+    },
+  }),
+  defineOperation({
+    name: 'layout.setHeight',
+    callInput: callInput<{ height: number | null }>(),
+    parse: (input) => readNullable(input, 'height', readNumber),
+    label: (height) => (height === null ? 'Reset chart height' : 'Set chart height'),
+    run(project, height) {
+      const chart = chartOf(project.spec);
+      const target = chart ?? mapOf(project.spec);
+      if (!target)
+        throw new OperationRefusedError('Tables grow with their rows, so they have no height.');
+      if (height === null) {
+        const next = { ...target };
+        delete next.height;
+        return updateSpec(project, next);
+      }
+      const min = minimumHeight(chart);
+      if (!Number.isInteger(height) || height < min || height > CHART_HEIGHT_RANGE.max)
+        throw new OperationInputError(
+          `Use a whole number of pixels from ${min} to ${CHART_HEIGHT_RANGE.max} for the height.`,
+        );
+      return updateSpec(project, { ...target, height });
     },
   }),
   defineOperation({

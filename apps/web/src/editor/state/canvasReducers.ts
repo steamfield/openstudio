@@ -19,6 +19,7 @@ export const canvasReducers = {
       : { ...state, unplaced: ids },
   questionChanged: (state, { question }) => ({ ...state, question }),
   rolesChanged: (state, { roles }) => ({ ...state, roles }),
+  zoomChanged: (state, { zoom }) => ({ ...state, zoom }),
   widthChanged: (state, { width }) => ({ ...state, width }),
   previewWidthChanged: (state, { width }) =>
     state.previewWidth === width ? state : { ...state, previewWidth: width },

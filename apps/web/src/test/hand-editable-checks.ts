@@ -156,6 +156,7 @@ export const otherChecks: Partial<Record<OperationName, Check[]>> = {
     },
   ],
   'layout.setWatermark': [{ role: 'switch', name: 'Include OpenChart attribution', value: true }],
+  'layout.setHeight': [{ role: 'textbox', name: 'Chart height in pixels', value: '600' }],
   'theme.setDarkMode': [
     {
       role: 'radio',
