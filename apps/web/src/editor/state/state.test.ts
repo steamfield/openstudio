@@ -70,6 +70,7 @@ describe('editor state: document and history', () => {
       diagnostics: [],
       tableColumn: null,
       selectedPart: null,
+      focusRequest: null,
       unplaced: [],
       renderError: null,
       dataView: 'source',
@@ -488,7 +489,7 @@ describe('assistant change reveals', () => {
     { type: 'tableColumnSelected', selection: { field: 'Year', index: 0 } },
   ];
   for (const action of actions)
-    it(`${action.type} clears the reveal`, () => {
+    it(`${action.type} clears the reveal and pending input focus`, () => {
       // Undo and redo stamp unsavedSince with the clock; both reducer calls must see one time.
       vi.useFakeTimers({ now: 1_000 });
       onTestFinished(() => {
@@ -500,9 +501,15 @@ describe('assistant change reveals', () => {
       if (action.type === 'redone')
         state.history = { past: [], present: before, future: [{ project: after, label: 'Edit' }] };
       const baseline = editorReducer(state, action);
-      expect(editorReducer({ ...state, changeReveal: reveal }, action)).toEqual({
+      expect(
+        editorReducer(
+          { ...state, changeReveal: reveal, focusRequest: { key: 'pointer-1', field: 'Title' } },
+          action,
+        ),
+      ).toEqual({
         ...baseline,
         changeReveal: null,
+        focusRequest: null,
       });
     });
 });

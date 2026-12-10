@@ -120,7 +120,7 @@ DESIGN.md rules that apply: labels are the Writing section's words ("Title", "De
 | Publish line "Alt text is automatic. Write one in Annotate." under Checks, for charts only | | `Publish.dc.html`, `PublishHosted.dc.html` |
 | Annotate tab on a phone in the bottom sheet (editor phone layout: out of scope, see README decision 2026-11-30) | | `Phone.dc.html` shows the sheet on Refine; Annotate: `PhoneSheets.dc.html` |
 
-Tooltip controls stay on Annotate, where the product plan and the board put them, although hover is off there until RFC 21's selection mode; the hint sends the author to Refine to check. Selection in phase 2 is scoped to Annotate: an `onSelect` with an annotation ref dispatches `partSelected` through `refFromElement` (`chart-ref.ts:145-163`); a chrome ref opens nothing. Clicking from other tabs waits for RFC 21's selection mode, as RFC 02 notes.
+Tooltip controls stay on Annotate, where the product plan and the board put them, although hover is off there until RFC 21's selection mode; the hint sends the author to Refine to check. Canvas selections dispatch `partSelected` through `refFromElement`. Notes open Annotate > Annotations; chrome (title, description, notes, source and byline) opens Annotate > Text. A first pointer selection expands and reveals its section and focuses its input with the value selected. Keyboard and list selection, placement, double-click editing and a second click on the selected part keep their focus.
 
 ### Errors
 

@@ -178,6 +178,8 @@ test('Escape on the canvas closes the column settings', async () => {
   await expectSettingsOn(studio, 'Price');
   await expectHeaderPressed(studio, 'Price');
 
+  // Return focus from Column heading to the selected header before using the canvas shortcut.
+  await headerButton(studio, 'Price').click();
   await studio.userEvent.keyboard('{Escape}');
   await expect.element(sectionHead(studio, 'Price Column')).not.toBeInTheDocument();
   await expect.element(listRow(studio, 'Price')).toHaveAttribute('aria-selected', 'false');

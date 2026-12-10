@@ -75,6 +75,8 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
   const instance = useRef<MountedVisualization | null>(null);
   const mountedSpec = useRef(spec);
   const actualSelection = useRef<ElementRef | null>(selectedElement ?? null);
+  const pointerDown = useRef(false);
+  const pointerClick = useRef<MouseEvent | null>(null);
   const kind = 'type' in spec ? spec.type : 'chart';
   const mode = kind === 'table' ? (selectColumns ? 'select' : 'read') : interaction;
   const column = useTableColumnSelect(selectColumns && kind === 'table', selectedColumn);
@@ -93,7 +95,10 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
     () => ({
       select(element) {
         if (interaction !== 'read' && instance.current?.kind === 'chart')
-          instance.current.select(element);
+          instance.current.select(element, { focus: false });
+      },
+      focus() {
+        container.current?.querySelector<SVGSVGElement>('svg')?.focus({ preventScroll: true });
       },
       clearSelection() {
         instance.current?.clearReader();
@@ -107,6 +112,23 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
   useEffect(() => {
     const host = container.current;
     if (!host) return;
+    // The engine selects in its SVG's click capture handler, then focuses the SVG.
+    // Limit the pointer signal to that click; placement, keyboard and API selections are later.
+    const down = (event: PointerEvent) => {
+      pointerDown.current = event.button === 0;
+    };
+    const click = (event: MouseEvent) => {
+      pointerClick.current = pointerDown.current && event.detail === 1 ? event : null;
+      pointerDown.current = false;
+    };
+    const clearPointer = () => {
+      pointerDown.current = false;
+      pointerClick.current = null;
+    };
+    host.addEventListener('pointerdown', down, true);
+    host.addEventListener('click', click, true);
+    host.addEventListener('pointercancel', clearPointer, true);
+    host.addEventListener('keydown', clearPointer, true);
     const current = latest.current;
     mountedSpec.current = current.spec;
     const mounted = mountVisualization(host, current.spec, {
@@ -124,10 +146,13 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
       },
       onInspect: (selection) => latest.current.onInspect(selection),
       onSelect(element) {
+        const pointer =
+          pointerClick.current !== null && pointerClick.current.eventPhase !== Event.NONE;
+        pointerClick.current = null;
         actualSelection.current = element;
         if (kind === 'table' && element.type === 'column')
-          latest.current.onColumnSelect?.({ field: element.key, index: element.index });
-        else latest.current.onSelect?.(element);
+          latest.current.onColumnSelect?.({ field: element.key, index: element.index }, pointer);
+        else latest.current.onSelect?.(element, pointer);
       },
       onDeselect(element) {
         actualSelection.current = null;
@@ -151,6 +176,11 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
     });
     instance.current = mounted;
     return () => {
+      host.removeEventListener('pointerdown', down, true);
+      host.removeEventListener('click', click, true);
+      host.removeEventListener('pointercancel', clearPointer, true);
+      host.removeEventListener('keydown', clearPointer, true);
+      clearPointer();
       mounted.destroy();
       instance.current = null;
       actualSelection.current = null;

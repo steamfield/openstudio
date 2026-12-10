@@ -74,6 +74,8 @@ test('keyboard selection can leave a note and edit chart text', async () => {
     project: annotatedProject(),
   });
   await preview(studio).getByText('Peak', { exact: true }).click();
+  // The first click focuses Text; the selected note's next click returns focus to the chart.
+  await preview(studio).getByText('Peak', { exact: true }).click();
   await studio.userEvent.keyboard('{Shift>}{Tab}{/Shift}{Enter}');
   const editor = preview(studio).getByRole('textbox');
   await expect.element(editor).toBeVisible();

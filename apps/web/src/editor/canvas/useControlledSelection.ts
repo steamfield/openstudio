@@ -4,6 +4,13 @@ import type { MountedVisualization } from '@openstudio/mount';
 import { type RefObject, useCallback, useEffect, useRef } from 'react';
 import type { PreviewProps } from './preview-contract';
 
+/** A legend entry and its marks name the same controlled series. */
+function selectionKey(element: ElementRef | null | undefined): string | undefined {
+  return element?.type === 'legend-entry' || element?.type === 'series'
+    ? JSON.stringify(['series', element.series])
+    : JSON.stringify(element);
+}
+
 /** Draws controlled selections, clearing only the part previously controlled by React. */
 export function useControlledSelection(
   instance: RefObject<MountedVisualization | null>,
@@ -15,12 +22,13 @@ export function useControlledSelection(
   const synchronize = useCallback(() => {
     const renderer = instance.current;
     if (interaction === 'read' || renderer?.kind !== 'chart') return;
-    const selected = JSON.stringify(actual.current);
+    const selected = selectionKey(actual.current);
     const previous = lastControlledSelection.current;
     lastControlledSelection.current = null;
     if (selectedElement) {
-      if (selected !== JSON.stringify(selectedElement)) renderer.select(selectedElement);
-      lastControlledSelection.current = JSON.stringify(actual.current);
+      if (selected !== selectionKey(selectedElement))
+        renderer.select(selectedElement, { focus: false });
+      lastControlledSelection.current = selectionKey(actual.current) ?? null;
     } else if (selected === previous) renderer.select(null);
   }, [instance, actual, interaction, selectedElement]);
   useEffect(synchronize);
