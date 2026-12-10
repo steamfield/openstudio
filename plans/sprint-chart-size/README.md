@@ -74,10 +74,11 @@ Scaffold: 449c304d
 - Neon follow-up (viewer width drag) rejected: `Shell.tsx` makes the whole canvas inert for viewers, so no viewer control there is reachable by design.
 - Phase 1 gate: `rr vitest-ci` on 01e26f87 green except one site test under shard load (publish frame "after widening a measured narrow column, Replay uses the edge script ending on Desktop"; the run before failed the themes carousel instead). Both pass 3/3 alone on prod and use no code this sprint changed; the bug-sweep log records the same publish flake. Tagged chart-size-phase-1.
 - 2/a merged: zoom (Fit width default, control and menu, Cmd/Ctrl+wheel and shortcuts scoped to the desk, Space+drag, map gestures excluded). Sent back once: Fit shrank the zoom mid-drag so the right edge left the pointer (existing resize test, 1133 vs 1050); fixed by holding the level during a drag, new test seen failing. Two existing resize tests now choose 100% first, since Fit is the default (approved, assertions unchanged). Neon's readout and aria-valuenow follow-ups fixed in this lane. Checked by eye at 1440x900: Desktop opens at 75% Fit, centred; menu; 50%.
+- Final review (neon): 4 block, 2 follow-up, all held. Fixed inline: library thumbnails drew a chart's saved height (128x1100; `withoutDecoration` now drops width and height), test seen failing. Sent to the fix lane: trackpad pinch stepped a full level per wheel event; Space+drag ignored drags starting on the chart (confirms the follow-up below); Space entered pan mode with focus on React Aria widgets; and both follow-ups taken as cheap fixes (scrollbar-gutter flicker, zoom control covering the corner handle).
+- Phase 2 tip `rr vitest-ci` (944ed502): one failure under shard load, live-typing "blur leaves one final named step" (the Undo hover tooltip did not appear in time); 11/11 three times alone on prod. Watching at the final gate.
 
 ## Follow-ups
 
-- `apps/web/src/editor/Canvas.tsx` Space+drag ignores a drag that starts on the chart (`[aria-label="Chart preview"]` is excluded), so with a large paper there is little desk to grab; for the final review.
 
 - Site landing tests `publish.browser.test.tsx` (Replay ending on Desktop) and `themes-carousel.browser.test.tsx` (holds while focused) fail now and then under CI shard load on main as well; they need the flaky-test procedure in their own change.
 
