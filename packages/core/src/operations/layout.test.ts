@@ -1,4 +1,4 @@
-import type { ChartSpec } from '@opendata-ai/openchart-core';
+import type { ChartSpec, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
 import { newProject, updateSpec } from '../project';
@@ -109,6 +109,88 @@ describe('layout.setLogo', () => {
       ok: false,
       reason: 'input',
       message,
+    });
+  });
+});
+
+describe('layout.setHeight', () => {
+  const run = (current: typeof project, height: unknown) =>
+    applyOperation(current, { name: 'layout.setHeight', input: { height } }, context);
+
+  it('saves a height and keeps the chrome layout', () => {
+    const grown = updateSpec(project, { ...revenueSpec, chromeLayout: 'grow' });
+    expect(run(grown, 640)).toEqual({
+      ok: true,
+      project: updateSpec(grown, { ...revenueSpec, chromeLayout: 'grow', height: 640 }),
+      label: 'Set chart height',
+    });
+  });
+
+  it('resets to Auto by removing the height and nothing else', () => {
+    const sized = updateSpec(project, { ...revenueSpec, chromeLayout: 'grow', height: 640 });
+    expect(run(sized, null)).toEqual({
+      ok: true,
+      project: updateSpec(project, { ...revenueSpec, chromeLayout: 'grow' }),
+      label: 'Reset chart height',
+    });
+  });
+
+  it.each([199, 2401, 450.5])('refuses %s pixels', (height) => {
+    expect(run(project, height)).toEqual({
+      ok: false,
+      reason: 'input',
+      message: 'Use a whole number of pixels from 200 to 2400 for the height.',
+    });
+  });
+
+  it('asks small multiples for at least 320 pixels', () => {
+    const faceted = updateSpec(project, {
+      ...revenueSpec,
+      mark: 'line',
+      encoding: {
+        x: { field: 'year', type: 'temporal' },
+        y: { field: 'revenue', type: 'quantitative' },
+        facet: { field: 'id', type: 'nominal' },
+      },
+    });
+    expect(run(faceted, 300)).toEqual({
+      ok: false,
+      reason: 'input',
+      message: 'Use a whole number of pixels from 320 to 2400 for the height.',
+    });
+    expect(run(faceted, 320)).toMatchObject({ ok: true, label: 'Set chart height' });
+  });
+
+  it('saves a height on a map', () => {
+    const spec: GeoMapSpec = {
+      type: 'map',
+      data: [{ id: 'A', rate: 2 }],
+      geo: { features: { type: 'FeatureCollection', features: [] } },
+      encoding: {
+        key: { field: 'id', type: 'nominal' },
+        color: { field: 'rate', type: 'quantitative' },
+      },
+    };
+    const map = newProject(spec);
+    const result = run(map, 900);
+    expect(result).toMatchObject({ ok: true, label: 'Set chart height' });
+    expect(result.ok && result.project.spec).toMatchObject({ type: 'map', height: 900 });
+  });
+
+  it('refuses a table', () => {
+    const table = newProject({ type: 'table', data: [{ a: 1 }], columns: [{ key: 'a' }] });
+    expect(run(table, 600)).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: 'Tables grow with their rows, so they have no height.',
+    });
+  });
+
+  it('names the field when the height is not a number', () => {
+    expect(run(project, '600')).toEqual({
+      ok: false,
+      reason: 'input',
+      message: '“height” must be a finite number.',
     });
   });
 });
