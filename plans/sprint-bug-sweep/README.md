@@ -3,7 +3,7 @@
 Skill: sprint. On resume, re-read `/Users/riley/.claude/plugins/cache/claude-essentials/ce/6.2.1/skills/sprint/SKILL.md` and this file first.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.2.1/shared/scripts/plan_graph.py
 Started: 1796886979. Timebox: none. Landing branch: sprint/bug-sweep (worktree `.claude/worktrees/bug-sweep`).
-Progress: signed off 2026-12-10; scaffold committed, phase 1 dispatching.
+Progress: phase 1 landed and tagged 2026-12-10 (bug-sweep-phase-1); phase 2 dispatched.
 Executor: Codex lanes through the foreman CLI (gpt-6.1-sol, never 6.2), one foreman contract per lane built from the brief in the phase file. No in-run `codex exec` review; one opus `ce:code-reviewer` phase review after phases 1 and 2, and one final review after phase 3.
 Gate: the full gate in `AGENTS.md`, plus `rr vitest-ci` on the Linux host before the merge to main.
 Filtered tests: `bun run test -- --project web-browser <files> --maxWorkers=4` (core files: `--project core`). Each changed test file runs once per change; rerunning after a correction is expected. No full-suite runs from a lane. Typecheck: `bun run typecheck`. Lint: `bun run lint`.
@@ -74,6 +74,7 @@ Error-state rows are numbered in [error-audit.md](error-audit.md).
 ### Phase 1: data edits, notices, reconnect, streaming picks
 
 Scaffold: 2b0453093cb24c3ab635e787445abe88490acd62
+Tag: bug-sweep-phase-1
 
 Demo: edit `country` row 1 in the "A clear comparison" sample's Data tab and blur, it stays; delete a column the chart uses, a warning notice with a short title and next step appears, and clears after the next good edit; export a PNG, the notice's X is on the title line and it closes after 3 s; on `/new/find?q=texas%20school%20enrollment` with a revoked key, Reconnect OpenData reruns the search; on Data, Suggest charts shows "Building ..." and the first suggestion is pickable while the next builds.
 Checkpoint: none (no timebox)
@@ -89,6 +90,7 @@ Checkpoint: none (no timebox)
 
 Demo: pick a suggested line chart, the assistant panel offers no "Choose a chart type" step and no offers the chart already satisfies; click the chart title, the Title field is focused with its text selected; click the y axis on Layout, Refine opens with Vertical axis expanded and its title selected; type `8.1*` into a number cell, the editor stays open with the text, a danger edge and a reason under it, and Read Rate as text fixes it; delete a column with one data row left, the refusal says why in plain words.
 Depends on: phase 1
+Scaffold: 8bc1d66223d50021d6654a28ddfb1ed47d729dfa
 Checkpoint: none (no timebox)
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
@@ -136,5 +138,5 @@ Checkpoint: none (no timebox)
   - 3/a owns `overlayReducers.ts` and `commands.ts` to retire the old export-failure path; row 33 names the map's Try again rather than adding a button; 3/b owns `ColumnsSection.tsx` for row 35.
 
 ## Follow-ups
+- Main's CI is red before this sprint: site e2e walkthrough "moves nothing below it" (desktop). Site Vitest under six-shard load: annotate demo (17 cases), publish Replay, EmbedSection local CSP fail intermittently; all pass alone on Linux.
 
-None yet.
