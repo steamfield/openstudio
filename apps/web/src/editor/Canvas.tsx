@@ -56,7 +56,7 @@ const HIDDEN_CLASSES = 'invisible pointer-events-none h-0 overflow-hidden';
  * and its screen-size handles; notices stay in the desk-width grid track.
  */
 const DESK_CLASSES =
-  'grid grid-cols-[minmax(0,1fr)] min-w-0 auto-rows-max content-start gap-4 bg-panel overflow-auto py-6';
+  'grid grid-cols-[minmax(0,1fr)] min-w-0 auto-rows-max content-start gap-4 bg-panel overflow-auto [scrollbar-gutter:stable] pt-6 pb-16';
 /** The hairline is a ring, which takes no layout width, so the chart gets the whole preview width. */
 const PAPER_CLASSES =
   'relative min-w-0 origin-top-left bg-canvas ring-1 ring-line focus-visible:focus-ring';
@@ -251,6 +251,7 @@ export function Canvas({ isHidden, column }: CanvasProps): JSX.Element {
   const [space, setSpace] = useState(false);
   const [panning, setPanning] = useState(false);
   const pointerInside = useRef(false);
+  const wheelGesture = useRef({ pixels: 0, direction: 0, time: 0 });
   const pan = useRef<{ id: number; x: number; y: number; left: number; top: number } | null>(null);
   const anchor = useRef<{ x: number; y: number; clientX: number; clientY: number } | null>(null);
   // Fit keeps following geometry behind the drag, but the paper holds the starting scale
@@ -309,10 +310,22 @@ export function Canvas({ isHidden, column }: CanvasProps): JSX.Element {
       if (event.target instanceof Element && event.target.closest('[data-kind="map"]')) return;
       event.preventDefault();
       const direction = event.deltaY < 0 ? 1 : -1;
-      const steps = Math.max(
-        1,
-        Math.min(ZOOM_LEVELS.length, Math.ceil(Math.abs(event.deltaY) / 100)),
+      const gesture = wheelGesture.current;
+      if (direction !== gesture.direction || event.timeStamp - gesture.time >= 200)
+        gesture.pixels = 0;
+      gesture.direction = direction;
+      gesture.time = event.timeStamp;
+      const pixels =
+        event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? desk.clientHeight : 1);
+      gesture.pixels += pixels;
+      const steps = Math.min(
+        ZOOM_LEVELS.length,
+        // Line and page deltas come only from notched wheels, so each one is at least a step.
+        event.deltaMode !== 0 || Math.abs(pixels) >= 100
+          ? Math.max(1, Math.ceil(Math.abs(pixels) / 100))
+          : Math.floor(Math.abs(gesture.pixels) / 50),
       );
+      gesture.pixels %= 50;
       let next = level;
       for (let i = 0; i < steps; i++) next = steppedZoom(next, direction);
       if (next === level) return;
@@ -338,13 +351,14 @@ export function Canvas({ isHidden, column }: CanvasProps): JSX.Element {
           setLevel(steppedZoom(level, event.key === '-' ? -1 : 1));
         }
       }
-      if (event.code !== 'Space' || event.ctrlKey || event.metaKey || event.altKey || !inDesk)
-        return;
       if (
-        focused instanceof Element &&
-        focused.closest(
-          'input, textarea, select, button, a, [contenteditable], [role="textbox"], [role="separator"], [aria-label="Chart preview"]',
-        )
+        event.code !== 'Space' ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        !inDesk ||
+        event.defaultPrevented ||
+        (focused !== document.body && focused !== desk && focused !== canvasRef.current)
       )
         return;
       event.preventDefault();
@@ -404,15 +418,8 @@ export function Canvas({ isHidden, column }: CanvasProps): JSX.Element {
             space && (panning ? 'cursor-grabbing' : 'cursor-grab'),
           )}
           onPointerDownCapture={(event) => {
-            if (
-              !space ||
-              event.button !== 0 ||
-              !(event.target instanceof Element) ||
-              event.target.closest(
-                'button, input, textarea, a, [role="separator"], [aria-label="Chart preview"]',
-              )
-            )
-              return;
+            if (!space || event.button !== 0) return;
+            event.stopPropagation();
             event.preventDefault();
             event.currentTarget.setPointerCapture(event.pointerId);
             pan.current = {
@@ -451,7 +458,12 @@ export function Canvas({ isHidden, column }: CanvasProps): JSX.Element {
               className="relative mx-auto"
               style={{ width: state.width * scale, height: paperHeight * scale }}
             >
-              <div className="absolute inset-y-0 -inset-x-6 px-6">
+              <div
+                className={classes(
+                  'absolute inset-y-0 -inset-x-6 px-6',
+                  space && '[&_*]:pointer-events-none',
+                )}
+              >
                 <Paper
                   paperRef={paperRef}
                   deskRef={deskRef}

@@ -46,13 +46,14 @@ async function paperOf(studio: Studio) {
   if (!(paper instanceof HTMLElement)) throw new Error('Expected HTML paper');
   return paper;
 }
-function wheel(target: Element, deltaY: number, x: number, y: number) {
+function wheel(target: Element, deltaY: number, x: number, y: number, deltaMode = 0) {
   return target.dispatchEvent(
     new WheelEvent('wheel', {
       bubbles: true,
       cancelable: true,
       ctrlKey: true,
       deltaY,
+      deltaMode,
       clientX: x,
       clientY: y,
     }),
@@ -188,6 +189,125 @@ test('wheel zoom preserves the pointer anchor, clamps huge deltas and Space drag
   await studio.userEvent.hover(deskOf(studio), { position: { x: 8, y: 8 } });
   await studio.userEvent.keyboard('{Control>}-{/Control}');
   await expect.element(zoom(studio)).toHaveTextContent('25%');
+});
+
+test('small trackpad deltas accumulate before stepping the zoom', async () => {
+  const studio = await renderStudio({ project: bars() });
+  await menuLevel(studio, 100);
+  const paper = await paperOf(studio);
+  const rect = paper.getBoundingClientRect();
+  const point = { x: rect.left + 200, y: rect.top + 100 };
+  for (let i = 0; i < 24; i++) {
+    // Deliver trackpad input on successive frames rather than one React batch.
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => {
+        wheel(paper, -2, point.x, point.y);
+        resolve();
+      }),
+    );
+    await expect.element(zoom(studio)).toHaveTextContent('100%');
+  }
+  await expect.element(zoom(studio)).toHaveTextContent('100%');
+  wheel(paper, -2, point.x, point.y);
+  await expect.element(zoom(studio)).toHaveTextContent('125%');
+});
+
+test('a mouse notch reported in lines steps the zoom at once', async () => {
+  const studio = await renderStudio({ project: bars() });
+  await menuLevel(studio, 100);
+  const paper = await paperOf(studio);
+  const rect = paper.getBoundingClientRect();
+  // Firefox reports a notch as 3 lines; 48 pixels alone would not reach a pinch step.
+  wheel(paper, -3, rect.left + 200, rect.top + 100, WheelEvent.DOM_DELTA_LINE);
+  await expect.element(zoom(studio)).toHaveTextContent('125%');
+});
+
+test('Space drag starting on a bar pans without selecting or editing the chart', async () => {
+  const studio = await renderStudio({ project: bars() });
+  await menuLevel(studio, 200);
+  const desk = await deskOf(studio).findElement();
+  if (!(desk instanceof HTMLElement)) throw new Error('Expected desk');
+  desk.focus();
+  const bar = preview(studio).getByLabelText('North: 10', { exact: true });
+  await studio.userEvent.hover(bar);
+  const rect = bar.element().getBoundingClientRect();
+  const point = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  const before = [desk.scrollLeft, desk.scrollTop];
+  await studio.userEvent.keyboard('[Space>]');
+  await expect
+    .poll(() => getComputedStyle(document.elementFromPoint(point.x, point.y) ?? desk).cursor)
+    .toBe('grab');
+  await studio.userEvent.pointer({ coords: point, keys: '[MouseLeft>]' });
+  await expect.poll(() => getComputedStyle(desk).cursor).toBe('grabbing');
+  await studio.userEvent.pointer({ coords: { x: point.x - 40, y: point.y - 40 } });
+  await studio.userEvent.pointer({ keys: '[/MouseLeft]' });
+  await studio.userEvent.keyboard('[/Space]');
+  await expect.poll(() => [desk.scrollLeft, desk.scrollTop]).toEqual(before.map((n) => n + 40));
+  await expect
+    .element(preview(studio).getByText('Selected Series', { exact: true }))
+    .not.toBeInTheDocument();
+  await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+  expect(await readDocument(studio)).toEqual(bars().spec);
+});
+
+test('Space activates the focused Refine tab without entering pan mode', async () => {
+  const studio = await renderStudio({ project: bars() });
+  await studio.getByRole('tab', { name: 'Chart type', exact: true }).click();
+  const refine = studio.getByRole('tab', { name: 'Refine', exact: true });
+  refine.element().focus();
+  await studio.userEvent.hover(deskOf(studio), { position: { x: 8, y: 8 } });
+  const desk = await deskOf(studio).findElement();
+  await studio.userEvent.keyboard('[Space>]');
+  await studio.userEvent.hover(deskOf(studio), { position: { x: 8, y: 8 } });
+  expect(getComputedStyle(desk).cursor).not.toBe('grab');
+  await studio.userEvent.keyboard('[/Space]');
+  await expect.element(refine).toHaveAttribute('aria-selected', 'true');
+  await expect.element(studio.getByRole('tabpanel', { name: 'Refine', exact: true })).toBeVisible();
+  expect(getComputedStyle(desk).cursor).not.toBe('grab');
+});
+
+test('Space types into a focused text field while the pointer is over the desk', async () => {
+  const studio = await renderStudio({ project: annotatedProject(), hash: '#/visualize/annotate' });
+  await preview(studio).getByText('Amazon pulls away from its peers', { exact: true }).dblClick();
+  const editor = preview(studio).getByRole('textbox');
+  await expect.element(editor).toBeVisible();
+  await studio.userEvent.keyboard('{End}');
+  await studio.userEvent.hover(deskOf(studio), { position: { x: 8, y: 8 } });
+  await studio.userEvent.keyboard('[Space>]');
+  await expect.element(editor).toHaveValue('Amazon pulls away from its peers ');
+  expect(getComputedStyle(deskOf(studio).element()).cursor).not.toBe('grab');
+  await studio.userEvent.keyboard('[/Space]');
+});
+
+test('the bottom-right resize handle clears Zoom after scrolling a Desktop paper to the end', async () => {
+  const studio = await renderStudio({ project: bars() });
+  await studio
+    .getByRole('radiogroup', { name: 'Preview width' })
+    .getByText('Desktop', { exact: true })
+    .click();
+  await menuLevel(studio, 200);
+  const desk = await deskOf(studio).findElement();
+  desk.scrollTo(desk.scrollWidth, desk.scrollHeight);
+  const width = studio.getByRole('separator', { name: 'Chart width', exact: true });
+  const height = studio.getByRole('separator', { name: 'Chart height', exact: true });
+  const control = studio.getByRole('group', { name: 'Zoom', exact: true });
+  await expect
+    .poll(() => {
+      // The corner grip shares the width handle's x bounds and height handle's y bounds.
+      const x = width.element().getBoundingClientRect();
+      const y = height.element().getBoundingClientRect();
+      const zoomBox = control.element().getBoundingClientRect();
+      const deskBox = desk.getBoundingClientRect();
+      return [
+        desk.scrollLeft > 0 && desk.scrollTop > 0,
+        x.right <= deskBox.right && y.bottom <= deskBox.bottom,
+        x.left < zoomBox.right &&
+          x.right > zoomBox.left &&
+          y.top < zoomBox.bottom &&
+          y.bottom > zoomBox.top,
+      ];
+    })
+    .toEqual([true, true, false]);
 });
 
 test('opening another chart starts at Fit width while undo and hidden steps keep the current zoom', async () => {
