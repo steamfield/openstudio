@@ -42,9 +42,14 @@ test('reading a code column as Number refuses its leading zeros and keeps the co
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   await expect
     .element(
-      notice.getByText('“001” is not a number in code. Correct the value or read code as text.', {
-        exact: true,
-      }),
+      notice.getByRole('status').getByText('“001” is not a number in code.', { exact: true }),
+    )
+    .toBeVisible();
+  await expect
+    .element(
+      notice
+        .getByRole('status')
+        .getByText('Correct the value or read code as text.', { exact: true }),
     )
     .toBeVisible();
   await expectCell(studio, 'code', 1, '001');
@@ -59,10 +64,16 @@ test('an invalid number is announced and keeps both committed values', async () 
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   await expect
     .element(
-      notice.getByText(
-        '“not a number” is not a number in value. Correct the value or read value as text.',
-        { exact: true },
-      ),
+      notice
+        .getByRole('status')
+        .getByText('“not a number” is not a number in value.', { exact: true }),
+    )
+    .toBeVisible();
+  await expect
+    .element(
+      notice
+        .getByRole('status')
+        .getByText('Correct the value or read value as text.', { exact: true }),
     )
     .toBeVisible();
   await goToStep(studio, 'Visualize');
@@ -356,12 +367,16 @@ test('a block with one unreadable value is refused whole with the cell sentence'
   await pasteAt(studio, 'Rate', 2, '6.1\tz9\n7.x\tz8');
   await expect
     .element(
-      notice(studio).getByText(
-        '“7.x” is not a number in Rate. Correct the value or read Rate as text.',
-        {
-          exact: true,
-        },
-      ),
+      notice(studio)
+        .getByRole('status')
+        .getByText('“7.x” is not a number in Rate.', { exact: true }),
+    )
+    .toBeVisible();
+  await expect
+    .element(
+      notice(studio)
+        .getByRole('status')
+        .getByText('Correct the value or read Rate as text.', { exact: true }),
     )
     .toBeVisible();
   expect(await sourceRows(studio)).toEqual(before);

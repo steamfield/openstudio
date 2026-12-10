@@ -77,10 +77,18 @@ test('Hide is refused for a column a stack folds, naming the step', async () => 
 
   await expect
     .element(
-      notification(studio).getByText(
-        'Meta is used by the recipe step “Stacked 2 columns into company / revenue”. Remove that step first.',
-        { exact: true },
-      ),
+      notification(studio)
+        .getByRole('status')
+        .getByText('Meta is used by the recipe step “Stacked 2 columns into company / revenue”.', {
+          exact: true,
+        }),
+    )
+    .toBeVisible();
+  await expect
+    .element(
+      notification(studio)
+        .getByRole('status')
+        .getByText('Remove that step first.', { exact: true }),
     )
     .toBeVisible();
   await expect
