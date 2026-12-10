@@ -78,6 +78,7 @@ Scaffold: 449c304d
 - Phase 2 tip `rr vitest-ci` (944ed502): one failure under shard load, live-typing "blur leaves one final named step" (the Undo hover tooltip did not appear in time); 11/11 three times alone on prod. Watching at the final gate.
 - Final fix lane merged: all five findings fixed, each with a test seen failing. On review I made a notched wheel in line or page mode (Firefox reports 3 lines, 48 px) step at once; new test failed before. By eye at 1440x900: 200% scrolled to the end keeps the corner handle above the zoom control; Space held shows grab over the chart.
 - OpenChart 9.16.1 (ae3524cf): typecheck, lint and the sizing tests in core, library, embed, api and the canvas pass.
+- Final gate on 34934c81: full AGENTS.md gate green (11935 Vitest, 1775 server, 196 + 144 Playwright, routes 49). `rr vitest-ci` failed 3 unrelated tests under shard load, each 3/3 alone; the same run on main (28553040) fails a different one (theme-review oversized import, 30 s timeout), so the load flakes predate this sprint. They are being fixed on branch `flake-purge`. Tagged chart-size-final.
 
 ## Follow-ups
 
