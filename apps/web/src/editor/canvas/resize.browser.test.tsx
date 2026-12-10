@@ -73,9 +73,7 @@ test('a bottom drag on a grow layout moves the saved height, not the drawn one',
   const handle = studio.getByRole('separator', { name: 'Chart height', exact: true });
   const origin = await start(studio, handle);
   await move(studio, origin, 0, 100);
-  await expect
-    .element(studio.getByRole('status').filter({ hasText: '768 × 500' }))
-    .toBeVisible();
+  await expect.element(studio.getByRole('status').filter({ hasText: '768 × 500' })).toBeVisible();
   await expect.poll(() => paper.offsetHeight > drawn).toBe(true);
   await release(studio);
   await expectUndo(studio, 'Set chart height');
