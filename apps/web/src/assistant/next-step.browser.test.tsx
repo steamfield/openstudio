@@ -126,7 +126,12 @@ it('clears the composer after Use and guides empty chat with local examples, rou
 it('empty guidance disappears after Send and stays absent for a restored conversation and a chart without data', async () => {
   await findDataKeys();
   const model = stubFindDataModel([() => modelText('Revenue differs across companies.')]);
-  const studio = await renderStudio({ hash: '#/data', charts: [pendingTableProject('No data')] });
+  // A plain table still has guidance; the revenue sample is a finished line chart, which has none.
+  const studio = await renderStudio({
+    project: newChartFromText('year,Rate\n2024,4\n2025,5'),
+    hash: '#/data',
+    charts: [pendingTableProject('No data')],
+  });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   const next = panel.getByRole('heading', { name: HEADING, exact: true });
