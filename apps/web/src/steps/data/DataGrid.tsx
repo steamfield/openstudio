@@ -149,6 +149,17 @@ function useCellEditing(props: DataGridProps) {
     },
     [latest],
   );
+  const abandon = useCallback(
+    (row: number, column: GridColumn, text: string) => {
+      commandDeps.dispatch({
+        type: 'noticeShown',
+        tone: 'warning',
+        message: `“${text}” in ${column.label} wasn't saved.`,
+        body: `Go back to Data and edit row ${row + 1} again.`,
+      });
+    },
+    [commandDeps],
+  );
   const cancel = useCallback(() => setEditing(null), []);
   const open = useCallback(
     (cell: HTMLElement, typed?: string): boolean => {
@@ -163,8 +174,8 @@ function useCellEditing(props: DataGridProps) {
     [latest, activeEdit],
   );
   const context = useMemo(
-    () => ({ editing, commit, cancel, readAsText }),
-    [editing, commit, cancel, readAsText],
+    () => ({ editing, commit, cancel, readAsText, abandon }),
+    [editing, commit, cancel, readAsText, abandon],
   );
   return { context, open };
 }

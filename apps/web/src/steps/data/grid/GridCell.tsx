@@ -37,6 +37,8 @@ export interface GridEditing {
   commit(row: number, column: GridColumn, text: string): boolean;
   /** Retypes the column and writes the rejected text in the same undo step. */
   readAsText(row: number, column: GridColumn, text: string): boolean;
+  /** Warns when an editor unmounts with a rejected draft. */
+  abandon(row: number, column: GridColumn, text: string): void;
   /** Ends the edit and keeps the cell as it was. */
   cancel(): void;
 }
@@ -49,6 +51,7 @@ export const GridEditContext = createContext<GridEditing>({
   editing: null,
   commit: () => true,
   readAsText: () => true,
+  abandon: () => {},
   cancel: () => {},
 });
 
@@ -64,6 +67,7 @@ interface CellEditorProps {
   onReadAsText(text: string): boolean;
   onCommit(text: string): boolean;
   onCancel(): void;
+  onAbandon(text: string): void;
 }
 
 /**
@@ -81,15 +85,29 @@ function CellEditor({
   onReadAsText,
   onCommit,
   onCancel,
+  onAbandon,
 }: CellEditorProps): JSX.Element {
   const descriptionId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const caption = useRef<HTMLFieldSetElement>(null);
   const [draft, setDraft] = useState(initial);
   const wrapper = useRef<HTMLDivElement>(null);
-  const latest = useRef({ draft, onCommit, onCancel, settled: false });
+  const latest = useRef({
+    draft,
+    onCommit,
+    onCancel,
+    onAbandon,
+    settled: false,
+    rejected: Boolean(error),
+  });
   useLayoutEffect(() => {
-    Object.assign(latest.current, { draft, onCommit, onCancel });
+    Object.assign(latest.current, {
+      draft,
+      onCommit,
+      onCancel,
+      onAbandon,
+      rejected: Boolean(error),
+    });
   });
 
   useLayoutEffect(() => {
@@ -106,11 +124,16 @@ function CellEditor({
       if (event.key === 'Escape') latest.current.onCancel();
       else if (!latest.current.onCommit(latest.current.draft)) {
         latest.current.settled = false;
+        latest.current.rejected = true;
         input.focus();
       }
     };
     input.addEventListener('keydown', onKeyDown);
-    return () => input.removeEventListener('keydown', onKeyDown);
+    return () => {
+      input.removeEventListener('keydown', onKeyDown);
+      if (!latest.current.settled && latest.current.rejected)
+        latest.current.onAbandon(latest.current.draft);
+    };
   }, []);
 
   return (
@@ -134,6 +157,7 @@ function CellEditor({
             latest.current.settled = true;
             if (!latest.current.onCommit(latest.current.draft)) {
               latest.current.settled = false;
+              latest.current.rejected = true;
               // Tab and pointer focus finish after blur; restore the rejected editor afterwards.
               queueMicrotask(() => {
                 if (event.target.isConnected) event.target.focus();
@@ -213,7 +237,7 @@ export const CellContent = memo(function CellContent({
   column,
   columnIndex,
 }: CellContentProps): JSX.Element {
-  const { editing, commit, cancel, readAsText } = useContext(GridEditContext);
+  const { editing, commit, cancel, readAsText, abandon } = useContext(GridEditContext);
   const range = useContext(GridSelectionContext);
   const marker = useRef<HTMLDivElement>(null);
   const selected = range !== null && contains(range, { row: index, column: columnIndex });
@@ -232,6 +256,7 @@ export const CellContent = memo(function CellContent({
           isMono={column.type === 'number'}
           onCommit={(text) => commit(index, column, text)}
           onCancel={cancel}
+          onAbandon={(text) => abandon(index, column, text)}
         />
       ) : (
         <span className="truncate">{shownText(row, column)}</span>

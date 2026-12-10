@@ -69,6 +69,25 @@ test('A rejected blur keeps the draft and focus at the first cell', async () => 
     .toHaveAccessibleDescription('Edit Rate, row 6');
 });
 
+test('Leaving Data with a rejected draft warns that the value was not saved', async () => {
+  const studio = await openData();
+  const input = await rejectValue(studio);
+  await expect.element(input).toHaveAccessibleDescription(REASON);
+  await studio.getByRole('link', { name: 'Visualize', exact: true }).click();
+  await expect.element(studio.getByRole('grid', { name: 'Data editor' })).not.toBeInTheDocument();
+  const notice = studio.getByRole('region', { name: 'Notification', exact: true });
+  await expect
+    .poll(() => notice.getByRole('status').element().textContent)
+    .toBe("“8.1*” in Rate wasn't saved.Go back to Data and edit row 6 again.");
+  await expect.element(notice.getByRole('img', { name: 'Warning', exact: true })).toBeVisible();
+  await expect
+    .element(notice.getByRole('button', { name: 'Dismiss notification', exact: true }))
+    .toBeVisible();
+  await studio.getByRole('link', { name: 'Data', exact: true }).click();
+  await expectCell(studio, 'Rate', 6, '8.1');
+  await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+});
+
 test('Read as text fixes a rejected value', async () => {
   const studio = await openData();
   const before = await downloadProject(studio);
@@ -316,15 +335,11 @@ test('A refused paste into plotted numbers offers correction at the cell', async
   await cell(studio, 'Rate', 2).click();
   await paste(await cell(studio, 'Rate', 2).findElement(), '8.1*');
   const notice = studio.getByRole('region', { name: 'Data editor' }).getByRole('status');
-  await expect.element(notice.getByText("Paste didn't fit Rate", { exact: true })).toBeVisible();
   await expect
-    .element(
-      notice.getByText(
-        "“8.1*” in row 2 isn't a number. Rate is plotted as numbers, so enter a number.",
-        { exact: true },
-      ),
-    )
-    .toBeVisible();
+    .poll(() => notice.element().textContent)
+    .toBe(
+      "Paste didn't fit Rate“8.1*” in row 2 isn't a number. Rate is plotted as numbers, so enter a number.Show the cell",
+    );
   await expect
     .element(notice.getByRole('button', { name: 'Read Rate as text', exact: true }))
     .not.toBeInTheDocument();
