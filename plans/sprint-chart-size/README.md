@@ -44,6 +44,7 @@ Scaffold (`7f478117`): OpenChart 9.16.0 (map and tile map `width`/`height`/`chro
 
 Demo: set Height to 1100 on the 52-bar chart and the state labels stop overlapping; drag the bottom edge, the right edge and the corner; Esc mid-drag restores; Desktop 1280 on a laptop window scrolls at true size; Publish > Image at Chart size reads 1280 × 1100; a map takes a height.
 Scaffold: 539bed4a
+Tag: chart-size-phase-1
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
