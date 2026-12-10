@@ -490,33 +490,6 @@ test('Changing to an oversized width keeps Export disabled until the current mea
   await expect.element(imageButton(studio)).toBeDisabled();
 });
 
-test('An oversized retry reports the scale limit instead of a generic image failure', async () => {
-  const studio = await renderStudio({ hash: '#/publish' });
-  await choose(studio, 'Size', 'Custom width');
-  await pressChoice(studio, 'Scale', '3x');
-  await expect.element(imageButton(studio)).toBeEnabled();
-  const failure = new Error('Font readiness failed');
-  const ready = vi.spyOn(document.fonts, 'ready', 'get').mockRejectedValue(failure);
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-  onTestFinished(() => {
-    ready.mockRestore();
-    log.mockRestore();
-  });
-  await typeNumber(studio, 'Width', '4000');
-  await expect
-    .element(studio.getByRole('alert'))
-    .toHaveTextContent("The image couldn't be made.Try again, or export SVG.Try again");
-  await expect.element(imageButton(studio)).toBeEnabled();
-  ready.mockRestore();
-  const files = captureImages();
-  await imageButton(studio).click();
-  await expect
-    .element(studio.getByRole('group', { name: 'Image', exact: true }).getByRole('status'))
-    .toHaveTextContent('Too large at 3x.Choose 2x or smaller.Try again');
-  expect(files).toEqual([]);
-  expect(log.mock.calls).toEqual([['Image measurement failed.', failure]]);
-});
-
 test('Choosing an image size shows that width in the preview, and other image options leave it', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   const width = studio.getByRole('textbox', { name: 'Width in pixels' });

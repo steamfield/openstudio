@@ -328,7 +328,6 @@ export type EditorAction =
   | { type: 'exportStarted' }
   | { type: 'exportStopped' }
   | { type: 'exportEnded'; message: string }
-  | { type: 'exportFailed'; message: string }
   | { type: 'dialogOpened'; dialog: 'import' | 'json'; importDraft?: string | null }
   | { type: 'fixPreviewed'; patch: SpecPatch }
   | { type: 'dialogClosed' }

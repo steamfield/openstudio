@@ -69,14 +69,12 @@ it('Stop is info with the undo note and keeps the reply changes undoable', async
     .toHaveTextContent('Rename the titleSet the title to “Assistant title”Working on the chart');
   await studio.getByRole('button', { name: 'Stop', exact: true }).click();
   const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
-  await expect
-    .element(reply.getByRole('status'))
-    .toHaveTextContent('StoppedChanges so far are one undo step.');
   await expect.element(reply.getByText('Stopped', { exact: true })).toBeVisible();
   await expect
     .element(reply.getByText('Changes so far are one undo step.', { exact: true }))
     .toBeVisible();
   await expect.element(reply.getByRole('alert')).not.toBeInTheDocument();
+  await expect.element(reply.getByRole('status')).not.toBeInTheDocument();
   await expect
     .element(reply)
     .toHaveTextContent(
@@ -104,8 +102,10 @@ it('A reply limit is a short warning with Continue', async () => {
   await send(studio);
   const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
   await expect
-    .element(reply.getByRole('status'))
-    .toHaveTextContent('Stopped at the answer length limitChanges so far are one undo step.');
+    .element(reply)
+    .toHaveTextContent(
+      'Stopped at the answer length limitChanges so far are one undo step.Continue',
+    );
   await expect
     .element(reply.getByText('Stopped at the answer length limit', { exact: true }))
     .toBeVisible();
@@ -113,6 +113,7 @@ it('A reply limit is a short warning with Continue', async () => {
     .element(reply.getByText('Changes so far are one undo step.', { exact: true }))
     .toBeVisible();
   await expect.element(reply.getByRole('alert')).not.toBeInTheDocument();
+  await expect.element(reply.getByRole('status')).not.toBeInTheDocument();
   await reply.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect
     .element(studio.log.getByRole('article', { name: 'Your request' }).last())
@@ -125,18 +126,35 @@ it('An unexpected stop is danger, says what is kept and offers Try again', async
   await send(studio);
   const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
   await expect
-    .element(reply.getByRole('alert'))
+    .element(reply)
     .toHaveTextContent(
-      'The assistant hit an errorChanges so far are kept.Try againUndo and try again',
+      'Set the title to “Assistant title”The assistant hit an errorThe changes above are kept as one step you can undo.Try againUndo and try againUndo',
     );
   await expect
     .element(reply.getByText('The assistant hit an error', { exact: true }))
     .toBeVisible();
-  await expect.element(reply.getByText('Changes so far are kept.', { exact: true })).toBeVisible();
+  await expect
+    .element(
+      reply.getByText('The changes above are kept as one step you can undo.', { exact: true }),
+    )
+    .toBeVisible();
+  await expect.element(reply.getByRole('alert')).not.toBeInTheDocument();
+  await expect.element(reply.getByRole('status')).not.toBeInTheDocument();
   await expect.element(reply.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
   await expect
     .element(studio.getByRole('button', { name: 'Assistant title, document menu', exact: true }))
     .toBeVisible();
+});
+
+it('An unexpected failure before the first edit says nothing was changed', async () => {
+  const studio = await connected([crash]);
+  await send(studio);
+  const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
+  await expect
+    .element(reply)
+    .toHaveTextContent('The assistant hit an errorNothing was changed.Try again');
+  await expect.element(reply.getByRole('alert')).not.toBeInTheDocument();
+  await expect.element(reply.getByRole('status')).not.toBeInTheDocument();
 });
 
 it('Try again resends the last request and keeps the earlier changes', async () => {
