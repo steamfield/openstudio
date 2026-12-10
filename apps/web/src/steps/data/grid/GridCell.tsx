@@ -12,11 +12,13 @@ import {
   type JSX,
   memo,
   useContext,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
-import { TextField } from '../../../ui';
+import { Input, Popover, TextField } from 'react-aria-components';
+import { Button, classes } from '../../../ui';
 import { cellName, shownText } from '../grid';
 import { contains } from './selection';
 import type { CellRange, GridColumn } from './types';
@@ -24,9 +26,17 @@ import type { CellRange, GridColumn } from './types';
 /** The cell being edited and how its editor ends. */
 export interface GridEditing {
   /** The cell being edited, by view row and column key, with the text its editor starts with. */
-  editing: { row: number; column: string; text: string } | null;
-  /** Ends the edit and writes `text` to the cell, unless it is the text the cell already shows. */
-  commit(row: number, column: GridColumn, text: string): void;
+  editing: {
+    row: number;
+    column: string;
+    text: string;
+    error?: string;
+    canReadAsText?: boolean;
+  } | null;
+  /** Writes `text` and ends the edit on success; false keeps the draft and its reason open. */
+  commit(row: number, column: GridColumn, text: string): boolean;
+  /** Retypes the column and writes the rejected text in the same undo step. */
+  readAsText(row: number, column: GridColumn, text: string): boolean;
   /** Ends the edit and keeps the cell as it was. */
   cancel(): void;
 }
@@ -37,7 +47,8 @@ export const GridSelectionContext = createContext<CellRange | null>(null);
 /** The grid's editing state, provided by `DataGrid`. */
 export const GridEditContext = createContext<GridEditing>({
   editing: null,
-  commit: () => {},
+  commit: () => true,
+  readAsText: () => true,
   cancel: () => {},
 });
 
@@ -48,7 +59,10 @@ interface CellEditorProps {
   label: string;
   initial: string;
   isMono: boolean;
-  onCommit(text: string): void;
+  error?: string;
+  textAction?: string;
+  onReadAsText(text: string): boolean;
+  onCommit(text: string): boolean;
   onCancel(): void;
 }
 
@@ -58,7 +72,19 @@ interface CellEditorProps {
  * the field with a native listener, which runs before React Aria's bubbling handlers, so the grid
  * neither presses, moves nor type-selects while the author types.
  */
-function CellEditor({ label, initial, isMono, onCommit, onCancel }: CellEditorProps): JSX.Element {
+function CellEditor({
+  label,
+  initial,
+  isMono,
+  error,
+  textAction,
+  onReadAsText,
+  onCommit,
+  onCancel,
+}: CellEditorProps): JSX.Element {
+  const descriptionId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const caption = useRef<HTMLFieldSetElement>(null);
   const [draft, setDraft] = useState(initial);
   const wrapper = useRef<HTMLDivElement>(null);
   const latest = useRef({ draft, onCommit, onCancel, settled: false });
@@ -77,24 +103,76 @@ function CellEditor({ label, initial, isMono, onCommit, onCancel }: CellEditorPr
       event.preventDefault();
       latest.current.settled = true;
       input.closest<HTMLElement>('[role="gridcell"]')?.focus();
-      if (event.key === 'Enter') latest.current.onCommit(latest.current.draft);
-      else latest.current.onCancel();
+      if (event.key === 'Escape') latest.current.onCancel();
+      else if (!latest.current.onCommit(latest.current.draft)) {
+        latest.current.settled = false;
+        input.focus();
+      }
     };
     input.addEventListener('keydown', onKeyDown);
     return () => input.removeEventListener('keydown', onKeyDown);
   }, []);
 
   return (
-    <div ref={wrapper} data-cell-editor="" className="w-full [&_input]:rounded-none">
+    <div ref={wrapper} data-cell-editor="" className="relative z-10 w-full">
       <TextField
-        label={label}
+        aria-label={label}
+        aria-describedby={error ? descriptionId : undefined}
+        isInvalid={Boolean(error)}
         value={draft}
         onChange={setDraft}
-        onBlur={() => {
-          if (!latest.current.settled) onCommit(draft);
-        }}
-        isMono={isMono}
-      />
+      >
+        <Input
+          ref={inputRef}
+          onBlur={(event) => {
+            if (
+              latest.current.settled ||
+              wrapper.current?.contains(event.relatedTarget) ||
+              caption.current?.contains(event.relatedTarget)
+            )
+              return;
+            latest.current.settled = true;
+            if (!latest.current.onCommit(latest.current.draft)) {
+              latest.current.settled = false;
+              // Tab and pointer focus finish after blur; restore the rejected editor afterwards.
+              queueMicrotask(() => {
+                if (event.target.isConnected) event.target.focus();
+              });
+            }
+          }}
+          className={classes(
+            'block h-control w-full rounded-none border border-line-control bg-canvas px-2 text-ink transition-chrome',
+            'data-focus-visible:focus-ring data-invalid:border-2 data-invalid:border-danger',
+            isMono ? 'type-data' : 'type-body',
+          )}
+        />
+      </TextField>
+      {error && (
+        <Popover
+          triggerRef={inputRef}
+          isOpen
+          isNonModal
+          placement="bottom end"
+          shouldCloseOnInteractOutside={() => false}
+          className="z-20 max-w-desk overlay-frame p-2 text-left type-caption"
+        >
+          <fieldset ref={caption} aria-label={`${label} error`}>
+            <p id={descriptionId} role="alert" className="text-danger">
+              {error}
+            </p>
+            {textAction && (
+              <Button
+                onPress={() => {
+                  latest.current.settled = true;
+                  if (!onReadAsText(draft)) latest.current.settled = false;
+                }}
+              >
+                {textAction}
+              </Button>
+            )}
+          </fieldset>
+        </Popover>
+      )}
     </div>
   );
 }
@@ -135,7 +213,7 @@ export const CellContent = memo(function CellContent({
   column,
   columnIndex,
 }: CellContentProps): JSX.Element {
-  const { editing, commit, cancel } = useContext(GridEditContext);
+  const { editing, commit, cancel, readAsText } = useContext(GridEditContext);
   const range = useContext(GridSelectionContext);
   const marker = useRef<HTMLDivElement>(null);
   const selected = range !== null && contains(range, { row: index, column: columnIndex });
@@ -148,6 +226,9 @@ export const CellContent = memo(function CellContent({
         <CellEditor
           label={cellName(column, index)}
           initial={editing.text}
+          error={editing.error}
+          textAction={editing.canReadAsText ? `Read ${column.label} as text` : undefined}
+          onReadAsText={(text) => readAsText(index, column, text)}
           isMono={column.type === 'number'}
           onCommit={(text) => commit(index, column, text)}
           onCancel={cancel}

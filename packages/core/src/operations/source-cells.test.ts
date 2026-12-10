@@ -35,7 +35,7 @@ describe('data.setCells for one cell', () => {
     ).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: '“not a number” is not a number in value. Correct the value or read value as text.',
+      message: "“not a number” isn't a number. value reads numbers like 1234.5.",
     });
   });
 
@@ -150,7 +150,7 @@ describe('data.setCells for a block', () => {
     expect(result).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: '“41x” is not a number in age. Correct the value or read age as text.',
+      message: "“41x” isn't a number. age reads numbers like 1234.5.",
     });
   });
 

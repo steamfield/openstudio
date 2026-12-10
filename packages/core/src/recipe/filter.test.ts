@@ -177,7 +177,9 @@ describe('recipe.setFilter', () => {
       conditions: [{ column: 'Rate', op: 'gt', value: '8.1*' }],
     });
     expect(result).toMatchObject({ ok: false });
-    expect(!result.ok && result.message).toContain('“8.1*” is not a number in Rate');
+    expect(!result.ok && result.message).toContain(
+      "“8.1*” isn't a number. Rate reads numbers like 1234.5.",
+    );
   });
 
   it('refuses a condition on a column the source lacks', () => {

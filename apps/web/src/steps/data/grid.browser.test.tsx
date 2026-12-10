@@ -39,18 +39,14 @@ test('reading a code column as Number refuses its leading zeros and keeps the co
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, OBSERVATIONS);
   await readAs(studio, 'code', 'Number');
-  const notice = studio.getByRole('region', { name: 'Notification', exact: true });
+  const notice = studio
+    .getByRole('region', { name: 'code column error', exact: true })
+    .getByRole('status');
   await expect
-    .element(
-      notice.getByRole('status').getByText('“001” is not a number in code.', { exact: true }),
-    )
+    .element(notice.getByText("Some code values aren't numbers", { exact: true }))
     .toBeVisible();
   await expect
-    .element(
-      notice
-        .getByRole('status')
-        .getByText('Correct the value or read code as text.', { exact: true }),
-    )
+    .element(notice.getByText('“001” and others would become empty.', { exact: true }))
     .toBeVisible();
   await expectCell(studio, 'code', 1, '001');
   await expectCell(studio, 'code', 2, '002');
@@ -60,22 +56,16 @@ test('an invalid number is announced and keeps both committed values', async () 
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, OBSERVATIONS);
   await editCell(grid(studio), 'value', 1, '90.5');
-  await editCell(grid(studio), 'value', 2, 'not a number');
-  const notice = studio.getByRole('region', { name: 'Notification', exact: true });
+  await cell(grid(studio), 'value', 2).dblClick();
+  const input = studio.getByRole('textbox', { name: 'value, row 2', exact: true });
+  await input.fill('not a number');
+  await studio.userEvent.keyboard('{Enter}');
   await expect
-    .element(
-      notice
-        .getByRole('status')
-        .getByText('“not a number” is not a number in value.', { exact: true }),
-    )
-    .toBeVisible();
-  await expect
-    .element(
-      notice
-        .getByRole('status')
-        .getByText('Correct the value or read value as text.', { exact: true }),
-    )
-    .toBeVisible();
+    .element(input)
+    .toHaveAccessibleDescription(
+      "“not a number” isn't a number. value is plotted as numbers, so enter a number.",
+    );
+  await studio.userEvent.keyboard('{Escape}');
   await goToStep(studio, 'Visualize');
   await goToStep(studio, 'Data');
   await expectCell(grid(studio), 'value', 1, '90.5');
@@ -183,10 +173,6 @@ function withBlock(row: number, column: number, block: Value[][]): Value[][] {
 
 function undoButton(studio: Studio) {
   return studio.getByRole('button', { name: 'Undo', exact: true });
-}
-
-function notice(studio: Studio) {
-  return studio.getByRole('region', { name: 'Notification', exact: true });
 }
 
 /** The names of the selected cells, in grid order. */
@@ -365,18 +351,14 @@ test('a block with one unreadable value is refused whole with the cell sentence'
   const studio = await openPlaces();
   const before = await sourceRows(studio);
   await pasteAt(studio, 'Rate', 2, '6.1\tz9\n7.x\tz8');
+  const warning = grid(studio).getByRole('status');
+  await expect.element(warning.getByText("Paste didn't fit Rate", { exact: true })).toBeVisible();
   await expect
     .element(
-      notice(studio)
-        .getByRole('status')
-        .getByText('“7.x” is not a number in Rate.', { exact: true }),
-    )
-    .toBeVisible();
-  await expect
-    .element(
-      notice(studio)
-        .getByRole('status')
-        .getByText('Correct the value or read Rate as text.', { exact: true }),
+      warning.getByText(
+        "“7.x” in row 3 isn't a number. Rate is plotted as numbers, so enter a number.",
+        { exact: true },
+      ),
     )
     .toBeVisible();
   expect(await sourceRows(studio)).toEqual(before);
@@ -387,7 +369,11 @@ test('a paste that would take the data past 20,000 rows is refused and changes n
   const before = await sourceRows(studio);
   await pasteAt(studio, 'Place', 1, Array.from({ length: 20_001 }, (_, i) => `r${i}`).join('\n'));
   await expect
-    .element(notice(studio).getByText('Studio accepts up to 20,000 rows.', { exact: true }))
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification', exact: true })
+        .getByText('Studio accepts up to 20,000 rows.', { exact: true }),
+    )
     .toBeVisible();
   expect(await sourceRows(studio)).toEqual(before);
 });

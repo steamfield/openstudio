@@ -173,7 +173,7 @@ function readingSections(props: ColumnMenuProps): MenuSection[] {
 /**
  * The column menu opened from `trigger`, with "Read as", for number and date columns "Format",
  * and the Rename, Hide or Show, and Delete items.
- * @throws Never: a refused choice is reported by `onApply` in the notice row.
+ * @throws Never: a refused reading is reported by `onApply` beside the column header.
  */
 export function ColumnMenu(props: ColumnMenuProps): JSX.Element {
   const sections = [...readingSections(props), sortSection(props), columnSection(props)];

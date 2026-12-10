@@ -91,7 +91,7 @@ describe('Data operations', () => {
     expect(run(start, 'data.setColumnType', { column: 'Year', type: 'date' })).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: '“2024” is not a date in Year. Correct the value or read Year as text.',
+      message: "“2024” isn't a date. Year reads dates like YYYY-MM-DD.",
     });
   });
 

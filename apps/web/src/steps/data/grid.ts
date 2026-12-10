@@ -141,7 +141,7 @@ export interface EditedColumn {
  * format. Gives `{ changed: false }` when the text is what the cell already shows
  * (`cellText(value, column.format)`) or reads as the value it already holds.
  * @throws CellReadError when the text does not read in the column's format, with the cell
- * sentence such as "“abc” is not a number in Rate (1.234,5). Correct the value or read Rate as text."
+ * sentence such as "“abc” isn't a number. Rate reads numbers like 1.234,5."
  */
 export function editedCell(
   value: unknown,

@@ -7,10 +7,10 @@
 import { fieldType } from '@openstudio/core/document';
 import { type StudioProject, sourceIdentityField } from '@openstudio/core/project';
 import { dateReadings } from '@openstudio/core/reading/alternatives';
-import { cellText } from '@openstudio/core/reading/cells';
+import { cellText, readValue } from '@openstudio/core/reading/cells';
 import { readColumn } from '@openstudio/core/reading/detect';
 import type { ColumnFormat, DatePattern } from '@openstudio/core/reading/types';
-import { Fragment, type JSX } from 'react';
+import { Fragment, type JSX, type ReactNode } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, Notice } from '../../ui';
 import { DateReadingPicker } from './DateReadingPicker';
@@ -90,17 +90,8 @@ function mixedSentences(notice: MixedNotice): string[] {
 
 /** The notice for a column that is mostly one format, with a way to jump to the odd row and to leave it empty. */
 function MixedColumnNotice({ notice }: { notice: MixedNotice }): JSX.Element {
-  const { dispatch, apply } = useEditor();
   const { column, format, unread } = notice;
   const row = unread.index + 1;
-  const { id } = unread;
-
-  function readAsFormat() {
-    apply({
-      name: 'data.setColumnType',
-      input: { column, type: format.type, format, unreadable: 'empty' },
-    });
-  }
 
   return (
     <Notice
@@ -108,14 +99,14 @@ function MixedColumnNotice({ notice }: { notice: MixedNotice }): JSX.Element {
       title={`${column} has mixed values`}
       actions={
         <>
-          {id !== undefined && (
-            <Button
-              onPress={() => dispatch({ type: 'dataCellRevealed', cell: { row: id, column } })}
-            >
-              {`Go to row ${row}`}
-            </Button>
-          )}
-          <Button onPress={readAsFormat}>{`Read as ${format.type}, leave row ${row} empty`}</Button>
+          <RevealCellButton
+            column={column}
+            index={unread.index}
+          >{`Go to row ${row}`}</RevealCellButton>
+          <ReadColumnAnyway
+            column={column}
+            format={format}
+          >{`Read as ${format.type}, leave row ${row} empty`}</ReadColumnAnyway>
         </>
       }
     >
@@ -169,5 +160,108 @@ export function ColumnNotices(): JSX.Element | null {
         ),
       )}
     </section>
+  );
+}
+
+/** Reuses the grid's row reveal request for notices and refused pastes or column readings. */
+export function RevealCellButton({
+  column,
+  index,
+  children,
+  onReveal,
+}: {
+  column: string;
+  index: number;
+  onReveal?: () => void;
+  children: ReactNode;
+}): JSX.Element | null {
+  const { state, dispatch } = useEditor();
+  const project = state.history.present;
+  const key = sourceIdentityField(project);
+  const row = project.source[index];
+  if (key === undefined || !row) return null;
+  const id = String(row[key]);
+  return (
+    <Button
+      onPress={() => {
+        dispatch({ type: 'dataCellRevealed', cell: { row: id, column } });
+        onReveal?.();
+      }}
+    >
+      {children}
+    </Button>
+  );
+}
+
+/** The existing explicit opt-in to leave unreadable values empty. */
+export function ReadColumnAnyway({
+  column,
+  format,
+  onRead,
+  children,
+}: {
+  column: string;
+  format: ColumnFormat;
+  onRead?: () => void;
+  children: ReactNode;
+}): JSX.Element {
+  const { apply } = useEditor();
+  return (
+    <Button
+      onPress={
+        onRead ??
+        (() =>
+          apply({
+            name: 'data.setColumnType',
+            input: { column, type: format.type, format, unreadable: 'empty' },
+          }))
+      }
+    >
+      {children}
+    </Button>
+  );
+}
+
+/** A refused column reading, kept beside its header with the same recovery as mixed values. */
+export function ColumnReadingRefusal({
+  column,
+  format,
+  texts,
+  onRead,
+  onDismiss,
+}: {
+  column: string;
+  format: ColumnFormat;
+  texts: readonly string[];
+  onRead(): void;
+  onDismiss(): void;
+}): JSX.Element {
+  const unread = texts.flatMap((text, index) =>
+    readValue(text, format) === undefined ? [{ text, index }] : [],
+  );
+  const first = unread[0];
+  const noun = format.type === 'number' ? 'numbers' : 'dates';
+  return (
+    <Notice
+      tone="warning"
+      title={`Some ${column} values aren't ${noun}`}
+      onDismiss={onDismiss}
+      actions={
+        <>
+          <ReadColumnAnyway
+            column={column}
+            format={format}
+            onRead={onRead}
+          >{`Read as ${noun} anyway`}</ReadColumnAnyway>
+          {first && (
+            <RevealCellButton column={column} index={first.index} onReveal={onDismiss}>
+              Show the first one
+            </RevealCellButton>
+          )}
+        </>
+      }
+    >
+      {first && `“${first.text}”${unread.length > 1 ? ' and others' : ''} would become empty.`}
+    </Notice>
   );
 }
