@@ -87,7 +87,7 @@ describe('reading one cell', () => {
 
   it('refuses a value that is not a date with the date sentence', () => {
     expect(() => readCell('soon', { type: 'date', date: 'ISO' }, 'Day')).toThrow(
-      new CellReadError('“soon” is not a date in Day. Correct the value or read Day as text.'),
+      new CellReadError("“soon” isn't a date. Day reads dates like YYYY-MM-DD."),
     );
   });
 

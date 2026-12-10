@@ -6,6 +6,7 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import type { FieldType } from '@openstudio/core/document';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import type { OperationResult } from '@openstudio/core/operations/types';
 import type { ColumnFormat } from '@openstudio/core/reading/types';
 
 /** View indexes: `row` in the rows shown, `column` in the visible columns, both from 0. */
@@ -47,6 +48,10 @@ export interface DataGridProps {
   rowKey: string;
   /** The columns to show, without identity fields. */
   columns: readonly GridColumn[];
-  /** One operation per edit, paste, clear, insert or delete; false when refused (the notice shows why). */
+  /** Applies row and clear actions; false when refused (the notice shows why). */
   onApply(call: TypedOperationCall): boolean;
+  /** Applies without a window-wide refusal; the grid presents the result beside its control. */
+  onApplyResult(call: TypedOperationCall): OperationResult;
+  /** Retypes a column and retries the edit together, as one undo step. */
+  onApplyBatch(calls: readonly TypedOperationCall[], label: string): OperationResult;
 }

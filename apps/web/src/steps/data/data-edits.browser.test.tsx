@@ -16,7 +16,7 @@ import {
   type Studio,
   showData,
 } from '../../test/data-step';
-import { editCell, expectCell } from '../../test/grid';
+import { cell, editCell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
 const regionalData = newProject({
@@ -149,16 +149,14 @@ test('a value typed in a decimal-comma column is read in that format and shown a
 test('a value that does not read in the column format is refused with the format named', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await importTable(studio, 'Region;Rate\nNorth;2.000,5\nSouth;3,25');
-  await editCell(studio, 'Rate', 1, 'abc');
-  const warning = studio
-    .getByRole('region', { name: 'Notification', exact: true })
-    .getByRole('status');
+  await cell(studio, 'Rate', 1).dblClick();
+  const input = studio.getByRole('textbox', { name: 'Rate, row 1', exact: true });
+  await input.fill('abc');
+  await studio.userEvent.keyboard('{Enter}');
   await expect
-    .element(warning.getByText('“abc” is not a number in Rate (1.234,5).', { exact: true }))
-    .toBeVisible();
-  await expect
-    .element(warning.getByText('Correct the value or read Rate as text.', { exact: true }))
-    .toBeVisible();
+    .element(input)
+    .toHaveAccessibleDescription("“abc” isn't a number. Rate reads numbers like 1.234,5.");
+  await studio.userEvent.keyboard('{Escape}');
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await goToStep(studio, 'Visualize');
   await goToStep(studio, 'Data');
@@ -252,23 +250,16 @@ test('an invalid numeric edit shows its format refusal without repeat fixes', as
   const studio = await renderStudio({ hash: '#/data' });
   await importTable(studio, 'Region;Rate\nNorth;2.000,5\nSouth;3,25');
   const before = await downloadProject(studio);
-  await editCell(studio, 'Rate', 1, 'abc');
-  const notice = studio.getByRole('region', { name: 'Notification', exact: true });
+  await cell(studio, 'Rate', 1).dblClick();
+  const input = studio.getByRole('textbox', { name: 'Rate, row 1', exact: true });
+  await input.fill('abc');
+  await studio.userEvent.keyboard('{Enter}');
+  const notice = studio.getByRole('group', { name: 'Rate, row 1 error' });
   await expect
-    .element(
-      notice
-        .getByRole('status')
-        .getByText('“abc” is not a number in Rate (1.234,5).', { exact: true }),
-    )
-    .toBeVisible();
-  await expect
-    .element(
-      notice
-        .getByRole('status')
-        .getByText('Correct the value or read Rate as text.', { exact: true }),
-    )
-    .toBeVisible();
+    .element(input)
+    .toHaveAccessibleDescription("“abc” isn't a number. Rate reads numbers like 1.234,5.");
   for (const name of ['Sum', 'Average', 'Show a table'])
     await expect.element(notice.getByRole('button', { name, exact: true })).not.toBeInTheDocument();
+  await studio.userEvent.keyboard('{Escape}');
   expect(await downloadProject(studio)).toEqual(before);
 });

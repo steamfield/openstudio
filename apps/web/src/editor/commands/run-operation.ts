@@ -202,7 +202,7 @@ export function runOperation(
   return result.ok;
 }
 
-/** Splits the first sentence without breaking quoted values or decimal numbers. */
+/** Splits the first sentence without breaking quoted values, decimals or abbreviations. */
 export function splitNoticeMessage(message: string): { message: string; body?: string } {
   let quote: string | undefined;
   for (let index = 0; index < message.length; index++) {
@@ -216,6 +216,8 @@ export function splitNoticeMessage(message: string): { message: string; body?: s
     else if (character === '"' || character === '`') quote = character;
     else if (character === "'" && (index === 0 || /\s/.test(message[index - 1]))) quote = character;
     else if (/[.!?]/.test(character) && /\s/.test(message[index + 1] ?? '')) {
+      const word = message.slice(0, index).match(/[A-Za-z.]+$/)?.[0] ?? '';
+      if (character === '.' && (word.includes('.') || /^[A-Z][a-z]?$/.test(word))) continue;
       const body = message.slice(index + 1).trim();
       if (body) return { message: message.slice(0, index + 1), body };
     }
@@ -263,6 +265,16 @@ export function clearsAfterEdit(
 export function applyWithNotice(deps: CommandDeps, call: TypedOperationCall): boolean {
   const result = applyOperationResult(deps, call);
   if (result.ok) return true;
+  reportOperationFailure(deps, call, result);
+  return false;
+}
+
+/** Presents a result already applied, keeping its typed cause and logging bugs only at apply time. */
+export function reportOperationFailure(
+  deps: CommandDeps,
+  call: TypedOperationCall,
+  result: Extract<OperationResult, { ok: false }>,
+): void {
   const error = repeatsCause(result.cause);
   deps.dispatch({
     type: 'noticeShown',
@@ -270,7 +282,6 @@ export function applyWithNotice(deps: CommandDeps, call: TypedOperationCall): bo
     ...(clearsAfterEdit(deps, result) && { refusal: true }),
     ...(error && isRepeatRetry(call) && { repeats: { error, retry: call } }),
   });
-  return false;
 }
 
 /**

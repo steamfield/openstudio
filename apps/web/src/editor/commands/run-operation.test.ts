@@ -4,6 +4,26 @@ import { operationFailureNotice, splitNoticeMessage } from './run-operation';
 
 test.each([
   [
+    'This project exceeds 20 MB. Reduce the source data before saving.',
+    { message: 'This project exceeds 20 MB.', body: 'Reduce the source data before saving.' },
+  ],
+  [
+    'U.S. GDP is used by the chart. Choose another field first.',
+    { message: 'U.S. GDP is used by the chart.', body: 'Choose another field first.' },
+  ],
+  [
+    'St. Louis is used by the chart. Choose another field first.',
+    { message: 'St. Louis is used by the chart.', body: 'Choose another field first.' },
+  ],
+  [
+    'D.C. and e.g. Mr. A. are labels. Choose another field first.',
+    { message: 'D.C. and e.g. Mr. A. are labels.', body: 'Choose another field first.' },
+  ],
+  [
+    'GDP is used. Choose another field first.',
+    { message: 'GDP is used.', body: 'Choose another field first.' },
+  ],
+  [
     'Rate is in the chart. Remove it first.',
     { message: 'Rate is in the chart.', body: 'Remove it first.' },
   ],

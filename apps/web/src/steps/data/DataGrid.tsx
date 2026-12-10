@@ -8,7 +8,9 @@
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
+import { CellReadError } from '@openstudio/core/errors';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import { columnRequiresTypedValues } from '@openstudio/core/reading/column-usage';
 import { type JSX, useCallback, useMemo, useRef, useState } from 'react';
 import {
   Cell,
@@ -19,6 +21,8 @@ import {
   TableHeader,
   Virtualizer,
 } from 'react-aria-components';
+import { reportOperationFailure } from '../../editor/commands/run-operation';
+import { useEditor } from '../../editor/EditorProvider';
 import {
   classes,
   TABLE_CELL_CLASS,
@@ -89,22 +93,66 @@ function useGridItems(rows: readonly DataRow[], rowKey: string): GridItem[] {
 /** The cell editing state, and opening the editor on the cell element `cell` with optional typed text. */
 function useCellEditing(props: DataGridProps) {
   const latest = useLatest(props);
+  const { commandDeps } = useEditor();
   const [editing, setEditing] = useState<GridEditing['editing']>(null);
+  const activeEdit = useLatest(editing);
   const commit = useCallback(
     (row: number, column: GridColumn, text: string) => {
-      setEditing(null);
       const current = latest.current.rows[row];
-      if (!current || text === shownText(current, column)) return;
-      latest.current.onApply({
+      if (!current || text === shownText(current, column)) {
+        setEditing(null);
+        return true;
+      }
+      const call: TypedOperationCall = {
         name: 'data.setCells',
         input: { start: { row, column: column.key }, cells: [[text]] },
-      });
+      };
+      const result = latest.current.onApplyResult(call);
+      if (!result.ok && !(result.cause instanceof CellReadError)) {
+        reportOperationFailure(commandDeps, call, result);
+        setEditing(null);
+        return true;
+      }
+      if (result.ok) setEditing(null);
+      else {
+        const required = columnRequiresTypedValues(
+          commandDeps.getState().history.present,
+          column.key,
+        );
+        const noun = column.type === 'number' ? 'numbers' : 'dates';
+        setEditing({
+          row,
+          column: column.key,
+          text,
+          error: required
+            ? `“${text}” isn't a ${column.type}. ${column.label} is plotted as ${noun}, so enter a ${column.type}.`
+            : result.message,
+          canReadAsText: !required,
+        });
+      }
+      return result.ok;
+    },
+    [latest, commandDeps],
+  );
+  const readAsText = useCallback(
+    (row: number, column: GridColumn, text: string) => {
+      const result = latest.current.onApplyBatch(
+        [
+          { name: 'data.setColumnType', input: { column: column.key, type: 'text' } },
+          { name: 'data.setCells', input: { start: { row, column: column.key }, cells: [[text]] } },
+        ],
+        `Read ${column.label} as text and edit row ${row + 1}`,
+      );
+      if (result.ok) setEditing(null);
+      else setEditing({ row, column: column.key, text, error: result.message });
+      return result.ok;
     },
     [latest],
   );
   const cancel = useCallback(() => setEditing(null), []);
   const open = useCallback(
     (cell: HTMLElement, typed?: string): boolean => {
+      if (activeEdit.current?.error) return false;
       const row = Number(cell.dataset.row);
       const column = latest.current.columns.find(({ key }) => key === cell.dataset.column);
       const value = latest.current.rows[row];
@@ -112,9 +160,12 @@ function useCellEditing(props: DataGridProps) {
       setEditing({ row, column: column.key, text: typed ?? shownText(value, column) });
       return true;
     },
-    [latest],
+    [latest, activeEdit],
   );
-  const context = useMemo(() => ({ editing, commit, cancel }), [editing, commit, cancel]);
+  const context = useMemo(
+    () => ({ editing, commit, cancel, readAsText }),
+    [editing, commit, cancel, readAsText],
+  );
   return { context, open };
 }
 /** A ref that names its cell, since React Aria's `Cell` takes no `aria-label`. */
@@ -136,7 +187,7 @@ function cellClass({ type, hidden }: GridColumn): string {
  * @throws Never.
  */
 export function DataGrid(props: DataGridProps): JSX.Element {
-  const { rows, rowKey, columns, onApply } = props;
+  const { rows, rowKey, columns, onApplyResult } = props;
   const grid = useRef<HTMLTableElement>(null);
   const latest = useLatest(props);
   useRevealedCell(grid, props);
@@ -144,7 +195,7 @@ export function DataGrid(props: DataGridProps): JSX.Element {
   const latestItems = useLatest(items);
   const { context, open } = useCellEditing(props);
   const { range: selected, handlers } = useGridSelection(grid, props, open);
-  const clipboard = useGridClipboard(props, selected);
+  const { notice: pasteNotice, ...clipboard } = useGridClipboard(props, selected);
   const apply = useCallback((call: TypedOperationCall) => latest.current.onApply(call), [latest]);
   const tall = useMemo(() => columns.some((column) => hasSubline(rows, column)), [rows, columns]);
   const rowIds = useCallback(
@@ -192,6 +243,7 @@ export function DataGrid(props: DataGridProps): JSX.Element {
       <p className="type-caption text-muted">
         Double click a cell or press Enter to edit it. Blank cells remain missing observations.
       </p>
+      {pasteNotice}
       {rows.length > 0 ? (
         <GridEditContext value={context}>
           <GridSelectionContext value={selected.range}>
@@ -221,7 +273,7 @@ export function DataGrid(props: DataGridProps): JSX.Element {
                         format={column.format}
                         rows={rows}
                         hidden={column.hidden}
-                        onApply={onApply}
+                        onApply={onApplyResult}
                       />
                     </Column>
                   ))}
