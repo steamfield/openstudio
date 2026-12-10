@@ -59,7 +59,7 @@ Scaffold: 449c304d
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| a | L | apps/web/src/editor/Canvas.tsx, apps/web/src/editor/canvas/ZoomControl.tsx, apps/web/src/editor/canvas/ResizeHandles.tsx, apps/web/src/editor/canvas/zoom.browser.test.tsx, apps/web/src/editor/state/, DESIGN.md | gpt-6.1-sol | running | foreman/chart-size-2a | zoom browser tests pass and the demo works by eye |
+| a | L | apps/web/src/editor/Canvas.tsx, apps/web/src/editor/canvas/ZoomControl.tsx, apps/web/src/editor/canvas/ResizeHandles.tsx, apps/web/src/editor/canvas/zoom.browser.test.tsx, apps/web/src/editor/state/, DESIGN.md, apps/web/src/ui/Icon.tsx, apps/web/src/editor/canvas/resize.browser.test.tsx | gpt-6.1-sol | merged | foreman/chart-size-2a | zoom browser tests pass and the demo works by eye |
 
 ## Log
 
@@ -73,12 +73,13 @@ Scaffold: 449c304d
 - Phase 1 review (neon): 3 block, 3 follow-up. All 3 blocks held (lane 1/a ran only its new files): exposing `layout.setHeight` to the assistant broke the structure allowlist, call-ref and change-section gate tests and the hand-editable control table; fixed inline (`changeSection` returns `{ route: null }` for setHeight, like `document.rename`, since the Height field is on every Visualize tab). The 3 follow-ups are in `ResizeHandles.tsx`, owned by running lane 2/a; applied after it merges.
 - Neon follow-up (viewer width drag) rejected: `Shell.tsx` makes the whole canvas inert for viewers, so no viewer control there is reachable by design.
 - Phase 1 gate: `rr vitest-ci` on 01e26f87 green except one site test under shard load (publish frame "after widening a measured narrow column, Replay uses the edge script ending on Desktop"; the run before failed the themes carousel instead). Both pass 3/3 alone on prod and use no code this sprint changed; the bug-sweep log records the same publish flake. Tagged chart-size-phase-1.
+- 2/a merged: zoom (Fit width default, control and menu, Cmd/Ctrl+wheel and shortcuts scoped to the desk, Space+drag, map gestures excluded). Sent back once: Fit shrank the zoom mid-drag so the right edge left the pointer (existing resize test, 1133 vs 1050); fixed by holding the level during a drag, new test seen failing. Two existing resize tests now choose 100% first, since Fit is the default (approved, assertions unchanged). Neon's readout and aria-valuenow follow-ups fixed in this lane. Checked by eye at 1440x900: Desktop opens at 75% Fit, centred; menu; 50%.
 
 ## Follow-ups
 
+- `apps/web/src/editor/Canvas.tsx` Space+drag ignores a drag that starts on the chart (`[aria-label="Chart preview"]` is excluded), so with a large paper there is little desk to grab; for the final review.
+
 - Site landing tests `publish.browser.test.tsx` (Replay ending on Desktop) and `themes-carousel.browser.test.tsx` (holds while focused) fail now and then under CI shard load on main as well; they need the flaky-test procedure in their own change.
 
-- `ResizeHandles.tsx`: a width-only drag freezes the readout's height at its start value; show `savedHeight ?? measured height` for width drags.
-- `ResizeHandles.tsx`: the "Chart height" separator's `aria-valuenow` is the drawn height, which on a 'grow' chart exceeds `aria-valuemax`; use `savedHeight ?? measuredHeight`.
 
 - `apps/web/src/admin/assistant/settings/keys.browser.test.tsx` and `apps/web/src/editor/overwrite-retry.browser.test.tsx` timed out once each under CI shard load on 9.16.0; if they fail again at the final gate, they get the flaky-test procedure in `.claude/rules/testing.md`.

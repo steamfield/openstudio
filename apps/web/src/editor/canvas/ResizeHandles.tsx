@@ -26,6 +26,7 @@ interface Drag {
   width: number;
   height: number;
   available: number;
+  scale: number;
 }
 const HEIGHT_KEYS = 'canvas-height';
 const clamp = (value: number, min: number, max: number) =>
@@ -36,10 +37,14 @@ export function ResizeHandles({
   paperRef,
   deskRef,
   onDraftHeight,
+  onDragLevel,
+  scale,
 }: {
   paperRef: RefObject<HTMLElement | null>;
   deskRef: RefObject<HTMLElement | null>;
   onDraftHeight(height: number | undefined): void;
+  onDragLevel(level: number | null): void;
+  scale: number;
 }) {
   const { state, spec, isTable, dispatch, apply, applyLive, closeEditGroup } = useEditor();
   const minHeight = minimumHeight(chartOf(spec));
@@ -49,8 +54,8 @@ export function ResizeHandles({
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const drag = useRef<Drag | null>(null);
   const frame = useRef<number | null>(null);
-  const latest = useRef({ dispatch, onDraftHeight, closeEditGroup });
-  latest.current = { dispatch, onDraftHeight, closeEditGroup };
+  const latest = useRef({ dispatch, onDraftHeight, onDragLevel, closeEditGroup });
+  latest.current = { dispatch, onDraftHeight, onDragLevel, closeEditGroup };
   useEffect(() => {
     const paper = paperRef.current;
     if (!paper) return;
@@ -66,11 +71,12 @@ export function ResizeHandles({
     if (frame.current !== null) cancelAnimationFrame(frame.current);
     frame.current = null;
     onDraftHeight(undefined);
+    onDragLevel(null);
     setSize(null);
     if (current?.target.hasPointerCapture(current.pointerId))
       current.target.releasePointerCapture(current.pointerId);
     return current;
-  }, [onDraftHeight]);
+  }, [onDraftHeight, onDragLevel]);
   const cancel = useCallback(() => {
     const current = clear();
     if (current && current.edge !== 'height')
@@ -102,6 +108,7 @@ export function ResizeHandles({
       if (current && current.edge !== 'height')
         latest.current.dispatch({ type: 'widthChanged', width: current.startWidth });
       latest.current.onDraftHeight(undefined);
+      latest.current.onDragLevel(null);
       latest.current.closeEditGroup(HEIGHT_KEYS);
     },
     [],
@@ -116,7 +123,7 @@ export function ResizeHandles({
     if (edge !== 'both') event.currentTarget.focus({ preventScroll: true });
     closeEditGroup(HEIGHT_KEYS);
     event.currentTarget.setPointerCapture(event.pointerId);
-    const padding = getComputedStyle(paper.parentElement ?? desk);
+    const padding = getComputedStyle(desk);
     // A saved height is OpenChart's budget, which a 'grow' layout or a note band draws past,
     // so a drag moves the saved value; Auto starts from the drawn height.
     const startHeight = savedHeight ?? paper.offsetHeight;
@@ -126,6 +133,7 @@ export function ResizeHandles({
       edge,
       x: event.clientX,
       y: event.clientY,
+      scale,
       startWidth: state.width,
       startHeight,
       width: state.width,
@@ -135,6 +143,7 @@ export function ResizeHandles({
         Number.parseFloat(padding.paddingLeft) -
         Number.parseFloat(padding.paddingRight),
     };
+    onDragLevel(scale * 100);
     setSize({ width: state.width, height: startHeight });
   };
   const move = (event: PointerEvent<HTMLElement>) => {
@@ -145,10 +154,11 @@ export function ResizeHandles({
       const { available, startWidth } = current;
       // The right edge moves at half speed until the centred paper fills the desk. Past that
       // point its left edge stays at the desk padding and the right edge moves one-for-one.
-      const startEdge = startWidth < available ? (available + startWidth) / 2 : startWidth;
+      const scaledWidth = startWidth * current.scale;
+      const startEdge = scaledWidth < available ? (available + scaledWidth) / 2 : scaledWidth;
       const edge = startEdge + event.clientX - current.x;
       current.width = clamp(
-        snap(edge < available ? edge * 2 - available : edge),
+        snap((edge < available ? edge * 2 - available : edge) / current.scale),
         PREVIEW_WIDTH_RANGE.min,
         PREVIEW_WIDTH_RANGE.max,
       );
@@ -156,7 +166,7 @@ export function ResizeHandles({
     }
     if (current.edge !== 'width')
       current.height = clamp(
-        snap(current.startHeight + event.clientY - current.y),
+        snap(current.startHeight + (event.clientY - current.y) / current.scale),
         minHeight,
         CHART_HEIGHT_RANGE.max,
       );
@@ -206,9 +216,18 @@ export function ResizeHandles({
   const activeWidth = cornerHovered || (size !== null && drag.current?.edge !== 'height');
   const activeHeight = cornerHovered || (size !== null && drag.current?.edge !== 'width');
   const edgeClasses =
-    'absolute z-10 touch-none border-0 outline-none before:absolute before:bg-accent before:opacity-0 hover:before:opacity-100 focus-visible:before:opacity-100';
+    'pointer-events-auto absolute z-10 touch-none border-0 outline-none before:absolute before:bg-accent before:opacity-0 hover:before:opacity-100 focus-visible:before:opacity-100';
   return (
-    <>
+    // Keep handles in the paper's hit path, cancelling its transform so their edges, grip
+    // and readout remain screen-sized. The transparent layer lets chart presses through.
+    <div
+      className="pointer-events-none absolute left-0 top-0 origin-top-left"
+      style={{
+        width: state.width * scale,
+        height: measuredHeight * scale,
+        transform: `scale(${1 / scale})`,
+      }}
+    >
       <hr
         aria-label="Chart width"
         aria-orientation="vertical"
@@ -235,7 +254,7 @@ export function ResizeHandles({
             aria-label="Chart height"
             aria-orientation="horizontal"
             tabIndex={0}
-            aria-valuenow={measuredHeight}
+            aria-valuenow={savedHeight ?? measuredHeight}
             aria-valuemin={minHeight}
             aria-valuemax={CHART_HEIGHT_RANGE.max}
             onPointerDown={(event) => start(event, 'height')}
@@ -262,7 +281,7 @@ export function ResizeHandles({
             onPointerCancel={cancel}
             onLostPointerCapture={cancel}
             className={classes(
-              'absolute z-20 -right-1 -bottom-1 size-2 touch-none cursor-nwse-resize border',
+              'pointer-events-auto absolute z-20 -right-1 -bottom-1 size-2 touch-none cursor-nwse-resize border',
               size !== null ? 'border-accent bg-accent' : 'border-line-control bg-canvas',
             )}
           />
@@ -270,9 +289,10 @@ export function ResizeHandles({
       )}
       {size && (
         <output className="type-data pointer-events-none absolute inset-x-0 top-full pt-2 text-center text-ink-2">
-          {size.width} {'\u00d7'} {size.height}
+          {size.width} {'\u00d7'}{' '}
+          {drag.current?.edge === 'width' ? (savedHeight ?? measuredHeight) : size.height}
         </output>
       )}
-    </>
+    </div>
   );
 }

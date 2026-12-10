@@ -213,7 +213,7 @@ A label that does not fit a 28px control truncates with an ellipsis and shows th
 
 ## Icons
 
-Icons are Phosphor, regular weight, at `icon` (16px), inlined as SVG so they take the text color. Use one only where it separates two things that would otherwise be confused: the column type in the field picker and grid header (`text-t`, `hash`, `calendar-blank`), undo and redo, close, the select caret, the overflow menu, and the warning mark on a notice. The assistant composer row uses `paper-plane-tilt` for Send, `chart-bar` for Suggest charts, `rows` for What is sent and `stop` for Stop; its panel header uses `sliders-horizontal` for Provider, key and cost. These actions have an accessible name and matching tooltip. The filled `check-circle` marks a finished setup step and the ready state. Everything else is a text label.
+Icons are Phosphor, regular weight, at `icon` (16px), inlined as SVG so they take the text color. Use one only where it separates two things that would otherwise be confused: the column type in the field picker and grid header (`text-t`, `hash`, `calendar-blank`), undo and redo, close, the select caret, the overflow menu, and the warning mark on a notice. The assistant composer row uses `paper-plane-tilt` for Send, `chart-bar` for Suggest charts, `rows` for What is sent and `stop` for Stop; its panel header uses `sliders-horizontal` for Provider, key and cost. These actions have an accessible name and matching tooltip. The filled `check-circle` marks a finished setup step and the ready state. The zoom control uses `minus` for Zoom out and `plus` for Zoom in. Everything else is a text label.
 
 ## The mark
 

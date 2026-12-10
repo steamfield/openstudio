@@ -27,10 +27,14 @@ export type IconName =
   | 'paper-plane-tilt'
   | 'rows'
   | 'sliders-horizontal'
-  | 'stop';
+  | 'stop'
+  | 'minus'
+  | 'plus';
 
 /** Phosphor paths in a 256 box; regular except check-circle (fill, core 2.1.1). */
 const ICON_PATHS: Record<IconName, string> = {
+  minus: 'M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128Z',
+  plus: 'M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z',
   'check-circle':
     'M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z',
   'chart-bar':
