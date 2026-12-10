@@ -526,7 +526,7 @@ test('outside chart changes, Undo and Redo preserve the chosen zoom', async () =
   await expect.element(zoom(studio)).toHaveTextContent('50%');
 });
 
-test('Fit freezes during a right drag across the desk width and fits again after release or cancellation', async () => {
+test('a handle drag past the desk keeps its zoom and leaves the right edge in view; Escape keeps Fit', async () => {
   const studio = await renderStudio({ project: bars() });
   const paper = await paperOf(studio);
   const desk = await deskOf(studio).findElement();
@@ -541,37 +541,58 @@ test('Fit freezes during a right drag across the desk width and fits again after
     Number.parseFloat(padding.paddingRight);
   const delta = available - (available + paper.offsetWidth) / 2 + 40;
   const width = available + 40;
+
+  // Escape cancels the drag and leaves Fit on: a narrow width afterwards still fits.
   await studio.userEvent.pointer({ target: handle, keys: '[MouseLeft>]' });
   await studio.userEvent.pointer({ coords: { x: point.x + delta, y: point.y } });
-  await expect
-    .poll(() => [
-      zoom(studio).element().textContent,
-      paper.offsetWidth,
-      Math.round(paper.getBoundingClientRect().right),
-    ])
-    .toEqual(['100%', width, Math.round(point.x + delta)]);
-  await studio.userEvent.pointer({ keys: '[/MouseLeft]' });
-  await expect
-    .poll(() => [
-      zoom(studio).element().textContent,
-      paper.offsetWidth,
-      Math.round(paper.getBoundingClientRect().width),
-    ])
-    .toEqual(['75%', width, Math.round(width * 0.75)]);
-  const next = handle.element().getBoundingClientRect();
-  await studio.userEvent.pointer({ target: handle, keys: '[MouseLeft>]' });
-  await studio.userEvent.pointer({
-    coords: { x: next.left + next.width / 2 + 200, y: next.top + next.height / 2 },
-  });
-  await expect
-    .poll(() => [zoom(studio).element().textContent, paper.offsetWidth > width])
-    .toEqual(['75%', true]);
+  await expect.poll(() => paper.offsetWidth).toBe(width);
   await studio.userEvent.keyboard('{Escape}');
   await studio.userEvent.pointer({ keys: '[/MouseLeft]' });
   await expect
     .poll(() => [zoom(studio).element().textContent, paper.offsetWidth])
-    .toEqual(['75%', width]);
-  await typeNumber(studio, 'Width in pixels', '500');
+    .toEqual(['100%', 768]);
+  await typeNumber(studio, 'Width in pixels', '1800');
+  await expect.element(zoom(studio)).not.toHaveTextContent('100%');
+  await typeNumber(studio, 'Width in pixels', '768');
+  await expect.element(zoom(studio)).toHaveTextContent('100%');
+
+  // A finished drag past the desk keeps 100% and scrolls the desk to the new right edge.
+  await studio.userEvent.pointer({ target: handle, keys: '[MouseLeft>]' });
+  // The pointer ends over the inspector, past the desk's right edge.
+  await studio.userEvent.pointer({ coords: { x: point.x + delta + 200, y: point.y } });
+  await studio.userEvent.pointer({ keys: '[/MouseLeft]' });
+  await expect
+    .poll(() => {
+      const right = handle.element().getBoundingClientRect().right;
+      const view = desk.getBoundingClientRect();
+      return [
+        zoom(studio).element().textContent,
+        paper.offsetWidth,
+        Math.round(paper.getBoundingClientRect().width),
+        right > view.left && right <= view.right,
+      ];
+    })
+    .toEqual(['100%', width + 200, width + 200, true]);
+
+  // Fit is off now: a wider typed width scrolls at 100% instead of zooming out.
+  await typeNumber(studio, 'Width in pixels', '1500');
+  await expect.poll(() => paper.offsetWidth).toBe(1500);
   await expect.element(zoom(studio)).toHaveTextContent('100%');
   expect(await readDocument(studio)).toEqual(bars().spec);
+});
+
+test('arrow keys on the width handle keep the zoom', async () => {
+  const studio = await renderStudio({ project: bars() });
+  await studio
+    .getByRole('radiogroup', { name: 'Preview width' })
+    .getByText('Desktop', { exact: true })
+    .click();
+  await expect.element(zoom(studio)).toHaveTextContent('67%');
+  const handle = studio.getByRole('separator', { name: 'Chart width', exact: true });
+  await handle.click();
+  await studio.userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+  await expect.element(handle).toHaveAttribute('aria-valuenow', '1344');
+  await typeNumber(studio, 'Width in pixels', '1600');
+  await expect.element(handle).toHaveAttribute('aria-valuenow', '1600');
+  await expect.element(zoom(studio)).toHaveTextContent('67%');
 });
