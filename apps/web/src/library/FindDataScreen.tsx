@@ -6,13 +6,22 @@ import { FIND_QUERY_LIMIT, formatAppRoute } from '../app/routes';
 import { useThemeStore } from '../app/StoreProvider';
 import { createOpenDataClient, type DatasetSummary } from '../opendata/client';
 import {
+  CONNECT_FAILED_BODY,
+  CONNECT_FAILED_TITLE,
   EXAMPLE_SEARCHES,
   LAST_FREE_SEARCH_COPY,
   NO_MATCH_COPY,
+  OPENDATA_DISCONNECTED_BODY,
+  OPENDATA_DISCONNECTED_TITLE,
   REQUEST_DATASET_URL,
+  SEARCH_RATE_LIMIT_BODY,
+  SEARCH_REFUSED_BODY,
+  SEARCH_REFUSED_TITLE,
   SEARCH_SENT_COPY,
   SIGNUP_REQUIRED_BODY,
   SIGNUP_REQUIRED_TITLE,
+  UNREACHABLE_BODY,
+  UNREACHABLE_TITLE,
 } from '../opendata/copy';
 import { DatasetDetail } from '../opendata/DatasetDetail';
 import { DatasetRow } from '../opendata/DatasetRow';
@@ -22,7 +31,7 @@ import { FIND_DATA_STATE_KEY, type FindDataRequest } from '../opendata/request';
 import { type DatasetSearchCache, useDatasetSearch } from '../opendata/use-dataset-search';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { defaultTheme } from '../themes/theme-library';
-import { Button, Notice, TextField, Working } from '../ui';
+import { Button, Disclosure, Notice, TextField, Working } from '../ui';
 import { NewChartTopBar } from './NewChartTopBar';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
 import { usePagePaste } from './use-page-paste';
@@ -146,7 +155,12 @@ export function FindDataScreen({ query, cache }: FindDataScreenProps) {
           paste={paste}
           navigate={navigate}
         />
-        <FindDataStatus status={status} shown={shown} connect={connect} />
+        <FindDataStatus
+          status={status}
+          shown={shown}
+          connect={connect}
+          searchAgain={() => navigate(lastQuestion.current)}
+        />
         {failure && !detailFailure && (
           <section aria-label="Chart creation failure">
             <Notice tone="danger" title="Could not create the chart">
@@ -228,13 +242,29 @@ function FindDataStatus({
   status,
   shown,
   connect,
+  searchAgain,
 }: {
   status: ReturnType<typeof useDatasetSearch>['status'];
   shown: ReturnType<typeof useDatasetSearch>['shown'];
   connect: ReturnType<typeof useConnectOpenData>;
+  searchAgain(): void;
 }) {
   return (
-    <output aria-live="polite" aria-label="Search status" className="grid gap-3">
+    <output
+      aria-live={
+        // Connect progress and denied consent still use this live region.
+        connect.waiting || connect.finishing || connect.notice
+          ? 'polite'
+          : status.kind === 'disconnected' ||
+              status.kind === 'unreachable' ||
+              status.kind === 'refused' ||
+              connect.error
+            ? 'off'
+            : 'polite'
+      }
+      aria-label="Search status"
+      className="grid gap-3"
+    >
       {status.kind === 'searching' && <Working label="Searching public data" live={false} />}
       {status.kind === 'found' && (
         <>
@@ -273,7 +303,40 @@ function FindDataStatus({
           {SIGNUP_REQUIRED_BODY}
         </Notice>
       )}
-      {status.kind === 'failed' && <p className="type-body text-ink-2">{status.message}</p>}
+      {status.kind === 'disconnected' && (
+        <Notice
+          tone="warning"
+          title={OPENDATA_DISCONNECTED_TITLE}
+          actions={
+            <Button isDisabled={connect.finishing} onPress={() => void connect.start()}>
+              Reconnect OpenData
+            </Button>
+          }
+        >
+          {OPENDATA_DISCONNECTED_BODY}
+        </Notice>
+      )}
+      {(status.kind === 'unreachable' || status.kind === 'refused') && (
+        <Notice
+          tone={status.kind === 'unreachable' ? 'danger' : 'warning'}
+          title={status.kind === 'unreachable' ? UNREACHABLE_TITLE : SEARCH_REFUSED_TITLE}
+          actions={
+            <>
+              <Button onPress={searchAgain}>Search again</Button>
+              <Button href="#/new">Use your own data</Button>
+            </>
+          }
+        >
+          {status.kind === 'unreachable' ? (
+            UNREACHABLE_BODY
+          ) : (
+            <>
+              <p>{status.rateLimited ? SEARCH_RATE_LIMIT_BODY : SEARCH_REFUSED_BODY}</p>
+              <Disclosure label="Details">{status.detail}</Disclosure>
+            </>
+          )}
+        </Notice>
+      )}
       {connect.finishing && <p>Finishing OpenData connection</p>}
       {connect.waiting && (
         <div>
@@ -285,7 +348,20 @@ function FindDataStatus({
         <Button onPress={() => void connect.sameTab()}>Connect in this tab</Button>
       )}
       {connect.notice && <p className="type-body text-muted">{connect.notice}</p>}
-      {connect.error && <Notice tone="danger" title={connect.error} isLive={false} />}
+      {connect.error && (
+        <Notice
+          tone="danger"
+          title={CONNECT_FAILED_TITLE}
+          actions={
+            <Button isDisabled={connect.finishing} onPress={() => void connect.start()}>
+              Connect again
+            </Button>
+          }
+        >
+          <p>{connect.blocked ? 'Allow popups, or connect in this tab.' : CONNECT_FAILED_BODY}</p>
+          <Disclosure label="Details">{connect.error}</Disclosure>
+        </Notice>
+      )}
     </output>
   );
 }
