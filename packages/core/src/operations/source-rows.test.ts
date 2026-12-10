@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { referencePatterns } from '../../samples/patterns';
 import { expectBadInput } from '../../test/fixtures/operation-assertions';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
-import { prepareProject, type StudioProject } from '../project';
+import { newProject, prepareProject, type StudioProject } from '../project';
 import { applyOperation } from './apply';
 import type { OperationCall, OperationContext } from './types';
 
@@ -149,5 +150,54 @@ describe('inserting and deleting together', () => {
     const removed = remove(inserted.project, ['new1', 'new2']);
     if (!removed.ok) throw new Error(removed.message);
     expect(removed.project).toEqual(mixed);
+  });
+});
+
+it('a paste across a visible key column writes it', () => {
+  const project = newProject(
+    structuredClone(referencePatterns.find(({ id }) => id === 'ranking')!.spec),
+  );
+  const source = [
+    { ...project.source[0], country: 'Canada', population: 40_000_000 },
+    ...project.source.slice(1),
+  ];
+  expect(
+    apply(project, {
+      name: 'data.setCells',
+      input: { start: { row: 0, column: 'country' }, cells: [['Canada', '40000000']] },
+    }),
+  ).toEqual({
+    ok: true,
+    project: prepareProject({ ...project, source }, project.recipe),
+    label: 'Paste 2 cells',
+  });
+});
+
+it('a paste past a visible key adds hidden identities without changing the chart key', () => {
+  const project = newProject(
+    structuredClone(referencePatterns.find(({ id }) => id === 'ranking')!.spec),
+  );
+  const source = [
+    ...project.source.map((row, index) => ({ _rowId: `new${index + 1}`, ...row })),
+    { _rowId: 'new11', country: 'Canada', population: 40_000_000 },
+  ];
+  const expected = prepareProject(
+    {
+      ...project,
+      source,
+      sourceFields: { ...project.sourceFields, _rowId: { type: 'text', role: 'identity' } },
+    },
+    project.recipe,
+  );
+  const result = apply(project, {
+    name: 'data.setCells',
+    input: { start: { row: 10, column: 'country' }, cells: [['Canada', '40000000']] },
+  });
+  expect(result).toEqual({ ok: true, project: expected, label: 'Paste 2 cells' });
+  if (!result.ok) throw new Error(result.message);
+  expect(remove(result.project, ['new11'])).toEqual({
+    ok: true,
+    project: prepareProject({ ...expected, source: source.slice(0, -1) }, expected.recipe),
+    label: 'Delete row 11',
   });
 });

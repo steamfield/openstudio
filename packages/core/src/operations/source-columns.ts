@@ -7,7 +7,7 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { regionKeyMatch } from '../geography/predicates';
 import { RESERVED_HEADINGS } from '../import/table';
-import { prepareProject, type StudioProject, sourceIdentityField } from '../project';
+import { lockedIdentityField, prepareProject, type StudioProject } from '../project';
 import type { ColumnMeta, PublishedDataPolicy } from '../project-format/types';
 import { stepColumns } from '../recipe/broken';
 import { kindOf } from '../recipe/kinds';
@@ -62,7 +62,7 @@ function sourceKeys(source: readonly DataRow[]): string[] {
 
 /** The source columns the grid shows: every key except the row identity. */
 function dataColumns(project: StudioProject): string[] {
-  const identity = sourceIdentityField(project);
+  const identity = lockedIdentityField(project);
   return sourceKeys(project.source).filter(
     (key) => key !== identity && project.sourceFields?.[key]?.role !== 'identity',
   );

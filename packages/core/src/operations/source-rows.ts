@@ -7,9 +7,15 @@
 
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { MAX_IMPORT_ROWS } from '../document';
-import { prepareProject, type StudioProject, sourceIdentityField } from '../project';
+import {
+  lockedIdentityField,
+  prepareProject,
+  type StudioProject,
+  sourceIdentityField,
+} from '../project';
 import { isPlainObject } from '../project-format/fields';
 import { callInput, defineOperation, readNumber } from './define';
+import { withRowIdentity } from './row-identity';
 import {
   type AnyOperationDef,
   type OperationContext,
@@ -43,7 +49,7 @@ export interface DeleteRowsInput {
  * @throws Never.
  */
 export function sourceColumnNames(project: StudioProject): string[] {
-  const identity = sourceIdentityField(project);
+  const identity = lockedIdentityField(project);
   return [...new Set(project.source.flatMap(Object.keys))].filter(
     (column) => column !== identity && project.sourceFields?.[column]?.role !== 'identity',
   );
@@ -60,7 +66,7 @@ export function emptyRows(
   count: number,
   newId: OperationContext['newId'],
 ): DataRow[] {
-  const identity = sourceIdentityField(project);
+  const identity = lockedIdentityField(project);
   return Array.from({ length: count }, () => {
     const row: DataRow = identity ? { [identity]: newId() } : {};
     for (const column of columns) row[column] = null;
@@ -107,13 +113,15 @@ export function insertRows(
   { at, count }: InsertRowsInput,
   context: OperationContext,
 ): StudioProject {
-  const { source } = project;
-  if (at > source.length)
-    throw new OperationRefusedError(`Rows can be added up to row ${source.length + 1}.`);
-  if (source.length + count > MAX_IMPORT_ROWS) throw new OperationRefusedError(ROW_LIMIT_SENTENCE);
-  const added = emptyRows(project, sourceColumnNames(project), count, context.newId);
+  if (at > project.source.length)
+    throw new OperationRefusedError(`Rows can be added up to row ${project.source.length + 1}.`);
+  if (project.source.length + count > MAX_IMPORT_ROWS)
+    throw new OperationRefusedError(ROW_LIMIT_SENTENCE);
+  const addressed = withRowIdentity(project, context);
+  const { source } = addressed;
+  const added = emptyRows(addressed, sourceColumnNames(addressed), count, context.newId);
   const next = [...source.slice(0, at), ...added, ...source.slice(at)];
-  return prepareProject({ ...project, source: next }, project.recipe);
+  return prepareProject({ ...addressed, source: next }, addressed.recipe);
 }
 
 /**

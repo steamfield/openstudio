@@ -1,5 +1,6 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { referencePatterns } from '../../samples/patterns';
 import { run } from '../../test/fixtures/operation-assertions';
 import { filteredPublication } from '../../test/fixtures/phase-3-projects';
 import { importDelimited } from '../document';
@@ -318,5 +319,31 @@ describe('data.deleteColumn', () => {
       message:
         'Region is used by the recipe step “Filtered: Region = North”. Remove that step first.',
     });
+  });
+});
+
+it('renames a visible key column everywhere the chart uses it', () => {
+  const project = newProject(
+    structuredClone(referencePatterns.find(({ id }) => id === 'ranking')!.spec),
+  );
+  const result = applied(project, 'data.renameColumn', { column: 'country', name: 'Country' });
+  expect(result.label).toBe('Rename country to Country');
+  expect(result.project.sourceKey).toBe('Country');
+  expect(result.project.source).toEqual(
+    project.source.map(({ country, ...row }) => ({ ...row, Country: country })),
+  );
+  expect(result.project.spec).toMatchObject({
+    encoding: { key: { field: 'Country' }, y: { field: 'Country' } },
+  });
+});
+
+it('refuses deleting a visible key used by the chart with the chart reason', () => {
+  const project = newProject(
+    structuredClone(referencePatterns.find(({ id }) => id === 'ranking')!.spec),
+  );
+  expect(run(project, 'data.deleteColumn', { column: 'country' })).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: 'country is used by the chart. Choose another field first.',
   });
 });
