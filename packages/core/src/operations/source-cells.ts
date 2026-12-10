@@ -84,9 +84,14 @@ function startColumnIndex(project: StudioProject, columns: readonly string[], co
     column === lockedIdentityField(project) ||
     project.sourceFields?.[column]?.role === 'identity'
   )
-    throw new OperationRefusedError('The row identity cannot be edited.');
+    throw new OperationRefusedError(
+      'This column is set by the import and can’t be edited. Edit another column instead.',
+    );
   const index = columns.indexOf(column);
-  if (index < 0) throw new OperationRefusedError(`“${column}” is not an editable source column.`);
+  if (index < 0)
+    throw new OperationRefusedError(
+      `“${column}” is not in the table. Choose a column in the table to edit.`,
+    );
   return index;
 }
 
@@ -211,7 +216,7 @@ function checkEditedKeys(
       );
     if ((counts.get(value) ?? 0) > 1)
       throw new OperationRefusedError(
-        `Another row already uses ${value}. Each ${label} must be different.`,
+        `Another row already uses “${value}”. Each ${label} must be different.`,
       );
   }
 }
@@ -219,8 +224,7 @@ function checkEditedKeys(
 /**
  * The project with the block written and the recipe replayed.
  * @throws {OperationRefusedError} When the block starts in the row identity column or a column
- * the source lacks, or would take the source past 20,000 rows ("Studio accepts up to 20,000
- * rows."), or when the written rows fail the table check.
+ * the source lacks, or would take the table past the 20,000-row limit, or when the written rows fail the table check.
  * @throws {CellReadError} With the cell sentence when a value does not read in its column's format.
  * @throws {ProjectFormatError} When the recipe or chart no longer fits the source.
  */

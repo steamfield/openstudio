@@ -35,7 +35,8 @@ test("Editing a sample's key column saves the new value", async () => {
   const studio = await openSample();
   await cell(studio, 'country', 1).dblClick();
   await studio.getByRole('textbox', { name: 'country, row 1', exact: true }).fill('Canada');
-  await studio.userEvent.tab();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(cell(studio, 'country', 1)).toHaveFocus();
   await expectCell(studio, 'country', 1, 'Canada');
   await expect.element(undo(studio)).toHaveAccessibleDescription('Edit country, row 1');
   await expect.element(notice(studio)).not.toBeInTheDocument();
@@ -52,6 +53,8 @@ test("Editing a sample's key column saves the new value", async () => {
   await studio.getByRole('link', { name: TITLE, exact: true }).click();
   await goToStep(studio, 'Data');
   await expectCell(studio, 'country', 1, 'Canada');
+  await editCell(studio, 'population', 1, '40000000');
+  await expect.element(cell(studio, 'population', 1)).toHaveFocus();
 });
 
 test('Adding a row to a sample leaves its key column empty', async () => {
@@ -89,7 +92,7 @@ test('A duplicate key edit is refused with the reason', async () => {
   await editCell(studio, 'country', 1, 'China');
   const warning = notice(studio).getByRole('status');
   await expect
-    .element(warning.getByText('Another row already uses China.', { exact: true }))
+    .element(warning.getByText('Another row already uses “China”.', { exact: true }))
     .toBeVisible();
   await expect
     .element(warning.getByText('Each country must be different.', { exact: true }))
@@ -98,6 +101,22 @@ test('A duplicate key edit is refused with the reason', async () => {
   await expectCell(studio, 'country', 2, 'China');
   await expect.element(undo(studio)).toBeDisabled();
   expect((await downloadProject(studio)).source).toEqual(sample.source);
+});
+
+test('A duplicate dotted key stays together in the refusal title', async () => {
+  const studio = await openSample();
+  await editCell(studio, 'country', 2, 'St. Louis');
+  const before = await downloadProject(studio);
+  await editCell(studio, 'country', 1, 'St. Louis');
+  const warning = notice(studio).getByRole('status');
+  await expect
+    .element(warning.getByText('Another row already uses “St. Louis”.', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(warning.getByText('Each country must be different.', { exact: true }))
+    .toBeVisible();
+  await expect.element(undo(studio)).toHaveAccessibleDescription('Edit country, row 2');
+  expect(await downloadProject(studio)).toEqual(before);
 });
 
 test('A note at a row’s population still renders after its country changes', async () => {

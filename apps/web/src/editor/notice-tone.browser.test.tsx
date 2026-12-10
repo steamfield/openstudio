@@ -21,10 +21,12 @@ test('A refused edit shows a warning', async () => {
   await refuseDelete(studio);
   const warning = notification(studio).getByRole('status');
   await expect
-    .element(warning.getByText('revenue is used by the chart.', { exact: true }))
+    .element(warning.getByText('revenue is in the chart.', { exact: true }))
     .toBeVisible();
   await expect
-    .element(warning.getByText('Choose another field first.', { exact: true }))
+    .element(
+      warning.getByText('Take it out in Visualize before deleting or hiding it.', { exact: true }),
+    )
     .toBeVisible();
   await expect.element(warning.getByRole('img', { name: 'Warning', exact: true })).toBeVisible();
   await expect.element(notification(studio).getByRole('alert')).not.toBeInTheDocument();
@@ -148,13 +150,13 @@ test('A storage-full notice has no dismiss button', async () => {
   await refuseDelete(studio);
   const warning = notification(studio).getByRole('status');
   await expect
-    .element(warning.getByText('revenue is used by the chart.', { exact: true }))
+    .element(warning.getByText('revenue is in the chart.', { exact: true }))
     .toBeVisible();
   await expect
     .element(recovery.getByRole('button', { name: 'Dismiss notification', exact: true }))
     .not.toBeInTheDocument();
   await expect
-    .element(warning.getByText('revenue is used by the chart.', { exact: true }))
+    .element(warning.getByText('revenue is in the chart.', { exact: true }))
     .toBeVisible();
   await warning.getByRole('button', { name: 'Dismiss notification', exact: true }).click();
   await expect.element(warning).not.toBeInTheDocument();

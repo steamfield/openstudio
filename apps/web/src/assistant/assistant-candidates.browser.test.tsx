@@ -331,7 +331,9 @@ describe('assistant candidates', () => {
 
     expect(harness.state().history).toBe(historyBefore);
     expect(session.view().candidates?.error).toBe('This suggestion no longer fits the data');
-    expect(session.view().candidates?.body).toBe('“company” is not an editable source column.');
+    expect(session.view().candidates?.body).toBe(
+      '“company” is not in the table. Choose a column in the table to edit.',
+    );
     expect(session.view().candidates?.items).toHaveLength(3);
   });
 
@@ -592,7 +594,7 @@ describe('assistant candidates', () => {
               ? '“title” must be 1 to 80 characters; it has 0.'
               : _name.startsWith('operations')
                 ? 'No candidate is open. Call start_candidate before any chart operation.'
-                : '“nope” is not an editable source column.',
+                : '“nope” is not in the table. Choose a column in the table to edit.',
             tone: 'danger',
             retry: 'tryAgain',
           }

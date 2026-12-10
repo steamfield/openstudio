@@ -25,7 +25,7 @@ function regionKeys(project: StudioProject): unknown[] {
 const REFUSAL = {
   ok: false,
   reason: 'refused',
-  message: 'The map matches places on State. Choose another place column first.',
+  message: 'The map uses State to match places. Choose another place column in Visualize first.',
 };
 
 describe('column operations on a matched map', () => {

@@ -51,7 +51,7 @@ it.each([
     prepareProject(base, [margin]),
     name,
     input,
-    'Margin is written by the recipe step “Derived: Margin = Rate − Cost”. Choose another name.',
+    'Margin is created by “Derived: Margin = Rate − Cost”. Choose another heading.',
   );
 });
 
@@ -158,7 +158,7 @@ it('refuses removing an output used by a later derive', () => {
     prepareProject(base, [margin, running]),
     'recipe.removeStep',
     { id: 'margin' },
-    'Margin is used by the recipe step “Derived: running total of Margin”. Remove that step first.',
+    'Margin is used by “Derived: running total of Margin”. Remove that step in Data first.',
   );
 });
 
@@ -167,7 +167,7 @@ it('refuses removing an output used by a tail sort before checking order', () =>
     prepareProject(base, [margin, running, sorted]),
     'recipe.removeStep',
     { id: 'running' },
-    'Run is used by the recipe step “Sorted: Run, largest first”. Remove that step first.',
+    'Run is used by “Sorted: Run, largest first”. Remove that step in Data first.',
   );
 });
 
@@ -179,7 +179,7 @@ it('refuses renaming an output used by a later step', () => {
       id: 'margin',
       transform: { calculate: { op: '-', field: 'Rate', field2: 'Cost' }, as: 'Profit' },
     },
-    'Margin is used by the recipe step “Derived: running total of Margin”. Remove that step first.',
+    'Margin is used by “Derived: running total of Margin”. Remove that step in Data first.',
   );
 });
 

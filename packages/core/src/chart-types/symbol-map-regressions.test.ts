@@ -164,7 +164,7 @@ describe('the data edits a symbol map follows', () => {
 
   it('refuses to delete or hide a column the symbols stand on or are sized by', () => {
     const usedBy = (field: string) =>
-      refused(`${field} is used by the chart. Choose another field first.`);
+      refused(`${field} is in the chart. Take it out in Visualize before deleting or hiding it.`);
     expect(run(coordinateMap(), 'data.deleteColumn', { column: 'Lat' })).toEqual(usedBy('Lat'));
     expect(run(coordinateMap(), 'data.deleteColumn', { column: 'Visits' })).toEqual(
       usedBy('Visits'),

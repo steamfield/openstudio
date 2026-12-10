@@ -132,7 +132,7 @@ test('deleting the only row is refused with a sentence and keeps it', async () =
     .element(
       studio
         .getByRole('region', { name: 'Notification', exact: true })
-        .getByText('Keep at least one data row.', { exact: true }),
+        .getByText('A table needs at least one row.', { exact: true }),
     )
     .toBeVisible();
   await expectCell(studio, 'Place', 1, 'Alder');
