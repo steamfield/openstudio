@@ -17,7 +17,7 @@ Authors can set a chart's or map's height (saved on the chart, Auto by default) 
 - In scope (MVP): saved height for charts and maps through `layout.setHeight`, the Height field, true-size paper, the three resize handles, image export, embed, MCP picture and phone check following the saved height.
 - Error model: `layout.setHeight` refuses tables (`OperationRefusedError`, "Tables grow with their rows, so they have no height.") and out-of-range or fractional heights (`OperationInputError`, "Use a whole number of pixels from <min> to 2400 for the height.", min 320 for small multiples, else 200). The Height field is disabled for tables with that reason.
 - Decisions (user): height saved, width stays preview (Datawrapper model); bounded scroll plus zoom, not an infinite board; map height fixed in OpenChart (done, 9.16.0).
-- Assumptions: Height means the chart box before a growing notes band; `setHeight` never touches `chromeLayout`. Zoom is editor-only state, kept across charts, never saved.
+- Assumptions: Height means the chart box before a growing notes band; `setHeight` never touches `chromeLayout`. Zoom is editor-only state, never saved; like the preview width it starts fresh (Fit width) when a chart opens, since App remounts the editor per chart (decided 2026-12-10 on lane 2/a's question).
 
 ## Contracts and layout
 
@@ -54,10 +54,11 @@ Scaffold: 539bed4a
 
 Demo: Desktop 1280 on a laptop window opens at Fit width; zoom 50%, 100%, 200% from the control and Cmd/Ctrl+wheel; click, tooltip, note drag and title edit land under the pointer at 67%; Space+drag pans.
 Depends on: phase 1
+Scaffold: 449c304d
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| a | L | apps/web/src/editor/Canvas.tsx, apps/web/src/editor/canvas/ZoomControl.tsx, apps/web/src/editor/canvas/ResizeHandles.tsx, apps/web/src/editor/canvas/zoom.browser.test.tsx, apps/web/src/editor/state/, DESIGN.md | gpt-6.1-sol | pending | | zoom browser tests pass and the demo works by eye |
+| a | L | apps/web/src/editor/Canvas.tsx, apps/web/src/editor/canvas/ZoomControl.tsx, apps/web/src/editor/canvas/ResizeHandles.tsx, apps/web/src/editor/canvas/zoom.browser.test.tsx, apps/web/src/editor/state/, DESIGN.md | gpt-6.1-sol | running | foreman/chart-size-2a | zoom browser tests pass and the demo works by eye |
 
 ## Log
 
@@ -68,7 +69,12 @@ Depends on: phase 1
 
 - Scaffold `rr vitest-ci`: 2 of ~12,400 failed under shard load (keys.browser.test.tsx "a refused key keeps its form open", 15.8 s; overwrite-retry.browser.test.tsx "a stopped overwrite retried by autosave refuses a newer member revision", 17.8 s); both pass alone on prod and touch no sizing code. Watching at the final gate.
 - 1/b merged: Height field, true-size paper, resize handles; checked by eye at 1440x900 (Tablet and Desktop 1280 scroll, typed 600, bottom drag). Fixed inline: the toolbar-wide hidden Field added the desk hint to the year picker's description (canvas.browser.test failed), replaced by `aria-describedby` on NumberField for the table reason (Owns widened to NumberField.tsx); a drag started from the drawn height, so on a 'grow' chart the first drag jumped the saved value by the chrome height (by eye: 600 dragged up 100 saved 645), now starts from the saved height, with a regression test seen failing.
+- Phase 1 review (neon): 3 block, 3 follow-up. All 3 blocks held (lane 1/a ran only its new files): exposing `layout.setHeight` to the assistant broke the structure allowlist, call-ref and change-section gate tests and the hand-editable control table; fixed inline (`changeSection` returns `{ route: null }` for setHeight, like `document.rename`, since the Height field is on every Visualize tab). The 3 follow-ups are in `ResizeHandles.tsx`, owned by running lane 2/a; applied after it merges.
 
 ## Follow-ups
+
+- `ResizeHandles.tsx`: a width-only drag freezes the readout's height at its start value; show `savedHeight ?? measured height` for width drags.
+- `ResizeHandles.tsx`: the "Chart height" separator's `aria-valuenow` is the drawn height, which on a 'grow' chart exceeds `aria-valuemax`; use `savedHeight ?? measuredHeight`.
+- `ResizeHandles.tsx`: a viewer tab can't drag the right edge though width is preview-only; gate only height drags on viewer access.
 
 - `apps/web/src/admin/assistant/settings/keys.browser.test.tsx` and `apps/web/src/editor/overwrite-retry.browser.test.tsx` timed out once each under CI shard load on 9.16.0; if they fail again at the final gate, they get the flaky-test procedure in `.claude/rules/testing.md`.

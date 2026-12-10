@@ -127,6 +127,7 @@ const EXPECTED: Record<string, ReturnType<typeof changeSection>> = {
   'text.setSourceLink': { route: { name: 'visualize', tab: 'annotate' }, section: 'text' },
   'layout.setMotion': { route: { name: 'visualize', tab: 'layout' }, section: 'appearance' },
   'layout.setWatermark': { route: { name: 'visualize', tab: 'layout' }, section: 'footer' },
+  'layout.setHeight': { route: null },
   'theme.setDarkMode': { route: { name: 'visualize', tab: 'layout' }, section: 'appearance' },
 };
 describe('assistant operation destinations', () => {

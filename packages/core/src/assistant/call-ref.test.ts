@@ -165,6 +165,7 @@ const EXPECTED: Record<string, (ChartRef | undefined)[]> = {
   'text.setSourceLink': [REF.chrome_source, REF.chrome_source],
   'layout.setMotion': [undefined, undefined],
   'layout.setWatermark': [undefined, undefined],
+  'layout.setHeight': [undefined, undefined],
   'theme.setDarkMode': [undefined, undefined],
 };
 const project = newProject({

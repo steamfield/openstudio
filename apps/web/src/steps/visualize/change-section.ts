@@ -82,6 +82,8 @@ export function changeSection(
     return { ...AREA_PLACE.table, section: 'table-columns' };
   if (operation === 'theme.setDarkMode') return { ...AREA_PLACE.theme, section: 'appearance' };
   if (operation === 'theme.setLocale') return { ...AREA_PLACE.theme, section: 'output' };
+  // The Height field sits in the canvas toolbar on every Visualize tab, so no tab or section moves.
+  if (operation === 'layout.setHeight') return { route: null };
   if (operation === 'layout.setLogo' || operation === 'layout.setWatermark')
     return { ...AREA_PLACE.layout, section: 'footer' };
   // Charts and map types declare their Refine sections in core; a legacy map declares none.
