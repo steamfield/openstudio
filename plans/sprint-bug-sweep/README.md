@@ -3,7 +3,7 @@
 Skill: sprint. On resume, re-read `/Users/riley/.claude/plugins/cache/claude-essentials/ce/6.2.1/skills/sprint/SKILL.md` and this file first.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.2.1/shared/scripts/plan_graph.py
 Started: 1796886979. Timebox: none. Landing branch: sprint/bug-sweep (worktree `.claude/worktrees/bug-sweep`).
-Progress: phases 1 and 2 landed and tagged 2026-12-10 (bug-sweep-phase-1, -phase-2); phase 3 running.
+Progress: all three phases landed 2026-12-10 (bug-sweep-phase-1, -phase-2, bug-sweep-final); lane 3/d cut; final review fixed.
 Executor: Codex lanes through the foreman CLI (gpt-6.1-sol, never 6.2), one foreman contract per lane built from the brief in the phase file. No in-run `codex exec` review; one opus `ce:code-reviewer` phase review after phases 1 and 2, and one final review after phase 3.
 Gate: the full gate in `AGENTS.md`, plus `rr vitest-ci` on the Linux host before the merge to main.
 Filtered tests: `bun run test -- --project web-browser <files> --maxWorkers=4` (core files: `--project core`). Each changed test file runs once per change; rerunning after a correction is expected. No full-suite runs from a lane. Typecheck: `bun run typecheck`. Lint: `bun run lint`.
@@ -109,6 +109,7 @@ Checkpoint: none (no timebox)
 Demo: make a PNG export fail, the reason and Try again appear under Export image; type 1 into an axis tick count, "Use 2 ticks or more." shows under the field; press Stop during a reply, the notice is a plain info "Stopped"; click a note with a duplicate id, one plain sentence points to View JSON.
 Depends on: phase 2
 Scaffold: 06a467d4016303f475bd247a275b0eb4a527f828
+Tag: bug-sweep-final
 Checkpoint: none (no timebox)
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
@@ -144,4 +145,5 @@ Checkpoint: none (no timebox)
 
 ## Follow-ups
 - Main's CI is red before this sprint: site e2e walkthrough "moves nothing below it" (desktop). Site Vitest under six-shard load: annotate demo (17 cases), publish Replay, EmbedSection local CSP fail intermittently; all pass alone on Linux.
-
+- `ValuesPicker.browser.test.tsx` "tick five companies..." timed out at 30 s once in the final `rr vitest-ci` shard 5 (its file took 107 s under load). Alone on Linux it takes 4.1 s on both this branch and main, and 12 s in a Dec 9 shard run: load-sensitive before this sprint, not slower after it.
+- Site e2e walkthrough "moves nothing below it" (desktop) flaked on main's last CI run (d98ca960, a Docker-only change); 1 failure in the last 40 failed CI runs.
