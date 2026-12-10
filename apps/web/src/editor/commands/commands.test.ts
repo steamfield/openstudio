@@ -88,7 +88,11 @@ describe('editor commands: operation batches', () => {
       ]),
     ).toBe(false);
     expect(dispatched).toEqual([
-      { type: 'noticeShown', message: 'Motion applies to charts. Choose a chart type first.' },
+      {
+        type: 'noticeShown',
+        message: 'Motion applies to charts. Choose a chart type first.',
+        tone: 'info',
+      },
     ]);
   });
 
@@ -113,6 +117,7 @@ describe('editor commands: failures that are bugs', () => {
       {
         type: 'noticeShown',
         message: 'This change could not be applied. Reload the page and try again.',
+        tone: 'info',
       },
     ]);
     expect(log.mock.calls).toEqual([['Operation layout.setMotion failed', expect.any(TypeError)]]);
@@ -224,7 +229,7 @@ describe('editor commands: refused edits', () => {
         input: { title: 'x'.repeat(MAX_PROJECT_BYTES) },
       }),
     ).toBe(false);
-    expect(dispatched).toEqual([{ type: 'noticeShown', message: OVERSIZE_MESSAGE }]);
+    expect(dispatched).toEqual([{ type: 'noticeShown', message: OVERSIZE_MESSAGE, tone: 'info' }]);
     expect(commands.apply({ name: 'document.rename', input: { title: 'Revenue' } })).toBe(true);
     expect(dispatched.slice(1)).toEqual([
       { type: 'operationApplied', project: titled('Revenue'), label: 'Rename to “Revenue”' },

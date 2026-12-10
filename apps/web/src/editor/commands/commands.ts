@@ -162,8 +162,8 @@ const DOWNLOAD_FAILED_MESSAGE =
   'The project could not be downloaded. Reload the page and try again.';
 
 /** Shows `message` in the notice row. */
-function showNotice(deps: CommandDeps, message: string, tone?: 'danger'): void {
-  deps.dispatch(tone ? { type: 'noticeShown', message, tone } : { type: 'noticeShown', message });
+function showNotice(deps: CommandDeps, message: string, tone: 'info' | 'danger' = 'info'): void {
+  deps.dispatch({ type: 'noticeShown', message, tone });
 }
 
 /** The document as it is when the command runs. */

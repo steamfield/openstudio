@@ -71,12 +71,24 @@ export type EditorDialog = 'import' | 'json' | 'fix';
  */
 export type NoticeSource = 'draft' | 'save' | 'export' | 'command' | 'conflict';
 
+/** `info` for progress and recoveries, `warning` for a refusal the author can fix, `danger` for a failure. */
+export type EditorNoticeTone = 'info' | 'warning' | 'danger';
+
+/** A recovery the notice row offers as a button. */
+export type EditorNoticeAction = 'downloadProject' | 'openJson';
+
 /** A message in the notice row under the top bar. */
 export interface EditorNotice {
-  /** `info` for progress and recoveries, `danger` for a failure that needs action. */
-  tone: 'info' | 'danger';
-  /** What happened, then what to do. */
+  /** How the row shows it: its title color, icon and live-region role. */
+  tone: EditorNoticeTone;
+  /** What happened: the row's title. */
   message: string;
+  /** What to do next, under the title. */
+  body?: string;
+  /** Set on a refused operation, the kind of notice a later good edit may clear. */
+  refusal?: true;
+  /** Recoveries offered as buttons, in order. */
+  actions?: readonly EditorNoticeAction[];
   /** What raised it, which decides the actions the row offers. */
   source: NoticeSource;
   /** The reason a write failed, when the source is save. */
@@ -314,7 +326,10 @@ export type EditorAction =
   | {
       type: 'noticeShown';
       message: string;
-      tone?: EditorNotice['tone'];
+      tone: EditorNoticeTone;
+      body?: string;
+      refusal?: true;
+      actions?: readonly EditorNoticeAction[];
       repeats?: EditorNotice['repeats'];
     }
   | { type: 'noticeDismissed' }

@@ -17,7 +17,11 @@ export function useCanvasEdit(
   return (element, transaction) => {
     const edit = canvasEditCall(spec, element, transaction, () => crypto.randomUUID());
     if (!edit) {
-      dispatch({ type: 'noticeShown', message: 'This note has no unique id. Edit another note.' });
+      dispatch({
+        type: 'noticeShown',
+        message: 'This note has no unique id. Edit another note.',
+        tone: 'info',
+      });
       return;
     }
     if (apply(edit.call) && edit.appended) dispatch({ type: 'partSelected', part: edit.target });

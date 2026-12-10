@@ -208,6 +208,7 @@ export default function AssistantPanel({
           editor.dispatch({
             type: 'noticeShown',
             message: 'This change no longer identifies a chart part.',
+            tone: 'info',
           });
           return;
         }

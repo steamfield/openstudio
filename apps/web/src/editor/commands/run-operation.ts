@@ -113,7 +113,7 @@ function commit(
     group,
   });
   if (result.notice && group === undefined)
-    deps.dispatch({ type: 'noticeShown', message: result.notice });
+    deps.dispatch({ type: 'noticeShown', message: result.notice, tone: 'info' });
 }
 
 /**
@@ -209,6 +209,7 @@ export function applyWithNotice(deps: CommandDeps, call: TypedOperationCall): bo
   deps.dispatch({
     type: 'noticeShown',
     message: result.message,
+    tone: 'info',
     ...(error && isRepeatRetry(call) && { repeats: { error, retry: call } }),
   });
   return false;

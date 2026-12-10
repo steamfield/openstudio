@@ -8,7 +8,7 @@ import { Button, Notice } from '../ui';
 import { useEditor } from './EditorProvider';
 import { RepeatFixes } from './RepeatFixes';
 import { selectActionVariant, selectNoticeOffersDownload } from './state/selectors';
-import type { EditorNotice as EditorNoticeState } from './state/state';
+import type { EditorNoticeAction, EditorNotice as EditorNoticeState } from './state/state';
 
 /** Shared appearance for notice actions that open another page. */
 const NOTICE_LINK_CLASS =
@@ -35,6 +35,14 @@ function DismissNotice(): JSX.Element {
       aria-label="Dismiss notification"
       onPress={() => dispatch({ type: 'noticeDismissed' })}
     />
+  );
+}
+
+function NoticeActionButton({ action }: { action: EditorNoticeAction }): JSX.Element {
+  const { dispatch } = useEditor();
+  if (action === 'downloadProject') return <DownloadProject />;
+  return (
+    <Button onPress={() => dispatch({ type: 'dialogOpened', dialog: 'json' })}>View JSON</Button>
   );
 }
 
@@ -117,10 +125,15 @@ function NoticeContent({ notice }: { notice: EditorNoticeState }): JSX.Element {
         actions={
           <>
             {notice.repeats && <RepeatNoticeActions repeats={notice.repeats} />}
+            {notice.actions?.map((action) => (
+              <NoticeActionButton key={action} action={action} />
+            ))}
             <DismissNotice />
           </>
         }
-      />
+      >
+        {notice.body}
+      </Notice>
     );
   }
   const recovered = notice.kind === 'full';
