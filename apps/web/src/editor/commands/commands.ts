@@ -4,6 +4,7 @@ import { validateSpec } from '@opendata-ai/openchart-engine';
 import type { ApplyOutcome } from '@openstudio/assistant/loop';
 import type { ImportedData } from '@openstudio/core/document';
 import { ImportRefusedError, ProjectFormatError, type Result } from '@openstudio/core/errors';
+import type { ImageOptions } from '@openstudio/core/export-options';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
@@ -19,6 +20,7 @@ import type { EditorAction, EditorState } from '../state/state';
 import {
   downloadCurrentEmbed,
   downloadData,
+  type ExportFailure,
   exportImage,
   saveFile,
   testCurrentEmbed,
@@ -148,13 +150,13 @@ export interface EditorCommands {
   /** Loads the newer version or keeps this tab's version. */
   resolveConflict(choice: 'reload' | 'keep'): Promise<void>;
   /** Downloads a sized image of the preview and reports success or failure. */
-  exportImage(): Promise<void>;
+  exportImage(options?: ImageOptions, previewWidth?: number): Promise<ExportFailure | undefined>;
   /** Downloads the shipped rows as CSV and reports success or failure. */
-  downloadData(): void;
-  /** Downloads the embed; returns an expected refusal for the inline message. */
-  downloadEmbed(): Promise<string | undefined>;
-  /** Opens a local embed; returns a refusal or blocked-tab sentence for the inline message. */
-  openTestEmbed(): Promise<string | undefined>;
+  downloadData(): ExportFailure | undefined;
+  /** Downloads the embed; returns a failure for the inline message. */
+  downloadEmbed(): Promise<ExportFailure | undefined>;
+  /** Opens a local embed; returns a failure for the inline message. */
+  openTestEmbed(): Promise<ExportFailure | undefined>;
   /** Downloads the document as `openchart.studio.json`; a failure shows a danger notice instead. */
   downloadProject(): void;
   /** Downloads `contents` as a file called `name`, as JSON unless `type` says otherwise. */
@@ -295,7 +297,7 @@ export function createCommands(deps: CommandDeps): EditorCommands {
       if (choice === 'reload') await deps.chart?.reload();
       else await deps.chart?.save(true);
     },
-    exportImage: () => exportImage(deps),
+    exportImage: (options, previewWidth) => exportImage(deps, options, previewWidth),
     downloadData: () => downloadData(deps),
     downloadEmbed: () => downloadCurrentEmbed(deps),
     openTestEmbed: () => testCurrentEmbed(deps),

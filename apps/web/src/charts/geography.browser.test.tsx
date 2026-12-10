@@ -40,8 +40,6 @@ const NOT_LOADED =
   'The World countries boundaries could not be loaded. Check the connection and try again.';
 const STATES_NOT_LOADED =
   'The US states boundaries could not be loaded. Check the connection and try again.';
-const EXPORT_REFUSED =
-  "This map's boundaries have not loaded, so it cannot be exported. Press Try again on the map, then export.";
 const UNKNOWN_GEOGRAPHY =
   'This map uses the geography “atlantis”, which this version does not have. Update OpenStudio to open it.';
 const ATLAS_LOADS = /(states-10m|counties-10m|countries-50m)/;
@@ -322,11 +320,7 @@ test('Export image of an unattached map is refused with its sentence and writes 
     .getByRole('button', { name: 'Export image', exact: true })
     .click();
   await expect
-    .element(
-      studio
-        .getByRole('region', { name: 'Notification' })
-        .getByText(EXPORT_REFUSED, { exact: true }),
-    )
+    .element(studio.getByRole('group', { name: 'Image', exact: true }).getByRole('status'))
     .toBeVisible();
   expect(files).toEqual([]);
 });
@@ -340,6 +334,8 @@ test('Download embed of an unattached map is refused with its sentence and write
     .getByRole('group', { name: 'Embed', exact: true })
     .getByRole('button', { name: 'Download embed', exact: true })
     .click();
-  await expect.element(studio.getByText(EXPORT_REFUSED, { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('group', { name: 'Embed', exact: true }).getByRole('status'))
+    .toHaveTextContent("The map hasn't loaded yet.Press Try again on the map, then export.");
   expect(files).toEqual([]);
 });

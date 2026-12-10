@@ -1,15 +1,21 @@
 /** The portable folder, local preview and paste-in embed code. */
-import { EmbedRefusedError, embedDocument } from '@openstudio/core/embed-document';
+import {
+  EmbedRefusedError,
+  embedDocument,
+  UNATTACHED_EXPORT_REFUSAL,
+} from '@openstudio/core/embed-document';
 import { DATA_LINK_ROW_HEIGHT, embedSlug, embedSnippets } from '@openstudio/core/embed-folder';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { type JSX, useEffect, useId, useMemo, useState } from 'react';
+import type { ExportFailure } from '../../editor/commands/downloads';
 import { measureImage } from '../../editor/commands/image-export';
+import { splitNoticeMessage } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
 import { readSiteAddress, writeSiteAddress } from '../../editor/state/browser-settings';
 import { selectActionVariant } from '../../editor/state/selectors';
-import { Button, CodeBlock, Field, Section, Segmented, TextField } from '../../ui';
+import { Button, CodeBlock, Field, Notice, Section, Segmented, TextField } from '../../ui';
 import { GetTheData } from './GetTheData';
 
 /** Uses the published spec, so neither preview-year nor image controls alter the embed. */
@@ -22,8 +28,8 @@ export function EmbedSection(): JSX.Element {
   const [working, setWorking] = useState<'download' | 'test' | null>(null);
   const [feedback, setFeedback] = useState<{
     project: typeof project;
-    download?: string;
-    test?: string;
+    action: 'download' | 'test';
+    failure?: ExportFailure;
   }>();
   const [measurement, setMeasurement] = useState<{
     chart: typeof chart;
@@ -32,7 +38,6 @@ export function EmbedSection(): JSX.Element {
     error?: string;
   }>();
   const refusalId = useId();
-  const testMessageId = useId();
   const renderId = useId();
   const documentResult = useMemo(() => {
     try {
@@ -79,19 +84,14 @@ export function EmbedSection(): JSX.Element {
     measurement.height !== undefined
       ? measurement.height + (chart?.getTheData ? DATA_LINK_ROW_HEIGHT : 0)
       : undefined;
-  const refusal =
-    standingRefusal ?? (feedback?.project === project ? feedback.download : undefined);
-  const testFeedback = feedback?.project === project ? feedback.test : undefined;
-  // The standing refusal is already said once under the buttons; Test locally points at it.
-  const testMessage = testFeedback === refusal ? undefined : testFeedback;
-  const testDescription =
-    state.renderError !== null
-      ? renderId
-      : testMessage
-        ? testMessageId
-        : testFeedback
-          ? refusalId
-          : undefined;
+  const failure: ExportFailure | undefined = standingRefusal
+    ? { tone: 'warning', message: standingRefusal }
+    : feedback?.project === project
+      ? feedback.failure
+      : undefined;
+  const refusal = failure?.message;
+  const message = refusal ? splitNoticeMessage(refusal) : undefined;
+  const testDescription = state.renderError !== null ? renderId : refusal ? refusalId : undefined;
   const measurementError =
     measurement?.chart === chart && measurement.fonts === themeFonts
       ? measurement.error
@@ -109,8 +109,8 @@ export function EmbedSection(): JSX.Element {
     setWorking(action);
     setFeedback(undefined);
     try {
-      const message = await (action === 'download' ? downloadEmbed() : openTestEmbed());
-      setFeedback({ project, [action]: message });
+      const failure = await (action === 'download' ? downloadEmbed() : openTestEmbed());
+      setFeedback({ project, action, failure });
     } finally {
       setWorking(null);
     }
@@ -139,15 +139,29 @@ export function EmbedSection(): JSX.Element {
           Test locally
         </Button>
       </div>
-      {refusal && (
-        <p id={refusalId} className="type-caption text-danger">
-          {refusal}
-        </p>
-      )}
-      {testMessage && (
-        <p id={testMessageId} className="type-caption text-danger">
-          {testMessage}
-        </p>
+      {failure && message && (
+        <div>
+          <span id={refusalId} className="sr-only">
+            {refusal}
+          </span>
+          <Notice
+            tone={failure.tone}
+            title={message.message}
+            actions={
+              failure.message !== UNATTACHED_EXPORT_REFUSAL && (
+                <Button
+                  variant="secondary"
+                  isDisabled={disabled}
+                  onPress={() => void run(feedback?.action ?? 'download')}
+                >
+                  Try again
+                </Button>
+              )
+            }
+          >
+            {message.body}
+          </Notice>
+        </div>
       )}
       {state.renderError !== null && (
         <p id={renderId} className="type-caption text-muted">

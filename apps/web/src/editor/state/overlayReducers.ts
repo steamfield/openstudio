@@ -55,7 +55,7 @@ export const overlayReducers = {
   exportStarted: (state) => ({ ...state, exporting: true }),
   exportStopped: (state) => ({ ...state, exporting: false }),
   exportEnded: (state, { message }) => exportOutcome(state, message, 'info'),
-  exportFailed: (state, { message }) => exportOutcome(state, message, 'danger'),
+  exportFailed: (state) => ({ ...state, exporting: false }),
   dialogOpened: (state, { dialog, importDraft = null }) => ({
     ...state,
     dialog,

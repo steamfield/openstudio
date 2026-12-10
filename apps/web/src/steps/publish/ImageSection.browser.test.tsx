@@ -226,7 +226,7 @@ test('Custom width measures its scale limit and JPG requires the theme backgroun
   await choose(studio, 'Size', 'Custom width');
   await typeNumber(studio, 'Width', '4000');
   await expect
-    .element(studio.getByText('Too large at 3x. Largest available: 2x', { exact: true }))
+    .element(studio.getByText('Too large at 3x. Choose 2x or smaller.', { exact: true }))
     .toBeVisible();
   await expect
     .element(
@@ -269,7 +269,7 @@ test('An off-screen measurement failure logs once and Export image retries the s
   await choose(studio, 'Size', 'Phone');
   await expect
     .element(studio.getByRole('alert'))
-    .toHaveTextContent('The image could not be made. Try again.');
+    .toHaveTextContent("The image couldn't be made.Try again, or export SVG.Try again");
   expect(log.mock.calls).toEqual([['Image measurement failed.', failure]]);
   await expect.element(imageButton(studio)).toBeEnabled();
   ready.mockRestore();
@@ -485,7 +485,7 @@ test('Changing to an oversized width keeps Export disabled until the current mea
   ready.mockRestore();
   release();
   await expect
-    .element(studio.getByText('Too large at 3x. Largest available: 2x', { exact: true }))
+    .element(studio.getByText('Too large at 3x. Choose 2x or smaller.', { exact: true }))
     .toBeVisible();
   await expect.element(imageButton(studio)).toBeDisabled();
 });
@@ -505,14 +505,14 @@ test('An oversized retry reports the scale limit instead of a generic image fail
   await typeNumber(studio, 'Width', '4000');
   await expect
     .element(studio.getByRole('alert'))
-    .toHaveTextContent('The image could not be made. Try again.');
+    .toHaveTextContent("The image couldn't be made.Try again, or export SVG.Try again");
   await expect.element(imageButton(studio)).toBeEnabled();
   ready.mockRestore();
   const files = captureImages();
   await imageButton(studio).click();
   await expect
-    .element(studio.getByRole('alert'))
-    .toHaveTextContent('Too large at 3x. Largest available: 2x');
+    .element(studio.getByRole('group', { name: 'Image', exact: true }).getByRole('status'))
+    .toHaveTextContent('Too large at 3x.Choose 2x or smaller.Try again');
   expect(files).toEqual([]);
   expect(log.mock.calls).toEqual([['Image measurement failed.', failure]]);
 });
