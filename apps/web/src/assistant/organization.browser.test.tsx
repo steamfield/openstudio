@@ -320,9 +320,7 @@ it('stops a workspace reply and hangs up the provider request', async () => {
   await studio.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect
     .element(studio.getByRole('log'))
-    .toHaveTextContent(
-      'WaitStill thinking.Stopped. The changes made before that are kept as one step you can undo.',
-    );
+    .toHaveTextContent('WaitStill thinking.StoppedChanges so far are one undo step.');
   expect(
     requests
       .filter(({ path }) => path.endsWith('/assistant/turn'))

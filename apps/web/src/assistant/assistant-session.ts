@@ -139,6 +139,8 @@ export interface OrganizationView {
   host: string;
   status: 'on' | 'off' | 'noModels' | 'unavailable';
   notice?: string;
+  /** A failed policy refresh while the workspace connection remains usable. */
+  error?: string;
   ownKeys: boolean;
   rows: boolean;
   usage?: MemberUsage;
@@ -801,8 +803,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         notify();
         return true;
       }
-      if (connection.state === 'connected' && connection.organization) {
-        deps.commands.dispatch({ type: 'noticeShown', message: result.message, tone: 'danger' });
+      if (connection.state === 'connected' && connection.organization && organization) {
+        organization = { ...organization, error: result.message };
         return true;
       }
       organization = {

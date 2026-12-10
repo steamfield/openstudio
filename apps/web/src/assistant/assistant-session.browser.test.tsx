@@ -247,7 +247,7 @@ function AssistantHarness({
   );
 }
 
-const STOPPED_COPY = 'Stopped. The changes made before that are kept as one step you can undo.';
+const STOPPED_COPY = 'Stopped. Changes so far are one undo step.';
 const ANNOTATION_TEXT_REFUSAL = 'Enter text for the annotation.';
 
 /** The preview's request body as sent, failing the test when the preview has none. */
@@ -314,7 +314,7 @@ describe('assistant-copy', () => {
   it('maps reply endings and provider errors to exact RFC copy with provider labels', () => {
     expect(endingCopy({ kind: 'done' }, 'openrouter')).toBeUndefined();
     expect(endingCopy({ kind: 'stopped' }, 'openai')).toBe(
-      'Stopped. The changes made before that are kept as one step you can undo.',
+      'Stopped. Changes so far are one undo step.',
     );
     expect(endingCopy({ kind: 'refused' }, 'anthropic')).toBe(
       'The model declined this request. Rephrase it, or make the change by hand.',
@@ -1327,13 +1327,13 @@ describe('session review regressions', () => {
       'Custom endpoint declined this connection request.',
     );
     expect(endingCopy({ kind: 'limit', which: 'toolCalls' }, 'custom')).toBe(
-      'Stopped at 40 edits and data checks, the most one reply can make, so a single request can’t run on indefinitely. The changes so far are kept as one step you can undo.',
+      'Stopped at the 40-edit limit. Changes so far are one undo step.',
     );
     expect(endingCopy({ kind: 'limit', which: 'turns' }, 'custom')).toBe(
-      'Stopped at 20 rounds with the model, the most one reply can take, so a single request can’t run on indefinitely. The changes so far are kept as one step you can undo.',
+      'Stopped at the 20-round limit. Changes so far are one undo step.',
     );
     expect(endingCopy({ kind: 'limit', which: 'maxTokens' }, 'custom')).toBe(
-      'Stopped because the model’s answer reached the longest one reply allows. The changes so far are kept as one step you can undo.',
+      'Stopped at the answer length limit. Changes so far are one undo step.',
     );
   });
 
