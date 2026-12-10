@@ -10,6 +10,6 @@ export function reportSizes(project: StudioProject): ReportSize[] {
       width: ('width' in spec ? spec.width : undefined) ?? 768,
       height: ('height' in spec ? spec.height : undefined) ?? 480,
     },
-    { id: 'phone', width: 320, height: 400 },
+    { id: 'phone', width: 320, height: ('height' in spec ? spec.height : undefined) ?? 400 },
   ];
 }

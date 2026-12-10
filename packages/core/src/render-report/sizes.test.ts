@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
+import { choroplethProject } from '../../test/fixtures/map-geographies';
 import { newChartFromText } from '../new-chart';
 import { newProject } from '../project';
+import { renderReport } from './report';
 import { reportSizes } from './sizes';
 
 test('checks authored chart dimensions then Phone without changing the project', () => {
@@ -9,7 +11,7 @@ test('checks authored chart dimensions then Phone without changing the project',
   const before = structuredClone(project);
   expect(reportSizes(project)).toEqual([
     { id: 'chart', width: 640, height: 360 },
-    { id: 'phone', width: 320, height: 400 },
+    { id: 'phone', width: 320, height: 360 },
   ]);
   expect(project).toEqual(before);
 });
@@ -23,4 +25,18 @@ test('fills missing dimensions for a chart and table', () => {
     { id: 'chart', width: 768, height: 480 },
     { id: 'phone', width: 320, height: 400 },
   ]);
+});
+
+test('the phone render report draws charts and maps at their saved height', () => {
+  for (const original of [newProject(revenueSpec), choroplethProject()]) {
+    const project = { ...original, spec: { ...original.spec, height: 600 } };
+    const expected = [
+      { id: 'chart' as const, width: 768, height: 600 },
+      { id: 'phone' as const, width: 320, height: 600 },
+    ];
+    expect(reportSizes(project)).toEqual(expected);
+    const report = renderReport(project, reportSizes(project));
+    expect(report.failure).toBeUndefined();
+    expect(report).toEqual(renderReport(project, expected));
+  }
 });

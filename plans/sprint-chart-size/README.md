@@ -43,12 +43,12 @@ Scaffold (`7f478117`): OpenChart 9.16.0 (map and tile map `width`/`height`/`chro
 ### Phase 1: saved height and true-size canvas (MVP)
 
 Demo: set Height to 1100 on the 52-bar chart and the state labels stop overlapping; drag the bottom edge, the right edge and the corner; Esc mid-drag restores; Desktop 1280 on a laptop window scrolls at true size; Publish > Image at Chart size reads 1280 × 1100; a map takes a height.
-Scaffold: 7f478117
+Scaffold: 539bed4a
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/chart-types/carry-over.ts, packages/core/src/chart-types/carry-over-height.test.ts, packages/core/src/export-options.ts, packages/core/src/export-options-height.test.ts, packages/core/src/render-report/sizes.ts, packages/core/src/render-report/sizes.test.ts, packages/core/src/project-format/height-round-trip.test.ts, packages/core/src/assistant/tool-specs/layout.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/src/mcp/render.ts, apps/api/tests/mcp/chart-height.test.ts, packages/embed/src/runtime-height.browser.test.ts, docs/agents.md | gpt-6.1-sol | pending | | core, embed and server tests pass |
-| b | L | apps/web/src/editor/Canvas.tsx, apps/web/src/editor/CanvasToolbar.tsx, apps/web/src/editor/canvas/ResizeHandles.tsx, apps/web/src/editor/canvas/Preview.tsx, apps/web/src/editor/canvas/resize.browser.test.tsx, apps/web/src/editor/canvas/height-field.browser.test.tsx, apps/web/src/editor/commands/image-export.ts, apps/web/src/steps/publish/image-height.browser.test.tsx, apps/web/src/styles/design-rules.test.ts, apps/site/src/content/docs/share/export-an-image.mdx, apps/site/src/demo/editor-look/ | gpt-6.1-sol | pending | | browser tests pass and the demo works by eye |
+| a | M | packages/core/src/chart-types/carry-over.ts, packages/core/src/chart-types/carry-over-height.test.ts, packages/core/src/export-options.ts, packages/core/src/export-options-height.test.ts, packages/core/src/render-report/sizes.ts, packages/core/src/render-report/sizes.test.ts, packages/core/src/project-format/height-round-trip.test.ts, packages/core/src/assistant/tool-specs/layout.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/src/mcp/render.ts, apps/api/tests/mcp/chart-height.test.ts, packages/embed/src/runtime-height.browser.test.ts, docs/agents.md, packages/core/src/export-options.test.ts | gpt-6.1-sol | merged | foreman/chart-size-1a | core, embed and server tests pass |
+| b | L | apps/web/src/editor/Canvas.tsx, apps/web/src/editor/CanvasToolbar.tsx, apps/web/src/editor/canvas/ResizeHandles.tsx, apps/web/src/editor/canvas/Preview.tsx, apps/web/src/editor/canvas/resize.browser.test.tsx, apps/web/src/editor/canvas/height-field.browser.test.tsx, apps/web/src/editor/commands/image-export.ts, apps/web/src/steps/publish/image-height.browser.test.tsx, apps/web/src/styles/design-rules.test.ts, apps/site/src/content/docs/share/export-an-image.mdx, apps/site/src/demo/editor-look/ | gpt-6.1-sol | running | foreman/chart-size-1b | browser tests pass and the demo works by eye |
 
 ### Phase 2: zoom
 
@@ -57,12 +57,13 @@ Depends on: phase 1
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| a | L | | gpt-6.1-sol | pending | | |
-
-(Phase 2 Owns files and phase-2.md are written while phase 1 runs.)
+| a | L | apps/web/src/editor/Canvas.tsx, apps/web/src/editor/canvas/ZoomControl.tsx, apps/web/src/editor/canvas/ResizeHandles.tsx, apps/web/src/editor/canvas/zoom.browser.test.tsx, apps/web/src/editor/state/, DESIGN.md | gpt-6.1-sol | pending | | zoom browser tests pass and the demo works by eye |
 
 ## Log
 
 - 2026-12-10: OpenChart 9.16.0 published with #207 and #208; scaffold bumps it and adds `layout.setHeight` (charts and maps; tables refused).
+
+- 1/a merged: saved height through carry-over, width presets (responsive defaults to true), phone check and MCP picture. Owns widened to the existing export test whose old width-preset assertion this lane changes on purpose; inspect-tools.ts needed no change (it reads reportSizes).
+- 1/b q1 answered: Height follows the chart's own chromeLayout on every path; no draw-time 'subtract'. Tests for an exact drawn height use a chart without chromeLayout.
 
 ## Follow-ups

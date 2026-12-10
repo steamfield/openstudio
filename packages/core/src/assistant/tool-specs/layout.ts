@@ -3,6 +3,20 @@ import type { ToolSpecs } from '../json-schema';
 
 /** Assistant tool specifications for layout operations. */
 export const layoutToolSpecs: ToolSpecs = {
+  'layout.setHeight': {
+    description:
+      'Set the chart or map height to a whole number from 200 to 2400 px (320 minimum for small multiples). Null resets to Auto; refused for tables, which grow with their rows.',
+    input: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { height: { type: ['number', 'null'] } },
+      required: ['height'],
+    },
+    examples: {
+      accepted: [{ height: 600 }, { height: null }],
+      rejected: [{ height: '600' }, {}],
+    },
+  },
   'layout.setMotion': {
     description:
       'Set chart animation to the fluid or subtle preset, standard animation (default), or off. This setting requires a chart.',

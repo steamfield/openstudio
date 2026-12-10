@@ -90,7 +90,7 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | `replace_data` | Swaps the source data, optionally mapping old column names to new ones. |
 | `list_operations` | The operations `change_chart` accepts and the input each one takes, by area. |
 | `compute_rows` | Summaries and derived values from the chart's rows, without changing the chart. At most 50 rows back. |
-| `check_chart` | The text render report at chart size and at Phone (320 by 400). |
+| `check_chart` | The text render report at chart size and at Phone (320 wide, saved height or 400). |
 | `render_chart` | A PNG (default) or SVG at a size preset or explicit size, light or dark. |
 
 Agents change charts with the same operations as the in-app assistant, and `change_chart` accepts only the ones the assistant may use. Anything the agent makes can be opened and edited by hand, and anything you make can be changed by the agent.

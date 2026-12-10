@@ -107,7 +107,7 @@ function viewportSpec(spec: SupportedSpec, size: { width: number; height: number
   const next = structuredClone(spec);
   return 'type' in next && next.type === 'table'
     ? { ...next, width: size.width }
-    : { ...next, ...size };
+    : { ...next, ...size, height: next.height ?? size.height };
 }
 
 function drawSVG(
