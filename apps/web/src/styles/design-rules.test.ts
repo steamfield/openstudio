@@ -136,6 +136,8 @@ const rules: Rule[] = [
       // Panel widths the author drags and the grid columns they produce (DESIGN.md, Layout).
       'apps/web/src/editor/Shell.tsx',
       'apps/web/src/ui/Splitter.tsx',
+      // The paper's runtime resize dimensions.
+      'apps/web/src/editor/canvas/ResizeHandles.tsx',
       // The Splitter specimen's panel takes the width its splitter sets.
       'apps/web/src/specimen/ActionSpecimens.tsx',
       // Bar heights and marker positions are the map's values, known only at runtime.

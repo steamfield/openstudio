@@ -1,5 +1,7 @@
 /** Preview width, history, route-specific guidance and the optional preview year. */
 import { SIZE_PRESETS } from '@openstudio/core/export-options';
+import { CHART_HEIGHT_RANGE, minimumHeight } from '@openstudio/core/operations/layout';
+import { chartOf } from '@openstudio/core/spec-kind';
 import { type JSX, useId } from 'react';
 import { Button, NumberField, Segmented, type SegmentedOption, Select } from '../ui';
 import { useEditor } from './EditorProvider';
@@ -22,10 +24,12 @@ const WIDTH_PRESETS: readonly SegmentedOption<string>[] = SIZE_PRESETS.flatMap((
     : [],
 );
 
+const TABLE_HEIGHT_REASON = 'Tables grow with their rows.';
+
 const YEAR_CAPTION =
   'Preview and image exports follow this year. Your complete dataset stays in the document.';
 
-/** "Preview width": the preset segments and the pixel field, both setting the paper's maximum width. */
+/** "Preview width": the preset segments and the pixel field, both setting the paper's width. */
 function WidthControls(): JSX.Element {
   const { state, dispatch } = useEditor();
   const setWidth = (width: number) => dispatch({ type: 'widthChanged', width });
@@ -50,6 +54,47 @@ function WidthControls(): JSX.Element {
           unit="px"
           isRequired
         />
+      </div>
+    </div>
+  );
+}
+
+/** A saved height; clearing it returns to OpenChart's automatic layout. */
+function HeightControls({
+  draftHeight,
+  reasonId,
+}: {
+  draftHeight?: number;
+  reasonId: string;
+}): JSX.Element {
+  const { spec, isTable, apply } = useEditor();
+  const height = draftHeight ?? ('height' in spec ? (spec.height ?? null) : null);
+  return (
+    <div className="flex items-center gap-2">
+      <span className="type-label text-ink-2">Height</span>
+      <div className={height === null ? 'relative w-24' : 'relative w-24 [&_span]:pr-8'}>
+        <NumberField
+          label="Chart height in pixels"
+          value={height}
+          onChange={(height) => apply({ name: 'layout.setHeight', input: { height } })}
+          minValue={minimumHeight(chartOf(spec))}
+          maxValue={CHART_HEIGHT_RANGE.max}
+          step={1}
+          unit={height === null ? undefined : 'px'}
+          placeholder="Auto"
+          isDisabled={isTable}
+          aria-describedby={isTable ? reasonId : undefined}
+        />
+        {height !== null && !isTable && (
+          <div className="absolute right-0 top-0">
+            <Button
+              variant="ghost"
+              icon="close"
+              aria-label="Clear height"
+              onPress={() => apply({ name: 'layout.setHeight', input: { height: null } })}
+            />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -95,22 +140,25 @@ function useShowYear(): boolean {
 }
 
 /** Preview width, guidance, history and the preview year. @throws Never. */
-export function CanvasToolbar(): JSX.Element {
-  const { isChart, hasData, route } = useEditor();
+export function CanvasToolbar({ draftHeight }: { draftHeight?: number }): JSX.Element {
+  const { isChart, isTable, hasData, route } = useEditor();
   const showYear = useShowYear();
   const captionId = useId();
+  const reasonId = useId();
   return (
     <div className="grid min-w-0 gap-1 border-b border-line bg-canvas px-4 py-2">
       <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
         <WidthControls />
+        <HeightControls draftHeight={draftHeight} reasonId={reasonId} />
         {showYear && <YearControl captionId={captionId} />}
         <div className="ml-auto">
           <HistoryControls />
         </div>
       </div>
-      {((isChart && hasData) || showYear) && (
+      {((isChart && hasData) || showYear || isTable) && (
         <p className="type-caption flex flex-wrap gap-x-2 text-muted">
           {isChart && hasData && <span>{deskHint(route)}</span>}
+          {isTable && <span id={reasonId}>{TABLE_HEIGHT_REASON}</span>}
           {showYear && <span id={captionId}>{YEAR_CAPTION}</span>}
         </p>
       )}
