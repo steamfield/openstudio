@@ -24,7 +24,11 @@ import { type AnyOperationDef, OperationInputError, OperationRefusedError } from
 function boundedNumber(input: unknown, field: string, min: number, max: number): number {
   const value = readNumber(input, field);
   if (value < min || value > max)
-    throw new OperationInputError(`“${field}” must be between ${min} and ${max}.`);
+    throw new OperationInputError(
+      field === 'percent'
+        ? `Use spacing from ${min}% to ${max}%.`
+        : `Use a width from ${min} to ${max}.`,
+    );
   return value;
 }
 
@@ -144,7 +148,7 @@ export const refineMarkOperations = [
     parse: (input) => {
       const percent = boundedNumber(input, 'percent', 0, 90);
       if (!Number.isInteger(percent))
-        throw new OperationInputError('“percent” must be an integer.');
+        throw new OperationInputError('Use a whole percentage for spacing, from 0% to 90%.');
       return { percent };
     },
     label: ({ percent }, project) => {

@@ -21,7 +21,7 @@ test('tick intervals retain fractions, reject zero inline, and clear when tick c
     .element(studio.getByRole('textbox', { name: 'Tick interval', exact: true }))
     .toHaveValue('0.125');
   await typeNumber(studio, 'Tick interval', '0');
-  await expect.element(studio.getByRole('alert')).toHaveTextContent('“step” must be above 0.');
+  await expect.element(studio.getByRole('alert')).toHaveTextContent('Use a tick interval above 0.');
   await expectUndo(studio, 'Show a tick every 0.125 on the vertical axis');
   await typeNumber(studio, 'Tick interval', '0.25');
   await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();

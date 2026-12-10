@@ -47,8 +47,8 @@ test.each([
     { axis: 'y', type: 'sqrt' },
     '“type” must be one of linear, log; received "sqrt".',
   ],
-  ['axis.setTickStep', { axis: 'y', step: 0 }, '“step” must be above 0.'],
-  ['axis.setTickStep', { axis: 'y', step: -1 }, '“step” must be above 0.'],
+  ['axis.setTickStep', { axis: 'y', step: 0 }, 'Use a tick interval above 0.'],
+  ['axis.setTickStep', { axis: 'y', step: -1 }, 'Use a tick interval above 0.'],
   ['axis.setTickStep', { axis: 'y', step: Infinity }, '“step” must be a finite number.'],
   [
     'lines.setInterpolation',

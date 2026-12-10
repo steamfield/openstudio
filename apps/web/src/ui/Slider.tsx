@@ -30,12 +30,22 @@ export interface SliderProps {
   step?: number;
   /** A unit shown in the paired number, such as "%". */
   unit?: string;
+  /** Lets the operation validate typed values while the slider remains bounded. */
+  allowsOutOfRange?: boolean;
   /** Disables both the slider and the number. */
   isDisabled?: boolean;
 }
 
 /** A slider with its paired number input. @throws Never. */
-export function Slider({ label, unit, onChange, onChangeEnd, step = 1, ...props }: SliderProps) {
+export function Slider({
+  label,
+  unit,
+  onChange,
+  onChangeEnd,
+  step = 1,
+  allowsOutOfRange,
+  ...props
+}: SliderProps) {
   const field = useFieldContext();
   const description = [field?.descriptionId, field?.errorId].filter(Boolean).join(' ');
 
@@ -71,7 +81,9 @@ export function Slider({ label, unit, onChange, onChangeEnd, step = 1, ...props 
       <div className="w-16">
         <NumberField
           {...props}
-          step={step}
+          minValue={allowsOutOfRange ? undefined : props.minValue}
+          maxValue={allowsOutOfRange ? undefined : props.maxValue}
+          step={allowsOutOfRange ? undefined : step}
           label={`${label} value`}
           unit={unit}
           onChange={(next) => {
