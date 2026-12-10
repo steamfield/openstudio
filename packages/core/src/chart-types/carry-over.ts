@@ -15,10 +15,17 @@ import { seriesField } from './shape';
 
 /**
  * Keeps accessibility, tooltip fields, annotations that fit the new axes, colors for remaining values,
- * the chrome layout and responsive rules, and the line styles and end labels the new type offers.
+ * the height, chrome layout and responsive rules, and the line styles and end labels the new type offers.
  * @throws {Error} When encodingRows cannot run the destination's authored transforms.
  */
 export function carryOver(previous: SupportedSpec, next: SupportedSpec): SupportedSpec {
+  if (
+    !('type' in previous && previous.type === 'table') &&
+    !('type' in next && next.type === 'table') &&
+    'height' in previous &&
+    previous.height !== undefined
+  )
+    next = { ...next, height: previous.height };
   const a11y = 'a11y' in previous ? previous.a11y : undefined;
   const chart = chartOf(next);
   if (!chart) return { ...next, a11y };
