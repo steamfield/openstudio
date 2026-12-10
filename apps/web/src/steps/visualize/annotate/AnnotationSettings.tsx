@@ -97,7 +97,7 @@ function NoteFields({ chart, note, id }: { chart: ChartSpec; note: Annotation; i
   const { commit, message } = edit;
   const text = note.type === 'text';
   return (
-    <div className="grid min-w-0 gap-2">
+    <fieldset aria-label="Selected note" className="grid min-w-0 gap-2">
       <Field label={text ? 'Text' : 'Label'} layout="stack">
         <DraftTextField
           label={text ? 'Text' : 'Label'}
@@ -123,7 +123,7 @@ function NoteFields({ chart, note, id }: { chart: ChartSpec; note: Annotation; i
         ))}
       </Field>
       <NoteStyleFields note={note} {...edit} />
-    </div>
+    </fieldset>
   );
 }
 

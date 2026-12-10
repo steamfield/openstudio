@@ -185,6 +185,8 @@ export interface EditorState {
    * route leaves its Visualize tab, so returning never replays it.
    */
   changeReveal: ChangeReveal | null;
+  /** A pointer-selected Inspector input, consumed after its section opens. Never saved. */
+  focusRequest: { key: string; field: string } | null;
   /** Stable ids of notes the canonical layout could not place. */
   unplaced: string[];
   /** Numeric ticks drawn in the canonical layout. */
@@ -248,6 +250,7 @@ export function initialEditorState(): EditorState {
     assistantSetupVisible: false,
     markedChange: null,
     changeReveal: null,
+    focusRequest: null,
     unplaced: [],
     drawnTicks: {},
     placementTool: null,
@@ -302,7 +305,8 @@ export type EditorAction =
         ref?: string;
       } | null;
     }
-  | { type: 'partSelected'; part: ChartRef }
+  | { type: 'partSelected'; part: ChartRef; field?: string }
+  | { type: 'focusRequestHandled'; key: string }
   | { type: 'partDeselected'; part: ChartRef }
   | { type: 'placementReported'; ids: string[] }
   | { type: 'ticksReported'; ticks: DrawnTicks }
@@ -313,7 +317,7 @@ export type EditorAction =
   | { type: 'replayed' }
   | { type: 'previewYearChanged'; year: string }
   | { type: 'diagnosticsChanged'; diagnostics: DesignDiagnostic[] }
-  | { type: 'tableColumnSelected'; selection: TableColumnSelection | null }
+  | { type: 'tableColumnSelected'; selection: TableColumnSelection | null; field?: string }
   | { type: 'renderFailed'; message: string }
   | { type: 'renderRecovered' }
   | { type: 'dataViewChanged'; view: DataView }
@@ -381,6 +385,7 @@ function restoreHistory(state: EditorState, history: NamedHistory): EditorState 
     ...next,
     markedChange: null,
     changeReveal: null,
+    focusRequest: null,
     tableColumn: selectionAfterHistory(next.tableColumn, history.present.spec),
     selectedPart: partAfterHistory(next.selectedPart, history.present.spec),
   };
@@ -413,6 +418,7 @@ function openedProject(
     selectedPart: null,
     markedChange: null,
     changeReveal: null,
+    focusRequest: null,
     assistantSetupVisible: false,
     unplaced: [],
     drawnTicks: {},
@@ -449,6 +455,7 @@ const documentReducers = {
       assistantRequest: null,
       markedChange: null,
       changeReveal: null,
+      focusRequest: null,
       dialog: state.dialog === 'fix' ? null : state.dialog,
       saveStatus: 'saved',
       saveFailureKind: null,
@@ -498,6 +505,7 @@ const documentReducers = {
     selectedPart: null,
     markedChange: null,
     changeReveal: null,
+    focusRequest: null,
     unplaced: [],
     drawnTicks: {},
     placementTool: null,
@@ -530,19 +538,31 @@ const inspectorReducers = {
     state.assistantSetupVisible === visible ? state : { ...state, assistantSetupVisible: visible },
   // A reveal replaces an earlier pressed mark, which would otherwise shadow it.
   changeRevealed: (state, { reveal }) =>
-    withChangedColumn({ ...state, changeReveal: reveal, markedChange: null }, reveal),
+    withChangedColumn(
+      { ...state, changeReveal: reveal, focusRequest: null, markedChange: null },
+      reveal,
+    ),
   changeRevealEnded: (state, { key }) =>
     state.changeReveal?.key === key ? { ...state, changeReveal: null } : state,
   changeMarked: (state, { change }) =>
     withChangedColumn(
-      { ...state, markedChange: change, changeReveal: null, selectedPart: null },
+      {
+        ...state,
+        markedChange: change,
+        changeReveal: null,
+        focusRequest: null,
+        selectedPart: null,
+      },
       change,
     ),
-  tableColumnSelected: (state, { selection }) => ({
+  focusRequestHandled: (state, { key }) =>
+    state.focusRequest?.key === key ? { ...state, focusRequest: null } : state,
+  tableColumnSelected: (state, { selection, field }) => ({
     ...state,
     tableColumn: selection,
     markedChange: null,
     changeReveal: null,
+    focusRequest: field ? { key: crypto.randomUUID(), field } : null,
   }),
 } satisfies Partial<ActionReducers>;
 

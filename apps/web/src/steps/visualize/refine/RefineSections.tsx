@@ -40,7 +40,7 @@ function axisOf({ target }: Placement): 'x' | 'y' {
  * @throws Error When color resolution fails.
  */
 export function RefineSections({ chart }: { chart: ChartSpec }) {
-  const { state } = useEditor();
+  const { state, dispatch, route, previewRef } = useEditor();
   const { section: declared, ref: changeRef, mark: changeMark } = useChangeMark();
   const clearPart = useClearPart();
   const sections = refineOf(chart);
@@ -52,6 +52,7 @@ export function RefineSections({ chart }: { chart: ChartSpec }) {
       sections,
     );
   const selected = state.selectedPart;
+  const focus = route.name === 'visualize' && route.tab === 'refine' ? state.focusRequest : null;
   const changeTarget = changeMark && changeRef ? targetOf(optionalChartRef(changeRef)) : null;
   const selectedTarget = selected ? targetOf(selected) : null;
   const placements: Placement[] = [];
@@ -69,6 +70,19 @@ export function RefineSections({ chart }: { chart: ChartSpec }) {
         clearLabel: 'Clear the selection',
         onClear: clearPart,
         revealKey: formatRef(selected),
+        focus: focus
+          ? {
+              ...focus,
+              selectText: selected.kind !== 'series',
+              onHandled: () => {
+                dispatch({ type: 'focusRequestHandled', key: focus.key });
+                // A legend entry can redraw during its click. With no editable color row,
+                // return focus to the selected series on the chart after that redraw.
+                if (selectedTarget?.section === 'colors' && selectedTarget.series === null)
+                  previewRef.current?.focus();
+              },
+            }
+          : undefined,
       },
     });
   const markOf = (section: RefineSection, axis?: 'x' | 'y') =>

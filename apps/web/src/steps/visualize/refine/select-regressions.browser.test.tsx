@@ -96,9 +96,9 @@ test('an axis click from Layout opens Refine and a note click opens Annotate', a
   expect(location.hash).toMatch(/\/visualize\/annotate$/);
   await expect.element(annotationRow(studio, 'Peak')).toHaveAttribute('aria-selected', 'true');
   await axisClick(studio, 'x');
-  expect(location.hash).toMatch(/\/visualize\/annotate$/);
+  expect(location.hash).toMatch(/\/visualize\/refine$/);
 });
-test('Publish pins a bar while Refine title clicks mark nothing', async () => {
+test('Publish pins a bar while Refine title clicks open Text', async () => {
   const studio = await renderStudio();
   await chooseSample(studio, 'A clear comparison');
   await preview(studio)
@@ -106,7 +106,8 @@ test('Publish pins a bar while Refine title clicks mark nothing', async () => {
     .click();
   await expect
     .element(studio.getByRole('button', { name: 'Clear the selection', exact: true }))
-    .not.toBeInTheDocument();
+    .toBeVisible();
+  await expect.element(studio.getByRole('textbox', { name: 'Title', exact: true })).toHaveFocus();
   await goToStep(studio, 'Publish');
   const hash = location.hash;
   await preview(studio).getByLabelText('India: 1.5B', { exact: true }).click();

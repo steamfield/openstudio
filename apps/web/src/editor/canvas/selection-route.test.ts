@@ -19,11 +19,11 @@ test('routes a unique annotation on Annotate and opens Annotate from Refine', ()
   });
   expect(routeSelection(note, spec, { name: 'publish' })).toBeNull();
 });
-test('does not route chrome or repeated annotation ids', () => {
+test('routes chrome to Annotate but refuses repeated annotation ids', () => {
   const route = { name: 'visualize', tab: 'annotate' } as const;
   expect(
     routeSelection({ type: 'chrome', key: 'title', path: '/chrome/title' }, spec, route),
-  ).toBeNull();
+  ).toEqual({ part: { kind: 'chrome', key: 'title' } });
   expect(
     routeSelection(
       note,
@@ -51,12 +51,21 @@ test.each([
   ] as const)
     expect(routeSelection(element, spec, { name: 'visualize', tab })).toEqual({
       part,
-      tab: 'refine',
+      ...(tab === 'refine' ? {} : { tab: 'refine' }),
     });
 });
-test('axis clicks stay on Annotate and y2 or Publish clicks route nowhere', () => {
+test('axis clicks open Refine except during placement and y2 or Publish clicks route nowhere', () => {
   expect(
     routeSelection({ type: 'axis', axis: 'x' }, spec, { name: 'visualize', tab: 'annotate' }),
+  ).toEqual({ part: { kind: 'axis', axis: 'x' }, tab: 'refine' });
+  expect(
+    routeSelection(
+      { type: 'axis', axis: 'x' },
+      spec,
+      { name: 'visualize', tab: 'annotate' },
+      true,
+      true,
+    ),
   ).toEqual({ part: { kind: 'axis', axis: 'x' } });
   expect(
     routeSelection({ type: 'axis', axis: 'y2' }, spec, { name: 'visualize', tab: 'refine' }),
@@ -71,5 +80,8 @@ test('axis clicks stay on Annotate and y2 or Publish clicks route nowhere', () =
   for (const tab of ['chart-type', 'refine', 'layout', 'annotate'] as const)
     expect(
       routeSelection({ type: 'chrome', key: 'title' }, spec, { name: 'visualize', tab }),
-    ).toBeNull();
+    ).toEqual({
+      part: { kind: 'chrome', key: 'title' },
+      ...(tab === 'annotate' ? {} : { tab: 'annotate' }),
+    });
 });

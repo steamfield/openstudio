@@ -32,8 +32,17 @@ export function partAfterHistory(part: ChartRef | null, spec: SupportedSpec): Ch
 
 /** Selection changes preserve identity when the observable selection is unchanged. @throws Never. */
 export const partReducers = {
-  partSelected: (state, { part }) =>
-    samePart(state.selectedPart, part) ? state : { ...state, selectedPart: part },
+  partSelected: (state, { part, field }) => {
+    const same = samePart(state.selectedPart, part);
+    if (same && !field && state.focusRequest === null) return state;
+    return {
+      ...state,
+      selectedPart: part,
+      focusRequest: !same && field ? { key: crypto.randomUUID(), field } : null,
+    };
+  },
   partDeselected: (state, { part }) =>
-    samePart(state.selectedPart, part) ? { ...state, selectedPart: null } : state,
+    samePart(state.selectedPart, part)
+      ? { ...state, selectedPart: null, focusRequest: null }
+      : state,
 } satisfies Partial<ActionReducers>;

@@ -154,7 +154,7 @@ Section order and density follow `Main.dc.html`; rows follow DESIGN.md's field r
 
 `NumberField` gains a `placeholder` for the automatic value (it has none, `src/ui/NumberField.tsx:12-33`); the value comes from the compiled axis ticks (`AxisLayout.ticks`, `index.d.ts:675`). The palette picker lists the theme's categorical palette (scheme cleared) and the engine's named schemes until RFC 10 adds theme palettes.
 
-Selection (phase 4) reuses RFC 07's `selectedPart: ChartRef | null` with `partSelected` and `partDeselected`, fed by the mount contract's `onSelect`. `refineTargetOf` maps `axis` to that axis's rows, `series` to its color row and `legend` to Legend. On Chart type, Refine and Layout, a selected axis, series or legend switches to Refine and expands and scrolls to the section. On Annotate, where RFC 07 puts the chart in edit mode for placing notes, the selection is recorded but the tab stays, so a click near an axis while placing a note does not throw the author out of Annotate; Refine shows the part marked when opened. `Selected.dc.html` draws the outline as an editor overlay; under the engine rule OpenChart's selection mode draws it, and only the inspector side is ours.
+Selection (phase 4) reuses RFC 07's `selectedPart: ChartRef | null` with `partSelected` and `partDeselected`, fed by the mount contract's `onSelect`. `refineTargetOf` maps `axis` to that axis's rows, `series` to its color row and `legend` to Legend. On Chart type, Refine and Layout, a selected axis, series or legend switches to Refine and expands and scrolls to the section. An axis click on Annotate also opens Refine, unless a note placement tool is armed; while placing, the selection is recorded and Annotate stays open. A first pointer selection focuses its Inspector input with the text selected (a series color is focused without selecting text, and Legend focuses its checked position). Keyboard and list selection, placement, double-click editing and a second click on the selected part keep their focus. `Selected.dc.html` draws the outline as an editor overlay; under the engine rule OpenChart's selection mode draws it, and only the inspector side is ours.
 
 ### Errors
 
@@ -185,7 +185,7 @@ Browser tests (`renderStudio`, user steps, role queries):
 - Sort by value, Reverse, then keyboard reorder in the manual list: the full category order after each step.
 - Stack, Group, Percent on a stacked bar: chart, axis format and Chart type tile follow.
 - One color on a stacked bar shows the inline refusal and the series stay.
-- Phase 4: clicking the vertical axis from Chart type opens Refine with its section expanded; from Annotate the tab stays.
+- Phase 4: clicking the vertical axis from Chart type opens Refine with its section expanded; from Annotate it opens Refine unless a placement tool is armed.
 
 Playwright, one case: the panel-length metric measures layout at 900px, the named boundary.
 

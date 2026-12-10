@@ -78,11 +78,14 @@ test.each([
   );
   await view.getByText('10', { exact: true }).first().click();
   if (interaction === 'select')
-    expect(onSelect).toHaveBeenLastCalledWith({
-      type: 'axis',
-      axis: 'x',
-      path: '/encoding/x/axis',
-    });
+    expect(onSelect).toHaveBeenLastCalledWith(
+      {
+        type: 'axis',
+        axis: 'x',
+        path: '/encoding/x/axis',
+      },
+      true,
+    );
   else expect(onSelect).not.toHaveBeenCalled();
 });
 
@@ -195,7 +198,7 @@ test('selects and deselects a drawn annotation through the imperative handle', a
   await expect.element(view.getByText('Peak', { exact: true })).toBeVisible();
   const element: ElementRef = { type: 'annotation', index: 0, id: 'peak', path: '/annotations/0' };
   ref.current?.select(element);
-  expect(onSelect).toHaveBeenLastCalledWith(element);
+  expect(onSelect).toHaveBeenLastCalledWith(element, false);
   ref.current?.select(null);
   expect(onDeselect).toHaveBeenLastCalledWith(element);
 });

@@ -16,15 +16,17 @@ import type { TableColumnSelection } from '../state/state';
 export interface PreviewHandle {
   /** Clears the reader's pinned observations. */
   clearSelection(): void;
-  /** Selects an element in select or edit mode. @throws Never. */
+  /** Selects an element in select or edit mode, preserving focus. @throws Never. */
   select(element: ElementRef | null): void;
+  /** Returns focus to the chart after a pointer selection has no Inspector input. */
+  focus(): void;
   /** No-op unless the chart is in edit mode. @throws Never. */
   setPlacementTool(tool: AnnotationPlacementTool | null): void;
 }
 /** Chart callbacks and rendered preview options. @throws Never. */
 export interface PreviewProps {
   /** Receives a part selected on a chart in select or edit mode. */
-  onSelect?: (element: ElementRef) => void;
+  onSelect?: (element: ElementRef, pointer?: boolean) => void;
   /** Receives a part deselected on a chart in select or edit mode. */
   onDeselect?: (element: ElementRef) => void;
   /** Receives the chart layout after each successful draw, including resize and replay. */
@@ -59,7 +61,7 @@ export interface PreviewProps {
   /** The table column drawn as selected; null or omitted selects none. */
   selectedColumn?: TableColumnSelection | null;
   /** Receives the column a header press selects, or null when the reader clears it with Escape. */
-  onColumnSelect?: (selection: TableColumnSelection | null) => void;
+  onColumnSelect?: (selection: TableColumnSelection | null, pointer?: boolean) => void;
   /**
    * The bundled set the project waits for while its map's boundaries are not attached
    * (`needsGeography`). The preview shows a notice naming it, with Try again, in the map's place.
