@@ -3,7 +3,7 @@
 Skill: sprint. On resume, re-read `/Users/riley/.claude/plugins/cache/claude-essentials/ce/6.2.1/skills/sprint/SKILL.md` and this file first.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.2.1/shared/scripts/plan_graph.py
 Started: 1796886979. Timebox: none. Landing branch: sprint/bug-sweep (worktree `.claude/worktrees/bug-sweep`).
-Progress: phase 1 landed and tagged 2026-12-10 (bug-sweep-phase-1); phase 2 dispatched.
+Progress: phases 1 and 2 landed and tagged 2026-12-10 (bug-sweep-phase-1, -phase-2); phase 3 running.
 Executor: Codex lanes through the foreman CLI (gpt-6.1-sol, never 6.2), one foreman contract per lane built from the brief in the phase file. No in-run `codex exec` review; one opus `ce:code-reviewer` phase review after phases 1 and 2, and one final review after phase 3.
 Gate: the full gate in `AGENTS.md`, plus `rr vitest-ci` on the Linux host before the merge to main.
 Filtered tests: `bun run test -- --project web-browser <files> --maxWorkers=4` (core files: `--project core`). Each changed test file runs once per change; rerunning after a correction is expected. No full-suite runs from a lane. Typecheck: `bun run typecheck`. Lint: `bun run lint`.
@@ -92,6 +92,7 @@ Checkpoint: none (no timebox)
 Demo: pick a suggested line chart, the assistant panel offers no "Choose a chart type" step and no offers the chart already satisfies; click the chart title, the Title field is focused with its text selected; click the y axis on Layout, Refine opens with Vertical axis expanded and its title selected; type `8.1*` into a number cell, the editor stays open with the text, a danger edge and a reason under it, and Read Rate as text fixes it; delete a column with one data row left, the refusal says why in plain words.
 Depends on: phase 1
 Scaffold: 8bc1d66223d50021d6654a28ddfb1ed47d729dfa
+Tag: bug-sweep-phase-2
 Checkpoint: none (no timebox)
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
@@ -105,14 +106,15 @@ Checkpoint: none (no timebox)
 
 Demo: make a PNG export fail, the reason and Try again appear under Export image; type 1 into an axis tick count, "Use 2 ticks or more." shows under the field; press Stop during a reply, the notice is a plain info "Stopped"; click a note with a duplicate id, one plain sentence points to View JSON.
 Depends on: phase 2
+Scaffold: 06a467d4016303f475bd247a275b0eb4a527f828
 Checkpoint: none (no timebox)
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/editor/commands/downloads.ts, apps/web/src/editor/commands/image-export.ts, apps/web/src/steps/publish/ImageSection.tsx, apps/web/src/steps/publish/EmbedSection.tsx, apps/web/src/steps/publish/GetTheData.tsx, packages/core/src/embed-document.ts, apps/web/src/steps/publish/export-errors.browser.test.tsx, apps/web/src/editor/state/overlayReducers.ts, apps/web/src/editor/commands/commands.ts | gpt-6.1-sol | pending | | export failures show beside their button with Try again, once |
-| b | M | packages/core/src/operations/refine-marks.ts, packages/core/src/operations/refine-axis-scale.ts, packages/core/src/operations/columns.ts, apps/web/src/steps/visualize/refine/AxisSection.tsx, apps/web/src/steps/visualize/refine/AxisScaleRows.tsx, apps/web/src/steps/visualize/refine/LinesSection.tsx, apps/web/src/steps/visualize/refine/BarsSection.tsx, apps/web/src/steps/visualize/chart-type/ColumnsSection.tsx, apps/web/src/steps/visualize/refine/field-errors.browser.test.tsx | gpt-6.1-sol | pending | | inspector input refusals show under their control in plain words |
-| c | M | apps/web/src/assistant/assistant-copy.ts, apps/web/src/assistant/Conversation.tsx, apps/web/src/assistant/assistant-session.ts, apps/web/src/assistant/AssistantPanel.tsx, apps/web/src/assistant/assistant-endings.browser.test.tsx | gpt-6.1-sol | pending | | Stop is info, limits warn briefly, errors offer Try again, org errors show in the panel |
-| d | S | apps/web/src/steps/visualize/annotate/AnnotationList.tsx, apps/web/src/editor/canvas/useCanvasParts.ts, apps/web/src/steps/visualize/annotate/note-id-errors.browser.test.tsx | gpt-6.1-sol | pending | | one plain wording and tone for an unselectable note |
+| a | M | apps/web/src/editor/commands/downloads.ts, apps/web/src/editor/commands/image-export.ts, apps/web/src/steps/publish/ImageSection.tsx, apps/web/src/steps/publish/EmbedSection.tsx, apps/web/src/steps/publish/GetTheData.tsx, packages/core/src/embed-document.ts, apps/web/src/steps/publish/export-errors.browser.test.tsx, apps/web/src/editor/state/overlayReducers.ts, apps/web/src/editor/commands/commands.ts | gpt-6.1-sol | running | foreman/bs-3a | export failures show beside their button with Try again, once |
+| b | M | packages/core/src/operations/refine-marks.ts, packages/core/src/operations/refine-axis-scale.ts, packages/core/src/operations/columns.ts, apps/web/src/steps/visualize/refine/AxisSection.tsx, apps/web/src/steps/visualize/refine/AxisScaleRows.tsx, apps/web/src/steps/visualize/refine/LinesSection.tsx, apps/web/src/steps/visualize/refine/BarsSection.tsx, apps/web/src/steps/visualize/chart-type/ColumnsSection.tsx, apps/web/src/steps/visualize/refine/field-errors.browser.test.tsx | gpt-6.1-sol | running | foreman/bs-3b | inspector input refusals show under their control in plain words |
+| c | M | apps/web/src/assistant/assistant-copy.ts, apps/web/src/assistant/Conversation.tsx, apps/web/src/assistant/assistant-session.ts, apps/web/src/assistant/AssistantPanel.tsx, apps/web/src/assistant/assistant-endings.browser.test.tsx | gpt-6.1-sol | running | foreman/bs-3c | Stop is info, limits warn briefly, errors offer Try again, org errors show in the panel |
+| d | S | apps/web/src/steps/visualize/annotate/AnnotationList.tsx, apps/web/src/editor/canvas/useCanvasParts.ts, apps/web/src/steps/visualize/annotate/note-id-errors.browser.test.tsx | gpt-6.1-sol | running | foreman/bs-3d | one plain wording and tone for an unselectable note |
 
 ## Log
 
