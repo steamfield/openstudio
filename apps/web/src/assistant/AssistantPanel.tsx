@@ -29,6 +29,13 @@ import { useFinishSignIn } from './useSignIn';
 
 const loadNewChartSuggest = () => import('./NewChartSuggest');
 
+// The registry has no target-removal metadata. These changes retain the ref they remove
+// or hide, so pressing their row still opens and marks the owning section.
+const PART_REMOVING_OPERATIONS: ReadonlySet<ReplyChange['operation']> = new Set([
+  'annotation.remove',
+  'tableColumn.hide',
+]);
+
 /** What the shell passes the panel. */
 export interface AssistantPanelProps {
   onClose(): void;
@@ -215,7 +222,8 @@ export default function AssistantPanel({
       };
       if (change.ref) {
         try {
-          if (!partAfterHistory(parseRef(change.ref), editor.spec)) {
+          const part = partAfterHistory(parseRef(change.ref), editor.spec);
+          if (!part && !PART_REMOVING_OPERATIONS.has(change.operation)) {
             stale();
             return;
           }
