@@ -1,9 +1,5 @@
 /** The portable folder, local preview and paste-in embed code. */
-import {
-  EmbedRefusedError,
-  embedDocument,
-  UNATTACHED_EXPORT_REFUSAL,
-} from '@openstudio/core/embed-document';
+import { EmbedRefusedError, embedDocument } from '@openstudio/core/embed-document';
 import { DATA_LINK_ROW_HEIGHT, embedSlug, embedSnippets } from '@openstudio/core/embed-folder';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
@@ -148,7 +144,7 @@ export function EmbedSection(): JSX.Element {
             tone={failure.tone}
             title={message.message}
             actions={
-              failure.message !== UNATTACHED_EXPORT_REFUSAL && (
+              failure.tone === 'danger' && (
                 <Button
                   variant="secondary"
                   isDisabled={disabled}

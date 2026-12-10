@@ -1,9 +1,11 @@
 /** Export failures stay beside the control that started them. */
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { embedAssetURL } from '../../editor/commands/embed-download';
 import { choose } from '../../test/data-step';
 import { captureProjectDownloadBytes, RENDERED_DOWNLOAD } from '../../test/document-menu';
-import { pressChoice } from '../../test/refine-controls';
+import { pressChoice, typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
@@ -28,8 +30,8 @@ test('A failed PNG explains the failure under Export image', async () => {
   await image(studio).getByRole('button', { name: 'Export image', exact: true }).click();
   const failure = image(studio).getByRole('alert');
   await expect
-    .element(failure.getByText("The image couldn't be made.", { exact: true }))
-    .toBeVisible();
+    .element(failure)
+    .toHaveTextContent("The image couldn't be made.Try again, or export SVG.Try again");
   await expect
     .element(failure.getByText('Try again, or export SVG.', { exact: true }))
     .toBeVisible();
@@ -110,12 +112,8 @@ test('Try again repeats the image format and scale that failed', async () => {
   await image(studio).getByRole('button', { name: 'Export image', exact: true }).click();
   const failure = image(studio).getByRole('alert');
   await expect
-    .element(failure.getByText("The image couldn't be made.", { exact: true }))
-    .toBeVisible();
-  // Changing controls must not change the failed export's retry.
-  await pressChoice(studio, 'Format', 'JPG');
-  await pressChoice(studio, 'Scale', '1x');
-  await choose(studio, 'Size', 'Phone');
+    .element(failure)
+    .toHaveTextContent("The image couldn't be made.Try again, or export SVG.Try again");
   click.mockRestore();
   const files = captureProjectDownloadBytes();
   await failure.getByRole('button', { name: 'Try again', exact: true }).click();
@@ -178,8 +176,8 @@ test('A new image measurement failure is shown after an earlier successful expor
   await pressChoice(studio, 'Background', 'Transparent');
   const failure = image(studio).getByRole('alert');
   await expect
-    .element(failure.getByText("The image couldn't be made.", { exact: true }))
-    .toBeVisible();
+    .element(failure)
+    .toHaveTextContent("The image couldn't be made.Try again, or export SVG.Try again");
   await expect
     .element(failure.getByText('Try again, or export SVG.', { exact: true }))
     .toBeVisible();
@@ -200,5 +198,77 @@ test('A new image measurement failure is shown after an earlier successful expor
   context.drawImage(png, 0, 0);
   expect(Array.from(context.getImageData(1, 1, 1, 1).data)).toEqual([0, 0, 0, 0]);
   png.close();
+  await expect.element(failure).not.toBeInTheDocument();
+});
+
+test('A too-large refusal has no Try again and clears after choosing 2x', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  await choose(studio, 'Size', 'Custom width');
+  await pressChoice(studio, 'Scale', '3x');
+  await expect
+    .element(image(studio).getByRole('button', { name: 'Export image', exact: true }))
+    .toBeEnabled();
+  const failure = new Error('Font readiness failed');
+  const ready = vi.spyOn(document.fonts, 'ready', 'get').mockRejectedValue(failure);
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => {
+    ready.mockRestore();
+    log.mockRestore();
+  });
+  await typeNumber(studio, 'Width', '4000');
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent("The image couldn't be made.Try again, or export SVG.Try again");
+  await expect
+    .element(image(studio).getByRole('button', { name: 'Export image', exact: true }))
+    .toBeEnabled();
+  ready.mockRestore();
+  const files = captureProjectDownloadBytes();
+  await image(studio).getByRole('button', { name: 'Export image', exact: true }).click();
+  await expect
+    .element(studio.getByRole('group', { name: 'Image', exact: true }).getByRole('status'))
+    .toHaveTextContent('Too large at 3x.Choose 2x or smaller.');
+  await expect
+    .element(image(studio).getByRole('button', { name: 'Try again', exact: true }))
+    .not.toBeInTheDocument();
+  await pressChoice(studio, 'Scale', '2x');
+  await expect.element(image(studio).getByRole('status')).not.toBeInTheDocument();
+  await expect
+    .element(image(studio).getByRole('button', { name: 'Export image', exact: true }))
+    .toBeEnabled();
+  expect(files).toEqual([]);
+  expect(log.mock.calls).toEqual([['Image measurement failed.', failure]]);
+});
+
+test('An embed refusal has no Try again', async () => {
+  const studio = await renderStudio({
+    hash: '#/publish',
+    project: { ...newProject(revenueSpec), published: { columns: [] } },
+  });
+  const embed = studio.getByRole('group', { name: 'Embed', exact: true });
+  await expect
+    .element(embed.getByRole('status'))
+    .toHaveTextContent(
+      'The chart reads the year column, which is not published.Publish it, or publish the columns the chart reads.',
+    );
+  await expect
+    .element(embed.getByRole('button', { name: 'Try again', exact: true }))
+    .not.toBeInTheDocument();
+});
+
+test.each([
+  'Scale',
+  'Format',
+  'Size',
+] as const)('Changing %s clears an image export failure', async (control) => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  failDownload();
+  await image(studio).getByRole('button', { name: 'Export image', exact: true }).click();
+  const failure = image(studio).getByRole('alert');
+  await expect
+    .element(failure)
+    .toHaveTextContent("The image couldn't be made.Try again, or export SVG.Try again");
+  if (control === 'Size') await choose(studio, 'Size', 'Phone');
+  else await pressChoice(studio, control, control === 'Scale' ? '1x' : 'SVG');
   await expect.element(failure).not.toBeInTheDocument();
 });

@@ -54,7 +54,10 @@ function EndingNotice({
       ? entry.error.indexOf('. ')
       : -1;
   const title = split < 0 ? entry.error : entry.error.slice(0, split);
-  const kept = split < 0 ? keptLine(entry, undoable) : entry.error.slice(split + 2);
+  const kept =
+    split < 0 || entry.error === UNEXPECTED_STOP_COPY
+      ? keptLine(entry, undoable)
+      : entry.error.slice(split + 2);
   const tone =
     entry.status === 'stopped'
       ? 'info'
@@ -63,6 +66,7 @@ function EndingNotice({
         : 'danger';
   return (
     <Notice
+      isLive={false}
       tone={tone}
       title={title}
       actions={

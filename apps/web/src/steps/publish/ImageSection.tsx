@@ -1,6 +1,5 @@
 /** Image controls for a separate, sized render of the current preview. */
 
-import { UNATTACHED_EXPORT_REFUSAL } from '@openstudio/core/embed-document';
 import {
   IMAGE_FORMAT_LABELS,
   type ImageOptions,
@@ -65,8 +64,14 @@ export function ImageSection(): JSX.Element {
     previewWidth: number;
     failure?: ExportFailure;
   }>();
+  const currentFeedback =
+    feedback?.project === project &&
+    feedback.options === options &&
+    feedback.previewWidth === state.previewWidth
+      ? feedback
+      : undefined;
   const failure: ExportFailure | undefined =
-    (feedback?.project === project ? feedback.failure : undefined) ??
+    currentFeedback?.failure ??
     (measurementError ? { message: measurementError, tone: 'danger' } : undefined);
   const message = failure ? splitNoticeMessage(failure.message) : undefined;
   async function run(exportOptions = options, previewWidth = state.previewWidth) {
@@ -213,13 +218,12 @@ export function ImageSection(): JSX.Element {
           tone={failure.tone}
           title={message.message}
           actions={
-            failure.message !== UNATTACHED_EXPORT_REFUSAL && (
+            failure.tone === 'danger' && (
               <Button
                 variant="secondary"
                 isDisabled={state.exporting || !hasData || state.renderError !== null}
                 onPress={() => {
-                  const retry =
-                    feedback?.project === project && feedback.failure ? feedback : undefined;
+                  const retry = currentFeedback?.failure ? currentFeedback : undefined;
                   void run(retry?.options ?? options, retry?.previewWidth ?? state.previewWidth);
                 }}
               >
