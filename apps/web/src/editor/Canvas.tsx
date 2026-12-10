@@ -11,6 +11,7 @@ import { ObservationDetails } from './canvas/ObservationDetails';
 import { Preview } from './canvas/Preview';
 import { RenderErrorNotice } from './canvas/RenderErrorNotice';
 import { RepeatsBanner } from './canvas/RepeatsBanner';
+import { ResizeHandles } from './canvas/ResizeHandles';
 import { useCanvasEdit, useCanvasParts } from './canvas/useCanvasParts';
 import { useRevealInView } from './canvas/useRevealInView';
 import { useEditor } from './EditorProvider';
@@ -50,13 +51,14 @@ export interface CanvasProps {
 const CANVAS_CLASSES = 'min-w-0 row-start-3 grid min-h-0 grid-rows-[auto_minmax(0,1fr)]';
 const HIDDEN_CLASSES = 'invisible pointer-events-none h-0 overflow-hidden';
 /**
- * Rows keep their content height (`auto-rows-max`). The paper clips its overflow, so as a plain
- * auto row it would shrink to the desk's height, cropping the chart, whenever a notice shortens it.
+ * Rows keep their content height. The paper wrapper owns horizontal padding, so overflow
+ * includes room beyond the right handle; notices stay in the desk-width grid track.
  */
-const DESK_CLASSES = 'grid min-w-0 auto-rows-max content-start gap-4 bg-panel overflow-auto p-6';
+const DESK_CLASSES =
+  'grid grid-cols-[minmax(0,1fr)] min-w-0 auto-rows-max content-start gap-4 bg-panel overflow-auto py-6';
 /** The hairline is a ring, which takes no layout width, so the chart gets the whole preview width. */
 const PAPER_CLASSES =
-  'mx-auto w-full min-w-0 overflow-hidden bg-canvas ring-1 ring-line focus-visible:focus-ring';
+  'relative mx-auto min-w-0 bg-canvas ring-1 ring-line focus-visible:focus-ring';
 /** Without data the chart keeps its element but takes no room, no pointer and no focus. */
 const NO_DATA_PREVIEW_CLASSES = 'invisible h-0 overflow-hidden';
 
@@ -112,12 +114,22 @@ function useColumnSelect(spec: SupportedSpec, isHidden: boolean): ColumnSelect {
 
 interface PaperProps {
   paperRef: RefObject<HTMLElement | null>;
+  deskRef: RefObject<HTMLElement | null>;
   isHidden: boolean;
   onInspect: (selection: ReaderSelection) => void;
+  draftHeight: number | undefined;
+  onDraftHeight(height: number | undefined): void;
 }
 
 /** The paper: the chart at the preview width, as the reader will see it. */
-function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
+function Paper({
+  paperRef,
+  deskRef,
+  isHidden,
+  onInspect,
+  draftHeight,
+  onDraftHeight,
+}: PaperProps): JSX.Element {
   const {
     state,
     dispatch,
@@ -168,7 +180,7 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
       aria-label="Chart preview"
       tabIndex={-1}
       className={PAPER_CLASSES}
-      style={{ maxWidth: state.width }}
+      style={{ width: state.width }}
     >
       <PaperState />
       <div inert={!hasData} className={hasData ? undefined : NO_DATA_PREVIEW_CLASSES}>
@@ -179,6 +191,7 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
             onPlacementToolChange={(tool) => dispatch({ type: 'placementToolChanged', tool })}
             onReview={(diagnostics) => dispatch({ type: 'diagnosticsChanged', diagnostics })}
             spec={previewSpec}
+            draftHeight={draftHeight}
             waitingFor={needsGeography(state.history.present)}
             darkMode={darkMode}
             editSource={spec}
@@ -193,6 +206,9 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
           />
         )}
       </div>
+      {!isHidden && route.name === 'visualize' && (
+        <ResizeHandles paperRef={paperRef} deskRef={deskRef} onDraftHeight={onDraftHeight} />
+      )}
     </section>
   );
 }
@@ -215,7 +231,9 @@ export function Canvas({ isHidden, column }: CanvasProps): JSX.Element {
   const { state, spec, previewSpec, route, previewRef } = useEditor();
   const canvasRef = useRef<HTMLElement>(null);
   const paperRef = useRef<HTMLElement>(null);
+  const deskRef = useRef<HTMLElement>(null);
   const selection = useReaderSelection(state.selectionResets);
+  const [draftHeight, setDraftHeight] = useState<number>();
   useRevealInView(canvasRef, isHidden);
   const closeObservationDetails = (): void => {
     previewRef.current?.clearSelection();
@@ -231,18 +249,31 @@ export function Canvas({ isHidden, column }: CanvasProps): JSX.Element {
       style={{ gridColumn: column }}
       className={classes(CANVAS_CLASSES, isHidden && HIDDEN_CLASSES)}
     >
-      <CanvasToolbar />
-      <div className={DESK_CLASSES}>
-        <RepeatsBanner />
-        <Paper paperRef={paperRef} isHidden={isHidden} onInspect={selection.set} />
-        {canvasInteraction(route, previewSpec, spec) === 'read' && (
-          <ObservationDetails
-            selection={selection.current}
-            spec={spec}
-            onClose={closeObservationDetails}
+      <CanvasToolbar draftHeight={draftHeight} />
+      <section ref={deskRef} aria-label="Chart desk" className={DESK_CLASSES}>
+        <div className="min-w-0 px-6 empty:hidden">
+          <RepeatsBanner />
+        </div>
+        <div className="w-max min-w-full px-6">
+          <Paper
+            paperRef={paperRef}
+            deskRef={deskRef}
+            isHidden={isHidden}
+            onInspect={selection.set}
+            draftHeight={draftHeight}
+            onDraftHeight={setDraftHeight}
           />
+        </div>
+        {canvasInteraction(route, previewSpec, spec) === 'read' && (
+          <div className="min-w-0 px-6">
+            <ObservationDetails
+              selection={selection.current}
+              spec={spec}
+              onClose={closeObservationDetails}
+            />
+          </div>
         )}
-      </div>
+      </section>
     </section>
   );
 }

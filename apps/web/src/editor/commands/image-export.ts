@@ -61,7 +61,8 @@ export async function withImage<T>(
   const size = imageSize(options);
   const host = document.createElement('div');
   host.className = 'studio-chart font-chart';
-  if ('type' in spec && spec.type === 'map') host.classList.add('h-map');
+  if ('type' in spec && spec.type === 'map' && spec.height === undefined)
+    host.classList.add('h-map');
   host.inert = true;
   host.setAttribute('aria-hidden', 'true');
   Object.assign(host.style, {

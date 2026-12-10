@@ -10,6 +10,7 @@ import {
   type JSX,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -19,7 +20,7 @@ import {
   onBoundaryNoticeChanged,
   requestBoundaryRetry,
 } from '../../charts/geography';
-import { Button, Notice } from '../../ui';
+import { Button, classes, Notice } from '../../ui';
 import { designReview } from './design-review';
 import type { PreviewHandle, PreviewProps } from './preview-contract';
 import { useControlledSelection } from './useControlledSelection';
@@ -52,12 +53,21 @@ function BoundariesNotice({ set }: { set: BundledGeographyId }): JSX.Element {
  * would draw a triangle.
  * @throws Never; rendering failures reach onError.
  */
-export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(props, ref) {
-  const { waitingFor } = props;
-  if (waitingFor !== undefined && isUnattached(mapOf(props.spec)?.geo.features))
-    return <BoundariesNotice set={waitingFor} />;
-  return <MountedPreview {...props} ref={ref} />;
-});
+export const Preview = forwardRef<PreviewHandle, PreviewProps & { draftHeight?: number }>(
+  function Preview(props, ref) {
+    const spec = useMemo(
+      () =>
+        props.draftHeight === undefined || ('type' in props.spec && props.spec.type === 'table')
+          ? props.spec
+          : { ...props.spec, height: props.draftHeight },
+      [props.spec, props.draftHeight],
+    );
+    const { waitingFor } = props;
+    if (waitingFor !== undefined && isUnattached(mapOf(props.spec)?.geo.features))
+      return <BoundariesNotice set={waitingFor} />;
+    return <MountedPreview {...props} spec={spec} ref={ref} />;
+  },
+);
 
 /** The mounted visualization behind {@link Preview}. */
 const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedPreview(props, ref) {
@@ -211,7 +221,10 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
         </p>
       )}
       <div
-        className="studio-chart w-full min-w-0 min-h-0 font-chart data-[kind=map]:h-map"
+        className={classes(
+          'studio-chart w-full min-w-0 min-h-0 font-chart',
+          !('height' in spec && spec.height !== undefined) && 'data-[kind=map]:h-map',
+        )}
         data-kind={kind}
         ref={container}
       />
