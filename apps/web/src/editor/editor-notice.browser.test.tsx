@@ -326,7 +326,9 @@ test("The close button sits at the right end of the notice's title line", async 
   captureProjectDownload();
   holdClock();
   await readyCsv(studio);
-  const region = notice(studio).getByRole('status');
+  // The info notice is not a live region itself (the hidden Notifications output announces
+  // it), so measure against the Notification region's content edge.
+  const region = notice(studio);
   const title = region
     .getByText('Your CSV export is ready.', { exact: true })
     .element()
@@ -335,12 +337,15 @@ test("The close button sits at the right end of the notice's title line", async 
     .getByRole('button', { name: 'Dismiss notification', exact: true })
     .element()
     .getBoundingClientRect();
-  const bounds = region.element().getBoundingClientRect();
+  const section = region.element();
+  const contentRight =
+    section.getBoundingClientRect().right -
+    Number.parseFloat(getComputedStyle(section).paddingRight);
   const centre = (close.top + close.bottom) / 2;
   expect(centre).toBeGreaterThanOrEqual(title.top);
   expect(centre).toBeLessThanOrEqual(title.bottom);
   expect(close.left).toBeGreaterThanOrEqual(title.right);
-  expect(Math.abs(close.right - bounds.right)).toBeLessThanOrEqual(1);
+  expect(Math.abs(close.right - contentRight)).toBeLessThanOrEqual(1);
 });
 
 /** Observe the new notice's appearance, so rendering time is outside its three seconds. */

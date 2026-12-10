@@ -109,6 +109,7 @@ function NoticeContent({ notice }: { notice: EditorNoticeState }): JSX.Element {
     return (
       <Notice
         tone={notice.tone}
+        isLive={notice.tone !== 'info'}
         onDismiss={onDismiss}
         title={notice.message}
         actions={
@@ -141,6 +142,7 @@ function NoticeContent({ notice }: { notice: EditorNoticeState }): JSX.Element {
   return (
     <Notice
       tone={recovered ? 'info' : notice.tone}
+      isLive={!recovered}
       onDismiss={onDismiss}
       title={recovered ? 'Your changes are saved' : storeWords(location).notSaved}
       actions={<DownloadProject />}
@@ -215,7 +217,7 @@ export function EditorNotice(): JSX.Element {
       : notice;
   return (
     <>
-      <output aria-label="Notifications" aria-live="off" className="sr-only">
+      <output aria-label="Notifications" className="sr-only">
         <span key={serial}>{notice?.tone === 'info' ? notice.message : ''}</span>
       </output>
       {(state.storeStopped || showsStorageFull || showsConflict || otherNotice) && (
