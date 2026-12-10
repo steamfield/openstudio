@@ -70,11 +70,14 @@ Scaffold: 449c304d
 - Scaffold `rr vitest-ci`: 2 of ~12,400 failed under shard load (keys.browser.test.tsx "a refused key keeps its form open", 15.8 s; overwrite-retry.browser.test.tsx "a stopped overwrite retried by autosave refuses a newer member revision", 17.8 s); both pass alone on prod and touch no sizing code. Watching at the final gate.
 - 1/b merged: Height field, true-size paper, resize handles; checked by eye at 1440x900 (Tablet and Desktop 1280 scroll, typed 600, bottom drag). Fixed inline: the toolbar-wide hidden Field added the desk hint to the year picker's description (canvas.browser.test failed), replaced by `aria-describedby` on NumberField for the table reason (Owns widened to NumberField.tsx); a drag started from the drawn height, so on a 'grow' chart the first drag jumped the saved value by the chrome height (by eye: 600 dragged up 100 saved 645), now starts from the saved height, with a regression test seen failing.
 - Phase 1 review (neon): 3 block, 3 follow-up. All 3 blocks held (lane 1/a ran only its new files): exposing `layout.setHeight` to the assistant broke the structure allowlist, call-ref and change-section gate tests and the hand-editable control table; fixed inline (`changeSection` returns `{ route: null }` for setHeight, like `document.rename`, since the Height field is on every Visualize tab). The 3 follow-ups are in `ResizeHandles.tsx`, owned by running lane 2/a; applied after it merges.
+- Neon follow-up (viewer width drag) rejected: `Shell.tsx` makes the whole canvas inert for viewers, so no viewer control there is reachable by design.
+- Phase 1 gate: `rr vitest-ci` on 01e26f87 green except one site test under shard load (publish frame "after widening a measured narrow column, Replay uses the edge script ending on Desktop"; the run before failed the themes carousel instead). Both pass 3/3 alone on prod and use no code this sprint changed; the bug-sweep log records the same publish flake. Tagged chart-size-phase-1.
 
 ## Follow-ups
 
+- Site landing tests `publish.browser.test.tsx` (Replay ending on Desktop) and `themes-carousel.browser.test.tsx` (holds while focused) fail now and then under CI shard load on main as well; they need the flaky-test procedure in their own change.
+
 - `ResizeHandles.tsx`: a width-only drag freezes the readout's height at its start value; show `savedHeight ?? measured height` for width drags.
 - `ResizeHandles.tsx`: the "Chart height" separator's `aria-valuenow` is the drawn height, which on a 'grow' chart exceeds `aria-valuemax`; use `savedHeight ?? measuredHeight`.
-- `ResizeHandles.tsx`: a viewer tab can't drag the right edge though width is preview-only; gate only height drags on viewer access.
 
 - `apps/web/src/admin/assistant/settings/keys.browser.test.tsx` and `apps/web/src/editor/overwrite-retry.browser.test.tsx` timed out once each under CI shard load on 9.16.0; if they fail again at the final gate, they get the flaky-test procedure in `.claude/rules/testing.md`.
