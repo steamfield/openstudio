@@ -178,9 +178,18 @@ export function ResizeHandles({
       setSize({ width: current.width, height: current.height });
     });
   };
+  // Resizing from a handle takes the zoom over from Fit width, so the paper keeps the level it
+  // was resized at instead of zooming out under the author; the desk scrolls instead.
+  const keepZoom = (level: number) => {
+    if (state.zoom.fit) dispatch({ type: 'zoomChanged', zoom: { fit: false, level } });
+  };
   const finish = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerId !== drag.current?.pointerId) return;
     const current = clear();
+    if (current && current.edge !== 'height' && current.width !== current.startWidth) {
+      keepZoom(Math.round(current.scale * 100));
+      current.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
     if (current && current.edge !== 'width' && current.height !== current.startHeight)
       apply({ name: 'layout.setHeight', input: { height: current.height } });
   };
@@ -210,8 +219,10 @@ export function ResizeHandles({
     else return;
     event.preventDefault();
     next = clamp(next, min, max);
-    if (edge === 'width') dispatch({ type: 'widthChanged', width: next });
-    else applyLive({ name: 'layout.setHeight', input: { height: next } }, HEIGHT_KEYS);
+    if (edge === 'width') {
+      keepZoom(Math.round(scale * 100));
+      dispatch({ type: 'widthChanged', width: next });
+    } else applyLive({ name: 'layout.setHeight', input: { height: next } }, HEIGHT_KEYS);
   };
   const activeWidth = cornerHovered || (size !== null && drag.current?.edge !== 'height');
   const activeHeight = cornerHovered || (size !== null && drag.current?.edge !== 'width');
