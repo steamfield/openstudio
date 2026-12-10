@@ -387,7 +387,9 @@ test('a paste that would take the data past 20,000 rows is refused and changes n
   const before = await sourceRows(studio);
   await pasteAt(studio, 'Place', 1, Array.from({ length: 20_001 }, (_, i) => `r${i}`).join('\n'));
   await expect
-    .element(notice(studio).getByText('Studio accepts up to 20,000 rows.', { exact: true }))
+    .element(
+      notice(studio).getByText('These rows would exceed the 20,000-row limit.', { exact: true }),
+    )
     .toBeVisible();
   expect(await sourceRows(studio)).toEqual(before);
 });

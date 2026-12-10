@@ -20,7 +20,10 @@ function newIds(): OperationContext {
 }
 
 function apply(project: StudioProject, call: OperationCall) {
-  return applyOperation(project, call, newIds());
+  const before = structuredClone(project);
+  const result = applyOperation(project, call, newIds());
+  expect(project).toEqual(before);
+  return result;
 }
 
 function insert(project: StudioProject, at: number, count: number) {
@@ -81,7 +84,8 @@ describe('data.insertRows', () => {
     expect(insert(nearlyFull, 0, 2)).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: 'Studio accepts up to 20,000 rows.',
+      message:
+        'These rows would exceed the 20,000-row limit. Delete rows to make room, then try again.',
     });
     const exact = insert(nearlyFull, 0, 1);
     if (!exact.ok) throw new Error(exact.message);
@@ -126,15 +130,15 @@ describe('data.deleteRows', () => {
     expect(remove(mixed, ids)).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: 'Keep at least one data row.',
+      message: 'A table needs at least one row. Clear the cells instead.',
     });
   });
 
-  it('refuses an identity that is not in the data, naming it, and changes nothing', () => {
+  it('refuses a stale row without exposing its identity and changes nothing', () => {
     expect(remove(mixed, [ids[0], 'missing'])).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: 'Row missing is not in the data.',
+      message: 'That row is no longer in the table. Select a row in the table and try again.',
     });
   });
 
@@ -199,5 +203,13 @@ it('a paste past a visible key adds hidden identities without changing the chart
     ok: true,
     project: prepareProject({ ...expected, source: source.slice(0, -1) }, expected.recipe),
     label: 'Delete row 11',
+  });
+});
+
+it('refuses adding rows beyond the table and names the next available row', () => {
+  expect(insert(mixed, 9, 1)).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: 'Rows can’t be added beyond the end of the table. Add them at row 8 or earlier.',
   });
 });

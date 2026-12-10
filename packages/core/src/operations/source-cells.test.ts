@@ -40,13 +40,15 @@ describe('data.setCells for one cell', () => {
   });
 
   it('refuses an edit to the row identity column', () => {
+    const before = structuredClone(original);
     expect(
       run(original, 'data.setCells', { start: { row: 0, column: '_rowId' }, cells: [['9']] }),
     ).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: 'The row identity cannot be edited.',
+      message: 'This column is set by the import and can’t be edited. Edit another column instead.',
     });
+    expect(original).toEqual(before);
   });
 
   it.each([
@@ -68,7 +70,14 @@ function setCells(
   start: { row: number; column: string },
   cells: string[][],
 ) {
-  return applyOperation(project, { name: 'data.setCells', input: { start, cells } }, newIds());
+  const before = structuredClone(project);
+  const result = applyOperation(
+    project,
+    { name: 'data.setCells', input: { start, cells } },
+    newIds(),
+  );
+  expect(project).toEqual(before);
+  return result;
 }
 
 const people = tableProject(
@@ -159,7 +168,8 @@ describe('data.setCells for a block', () => {
     expect(setCells(people, { row: 3, column: 'name' }, rows(20_000))).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: 'Studio accepts up to 20,000 rows.',
+      message:
+        'These rows would exceed the 20,000-row limit. Delete rows to make room, then try again.',
     });
     const exact = setCells(people, { row: 3, column: 'name' }, rows(19_997));
     if (!exact.ok) throw new Error(exact.message);
@@ -170,7 +180,7 @@ describe('data.setCells for a block', () => {
     expect(setCells(people, { row: 0, column: '_rowId' }, [['9', '8']])).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: 'The row identity cannot be edited.',
+      message: 'This column is set by the import and can’t be edited. Edit another column instead.',
     });
   });
 });
@@ -185,7 +195,7 @@ describe('editing a visible key', () => {
     expect(setCells(ranking, { row: 0, column: 'country' }, [['China']])).toEqual({
       ok: false,
       reason: 'refused',
-      message: 'Another row already uses China. Each country must be different.',
+      message: 'Another row already uses “China”. Each country must be different.',
     });
     expect(ranking).toEqual(before);
   });
@@ -228,7 +238,7 @@ describe('editing a visible key', () => {
 });
 
 it.each([
-  ['China', 'Another row already uses China. Each Country name must be different.'],
+  ['China', 'Another row already uses “China”. Each Country name must be different.'],
   ['', 'Each row needs a Country name. Enter one that no other row uses.'],
 ])('uses the visible key label when refusing %j', (value, message) => {
   const project: StudioProject = {
@@ -242,4 +252,29 @@ it.each([
     message,
   });
   expect(project).toEqual(before);
+});
+
+it('refuses a duplicate dotted key with the full value quoted', () => {
+  const project = prepareProject(
+    {
+      ...ranking,
+      source: ranking.source.map((row, index) =>
+        index === 1 ? { ...row, country: 'St. Louis' } : row,
+      ),
+    },
+    ranking.recipe,
+  );
+  expect(setCells(project, { row: 0, column: 'country' }, [['St. Louis']])).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: 'Another row already uses “St. Louis”. Each country must be different.',
+  });
+});
+
+it('refuses editing a column no longer in the table', () => {
+  expect(setCells(people, { row: 0, column: 'Missing' }, [['value']])).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: '“Missing” is not in the table. Choose a column in the table to edit.',
+  });
 });

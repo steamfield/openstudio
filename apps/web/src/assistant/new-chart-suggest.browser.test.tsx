@@ -455,7 +455,11 @@ it('A refused pick explains the mismatch and offers Suggest again', async () => 
     .element(notice.getByText('This suggestion no longer fits the data', { exact: true }))
     .toBeVisible();
   await expect
-    .element(notice.getByText('“company” is not an editable source column.', { exact: true }))
+    .element(
+      notice.getByText('“company” is not in the table. Choose a column in the table to edit.', {
+        exact: true,
+      }),
+    )
     .toBeVisible();
   expect(await readDocument(studio)).toEqual(before);
   await expect

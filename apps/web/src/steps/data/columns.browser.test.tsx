@@ -112,7 +112,11 @@ test('Rename keeps the dialog open with the heading sentence when another column
   await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
 
   await expect
-    .element(dialog.getByText('Give every column a unique, nonempty heading.', { exact: true }))
+    .element(
+      dialog.getByText('Another column is already called “Note”. Choose a different heading.', {
+        exact: true,
+      }),
+    )
     .toBeVisible();
   await studio.userEvent.keyboard('{Escape}');
   await expect.element(dialog).not.toBeInTheDocument();
@@ -171,13 +175,17 @@ test('Hide is refused for a column the chart uses, and the column stays as it wa
 
   await expect
     .element(
-      notification(studio).getByText('Rate is used by the chart.', {
+      notification(studio).getByText('Rate is in the chart.', {
         exact: true,
       }),
     )
     .toBeVisible();
   await expect
-    .element(notification(studio).getByText('Choose another field first.', { exact: true }))
+    .element(
+      notification(studio).getByText('Take it out in Visualize before deleting or hiding it.', {
+        exact: true,
+      }),
+    )
     .toBeVisible();
   await expect
     .element(header(studio, 'Rate').getByText('Hidden', { exact: true }))
@@ -205,26 +213,29 @@ test('Delete is refused for a column the chart uses and for a column a filter us
   await chooseColumnAction(studio, 'Rate', /^Delete/);
   await expect
     .element(
-      notification(studio).getByText('Rate is used by the chart.', {
+      notification(studio).getByText('Rate is in the chart.', {
         exact: true,
       }),
     )
     .toBeVisible();
 
   await expect
-    .element(notification(studio).getByText('Choose another field first.', { exact: true }))
+    .element(
+      notification(studio).getByText('Take it out in Visualize before deleting or hiding it.', {
+        exact: true,
+      }),
+    )
     .toBeVisible();
   await chooseColumnAction(studio, 'Region', /^Delete/);
   await expect
     .element(
-      notification(studio).getByText(
-        'Region is used by the recipe step “Filtered: Region = North”.',
-        { exact: true },
-      ),
+      notification(studio).getByText('Region is used by “Filtered: Region = North”.', {
+        exact: true,
+      }),
     )
     .toBeVisible();
   await expect
-    .element(notification(studio).getByText('Remove that step first.', { exact: true }))
+    .element(notification(studio).getByText('Remove that step in Data first.', { exact: true }))
     .toBeVisible();
   await expect.element(columnButton(grid(studio), 'Rate')).toBeVisible();
   await expect.element(columnButton(grid(studio), 'Region')).toBeVisible();
