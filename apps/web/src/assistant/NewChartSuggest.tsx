@@ -7,7 +7,7 @@ import { Button as AriaButton, Group } from 'react-aria-components';
 import { useEditor } from '../editor/EditorProvider';
 import { svgDataUrl } from '../library/ChartThumb';
 import { ChartThumbnail } from '../shared/ChartThumbnail';
-import { Button, Notice } from '../ui';
+import { Button, Disclosure, Notice, Working } from '../ui';
 import type { AssistantSession, AssistantView, ChartCandidate } from './assistant-session';
 
 /** The panel's existing session and its current view, shared with the conversation. */
@@ -120,7 +120,7 @@ export default function NewChartSuggest({
   return (
     <section
       aria-label="Chart suggestions"
-      className="flex max-h-1/2 shrink-0 flex-col gap-3 overflow-y-auto p-3"
+      className="flex max-h-1/2 shrink-0 flex-col gap-3 overflow-hidden p-3"
     >
       <div className="flex items-center justify-between gap-2">
         <p className="type-label-strong text-ink">Suggested charts</p>
@@ -138,16 +138,36 @@ export default function NewChartSuggest({
       {view.connection.state !== 'connected' && (
         <p className="type-body text-muted">Connect a provider to suggest charts.</p>
       )}
-      <CandidateChoices
-        items={candidates.items}
-        disabled={view.readOnly || view.running}
-        onPick={pick}
-      />
-      {candidates.items.length > 0 && (
-        <p className="type-caption text-muted">Pick a chart to open it in the editor.</p>
+      {candidates.error && (
+        <Notice
+          tone={candidates.tone ?? 'danger'}
+          title={candidates.error}
+          actions={
+            candidates.retry && (
+              <Button
+                isDisabled={view.readOnly || view.running || view.connection.state !== 'connected'}
+                onPress={() => session.suggestCharts(candidates.request)}
+              >
+                {candidates.retry === 'suggestAgain' ? 'Suggest again' : 'Try again'}
+              </Button>
+            )
+          }
+        >
+          {candidates.body && <p>{candidates.body}</p>}
+          {candidates.detail && <Disclosure label="Details">{candidates.detail}</Disclosure>}
+        </Notice>
       )}
-      {candidates.running && <output className="type-caption text-muted">Suggesting charts</output>}
-      {candidates.error && <Notice tone="danger" title={candidates.error} />}
+      {candidates.running && (
+        <Working
+          label={candidates.building ? `Building ${candidates.building}` : 'Suggesting charts'}
+        />
+      )}
+      <div className="min-h-0 overflow-y-auto">
+        <CandidateChoices items={candidates.items} disabled={view.readOnly} onPick={pick} />
+        {candidates.items.length > 0 && (
+          <p className="type-caption text-muted">Pick a chart to open it in the editor.</p>
+        )}
+      </div>
     </section>
   );
 }
