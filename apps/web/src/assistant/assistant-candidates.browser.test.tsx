@@ -23,6 +23,7 @@ import {
 import { commandDeps } from '../test/command-deps';
 import { buildTurnMessage } from './assistant-preview';
 import { type AssistantSession, createAssistantSession } from './assistant-session';
+import { createCandidateBuilder } from './candidate-builder';
 import { KEYS_DATABASE } from './keys/vault-names';
 
 const TEST_KEY = 'sk-test-fake-candidates-0000';
@@ -121,8 +122,22 @@ function stubProvider(steps: readonly ChatStep[]) {
     }
     if ('after' in step) {
       held = true;
-      await step.after;
-      return replay(step.exchange, request.signal);
+      // Return headers now, but hold the body so abort settlement can arrive late.
+      const body = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          await step.after;
+          try {
+            const response = replay(step.exchange, request.signal);
+            controller.enqueue(new Uint8Array(await response.arrayBuffer()));
+            controller.close();
+          } catch (error) {
+            controller.error(error);
+          }
+        },
+      });
+      return new Response(body, {
+        headers: { 'content-type': 'text/event-stream; charset=utf-8' },
+      });
     }
     return replay(step, request.signal);
   });
@@ -219,6 +234,25 @@ async function suggested(session: AssistantSession): Promise<void> {
   await expect.poll(() => session.view().running).toBe(false);
 }
 
+it('An aborted candidate builder ignores late opens and pending edits', async () => {
+  const initial = newProject(structuredClone(revenueSpec));
+  const controller = new AbortController();
+  const builder = createCandidateBuilder(initial, () => {}, controller.signal);
+  builder.open(CANDIDATES[0].title, CANDIDATES[0].caption);
+  for (const call of FIRST_CALLS) await builder.apply(call);
+  builder.open(CANDIDATES[1].title, CANDIDATES[1].caption);
+  await builder.apply(SECOND_CALLS[0]);
+  const pending = builder.apply(SECOND_CALLS[1]);
+  controller.abort();
+  expect(await pending).toEqual({ ok: false, message: 'Stopped.' });
+  builder.open(CANDIDATES[2].title, CANDIDATES[2].caption);
+  expect(await builder.apply(THIRD_CALLS[0])).toEqual({ ok: false, message: 'Stopped.' });
+  expect(builder.project()).toEqual(applied(initial, [SECOND_CALLS[0]]));
+  builder.finish();
+  expect(builder.finished()).toEqual(expectedItems(initial, [0]));
+  expect(builder.project()).toEqual(initial);
+});
+
 describe('assistant candidates', () => {
   it('builds three candidates on copies of the request-time chart without touching history or the conversation', async () => {
     const provider = stubProvider([TURN_1, TURN_2, TURN_3, ...setTitleRecording.exchanges]);
@@ -296,7 +330,8 @@ describe('assistant candidates', () => {
     expect(session.pickCandidate(2)).toBe(false);
 
     expect(harness.state().history).toBe(historyBefore);
-    expect(session.view().candidates?.error).toBe('“company” is not an editable source column.');
+    expect(session.view().candidates?.error).toBe('This suggestion no longer fits the data');
+    expect(session.view().candidates?.body).toBe('“company” is not an editable source column.');
     expect(session.view().candidates?.items).toHaveLength(3);
   });
 
@@ -353,7 +388,7 @@ describe('assistant candidates', () => {
 
     expect(session.pickCandidate(0)).toBe(false);
     expect(harness.state().history).toBe(historyBefore);
-    expect(session.view().candidates?.error).toBe(VIEWER_REFUSAL);
+    expect(session.view().candidates?.body).toBe(VIEWER_REFUSAL);
   });
 
   it('stops a suggestion when the chart lock is lost and refuses to pick what it kept', async () => {
@@ -375,11 +410,23 @@ describe('assistant candidates', () => {
     });
     expect(session.pickCandidate(0)).toBe(false);
     expect(harness.state().history.present).toBe(initial);
-    expect(session.view().candidates?.error).toBe(VIEWER_REFUSAL);
+    expect(session.view().candidates?.body).toBe(VIEWER_REFUSAL);
   });
 
-  it('keeps only the candidates finished before Stop and refuses a pick while running', async () => {
-    const provider = stubProvider([TURN_1]);
+  it('picks a finished candidate during a run and ignores its late response', async () => {
+    const gate = Promise.withResolvers<void>();
+    let lateResponseReturned = false;
+    const provider = stubProvider([
+      TURN_1,
+      {
+        after: gate.promise.then(() => {
+          lateResponseReturned = true;
+        }),
+        exchange: TURN_2,
+      },
+      setTitleRecording.exchanges[0],
+      'hold',
+    ]);
     const initial = newProject(structuredClone(revenueSpec));
     const harness = editorHarness(initial);
     const session = await connectedSession(harness);
@@ -387,20 +434,43 @@ describe('assistant candidates', () => {
     session.suggestCharts(REQUEST);
     await expect.poll(() => provider.held()).toBe(true);
     expect(session.view().candidates?.items).toEqual(expectedItems(initial, [0]));
-    expect(session.pickCandidate(0)).toBe(false);
-    expect(harness.state().history.present).toBe(initial);
+    const picked = session.view().candidates?.items[0];
+    expect(session.pickCandidate(0)).toBe(true);
+    expect(session.view().running).toBe(false);
+    expect(session.view().candidates).toBeUndefined();
+    expect(harness.state().history).toEqual({
+      past: [{ project: initial, label: 'Assistant: Revenue by company' }],
+      present: picked?.project,
+      future: [],
+    });
+    expect(provider.chatBodies.map((body) => body.messages.at(-1)?.role)).toEqual(['user', 'tool']);
+    // A provider that settles only after the pick must not overwrite a new reply's state.
+    session.send('Update the title');
+    await expect
+      .poll(() => provider.chatBodies.map((body) => body.messages.at(-1)?.role))
+      .toEqual(['user', 'tool', 'user', 'tool']);
+    expect(session.view().running).toBe(true);
+    gate.resolve();
+    await expect.poll(() => lateResponseReturned).toBe(true);
+    expect(session.view().running).toBe(true);
     session.stop();
     await expect.poll(() => session.view().running).toBe(false);
-
-    // The second candidate had its calls applied but was still open, so it may be half built.
-    expect(session.view().candidates).toEqual({
-      request: REQUEST,
-      items: expectedItems(initial, [0]),
-      running: false,
+    expect(harness.state().history).toEqual({
+      past: [
+        { project: initial, label: 'Assistant: Revenue by company' },
+        { project: picked?.project, label: 'Assistant: Set the title to “Assistant title”' },
+      ],
+      present: applied(applied(initial, FIRST_CALLS), [
+        { name: 'text.set', input: { key: 'title', text: 'Assistant title' } },
+      ]),
+      future: [],
     });
-    expect(session.pickCandidate(0)).toBe(true);
-    expect(harness.state().history.past.map((entry) => entry.label)).toEqual([
-      'Assistant: Revenue by company',
+    expect(session.view().candidates).toBeUndefined();
+    expect(provider.chatBodies.map((body) => body.messages.at(-1)?.role)).toEqual([
+      'user',
+      'tool',
+      'user',
+      'tool',
     ]);
   });
 
@@ -467,8 +537,7 @@ describe('assistant candidates', () => {
 
   const LIMIT_COPY =
     'The assistant reached its limit before finishing. Only the charts it finished are shown.';
-  const FAILED_COPY =
-    'The assistant could not build the charts. Try again, or describe the chart another way.';
+  const FAILED_COPY = "Couldn't suggest charts";
   const opening: [string, string, unknown] = [
     'c1',
     'start_candidate',
@@ -505,7 +574,7 @@ describe('assistant candidates', () => {
           ['o2', 'data_renameColumn', { column: 'nope', name: 'Another name' }],
         ]),
       ],
-      '“nope” is not an editable source column.',
+      FAILED_COPY,
     ],
   ] as const)('ends a suggestion on %s with its own copy and no candidates', async (_name, steps, error) => {
     stubProvider(steps);
@@ -516,6 +585,18 @@ describe('assistant candidates', () => {
       items: [],
       running: false,
       error,
+      ...(error === FAILED_COPY
+        ? {
+            body: 'Your chart is unchanged.',
+            detail: _name.startsWith('a start_candidate')
+              ? '“title” must be 1 to 80 characters; it has 0.'
+              : _name.startsWith('operations')
+                ? 'No candidate is open. Call start_candidate before any chart operation.'
+                : '“nope” is not an editable source column.',
+            tone: 'danger',
+            retry: 'tryAgain',
+          }
+        : { tone: 'warning' }),
     });
   });
 });
