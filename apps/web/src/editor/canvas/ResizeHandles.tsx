@@ -302,8 +302,22 @@ export function ResizeHandles({
         <output className="type-data pointer-events-none absolute inset-x-0 top-full pt-2 text-center text-ink-2">
           {size.width} {'\u00d7'}{' '}
           {drag.current?.edge === 'width' ? (savedHeight ?? measuredHeight) : size.height}
+          {limitOf(drag.current?.edge, size, minHeight)}
         </output>
       )}
     </div>
   );
+}
+
+/** Names the limit a drag has reached, so an edge that stops moving says why. */
+function limitOf(
+  edge: Drag['edge'] | undefined,
+  size: { width: number; height: number },
+  minHeight: number,
+): string {
+  const width = edge !== 'height' && size.width;
+  const height = edge !== 'width' && size.height;
+  if (width === PREVIEW_WIDTH_RANGE.max || height === CHART_HEIGHT_RANGE.max) return ' · max';
+  if (width === PREVIEW_WIDTH_RANGE.min || height === minHeight) return ' · min';
+  return '';
 }
