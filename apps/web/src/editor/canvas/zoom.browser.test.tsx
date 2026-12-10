@@ -11,6 +11,7 @@ import { annotatedProject } from '../../test/fixtures/annotate-projects';
 import { expectUndo, typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
 import { preview, readDocument, type Studio, sectionHead } from '../../test/visualize-step';
+import { ZOOM_LEVELS } from './ZoomControl';
 
 function bars() {
   return newProject({
@@ -552,7 +553,10 @@ test('a handle drag past the desk keeps its zoom and leaves the right edge in vi
     .poll(() => [zoom(studio).element().textContent, paper.offsetWidth])
     .toEqual(['100%', 768]);
   await typeNumber(studio, 'Width in pixels', '1800');
-  await expect.element(zoom(studio)).not.toHaveTextContent('100%');
+  const fit = ZOOM_LEVELS.filter((level) => level <= 100 && (1800 * level) / 100 <= available).at(
+    -1,
+  );
+  await expect.element(zoom(studio)).toHaveTextContent(`${fit}%`);
   await typeNumber(studio, 'Width in pixels', '768');
   await expect.element(zoom(studio)).toHaveTextContent('100%');
 
@@ -592,7 +596,33 @@ test('arrow keys on the width handle keep the zoom', async () => {
   await handle.click();
   await studio.userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
   await expect.element(handle).toHaveAttribute('aria-valuenow', '1344');
+  await studio.userEvent.keyboard('{End}');
+  await expect.element(handle).toHaveAttribute('aria-valuenow', '2400');
+  const desk = await deskOf(studio).findElement();
+  // The focused edge stays in view at the kept zoom.
+  await expect
+    .poll(() => {
+      const right = handle.element().getBoundingClientRect().right;
+      const view = desk.getBoundingClientRect();
+      return right > view.left && right <= view.right;
+    })
+    .toBe(true);
   await typeNumber(studio, 'Width in pixels', '1600');
   await expect.element(handle).toHaveAttribute('aria-valuenow', '1600');
+  await expect.element(zoom(studio)).toHaveTextContent('67%');
+});
+
+test('an arrow key that cannot move the width edge leaves Fit width on', async () => {
+  const studio = await renderStudio({ project: bars() });
+  await typeNumber(studio, 'Width in pixels', '280');
+  const handle = studio.getByRole('separator', { name: 'Chart width', exact: true });
+  await expect.element(handle).toHaveAttribute('aria-valuenow', '280');
+  await handle.click();
+  await studio.userEvent.keyboard('{Home}{ArrowLeft}');
+  await expect.element(handle).toHaveAttribute('aria-valuenow', '280');
+  await studio
+    .getByRole('radiogroup', { name: 'Preview width' })
+    .getByText('Desktop', { exact: true })
+    .click();
   await expect.element(zoom(studio)).toHaveTextContent('67%');
 });

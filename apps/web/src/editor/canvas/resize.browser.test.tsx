@@ -230,7 +230,7 @@ test('the corner snaps both dimensions and dragging clamps at the height and wid
   await expect.poll(() => paper.offsetHeight).toBe(2400);
   await expect
     .element(studio.getByRole('status').filter({ hasText: /×/ }))
-    .toHaveTextContent(`${paper.offsetWidth} × 2400 · max`);
+    .toHaveTextContent(`${paper.offsetWidth} × 2400 max`);
   await release(studio);
   await expectUndo(studio, 'Set chart height');
   await studio.userEvent.keyboard('{Enter}');
@@ -243,10 +243,10 @@ test('the corner snaps both dimensions and dragging clamps at the height and wid
     .toMatch(new RegExp(`^\\d+ × ${paper.offsetHeight}$`));
   await move(studio, widthOrigin, -1000, 0);
   await expect.poll(() => paper.offsetWidth).toBe(280);
-  await expect.element(readout).toHaveTextContent(`280 × ${paper.offsetHeight} · min`);
+  await expect.element(readout).toHaveTextContent(`280 min × ${paper.offsetHeight}`);
   await move(studio, widthOrigin, 3000, 0);
   await expect.poll(() => paper.offsetWidth).toBe(2400);
-  await expect.element(readout).toHaveTextContent(`2400 × ${paper.offsetHeight} · max`);
+  await expect.element(readout).toHaveTextContent(`2400 max × ${paper.offsetHeight}`);
   await release(studio);
 });
 
