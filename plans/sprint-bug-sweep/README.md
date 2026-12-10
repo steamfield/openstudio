@@ -36,6 +36,7 @@ Seven user bug reports, each reproduced and root-caused before planning (finding
 - Phase 1 Linux run: 13 browser tests asserted a refusal's whole sentence; fixed by lane 1/fix. Lane 1/b's visible info live region duplicated the hidden announcer; reverted inline. EmbedSection "local CSP" and site publish "Replay" failed once under shard load and pass alone on main and on the branch; watching.
 - Phase 2 review (opus): 4 follow-ups, all upgraded to block and sent to lane 2/fix: a rejected cell draft lost silently on navigation; a grouped line chart still offered its own line chart; source-reading's chart-use refusal kept the old wording; the plotted-column paste branch had no test.
 - Lane 3/d (note ids, audit row 22) cut: every path into the editor repairs missing or duplicate note ids through withAnnotationIds (newProject, v1 migration, parseEnvelope, updateSpec, annotation.add), and import, View JSON, operations, assistant candidates, outside changes and MCP all pass through one of them. No reachable state to guard.
+- Final review (opus): 4 follow-ups, all sent to lane 3/fix: Try again on refusals that can't succeed (and the 3x image refusal outliving a scale change); an early unexpected failure claiming changes were kept; ending notices live inside the already-live log (double announcement); dead exportFailed action.
 
 ## Contracts and layout
 
