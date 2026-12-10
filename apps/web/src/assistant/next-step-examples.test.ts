@@ -125,7 +125,7 @@ it.each([
     name: 'grouped lines',
     type: 'line',
     assignment: { labels: ['year'], values: ['Rate'], groupBy: ['State'] },
-    expected: ['Show Rate by year as a line chart', TITLE_REQUEST],
+    expected: [TITLE_REQUEST],
   },
 ] satisfies {
   name: string;

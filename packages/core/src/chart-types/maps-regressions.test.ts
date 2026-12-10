@@ -230,7 +230,7 @@ describe('rereading the source under a choropleth', () => {
     expect(run(map, 'data.setHeaderRow', { on: false })).toEqual({
       ok: false,
       reason: 'refused',
-      message: 'State is used by the chart. Choose another field first.',
+      message: 'State is in the chart. Take it out in Visualize before changing the header row.',
     });
     expect(regionKeys(map)).toEqual(['48', '39']);
   });
@@ -239,7 +239,7 @@ describe('rereading the source under a choropleth', () => {
     expect(run(choropleth(), 'data.transpose', {})).toEqual({
       ok: false,
       reason: 'refused',
-      message: 'Rate is used by the chart. Choose another field first.',
+      message: 'Rate is in the chart. Take it out in Visualize before swapping rows and columns.',
     });
   });
 });

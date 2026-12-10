@@ -8,12 +8,18 @@ test.each([
     { message: 'This project exceeds 20 MB.', body: 'Reduce the source data before saving.' },
   ],
   [
-    'U.S. GDP is used by the chart. Choose another field first.',
-    { message: 'U.S. GDP is used by the chart.', body: 'Choose another field first.' },
+    'U.S. GDP is in the chart. Take it out in Visualize before changing the header row.',
+    {
+      message: 'U.S. GDP is in the chart.',
+      body: 'Take it out in Visualize before changing the header row.',
+    },
   ],
   [
-    'St. Louis is used by the chart. Choose another field first.',
-    { message: 'St. Louis is used by the chart.', body: 'Choose another field first.' },
+    'St. Louis is in the chart. Take it out in Visualize before swapping rows and columns.',
+    {
+      message: 'St. Louis is in the chart.',
+      body: 'Take it out in Visualize before swapping rows and columns.',
+    },
   ],
   [
     'D.C. and e.g. Mr. A. are labels. Choose another field first.',

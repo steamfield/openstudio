@@ -36,8 +36,7 @@ export function nextStepExamples(project: StudioProject, { rows }: { rows: boole
     assignment.labels?.length === 1 &&
     assignment.labels[0] === dimension?.name &&
     assignment.values?.length === 1 &&
-    assignment.values[0] === measure?.name &&
-    !assignment.groupBy?.length;
+    assignment.values[0] === measure?.name;
   return [
     ...(measure && dimension && !matchesChart
       ? [`Show ${measure.label} by ${dimension.label} as a ${time ? 'line' : 'bar'} chart`]
