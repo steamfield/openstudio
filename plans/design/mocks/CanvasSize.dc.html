@@ -1,0 +1,1188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The paper at exactly the preview width with a Height field in the canvas toolbar, resize handles on the paper’s right and bottom edges and corner, a desk that scrolls when the paper is wider, and a zoom control at the desk’s bottom-right. A table has no height and only the width handle.">
+<title>Canvas size: height, resize handles and zoom</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; min-height: 100vh; padding: 64px; display: flex; flex-direction: column; gap: 96px; background: var(--panel); color: var(--ink); font: 400 13px/18px var(--font-sans)">
+ <aside aria-label="Board note" style="width: 900px; display: grid; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--line); background: var(--canvas); color: var(--ink-2); font: 400 14px/20px var(--font-sans)"><p style="margin: 0">Spec: chart size (sprint/chart-size). State: a column chart on Visualize, Refine, at the Tablet preview, then a table. The height is saved on the chart through layout.setHeight (one undo step, "Set chart height", "Reset chart height" when cleared), 200 to 2400 px, 320 for small multiples. The preview width stays editor state, as today.</p><p style="margin: 0">Drawn: Height in the canvas toolbar, Auto and 520 px; the paper at exactly the preview width, the desk scrolling sideways when it is wider; right, bottom and corner resize handles at rest, hovered and dragged with the live readout; zoom, closed and with its menu open at 67%; a table, where Height is disabled and only the right handle exists.</p><p style="margin: 0">Decisions: the table's reason sits in the toolbar's caption line (where the year note goes), tied to the field by aria-describedby, because a disabled field takes no focus or hover. Focus on a handle draws the accent line at 2px, the focus-ring width; hover draws it at 1px. Zoom steps follow a ladder (25, 33, 50, 67, 75, 100, 125, 150, 200), so 67% is one press below 75%. Zoom scales only the drawing on the desk; the handles stay at screen size.</p><p style="margin: 0">Left out: zoom shortcuts in the menu (DESIGN.md lists them), a height readout on hover, handles on Publish's preview.</p><p style="margin: 0">Proposed copy: "Height", "Auto", "Clear height", "Tables grow with their rows.", "Chart width", "Chart height", "Zoom out", "Zoom in", "Fit width".</p></aside>
+ <div style="display: flex; align-items: flex-start; gap: 96px">
+  <section aria-label="At rest: Tablet, height Auto, only the corner grip shows" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">At rest: Tablet, height Auto, only the corner grip shows</h2>
+    <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
+<div class="os-shell" style="height: 900px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Unemployment rate, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Unemployment rate</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main class="os-desk" aria-label="Desk" style="grid-template-rows: auto minmax(0, 1fr)">
+    <div style="display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); background: var(--canvas)">
+      <div style="display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-6); min-width: 0">
+        <div style="display: flex; align-items: center; gap: var(--space-2)">
+          <span class="os-field-label">Preview width</span>
+          <div class="os-segmented" role="group" aria-label="Preview width"><button class="os-segment" type="button" aria-pressed="false">Phone</button><button class="os-segment" type="button" aria-pressed="true">Tablet</button><button class="os-segment" type="button" aria-pressed="false">Desktop</button></div>
+          <label class="os-number" style="width: 96px"><input type="text" inputmode="numeric" value="768" aria-label="Width in pixels"><span class="os-number-unit">px</span></label>
+        </div>
+        <div style="display: flex; align-items: center; gap: var(--space-2)">
+          <span class="os-field-label">Height</span>
+          <label class="os-number" style="width: 96px"><input type="text" inputmode="numeric" value="" placeholder="Auto" aria-label="Height in pixels"></label>
+        </div>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: var(--space-1)">
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Redo" disabled>
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost" type="button">Replay</button>
+        </div>
+      </div>
+      <p style="display: flex; flex-wrap: wrap; gap: 0 var(--space-2); margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)"><span>Click any part of the chart to change it.</span></p>
+    </div>
+    <div style="position: relative; min-height: 0; overflow: hidden">
+      <div class="os-stage" style="justify-items: safe center; height: 100%; box-sizing: border-box; overflow: hidden">
+        <div>
+          <div style="position: relative; width: 768px; height: 485px">
+            <div class="os-paper" style="box-sizing: border-box; width: 768px; height: 485px; max-width: none"><article style="box-sizing: border-box; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: var(--font-chart); color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: var(--font-chart); font-size: 22px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Unemployment averaged 8.1% in 2020</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">U.S. unemployment rate, average of monthly rates, 2015 to 2024</p>
+          <svg viewBox="0 0 718 337" width="718" height="337" role="img" aria-label="Column chart of the U.S. unemployment rate by year, 2015 to 2024. It averaged 8.1% in 2020." style="display: block; font-family: var(--font-chart)"><g style="stroke: var(--chart-grid)" stroke-width="1"><line x1="28" y1="213.2" x2="718" y2="213.2"></line><line x1="28" y1="116.8" x2="718" y2="116.8"></line><line x1="28" y1="20.5" x2="718" y2="20.5"></line></g><g font-size="11" style="fill: var(--chart-muted)"><text x="0" y="313.0">0%</text><text x="0" y="216.7">3%</text><text x="0" y="120.3">6%</text><text x="0" y="24.0">9%</text></g><rect x="379.9" y="20" width="55.2" height="289" style="fill: var(--chart-grid)" opacity="0.6"></rect><g style="fill: var(--chart-series)"><rect x="47.3" y="138.8" width="30.4" height="170.2"></rect><rect x="116.3" y="151.7" width="30.4" height="157.3"></rect><rect x="185.3" y="167.7" width="30.4" height="141.3"></rect><rect x="254.3" y="183.8" width="30.4" height="125.2"></rect><rect x="323.3" y="190.2" width="30.4" height="118.8"></rect><rect x="461.3" y="135.6" width="30.4" height="173.4"></rect><rect x="530.3" y="193.4" width="30.4" height="115.6"></rect><rect x="599.3" y="193.4" width="30.4" height="115.6"></rect><rect x="668.3" y="180.6" width="30.4" height="128.4"></rect></g><rect x="392.3" y="48.9" width="30.4" height="260.1" style="fill: var(--chart-highlight)"></rect><text x="407.5" y="41.9" font-size="12" font-weight="600" text-anchor="middle" style="fill: var(--chart-ink)">8.1%</text><line x1="437.1" y1="71.9" x2="448.1" y2="71.9" stroke-width="1" style="stroke: var(--chart-ink-2)"></line><text x="452.1" y="69.4" font-size="11" style="fill: var(--chart-ink-2)"><tspan x="452.1">Monthly peak of 14.8%</tspan><tspan x="452.1" dy="14">in April</tspan></text><line x1="28" y1="309.5" x2="718" y2="309.5" stroke-width="1" style="stroke: var(--chart-ink)"></line><g font-size="11" text-anchor="middle" style="fill: var(--chart-muted)"><text x="62.5" y="327">2015</text><text x="131.5" y="327">2016</text><text x="200.5" y="327">2017</text><text x="269.5" y="327">2018</text><text x="338.5" y="327">2019</text><text x="407.5" y="327" font-weight="600" style="fill: var(--chart-ink)">2020</text><text x="476.5" y="327">2021</text><text x="545.5" y="327">2022</text><text x="614.5" y="327">2023</text><text x="683.5" y="327">2024</text></g></svg>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Bureau of Labor Statistics, via FRED</p></div>
+        </article></div>
+            <div role="separator" aria-orientation="vertical" aria-label="Chart width" aria-valuenow="768" aria-valuemin="280" aria-valuemax="1600" tabindex="0" style="position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; cursor: ew-resize"></div><div role="separator" aria-orientation="horizontal" aria-label="Chart height" aria-valuenow="485" aria-valuemin="200" aria-valuemax="2400" tabindex="0" style="position: absolute; left: 0; right: 0; bottom: -4px; height: 8px; cursor: ns-resize"></div><div aria-hidden="true" style="position: absolute; right: -4px; bottom: -4px; width: 8px; height: 8px; box-sizing: border-box; border: 1px solid; background: var(--canvas); border-color: var(--line-control); cursor: nwse-resize"></div>
+            
+          </div>
+          
+        </div>
+      </div>
+      <div role="group" aria-label="Zoom" style="position: absolute; right: var(--space-4); bottom: var(--space-4); z-index: 2; display: flex; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--radius-xs); background: var(--canvas)">
+          
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Zoom out" style="height: 26px; border: 0; border-radius: 0"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px"><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128Z"></path></svg></button>
+          <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Zoom, 100%" style="height: 26px; border: 0; border-radius: 0; width: 52px; padding: 0; justify-content: center; border-inline: 1px solid var(--line); font: 400 12px/16px var(--font-mono); ">100%</button>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Zoom in" style="height: 26px; border: 0; border-radius: 0"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"></path></svg></button>
+        </div>
+      
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Inspector" style="grid-template-rows: auto minmax(0, 1fr) auto">
+    <div class="os-tabs" role="tablist">
+      <a class="os-tab" role="tab" aria-selected="false" href="ChartType.dc.html" style="text-decoration: none">Chart type</a>
+      <a class="os-tab" role="tab" aria-selected="true" href="Main.dc.html" style="text-decoration: none">Refine</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="text-decoration: none">Annotate</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="text-decoration: none">Layout</a>
+    </div>
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Horizontal axis</span>
+            <span class="os-section-meta">Years, 2015 to 2024</span>
+          </button>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Vertical axis</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Range</span>
+              <div style="display: flex; align-items: center; gap: var(--space-2)">
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="" placeholder="0" aria-label="Range minimum"><span class="os-number-unit">%</span></label>
+                <span style="color: var(--muted); font-size: 12px">to</span>
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="" placeholder="9" aria-label="Range maximum"><span class="os-number-unit">%</span></label>
+              </div>
+            </div>
+            <p class="os-field-help">Enter both ends, or clear both for the automatic range.</p>
+            <div class="os-field">
+              <span class="os-field-label">Ticks</span>
+              <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="" placeholder="4" aria-label="Number of ticks"></label>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Grid</span>
+              <div class="os-segmented" role="group" aria-label="Grid"><button class="os-segment" type="button" aria-pressed="true">Automatic</button><button class="os-segment" type="button" aria-pressed="false">On</button><button class="os-segment" type="button" aria-pressed="false">Off</button></div>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Decimals</span>
+              <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="1" aria-label="Decimals"></label>
+            </div>
+            <label class="os-choice"><input class="os-checkbox" type="checkbox"><span>Thousands separator</span></label>
+            <div class="os-field">
+              <span class="os-field-label">Suffix</span>
+              <input class="os-input" type="text" value="%" aria-label="Axis suffix" style="width: 72px">
+            </div>
+            <p class="os-field-help" role="status">In your data, 5.3 is shown as <span style="color: var(--ink); font: 500 12px/16px var(--font-mono)">5.3%</span>. <button class="os-btn-text" type="button">Write a custom format</button></p>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Colors</span>
+            <span class="os-section-meta">2020 highlighted</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Color by</span>
+              <div class="os-segmented" role="group" aria-label="Color by"><button class="os-segment" type="button" aria-pressed="false">Bars</button><button class="os-segment" type="button" aria-pressed="true">Highlight</button></div>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Highlighted bar</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Highlighted bar"><span>2020</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Labels</span>
+          </button>
+          <div class="os-section-body">
+            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch" checked><span>Show value labels</span></label>
+            <div class="os-field">
+              <span class="os-field-label">Placement</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Placement"><span>Automatic</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Prefix</span>
+              <input class="os-input" type="text" value="" aria-label="Label prefix" style="width: 72px">
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Suffix</span>
+              <input class="os-input" type="text" value="%" aria-label="Label suffix" style="width: 72px">
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Bars</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Spacing</span>
+              <div class="os-slider-row">
+                <input class="os-slider" type="range" min="0" max="90" value="56" aria-label="Bar spacing" style="--os-fill: 62%">
+                <label class="os-number"><input type="text" inputmode="numeric" value="56" aria-label="Bar spacing in percent"><span class="os-number-unit">%</span></label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Sorting</span>
+            <span class="os-section-meta">Data order</span>
+          </button>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn" href="ChartType.dc.html">Back</a><a class="os-btn os-btn-primary" href="Annotate.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+    </div>
+  </section>
+  <section aria-label="Height 520 px, the pointer on the bottom edge" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">Height 520 px, the pointer on the bottom edge</h2>
+    <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
+<div class="os-shell" style="height: 900px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Unemployment rate, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Unemployment rate</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main class="os-desk" aria-label="Desk" style="grid-template-rows: auto minmax(0, 1fr)">
+    <div style="display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); background: var(--canvas)">
+      <div style="display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-6); min-width: 0">
+        <div style="display: flex; align-items: center; gap: var(--space-2)">
+          <span class="os-field-label">Preview width</span>
+          <div class="os-segmented" role="group" aria-label="Preview width"><button class="os-segment" type="button" aria-pressed="false">Phone</button><button class="os-segment" type="button" aria-pressed="true">Tablet</button><button class="os-segment" type="button" aria-pressed="false">Desktop</button></div>
+          <label class="os-number" style="width: 96px"><input type="text" inputmode="numeric" value="768" aria-label="Width in pixels"><span class="os-number-unit">px</span></label>
+        </div>
+        <div style="display: flex; align-items: center; gap: var(--space-2)">
+          <span class="os-field-label">Height</span>
+          <label class="os-number" style="width: 96px"><input type="text" inputmode="numeric" value="520" aria-label="Height in pixels"><span class="os-number-unit" style="padding-right: 2px">px</span><button class="os-btn os-btn-ghost" type="button" aria-label="Clear height" style="flex: none; width: 22px; height: 22px; padding: 0; margin-right: 2px; justify-content: center; color: var(--muted)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button></label>
+        </div>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: var(--space-1)">
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Redo" disabled>
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost" type="button">Replay</button>
+        </div>
+      </div>
+      <p style="display: flex; flex-wrap: wrap; gap: 0 var(--space-2); margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)"><span>Click any part of the chart to change it.</span></p>
+    </div>
+    <div style="position: relative; min-height: 0; overflow: hidden">
+      <div class="os-stage" style="justify-items: safe center; height: 100%; box-sizing: border-box; overflow: hidden">
+        <div>
+          <div style="position: relative; width: 768px; height: 520px">
+            <div class="os-paper" style="box-sizing: border-box; width: 768px; height: 520px; max-width: none"><article style="box-sizing: border-box; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: var(--font-chart); color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: var(--font-chart); font-size: 22px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Unemployment averaged 8.1% in 2020</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">U.S. unemployment rate, average of monthly rates, 2015 to 2024</p>
+          <svg viewBox="0 0 718 372" width="718" height="372" role="img" aria-label="Column chart of the U.S. unemployment rate by year, 2015 to 2024. It averaged 8.1% in 2020." style="display: block; font-family: var(--font-chart)"><g style="stroke: var(--chart-grid)" stroke-width="1"><line x1="28" y1="236.5" x2="718" y2="236.5"></line><line x1="28" y1="128.5" x2="718" y2="128.5"></line><line x1="28" y1="20.5" x2="718" y2="20.5"></line></g><g font-size="11" style="fill: var(--chart-muted)"><text x="0" y="348.0">0%</text><text x="0" y="240.0">3%</text><text x="0" y="132.0">6%</text><text x="0" y="24.0">9%</text></g><rect x="379.9" y="20" width="55.2" height="324" style="fill: var(--chart-grid)" opacity="0.6"></rect><g style="fill: var(--chart-series)"><rect x="47.3" y="153.2" width="30.4" height="190.8"></rect><rect x="116.3" y="167.6" width="30.4" height="176.4"></rect><rect x="185.3" y="185.6" width="30.4" height="158.4"></rect><rect x="254.3" y="203.6" width="30.4" height="140.4"></rect><rect x="323.3" y="210.8" width="30.4" height="133.2"></rect><rect x="461.3" y="149.6" width="30.4" height="194.4"></rect><rect x="530.3" y="214.4" width="30.4" height="129.6"></rect><rect x="599.3" y="214.4" width="30.4" height="129.6"></rect><rect x="668.3" y="200.0" width="30.4" height="144.0"></rect></g><rect x="392.3" y="52.4" width="30.4" height="291.6" style="fill: var(--chart-highlight)"></rect><text x="407.5" y="45.4" font-size="12" font-weight="600" text-anchor="middle" style="fill: var(--chart-ink)">8.1%</text><line x1="437.1" y1="78.1" x2="448.1" y2="78.1" stroke-width="1" style="stroke: var(--chart-ink-2)"></line><text x="452.1" y="75.6" font-size="11" style="fill: var(--chart-ink-2)"><tspan x="452.1">Monthly peak of 14.8%</tspan><tspan x="452.1" dy="14">in April</tspan></text><line x1="28" y1="344.5" x2="718" y2="344.5" stroke-width="1" style="stroke: var(--chart-ink)"></line><g font-size="11" text-anchor="middle" style="fill: var(--chart-muted)"><text x="62.5" y="362">2015</text><text x="131.5" y="362">2016</text><text x="200.5" y="362">2017</text><text x="269.5" y="362">2018</text><text x="338.5" y="362">2019</text><text x="407.5" y="362" font-weight="600" style="fill: var(--chart-ink)">2020</text><text x="476.5" y="362">2021</text><text x="545.5" y="362">2022</text><text x="614.5" y="362">2023</text><text x="683.5" y="362">2024</text></g></svg>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Bureau of Labor Statistics, via FRED</p></div>
+        </article></div>
+            <div role="separator" aria-orientation="vertical" aria-label="Chart width" aria-valuenow="768" aria-valuemin="280" aria-valuemax="1600" tabindex="0" style="position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; cursor: ew-resize"></div><div role="separator" aria-orientation="horizontal" aria-label="Chart height" aria-valuenow="520" aria-valuemin="200" aria-valuemax="2400" tabindex="0" style="position: absolute; left: 0; right: 0; bottom: -4px; height: 8px; cursor: ns-resize"><span style="position: absolute; background: var(--accent); left: 0; right: 0; top: 3px; height: 1px"></span></div><div aria-hidden="true" style="position: absolute; right: -4px; bottom: -4px; width: 8px; height: 8px; box-sizing: border-box; border: 1px solid; background: var(--canvas); border-color: var(--line-control); cursor: nwse-resize"></div>
+            <svg aria-hidden="true" width="22" height="22" viewBox="-11 -11 22 22" style="position: absolute; left: 459px; top: 513px; z-index: 3; overflow: visible; pointer-events: none"><g transform="rotate(0)"><path d="M0,-10 L5,-4 L1.6,-4 L1.6,4 L5,4 L0,10 L-5,4 L-1.6,4 L-1.6,-4 L-5,-4 Z" fill="#000" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"></path></g></svg>
+          </div>
+          
+        </div>
+      </div>
+      <div role="group" aria-label="Zoom" style="position: absolute; right: var(--space-4); bottom: var(--space-4); z-index: 2; display: flex; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--radius-xs); background: var(--canvas)">
+          
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Zoom out" style="height: 26px; border: 0; border-radius: 0"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px"><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128Z"></path></svg></button>
+          <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Zoom, 100%" style="height: 26px; border: 0; border-radius: 0; width: 52px; padding: 0; justify-content: center; border-inline: 1px solid var(--line); font: 400 12px/16px var(--font-mono); ">100%</button>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Zoom in" style="height: 26px; border: 0; border-radius: 0"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"></path></svg></button>
+        </div>
+      
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Inspector" style="grid-template-rows: auto minmax(0, 1fr) auto">
+    <div class="os-tabs" role="tablist">
+      <a class="os-tab" role="tab" aria-selected="false" href="ChartType.dc.html" style="text-decoration: none">Chart type</a>
+      <a class="os-tab" role="tab" aria-selected="true" href="Main.dc.html" style="text-decoration: none">Refine</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="text-decoration: none">Annotate</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="text-decoration: none">Layout</a>
+    </div>
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Horizontal axis</span>
+            <span class="os-section-meta">Years, 2015 to 2024</span>
+          </button>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Vertical axis</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Range</span>
+              <div style="display: flex; align-items: center; gap: var(--space-2)">
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="" placeholder="0" aria-label="Range minimum"><span class="os-number-unit">%</span></label>
+                <span style="color: var(--muted); font-size: 12px">to</span>
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="" placeholder="9" aria-label="Range maximum"><span class="os-number-unit">%</span></label>
+              </div>
+            </div>
+            <p class="os-field-help">Enter both ends, or clear both for the automatic range.</p>
+            <div class="os-field">
+              <span class="os-field-label">Ticks</span>
+              <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="" placeholder="4" aria-label="Number of ticks"></label>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Grid</span>
+              <div class="os-segmented" role="group" aria-label="Grid"><button class="os-segment" type="button" aria-pressed="true">Automatic</button><button class="os-segment" type="button" aria-pressed="false">On</button><button class="os-segment" type="button" aria-pressed="false">Off</button></div>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Decimals</span>
+              <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="1" aria-label="Decimals"></label>
+            </div>
+            <label class="os-choice"><input class="os-checkbox" type="checkbox"><span>Thousands separator</span></label>
+            <div class="os-field">
+              <span class="os-field-label">Suffix</span>
+              <input class="os-input" type="text" value="%" aria-label="Axis suffix" style="width: 72px">
+            </div>
+            <p class="os-field-help" role="status">In your data, 5.3 is shown as <span style="color: var(--ink); font: 500 12px/16px var(--font-mono)">5.3%</span>. <button class="os-btn-text" type="button">Write a custom format</button></p>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Colors</span>
+            <span class="os-section-meta">2020 highlighted</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Color by</span>
+              <div class="os-segmented" role="group" aria-label="Color by"><button class="os-segment" type="button" aria-pressed="false">Bars</button><button class="os-segment" type="button" aria-pressed="true">Highlight</button></div>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Highlighted bar</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Highlighted bar"><span>2020</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Labels</span>
+          </button>
+          <div class="os-section-body">
+            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch" checked><span>Show value labels</span></label>
+            <div class="os-field">
+              <span class="os-field-label">Placement</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Placement"><span>Automatic</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Prefix</span>
+              <input class="os-input" type="text" value="" aria-label="Label prefix" style="width: 72px">
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Suffix</span>
+              <input class="os-input" type="text" value="%" aria-label="Label suffix" style="width: 72px">
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Bars</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Spacing</span>
+              <div class="os-slider-row">
+                <input class="os-slider" type="range" min="0" max="90" value="56" aria-label="Bar spacing" style="--os-fill: 62%">
+                <label class="os-number"><input type="text" inputmode="numeric" value="56" aria-label="Bar spacing in percent"><span class="os-number-unit">%</span></label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Sorting</span>
+            <span class="os-section-meta">Data order</span>
+          </button>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn" href="ChartType.dc.html">Back</a><a class="os-btn os-btn-primary" href="Annotate.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+    </div>
+  </section>
+  <section aria-label="Dragging the corner, the size live under the paper" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">Dragging the corner, the size live under the paper</h2>
+    <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
+<div class="os-shell" style="height: 900px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Unemployment rate, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Unemployment rate</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main class="os-desk" aria-label="Desk" style="grid-template-rows: auto minmax(0, 1fr)">
+    <div style="display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); background: var(--canvas)">
+      <div style="display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-6); min-width: 0">
+        <div style="display: flex; align-items: center; gap: var(--space-2)">
+          <span class="os-field-label">Preview width</span>
+          <div class="os-segmented" role="group" aria-label="Preview width"><button class="os-segment" type="button" aria-pressed="false">Phone</button><button class="os-segment" type="button" aria-pressed="false">Tablet</button><button class="os-segment" type="button" aria-pressed="false">Desktop</button></div>
+          <label class="os-number" style="width: 96px"><input type="text" inputmode="numeric" value="896" aria-label="Width in pixels"><span class="os-number-unit">px</span></label>
+        </div>
+        <div style="display: flex; align-items: center; gap: var(--space-2)">
+          <span class="os-field-label">Height</span>
+          <label class="os-number" style="width: 96px"><input type="text" inputmode="numeric" value="580" aria-label="Height in pixels"><span class="os-number-unit" style="padding-right: 2px">px</span><button class="os-btn os-btn-ghost" type="button" aria-label="Clear height" style="flex: none; width: 22px; height: 22px; padding: 0; margin-right: 2px; justify-content: center; color: var(--muted)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button></label>
+        </div>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: var(--space-1)">
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Redo" disabled>
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost" type="button">Replay</button>
+        </div>
+      </div>
+      <p style="display: flex; flex-wrap: wrap; gap: 0 var(--space-2); margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)"><span>Click any part of the chart to change it.</span></p>
+    </div>
+    <div style="position: relative; min-height: 0; overflow: hidden">
+      <div class="os-stage" style="justify-items: safe center; height: 100%; box-sizing: border-box; overflow: hidden">
+        <div>
+          <div style="position: relative; width: 896px; height: 580px">
+            <div class="os-paper" style="box-sizing: border-box; width: 896px; height: 580px; max-width: none"><article style="box-sizing: border-box; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: var(--font-chart); color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: var(--font-chart); font-size: 22px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Unemployment averaged 8.1% in 2020</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">U.S. unemployment rate, average of monthly rates, 2015 to 2024</p>
+          <svg viewBox="0 0 846 432" width="846" height="432" role="img" aria-label="Column chart of the U.S. unemployment rate by year, 2015 to 2024. It averaged 8.1% in 2020." style="display: block; font-family: var(--font-chart)"><g style="stroke: var(--chart-grid)" stroke-width="1"><line x1="28" y1="276.5" x2="846" y2="276.5"></line><line x1="28" y1="148.5" x2="846" y2="148.5"></line><line x1="28" y1="20.5" x2="846" y2="20.5"></line></g><g font-size="11" style="fill: var(--chart-muted)"><text x="0" y="408.0">0%</text><text x="0" y="280.0">3%</text><text x="0" y="152.0">6%</text><text x="0" y="24.0">9%</text></g><rect x="445.2" y="20" width="65.4" height="384" style="fill: var(--chart-grid)" opacity="0.6"></rect><g style="fill: var(--chart-series)"><rect x="50.9" y="177.9" width="36.0" height="226.1"></rect><rect x="132.7" y="194.9" width="36.0" height="209.1"></rect><rect x="214.5" y="216.3" width="36.0" height="187.7"></rect><rect x="296.3" y="237.6" width="36.0" height="166.4"></rect><rect x="378.1" y="246.1" width="36.0" height="157.9"></rect><rect x="541.7" y="173.6" width="36.0" height="230.4"></rect><rect x="623.5" y="250.4" width="36.0" height="153.6"></rect><rect x="705.3" y="250.4" width="36.0" height="153.6"></rect><rect x="787.1" y="233.3" width="36.0" height="170.7"></rect></g><rect x="459.9" y="58.4" width="36.0" height="345.6" style="fill: var(--chart-highlight)"></rect><text x="477.9" y="51.4" font-size="12" font-weight="600" text-anchor="middle" style="fill: var(--chart-ink)">8.1%</text><line x1="512.6" y1="88.8" x2="523.6" y2="88.8" stroke-width="1" style="stroke: var(--chart-ink-2)"></line><text x="527.6" y="86.3" font-size="11" style="fill: var(--chart-ink-2)"><tspan x="527.6">Monthly peak of 14.8%</tspan><tspan x="527.6" dy="14">in April</tspan></text><line x1="28" y1="404.5" x2="846" y2="404.5" stroke-width="1" style="stroke: var(--chart-ink)"></line><g font-size="11" text-anchor="middle" style="fill: var(--chart-muted)"><text x="68.9" y="422">2015</text><text x="150.7" y="422">2016</text><text x="232.5" y="422">2017</text><text x="314.3" y="422">2018</text><text x="396.1" y="422">2019</text><text x="477.9" y="422" font-weight="600" style="fill: var(--chart-ink)">2020</text><text x="559.7" y="422">2021</text><text x="641.5" y="422">2022</text><text x="723.3" y="422">2023</text><text x="805.1" y="422">2024</text></g></svg>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Bureau of Labor Statistics, via FRED</p></div>
+        </article></div>
+            <div role="separator" aria-orientation="vertical" aria-label="Chart width" aria-valuenow="896" aria-valuemin="280" aria-valuemax="1600" tabindex="0" style="position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; cursor: ew-resize"><span style="position: absolute; background: var(--accent); top: 0; bottom: 0; left: 3px; width: 1px"></span></div><div role="separator" aria-orientation="horizontal" aria-label="Chart height" aria-valuenow="580" aria-valuemin="200" aria-valuemax="2400" tabindex="0" style="position: absolute; left: 0; right: 0; bottom: -4px; height: 8px; cursor: ns-resize"><span style="position: absolute; background: var(--accent); left: 0; right: 0; top: 3px; height: 1px"></span></div><div aria-hidden="true" style="position: absolute; right: -4px; bottom: -4px; width: 8px; height: 8px; box-sizing: border-box; border: 1px solid; background: var(--accent); border-color: var(--accent); cursor: nwse-resize"></div>
+            <svg aria-hidden="true" width="22" height="22" viewBox="-11 -11 22 22" style="position: absolute; left: 898px; top: 582px; z-index: 3; overflow: visible; pointer-events: none"><g transform="rotate(-45)"><path d="M0,-10 L5,-4 L1.6,-4 L1.6,4 L5,4 L0,10 L-5,4 L-1.6,4 L-1.6,-4 L-5,-4 Z" fill="#000" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"></path></g></svg>
+          </div>
+          <p aria-hidden="true" style="margin: var(--space-2) 0 0; text-align: center; color: var(--ink); font: 400 12px/16px var(--font-mono)">896 × 580</p>
+        </div>
+      </div>
+      <div role="group" aria-label="Zoom" style="position: absolute; right: var(--space-4); bottom: var(--space-4); z-index: 2; display: flex; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--radius-xs); background: var(--canvas)">
+          
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Zoom out" style="height: 26px; border: 0; border-radius: 0"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px"><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128Z"></path></svg></button>
+          <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Zoom, 100%" style="height: 26px; border: 0; border-radius: 0; width: 52px; padding: 0; justify-content: center; border-inline: 1px solid var(--line); font: 400 12px/16px var(--font-mono); ">100%</button>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Zoom in" style="height: 26px; border: 0; border-radius: 0"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"></path></svg></button>
+        </div>
+      
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Inspector" style="grid-template-rows: auto minmax(0, 1fr) auto">
+    <div class="os-tabs" role="tablist">
+      <a class="os-tab" role="tab" aria-selected="false" href="ChartType.dc.html" style="text-decoration: none">Chart type</a>
+      <a class="os-tab" role="tab" aria-selected="true" href="Main.dc.html" style="text-decoration: none">Refine</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="text-decoration: none">Annotate</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="text-decoration: none">Layout</a>
+    </div>
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Horizontal axis</span>
+            <span class="os-section-meta">Years, 2015 to 2024</span>
+          </button>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Vertical axis</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Range</span>
+              <div style="display: flex; align-items: center; gap: var(--space-2)">
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="" placeholder="0" aria-label="Range minimum"><span class="os-number-unit">%</span></label>
+                <span style="color: var(--muted); font-size: 12px">to</span>
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="" placeholder="9" aria-label="Range maximum"><span class="os-number-unit">%</span></label>
+              </div>
+            </div>
+            <p class="os-field-help">Enter both ends, or clear both for the automatic range.</p>
+            <div class="os-field">
+              <span class="os-field-label">Ticks</span>
+              <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="" placeholder="4" aria-label="Number of ticks"></label>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Grid</span>
+              <div class="os-segmented" role="group" aria-label="Grid"><button class="os-segment" type="button" aria-pressed="true">Automatic</button><button class="os-segment" type="button" aria-pressed="false">On</button><button class="os-segment" type="button" aria-pressed="false">Off</button></div>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Decimals</span>
+              <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="1" aria-label="Decimals"></label>
+            </div>
+            <label class="os-choice"><input class="os-checkbox" type="checkbox"><span>Thousands separator</span></label>
+            <div class="os-field">
+              <span class="os-field-label">Suffix</span>
+              <input class="os-input" type="text" value="%" aria-label="Axis suffix" style="width: 72px">
+            </div>
+            <p class="os-field-help" role="status">In your data, 5.3 is shown as <span style="color: var(--ink); font: 500 12px/16px var(--font-mono)">5.3%</span>. <button class="os-btn-text" type="button">Write a custom format</button></p>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Colors</span>
+            <span class="os-section-meta">2020 highlighted</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Color by</span>
+              <div class="os-segmented" role="group" aria-label="Color by"><button class="os-segment" type="button" aria-pressed="false">Bars</button><button class="os-segment" type="button" aria-pressed="true">Highlight</button></div>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Highlighted bar</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Highlighted bar"><span>2020</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Labels</span>
+          </button>
+          <div class="os-section-body">
+            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch" checked><span>Show value labels</span></label>
+            <div class="os-field">
+              <span class="os-field-label">Placement</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Placement"><span>Automatic</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Prefix</span>
+              <input class="os-input" type="text" value="" aria-label="Label prefix" style="width: 72px">
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Suffix</span>
+              <input class="os-input" type="text" value="%" aria-label="Label suffix" style="width: 72px">
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Bars</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Spacing</span>
+              <div class="os-slider-row">
+                <input class="os-slider" type="range" min="0" max="90" value="56" aria-label="Bar spacing" style="--os-fill: 62%">
+                <label class="os-number"><input type="text" inputmode="numeric" value="56" aria-label="Bar spacing in percent"><span class="os-number-unit">%</span></label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Sorting</span>
+            <span class="os-section-meta">Data order</span>
+          </button>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn" href="ChartType.dc.html">Back</a><a class="os-btn os-btn-primary" href="Annotate.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+    </div>
+  </section>
+ </div>
+ <div style="display: flex; align-items: flex-start; gap: 96px">
+  <section aria-label="Desktop at 1280, wider than the desk: the desk scrolls" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">Desktop at 1280, wider than the desk: the desk scrolls</h2>
+    <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
+<div class="os-shell" style="height: 900px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Unemployment rate, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Unemployment rate</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main class="os-desk" aria-label="Desk" style="grid-template-rows: auto minmax(0, 1fr)">
+    <div style="display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); background: var(--canvas)">
+      <div style="display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-6); min-width: 0">
+        <div style="display: flex; align-items: center; gap: var(--space-2)">
+          <span class="os-field-label">Preview width</span>
+          <div class="os-segmented" role="group" aria-label="Preview width"><button class="os-segment" type="button" aria-pressed="false">Phone</button><button class="os-segment" type="button" aria-pressed="false">Tablet</button><button class="os-segment" type="button" aria-pressed="true">Desktop</button></div>
+          <label class="os-number" style="width: 96px"><input type="text" inputmode="numeric" value="1280" aria-label="Width in pixels"><span class="os-number-unit">px</span></label>
+        </div>
+        <div style="display: flex; align-items: center; gap: var(--space-2)">
+          <span class="os-field-label">Height</span>
+          <label class="os-number" style="width: 96px"><input type="text" inputmode="numeric" value="" placeholder="Auto" aria-label="Height in pixels"></label>
+        </div>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: var(--space-1)">
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Redo" disabled>
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost" type="button">Replay</button>
+        </div>
+      </div>
+      <p style="display: flex; flex-wrap: wrap; gap: 0 var(--space-2); margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)"><span>Click any part of the chart to change it.</span></p>
+    </div>
+    <div style="position: relative; min-height: 0; overflow: hidden">
+      <div class="os-stage" style="justify-items: safe center; height: 100%; box-sizing: border-box; overflow: hidden">
+        <div>
+          <div style="position: relative; width: 1280px; height: 568px">
+            <div class="os-paper" style="box-sizing: border-box; width: 1280px; height: 568px; max-width: none"><article style="box-sizing: border-box; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: var(--font-chart); color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: var(--font-chart); font-size: 22px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Unemployment averaged 8.1% in 2020</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">U.S. unemployment rate, average of monthly rates, 2015 to 2024</p>
+          <svg viewBox="0 0 1230 420" width="1230" height="420" role="img" aria-label="Column chart of the U.S. unemployment rate by year, 2015 to 2024. It averaged 8.1% in 2020." style="display: block; font-family: var(--font-chart)"><g style="stroke: var(--chart-grid)" stroke-width="1"><line x1="28" y1="268.5" x2="1230" y2="268.5"></line><line x1="28" y1="144.5" x2="1230" y2="144.5"></line><line x1="28" y1="20.5" x2="1230" y2="20.5"></line></g><g font-size="11" style="fill: var(--chart-muted)"><text x="0" y="396.0">0%</text><text x="0" y="272.0">3%</text><text x="0" y="148.0">6%</text><text x="0" y="24.0">9%</text></g><rect x="641.0" y="20" width="96.2" height="372" style="fill: var(--chart-grid)" opacity="0.6"></rect><g style="fill: var(--chart-series)"><rect x="61.7" y="172.9" width="52.9" height="219.1"></rect><rect x="181.9" y="189.5" width="52.9" height="202.5"></rect><rect x="302.1" y="210.1" width="52.9" height="181.9"></rect><rect x="422.3" y="230.8" width="52.9" height="161.2"></rect><rect x="542.5" y="239.1" width="52.9" height="152.9"></rect><rect x="782.9" y="168.8" width="52.9" height="223.2"></rect><rect x="903.1" y="243.2" width="52.9" height="148.8"></rect><rect x="1023.3" y="243.2" width="52.9" height="148.8"></rect><rect x="1143.5" y="226.7" width="52.9" height="165.3"></rect></g><rect x="662.7" y="57.2" width="52.9" height="334.8" style="fill: var(--chart-highlight)"></rect><text x="689.1" y="50.2" font-size="12" font-weight="600" text-anchor="middle" style="fill: var(--chart-ink)">8.1%</text><line x1="739.2" y1="86.6" x2="750.2" y2="86.6" stroke-width="1" style="stroke: var(--chart-ink-2)"></line><text x="754.2" y="84.1" font-size="11" style="fill: var(--chart-ink-2)"><tspan x="754.2">Monthly peak of 14.8%</tspan><tspan x="754.2" dy="14">in April</tspan></text><line x1="28" y1="392.5" x2="1230" y2="392.5" stroke-width="1" style="stroke: var(--chart-ink)"></line><g font-size="11" text-anchor="middle" style="fill: var(--chart-muted)"><text x="88.1" y="410">2015</text><text x="208.3" y="410">2016</text><text x="328.5" y="410">2017</text><text x="448.7" y="410">2018</text><text x="568.9" y="410">2019</text><text x="689.1" y="410" font-weight="600" style="fill: var(--chart-ink)">2020</text><text x="809.3" y="410">2021</text><text x="929.5" y="410">2022</text><text x="1049.7" y="410">2023</text><text x="1169.9" y="410">2024</text></g></svg>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Bureau of Labor Statistics, via FRED</p></div>
+        </article></div>
+            <div role="separator" aria-orientation="vertical" aria-label="Chart width" aria-valuenow="1280" aria-valuemin="280" aria-valuemax="1600" tabindex="0" style="position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; cursor: ew-resize"></div><div role="separator" aria-orientation="horizontal" aria-label="Chart height" aria-valuenow="568" aria-valuemin="200" aria-valuemax="2400" tabindex="0" style="position: absolute; left: 0; right: 0; bottom: -4px; height: 8px; cursor: ns-resize"></div><div aria-hidden="true" style="position: absolute; right: -4px; bottom: -4px; width: 8px; height: 8px; box-sizing: border-box; border: 1px solid; background: var(--canvas); border-color: var(--line-control); cursor: nwse-resize"></div>
+            
+          </div>
+          
+        </div>
+      </div>
+      <div role="group" aria-label="Zoom" style="position: absolute; right: var(--space-4); bottom: var(--space-4); z-index: 2; display: flex; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--radius-xs); background: var(--canvas)">
+          
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Zoom out" style="height: 26px; border: 0; border-radius: 0"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px"><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128Z"></path></svg></button>
+          <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Zoom, 100%" style="height: 26px; border: 0; border-radius: 0; width: 52px; padding: 0; justify-content: center; border-inline: 1px solid var(--line); font: 400 12px/16px var(--font-mono); ">100%</button>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Zoom in" style="height: 26px; border: 0; border-radius: 0"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"></path></svg></button>
+        </div>
+      <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 12px; background: var(--panel); border-top: 1px solid var(--line)"><span style="position: absolute; left: 2px; top: 3px; width: 943px; height: 6px; border-radius: 3px; background: var(--line-control)"></span></div>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Inspector" style="grid-template-rows: auto minmax(0, 1fr) auto">
+    <div class="os-tabs" role="tablist">
+      <a class="os-tab" role="tab" aria-selected="false" href="ChartType.dc.html" style="text-decoration: none">Chart type</a>
+      <a class="os-tab" role="tab" aria-selected="true" href="Main.dc.html" style="text-decoration: none">Refine</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="text-decoration: none">Annotate</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="text-decoration: none">Layout</a>
+    </div>
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Horizontal axis</span>
+            <span class="os-section-meta">Years, 2015 to 2024</span>
+          </button>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Vertical axis</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Range</span>
+              <div style="display: flex; align-items: center; gap: var(--space-2)">
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="" placeholder="0" aria-label="Range minimum"><span class="os-number-unit">%</span></label>
+                <span style="color: var(--muted); font-size: 12px">to</span>
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="" placeholder="9" aria-label="Range maximum"><span class="os-number-unit">%</span></label>
+              </div>
+            </div>
+            <p class="os-field-help">Enter both ends, or clear both for the automatic range.</p>
+            <div class="os-field">
+              <span class="os-field-label">Ticks</span>
+              <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="" placeholder="4" aria-label="Number of ticks"></label>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Grid</span>
+              <div class="os-segmented" role="group" aria-label="Grid"><button class="os-segment" type="button" aria-pressed="true">Automatic</button><button class="os-segment" type="button" aria-pressed="false">On</button><button class="os-segment" type="button" aria-pressed="false">Off</button></div>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Decimals</span>
+              <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="1" aria-label="Decimals"></label>
+            </div>
+            <label class="os-choice"><input class="os-checkbox" type="checkbox"><span>Thousands separator</span></label>
+            <div class="os-field">
+              <span class="os-field-label">Suffix</span>
+              <input class="os-input" type="text" value="%" aria-label="Axis suffix" style="width: 72px">
+            </div>
+            <p class="os-field-help" role="status">In your data, 5.3 is shown as <span style="color: var(--ink); font: 500 12px/16px var(--font-mono)">5.3%</span>. <button class="os-btn-text" type="button">Write a custom format</button></p>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Colors</span>
+            <span class="os-section-meta">2020 highlighted</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Color by</span>
+              <div class="os-segmented" role="group" aria-label="Color by"><button class="os-segment" type="button" aria-pressed="false">Bars</button><button class="os-segment" type="button" aria-pressed="true">Highlight</button></div>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Highlighted bar</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Highlighted bar"><span>2020</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Labels</span>
+          </button>
+          <div class="os-section-body">
+            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch" checked><span>Show value labels</span></label>
+            <div class="os-field">
+              <span class="os-field-label">Placement</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Placement"><span>Automatic</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Prefix</span>
+              <input class="os-input" type="text" value="" aria-label="Label prefix" style="width: 72px">
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Suffix</span>
+              <input class="os-input" type="text" value="%" aria-label="Label suffix" style="width: 72px">
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Bars</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Spacing</span>
+              <div class="os-slider-row">
+                <input class="os-slider" type="range" min="0" max="90" value="56" aria-label="Bar spacing" style="--os-fill: 62%">
+                <label class="os-number"><input type="text" inputmode="numeric" value="56" aria-label="Bar spacing in percent"><span class="os-number-unit">%</span></label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Sorting</span>
+            <span class="os-section-meta">Data order</span>
+          </button>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn" href="ChartType.dc.html">Back</a><a class="os-btn os-btn-primary" href="Annotate.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+    </div>
+  </section>
+  <section aria-label="Zoom menu open, the paper at 67%" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">Zoom menu open, the paper at 67%</h2>
+    <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
+<div class="os-shell" style="height: 900px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Unemployment rate, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Unemployment rate</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main class="os-desk" aria-label="Desk" style="grid-template-rows: auto minmax(0, 1fr)">
+    <div style="display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); background: var(--canvas)">
+      <div style="display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-6); min-width: 0">
+        <div style="display: flex; align-items: center; gap: var(--space-2)">
+          <span class="os-field-label">Preview width</span>
+          <div class="os-segmented" role="group" aria-label="Preview width"><button class="os-segment" type="button" aria-pressed="false">Phone</button><button class="os-segment" type="button" aria-pressed="false">Tablet</button><button class="os-segment" type="button" aria-pressed="true">Desktop</button></div>
+          <label class="os-number" style="width: 96px"><input type="text" inputmode="numeric" value="1280" aria-label="Width in pixels"><span class="os-number-unit">px</span></label>
+        </div>
+        <div style="display: flex; align-items: center; gap: var(--space-2)">
+          <span class="os-field-label">Height</span>
+          <label class="os-number" style="width: 96px"><input type="text" inputmode="numeric" value="" placeholder="Auto" aria-label="Height in pixels"></label>
+        </div>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: var(--space-1)">
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Redo" disabled>
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost" type="button">Replay</button>
+        </div>
+      </div>
+      <p style="display: flex; flex-wrap: wrap; gap: 0 var(--space-2); margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)"><span>Click any part of the chart to change it.</span></p>
+    </div>
+    <div style="position: relative; min-height: 0; overflow: hidden">
+      <div class="os-stage" style="justify-items: safe center; height: 100%; box-sizing: border-box; overflow: hidden">
+        <div>
+          <div style="position: relative; width: 858px; height: 381px">
+            <div class="os-paper" style="box-sizing: border-box; width: 1280px; height: 568px; max-width: none; zoom: 0.67"><article style="box-sizing: border-box; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: var(--font-chart); color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: var(--font-chart); font-size: 22px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Unemployment averaged 8.1% in 2020</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">U.S. unemployment rate, average of monthly rates, 2015 to 2024</p>
+          <svg viewBox="0 0 1230 420" width="1230" height="420" role="img" aria-label="Column chart of the U.S. unemployment rate by year, 2015 to 2024. It averaged 8.1% in 2020." style="display: block; font-family: var(--font-chart)"><g style="stroke: var(--chart-grid)" stroke-width="1"><line x1="28" y1="268.5" x2="1230" y2="268.5"></line><line x1="28" y1="144.5" x2="1230" y2="144.5"></line><line x1="28" y1="20.5" x2="1230" y2="20.5"></line></g><g font-size="11" style="fill: var(--chart-muted)"><text x="0" y="396.0">0%</text><text x="0" y="272.0">3%</text><text x="0" y="148.0">6%</text><text x="0" y="24.0">9%</text></g><rect x="641.0" y="20" width="96.2" height="372" style="fill: var(--chart-grid)" opacity="0.6"></rect><g style="fill: var(--chart-series)"><rect x="61.7" y="172.9" width="52.9" height="219.1"></rect><rect x="181.9" y="189.5" width="52.9" height="202.5"></rect><rect x="302.1" y="210.1" width="52.9" height="181.9"></rect><rect x="422.3" y="230.8" width="52.9" height="161.2"></rect><rect x="542.5" y="239.1" width="52.9" height="152.9"></rect><rect x="782.9" y="168.8" width="52.9" height="223.2"></rect><rect x="903.1" y="243.2" width="52.9" height="148.8"></rect><rect x="1023.3" y="243.2" width="52.9" height="148.8"></rect><rect x="1143.5" y="226.7" width="52.9" height="165.3"></rect></g><rect x="662.7" y="57.2" width="52.9" height="334.8" style="fill: var(--chart-highlight)"></rect><text x="689.1" y="50.2" font-size="12" font-weight="600" text-anchor="middle" style="fill: var(--chart-ink)">8.1%</text><line x1="739.2" y1="86.6" x2="750.2" y2="86.6" stroke-width="1" style="stroke: var(--chart-ink-2)"></line><text x="754.2" y="84.1" font-size="11" style="fill: var(--chart-ink-2)"><tspan x="754.2">Monthly peak of 14.8%</tspan><tspan x="754.2" dy="14">in April</tspan></text><line x1="28" y1="392.5" x2="1230" y2="392.5" stroke-width="1" style="stroke: var(--chart-ink)"></line><g font-size="11" text-anchor="middle" style="fill: var(--chart-muted)"><text x="88.1" y="410">2015</text><text x="208.3" y="410">2016</text><text x="328.5" y="410">2017</text><text x="448.7" y="410">2018</text><text x="568.9" y="410">2019</text><text x="689.1" y="410" font-weight="600" style="fill: var(--chart-ink)">2020</text><text x="809.3" y="410">2021</text><text x="929.5" y="410">2022</text><text x="1049.7" y="410">2023</text><text x="1169.9" y="410">2024</text></g></svg>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Bureau of Labor Statistics, via FRED</p></div>
+        </article></div>
+            <div role="separator" aria-orientation="vertical" aria-label="Chart width" aria-valuenow="858" aria-valuemin="280" aria-valuemax="1600" tabindex="0" style="position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; cursor: ew-resize"></div><div role="separator" aria-orientation="horizontal" aria-label="Chart height" aria-valuenow="381" aria-valuemin="200" aria-valuemax="2400" tabindex="0" style="position: absolute; left: 0; right: 0; bottom: -4px; height: 8px; cursor: ns-resize"></div><div aria-hidden="true" style="position: absolute; right: -4px; bottom: -4px; width: 8px; height: 8px; box-sizing: border-box; border: 1px solid; background: var(--canvas); border-color: var(--line-control); cursor: nwse-resize"></div>
+            
+          </div>
+          
+        </div>
+      </div>
+      <div role="group" aria-label="Zoom" style="position: absolute; right: var(--space-4); bottom: var(--space-4); z-index: 2; display: flex; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--radius-xs); background: var(--canvas)">
+          <div class="os-popover" style="position: absolute; right: -1px; bottom: calc(100% + 4px); z-index: 2">
+            <div class="os-menu" role="menu" aria-label="Zoom" style="min-width: 152px">
+              <button class="os-menu-item" role="menuitem" type="button" style="min-height: var(--control-h); border-left-color: transparent; background: var(--panel); color: var(--ink)">Fit width</button>
+              <hr class="os-menu-rule">
+              <button class="os-menu-item" role="menuitem" type="button" style="min-height: var(--control-h); border-left-color: transparent">50%</button>
+              <button class="os-menu-item" role="menuitem" type="button" style="min-height: var(--control-h); border-left-color: transparent">100%</button>
+              <button class="os-menu-item" role="menuitem" type="button" style="min-height: var(--control-h); border-left-color: transparent">200%</button>
+            </div>
+          </div>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Zoom out" style="height: 26px; border: 0; border-radius: 0"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px"><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128Z"></path></svg></button>
+          <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="true" aria-label="Zoom, 67%" style="height: 26px; border: 0; border-radius: 0; width: 52px; padding: 0; justify-content: center; border-inline: 1px solid var(--line); font: 400 12px/16px var(--font-mono); background: var(--panel); color: var(--ink)">67%</button>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Zoom in" style="height: 26px; border: 0; border-radius: 0"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"></path></svg></button>
+        </div>
+      
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Inspector" style="grid-template-rows: auto minmax(0, 1fr) auto">
+    <div class="os-tabs" role="tablist">
+      <a class="os-tab" role="tab" aria-selected="false" href="ChartType.dc.html" style="text-decoration: none">Chart type</a>
+      <a class="os-tab" role="tab" aria-selected="true" href="Main.dc.html" style="text-decoration: none">Refine</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="text-decoration: none">Annotate</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="text-decoration: none">Layout</a>
+    </div>
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Horizontal axis</span>
+            <span class="os-section-meta">Years, 2015 to 2024</span>
+          </button>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Vertical axis</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Range</span>
+              <div style="display: flex; align-items: center; gap: var(--space-2)">
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="" placeholder="0" aria-label="Range minimum"><span class="os-number-unit">%</span></label>
+                <span style="color: var(--muted); font-size: 12px">to</span>
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="" placeholder="9" aria-label="Range maximum"><span class="os-number-unit">%</span></label>
+              </div>
+            </div>
+            <p class="os-field-help">Enter both ends, or clear both for the automatic range.</p>
+            <div class="os-field">
+              <span class="os-field-label">Ticks</span>
+              <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="" placeholder="4" aria-label="Number of ticks"></label>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Grid</span>
+              <div class="os-segmented" role="group" aria-label="Grid"><button class="os-segment" type="button" aria-pressed="true">Automatic</button><button class="os-segment" type="button" aria-pressed="false">On</button><button class="os-segment" type="button" aria-pressed="false">Off</button></div>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Decimals</span>
+              <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="1" aria-label="Decimals"></label>
+            </div>
+            <label class="os-choice"><input class="os-checkbox" type="checkbox"><span>Thousands separator</span></label>
+            <div class="os-field">
+              <span class="os-field-label">Suffix</span>
+              <input class="os-input" type="text" value="%" aria-label="Axis suffix" style="width: 72px">
+            </div>
+            <p class="os-field-help" role="status">In your data, 5.3 is shown as <span style="color: var(--ink); font: 500 12px/16px var(--font-mono)">5.3%</span>. <button class="os-btn-text" type="button">Write a custom format</button></p>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Colors</span>
+            <span class="os-section-meta">2020 highlighted</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Color by</span>
+              <div class="os-segmented" role="group" aria-label="Color by"><button class="os-segment" type="button" aria-pressed="false">Bars</button><button class="os-segment" type="button" aria-pressed="true">Highlight</button></div>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Highlighted bar</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Highlighted bar"><span>2020</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Labels</span>
+          </button>
+          <div class="os-section-body">
+            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch" checked><span>Show value labels</span></label>
+            <div class="os-field">
+              <span class="os-field-label">Placement</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Placement"><span>Automatic</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Prefix</span>
+              <input class="os-input" type="text" value="" aria-label="Label prefix" style="width: 72px">
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Suffix</span>
+              <input class="os-input" type="text" value="%" aria-label="Label suffix" style="width: 72px">
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Bars</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Spacing</span>
+              <div class="os-slider-row">
+                <input class="os-slider" type="range" min="0" max="90" value="56" aria-label="Bar spacing" style="--os-fill: 62%">
+                <label class="os-number"><input type="text" inputmode="numeric" value="56" aria-label="Bar spacing in percent"><span class="os-number-unit">%</span></label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Sorting</span>
+            <span class="os-section-meta">Data order</span>
+          </button>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn" href="ChartType.dc.html">Back</a><a class="os-btn os-btn-primary" href="Annotate.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+    </div>
+  </section>
+  <section aria-label="A table: Height disabled with its reason, only the right handle" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">A table: Height disabled with its reason, only the right handle</h2>
+    <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
+<div class="os-shell" style="height: 900px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Highest unemployment, 2024, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Highest unemployment, 2024</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main class="os-desk" aria-label="Desk" style="grid-template-rows: auto minmax(0, 1fr)">
+    <div style="display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); background: var(--canvas)">
+      <div style="display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-6); min-width: 0">
+        <div style="display: flex; align-items: center; gap: var(--space-2)">
+          <span class="os-field-label">Preview width</span>
+          <div class="os-segmented" role="group" aria-label="Preview width"><button class="os-segment" type="button" aria-pressed="false">Phone</button><button class="os-segment" type="button" aria-pressed="true">Tablet</button><button class="os-segment" type="button" aria-pressed="false">Desktop</button></div>
+          <label class="os-number" style="width: 96px"><input type="text" inputmode="numeric" value="768" aria-label="Width in pixels"><span class="os-number-unit">px</span></label>
+        </div>
+        <div style="display: flex; align-items: center; gap: var(--space-2)">
+          <span class="os-field-label" style="color: var(--muted)">Height</span>
+          <label class="os-number is-disabled" style="width: 96px"><input type="text" inputmode="numeric" value="" placeholder="Auto" disabled aria-label="Height in pixels" aria-describedby="height-reason" style="color: var(--muted)"></label>
+        </div>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: var(--space-1)">
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Redo" disabled>
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost" type="button">Replay</button>
+        </div>
+      </div>
+      <p style="display: flex; flex-wrap: wrap; gap: 0 var(--space-2); margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)"><span>Click any part of the chart to change it.</span><span id="height-reason">Tables grow with their rows.</span></p>
+    </div>
+    <div style="position: relative; min-height: 0; overflow: hidden">
+      <div class="os-stage" style="justify-items: safe center; height: 100%; box-sizing: border-box; overflow: hidden">
+        <div>
+          <div style="position: relative; width: 768px">
+            <div class="os-paper" style="box-sizing: border-box; width: 768px; max-width: none"><article style="box-sizing: border-box; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: var(--font-chart); color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: var(--font-chart); font-size: 22px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Where unemployment was highest in 2024</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">Annual average unemployment rate, percent. Change is in percentage points from 2023.</p>
+          <div style="display: flex; align-items: center; height: 30px; padding: 0 8px; border: 1px solid var(--chart-grid); color: var(--chart-muted); font-size: 12px">Search 9 rows</div><div style="overflow-x: auto"><table style="width: 100%; border-collapse: collapse; font-family: var(--font-chart); font-size: 13px; line-height: 18px; color: var(--chart-ink)"><thead><tr><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: left; font-weight: 600; font-size: 12px; color: var(--chart-ink-2); white-space: nowrap; position: relative">State</th><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: left; font-weight: 600; font-size: 12px; color: var(--chart-ink-2); white-space: nowrap; position: relative">Rate, 2024</th><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: right; font-weight: 600; font-size: 12px; color: var(--chart-ink-2); white-space: nowrap; position: relative">Change from 2023</th><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: left; font-weight: 600; font-size: 12px; color: var(--chart-ink-2); white-space: nowrap; position: relative">Region</th><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: left; font-weight: 600; font-size: 12px; color: var(--chart-ink-2); white-space: nowrap; position: relative">2024 by month</th></tr></thead><tbody><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Nevada</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">5.4</span><span style="display: inline-block; width: 62px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.3</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-1) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">West</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,5.2 6.5,5.2 13.1,4.4 19.6,3.5 26.2,3.5 32.7,3.5 39.3,2.7 45.8,2.7 52.4,2.7 58.9,2.7 65.5,3.5 72.0,3.5" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">District of Columbia</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">5.3</span><span style="display: inline-block; width: 61px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.4</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-2) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">South</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,6.1 6.5,6.1 13.1,6.1 19.6,5.2 26.2,5.2 32.7,4.4 39.3,3.5 45.8,3.5 52.4,3.5 58.9,3.5 65.5,2.7 72.0,1.8" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">California</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">5.3</span><span style="display: inline-block; width: 61px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.6</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-1) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">West</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,6.1 6.5,6.1 13.1,5.2 19.6,5.2 26.2,5.2 32.7,4.4 39.3,3.5 45.8,3.5 52.4,3.5 58.9,3.5 65.5,3.5 72.0,3.5" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Illinois</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">5.0</span><span style="display: inline-block; width: 57px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.5</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-3) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">Midwest</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,7.7 6.5,7.7 13.1,6.9 19.6,6.1 26.2,6.1 32.7,6.1 39.3,6.1 45.8,6.1 52.4,6.9 58.9,7.7 65.5,8.6 72.0,8.6" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Kentucky</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">4.8</span><span style="display: inline-block; width: 55px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.5</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-2) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">South</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,10.3 6.5,10.3 13.1,9.4 19.6,8.6 26.2,8.6 32.7,7.7 39.3,7.7 45.8,7.7 52.4,7.7 58.9,7.7 65.5,7.7 72.0,7.7" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Michigan</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">4.7</span><span style="display: inline-block; width: 54px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.8</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-3) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">Midwest</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,16.2 6.5,15.3 13.1,13.6 19.6,11.9 26.2,11.1 32.7,9.4 39.3,8.6 45.8,6.9 52.4,6.1 58.9,6.1 65.5,5.2 72.0,4.4" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">New Jersey</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">4.6</span><span style="display: inline-block; width: 53px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.3</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-4) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">Northeast</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,11.1 6.5,11.1 13.1,11.1 19.6,10.3 26.2,10.3 32.7,10.3 39.3,9.4 45.8,9.4 52.4,9.4 58.9,9.4 65.5,8.6 72.0,8.6" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Alaska</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">4.5</span><span style="display: inline-block; width: 51px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.2</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-1) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">West</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,11.1 6.5,11.1 13.1,11.1 19.6,11.1 26.2,11.1 32.7,11.1 39.3,10.3 45.8,10.3 52.4,10.3 58.9,10.3 65.5,10.3 72.0,11.1" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Washington</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">4.5</span><span style="display: inline-block; width: 51px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.3</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-1) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">West</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,10.3 6.5,10.3 13.1,10.3 19.6,10.3 26.2,10.3 32.7,10.3 39.3,11.1 45.8,11.1 52.4,11.9 58.9,11.9 65.5,12.8 72.0,12.8" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr></tbody></table></div>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Bureau of Labor Statistics, Local Area Unemployment Statistics</p></div>
+        </article></div>
+            <div role="separator" aria-orientation="vertical" aria-label="Chart width" aria-valuenow="768" aria-valuemin="280" aria-valuemax="1600" tabindex="0" style="position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; cursor: ew-resize"><span style="position: absolute; background: var(--accent); top: 0; bottom: 0; left: 3px; width: 1px"></span></div>
+            <svg aria-hidden="true" width="22" height="22" viewBox="-11 -11 22 22" style="position: absolute; left: 757px; top: 289px; z-index: 3; overflow: visible; pointer-events: none"><g transform="rotate(90)"><path d="M0,-10 L5,-4 L1.6,-4 L1.6,4 L5,4 L0,10 L-5,4 L-1.6,4 L-1.6,-4 L-5,-4 Z" fill="#000" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"></path></g></svg>
+          </div>
+          
+        </div>
+      </div>
+      <div role="group" aria-label="Zoom" style="position: absolute; right: var(--space-4); bottom: var(--space-4); z-index: 2; display: flex; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--radius-xs); background: var(--canvas)">
+          
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Zoom out" style="height: 26px; border: 0; border-radius: 0"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px"><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128Z"></path></svg></button>
+          <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Zoom, 100%" style="height: 26px; border: 0; border-radius: 0; width: 52px; padding: 0; justify-content: center; border-inline: 1px solid var(--line); font: 400 12px/16px var(--font-mono); ">100%</button>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Zoom in" style="height: 26px; border: 0; border-radius: 0"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"></path></svg></button>
+        </div>
+      
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Inspector" style="grid-template-rows: auto minmax(0, 1fr) auto">
+    <div class="os-tabs" role="tablist">
+      <a class="os-tab" role="tab" aria-selected="false" href="ChartType.dc.html" style="text-decoration: none">Chart type</a>
+      <a class="os-tab" role="tab" aria-selected="true" href="TableList.dc.html" style="text-decoration: none">Refine</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="text-decoration: none">Annotate</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="text-decoration: none">Layout</a>
+    </div>
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Table</span>
+          </button>
+          <div class="os-section-body">
+            <label class="os-choice"><input class="os-checkbox" type="checkbox" checked><span>Let readers search</span></label>
+            <div class="os-field">
+              <span class="os-field-label">Rows per page</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Rows per page"><span>10</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field os-field-stack">
+              <span class="os-field-label">Phone layout</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Phone layout"><span>Horizontal scroll</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+              <p class="os-field-help">This table is wider than a phone. Priority columns + details keeps it readable.</p>
+              <button class="os-btn-text" type="button" style="align-self: flex-start">Use priority columns + details</button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Default sort</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Default sort"><span>Rate, 2024</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field os-field-stack">
+              <span class="os-field-label">Sort direction</span>
+              <div class="os-segmented" role="group" aria-label="Sort direction"><button class="os-segment" type="button" aria-pressed="false">Ascending</button><button class="os-segment" type="button" aria-pressed="true">Descending</button></div>
+            </div>
+            <label class="os-choice"><input class="os-checkbox" type="checkbox" checked><span>Sticky first column</span></label>
+            <label class="os-choice"><input class="os-checkbox" type="checkbox"><span>Totals row</span></label>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Columns</span>
+            <span class="os-section-meta">5 of 6 shown</span>
+          </button>
+          <div class="os-section-body">
+            <div role="grid" aria-label="Columns" style="border-top: 1px solid var(--line)">
+              <div role="row" style="display: flex; align-items: center; gap: var(--space-2); min-height: 32px; padding: 0 var(--space-2) 0 6px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line)">
+                <div role="gridcell" style="display: contents"><button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Move State" style="width: 28px; min-width: 28px; cursor: grab"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"></path></svg></button><input class="os-checkbox" type="checkbox" checked aria-label="Show State"><button type="button" aria-label="State settings" style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; min-height: 28px">State</button><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Text</span></div>
+              </div>
+              <div role="row" style="display: flex; align-items: center; gap: var(--space-2); min-height: 32px; padding: 0 var(--space-2) 0 6px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line)">
+                <div role="gridcell" style="display: contents"><button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Move Rate, 2024" style="width: 28px; min-width: 28px; cursor: grab"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"></path></svg></button><input class="os-checkbox" type="checkbox" checked aria-label="Show Rate, 2024"><button type="button" aria-label="Rate, 2024 settings" style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; min-height: 28px">Rate, 2024</button><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Bar</span></div>
+              </div>
+              <div role="row" style="display: flex; align-items: center; gap: var(--space-2); min-height: 32px; padding: 0 var(--space-2) 0 6px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line)">
+                <div role="gridcell" style="display: contents"><button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Move Change from 2023" style="width: 28px; min-width: 28px; cursor: grab"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"></path></svg></button><input class="os-checkbox" type="checkbox" checked aria-label="Show Change from 2023"><a href="TableColumn.dc.html" aria-label="Change from 2023 settings" style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); text-decoration: none; display: flex; align-items: center; min-height: 28px">Change from 2023</a><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Change</span></div>
+              </div>
+              <div role="row" style="display: flex; align-items: center; gap: var(--space-2); min-height: 32px; padding: 0 var(--space-2) 0 6px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line)">
+                <div role="gridcell" style="display: contents"><button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Move Region" style="width: 28px; min-width: 28px; cursor: grab"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"></path></svg></button><input class="os-checkbox" type="checkbox" checked aria-label="Show Region"><button type="button" aria-label="Region settings" style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; min-height: 28px">Region</button><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Colored category</span></div>
+              </div>
+              <div role="row" style="display: flex; align-items: center; gap: var(--space-2); min-height: 32px; padding: 0 var(--space-2) 0 6px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line)">
+                <div role="gridcell" style="display: contents"><button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Move 2024 by month" style="width: 28px; min-width: 28px; cursor: grab"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"></path></svg></button><input class="os-checkbox" type="checkbox" checked aria-label="Show 2024 by month"><button type="button" aria-label="2024 by month settings" style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; min-height: 28px">2024 by month</button><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Sparkline</span></div>
+              </div>
+              <div role="row" style="display: flex; align-items: center; gap: var(--space-2); min-height: 32px; padding: 0 var(--space-2) 0 6px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line)">
+                <div role="gridcell" style="display: contents"><span aria-hidden="true" style="flex: 0 0 28px"></span><input class="os-checkbox" type="checkbox" aria-label="Show Postal code"><button type="button" aria-label="Postal code settings" style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; min-height: 28px">Postal code</button><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Hidden</span></div>
+              </div>
+            </div>
+            <p class="os-field-help">Drag a handle to reorder. With the keyboard: Enter, then the arrow keys, then Enter.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn" href="ChartType.dc.html">Back</a><a class="os-btn os-btn-primary" href="Annotate.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+    </div>
+  </section>
+ </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":4640,"height":2534}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

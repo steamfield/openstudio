@@ -1,0 +1,68 @@
+# Sprint: chart size controls and a zoomable canvas
+
+Skill: sprint. On resume, re-read `/Users/riley/.claude/plugins/cache/claude-essentials/ce/6.2.1/skills/sprint/SKILL.md` and this file first.
+plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.2.1/shared/scripts/plan_graph.py
+Started: 1796932800. Timebox: none. Landing branch: sprint/chart-size (worktree `.claude/worktrees/chart-size`).
+Approved plan: `/Users/riley/.claude/plans/we-need-the-ability-eager-hopcroft-of-84a6b3c5-d658-455a-8f7e-210168b0d4df.md` (its Phase 2, the OpenChart work, shipped as OpenChart 9.16.0: tryopendata/openchart#207 and #208).
+Executor: Codex lanes through the foreman CLI (gpt-6.1-sol, never 6.2), one foreman contract per lane built from the brief in the phase file. No in-run `codex exec` review. Reviews: neon (agy:gemini-4-neon, read-only, reading ce's code-reviewer.md) once after phase 1 and once over the whole diff at the end; opus `ce:code-reviewer` if neon's quota runs out.
+Gate: the full gate in `AGENTS.md`, plus `rr vitest-ci` on the Linux host before the merge to main.
+Filtered tests: `bun run test -- --project web-browser <files> --maxWorkers=4` (core files: `--project core`; server: `bun test <files>` in `apps/api`). Each changed test file runs once per change; rerunning after a correction is expected. No full-suite runs from a lane. Typecheck: `bun run typecheck`. Lint: `bun run lint`.
+Worktree setup: `bun install --frozen-lockfile`.
+Demo: `bun run dev`, open the State Median Household Income bar chart (52 bars), then the per-phase steps below.
+
+## Spec
+
+Authors can set a chart's or map's height (saved on the chart, Auto by default) by typing it or by dragging the paper's bottom edge or corner; width stays the editor's preview and export width, set by typing or by dragging the right edge or corner. The paper draws at its true width and the desk scrolls; phase 2 adds zoom so a wide chart fits the desk without changing what is drawn.
+
+- In scope (MVP): saved height for charts and maps through `layout.setHeight`, the Height field, true-size paper, the three resize handles, image export, embed, MCP picture and phone check following the saved height.
+- Error model: `layout.setHeight` refuses tables (`OperationRefusedError`, "Tables grow with their rows, so they have no height.") and out-of-range or fractional heights (`OperationInputError`, "Use a whole number of pixels from <min> to 2400 for the height.", min 320 for small multiples, else 200). The Height field is disabled for tables with that reason.
+- Decisions (user): height saved, width stays preview (Datawrapper model); bounded scroll plus zoom, not an infinite board; map height fixed in OpenChart (done, 9.16.0).
+- Assumptions: Height means the chart box before a growing notes band; `setHeight` never touches `chromeLayout`. Zoom is editor-only state, kept across charts, never saved.
+
+## Contracts and layout
+
+Scaffold (`7f478117`): OpenChart 9.16.0 (map and tile map `width`/`height`/`chromeLayout`; every mount measures layout pixels under CSS transforms), and in `packages/core/src/operations/layout.ts`: `layout.setHeight({ height: number | null })` (labels "Set chart height" / "Reset chart height"), `CHART_HEIGHT_RANGE = { min: 200, max: 2400 }`, `FACET_HEIGHT_MIN = 320`, `minimumHeight(chart: ChartSpec | null): number`.
+
+- `apps/web/src/editor/canvas/ResizeHandles.tsx` (new, phase 1 lane b): the three handles and the drag readout.
+- `apps/web/src/editor/canvas/ZoomControl.tsx` (new, phase 2): the zoom control.
+- Design: board `plans/design/mocks/CanvasSize.dc.html` (generator `plans/design/build_size_boards.py`), DESIGN.md entries "Resize handle" and "Zoom control".
+
+## Phase dictionary and cut line
+
+| Phase | Band | Focus | Brief file |
+| --- | --- | --- | --- |
+| Phase 1 (MVP) | Committed | Saved height, true-size canvas, resize handles | [phase-1-mvp.md](phase-1-mvp.md) |
+| Phase 2 | Committed | Zoom | [phase-2.md](phase-2.md) |
+
+### Cut line: Deferred (ask before starting)
+
+- **Saved width per chart** - Deferred by the user's size-model decision; embeds keep filling their column.
+
+## Phases
+
+### Phase 1: saved height and true-size canvas (MVP)
+
+Demo: set Height to 1100 on the 52-bar chart and the state labels stop overlapping; drag the bottom edge, the right edge and the corner; Esc mid-drag restores; Desktop 1280 on a laptop window scrolls at true size; Publish > Image at Chart size reads 1280 × 1100; a map takes a height.
+Scaffold: 7f478117
+
+| Lane | Size | Owns files | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/core/src/chart-types/carry-over.ts, packages/core/src/chart-types/carry-over-height.test.ts, packages/core/src/export-options.ts, packages/core/src/export-options-height.test.ts, packages/core/src/render-report/sizes.ts, packages/core/src/render-report/sizes.test.ts, packages/core/src/project-format/height-round-trip.test.ts, packages/core/src/assistant/tool-specs/layout.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/src/mcp/render.ts, apps/api/tests/mcp/chart-height.test.ts, packages/embed/src/runtime-height.browser.test.ts, docs/agents.md | gpt-6.1-sol | pending | | core, embed and server tests pass |
+| b | L | apps/web/src/editor/Canvas.tsx, apps/web/src/editor/CanvasToolbar.tsx, apps/web/src/editor/canvas/ResizeHandles.tsx, apps/web/src/editor/canvas/Preview.tsx, apps/web/src/editor/canvas/resize.browser.test.tsx, apps/web/src/editor/canvas/height-field.browser.test.tsx, apps/web/src/editor/commands/image-export.ts, apps/web/src/steps/publish/image-height.browser.test.tsx, apps/web/src/styles/design-rules.test.ts, apps/site/src/content/docs/share/export-an-image.mdx, apps/site/src/demo/editor-look/ | gpt-6.1-sol | pending | | browser tests pass and the demo works by eye |
+
+### Phase 2: zoom
+
+Demo: Desktop 1280 on a laptop window opens at Fit width; zoom 50%, 100%, 200% from the control and Cmd/Ctrl+wheel; click, tooltip, note drag and title edit land under the pointer at 67%; Space+drag pans.
+Depends on: phase 1
+
+| Lane | Size | Owns files | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- |
+| a | L | | gpt-6.1-sol | pending | | |
+
+(Phase 2 Owns files and phase-2.md are written while phase 1 runs.)
+
+## Log
+
+- 2026-12-10: OpenChart 9.16.0 published with #207 and #208; scaffold bumps it and adds `layout.setHeight` (charts and maps; tables refused).
+
+## Follow-ups
