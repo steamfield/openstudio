@@ -1,5 +1,6 @@
 /** The empty conversation's paths from imported columns to a chart. */
 import type { StudioProject } from '@openstudio/core/project';
+import { tableOf } from '@openstudio/core/spec-kind';
 import { useId, useMemo } from 'react';
 import { Button } from '../ui';
 import {
@@ -12,6 +13,7 @@ import { nextStepExamples } from './next-step-examples';
 
 export function NextStep({
   project,
+  rows,
   onSuggest,
   blocked,
   running,
@@ -19,6 +21,7 @@ export function NextStep({
   onRequest,
 }: {
   project: StudioProject;
+  rows: boolean;
   onSuggest?: () => void;
   blocked?: string;
   running: boolean;
@@ -26,43 +29,59 @@ export function NextStep({
   onRequest(text: string): void;
 }) {
   const blockedId = useId();
-  const examples = useMemo(() => nextStepExamples(project), [project]);
+  const examples = useMemo(() => nextStepExamples(project, { rows }), [project, rows]);
+  // Imports start as plain tables. A picked plain-table candidate has the same shape.
+  const choosing = Boolean(tableOf(project.spec));
+  if (!choosing && examples.length === 0) return null;
   return (
     <section
       aria-label="Next step"
       className="flex min-h-0 shrink flex-col gap-3 overflow-y-auto p-3"
     >
       <h3 className="type-body-strong text-ink">{NEXT_STEP_HEADING}</h3>
-      <p className="type-body text-ink-2">
-        {onSuggest ? NEXT_STEP_SENTENCE : NEXT_STEP_CHOOSE_SENTENCE}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {onSuggest && (
-          <Button
-            isDisabled={running || Boolean(blocked)}
-            aria-describedby={blocked ? blockedId : undefined}
-            onPress={onSuggest}
-          >
-            Suggest charts
-          </Button>
-        )}
-        <Button onPress={onChoose}>Choose a chart type</Button>
-      </div>
-      {onSuggest && blocked && (
+      {choosing && (
+        <p className="type-body text-ink-2">
+          {onSuggest ? NEXT_STEP_SENTENCE : NEXT_STEP_CHOOSE_SENTENCE}
+        </p>
+      )}
+      {choosing && (
+        <div className="flex flex-wrap gap-2">
+          {onSuggest && (
+            <Button
+              isDisabled={running || Boolean(blocked)}
+              aria-describedby={blocked ? blockedId : undefined}
+              onPress={onSuggest}
+            >
+              Suggest charts
+            </Button>
+          )}
+          <Button onPress={onChoose}>Choose a chart type</Button>
+        </div>
+      )}
+      {choosing && onSuggest && blocked && (
         <p id={blockedId} className="type-caption text-muted">
           {blocked}
         </p>
       )}
-      <p className="type-caption text-muted">{NEXT_STEP_EXAMPLES_LABEL}</p>
-      <ul aria-label="Example requests" className="flex flex-col gap-2">
-        {examples.map((example) => (
-          <li key={example}>
-            <Button variant="ghost" wrap isDisabled={running} onPress={() => onRequest(example)}>
-              {example}
-            </Button>
-          </li>
-        ))}
-      </ul>
+      {examples.length > 0 && (
+        <>
+          <p className="type-caption text-muted">{NEXT_STEP_EXAMPLES_LABEL}</p>
+          <ul aria-label="Example requests" className="flex flex-col gap-2">
+            {examples.map((example) => (
+              <li key={example}>
+                <Button
+                  variant="ghost"
+                  wrap
+                  isDisabled={running}
+                  onPress={() => onRequest(example)}
+                >
+                  {example}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }
