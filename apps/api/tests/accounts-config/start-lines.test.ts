@@ -1,6 +1,6 @@
 /** Accounts startup output gives setup or member instructions without the signing secret. */
 import { expect, test } from 'bun:test';
-import { startLines } from '../../src/main';
+import { startLines } from '../../src/cli/banner';
 
 const base = {
   version: '1.2.3',

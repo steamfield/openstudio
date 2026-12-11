@@ -12,6 +12,7 @@ import {
   restoreSnapshot,
 } from './backup';
 import { type BackupKeyFile, backupDirectory, backupKeyPath } from './backup-format';
+import { parseLocalArgs, UsageError } from './cli/args';
 import { NewerDatabaseError } from './db/migrate';
 import { MIGRATIONS } from './db/migrations';
 import type { SqlDatabase } from './db/sqlite';
@@ -22,7 +23,6 @@ import {
   takeFolderLock,
 } from './file-store/folder-lock';
 import { hasCode } from './file-store/io';
-import { parseLocalArgs, UsageError } from './main';
 import { Backup } from './schemas/system';
 
 /** Process services used by backup and restore commands. */

@@ -17,7 +17,7 @@ or {
       },
       and {
         $src <: r"[\"']node:[^\"']+[\"']",
-        $filename <: not r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/(?:(?:main|server|token|assets|guards|log-files|backup|backup-format|backup-command|system)\.ts|file-store/.*|theme-store/.*|accounts/.*)",
+        $filename <: not r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/(?:(?:main|server|token|assets|guards|log-files|backup|backup-format|backup-command|system)\.ts|file-store/.*|theme-store/.*|accounts/.*|cli/.*)",
         register_diagnostic(span=$src, message="Node imports belong in src/server.ts, src/main.ts or the local filesystem and guard modules.")
       },
       and {

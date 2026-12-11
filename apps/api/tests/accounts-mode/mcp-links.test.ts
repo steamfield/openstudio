@@ -3,8 +3,8 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { createAgentToken } from '../../src/accounts/agent-tokens';
 import { createApp } from '../../src/app';
+import { mcpOrigin, parseLocalArgs } from '../../src/cli/args';
 import { createLogger } from '../../src/logging';
-import { mcpOrigin, parseLocalArgs } from '../../src/main';
 import { accountsDeps, setUp } from '../helpers/accounts';
 
 const deps = accountsDeps();
