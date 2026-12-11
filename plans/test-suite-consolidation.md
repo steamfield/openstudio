@@ -21,6 +21,11 @@ This RFC removes the repeats, moves logic to the lightest layer that proves it, 
 - Root Playwright: 11 duplicate cases removed with their unique assertions moved to keepers; docs-demo-labels' side-by-side captures and Astro server opt-in (`DOCS_DRIFT_CAPTURES=1`) and its seeds batched per worker; the embed download shared per worker; `networkidle` replaced; `local-desktop` cut to one tagged journey.
 - Site Playwright: cases identical on the phone run on desktop only; request-absence checks assert the whole ordered log.
 - Eight tests that could not catch a meaningful bug deleted, one dead assertion removed.
+- The live Title test types three keys instead of fourteen; the eleven-key tail only checked the final text and timed it out under CI-sharded load.
+
+Measured before merge: the changed browser files passed five loops on the Linux host (651 web, 23 site tests each). On an idle m4-mini the branch runs at main's speed (five slowest-looking files: 16.0 and 15.0 s on main, 15.9 and 15.0 s on the branch). `rr vitest-ci` is not green on main either: main's baseline run timed out 10 tests across five shards, so its failures are host load, which phase 1's production React and duration sharding address.
+
+Known flaky, pre-existing, not touched here: `apps/web/src/editor/canvas/resize.browser.test.tsx` "a bottom drag previews 100 pixels then commits exactly one undo step" reads a 400 px paper after Undo where the drawn height was 494 (1 in 10 on main, 2 in 10 on the branch, m4-mini). The paper may stay at OpenChart's height budget after a saved height returns to auto, which would be a product bug; fix per `.claude/rules/testing.md` "Flaky tests".
 
 ## Current state
 
