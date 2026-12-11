@@ -60,7 +60,9 @@ function expectedThemeWords(location: StoreLocation) {
       : 'Themes cannot be saved in this browser right now. Reload the page to try again.',
     stopped: server
       ? 'studio.example is not answering. Try again in a moment.'
-      : 'OpenStudio on this computer stopped. Start it again, then try again.',
+      : location.kind === 'folder'
+        ? 'OpenStudio on this computer stopped. Start it again, then try again.'
+        : 'Themes cannot be saved in this browser right now. Reload the page to try again.',
     deleted: 'This theme was already deleted.',
   };
 }

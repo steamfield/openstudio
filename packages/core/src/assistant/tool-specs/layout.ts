@@ -4,7 +4,7 @@ import type { ToolSpecs } from '../json-schema';
 /** Assistant tool specifications for layout operations. */
 export const layoutToolSpecs: ToolSpecs = {
   'layout.setLogo': {
-    description: 'Show or hide the theme logo. The logo can be shown only when the theme has one.',
+    description: 'Show or hide the theme logo. Both are refused when the theme has no logo.',
     input: {
       type: 'object',
       additionalProperties: false,

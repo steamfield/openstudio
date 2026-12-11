@@ -10,7 +10,7 @@ import {
   StoreStoppedError,
   StoreUnavailableError,
 } from '@openstudio/library/errors';
-import type { StoreLocation } from '@openstudio/library/location';
+import { type StoreLocation, served } from '@openstudio/library/location';
 import {
   StaleThemeError,
   ThemeAssetMissingError,
@@ -44,7 +44,8 @@ export function themeFailure(
     cause instanceof FontFileError
   )
     return cause.message;
-  if (cause instanceof StoreStoppedError) return storeWords(location).libraryStopped;
+  if (cause instanceof StoreStoppedError && served(location))
+    return storeWords(location).libraryStopped;
   if (cause instanceof StoreUnavailableError) return words.unavailable;
   console.error('The theme action failed.', cause);
   return 'The theme action failed. Reload the page and try again.';
