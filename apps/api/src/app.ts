@@ -7,22 +7,20 @@ import { ImportRefusedError } from '@openstudio/core/errors';
 import { MAX_PROJECT_BYTES } from '@openstudio/core/project';
 import type { ServerTag } from '@openstudio/library/location';
 import type { ThemeStore } from '@openstudio/library/theme-types';
-import { statusFor } from '@openstudio/library/wire';
 import type { Context, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { requestId } from 'hono/request-id';
 import type { AccountsDeps } from './accounts/deps';
 import { accountsGuard } from './accounts/guard';
-import { accountFailure } from './accounts/http-errors';
 import { createStreamRegistry, type StreamRegistry } from './accounts/streams';
 import { type AssetSource, assetRoutes } from './assets';
-import { assistantFailure } from './assistant-proxy/errors';
 import { type Attribution, createAttribution } from './attribution/attribution';
 import type { Backups } from './backup';
-import { AppError, envelope, toAppError } from './errors';
+import { installErrorHandlers } from './error-handlers';
+import { AppError, envelope } from './errors';
 import { createServerGeography, type ServerGeography } from './geography';
 import { hostGuard, limitGuard, originGuard, securityHeaders, tokenGuard } from './guards';
-import { createLogger, type Logger, logUnhandledError, requestLogger } from './logging';
+import { createLogger, type Logger, requestLogger } from './logging';
 import { type McpDeps, mcpRoutes } from './mcp/server';
 import { accountPages } from './pages';
 import { createPresence, type Presence } from './presence';
@@ -380,27 +378,6 @@ function mountAssetRoutes(
   } else if (options.site)
     app.route('/', signInRoutes({ token: options.token, checkToken, site: options.site, limit }));
   app.route('/', assets);
-}
-
-/** Renders typed refusals and logs unexpected failures. */
-function installErrorHandlers(app: App, logger: Logger): void {
-  // A wrong method on a declared path is a miss too: Hono answers both with the 404 envelope.
-  app.notFound((c) => c.json(envelope(new AppError('not_found'), c.get('requestId')), 404));
-
-  app.onError((error, c) => {
-    const wire = statusFor(error, {
-      conditional:
-        c.req.header('If-Match') !== undefined || c.req.header('If-None-Match') !== undefined,
-    });
-    if (wire) {
-      const { status, ...failure } = wire;
-      return c.json({ error: { ...failure, requestId: c.get('requestId') } }, status);
-    }
-    const appError = assistantFailure(error) ?? accountFailure(error) ?? toAppError(error);
-    if (appError.code === 'internal' || appError.code === 'backup_failed')
-      logUnhandledError(logger, error, c.get('requestId'));
-    return c.json(envelope(appError, c.get('requestId')), appError.status);
-  });
 }
 
 /** The assembled API router type. */

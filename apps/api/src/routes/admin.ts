@@ -1,6 +1,5 @@
 /** Declares admin-only member management and invite endpoints. */
 import { createRoute, z } from '@hono/zod-openapi';
-import { ForbiddenError } from '@openstudio/library/errors';
 import type { AccountsDeps } from '../accounts/deps';
 import { checkEmail } from '../accounts/input';
 import { createInvite, createReset, listOpenInvites, revokeInvite } from '../accounts/links';
@@ -14,9 +13,15 @@ import {
 } from '../accounts/users';
 import { errorResponse, NotFoundError } from '../errors';
 import { createRouter } from '../router';
+import {
+  adminRefusals,
+  adminTargetRefusals,
+  adminWriteRefusals,
+  emptyQuery,
+  jsonContent,
+} from './openapi';
+import { requireAdmin } from './require-admin';
 
-const json = <T>(schema: T) => ({ 'application/json': { schema } });
-const query = z.strictObject({});
 const role = z.enum(['admin', 'member']);
 const member = z
   .object({ id: z.string(), name: z.string(), email: z.string(), role })
@@ -38,38 +43,28 @@ const invite = z
   })
   .openapi('AccountLink');
 const params = z.strictObject({ id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/) });
-const failure = {
-  400: errorResponse('Invalid input or query'),
-  403: errorResponse('forbidden: only admins can manage members and invites'),
-  401: errorResponse('signed_out: sign in again'),
-  503: errorResponse('setup_required: complete server setup'),
-  500: errorResponse('Unexpected account failure'),
-};
-const writeFailure = {
-  ...failure,
-  403: errorResponse(
-    'csrf: refresh the page and retry; forbidden: only admins can manage members and invites',
-  ),
-};
-const targetFailure = { ...writeFailure, 404: errorResponse('Member no longer exists') };
 const list = createRoute({
   method: 'get',
   path: '/admin/members',
   operationId: 'listMembers',
-  request: { query },
+  request: { query: emptyQuery },
   responses: {
-    200: { description: 'Members, admins first', content: json(z.array(summary)) },
-    ...failure,
+    200: { description: 'Members, admins first', content: jsonContent(z.array(summary)) },
+    ...adminRefusals,
   },
 });
 const setRole = createRoute({
   method: 'put',
   path: '/admin/members/{id}/role',
   operationId: 'changeMemberRole',
-  request: { query, params, body: { required: true, content: json(z.strictObject({ role })) } },
+  request: {
+    query: emptyQuery,
+    params,
+    body: { required: true, content: jsonContent(z.strictObject({ role })) },
+  },
   responses: {
-    200: { description: 'Updated member', content: json(member) },
-    ...targetFailure,
+    200: { description: 'Updated member', content: jsonContent(member) },
+    ...adminTargetRefusals,
     409: errorResponse('The server must keep an admin'),
     415: errorResponse('Expected application/json'),
   },
@@ -78,10 +73,10 @@ const remove = createRoute({
   method: 'delete',
   path: '/admin/members/{id}',
   operationId: 'removeMember',
-  request: { query, params },
+  request: { query: emptyQuery, params },
   responses: {
     204: { description: 'Member and access removed' },
-    ...targetFailure,
+    ...adminTargetRefusals,
     409: errorResponse('The server must keep an admin'),
   },
 });
@@ -89,23 +84,23 @@ const reset = createRoute({
   method: 'post',
   path: '/admin/members/{id}/reset',
   operationId: 'resetMemberPassword',
-  request: { query, params },
+  request: { query: emptyQuery, params },
   responses: {
     201: {
       description: 'One-hour password reset link; access ended',
-      content: json(z.object({ url: z.string(), expiresAt: z.number() })),
+      content: jsonContent(z.object({ url: z.string(), expiresAt: z.number() })),
     },
-    ...targetFailure,
+    ...adminTargetRefusals,
   },
 });
 const listInvites = createRoute({
   method: 'get',
   path: '/admin/invites',
   operationId: 'listInvites',
-  request: { query },
+  request: { query: emptyQuery },
   responses: {
-    200: { description: 'Open invites, newest first', content: json(z.array(invite)) },
-    ...failure,
+    200: { description: 'Open invites, newest first', content: jsonContent(z.array(invite)) },
+    ...adminRefusals,
   },
 });
 const addInvite = createRoute({
@@ -113,15 +108,15 @@ const addInvite = createRoute({
   path: '/admin/invites',
   operationId: 'createInvite',
   request: {
-    query,
-    body: { required: true, content: json(z.strictObject({ email: z.string(), role })) },
+    query: emptyQuery,
+    body: { required: true, content: jsonContent(z.strictObject({ email: z.string(), role })) },
   },
   responses: {
     201: {
       description: 'Invite and its one-time link',
-      content: json(z.object({ url: z.string(), expiresAt: z.number(), invite })),
+      content: jsonContent(z.object({ url: z.string(), expiresAt: z.number(), invite })),
     },
-    ...writeFailure,
+    ...adminWriteRefusals,
     409: errorResponse('Email already belongs to a member'),
     415: errorResponse('Expected application/json'),
   },
@@ -130,10 +125,13 @@ const deleteInvite = createRoute({
   method: 'delete',
   path: '/admin/invites/{id}',
   operationId: 'revokeInvite',
-  request: { query, params: z.strictObject({ id: z.string().regex(/^[a-f0-9]{32}$/) }) },
+  request: {
+    query: emptyQuery,
+    params: z.strictObject({ id: z.string().regex(/^[a-f0-9]{32}$/) }),
+  },
   responses: {
     204: { description: 'Invite revoked' },
-    ...writeFailure,
+    ...adminWriteRefusals,
     404: errorResponse('No invite with this id'),
   },
 });
@@ -145,11 +143,7 @@ const deleteInvite = createRoute({
  */
 export function adminRoutes(deps: AccountsDeps) {
   const router = createRouter();
-  router.use('/admin/*', async (c, next) => {
-    if (c.get('member')?.role !== 'admin')
-      throw new ForbiddenError('Your role does not allow this.');
-    await next();
-  });
+  router.use('/admin/*', requireAdmin());
   router.route('/', memberRoutes(deps));
   router.route('/', resetRoutes(deps));
   router.route('/', inviteRoutes(deps));

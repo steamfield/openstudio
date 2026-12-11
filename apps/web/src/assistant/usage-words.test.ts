@@ -1,6 +1,7 @@
 /** Pins the shared weekly-budget sentences and compact token boundaries. */
 import { expect, test } from 'vitest';
-import { isUsage, type MemberUsage, tokenCount, usageLines } from './usage-words';
+import { isUsage, type MemberUsage } from '../accounts/usage';
+import { tokenCount, usageLines } from './usage-words';
 
 const usage: MemberUsage = {
   weekStart: 0,

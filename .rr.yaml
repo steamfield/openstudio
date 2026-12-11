@@ -5,7 +5,7 @@ require: [bun]
 
 tasks:
   # The full gate, split across hosts: `rr gate`. Same checks as running
-  # lint, typecheck, test, test:server and test:e2e locally, in about a third of the time.
+  # lint, typecheck, Vitest, server, root Playwright, site and deploy checks locally.
   #
   # prod (Linux x86, 18 threads, its own rr user and slice limits) measured 2026-12-03:
   # a vitest half took 305s against m4-mini's 186s, since headless Chromium renders in
@@ -16,7 +16,7 @@ tasks:
   # tests are CPU and memory bound: a third of them took 17s on mbp, 27s on
   # m4-mini and 60s on m1-mini (8 cores, 8 GB). Playwright runs one worker and
   # is far less sensitive (33s, 41s, 48s a third). So vitest is pinned to mbp
-  # and m4-mini, and Playwright is cut into quarters that any free host pulls,
+  # and m4-mini, and Playwright is cut into quarters that an eligible free host pulls,
   # which lets m1-mini take Playwright work while the fast hosts finish vitest.
   #
   # Order matters. The vitest halves go first so the fast hosts start on them
@@ -28,10 +28,12 @@ tasks:
   # for the old three equal shards. Check goes last because it takes a few
   # seconds.
   gate:
-    description: Lint, typecheck, vitest, server tests and Playwright, balanced across hosts
+    description: Lint, typecheck, Vitest, server, Playwright, site and deploy checks across hosts
     # WebKit runs the built editor's CSP and blob-preview inheritance checks.
-    setup: bun install --frozen-lockfile && bunx playwright install chromium webkit
-    parallel: [vitest-1, vitest-2, e2e-2, e2e-3, e2e-1, e2e-4, e2e-csp-nested, test-server, check]
+    # rr syncs without .git, and the site build reads git history for "Last updated"
+    # (apps/site/src/lib/last-updated.ts), so a host gets a one-commit snapshot repo.
+    setup: bun install --frozen-lockfile && bunx playwright install chromium webkit && (test -e .git || (git init -q && git add -A && git -c user.name=rr -c user.email=rr@localhost commit -qm 'rr snapshot for the site build'))
+    parallel: [vitest-1, vitest-2, e2e-2, e2e-3, e2e-1, e2e-4, e2e-csp-nested, site, test-server, check]
     fail_fast: false
 
   # Vitest as CI runs it, six shards at two workers, all at once on the Linux host:
@@ -41,6 +43,13 @@ tasks:
   vitest-ci:
     description: Vitest in CI's six shards at two workers, concurrently on prod
     run: bun install --frozen-lockfile && bash scripts/vitest-ci-shards.sh
+    hosts: [prod]
+
+  # Site and deploy builds write apps/site/dist, as do root Playwright builds.
+  # The analytics spec builds into the temp dir, and prod's /tmp is another filesystem,
+  # where Astro's rename fails with EXDEV; keep the temp dir beside the checkout.
+  site:
+    run: mkdir -p ../.rr-tmp && export TMPDIR="$(cd ../.rr-tmp && pwd)" && bun run check:site && bun run test:site
     hosts: [prod]
 
   test-server:
@@ -61,15 +70,20 @@ tasks:
   e2e-1:
     run: bunx playwright test --shard=1/4
     env: { STUDIO_TEST_PORT: "6101" }
+    hosts: [m4-mini, mbp, m1-mini]
   e2e-2:
     run: bunx playwright test --shard=2/4
     env: { STUDIO_TEST_PORT: "6102" }
+    hosts: [m4-mini, mbp, m1-mini]
   e2e-3:
     run: bunx playwright test --shard=3/4
     env: { STUDIO_TEST_PORT: "6103" }
+    hosts: [m4-mini, mbp, m1-mini]
   e2e-4:
     run: bunx playwright test --shard=4/4
     env: { STUDIO_TEST_PORT: "6104" }
+    hosts: [m4-mini, mbp, m1-mini]
   e2e-csp-nested:
     run: bunx playwright test e2e/assistant-csp.spec.ts
     env: { STUDIO_TEST_PORT: "6105", STUDIO_TEST_BASE_PATH: "/openstudio/" }
+    hosts: [m4-mini, mbp, m1-mini]

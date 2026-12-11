@@ -1,10 +1,17 @@
 /**
- * `geographyNeededBy`: a call needs a set only when its operation cannot run without it, and
- * every operation that reads `context.geography` is one of those.
+ * `geographyNeededBy` names the bundled set a call reads, including calls that use it only
+ * to validate a choice. Calls that need boundaries refuse until their set is loaded.
  */
 import { csvFormat } from 'd3-dsv';
 import { describe, expect, it } from 'vitest';
-import { choroplethProject, LOADED_SETS, STATE_ROWS } from '../../test/fixtures/map-geographies';
+import {
+  choroplethProject,
+  LOADED_SETS,
+  STATE_ROWS,
+  US_STATES,
+} from '../../test/fixtures/map-geographies';
+import { attachGeography } from '../geography/attach';
+import type { BundledGeographyId, GeographyLookup } from '../geography/types';
 import { newChartFromText } from '../new-chart';
 import { parseProject, type StudioProject, serializeProject } from '../project';
 import { applyOperation } from './apply';
@@ -14,6 +21,20 @@ import type { OperationCall } from './types';
 const table = newChartFromText(csvFormat(STATE_ROWS));
 /** A US states map as a saved file gives it back, its boundaries not attached. */
 const waitingMap = parseProject(serializeProject(choroplethProject()));
+
+const cities = newChartFromText(
+  'City,State,Lat,Lon,Visits\nAustin,Texas,30.27,-97.74,120\nColumbus,Ohio,39.96,-83,80',
+);
+const context = { now: () => 0, newId: () => 'id', geography: LOADED_SETS };
+const built = applyOperation(
+  cities,
+  { name: 'chartType.choose', input: { type: 'symbolMap', geography: 'us-states' } },
+  context,
+);
+if (!built.ok) throw new Error(built.message);
+/** A coordinate symbol map as a saved file gives it back, its boundaries not attached. */
+const waitingSymbols = parseProject(serializeProject(built.project));
+const toRegions: OperationCall = { name: 'map.setSymbols', input: { place: 'regions' } };
 
 describe('geographyNeededBy', () => {
   it.each<[string, OperationCall, string | undefined]>([
@@ -97,46 +118,51 @@ describe('geographyNeededBy', () => {
     expect(results).toEqual([true, true, true, true]);
   });
 
-  it('every call it names a set for is refused without that set and applies with it', () => {
-    const calls: OperationCall[] = [
-      { name: 'map.setGeography', input: { id: 'world-countries' } },
+  it.each<[OperationCall, BundledGeographyId, boolean, StudioProject?]>([
+    [{ name: 'map.setGeography', input: { id: 'world-countries' } }, 'world-countries', false],
+    [
       { name: 'map.assignRegion', input: { place: 'Puerto Rico', featureId: '48' } },
+      'us-states',
+      false,
+    ],
+    [{ name: 'map.setMatchColumns', input: { columns: ['State'] } }, 'us-states', true],
+    [
       { name: 'chartType.choose', input: { type: 'choropleth', geography: 'world-countries' } },
-    ];
-    const outcomes = calls.map((call) => {
-      const without = applyOperation(waitingMap, call, { now: () => 0, newId: () => 'id' });
-      const id = geographyNeededBy(waitingMap, call);
-      const loaded = (wanted: string) => (wanted === id ? LOADED_SETS(id) : undefined);
-      const attachedFirst = applyOperation(choroplethProject(), call, {
-        now: () => 0,
-        newId: () => 'id',
-        geography: loaded,
+      'world-countries',
+      false,
+    ],
+    [
+      { name: 'chartType.choose', input: { type: 'symbolMap', geography: 'world-countries' } },
+      'world-countries',
+      false,
+    ],
+    [toRegions, 'us-states', false, waitingSymbols],
+  ])('every call it names a set for applies with that set: %j', (call, needed, runsWithout, project = waitingMap) => {
+    expect(geographyNeededBy(project, call)).toBe(needed);
+    const context = { now: () => 0, newId: () => 'id' };
+    const without = applyOperation(project, call, context);
+    const attached = attachGeography(project, US_STATES);
+    const expected = applyOperation(attached, call, { ...context, geography: LOADED_SETS });
+    expect(expected.ok).toBe(true);
+    if (runsWithout)
+      expect(without).toEqual({
+        ok: true,
+        project: waitingMap,
+        label: 'Match map places by State',
       });
-      return [without.ok, attachedFirst.ok];
-    });
-    expect(outcomes).toEqual([
-      [false, true],
-      [false, true],
-      [false, true],
-    ]);
+    else
+      expect(without).toEqual({
+        ok: false,
+        reason: 'refused',
+        message: `The ${needed === 'us-states' ? 'US states' : 'World countries'} boundaries are not loaded, so this change cannot run. Try again.`,
+      });
+    const loaded: GeographyLookup = (wanted) =>
+      wanted === needed ? LOADED_SETS(wanted) : undefined;
+    expect(applyOperation(attached, call, { ...context, geography: loaded })).toEqual(expected);
   });
 });
 
 describe('geographyNeededBy on a symbol map', () => {
-  const cities = newChartFromText(
-    'City,State,Lat,Lon,Visits\nAustin,Texas,30.27,-97.74,120\nColumbus,Ohio,39.96,-83,80',
-  );
-  const context = { now: () => 0, newId: () => 'id', geography: LOADED_SETS };
-  const built = applyOperation(
-    cities,
-    { name: 'chartType.choose', input: { type: 'symbolMap', geography: 'us-states' } },
-    context,
-  );
-  if (!built.ok) throw new Error(built.message);
-  /** A coordinate symbol map as a saved file gives it back, its boundaries not attached. */
-  const waitingSymbols = parseProject(serializeProject(built.project));
-  const toRegions: OperationCall = { name: 'map.setSymbols', input: { place: 'regions' } };
-
   it.each<[string, StudioProject, OperationCall, string | undefined]>([
     [
       'choosing a symbol map names its set',

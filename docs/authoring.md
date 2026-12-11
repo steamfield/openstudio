@@ -14,7 +14,7 @@ Open a chart from the library at `#/`. The editor's top bar shows the chart titl
 
 Older step links such as `#/data` open the most recently edited readable chart. An unknown route opens the library. The `#/specimen` page shows interface components in their various states.
 
-Use the document menu to rename, duplicate, download or delete the chart, view its JSON, or go back to the library. The canvas toolbar has **Preview width** (Phone, Tablet, Desktop, or a width in pixels), **Undo** and **Redo**, **Preview through year** when the chart spans several years, and **Edit chart elements**. Below the `lg` breakpoint (1024px) the inspector becomes a bottom sheet: a handle row under the canvas shows the current tab, and pressing it opens the tab's controls. The sheet collapses on Escape and keeps unfinished choices while collapsed.
+Use the document menu to rename, duplicate, download or delete the chart, view its JSON, or go back to the library. The canvas toolbar has **Preview width** (Phone, Tablet, Desktop, or a width in pixels), **Undo** and **Redo**, **Preview through year** when the chart spans several years, and **Edit chart elements**. The editor targets laptop screens and wider; below 1024px the window scrolls sideways.
 
 ## Start with data
 
@@ -99,7 +99,7 @@ OpenStudio owns its React UI, data imports, projects, chart library, examples, f
 
 OpenStudio parses imported datasets locally. The browser can still request external resource URLs in authored specs.
 
-The demo has no accounts, cloud persistence, collaborative editing, hosted share links, publish/revoke service or embed service. Hosting it on GitHub Pages enables the complete browser editor; those server-side workflows are outside its scope. Download artifacts for use in your own publishing workflow.
+The deploy at `studio.steamfield.io` hosts the site and browser editor. Local mode can also serve the editor with accounts and shared storage. Neither provides collaborative editing, hosted share links, a publish/revoke service or an embed service. Download artifacts for your publishing workflow.
 
 Controls expose a supported subset of OpenChart. Existing settings can be retained through JSON, but the UI does not author every chart family, layer grammar, transform or annotation option. Linked-view orchestration, uncertainty-band authoring and generalized narrative documents are not implemented. Design checks do not establish statistical correctness or replace testing with readers.
 
@@ -108,7 +108,7 @@ Controls expose a supported subset of OpenChart. Existing settings can be retain
 | Folder | Holds |
 | --- | --- |
 | `apps/web/src/ui` | The interface primitives (button, field, menu, dialog, tabs and the rest), built on React Aria Components and exported from `apps/web/src/ui/index.ts` |
-| `apps/web/src/editor` | The shell, top bar, document menu, canvas and its toolbar, the hash routes (`routes.ts`) and the editor state |
+| `apps/web/src/editor` | The shell, top bar, document menu, canvas and its toolbar, and the editor state; hash routes live in `apps/web/src/app/routes.ts` |
 | `apps/web/src/steps` | One folder per step: `data`, `visualize` (a folder per tab) and `publish` |
 | `apps/web/src/specimen` | The `#/specimen` page |
 | `apps/web/src/styles` | `tokens.css`, the single source of design values, and `app.css`, which maps them into the Tailwind v4 theme |
@@ -123,6 +123,12 @@ Styling follows [DESIGN.md](../DESIGN.md): Tailwind utilities in the TSX first, 
 2. Parse the input, then write a label that names the edit in sentence case with no final period. In `run`, return the updated project without mutating the input. Use the supplied context for IDs and time. Throw `OperationInputError` for invalid input and `OperationRefusedError` for an edit the project cannot accept.
 3. From an editor control, call `apply({ name, input })` from `useEditor()`. Use `applyInDialog` for a dialog that displays its own error.
 4. Use `expectEdit`, `expectBadInput` and `run` from `packages/core/test/fixtures/operation-assertions.ts` in the operation's test file beside it in `packages/core/src/operations/`. Assert the project change and the exact undo label with real input. `apps/web/src/editor/commands/one-path.test.ts` fails when a registered operation's name appears in no `*.test.ts` file in `packages/core/src/operations/`.
+5. Give the operation a tool spec in `packages/core/src/assistant/tool-specs/`, or add it to `WONT_EXPOSE` in `packages/core/src/assistant/tools.ts` with a reason. `tools.test.ts` fails if a registered operation is in neither list. For an exposed operation, add rows to `EXPECTED` in `apps/web/src/editor/change-section.test.ts` and `packages/core/src/assistant/call-ref.test.ts`, and a control check in `apps/web/src/test/hand-editable-checks.ts` (or its Refine checks).
+6. For a Refine setting, add the operation to the appropriate section in `packages/core/src/chart-types/metadata.ts` and a name in `SETTING_NAMES` in `packages/core/src/refine/controls.ts`. If it reads `context.geography`, add it to `geographyNeededBy` in `packages/core/src/operations/geography-needs.ts`.
+
+## Add a chart type
+
+Add the type to `GalleryTypeId` in `packages/core/src/chart-types/types.ts`, `CHART_TYPE_METADATA` and `GALLERY_GROUPS` in `packages/core/src/chart-types/metadata.ts`, `BEHAVIORS` in `packages/core/src/chart-types/registry.ts`, and `CHART_TYPE_LABELS` in `packages/core/src/chart-type.ts`. Update `packages/core/src/chart-types/registry.test.ts`, which pins the set.
 
 ## Add a map operation
 
@@ -131,7 +137,7 @@ Map operations sit in `packages/core/src/operations/`: `map.ts` (geography and m
 1. Prepare again whenever the change can alter a match. A bundled map's rows get their `Region id` column from `prepareProject`, so a `run` that changes the geography, the match columns, an assignment or the recipe returns `prepareProject(next, project.recipe)`, as `map.setMatchColumns` does. Never write `Region id` yourself.
 2. Say when a set must be loaded. A `run` that reads boundaries takes them from `context.geography?.(id)` and refuses with `notLoaded(id)` (`map-input.ts`) when the context has none. Then add the call to `geographyNeededBy` in `geography-needs.ts`, which is how the editor and the server learn to load the set before they apply it; its test applies every call it does not name on a map with no set loaded, and every call it names with and without the set. A call it does not name must run on a map whose boundaries are not attached.
 3. Declare where it is edited. Add the operation to the section that edits it in `packages/core/src/chart-types/metadata.ts` (`geography`, `match`, `color`, `symbols` or `readers`) and a setting name to `SETTING_NAMES` in `packages/core/src/refine/controls.ts`.
-4. Describe it for the assistant and agents in `packages/core/src/assistant/tool-specs/` (`map-match.ts`, `map-scale.ts`, `map-symbols.ts`, `map-readers.ts`, and `map.ts` for measure, palette, format and zoom), with accepted and rejected examples. An operation with no spec is offered to neither the in-editor assistant nor MCP agents; `map.uploadGeography` and `map.setRegionNames` are left out this way.
+4. Describe it for the assistant and agents in `packages/core/src/assistant/tool-specs/` (`map-match.ts`, `map-scale.ts`, `map-symbols.ts`, `map-readers.ts`, and `map.ts` for measure, palette, format and zoom), with accepted and rejected examples. An operation with no spec is offered to neither the in-editor assistant nor MCP agents; `map.uploadGeography` and `map.setRegionNames` are in `WONT_EXPOSE`.
 5. Add a control in the section's component under `apps/web/src/steps/visualize/refine/map/`. A press whose call `geographyNeededBy` names goes through `runOperationWithBoundaries` (`apps/web/src/editor/commands/boundary-press.ts`) rather than `apply`. An operation the assistant offers needs a visible control row in `apps/web/src/test/fixtures/hand-editable-refine-checks.ts`; `apps/web/src/assistant/hand-editable-refine.browser.test.tsx` fails without one.
 6. Test it in the operation's test file with `expectEdit` and the exact undo label, and pin each refusal sentence in `map-regressions.test.ts`, as the existing operations do.
 
@@ -161,7 +167,7 @@ A map type lists its Refine sections in core, and the interface draws what core 
 
 1. Declare the section in `packages/core/src/chart-types/metadata.ts` as `{ section, operations }`, add the section to `RefineSection` in `chart-types/types.ts` and to `SECTION_ORDER` in `refine/controls.ts` at its place, and list it in the `refine` array of each map type that has it. `refineOf(spec)` returns the declared sections in `SECTION_ORDER` for the spec's derived type.
 2. Add the component in `apps/web/src/steps/visualize/refine/map/` and a `case` for it in `MapSectionBody` in `apps/web/src/steps/visualize/refine/MapRefine.tsx`. Hide a section there when it does not apply (Match on a symbol map placed by coordinates).
-3. Route changes to it. `changeSection` in `apps/web/src/steps/visualize/change-section.ts` finds the section whose `operations` list holds a changed operation, so an assistant or agent edit opens the section it touched. A new section needs no other routing, but the operation must be in its list.
+3. Route changes to it. `changeSection` in `apps/web/src/editor/change-section.ts` finds the section whose `operations` list holds a changed operation, so an assistant or agent edit opens the section it touched. A new section needs no other routing, but the operation must be in its list.
 4. Test it: a browser test beside the component, and `apps/web/src/assistant/hand-editable-refine.browser.test.tsx` for the operations the assistant offers.
 
 ## Add an evaluation case
@@ -178,4 +184,4 @@ The runner checks the case fields before loading any fixtures. It issues IDs sta
 
 See the [README](../README.md) for installation, deployment and rollback instructions. `apps/web/vite.config.ts` retains a relative base, so the whole `apps/web/dist/` directory can be served at an origin or a trailing-slash path without a rewrite router, backend or external font service.
 
-`playwright.config.ts` tests the production artifact in one project, `studio-desktop` (1280px Chromium). The editor is laptop-only: below 1024px the window scrolls sideways, and narrow chart output is checked through the Phone preview preset. Set `STUDIO_TEST_PORT` to serve the build on a port of your choosing, so parallel runs do not collide; the default is 6008. CI runs it at `/openstudio/`, covering the three steps and their routes, the specimen page, patterns, fonts, imports/type correction, preparation, edits, undo/redo, draft recovery, field selections, keyboard values, selection invalidation, exports, reduced motion and resize. Unit/integration tests exercise document and preparation behavior against the actual OpenChart packages. Failure screenshots, traces and videos are attached to CI runs.
+`playwright.config.ts` defines `studio-desktop` (1280px Chromium), `studio-webkit` (CSP checks in WebKit) and `local-desktop` (local-mode Chromium). The editor is laptop-only: below 1024px the window scrolls sideways, and narrow chart output is checked through the Phone preview preset. Set `STUDIO_TEST_PORT` to serve the build on a port of your choosing, so parallel runs do not collide; the default is 6008. CI runs it at `/openstudio/`, covering the three steps and their routes, the specimen page, patterns, fonts, imports/type correction, preparation, edits, undo/redo, draft recovery, field selections, keyboard values, selection invalidation, exports, reduced motion and resize. Unit/integration tests exercise document and preparation behavior against the actual OpenChart packages. Failure screenshots, traces and videos are attached to CI runs.

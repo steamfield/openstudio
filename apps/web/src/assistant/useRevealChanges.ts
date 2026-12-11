@@ -3,9 +3,9 @@
 import type { TranscriptEntry } from '@openstudio/core/assistant/transcript';
 import { useEffect, useRef } from 'react';
 import type { VisualizeTab } from '../app/routes';
+import { changeSection } from '../editor/change-section';
 import { useEditor } from '../editor/EditorProvider';
 import type { ChangeReveal } from '../editor/state/state';
-import { changeSection } from '../steps/visualize/change-section';
 
 /** What this hook remembers about the reply it follows. */
 interface FollowedReply {

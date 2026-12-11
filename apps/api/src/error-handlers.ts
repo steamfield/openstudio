@@ -1,0 +1,29 @@
+/** Installs the API's shared refusal envelopes and unexpected-failure logging. */
+import type { OpenAPIHono } from '@hono/zod-openapi';
+import { statusFor } from '@openstudio/library/wire';
+import { accountFailure } from './accounts/http-errors';
+import { assistantFailure } from './assistant-proxy/errors';
+import { AppError, envelope, toAppError } from './errors';
+import { type Logger, logUnhandledError } from './logging';
+import type { AppEnv } from './router';
+
+/** Renders typed refusals and logs unexpected failures. */
+export function installErrorHandlers(app: OpenAPIHono<AppEnv>, logger: Logger): void {
+  // A wrong method on a declared path is a miss too: Hono answers both with the 404 envelope.
+  app.notFound((c) => c.json(envelope(new AppError('not_found'), c.get('requestId')), 404));
+
+  app.onError((error, c) => {
+    const wire = statusFor(error, {
+      conditional:
+        c.req.header('If-Match') !== undefined || c.req.header('If-None-Match') !== undefined,
+    });
+    if (wire) {
+      const { status, ...failure } = wire;
+      return c.json({ error: { ...failure, requestId: c.get('requestId') } }, status);
+    }
+    const appError = assistantFailure(error) ?? accountFailure(error) ?? toAppError(error);
+    if (appError.code === 'internal' || appError.code === 'backup_failed')
+      logUnhandledError(logger, error, c.get('requestId'));
+    return c.json(envelope(appError, c.get('requestId')), appError.status);
+  });
+}

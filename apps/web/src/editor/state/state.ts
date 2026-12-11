@@ -37,6 +37,7 @@ import type { FindDataRequest } from '../../opendata/request';
 import { optionalChartRef } from '../../shared/optional-chart-ref';
 import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
+import { perChartReset } from './per-chart';
 import { partAfterHistory, partReducers } from './selection';
 import { hasSourceColumns } from './source-data';
 import { selectionAfterHistory } from './table-column-selection';
@@ -405,12 +406,11 @@ function openedProject(
 ): EditorState {
   return {
     ...state,
-    // chartOpened and imported keep zoom; a newly mounted editor starts at Fit width.
+    ...perChartReset(state),
     history: { past: [], present: project, future: [] },
     assistant,
     // Taking ownership reloads this chart before granting access; keep its pending search.
     findDataRequest: state.access === 'viewer' ? state.findDataRequest : null,
-    assistantRequest: null,
     autosaveArmed: false,
     storeStopped: false,
     signedOut: false,
@@ -418,22 +418,6 @@ function openedProject(
     saveFailureKind: null,
     unsavedSince: null,
     unavailableReason,
-    roles: {},
-    previewYear: null,
-    selectionResets: state.selectionResets + 1,
-    tableColumn: null,
-    selectedPart: null,
-    markedChange: null,
-    changeReveal: null,
-    focusRequest: null,
-    assistantSetupVisible: false,
-    unplaced: [],
-    drawnTicks: {},
-    placementTool: null,
-    revealedCell: null,
-    dialog: null,
-    importDraft: null,
-    patch: null,
     notice: unavailableReason
       ? { tone: 'danger', message: unavailableReason, source: 'save', kind: 'failed' }
       : null,
@@ -501,24 +485,9 @@ const documentReducers = {
   redone: (state) => restoreHistory(state, redoHistory(state.history)),
   imported: (state) => ({
     ...state,
-    // Zoom belongs to the desk, so imports keep it, as chartOpened does.
+    ...perChartReset(state),
     assistant: null,
     findDataRequest: null,
-    assistantRequest: null,
-    assistantSetupVisible: false,
-    roles: {},
-    previewYear: null,
-    selectionResets: state.selectionResets + 1,
-    tableColumn: null,
-    selectedPart: null,
-    markedChange: null,
-    changeReveal: null,
-    focusRequest: null,
-    unplaced: [],
-    drawnTicks: {},
-    placementTool: null,
-    dialog: null,
-    importDraft: null,
   }),
 } satisfies Partial<ActionReducers>;
 

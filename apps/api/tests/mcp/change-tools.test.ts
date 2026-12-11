@@ -97,7 +97,6 @@ test('a refused second operation preserves the entire record', async () => {
 test.each([
   'unknown.operation',
   'document.replaceSpec',
-  'theme.setLocale',
 ])('change_chart refuses unexposed %s', async (name) => {
   const { client, context, store } = await mcpClient({ era: 'modern' });
   try {
@@ -106,7 +105,6 @@ test.each([
     const before = await store.get('chart-1');
     let input: Record<string, unknown> = {};
     if (name === 'document.replaceSpec') input = { spec: project.spec };
-    if (name === 'theme.setLocale') input = { locale: 'de-DE' };
     if (name !== 'unknown.operation')
       expect(applyOperation(project, { name, input }, context).ok).toBe(true);
     const result = await client.callTool({

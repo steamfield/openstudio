@@ -38,6 +38,11 @@ const SPECIFIER =
   /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*|@import\s+(?:url\(\s*)?)['"]([^'"]+)['"]/g;
 
 it('keeps packages independent of apps and web imports behind package names', () => {
+  const appNames = readdirSync(APPS, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map(
+      (entry) => JSON.parse(readFileSync(path.join(APPS, entry.name, 'package.json'), 'utf8')).name,
+    );
   const packageFiles = filesUnder(PACKAGES);
   const webFiles = filesUnder(WEB);
   const apiFiles = filesUnder(path.join(APPS, 'api'));
@@ -50,8 +55,11 @@ it('keeps packages independent of apps and web imports behind package names', ()
     const text = readFileSync(file, 'utf8');
     const name = path.relative(ROOT, file);
     const inPackage = inside(PACKAGES, file);
-    const findings =
-      inPackage && text.includes('@openstudio/web') ? [`${name}: names @openstudio/web`] : [];
+    const findings = inPackage
+      ? appNames
+          .filter((appName) => text.includes(appName))
+          .map((appName) => `${name}: names ${appName}`)
+      : [];
     for (const [, specifier] of text.matchAll(SPECIFIER)) {
       if (!specifier.startsWith('.') && !path.isAbsolute(specifier)) continue;
       const target = path.resolve(path.dirname(file), specifier.split('?')[0]);

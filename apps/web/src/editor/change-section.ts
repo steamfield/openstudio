@@ -4,7 +4,7 @@ import type { RefineSection } from '@openstudio/core/chart-types/types';
 import type { OperationName } from '@openstudio/core/operations/types';
 import { refineOf } from '@openstudio/core/refine/controls';
 import { chartOf, mapOf, type SupportedSpec } from '@openstudio/core/spec-kind';
-import type { EditorRoute } from '../../app/routes';
+import type { EditorRoute } from '../app/routes';
 
 /** An inspector section that can reveal an assistant change. */
 export type ChangeSection =

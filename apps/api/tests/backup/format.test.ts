@@ -18,8 +18,8 @@ import {
   SNAPSHOT_NAME,
   snapshotName,
 } from '../../src/backup-format';
+import { parseLocalArgs, UsageError } from '../../src/cli/args';
 import { envelope, errorTable } from '../../src/errors';
-import { parseLocalArgs, UsageError } from '../../src/main';
 import { Backup } from '../../src/schemas/system';
 
 const folders: string[] = [];

@@ -4,6 +4,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { errorResponse } from '../errors';
 import type { Presence } from '../presence';
 import { createRouter } from '../router';
+import { emptyQuery, jsonContent } from './openapi';
 
 const PresenceReport = z
   .strictObject({
@@ -18,10 +19,10 @@ const reportPresence = createRoute({
   path: '/presence',
   operationId: 'reportPresence',
   request: {
-    query: z.strictObject({}),
+    query: emptyQuery,
     body: {
       required: true,
-      content: { 'application/json': { schema: PresenceReport } },
+      content: jsonContent(PresenceReport),
     },
   },
   responses: {

@@ -27,30 +27,20 @@ import {
   ProviderKeyInfo,
   ProviderKeyInput,
 } from '../schemas/assistant';
+import { assistantAdminRefusals, assistantRefusals, emptyQuery, jsonContent } from './openapi';
+import { requireAdmin } from './require-admin';
 
-const json = <T>(schema: T) => ({ 'application/json': { schema } });
-const query = z.strictObject({});
 const providerParam = z.strictObject({ provider: z.enum(ORGANIZATION_PROVIDERS) });
 const memberParam = z.strictObject({ memberId: z.string().min(1) });
-const failure = {
-  400: errorResponse('Invalid input or query'),
-  401: errorResponse('Sign in again'),
-  500: errorResponse('Unexpected assistant failure'),
-  503: errorResponse('Complete setup or enter the provider key again'),
-};
-const adminFailure = {
-  ...failure,
-  403: errorResponse('Only admins may manage assistant settings'),
-};
 
 const getConfig = createRoute({
   method: 'get',
   path: '/assistant',
   operationId: 'getAssistant',
-  request: { query },
+  request: { query: emptyQuery },
   responses: {
-    200: { description: 'Assistant response', content: json(AssistantConfig) },
-    ...failure,
+    200: { description: 'Assistant response', content: jsonContent(AssistantConfig) },
+    ...assistantRefusals,
   },
 });
 
@@ -58,10 +48,10 @@ const getSettings = createRoute({
   method: 'get',
   path: '/admin/assistant',
   operationId: 'getAssistantSettings',
-  request: { query },
+  request: { query: emptyQuery },
   responses: {
-    200: { description: 'Assistant response', content: json(AssistantSettings) },
-    ...adminFailure,
+    200: { description: 'Assistant response', content: jsonContent(AssistantSettings) },
+    ...assistantAdminRefusals,
   },
 });
 
@@ -69,10 +59,13 @@ const putPolicy = createRoute({
   method: 'put',
   path: '/admin/assistant',
   operationId: 'setAssistantPolicy',
-  request: { query, body: { required: true, content: json(AssistantPolicyInput) } },
+  request: {
+    query: emptyQuery,
+    body: { required: true, content: jsonContent(AssistantPolicyInput) },
+  },
   responses: {
-    200: { description: 'Assistant response', content: json(AssistantSettings) },
-    ...adminFailure,
+    200: { description: 'Assistant response', content: jsonContent(AssistantSettings) },
+    ...assistantAdminRefusals,
     415: errorResponse('Expected application/json'),
   },
 });
@@ -82,13 +75,13 @@ const putKey = createRoute({
   path: '/admin/assistant/keys/{provider}',
   operationId: 'putAssistantProviderKey',
   request: {
-    query,
+    query: emptyQuery,
     params: providerParam,
-    body: { required: true, content: json(ProviderKeyInput) },
+    body: { required: true, content: jsonContent(ProviderKeyInput) },
   },
   responses: {
-    200: { description: 'Assistant response', content: json(ProviderKeyInfo) },
-    ...adminFailure,
+    200: { description: 'Assistant response', content: jsonContent(ProviderKeyInfo) },
+    ...assistantAdminRefusals,
     415: errorResponse('Expected application/json'),
     502: errorResponse('Provider did not answer'),
   },
@@ -98,10 +91,10 @@ const deleteKey = createRoute({
   method: 'delete',
   path: '/admin/assistant/keys/{provider}',
   operationId: 'deleteAssistantProviderKey',
-  request: { query, params: providerParam },
+  request: { query: emptyQuery, params: providerParam },
   responses: {
     204: { description: 'Removed' },
-    ...adminFailure,
+    ...assistantAdminRefusals,
     404: errorResponse('Resource not found'),
   },
 });
@@ -110,10 +103,10 @@ const getCatalog = createRoute({
   method: 'get',
   path: '/admin/assistant/catalog/{provider}',
   operationId: 'getAssistantCatalog',
-  request: { query, params: providerParam },
+  request: { query: emptyQuery, params: providerParam },
   responses: {
-    200: { description: 'Assistant response', content: json(z.array(CatalogModel)) },
-    ...adminFailure,
+    200: { description: 'Assistant response', content: jsonContent(z.array(CatalogModel)) },
+    ...assistantAdminRefusals,
     404: errorResponse('Resource not found'),
     502: errorResponse('Provider did not answer'),
   },
@@ -123,10 +116,13 @@ const putModels = createRoute({
   method: 'put',
   path: '/admin/assistant/models',
   operationId: 'replaceAssistantModels',
-  request: { query, body: { required: true, content: json(AllowedModelsInput) } },
+  request: {
+    query: emptyQuery,
+    body: { required: true, content: jsonContent(AllowedModelsInput) },
+  },
   responses: {
-    200: { description: 'Assistant response', content: json(z.array(AllowedModel)) },
-    ...adminFailure,
+    200: { description: 'Assistant response', content: jsonContent(z.array(AllowedModel)) },
+    ...assistantAdminRefusals,
     415: errorResponse('Expected application/json'),
   },
 });
@@ -136,16 +132,16 @@ const putLimit = createRoute({
   path: '/admin/assistant/limits/{memberId}',
   operationId: 'setAssistantMemberLimit',
   request: {
-    query,
+    query: emptyQuery,
     params: memberParam,
-    body: { required: true, content: json(MemberLimitInput) },
+    body: { required: true, content: jsonContent(MemberLimitInput) },
   },
   responses: {
     200: {
       description: 'Assistant response',
-      content: json(MemberLimitInput.extend({ memberId: z.string() })),
+      content: jsonContent(MemberLimitInput.extend({ memberId: z.string() })),
     },
-    ...adminFailure,
+    ...assistantAdminRefusals,
     404: errorResponse('Resource not found'),
     415: errorResponse('Expected application/json'),
   },
@@ -155,10 +151,10 @@ const deleteLimit = createRoute({
   method: 'delete',
   path: '/admin/assistant/limits/{memberId}',
   operationId: 'clearAssistantMemberLimit',
-  request: { query, params: memberParam },
+  request: { query: emptyQuery, params: memberParam },
   responses: {
     204: { description: 'Removed' },
-    ...adminFailure,
+    ...assistantAdminRefusals,
     404: errorResponse('Resource not found'),
   },
 });
@@ -169,11 +165,7 @@ const deleteLimit = createRoute({
  */
 export function assistantSettingsRoutes(deps: AccountsDeps) {
   const router = createRouter();
-  router.use('/admin/*', async (c, next) => {
-    if (c.get('member')?.role !== 'admin')
-      throw new ForbiddenError('Your role does not allow this.');
-    await next();
-  });
+  router.use('/admin/*', requireAdmin());
   router.openapi(getConfig, (c) => c.json(assistantConfig(deps.db), 200));
   router.openapi(getSettings, async (c) =>
     c.json(await assistantSettings(deps.db, deps.assistant.keyring), 200),

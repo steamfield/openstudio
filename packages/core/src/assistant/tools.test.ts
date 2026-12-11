@@ -112,4 +112,12 @@ describe('assistant tools', () => {
     const exposedExcluded = WONT_EXPOSE.filter((name) => Object.hasOwn(TOOL_SPECS, name));
     expect(exposedExcluded).toEqual([]);
   });
+
+  it('accounts for every registered operation with a tool spec or WONT_EXPOSE', () => {
+    const unaccounted = Object.keys(operations).filter(
+      (name) =>
+        !Object.hasOwn(TOOL_SPECS, name) && !WONT_EXPOSE.some((excluded) => excluded === name),
+    );
+    expect(unaccounted).toEqual([]);
+  });
 });
