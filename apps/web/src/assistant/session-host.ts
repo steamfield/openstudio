@@ -1,0 +1,148 @@
+/** Defines the shared state and coordinator actions available to session controllers. */
+import type { ModelClient, NativeMessage, ProviderId } from '@openstudio/assistant/model-client';
+import type { Transcript } from '@openstudio/core/assistant/transcript';
+import type { StudioProject } from '@openstudio/core/project';
+import type { FindDataRequest } from '../opendata/request';
+import type { Connection, OrganizationView, SessionDeps } from './assistant-session';
+
+/** The coordinator's shared state, persistence boundary and cross-controller actions. */
+export interface SessionHost {
+  state: {
+    organization: OrganizationView | undefined;
+    connection: Connection;
+    transcript: Transcript;
+    sendRows: boolean;
+    running: boolean;
+    costUsd: number | undefined;
+    activeClient: ModelClient | null;
+    nativeMessages: NativeMessage[];
+    activeAbort: AbortController | null;
+    activeReplyId: string | null;
+    connectAbort: AbortController | null;
+    connectEpoch: number;
+    conversation: number;
+    conversationModel: { provider: ProviderId; model: string } | null;
+    recordVersion: number;
+    disposed: boolean;
+    findingEpoch: number;
+    openingRequest: FindDataRequest | null;
+    checkInterruption: (() => boolean) | null;
+  };
+  deps: SessionDeps;
+  readonly noneConnection: Connection;
+  notify(): void;
+  persistRecord(): void;
+  stop(): void;
+  nextConnectAttempt(): { epoch: number; signal: AbortSignal };
+  resetConversationForSwitch(provider: ProviderId, model: string, withDivider: boolean): void;
+  disconnected(): void;
+  effectiveRows(): boolean;
+  replyTarget(): { client: ModelClient; model: string; project: StudioProject } | undefined;
+  refreshUsage(): Promise<void>;
+  discardRejectedKey(provider: ProviderId): Promise<void>;
+  resumeFindData(): void;
+  startRequestedFindData(): void;
+  proposalImported(): void;
+  replyFinished(replyId: string, recordVersion: number): void;
+}
+
+/** The shared state and coordinator actions used by the connection controller. */
+export interface ConnectionHost
+  extends Pick<
+    SessionHost,
+    | 'notify'
+    | 'stop'
+    | 'resetConversationForSwitch'
+    | 'disconnected'
+    | 'noneConnection'
+    | 'resumeFindData'
+    | 'nextConnectAttempt'
+  > {
+  state: Pick<
+    SessionHost['state'],
+    | 'activeClient'
+    | 'connectAbort'
+    | 'connectEpoch'
+    | 'connection'
+    | 'conversationModel'
+    | 'disposed'
+    | 'organization'
+    | 'transcript'
+  >;
+  deps: Pick<SessionDeps, 'organization' | 'hostname'>;
+}
+
+/** The shared state and coordinator actions used by the reply controller. */
+export interface ReplyHost
+  extends Pick<
+    SessionHost,
+    | 'notify'
+    | 'persistRecord'
+    | 'effectiveRows'
+    | 'replyTarget'
+    | 'discardRejectedKey'
+    | 'replyFinished'
+  > {
+  state: Pick<
+    SessionHost['state'],
+    | 'activeAbort'
+    | 'activeReplyId'
+    | 'checkInterruption'
+    | 'connection'
+    | 'conversation'
+    | 'costUsd'
+    | 'disposed'
+    | 'nativeMessages'
+    | 'recordVersion'
+    | 'running'
+    | 'transcript'
+  >;
+  deps: Pick<SessionDeps, 'commands'>;
+}
+
+/** The shared state and coordinator actions used by the candidates controller. */
+export interface CandidatesHost
+  extends Pick<
+    SessionHost,
+    | 'notify'
+    | 'stop'
+    | 'effectiveRows'
+    | 'replyTarget'
+    | 'refreshUsage'
+    | 'discardRejectedKey'
+    | 'startRequestedFindData'
+  > {
+  state: Pick<
+    SessionHost['state'],
+    | 'activeAbort'
+    | 'checkInterruption'
+    | 'connection'
+    | 'conversation'
+    | 'costUsd'
+    | 'disposed'
+    | 'organization'
+    | 'recordVersion'
+    | 'running'
+  >;
+  deps: Pick<SessionDeps, 'commands'>;
+}
+
+/** The shared state and coordinator actions used by the find-data controller. */
+export interface FindDataHost
+  extends Pick<
+    SessionHost,
+    'notify' | 'refreshUsage' | 'discardRejectedKey' | 'startRequestedFindData' | 'proposalImported'
+  > {
+  state: Pick<
+    SessionHost['state'],
+    | 'activeAbort'
+    | 'activeClient'
+    | 'checkInterruption'
+    | 'connection'
+    | 'disposed'
+    | 'findingEpoch'
+    | 'openingRequest'
+    | 'running'
+  >;
+  deps: Pick<SessionDeps, 'commands' | 'hostname'>;
+}
