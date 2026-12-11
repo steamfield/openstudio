@@ -67,6 +67,7 @@ No `utils` or `helpers` files: the audit's proposed `routes/helpers.ts` is split
 ### Phase 1: invariants that fail when broken, and one gate
 
 Scaffold: 55f533fe
+Tag: refactor-phase-1
 
 Demo: `bun run gate` runs CI's check, test and site jobs; `rr gate` does the same across hosts; deleting `revealedCell: null` from the shared reset, removing a name from `WONT_EXPOSE`, or deleting the `ForbiddenError` branch from `themeFailure` each fails a named test.
 Test cases:
@@ -217,6 +218,7 @@ Depends on: phase 1
 - Lane 1/b widened to `apps/api/tests/mcp/change-tools.test.ts` (its unexposed-`theme.setLocale` refusal row became wrong) and `hand-editable-seeds.ts` (a logo seed so the browser control check can show one). Its `review: lane` is folded into the blocking phase 1 review, which runs on the same diff at once (standing rule: reviews at phase ends).
 - Phase 1 review (opus): no blocks, four follow-ups. Fixed: (2) `themeFailure` showed "OpenStudio on this computer stopped" for `StoreStoppedError` in the browser; it now checks `served(location)` like `libraryFailureDetail`. (3) The `theme.setLocale` spec lists the nine available locales from `LOCALE_NAMES`. (4) The `layout.setLogo` spec says both show and hide are refused without a theme logo. Rejected (1), making `map.setMatchColumns` refuse without its loaded set: `map-regressions.test.ts:370` and `map.test.ts:854` pin, on purpose, that it takes match columns on an unloaded set because the key parts are not known yet; the geography-needs row asserts the set is named, which is the contract.
 - Phase 1 gate (rr): failed. Cause 1, ours: the scaffold's dependency removal was wrong. `@opentelemetry/api` is the Anthropic SDK's dependency that Vitest's browser pre-bundling needs from `apps/web` (83f413ab), and `fontkitten` is imported by `brand/source/build.mjs`; the audit's search skipped both. Reverted (28959c31); spec item 11 is dropped. Cause 2, existing since 60078cdb (2026-12-06): rr syncs without `.git` and the site build reads git history, so every rr Playwright and site task failed; the gate's setup now makes a snapshot repo.
+- Phase 1 gate rerun (rr, 9 of 10 green, 2026-12-11 09:30): lint, typecheck, both Vitest halves, server tests and all five Playwright shards passed. The site task failed on prod's environment, not the code: `test:site` built the site without the probe key before its e2e (fixed: it now runs CI's site job in CI's order), then the analytics spec's build into `/tmp` hit EXDEV on prod (fixed: the rr task keeps TMPDIR on the checkout's filesystem). Phase 1 tagged on the code checks; the site task is rerun alone.
 
 ## Follow-ups
 
