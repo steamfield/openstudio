@@ -91,6 +91,12 @@ test('a failed save keeps the edited canvas and shows a next step without server
         "Your changes are not saved to the chart's fileOpenStudio could not write the chart's file. Try again, or download the project.Download project",
       ),
     );
+  expect(
+    notice
+      .getByRole('button')
+      .elements()
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+  ).toEqual(['Dismiss notification', 'Download project']);
   await expect.element(notice.getByRole('status')).not.toBeInTheDocument();
   await expect
     .element(studio.getByRole('img', { name: /Kept after failure/ }).first())

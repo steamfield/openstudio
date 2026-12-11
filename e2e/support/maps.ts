@@ -112,65 +112,6 @@ export async function failFirstRequest(page: Page, pattern: RegExp): Promise<{ a
   return { attempts: () => attempts };
 }
 
-/** Counts, from now on in this page load, the readwrite transactions the editor opens on chart bodies. */
-export async function countChartWrites(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const counter = { transactions: 0 };
-    Object.assign(window, { chartWrites: counter });
-    const original = IDBDatabase.prototype.transaction;
-    IDBDatabase.prototype.transaction = function (
-      this: IDBDatabase,
-      stores: string | string[],
-      mode?: IDBTransactionMode,
-      options?: IDBTransactionOptions,
-    ) {
-      const names = typeof stores === 'string' ? [stores] : [...stores];
-      if (mode === 'readwrite' && names.includes('bodies')) counter.transactions += 1;
-      return original.call(this, stores, mode, options);
-    };
-  });
-}
-
-/** How many chart-body write transactions the page has opened since it loaded. */
-export function chartWrites(page: Page): Promise<number> {
-  return page.evaluate(() => (window as unknown as { chartWrites: { transactions: number } }).chartWrites.transactions);
-}
-
-/**
- * Holds the library's chart writes by keeping a transaction on the chart bodies open, so a save
- * the editor starts waits behind it. Returns the release.
- */
-export async function holdChartWrites(page: Page): Promise<() => Promise<void>> {
-  await page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('openstudio');
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const transaction = db.transaction('bodies', 'readwrite');
-    const store = transaction.objectStore('bodies');
-    const hold = { released: false, done: Promise.resolve() };
-    hold.done = (async () => {
-      const deadline = performance.now() + 30_000;
-      while (!hold.released && performance.now() < deadline) {
-        await new Promise<void>((resolve, reject) => {
-          const count = store.count();
-          count.onsuccess = () => resolve();
-          count.onerror = () => reject(count.error);
-        });
-      }
-      db.close();
-    })();
-    Object.assign(window, { chartWriteHold: hold });
-  });
-  return () =>
-    page.evaluate(async () => {
-      const hold = (window as unknown as { chartWriteHold: { released: boolean; done: Promise<void> } }).chartWriteHold;
-      hold.released = true;
-      await hold.done;
-    });
-}
-
 /**
  * A project file of a symbol map placed by coordinates, made by core's own operation in a Bun
  * process (core reads its version from a JSON file Node refuses to import): the Symbol map tile
@@ -180,21 +121,6 @@ export function symbolMapProjectText(title: string): string {
   return execFileSync('bun', [path.join(import.meta.dirname, 'symbol-map-project.ts'), title, CITY_VISITS], {
     encoding: 'utf8',
   });
-}
-
-/** Edits the open chart's name in the document menu and returns without waiting for the save. */
-export async function editName(page: Page, from: string, to: string): Promise<void> {
-  const trigger = page.getByRole('banner').getByRole('button', { name: `${from}, document menu`, exact: true });
-  await trigger.click();
-  const menu = page
-    .getByRole('dialog')
-    .filter({ has: page.getByRole('textbox', { name: 'Name', exact: true }) });
-  await menu.getByRole('textbox', { name: 'Name', exact: true }).fill(to);
-  await trigger.click({ force: true });
-  await expect(menu).toHaveCount(0);
-  await expect(
-    page.getByRole('banner').getByRole('button', { name: `${to}, document menu`, exact: true }),
-  ).toBeVisible();
 }
 
 /** The assistant endpoint every scripted reply comes from. */

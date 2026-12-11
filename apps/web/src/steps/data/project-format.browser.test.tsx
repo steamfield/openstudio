@@ -86,6 +86,19 @@ test.each(fixtures)('the version 1 $name file opens upgraded', async ({
   expect(project.source).toEqual(original.source);
 });
 
+test('a fresh chart downloads version 2 with its writer, chart type and recipe', async () => {
+  const studio = await renderStudio();
+  const project = await downloadProject(studio);
+  expect(project).toMatchObject({
+    format: 'openchart-studio',
+    version: 2,
+    writtenBy: version,
+    chartType: 'line',
+    recipe: [],
+  });
+  expect(project).not.toHaveProperty('preparation');
+});
+
 test('a plain OpenChart spec opens with a derived chart type and annotation ids', async () => {
   const studio = await renderStudio();
   const annotations = [

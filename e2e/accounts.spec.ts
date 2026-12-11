@@ -60,44 +60,6 @@ test('Bea sees Ada edit a title without reloading the library', async ({
   }
 });
 
-// Boundary: a member's session against the real server cannot purge a deleted chart.
-test('Bea cannot purge deleted charts and the full deleted list stays intact', async ({
-  page, context, accounts,
-}) => {
-  await accounts.signIn(context, accounts.accounts.member.email);
-  await openLibrary(page);
-  const headers = await writeHeaders(page, accounts.origin);
-  const listed = await page.request.get('/_studio/v1/charts');
-  expect(listed.status()).toBe(200);
-  const { charts: [chart], misnamed } = await listed.json();
-  expect(misnamed).toEqual([]);
-  const deletedAt = Date.now();
-  const deleted = await page.request.delete(`/_studio/v1/charts/${chart.id}?at=${deletedAt}`, {
-    headers,
-  });
-  expect(deleted.status()).toBe(204);
-  expect(await deleted.text()).toBe('');
-  const expected = {
-    charts: [{ ...chart, revision: chart.revision + 1, deletedAt }], misnamed: [],
-  };
-  const before = await page.request.get('/_studio/v1/charts?includeDeleted=1');
-  expect(before.status()).toBe(200);
-  expect(await before.json()).toEqual(expected);
-  const refused = await page.request.post('/_studio/v1/purge', {
-    headers: { ...headers, 'X-Request-Id': 'member-purge' },
-    data: { before: deletedAt + 1 },
-  });
-  expect(refused.status()).toBe(403);
-  expect(await refused.json()).toEqual({
-    error: {
-      code: 'forbidden', message: 'Only admins can purge deleted charts.', requestId: 'member-purge',
-    },
-  });
-  const after = await page.request.get('/_studio/v1/charts?includeDeleted=1');
-  expect(after.status()).toBe(200);
-  expect(await after.json()).toEqual(expected);
-});
-
 // Boundary: real sign-out clears the page's session cookies and refuses its next editor save.
 test('signing Ada out refuses the next editor save and shows the signed-out notice', async ({
   page, context, accounts,

@@ -348,49 +348,80 @@ function chartHash(ui: Readonly<Record<string, string>>): string {
     : `#/chart/${SEEDED_CHART}/${step}`;
 }
 
-/**
- * Prints `{ project, title }` for the project W1's calls make from its start project. It runs under Bun because core reads
- * its own package.json with a JSON import, which Playwright's loader refuses.
- */
+/** Core's JSON imports need Bun rather than Playwright's loader. Batch every seed in one process. */
 const PROJECT_SCRIPT = `
 import { projectAtCalls } from ${JSON.stringify(path.join(SITE_SRC, 'test/docs-demo-project'))};
-const { start } = await import(process.argv[2]);
-console.log(JSON.stringify(projectAtCalls(start(), JSON.parse(process.argv[1]))));
+const seeds = JSON.parse(await Bun.stdin.text());
+const projects = {};
+for (const [key, { module, calls }] of Object.entries(seeds)) {
+  try {
+    const { start } = await import(module);
+    projects[key] = projectAtCalls(start(), calls);
+  } catch (error) {
+    projects[key] = { error: error instanceof Error ? error.message : String(error) };
+  }
+}
+console.log(JSON.stringify(projects));
 `;
 
 /** The seeded draft's JSON text and the title the library shows for it. */
 type SeededProject = { json: string; title: string };
+type SeedOutput = { project?: unknown; title?: unknown; error?: string };
+let seededProjects: Record<string, SeedOutput> | undefined;
 
-/**
- * The project the checkpoint's calls make from the walkthrough's start project.
- * @throws When the demo names no `startModule`, or the seed script fails, times out or prints
- * something other than `{ project, title }`.
- */
+function seedKey(module: string, calls: DemoChapter['checkpoint']['calls']): string {
+  return JSON.stringify([module, calls]);
+}
+
+/** The checkpoint's project, cached with all other chapters in this worker. Failures name its demo and calls. */
 function projectAt(demo: DriftDemo, calls: DemoChapter['checkpoint']['calls']): SeededProject {
-  const demoId = demo.id;
   if (!demo.startModule)
-    throw new Error(`No start project is wired for the walkthrough "${demoId}". Set its startModule in DRIFT_DEMOS in e2e/support/docs-demos.ts.`);
+    throw new Error(`No start project is wired for the walkthrough "${demo.id}". Set its startModule in DRIFT_DEMOS in e2e/support/docs-demos.ts.`);
   const failure = (reason: string) =>
-    new Error(`Seeding "${demoId}" with the calls ${JSON.stringify(calls)} failed: ${reason}`);
-  let output: string;
-  try {
-    output = execFileSync('bun', ['-e', PROJECT_SCRIPT, JSON.stringify(calls), path.join(SITE_SRC, demo.startModule)], {
-      encoding: 'utf8',
-      timeout: 30_000,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-  } catch (error) {
-    const stderr = (error as { stderr?: string }).stderr?.trim();
-    throw failure(stderr || (error as Error).message);
+    new Error(`Seeding "${demo.id}" with the calls ${JSON.stringify(calls)} failed: ${reason}`);
+  const runSeeds = (seeds: Record<string, { module: string; calls: DemoChapter['checkpoint']['calls'] }>): Record<string, SeedOutput> => {
+    let output: string;
+    try {
+      output = execFileSync('bun', ['-e', PROJECT_SCRIPT], {
+        input: JSON.stringify(seeds),
+        encoding: 'utf8', timeout: 30_000, stdio: ['pipe', 'pipe', 'pipe'],
+      });
+    } catch (error) {
+      const stderr = error instanceof Error && 'stderr' in error && typeof error.stderr === 'string'
+        ? error.stderr.trim() : '';
+      throw failure(stderr || (error instanceof Error ? error.message : String(error)));
+    }
+    try {
+      return JSON.parse(output);
+    } catch {
+      throw failure(`the seed script's output is not JSON: ${output.slice(0, 200)}`);
+    }
+  };
+  if (!seededProjects) {
+    const seeds: Record<string, { module: string; calls: DemoChapter['checkpoint']['calls'] }> = {};
+    for (const source of DRIFT_DEMOS) {
+      if (!source.startModule) continue;
+      for (const chapter of source.script) {
+        const calls = chapter.checkpoint.calls;
+        seeds[seedKey(source.startModule, calls)] = {
+          module: path.join(SITE_SRC, source.startModule), calls,
+        };
+      }
+    }
+    seededProjects = runSeeds(seeds);
   }
-  let seeded: { project?: unknown; title?: unknown };
-  try {
-    seeded = JSON.parse(output);
-  } catch {
-    throw failure(`the seed script's output is not JSON: ${output.slice(0, 200)}`);
+  const key = seedKey(demo.startModule, calls);
+  if (!Object.hasOwn(seededProjects, key)) {
+    // Custom seeders may request checkpoints the declared scripts never use. Cache those too.
+    Object.assign(seededProjects, runSeeds({
+      [key]: { module: path.join(SITE_SRC, demo.startModule), calls },
+    }));
   }
-  if (typeof seeded.title !== 'string' || seeded.project === undefined)
-    throw failure(`the seed script's output has no project and title: ${output.slice(0, 200)}`);
+  const seeded = seededProjects[key];
+  if (!seeded) throw failure("the seed script's output omitted the requested project");
+  if (seeded?.error) throw failure(seeded.error);
+  if (typeof seeded?.title !== 'string' || seeded.project === undefined)
+    throw failure(`the seed script's output has no project and title: ${JSON.stringify(seeded)?.slice(0, 200)}`);
   return { json: JSON.stringify(seeded.project), title: seeded.title };
 }
 

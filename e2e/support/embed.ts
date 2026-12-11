@@ -1,6 +1,6 @@
 /** Real downloaded folders and HTTP hosts for the built embed's browser boundaries. */
 import { createServer } from 'node:http';
-import { extname } from 'node:path';
+import { extname, join } from 'node:path';
 import {
   test as base,
   type Download,
@@ -25,8 +25,54 @@ const contentTypes: Record<string, string> = {
 type Files = Map<string, Buffer>;
 type Serve = (files: Files, directoryIndex?: boolean) => Promise<string>;
 
-/** Each test owns its servers; listen(0) asks the OS to search for a free port atomically. */
-export const test = base.extend<{ serve: Serve }>({
+type EmbedFolder = Awaited<ReturnType<typeof downloadedEmbed>> & {
+  drawing: Awaited<ReturnType<typeof drawingOf>>;
+  viewBox: string;
+  paperHeight: number;
+  manifestURL: string;
+};
+
+/** One read-only download per worker; each test owns its hosts on atomically assigned ports. */
+export const test = base.extend<{ serve: Serve }, { embedFolder: EmbedFolder }>({
+  embedFolder: [async ({ browser }, use, info) => {
+    const context = await browser.newContext({
+      baseURL: info.project.use.baseURL,
+      viewport: { width: 1280, height: 900 },
+      deviceScaleFactor: 1,
+    });
+    try {
+      const page = await context.newPage();
+      const folder = await downloadedEmbed(page, join(info.project.outputDir, `embed-${info.workerIndex}`), true);
+      await page.mouse.move(0, 0);
+      const chart = embedChart(page, folder.alt);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await expect.poll(() => chart.evaluate((svg) =>
+        svg.getAnimations({ subtree: true }).every((animation) =>
+          animation.playState === 'finished' || animation.playState === 'idle',
+        ),
+      )).toBe(true);
+      let drawing = await drawingOf(chart);
+      await expect.poll(async () => {
+        await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+        const next = await drawingOf(chart);
+        const settled = JSON.stringify(next) === JSON.stringify(drawing);
+        drawing = next;
+        return settled;
+      }).toBe(true);
+      const box = await paper(page).boundingBox();
+      const viewBox = await chart.getAttribute('viewBox');
+      if (!box || !viewBox) throw new Error('The editor chart has no dimensions.');
+      await use({
+        ...folder,
+        drawing,
+        viewBox,
+        paperHeight: box.height,
+        manifestURL: new URL('embed/files.json', page.url()).href,
+      });
+    } finally {
+      await context.close();
+    }
+  }, { scope: 'worker' }],
   serve: async ({}, use) => {
     const servers: ReturnType<typeof createServer>[] = [];
     try {

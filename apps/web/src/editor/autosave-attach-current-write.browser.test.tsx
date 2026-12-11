@@ -65,5 +65,7 @@ test('A write of the open edit that lands after the attach marks the chart saved
 
   // Saved with no second write: the attached project is the one that write saved.
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
+  // IndexedDB increments the revision once per put, so opened + 1 proves exactly one write.
   expect(await storedMeta(openedChartId())).toEqual({ title: 'Renamed', revision: opened + 1 });
+  await expect.element(button(studio, 'Undo')).toBeEnabled();
 });
