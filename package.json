@@ -20,7 +20,11 @@
     "test:server": "bun test apps/api --path-ignore-patterns '**/tests/{release,docker}/**'",
     "dev:local": "bun apps/api/src/main.ts local --dev-proxy http://127.0.0.1:6007",
     "test:release": "bun test apps/api/tests/release",
-    "test:docker": "bun test apps/api/tests/docker"
+    "test:docker": "bun test apps/api/tests/docker",
+    "check:site": "bun run --cwd apps/site check",
+    "test:site": "bun run --cwd apps/site build && bun run --cwd apps/site e2e",
+    "test:deploy": "bun test scripts/assemble-deploy.test.ts && WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe bun run build:deploy && bunx playwright test -c apps/site/playwright.routes.config.ts",
+    "gate": "bun run lint && bun run typecheck && bun run check:site && bun run test && bun run test:server && bun run test:e2e && bun run test:site && bun run test:deploy"
   },
   "devDependencies": {
     "@openstudio/core": "workspace:*",
@@ -41,7 +45,6 @@
     "vite": "catalog:",
     "vitest": "catalog:",
     "vitest-browser-react": "catalog:",
-    "fontkitten": "catalog:",
     "sharp": "catalog:"
   },
   "description": "Browser-only visualization authoring powered by OpenChart",
@@ -69,7 +72,6 @@
     "@opendata-ai/openchart-core": "9.16.1",
     "@opendata-ai/openchart-engine": "9.16.1",
     "@opendata-ai/openchart-vanilla": "9.16.1",
-    "@opentelemetry/api": "1.10.0",
     "d3-dsv": "3.0.2",
     "fflate": "0.8.3",
     "idb": "8.0.4",
@@ -111,7 +113,6 @@
     "openai": "7.66.0",
     "@anthropic-ai/sdk": "1.15.0",
     "@google/genai": "3.6.1",
-    "fontkitten": "1.0.3",
     "sharp": "0.35.6",
     "@cf-wasm/resvg": "0.4.0",
     "fontkit": "3.0.0",
