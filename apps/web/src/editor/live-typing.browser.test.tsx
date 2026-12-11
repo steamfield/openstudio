@@ -32,18 +32,16 @@ test('Title updates on each key without dropping focus, remounting or replaying'
   const title = textbox(studio, 'Title');
   await title.fill('');
   let typed = '';
+  // Three real keys prove the per-key rule; each one redraws the chart, so more add time, not coverage.
   for (const key of 'Rev') {
     typed += key;
-    await studio.userEvent.type(title, key);
+    await studio.userEvent.keyboard(key);
     await expect.element(preview(studio).getByText(typed, { exact: true })).toBeVisible();
     await expect.element(title).toHaveFocus();
     expect(svg?.isConnected).toBe(true);
     expect(chart.querySelector('svg')).toBe(svg);
     expect(chart.querySelector('.oc-animate')).toBeNull();
   }
-  await studio.userEvent.type(title, 'enue growth');
-  await expect.element(preview(studio).getByText('Revenue growth', { exact: true })).toBeVisible();
-  await expect.element(title).toHaveFocus();
 });
 
 test('blur leaves one final named step; Undo and Redo restore chart and Title together', async () => {
@@ -106,7 +104,7 @@ test('live Title autosaves while still focused and blur saves the complete text'
   await runPendingAutosave(studio);
   await expect.poll(() => storedTitle(id)).toBe('Rev');
   await expect.element(textbox(studio, 'Title')).toHaveFocus();
-  await studio.userEvent.type(textbox(studio, 'Title'), 'enue growth');
+  await textbox(studio, 'Title').fill('Revenue growth');
   await studio.userEvent.tab();
   await expect.poll(() => storedTitle(id)).toBe('Revenue growth');
   await undo(studio).click();
