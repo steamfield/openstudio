@@ -9,9 +9,12 @@ logs=$(mktemp -d)
 trap 'kill 0 2>/dev/null' INT TERM
 trap 'rm -rf "$logs"' EXIT
 
+# As in CI, shard 1 runs the editor's browser tests on React's development build.
 pids=()
 for shard in $(seq 1 "$shards"); do
-  bun run test --shard="$shard/$shards" --maxWorkers=2 >"$logs/$shard.log" 2>&1 &
+  react_dev=''
+  if [ "$shard" -eq 1 ]; then react_dev=1; fi
+  VITEST_REACT_DEV="$react_dev" bun run test --shard="$shard/$shards" --maxWorkers=2 >"$logs/$shard.log" 2>&1 &
   pids+=("$!")
 done
 
