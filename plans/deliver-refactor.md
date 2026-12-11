@@ -66,6 +66,8 @@ No `utils` or `helpers` files: the audit's proposed `routes/helpers.ts` is split
 
 ### Phase 1: invariants that fail when broken, and one gate
 
+Scaffold: 55f533fe
+
 Demo: `bun run gate` runs CI's check, test and site jobs; `rr gate` does the same across hosts; deleting `revealedCell: null` from the shared reset, removing a name from `WONT_EXPOSE`, or deleting the `ForbiddenError` branch from `themeFailure` each fails a named test.
 Test cases:
 - Every registered operation is in exactly one of `TOOL_SPECS` and `WONT_EXPOSE`; the failure message lists the uncategorized names.
@@ -78,9 +80,9 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | AGENTS.md, docs/testing.md, docs/authoring.md, .rr.yaml | contracts, .github/workflows/ci.yml, vitest.config.ts | | terra | pending | | docs match the code; rr lists the site task on its own host |
-| b | M | packages/core/src/assistant/tools.ts, packages/core/src/assistant/tools.test.ts, packages/core/src/assistant/tool-specs/, packages/core/src/assistant/call-ref.test.ts, packages/core/src/operations/geography-needs.test.ts, apps/web/src/test/workspace-boundary.test.ts, apps/web/src/steps/visualize/change-section.test.ts, apps/web/src/test/hand-editable-checks.ts | contracts, apps/web/src/editor/commands/one-path.test.ts | apps/web/src/assistant/hand-editable.browser.test.tsx | sol | pending | | guard tests pass and each was seen failing; hand-editable browser test passes |
-| c | M | apps/web/src/editor/state/state.ts, apps/web/src/editor/state/per-chart.ts, apps/web/src/editor/state/state.test.ts, apps/web/src/editor/state/per-chart.test.ts, apps/web/src/theme-editor/theme-failure.ts, apps/web/src/theme-editor/theme-failure.test.ts, apps/web/src/test/refusals.ts, apps/web/src/test/refusal-agreement.test.ts | contracts, apps/web/src/charts/library-failure.ts | | sol | pending | | reset and refusal tests pass, each seen failing; import and find-data browser tests pass |
+| a | M | AGENTS.md, docs/testing.md, docs/authoring.md, .rr.yaml | contracts, .github/workflows/ci.yml, vitest.config.ts | | terra | merged | foreman/rf-1a | docs match the code; rr lists the site task on its own host |
+| b | M | packages/core/src/assistant/tools.ts, packages/core/src/assistant/tools.test.ts, packages/core/src/assistant/tool-specs/, packages/core/src/assistant/call-ref.test.ts, packages/core/src/operations/geography-needs.test.ts, apps/web/src/test/workspace-boundary.test.ts, apps/web/src/steps/visualize/change-section.test.ts, apps/web/src/test/hand-editable-checks.ts | contracts, apps/web/src/editor/commands/one-path.test.ts | apps/web/src/assistant/hand-editable.browser.test.tsx | sol | running | foreman/rf-1b | guard tests pass and each was seen failing; hand-editable browser test passes |
+| c | M | apps/web/src/editor/state/state.ts, apps/web/src/editor/state/per-chart.ts, apps/web/src/editor/state/state.test.ts, apps/web/src/editor/state/per-chart.test.ts, apps/web/src/theme-editor/theme-failure.ts, apps/web/src/theme-editor/theme-failure.test.ts, apps/web/src/test/refusals.ts, apps/web/src/test/refusal-agreement.test.ts | contracts, apps/web/src/charts/library-failure.ts | | sol | running | foreman/rf-1c | reset and refusal tests pass, each seen failing; import and find-data browser tests pass |
 
 #### Lane a brief
 
