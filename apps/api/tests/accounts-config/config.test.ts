@@ -1,7 +1,7 @@
 /** Accounts settings are validated before startup can touch the data folder. */
 import { expect, test } from 'bun:test';
 import { resolve } from 'node:path';
-import { parseLocalArgs, UsageError } from '../../src/main';
+import { parseLocalArgs, UsageError } from '../../src/cli/args';
 
 const SECRET = 'accounts-secret-with-32-characters';
 const ENV = {

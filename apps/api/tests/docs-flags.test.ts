@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { LOCAL_OPTIONS } from '../src/main';
+import { LOCAL_OPTIONS } from '../src/cli/args';
 
 const REFERENCE = resolve(
   import.meta.dirname,
@@ -21,9 +21,11 @@ test('the configuration reference lists exactly the options local mode accepts',
 });
 
 test('the reference lists exactly the server environment variables', async () => {
-  const [reference, source] = await Promise.all([
+  const [reference, ...sources] = await Promise.all([
     readFile(REFERENCE, 'utf8'),
-    readFile(resolve(import.meta.dirname, '../src/main.ts'), 'utf8'),
+    ...['main.ts', 'cli/args.ts'].map((file) =>
+      readFile(resolve(import.meta.dirname, '../src', file), 'utf8'),
+    ),
   ]);
   const table = reference.slice(
     reference.indexOf('## Environment variables'),
@@ -32,7 +34,7 @@ test('the reference lists exactly the server environment variables', async () =>
   const documented = [...table.matchAll(/^\| `(OPENSTUDIO_[A-Z_]+)` \|/gm)].map(
     (match) => match[1],
   );
-  const read = [...source.matchAll(/(?:process\.)?env\.(OPENSTUDIO_[A-Z_]+)/g)].map(
+  const read = [...sources.join('\n').matchAll(/(?:process\.)?env\.(OPENSTUDIO_[A-Z_]+)/g)].map(
     (match) => match[1],
   );
   expect(documented.toSorted()).toEqual([...new Set([...read, 'OPENSTUDIO_DOCKER'])].toSorted());
@@ -52,7 +54,7 @@ test('the backup and restore refusals are quoted from the server', async () => {
       resolve(import.meta.dirname, '../../site/src/content/docs/configuration/troubleshooting.mdx'),
       'utf8',
     ),
-    ...['backup.ts', 'backup-command.ts', 'main.ts', 'file-store/folder-lock.ts'].map((file) =>
+    ...['backup.ts', 'backup-command.ts', 'cli/args.ts', 'file-store/folder-lock.ts'].map((file) =>
       readFile(resolve(import.meta.dirname, '../src', file), 'utf8'),
     ),
   ]);

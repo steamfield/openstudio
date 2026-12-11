@@ -3,8 +3,9 @@ import { afterEach, expect, test } from 'bun:test';
 import { mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
+import { parseLocalArgs, UsageError } from '../src/cli/args';
+import { startLines } from '../src/cli/banner';
 import { LOG_LEVELS } from '../src/logging';
-import { parseLocalArgs, startLines, UsageError } from '../src/main';
 import { processHarness } from './helpers/process';
 
 const USAGE = 'Use openstudio local [folder] [--port 6170].';

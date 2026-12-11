@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import * as fs from 'node:fs/promises';
 import { join } from 'node:path';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
-import { purgeExpiredCharts } from '../../src/main';
+import { purgeExpiredCharts } from '../../src/retention';
 import { fixture } from './fixture';
 
 const assistant = { sendRows: true, transcript: { entries: [] } };

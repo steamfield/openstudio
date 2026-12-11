@@ -1,0 +1,130 @@
+/** Opens accounts storage and assembles authentication services from supplied platform dependencies. */
+import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { createModelClient } from '@openstudio/assistant/providers';
+import { createKeyring } from '../assistant-proxy/keyring';
+import type { LocalArgs } from '../cli/args';
+import { migrate } from '../db/migrate';
+import { MIGRATIONS } from '../db/migrations';
+import type { SqlDatabase } from '../db/sqlite';
+import { FONT_FACES } from '../fonts';
+import type { Site } from '../public-url';
+import { createAuth, type PasswordHasher, type SqliteHandle } from './auth';
+import { createBackoff } from './backoff';
+import type { AccountsDeps } from './deps';
+import { createSessions } from './sessions';
+import { ensureSetupCode, setupCodeFile } from './setup';
+import { listMembers } from './users';
+
+type AccountsDatabase = SqlDatabase & SqliteHandle;
+
+interface BootstrapOptions {
+  db: AccountsDatabase;
+  site: Site;
+  secret: string;
+  folder: string;
+  passwords: PasswordHasher;
+  env: Record<string, string | undefined>;
+  fontDirectory: string;
+}
+
+/** Removes environment overrides that can re-enable Better Auth telemetry. */
+function clearAuthTelemetry(env: Record<string, string | undefined>): void {
+  delete env.BETTER_AUTH_TELEMETRY;
+  delete env.BETTER_AUTH_TELEMETRY_ENDPOINT;
+}
+
+/**
+ * Opens and migrates the accounts database when accounts mode is enabled.
+ * @throws {NewerDatabaseError} When a newer install wrote the database.
+ * @throws Database or filesystem errors when the database cannot be opened or migrated.
+ */
+export function openAccountsDatabase<DatabaseHandle extends AccountsDatabase>(
+  folder: string,
+  accounts: LocalArgs['accounts'],
+  Database: new (path: string, options: { create: boolean; strict: boolean }) => DatabaseHandle,
+): DatabaseHandle | undefined {
+  if (!accounts) return undefined;
+  const db = new Database(join(folder, '.openstudio/server.db'), { create: true, strict: true });
+  try {
+    db.run('PRAGMA journal_mode = WAL');
+    db.run('PRAGMA foreign_keys = ON');
+    db.run('PRAGMA busy_timeout = 5000');
+    migrate(db, MIGRATIONS);
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
+/** Builds accounts services using the runtime password hasher and one shared database.
+ * @throws Authentication or filesystem errors when services or page fonts cannot load.
+ */
+export async function accountsDependencies({
+  db,
+  site,
+  secret,
+  folder,
+  passwords,
+  env,
+  fontDirectory,
+}: BootstrapOptions): Promise<AccountsDeps> {
+  clearAuthTelemetry(env);
+  const auth = createAuth({
+    database: db,
+    secret,
+    origin: site.origin,
+    secure: site.secure,
+    passwords,
+  });
+  const backoff = createBackoff(Date.now);
+  return {
+    db,
+    auth,
+    backoff,
+    site,
+    pageFonts: await loadPageFonts(fontDirectory),
+    assistant: {
+      keyring: createKeyring(secret),
+      connect: (provider, key) => createModelClient(provider, { key }),
+    },
+    sessions: createSessions({ auth, db, backoff, secret, now: Date.now }),
+    setupFile: setupCodeFile(folder),
+    clock: { now: Date.now, randomBytes: (length) => new Uint8Array(randomBytes(length)) },
+  };
+}
+
+/** Reads the fonts shared by accounts pages relative to the process entry's asset directory.
+ * @throws Filesystem errors when a bundled font cannot be read.
+ */
+async function loadPageFonts(directory: string): Promise<AccountsDeps['pageFonts']> {
+  return new Map(
+    await Promise.all(
+      FONT_FACES.filter((face) =>
+        [
+          'SchibstedGrotesk-Variable.woff2',
+          'Newsreader-Variable.woff2',
+          'IBMPlexMono-Regular.woff2',
+        ].includes(face.file),
+      ).map(async (face) => [face.file, await readFile(resolve(directory, face.path))] as const),
+    ),
+  );
+}
+
+/** Reads setup state and registers both displayed forms of the code for log redaction.
+ * @throws Database and filesystem errors when setup state cannot be read or saved.
+ */
+export async function accountsStartState(accounts: AccountsDeps, secrets: string[]) {
+  const setupCode = await ensureSetupCode(accounts.db, accounts.setupFile, () =>
+    randomBytes(16).toString('hex'),
+  );
+  if (setupCode) secrets.push(setupCode, setupCode.match(/.{1,8}/g)?.join('-') ?? setupCode);
+  const members = listMembers(accounts.db);
+  return {
+    setupCode,
+    members: members.length,
+    admins: members.filter((member) => member.role === 'admin').length,
+  };
+}
