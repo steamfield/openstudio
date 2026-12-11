@@ -31,6 +31,8 @@ export interface AssistantTool {
  * - Raw spec replacement (`replaceSpec` in the document area): bypasses per-area structured operations.
  * - Direct canvas geometry edits (`canvas.edit`): requires interactive pointer drag coordinates.
  * - Library theme application (`theme.apply`): requires a library theme object the model does not hold.
+ * - Geography upload (`map.uploadGeography`): requires a file the model does not hold.
+ * - Region names (`map.setRegionNames`): applies only to a map the person uploaded.
  */
 export const WONT_EXPOSE: readonly OperationName[] = [
   'publish.applyFix',
@@ -51,6 +53,8 @@ export const WONT_EXPOSE: readonly OperationName[] = [
   `${DOCUMENT_AREA}.replaceSpec`,
   'canvas.edit',
   'theme.apply',
+  'map.uploadGeography',
+  'map.setRegionNames',
 ];
 
 /**
