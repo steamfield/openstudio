@@ -118,11 +118,16 @@ function listProjects(root: string): Map<string, string> {
   }
 }
 
-if (import.meta.main) {
-  const reportPaths = process.argv.slice(2);
+/**
+ * Rewrites the durations file from the reports named on the command line.
+ *
+ * @returns The process exit status: 1 when no report is named or none of its files are in
+ *   the suite, so the old durations are kept.
+ */
+function refreshDurations(reportPaths: readonly string[]): number {
   if (reportPaths.length === 0) {
     console.error('Usage: bun scripts/refresh-vitest-durations.ts <vitest-report.json>...');
-    process.exit(1);
+    return 1;
   }
   const root = resolve(import.meta.dirname, '..');
   const reports = reportPaths.map((path) => parseReport(readFileSync(path, 'utf8'), path));
@@ -136,8 +141,13 @@ if (import.meta.main) {
     console.error(
       `None of the files in ${reportPaths.join(', ')} are in this suite; kept the old durations.`,
     );
-    process.exit(1);
+    return 1;
   }
   writeFileSync(DURATIONS_PATH, `${JSON.stringify(durations, null, 2)}\n`);
   console.log(`Wrote ${fileCount} file durations to ${relative(root, DURATIONS_PATH)}.`);
+  return 0;
+}
+
+if (import.meta.main) {
+  process.exitCode = refreshDurations(process.argv.slice(2));
 }
