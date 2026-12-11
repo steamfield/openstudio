@@ -87,7 +87,7 @@ async function connectOwnEndpoint(studio: Awaited<ReturnType<typeof renderStudio
   await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
   await studio
     .getByRole('textbox', { name: 'Base URL', exact: true })
-    .fill('http://localhost:11434/v1');
+    .fill('http://assistant.test/v1');
   await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
   await studio.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
@@ -384,7 +384,7 @@ it('uses an own endpoint only after Change provider and returns to the workspace
   const real = globalThis.fetch;
   const endpoint: string[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-    if (!String(input).startsWith('http://localhost:11434/')) return real(input, init);
+    if (!String(input).startsWith('http://assistant.test/')) return real(input, init);
     endpoint.push(init?.method ?? 'GET');
     return Promise.resolve(
       init?.method === 'POST'
@@ -416,7 +416,7 @@ it('uses an own endpoint only after Change provider and returns to the workspace
   menu = await openProviderMenu(studio);
   await expect.element(menu.getByText('Assistant', { exact: true })).toBeVisible();
   expect(await keyLines()).toEqual([
-    { provider: 'custom', label: '', remembered: false, baseUrl: 'http://localhost:11434/v1' },
+    { provider: 'custom', label: '', remembered: false, baseUrl: 'http://assistant.test/v1' },
   ]);
 });
 
@@ -568,14 +568,14 @@ it('keeps the workspace connection when reopening signed out with a remembered o
   await enableAssistant(server);
   await keepKey('custom', '', {
     remember: true,
-    baseUrl: 'http://localhost:11434/v1',
+    baseUrl: 'http://assistant.test/v1',
     hostname: location.hostname,
   });
   const statuses: number[] = [];
   const real = globalThis.fetch;
   const endpoint: string[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    if (!String(input).startsWith('http://localhost:11434/')) {
+    if (!String(input).startsWith('http://assistant.test/')) {
       const response = await real(input, init);
       if (String(input).endsWith('/_studio/v1/assistant')) statuses.push(response.status);
       return response;
@@ -611,13 +611,13 @@ it('ignores a remembered own key when restoring the workspace connection', async
   await enableAssistant(server);
   await keepKey('custom', '', {
     remember: true,
-    baseUrl: 'http://localhost:11434/v1',
+    baseUrl: 'http://assistant.test/v1',
     hostname: location.hostname,
   });
   const real = globalThis.fetch;
   const endpoint: string[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-    if (!String(input).startsWith('http://localhost:11434/')) return real(input, init);
+    if (!String(input).startsWith('http://assistant.test/')) return real(input, init);
     endpoint.push(String(input));
     return Promise.resolve(Response.json({ data: [{ id: 'test-model' }] }));
   });
@@ -975,7 +975,7 @@ it('keeps an own connection after failed workspace settings and forgets it back 
   const real = globalThis.fetch;
   let unavailable = false;
   vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-    if (String(input).startsWith('http://localhost:11434/'))
+    if (String(input).startsWith('http://assistant.test/'))
       return Promise.resolve(Response.json({ data: [{ id: 'test-model' }] }));
     if (unavailable && String(input).endsWith('/_studio/v1/assistant'))
       return Promise.resolve(new Response(null, { status: 500 }));
@@ -1008,7 +1008,7 @@ it('keeps an own-key choice on its host when another workspace opens in this tab
   const { studio } = await setup();
   const real = globalThis.fetch;
   vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
-    String(input).startsWith('http://localhost:11434/')
+    String(input).startsWith('http://assistant.test/')
       ? Promise.resolve(Response.json({ data: [{ id: 'test-model' }] }))
       : real(input, init),
   );

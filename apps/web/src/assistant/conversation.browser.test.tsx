@@ -58,7 +58,7 @@ async function connected(
   const original = globalThis.fetch;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
-    if (!request.url.startsWith('http://localhost:11434/')) return original(input, init);
+    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
     if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
     const next = responses.shift();
     if (!next) throw new Error('No recorded provider response remains.');
@@ -69,7 +69,7 @@ async function connected(
   await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
   await studio
     .getByRole('textbox', { name: 'Base URL', exact: true })
-    .fill('http://localhost:11434/v1');
+    .fill('http://assistant.test/v1');
   await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
   await studio.getByRole('button', { name: 'Connect', exact: true }).click();
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });

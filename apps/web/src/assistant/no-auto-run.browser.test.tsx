@@ -32,6 +32,7 @@ import {
   savedOpenDataReturn,
 } from '../test/opendata-connect';
 import { renderStudio } from '../test/studio';
+import { tokenColor } from '../test/token-color';
 import { OPENDATA_KEY_COPY } from './assistant-copy';
 import { buildTurnMessage } from './assistant-preview';
 import { OPENROUTER_CALLBACK_KEY, OPENROUTER_SESSION_KEY } from './keys/openrouter-names';
@@ -236,7 +237,7 @@ it.each([
     getComputedStyle(
       composer.getByRole('button', { name: 'Model: Choose a model', exact: true }).element(),
     ).color,
-  ).toBe('rgb(7, 121, 141)');
+  ).toBe(tokenColor('accent'));
   const request = composer.getByRole('textbox', { name: 'Request', exact: true });
   await request.fill(QUESTION);
   await studio.userEvent.keyboard('{Enter}');
@@ -714,7 +715,7 @@ it('a kept endpoint without a model choice restores an explicit choice prompt', 
   await expect.element(trigger).toBeVisible();
   expect(trigger.element().textContent).toBe('Choose a model');
   await expect.element(trigger).toHaveAccessibleName('Model: Choose a model');
-  expect(getComputedStyle(trigger.element()).color).toBe('rgb(7, 121, 141)');
+  expect(getComputedStyle(trigger.element()).color).toBe(tokenColor('accent'));
   await expect.element(composer.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   expect(model.bodies).toEqual([]);
   await forgetProvider(studio);

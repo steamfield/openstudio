@@ -3,8 +3,8 @@ import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { accountsServer } from '../../../test/local-server';
 import { enableAssistant, json, OPENROUTER_KEY } from '../../../test/organization-assistant';
+import { savedKeyDate } from '../../../test/saved-key-date';
 import { renderStudio } from '../../../test/studio';
-import { memberDate } from '../../member-times';
 import { openRouterModels } from './catalog-fixture';
 
 test('an unreadable key warns without requesting a catalog, and replacing it loads models', async () => {
@@ -32,7 +32,7 @@ test('an unreadable key warns without requesting a catalog, and replacing it loa
   const row = studio.getByRole('listitem', { name: 'OpenRouter', exact: true });
   await expect
     .poll(() => row.element().textContent)
-    .toBe(`OpenRouterCan't be decrypted ${memberDate(Date.now(), Date.now())}Replace keyRemove`);
+    .toBe(`OpenRouterCan't be decrypted ${await savedKeyDate(server)}Replace keyRemove`);
   expect((await server.provider.requests()).map(({ path }) => path)).toEqual([
     '/openrouter.ai/api/v1/key',
   ]);
@@ -45,9 +45,10 @@ test('an unreadable key warns without requesting a catalog, and replacing it loa
   await row.getByRole('button', { name: 'Replace key' }).click();
   await studio.getByLabelText('OpenRouter key', { exact: true }).fill(OPENROUTER_KEY);
   await studio.getByRole('button', { name: 'Save key', exact: true }).click();
+  await expect.element(row.getByText(/^Saved /)).toBeVisible();
   await expect
     .poll(() => row.element().textContent)
-    .toBe(`OpenRouterSaved ${memberDate(Date.now(), Date.now())}Replace keyRemove`);
+    .toBe(`OpenRouterSaved ${await savedKeyDate(server)}Replace keyRemove`);
   await expect.element(studio.getByText('2 of 301 allowed', { exact: true })).toBeVisible();
   expect(catalogs).toEqual([`${location.origin}/_studio/v1/admin/assistant/catalog/openrouter`]);
 });

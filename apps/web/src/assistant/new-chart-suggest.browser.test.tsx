@@ -49,7 +49,7 @@ function provider(exchanges: readonly RecordedExchange[] = candidates.exchanges,
   const release = Promise.withResolvers<void>();
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
-    if (!request.url.startsWith('http://localhost:11434/')) return original(input, init);
+    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
     if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
     requests.push(JSON.parse(await request.text()));
     const current = turn++;
@@ -134,7 +134,7 @@ async function connect(studio: Studio, remember = false) {
   await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
   await studio
     .getByRole('textbox', { name: 'Base URL', exact: true })
-    .fill('http://localhost:11434/v1');
+    .fill('http://assistant.test/v1');
   await studio.getByLabelText('Key, if it needs one', { exact: true }).fill('FAKE-5B-TEST-KEY');
   await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
   if (remember) await studio.getByText('Remember on this device', { exact: true }).click();

@@ -182,7 +182,7 @@ async function connectedSession(
   await session.connect({
     provider: 'custom',
     key: TEST_KEY,
-    baseUrl: 'http://localhost:11434/v1',
+    baseUrl: 'http://assistant.test/v1',
     model: 'gpt-6.1-sol',
     remember: false,
   });
