@@ -5,6 +5,7 @@ import { streamSSE } from 'hono/streaming';
 import type { StreamRegistry } from '../accounts/streams';
 import { errorResponse } from '../errors';
 import { createRouter } from '../router';
+import { emptyQuery } from './openapi';
 
 /** The chart and presence notifications a stream subscribes to. */
 export interface ChartEventSource {
@@ -23,7 +24,7 @@ const events = createRoute({
   method: 'get',
   path: '/events',
   operationId: 'chartEvents',
-  request: { query: z.strictObject({}) },
+  request: { query: emptyQuery },
   responses: {
     200: {
       description: 'Chart writes as data: {id, revision} frames; : ping comments every 20 seconds',

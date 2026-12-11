@@ -5,6 +5,7 @@
 
 import { createRoute, z } from '@hono/zod-openapi';
 import { createRouter } from '../router';
+import { jsonContent } from './openapi';
 
 const Health = z.object({ version: z.string() }).openapi('Health');
 
@@ -15,7 +16,7 @@ const health = createRoute({
   responses: {
     200: {
       description: 'The server is up',
-      content: { 'application/json': { schema: Health } },
+      content: jsonContent(Health),
     },
   },
 });

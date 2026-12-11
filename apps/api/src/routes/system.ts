@@ -1,32 +1,28 @@
 /** Declares the administrator's System status endpoint. */
-import { createRoute, z } from '@hono/zod-openapi';
-import { ForbiddenError } from '@openstudio/library/errors';
+import { createRoute } from '@hono/zod-openapi';
 import type { AccountsDeps } from '../accounts/deps';
 import type { OperationsDeps } from '../app';
 import { lastBackup } from '../backup-format';
 import { schemaVersion } from '../db/migrate';
 import type { SqlDatabase } from '../db/sqlite';
-import { errorResponse } from '../errors';
 import type { Site } from '../public-url';
 import { createRouter } from '../router';
 import { SystemStatus } from '../schemas/system';
 import { folderBytes, storageWarning } from '../system';
+import { emptyQuery, jsonContent, systemRefusals } from './openapi';
+import { requireAdmin } from './require-admin';
 
 const status = createRoute({
   method: 'get',
   path: '/admin/system',
   operationId: 'systemStatus',
-  request: { query: z.strictObject({}) },
+  request: { query: emptyQuery },
   responses: {
     200: {
       description: 'Server operational status',
-      content: { 'application/json': { schema: SystemStatus } },
+      content: jsonContent(SystemStatus),
     },
-    400: errorResponse('Invalid query'),
-    401: errorResponse('Sign in again'),
-    403: errorResponse('Only admins can read server status'),
-    500: errorResponse('Unexpected system failure'),
-    503: errorResponse('Complete server setup'),
+    ...systemRefusals,
   },
 });
 
@@ -46,8 +42,8 @@ type SystemRouteDeps = {
 export function systemRoutes(deps: SystemRouteDeps) {
   const router = createRouter();
   router.openapi(status, async (c) => {
-    if (c.get('member')?.role !== 'admin')
-      throw new ForbiddenError('Your role does not allow this.');
+    // System checks authorization after query validation.
+    await requireAdmin()(c, async () => {});
     return c.json(await readStatus(deps, currentUrl(deps.accounts.site, c.req.raw)), 200);
   });
   return router;

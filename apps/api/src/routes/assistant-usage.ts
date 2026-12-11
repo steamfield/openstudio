@@ -10,24 +10,20 @@ import { weekStart } from '../assistant-proxy/week';
 import { AppError, errorResponse } from '../errors';
 import { createRouter } from '../router';
 import { AssistantUsage, WorkspaceAssistantUsage } from '../schemas/assistant';
+import { emptyQuery, jsonContent, usageRefusals } from './openapi';
+import { requireAdmin } from './require-admin';
 
-const failure = {
-  400: errorResponse('Invalid query or week'),
-  401: errorResponse('Sign in again'),
-  500: errorResponse('Unexpected usage failure'),
-  503: errorResponse('Complete server setup'),
-};
 const memberUsage = createRoute({
   method: 'get',
   path: '/me/assistant-usage',
   operationId: 'getMyAssistantUsage',
-  request: { query: z.strictObject({}) },
+  request: { query: emptyQuery },
   responses: {
     200: {
       description: 'Current member weekly usage',
-      content: { 'application/json': { schema: AssistantUsage } },
+      content: jsonContent(AssistantUsage),
     },
-    ...failure,
+    ...usageRefusals,
   },
 });
 const workspaceUsage = createRoute({
@@ -38,24 +34,22 @@ const workspaceUsage = createRoute({
   responses: {
     200: {
       description: 'Workspace weekly usage',
-      content: { 'application/json': { schema: WorkspaceAssistantUsage } },
+      content: jsonContent(WorkspaceAssistantUsage),
     },
-    ...failure,
+    ...usageRefusals,
     403: errorResponse('Only admins may read workspace usage'),
   },
 });
 
 /** Builds member reports and admin-only workspace reports for UTC calendar weeks.
  * @throws {AssistantInputError} If the requested week is not Monday at 00:00 UTC.
- * @throws {AppError} If no member is signed in or a member requests the admin report.
+ * @throws {AppError} If no member is signed in to read their own report.
+ * @throws {ForbiddenError} If the requester is not an administrator for the workspace report.
  * @throws {Error} Propagates database failures and invalid stored policy.
  */
 export function assistantUsageRoutes(deps: AccountsDeps) {
   const router = createRouter();
-  router.use('/admin/assistant/usage', async (c, next) => {
-    if (c.get('member')?.role !== 'admin') throw new AppError('forbidden');
-    await next();
-  });
+  router.use('/admin/assistant/usage', requireAdmin());
   router.openapi(memberUsage, (c) => {
     const member = c.get('member');
     if (!member) throw new AppError('signed_out');
