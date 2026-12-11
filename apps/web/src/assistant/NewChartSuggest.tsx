@@ -5,8 +5,8 @@ import { thumbnailFor } from '@openstudio/library/thumbnail';
 import { useId, useMemo } from 'react';
 import { Button as AriaButton, Group } from 'react-aria-components';
 import { useEditor } from '../editor/EditorProvider';
-import { svgDataUrl } from '../library/ChartThumb';
 import { ChartThumbnail } from '../shared/ChartThumbnail';
+import { svgDataUrl } from '../shared/svg-data-url';
 import { Button, Disclosure, Notice, Working } from '../ui';
 import type { AssistantSession, AssistantView, ChartCandidate } from './assistant-session';
 

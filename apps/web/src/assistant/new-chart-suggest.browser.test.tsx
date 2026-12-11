@@ -10,7 +10,7 @@ import { newProject } from '@openstudio/core/project';
 import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
-import { svgDataUrl } from '../library/ChartThumb';
+import { svgDataUrl } from '../shared/svg-data-url';
 import { openStore } from '../store/open-store';
 import { forgetProvider, openSentOptions } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';

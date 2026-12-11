@@ -1,7 +1,8 @@
 /** Resolves the current assistant change to its inspector section and reveal mark. */
+
+import { type ChangeSection, changeSection } from '../../editor/change-section';
 import { useEditor } from '../../editor/EditorProvider';
 import type { SectionMark } from '../../ui';
-import { type ChangeSection, changeSection } from './change-section';
 
 /**
  * Returns the declared destination, the targeted `ChartRef` string and the clearable mark for this

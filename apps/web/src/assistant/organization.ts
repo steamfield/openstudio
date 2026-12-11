@@ -9,10 +9,10 @@ import {
 } from '@openstudio/assistant/proxy-wire';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import type { StoreToken } from '@openstudio/library/served-request';
-import { isUsage, type MemberUsage } from './usage-words';
+import { isUsage, type MemberUsage } from '../accounts/usage';
 
 /** The member's weekly usage report. */
-export type { MemberUsage } from './usage-words';
+export type { MemberUsage } from '../accounts/usage';
 
 /** Adds the member usage endpoint to the proxy's HTTP boundary. */
 export interface OrganizationTransport extends ProxyTransport {
