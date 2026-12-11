@@ -137,7 +137,8 @@ for (const [label, path, current] of [
   ['a post', POST, 'Blog'],
   ['a tag page', TAG, 'Blog'],
 ] as const) {
-  test(`${label} marks ${current} as the current section in the header`, async ({ page }) => {
+  test(`${label} marks ${current} as the current section in the header`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'this behavior is the same on the phone');
     if (!path) {
       test.skip(true, 'no post is published yet');
       return;
@@ -204,8 +205,8 @@ test("the hero's two buttons lead to the editor and the run section", async ({ p
   await expect(page.locator('#run')).toBeInViewport();
 });
 
-test('the docs page outline marks the heading being read', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'the outline is in the desktop rail');
+test('the docs page outline marks the heading being read', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the outline is in the desktop rail');
   await page.goto(LOCAL_MODE);
   const rail = page.getByRole('navigation', { name: 'Docs', exact: true });
   await expect(rail.getByRole('link', { name: 'Local mode' })).toHaveAttribute(
@@ -274,7 +275,8 @@ for (const width of [360, 390]) {
 
 test('a section below the fold starts hidden and shows once scrolled into view', async ({
   page,
-}) => {
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'this behavior is the same on the phone');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   const heading = page.getByRole('heading', { name: landingCopy.headings.start });
@@ -287,7 +289,10 @@ test('a section below the fold starts hidden and shows once scrolled into view',
 test.describe('with reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
-  test('every landing section is visible without scrolling it into view', async ({ page }) => {
+  test('every landing section is visible without scrolling it into view', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'this behavior is the same on the phone');
     await page.goto('/');
     for (const section of await landingSections(page)) {
       await expect(section).toHaveCSS('opacity', '1');
@@ -326,7 +331,8 @@ test.describe('without JavaScript', () => {
     }
   });
 
-  test('a post shows all of its text', async ({ page }) => {
+  test('a post shows all of its text', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'this behavior is the same on the phone');
     test.skip(POST === undefined, 'no post is published yet');
     await page.goto(POST as string);
     const article = page.locator('article');

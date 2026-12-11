@@ -125,7 +125,20 @@ async function fixture(hold?: { ready(): void; wait: Promise<void> }) {
     return { events, done, ended: () => ended };
   };
   // Abort before waiting for readers during cleanup, including when an assertion fails.
-  return { deps, remove, ada, bea, store, shutdown, request, connect, build };
+  return {
+    deps,
+    remove,
+    ada,
+    bea,
+    store,
+    shutdown,
+    request,
+    connect,
+    build,
+    setTime: (now: number) => {
+      time = now;
+    },
+  };
 }
 
 test('removing a member ends all their streams and keeps another member stream open', async () => {
@@ -366,13 +379,12 @@ test('session expiry ends its events stream without a sign-out request', async (
     .join('; ');
   const session = await f.deps.sessions.resolve(new Headers({ cookie }));
   if (!session) throw new Error('Expected a non-remembered session.');
-  const expiresAt = Date.now() + 1_000;
-  f.deps.db
-    .prepare('UPDATE session SET expiresAt = ? WHERE id = ?')
-    .run(new Date(expiresAt).toISOString(), session.sessionId);
+  const expiresAt = session.expiresAt;
+  f.setTime(expiresAt - 1);
   const stream = await f.connect({ ...f.bea, cookie, sessionId: session.sessionId });
   cleanup.push(() => f.shutdown.abort());
   expect([stream.ended(), stream.events]).toEqual([false, []]);
+  f.setTime(expiresAt + 1);
   await until('session expiry to end the stream', stream.ended);
   expect([stream.ended(), stream.events]).toEqual([true, []]);
 });
