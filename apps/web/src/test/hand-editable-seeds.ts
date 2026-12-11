@@ -291,6 +291,20 @@ export function seed(operation: OperationName): StudioProject {
       else if (type === 'single') project = singleLineProject();
       else project = refineProject(type, typeRows[type]);
   }
+  if (operation === 'layout.setLogo')
+    project = {
+      ...project,
+      spec: {
+        ...project.spec,
+        theme: {
+          ...project.spec.theme,
+          logo: {
+            src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+            height: 16,
+          },
+        },
+      },
+    };
   const setup = SETUP_CALLS[operation];
   if (setup) {
     const outcome = applyOperation(project, setup, { now: () => 0, newId: () => 'seed' });

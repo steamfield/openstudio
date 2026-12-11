@@ -164,9 +164,11 @@ const EXPECTED: Record<string, (ChartRef | undefined)[]> = {
   'tooltip.set': [undefined, undefined],
   'text.setSourceLink': [REF.chrome_source, REF.chrome_source],
   'layout.setMotion': [undefined, undefined],
+  'layout.setLogo': [undefined, undefined],
   'layout.setWatermark': [undefined, undefined],
   'layout.setHeight': [undefined, undefined],
   'theme.setDarkMode': [undefined, undefined],
+  'theme.setLocale': [undefined, undefined],
 };
 const project = newProject({
   ...revenueSpec,

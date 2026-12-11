@@ -1,8 +1,21 @@
-/** Describes chart motion and visualization attribution settings. */
+/** Describes visualization height, motion, logos and attribution settings. */
 import type { ToolSpecs } from '../json-schema';
 
 /** Assistant tool specifications for layout operations. */
 export const layoutToolSpecs: ToolSpecs = {
+  'layout.setLogo': {
+    description: 'Show or hide the theme logo. The logo can be shown only when the theme has one.',
+    input: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { show: { type: 'boolean' } },
+      required: ['show'],
+    },
+    examples: {
+      accepted: [{ show: false }, { show: true }],
+      rejected: [{ show: 'false' }, {}],
+    },
+  },
   'layout.setHeight': {
     description:
       'Set the chart or map height to a whole number from 200 to 2400 px (320 minimum for small multiples). Null resets to Auto; refused for tables, which grow with their rows.',

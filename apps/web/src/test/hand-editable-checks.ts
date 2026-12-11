@@ -156,6 +156,7 @@ export const otherChecks: Partial<Record<OperationName, Check[]>> = {
     },
   ],
   'layout.setWatermark': [{ role: 'switch', name: 'Include OpenChart attribution', value: true }],
+  'layout.setLogo': [{ role: 'switch', name: 'Logo', value: false }],
   'layout.setHeight': [{ role: 'textbox', name: 'Chart height in pixels', value: '600' }],
   'theme.setDarkMode': [
     {
@@ -164,6 +165,9 @@ export const otherChecks: Partial<Record<OperationName, Check[]>> = {
       scope: { role: 'radiogroup', name: /^Dark mode(?: |$)/ },
       value: true,
     },
+  ],
+  'theme.setLocale': [
+    { role: 'button', name: 'German (Germany) Output locale', value: 'German (Germany)' },
   ],
   'axis.setIntervalEndpoint': [{ role: 'button', name: 'Upper End', value: 'Upper' }],
   'colors.setField': [{ role: 'button', name: 'Region Group by', value: 'Region' }],

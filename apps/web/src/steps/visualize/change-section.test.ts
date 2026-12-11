@@ -127,8 +127,10 @@ const EXPECTED: Record<string, ReturnType<typeof changeSection>> = {
   'text.setSourceLink': { route: { name: 'visualize', tab: 'annotate' }, section: 'text' },
   'layout.setMotion': { route: { name: 'visualize', tab: 'layout' }, section: 'appearance' },
   'layout.setWatermark': { route: { name: 'visualize', tab: 'layout' }, section: 'footer' },
+  'layout.setLogo': { route: { name: 'visualize', tab: 'layout' }, section: 'footer' },
   'layout.setHeight': { route: null },
   'theme.setDarkMode': { route: { name: 'visualize', tab: 'layout' }, section: 'appearance' },
+  'theme.setLocale': { route: { name: 'visualize', tab: 'layout' }, section: 'output' },
 };
 describe('assistant operation destinations', () => {
   for (const tool of assistantTools())
@@ -136,16 +138,11 @@ describe('assistant operation destinations', () => {
       expect(Object.hasOwn(EXPECTED, tool.operation)).toBe(true);
       expect(changeSection(tool.operation, revenueSpec)).toEqual(EXPECTED[tool.operation]);
     });
-  it('targets Theme, Output and Footer for operations outside the exposed tool set', () => {
-    expect([
-      changeSection('theme.apply', revenueSpec),
-      changeSection('theme.setLocale', revenueSpec),
-      changeSection('layout.setLogo', revenueSpec),
-    ]).toEqual([
-      { route: { name: 'visualize', tab: 'layout' }, section: 'theme' },
-      { route: { name: 'visualize', tab: 'layout' }, section: 'output' },
-      { route: { name: 'visualize', tab: 'layout' }, section: 'footer' },
-    ]);
+  it('targets Theme for library theme application outside the exposed tool set', () => {
+    expect(changeSection('theme.apply', revenueSpec)).toEqual({
+      route: { name: 'visualize', tab: 'layout' },
+      section: 'theme',
+    });
   });
   it('lands each map operation on a choropleth on the Refine section that holds its control', () => {
     const operations = [
