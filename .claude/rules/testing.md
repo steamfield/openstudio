@@ -5,8 +5,16 @@ These rules apply to anyone adding or changing tests here, people and agents ali
 ## Pick the layer
 
 1. Browser integration test (`apps/web/src/**/*.browser.test.tsx`) is the default for anything a user does or sees. Mount the real app with `renderStudio`, drive it with `studio.userEvent`, and assert with `await expect.element(...)`. The editor targets laptop screens and wider (the default 1280 by 900 viewport). Don't add phone-viewport cases for editor UI. Responsive behavior of the charts being built (note visibility, label thinning, fit at chart widths) is still tested, at the chart widths that matter.
-2. Node unit test (`packages/core/{src,test}/**/*.test.ts`) is for pure logic in `packages/core/src/` whose input combinations are too many to run through the UI: parsers, migrations, recipe and operation math, validators. Call the public function. Don't add one that repeats what a browser test already covers.
+2. Node unit test (`*.test.ts`) is for pure logic whose input combinations are too many to run through the UI: parsers, migrations, recipe and operation math, validators, ranking, formatting, mapping a status to a sentence. It lives beside the code in any package or app: `packages/core/{src,test}/`, an exported helper in `apps/web/src` (the `web-node` project), and `apps/api` and `apps/site` in their own node projects. Call the public function. Don't add one that repeats what a browser test already covers.
 3. Playwright (`e2e/*.spec.ts`) is only for what needs the built app across a boundary: a real reload or a second page load, two tabs, a real file download or upload, deployment wiring, layout measured at a specific viewport (overflow, fit, press-target size), or touch behavior in WebKit. Every new Playwright case names its boundary in the lane brief or the commit message. If the case would pass just as well in Vitest browser mode, it goes there.
+
+### Where a new case goes
+
+- A regression case goes in the feature's own test file. Don't add a new `*-regressions` file. Existing ones fold into their sibling when someone next edits either file; there is no mass merge.
+- A test file's basename is unique across `apps/web/src`, so a search for the name finds one file.
+- A pure helper an editor feature calls gets a node test beside it. The browser test proves the UI calls it, with one row per path.
+- A loop or `.each` over rows that take the same path in the UI keeps one row per path. The variation belongs in a node test of the function that varies.
+- Before adding a test, search for the behavior's visible text and its operation name across `apps/web/src`, `packages/*`, `apps/api/tests`, `apps/site` and `e2e/`. If something asserts it, extend that test. `docs/testing.md` has a coverage map of which folders own which area.
 
 ## Make it real
 

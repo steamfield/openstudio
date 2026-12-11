@@ -32,13 +32,14 @@ No shared contracts: lanes change tests and test harnesses, plus the small produ
 ### Phase 1: rules and speed
 
 Demo: `bun run test -- --project web-browser apps/web/src/editor` on production React, and the shard script printing six balanced shards.
+Scaffold: 5801637f
 Test cases: the sequencer's own unit tests (lane b); every existing `web-browser` test passing on production React (lane a); the placement rule readable in `.claude/rules/testing.md` (lane c).
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/vitest.config.ts, apps/web/src/test/studio.tsx, apps/web/src/test/visualize-step.ts | plans/test-suite-consolidation.md | | opus | pending | | web-browser passes on production React, measured |
-| b | M | vitest.config.ts, scripts/vitest-sequencer.ts, scripts/vitest-sequencer.test.ts, scripts/vitest-durations.json, scripts/refresh-vitest-durations.ts, scripts/vitest-ci-shards.sh, .github/workflows/ci.yml | plans/test-suite-consolidation.md | | opus | pending | | sequencer tests pass, shards balanced |
-| c | S | .claude/rules/testing.md, docs/testing.md, AGENTS.md | plans/test-suite-consolidation.md, docs/testing.md | | sonnet | pending | | rule and map written |
+| a | M | apps/web/vitest.config.ts, apps/web/src/test/studio.tsx, apps/web/src/test/visualize-step.ts | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-1a | web-browser passes on production React, measured |
+| b | M | vitest.config.ts, scripts/vitest-sequencer.ts, scripts/vitest-sequencer.test.ts, scripts/vitest-durations.json, scripts/refresh-vitest-durations.ts, scripts/vitest-ci-shards.sh, .github/workflows/ci.yml | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-1b | sequencer tests pass, shards balanced |
+| c | S | .claude/rules/testing.md, docs/testing.md, AGENTS.md | plans/test-suite-consolidation.md, docs/testing.md | | sonnet | merged | deliver/test-consolidation-1c | rule and map written |
 
 #### Lane a brief
 
@@ -99,7 +100,67 @@ Depends on: phase 1
 | d | M | apps/api/tests/mcp/map-regressions.test.ts, apps/api/tests/mcp/match-summary.test.ts, apps/api/tests/cli.test.ts, apps/api/src/main.ts, apps/api/src/cli/, apps/api/tests/cli/, apps/api/tests/file-store/review.test.ts, apps/api/tests/helpers/process.test.ts | plans/test-suite-consolidation.md | | opus | pending | | |
 | e | M | apps/site/tests/build.test.ts, apps/site/astro.config.mjs, apps/site/src/lib/analytics-config.ts, apps/site/src/lib/analytics-config.test.ts, apps/api/src/app.ts, apps/api/src/accounts/users.ts, apps/api/tests/accounts/clock.test.ts | plans/test-suite-consolidation.md | | opus | pending | | |
 
-(Briefs written while phase 1 runs.)
+#### Lane 2/a brief (assistant)
+
+- Goal: RFC section 3 rows for `reply-text`, `organization`, `no-auto-run` and `assistant-panel`'s early-ending note.
+- Behavior:
+  - `reply-text.browser.test.tsx`: render `ReplyText` directly with `vitest-browser-react` (import `app.css` and the OpenChart CSS, wrap it at the assistant panel's width so the fenced-code scroll case holds), instead of mounting the studio, connecting and streaming per case. It stays a browser test (computed styles). Fold `:294` (`js` and `SQL` rows) into one case with the uppercase `SQL` tag and the `js` alias (appendix). The wiring stays in `conversation.browser.test.tsx` (do not edit that file).
+  - `organization.browser.test.tsx:703` (5 rows, a server each), `:828`, `:906`: move to a new `organization.test.ts` (web-node) with a fake transport and `vi.stubGlobal('location', ...)`; keep one browser row for the notice and own-key buttons. `:811` stays.
+  - `no-auto-run.browser.test.tsx:310` (6 rows): a new `model-choice.test.ts` (web-node) for the five unreadable-choice rows, the wrong-provider case and a round trip. It must stub a `Storage` (Node 24 has no `localStorage`; `readModelChoice` catches everything, so without a stub every row passes vacuously): prove the stub matters by deleting it and showing a row fail. The `gone/model` row stays in the browser.
+  - `assistant-panel.browser.test.tsx:522,540,562` (early-ending note): move to the `assistant-session.browser.test.tsx` harness with the real `editorReducer`, carrying undo returning true, the restored title, `UNDONE_NOTE`, `undoReplyId` cleared after editor Undo, and the undone-then-redone `KEPT_NOTE`.
+- Mutations: break `ReplyText`'s code-fence styling (a reply-text case fails); make `readModelChoice` accept an unknown provider (a model-choice row fails); stop clearing `undoReplyId` on editor Undo (the moved case fails).
+- Common rules: every moved or deleted case gets an assertion inventory in the hand-off (what it asserted, where each item is asserted now); the keeper gains what it lacked before the duplicate goes. Every new node test is seen failing under a product-code break (name the line). The browser rows that stay keep one row per UI path. Line numbers in the RFC are from main at 8e1a31b8 and drift: match tests by name. Filtered runs only, once per change.
+- Done when: the owned files pass filtered; the hand-off has the inventory and each break; typecheck and lint pass.
+
+#### Lane 2/b brief (visualize)
+
+- Goal: RFC section 3 rows for `ChartTypeTab`, `ColumnsSection`, `match-regressions` and `UploadBoundaries`.
+- Behavior:
+  - `ChartTypeTab:205` (5 suggestion rows): core `packages/core/src/chart-types/suggest.test.ts` owns the ranking (read it; do not edit it unless a row's ranking is missing there, and report if so). Keep the dates row (In use, layout above the first group) and the two-numbers row (Scatter label).
+  - `ChartTypeTab:65` (7 type rows): keep Pie and Table with the data-and-chrome-unchanged and drawing-changed checks; drop the Area row (covered by "choosing Area changes the chart and Undo restores Line").
+  - `ColumnsSection:49` (5 rows): keep Scatter and Bar; add role labels and order to `packages/core/src/chart-types/registry.test.ts` (`chartTypeDef(id).roles.map(r => r.label)` for every type).
+  - `match-regressions:53,76,364,315,265,375`: node tests of `ui/option-rank.ts` `rankOptions` and `match/region-options.ts` (`regionOptions`, `ownStateFirst`, `shownCount`) over the real bundled sets; `MatchSection` keeps the wiring (do not edit it).
+  - `match-regressions:248,259`: node test of `combineOrder` in `match/issue-fixes.ts`; keep `:248` and `:253` in the browser (`:253` is the only path from "4.1%" cells through format inference to Average first).
+  - `match-regressions:102`: covered by core `packages/core/src/geography/near-matches.test.ts` (the `:171` case); add anything it lacks there, then drop.
+  - `UploadBoundaries:242`: a web-node test of `readUpload` (`upload-read.ts`) with a 10.5 MB `File`, carrying the exact refusal sentences; drop the browser case. If `readUpload` needs a Worker, test the pure part it calls and report the split.
+- Mutations: reverse `rankOptions`' tie order; drop `ownStateFirst`; swap `combineOrder`'s first two entries; raise the upload size limit.
+- Common rules: every moved or deleted case gets an assertion inventory in the hand-off (what it asserted, where each item is asserted now); the keeper gains what it lacked before the duplicate goes. Every new node test is seen failing under a product-code break (name the line). The browser rows that stay keep one row per UI path. Line numbers in the RFC are from main at 8e1a31b8 and drift: match tests by name. Filtered runs only, once per change.
+- Done when: as 2/a.
+
+#### Lane 2/c brief (data, editor, admin)
+
+- Goal: RFC section 3 rows for `project-format`, `outside-change-regressions` and the usage refusals meter.
+- Behavior:
+  - `project-format.browser.test.tsx:73` (10 v1 fixtures): core `migrate-v1.test.ts` gains the literal chart type per fixture and `recipe: []` for fixtures without preparation (today core compares against `deriveChartType`, which is circular: assert the literal). Keep the `filtered` row in the browser for the dialog.
+  - `project-format.browser.test.tsx:109` "without a writer" row: covered by `parse.test.ts` (the two cases near `:239,247`); keep the "with a writer" row.
+  - `outside-change-regressions.browser.test.tsx:49,63,193` never mount the app: move all four cases as they are into `charts/chart-session.test.ts` (web-node); delete the browser file if it is then empty.
+  - `admin/assistant/usage/refusals.browser.test.tsx:46` row 0: keep its "$0.00 for Bea" cells, drop the meter checks (the file's last test covers them), add a node test of `limitPercent` in `usage-report.test.ts` (0, partial, at and over the limit, no limit).
+- Mutations: make `migrateV1` set the wrong chart type for one fixture; drop the `recipe: []` default; change `limitPercent` rounding.
+- Common rules: every moved or deleted case gets an assertion inventory in the hand-off (what it asserted, where each item is asserted now); the keeper gains what it lacked before the duplicate goes. Every new node test is seen failing under a product-code break (name the line). The browser rows that stay keep one row per UI path. Line numbers in the RFC are from main at 8e1a31b8 and drift: match tests by name. Filtered runs only, once per change.
+- Done when: as 2/a.
+
+#### Lane 2/d brief (API)
+
+- Goal: RFC section 3 rows for `mcp/map-regressions` and `cli.test.ts`.
+- Behavior:
+  - `apps/api/tests/mcp/map-regressions.test.ts:673,741,748` and `:685`'s formatting: a new `match-summary.test.ts` over the exported `matchLine` (`src/mcp/match-summary.ts`); `:604` and `:692` stay as wiring; real-data counts stay end to end.
+  - `cli.test.ts:399,410` and the folder refusal branches: extract `checkAssets` (`main.ts`, near `:489`) and `localToken` (near `:94`) into `src/cli/` modules that `main.ts` imports, as `folderFailure` already is; in-process tests under `apps/api/tests/cli/` for every `folderFailure` branch, `checkAssets` and `localToken`. Spawns stay for the taken port (`:376`, the only test of the `EADDRINUSE` mapping), redaction (`:423`) and one folder refusal (`:387`).
+  - `cli.test.ts:539` restart half and `:635`: covered by `file-store/review.test.ts:433,450`; `:539` keeps one spawn for the first launch's seed content, file name and index.
+  - `cli.test.ts:684`: tests the `withFreePort` helper; its retry moves to `tests/helpers/process.test.ts`.
+- Entry points: `main.ts` startup order must not change; the extracted modules have doc comments and typed errors as the rest of `src/cli/`.
+- Mutations: invert a `folderFailure` branch; make `checkAssets` accept a missing asset; make `localToken` ignore the stored token.
+- Common rules: every moved or deleted case gets an assertion inventory in the hand-off (what it asserted, where each item is asserted now); the keeper gains what it lacked before the duplicate goes. Every new node test is seen failing under a product-code break (name the line). The browser rows that stay keep one row per UI path. Line numbers in the RFC are from main at 8e1a31b8 and drift: match tests by name. Filtered runs only, once per change.
+- Done when: `bun test` for the owned test files from `apps/api` passes; `bun run typecheck` (both tsc runs) and lint pass; report how many spawns the file had before and after.
+
+#### Lane 2/e brief (site build analytics, API clock)
+
+- Goal: RFC section 3's `build.test.ts` row and section 8.
+- Behavior:
+  - Move the analytics settings from `apps/site/astro.config.mjs` into `apps/site/src/lib/analytics-config.ts`, a function taking `(mode, cwd, env)` and returning what the config needs (whether analytics ships, the key, the `connect-src` string), throwing the guard error the config throws today. `astro.config.mjs` calls it. Unit-test it (site node project): the guard message, `.env` precedence and the `connect-src` string. Then delete `build.test.ts:888` and `:939` (two of four probe builds) only after the new test is seen failing and a remaining probe still runs the config; `:901` and `:455` stay.
+  - API clock: `src/accounts/users.ts` (near `:148,168,220`) writes `updatedAt` with `new Date()` from routes that hold `deps.clock`; `src/app.ts` (near `:94,103,246`) uses `options.now ?? Date.now`, never tied to the accounts clock. Make one clock per app: the accounts store and chart routes read the same injected clock. Test it in `apps/api/tests/accounts/clock.test.ts`: with a fixture clock set to a fixed time, a user update and a chart write both stamp that time.
+- Mutations: put `new Date()` back in one `users.ts` write; make the analytics function ignore `.env`; drop the guard.
+- Common rules: every moved or deleted case gets an assertion inventory in the hand-off (what it asserted, where each item is asserted now); the keeper gains what it lacked before the duplicate goes. Every new node test is seen failing under a product-code break (name the line). The browser rows that stay keep one row per UI path. Line numbers in the RFC are from main at 8e1a31b8 and drift: match tests by name. Filtered runs only, once per change.
+- Done when: site node tests and the owned API tests pass; `bun run check:site` passes; typecheck and lint pass; report the site build test's time before and after.
 
 ### Phase 3: shared harnesses
 
@@ -112,7 +173,29 @@ Depends on: phase 1
 | b | M | apps/site/src/demo/test/describe-demo.ts | plans/test-suite-consolidation.md | | opus | pending | | |
 | c | M | apps/web/src/themes/server-themes.browser.test.tsx, apps/web/src/test/shared-server.ts | plans/test-suite-consolidation.md | | opus | pending | | |
 
-(Briefs written while phase 1 runs.)
+#### Lane 3/a brief (hand-editable)
+
+- Goal: RFC section 4, hand-editable rows.
+- Behavior: in `apps/web/src/test/hand-editable.ts` (rows around `:170-178`), keep the second pass (switch Visualize tabs, press the change again, re-check the control after a remount) for one row per mark consumer (`LayoutTab`, `ColumnsSection`, `RefineSections`, `AnnotateTab`, `TableRefine`, `MapRefine`, `LegacyMapRefine`), one per ref-bearing operation kind, the Data route and the null route, about 12 rows, and skip it elsewhere. List each kept row's consumer in a comment so none is dropped. Separately, `checkMark` (`hand-editable-checks.ts` or `hand-editable.ts`, around `:135-140`) finds the trigger by position among the heading's buttons: find it by accessible name.
+- Mutations: make one consumer not read an already-set mark on mount (its kept second-pass row fails); rename the trigger's position (the by-name lookup still works, the positional one would have failed).
+- Common rules: every moved or deleted case gets an assertion inventory in the hand-off (what it asserted, where each item is asserted now); the keeper gains what it lacked before the duplicate goes. Every new node test is seen failing under a product-code break (name the line). The browser rows that stay keep one row per UI path. Line numbers in the RFC are from main at 8e1a31b8 and drift: match tests by name. Filtered runs only, once per change.
+- Done when: `hand-editable.browser.test.tsx` and `hand-editable-data.browser.test.tsx` pass; report their time before and after on the same machine.
+
+#### Lane 3/b brief (describeDemo)
+
+- Goal: RFC section 4, `describeDemo` prefix cache.
+- Behavior: in `apps/site/src/demo/test/describe-demo.ts`, case 3 plays chapters 0..i from scratch for each chapter in two motion variants. Keep one case per chapter, and cache each played prefix per walkthrough in a lazily filled map that any case can rebuild alone (a case run alone with `-t` must still pass), shared by both motion variants. Case 2 relies on case 3's last chapter for full-play coverage: keep it. Checkpoints taken mid-play can catch geometry mid-transition, so cache only settled end-of-chapter state.
+- Mutations: make the cache return a later chapter's state for an earlier one (a chapter case fails); clear the cache between cases (still passes, slower: report timing).
+- Common rules: every moved or deleted case gets an assertion inventory in the hand-off (what it asserted, where each item is asserted now); the keeper gains what it lacked before the duplicate goes. Every new node test is seen failing under a product-code break (name the line). The browser rows that stay keep one row per UI path. Line numbers in the RFC are from main at 8e1a31b8 and drift: match tests by name. Filtered runs only, once per change.
+- Done when: every `describeDemo` consumer under `apps/site/src` passes (find them with grep), each chapter case passes alone with `-t`; report `site-browser` time for those files before and after.
+
+#### Lane 3/c brief (shared server for server-themes)
+
+- Goal: RFC section 4, server-backed browser files, applied to `server-themes` only; plus `server-themes:380`'s 503 and 401 rows (section 3: covered by the library store tests and `refusal-agreement.test.ts`; keep the 507 row).
+- Behavior: a helper in `apps/web/src/test/shared-server.ts` gives a file two file-scoped servers, one empty and one with Herald seeded once at revision 1. Groups (appendix): empty `:105`, `:147`, `:349` (2 rows), `:509`; Herald `:380` (3 rows), `:429`, `:555`, `:613` (2 rows), `:703`. Because `renderStudio` seeds a chart per test and autosave writes on unmount, the helper deletes and purges charts between tests, and checks that themes, the default theme and the chart list are back at baseline. Register teardown and the baseline check with `onTestFinished` at the start of each test so they run after `renderStudio`'s unmount (Vitest runs `afterEach` before `onTestFinished`). The sign-out tests (`:487`, `:738`, `:768`) keep their own servers. Each changed case must pass alone (`-t`) and in file order.
+- Mutations: leave a theme behind in one test (the baseline check fails the next test with a clear message); skip the chart purge (the baseline check fails).
+- Common rules: every moved or deleted case gets an assertion inventory in the hand-off (what it asserted, where each item is asserted now); the keeper gains what it lacked before the duplicate goes. Every new node test is seen failing under a product-code break (name the line). The browser rows that stay keep one row per UI path. Line numbers in the RFC are from main at 8e1a31b8 and drift: match tests by name. Filtered runs only, once per change.
+- Done when: the file passes in order and each case alone; report server spawns and file time before and after.
 
 ### Phase 4: duplicate removal
 
