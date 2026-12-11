@@ -38,7 +38,7 @@ Test cases: the sequencer's own unit tests (lane b); every existing `web-browser
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/web/vitest.config.ts, apps/web/src/test/studio.tsx, apps/web/src/test/visualize-step.ts | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-1a | web-browser passes on production React, measured |
-| b | M | vitest.config.ts, scripts/vitest-sequencer.ts, scripts/vitest-sequencer.test.ts, scripts/vitest-durations.json, scripts/refresh-vitest-durations.ts, scripts/vitest-ci-shards.sh, .github/workflows/ci.yml | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-1b | sequencer tests pass, shards balanced |
+| b | M | vitest.config.ts, scripts/vitest-sequencer.ts, scripts/vitest-sequencer.test.ts, scripts/vitest-durations.json, scripts/refresh-vitest-durations.ts, scripts/vitest-ci-shards.sh, .github/workflows/ci.yml | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-1b | sequencer tests pass, shards balanced |
 | c | S | .claude/rules/testing.md, docs/testing.md, AGENTS.md | plans/test-suite-consolidation.md, docs/testing.md | | sonnet | merged | deliver/test-consolidation-1c | rule and map written |
 
 #### Lane a brief
