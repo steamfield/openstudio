@@ -6,13 +6,14 @@ import type { Backups } from '../backup';
 import { errorResponse } from '../errors';
 import { createRouter } from '../router';
 import { Backup } from '../schemas/system';
+import { jsonContent } from './openapi';
 
 const take = createRoute({
   method: 'post',
   path: '/backups',
   operationId: 'takeBackup',
   responses: {
-    201: { description: 'Completed snapshot', content: { 'application/json': { schema: Backup } } },
+    201: { description: 'Completed snapshot', content: jsonContent(Backup) },
     401: errorResponse('Sign in again'),
     403: errorResponse('Only admins can take backups; refresh stale CSRF'),
     409: errorResponse('A backup is already running'),

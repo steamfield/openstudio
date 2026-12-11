@@ -8,9 +8,14 @@ import { workspaceName } from '../accounts/setup';
 import { findMember, MemberNotFoundError, renameMember, setPassword } from '../accounts/users';
 import { AppError, errorResponse, NotFoundError } from '../errors';
 import { createRouter } from '../router';
+import {
+  accountBodyRefusals,
+  accountRefusals,
+  accountWriteRefusals,
+  emptyQuery,
+  jsonContent,
+} from './openapi';
 
-const json = <T>(schema: T) => ({ 'application/json': { schema } });
-const query = z.strictObject({});
 const profile = z
   .object({
     id: z.string(),
@@ -29,22 +34,14 @@ const tokenInfo = z
     expiresAt: z.number().nullable(),
   })
   .openapi('AgentTokenInfo');
-const failure = {
-  400: errorResponse('Invalid input or query'),
-  401: errorResponse('signed_out: sign in again'),
-  503: errorResponse('setup_required: complete server setup'),
-  500: errorResponse('Unexpected account failure'),
-};
-const writeFailure = { ...failure, 403: errorResponse('csrf: refresh the page and retry') };
-const bodyFailure = { ...writeFailure, 415: errorResponse('Expected application/json') };
 const get = createRoute({
   method: 'get',
   path: '/me',
   operationId: 'getMe',
-  request: { query },
+  request: { query: emptyQuery },
   responses: {
-    200: { description: 'Current profile', content: json(profile) },
-    ...failure,
+    200: { description: 'Current profile', content: jsonContent(profile) },
+    ...accountRefusals,
     404: errorResponse('Member no longer exists'),
   },
 });
@@ -52,10 +49,13 @@ const rename = createRoute({
   method: 'put',
   path: '/me',
   operationId: 'renameMe',
-  request: { query, body: { required: true, content: json(z.strictObject({ name: z.string() })) } },
+  request: {
+    query: emptyQuery,
+    body: { required: true, content: jsonContent(z.strictObject({ name: z.string() })) },
+  },
   responses: {
-    200: { description: 'Renamed profile', content: json(profile) },
-    ...bodyFailure,
+    200: { description: 'Renamed profile', content: jsonContent(profile) },
+    ...accountBodyRefusals,
     404: errorResponse('Member no longer exists'),
   },
 });
@@ -64,10 +64,10 @@ const password = createRoute({
   path: '/me/password',
   operationId: 'changeMyPassword',
   request: {
-    query,
+    query: emptyQuery,
     body: {
       required: true,
-      content: json(
+      content: jsonContent(
         z.strictObject({
           current: z.string(),
           next: z.string(),
@@ -77,7 +77,7 @@ const password = createRoute({
   },
   responses: {
     204: { description: 'Password changed; replacement session cookie returned' },
-    ...bodyFailure,
+    ...accountBodyRefusals,
     404: errorResponse('Member no longer exists'),
     429: errorResponse('Wait before checking the current password again'),
   },
@@ -86,10 +86,10 @@ const listTokens = createRoute({
   method: 'get',
   path: '/me/tokens',
   operationId: 'listMyTokens',
-  request: { query },
+  request: { query: emptyQuery },
   responses: {
-    200: { description: 'Tokens without their secrets', content: json(z.array(tokenInfo)) },
-    ...failure,
+    200: { description: 'Tokens without their secrets', content: jsonContent(z.array(tokenInfo)) },
+    ...accountRefusals,
   },
 });
 const createToken = createRoute({
@@ -97,10 +97,10 @@ const createToken = createRoute({
   path: '/me/tokens',
   operationId: 'createMyToken',
   request: {
-    query,
+    query: emptyQuery,
     body: {
       required: true,
-      content: json(
+      content: jsonContent(
         z.strictObject({
           name: z.string(),
           expiresAt: z.number().finite().nullable(),
@@ -111,19 +111,22 @@ const createToken = createRoute({
   responses: {
     201: {
       description: 'The token secret, shown once',
-      content: json(z.object({ token: z.string(), info: tokenInfo })),
+      content: jsonContent(z.object({ token: z.string(), info: tokenInfo })),
     },
-    ...bodyFailure,
+    ...accountBodyRefusals,
   },
 });
 const deleteToken = createRoute({
   method: 'delete',
   path: '/me/tokens/{id}',
   operationId: 'revokeMyToken',
-  request: { query, params: z.strictObject({ id: z.string().regex(/^[a-f0-9]{32}$/) }) },
+  request: {
+    query: emptyQuery,
+    params: z.strictObject({ id: z.string().regex(/^[a-f0-9]{32}$/) }),
+  },
   responses: {
     204: { description: 'Token revoked' },
-    ...writeFailure,
+    ...accountWriteRefusals,
     404: errorResponse('No token with this id belongs to the member'),
   },
 });

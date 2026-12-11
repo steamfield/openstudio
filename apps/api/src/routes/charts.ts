@@ -9,12 +9,12 @@ import { isChartId } from '@openstudio/library/chart-id';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { ChartNotFoundError, ForbiddenError, StaleWriteError } from '@openstudio/library/errors';
 import type { ChartMeta, ChartRecord, ChartStore, PutOptions } from '@openstudio/library/types';
+import type { Member } from '../accounts/types';
 import type { Attribution } from '../attribution/attribution';
 import { BadRequestError, errorResponse } from '../errors';
 import { type AppEnv, createRouter } from '../router';
 import { AssistantRecordSchema, ChartMetaSchema } from '../schemas/charts';
-
-const json = <T>(schema: T) => ({ 'application/json': { schema } });
+import { jsonContent } from './openapi';
 
 /**
  * The project text a PUT stores: the client's text byte for byte, unless it carries a bundled
@@ -56,7 +56,9 @@ const list = createRoute({
   responses: {
     200: {
       description: 'Charts newest first and misnamed files',
-      content: json(z.object({ charts: z.array(ChartMetaSchema), misnamed: z.array(z.string()) })),
+      content: jsonContent(
+        z.object({ charts: z.array(ChartMetaSchema), misnamed: z.array(z.string()) }),
+      ),
     },
     400: errorResponse('Invalid query'),
     500: failure[500],
@@ -71,7 +73,7 @@ const get = createRoute({
     200: {
       description: 'Metadata and project text',
       headers: { ETag: { schema: { type: 'string' } } },
-      content: json(z.object({ meta: ChartMetaSchema, body: z.string() })),
+      content: jsonContent(z.object({ meta: ChartMetaSchema, body: z.string() })),
     },
     ...failure,
   },
@@ -81,7 +83,10 @@ const meta = createRoute({
   path: '/charts/{id}/meta',
   operationId: 'getChartMeta',
   request: { params },
-  responses: { 200: { description: 'Chart metadata', content: json(ChartMetaSchema) }, ...failure },
+  responses: {
+    200: { description: 'Chart metadata', content: jsonContent(ChartMetaSchema) },
+    ...failure,
+  },
 });
 const put = createRoute({
   method: 'put',
@@ -99,7 +104,7 @@ const put = createRoute({
     body: { required: true, content: { 'text/plain': { schema: z.string() } } },
   },
   responses: {
-    200: { description: 'Stored metadata', content: json(ChartMetaSchema) },
+    200: { description: 'Stored metadata', content: jsonContent(ChartMetaSchema) },
     400: errorResponse('Malformed or conflicting preconditions'),
     ...failure,
     409: errorResponse('An existing chart requires a precondition'),
@@ -115,7 +120,10 @@ const getAssistant = createRoute({
   operationId: 'getChartAssistant',
   request: { params },
   responses: {
-    200: { description: 'Private assistant state, or null', content: json(AssistantRecordSchema) },
+    200: {
+      description: 'Private assistant state, or null',
+      content: jsonContent(AssistantRecordSchema),
+    },
     ...failure,
   },
 });
@@ -127,7 +135,7 @@ const putAssistant = createRoute({
     params,
     body: {
       required: true,
-      content: json(
+      content: jsonContent(
         z
           .unknown()
           .transform((value): AssistantRecord | null =>
@@ -177,7 +185,7 @@ const purge = createRoute({
   request: {
     body: {
       required: true,
-      content: json(
+      content: jsonContent(
         z.strictObject({
           before: z.number().finite(),
           keep: z.array(z.string().refine(isChartId)).optional(),
@@ -188,7 +196,7 @@ const purge = createRoute({
   responses: {
     200: {
       description: 'Number of charts purged',
-      content: json(z.object({ purged: z.number() })),
+      content: jsonContent(z.object({ purged: z.number() })),
     },
     400: errorResponse('Invalid purge options'),
     403: errorResponse('Only admins can purge deleted charts'),
@@ -242,11 +250,13 @@ export function chartRoutes(
   store: RouteStore,
   options: { now: () => number; requireRevision?: boolean; attribution?: Attribution },
 ): OpenAPIHono<AppEnv> {
+  function requestStore(member: Member | null) {
+    return options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
+  }
+
   return createRouter()
     .openapi(list, async (c) => {
-      const member = c.get('member');
-      const s =
-        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
+      const s = requestStore(c.get('member'));
       return c.json(
         {
           charts: await s.list({ includeDeleted: c.req.valid('query').includeDeleted === '1' }),
@@ -256,9 +266,7 @@ export function chartRoutes(
       );
     })
     .openapi(get, async (c) => {
-      const member = c.get('member');
-      const s =
-        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
+      const s = requestStore(c.get('member'));
       const id = chartId(c.req.valid('param').id);
       const record = await s.get(id);
       if (!record) throw new ChartNotFoundError(id);
@@ -266,32 +274,24 @@ export function chartRoutes(
       return c.json({ meta: record.meta, body: record.body }, 200);
     })
     .openapi(getAssistant, async (c) => {
-      const member = c.get('member');
-      const s =
-        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
+      const s = requestStore(c.get('member'));
       const id = chartId(c.req.valid('param').id);
       return c.json(await s.getAssistant(id), 200);
     })
     .openapi(putAssistant, async (c) => {
-      const member = c.get('member');
-      const s =
-        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
+      const s = requestStore(c.get('member'));
       await s.putAssistant(chartId(c.req.valid('param').id), c.req.valid('json'));
       return c.body(null, 204);
     })
     .openapi(meta, async (c) => {
-      const member = c.get('member');
-      const s =
-        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
+      const s = requestStore(c.get('member'));
       const id = chartId(c.req.valid('param').id);
       const result = await s.getMeta(id);
       if (!result) throw new ChartNotFoundError(id);
       return c.json(result, 200);
     })
     .openapi(put, async (c) => {
-      const member = c.get('member');
-      const s =
-        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
+      const s = requestStore(c.get('member'));
       const id = chartId(c.req.valid('param').id);
       const body = savedBody(await c.req.text());
       const headers = c.req.valid('header');
@@ -309,16 +309,12 @@ export function chartRoutes(
       return c.json(await s.put({ meta, body }, { expectedRevision }), 200);
     })
     .openapi(remove, async (c) => {
-      const member = c.get('member');
-      const s =
-        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
+      const s = requestStore(c.get('member'));
       await s.delete(chartId(c.req.valid('param').id), c.req.valid('query').at);
       return c.body(null, 204);
     })
     .openapi(restore, async (c) => {
-      const member = c.get('member');
-      const s =
-        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
+      const s = requestStore(c.get('member'));
       const id = chartId(c.req.valid('param').id);
       const current = await s.getMeta(id);
       if (!current) throw new ChartNotFoundError(id);
@@ -329,8 +325,7 @@ export function chartRoutes(
     })
     .openapi(purge, async (c) => {
       const member = c.get('member');
-      const s =
-        options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
+      const s = requestStore(c.get('member'));
       if (member && member.role !== 'admin')
         throw new ForbiddenError('Only admins can purge deleted charts.');
       const { before, keep } = c.req.valid('json');

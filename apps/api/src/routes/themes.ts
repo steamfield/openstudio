@@ -17,8 +17,8 @@ import {
   ThemePutSchema,
   ThemeRecordSchema,
 } from '../schemas/themes';
+import { emptyQuery, jsonContent } from './openapi';
 
-const json = <T>(schema: T) => ({ 'application/json': { schema } });
 // Path refusals use theme-specific 404s rather than the shared validation hook's 400.
 const params = z.object({
   id: z
@@ -46,11 +46,11 @@ const list = createRoute({
   method: 'get',
   path: '/themes',
   operationId: 'listThemes',
-  request: { query: z.strictObject({}) },
+  request: { query: emptyQuery },
   responses: {
     200: {
       description: 'Stored themes',
-      content: json(z.object({ themes: z.array(ThemeRecordSchema) })),
+      content: jsonContent(z.object({ themes: z.array(ThemeRecordSchema) })),
     },
     400: errorResponse('Invalid query'),
   },
@@ -61,7 +61,7 @@ const get = createRoute({
   operationId: 'getTheme',
   request: { params },
   responses: {
-    200: { description: 'Stored theme', content: json(ThemeRecordSchema) },
+    200: { description: 'Stored theme', content: jsonContent(ThemeRecordSchema) },
     404: errorResponse('No theme with this id'),
   },
 });
@@ -69,9 +69,9 @@ const put = createRoute({
   method: 'put',
   path: '/themes/{id}',
   operationId: 'putTheme',
-  request: { params, headers, body: { required: true, content: json(ThemePutSchema) } },
+  request: { params, headers, body: { required: true, content: jsonContent(ThemePutSchema) } },
   responses: {
-    200: { description: 'Stored metadata', content: json(ThemeMetaSchema) },
+    200: { description: 'Stored metadata', content: jsonContent(ThemeMetaSchema) },
     400: errorResponse('Invalid body or preconditions'),
     404: errorResponse('Theme or font asset missing'),
     409: errorResponse('Theme cannot be changed'),
@@ -100,9 +100,9 @@ const getDefault = createRoute({
   method: 'get',
   path: '/theme-default',
   operationId: 'getThemeDefault',
-  request: { query: z.strictObject({}) },
+  request: { query: emptyQuery },
   responses: {
-    200: { description: 'Workspace default', content: json(ThemeDefaultSchema) },
+    200: { description: 'Workspace default', content: jsonContent(ThemeDefaultSchema) },
     400: errorResponse('Invalid query'),
   },
 });
@@ -110,7 +110,7 @@ const putDefault = createRoute({
   method: 'put',
   path: '/theme-default',
   operationId: 'putThemeDefault',
-  request: { body: { required: true, content: json(ThemeDefaultSchema) } },
+  request: { body: { required: true, content: jsonContent(ThemeDefaultSchema) } },
   responses: {
     204: { description: 'Workspace default saved' },
     400: errorResponse('Invalid default'),
@@ -136,7 +136,7 @@ const putAsset = createRoute({
     },
   },
   responses: {
-    200: { description: 'Content hash', content: json(z.object({ id: z.string() })) },
+    200: { description: 'Content hash', content: jsonContent(z.object({ id: z.string() })) },
     400: errorResponse('Empty asset'),
     413: errorResponse('Font exceeds 2 MB'),
     507: errorResponse('Store is full'),

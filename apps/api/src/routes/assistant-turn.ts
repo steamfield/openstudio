@@ -14,14 +14,15 @@ import { AppError, errorResponse } from '../errors';
 import { type Logger, logUnhandledError } from '../logging';
 import { createRouter } from '../router';
 import { TurnBody } from '../schemas/assistant';
+import { emptyQuery, jsonContent } from './openapi';
 
 const turn = createRoute({
   method: 'post',
   path: '/assistant/turn',
   operationId: 'assistantTurn',
   request: {
-    query: z.strictObject({}),
-    body: { required: true, content: { 'application/json': { schema: TurnBody } } },
+    query: emptyQuery,
+    body: { required: true, content: jsonContent(TurnBody) },
   },
   responses: {
     200: {
