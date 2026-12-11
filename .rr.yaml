@@ -46,8 +46,10 @@ tasks:
     hosts: [prod]
 
   # Site and deploy builds write apps/site/dist, as do root Playwright builds.
+  # The analytics spec builds into the temp dir, and prod's /tmp is another filesystem,
+  # where Astro's rename fails with EXDEV; keep the temp dir beside the checkout.
   site:
-    run: bun run check:site && bun run test:site
+    run: mkdir -p ../.rr-tmp && export TMPDIR="$(cd ../.rr-tmp && pwd)" && bun run check:site && bun run test:site
     hosts: [prod]
 
   test-server:
