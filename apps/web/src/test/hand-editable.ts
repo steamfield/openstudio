@@ -5,7 +5,7 @@ import type { OperationCall, OperationName } from '@openstudio/core/operations/t
 import type { StudioProject } from '@openstudio/core/project';
 import { afterEach, expect, test, vi } from 'vitest';
 import { forgetKey } from '../assistant/keys/vault';
-import { type ChangeSection, changeSection } from '../steps/visualize/change-section';
+import { type ChangeSection, changeSection } from '../editor/change-section';
 import { ASSISTANT_HOST, connectEndpoint, recordedReply } from './assistant';
 import { afterChange } from './hand-editable-after';
 import { beforeChange } from './hand-editable-before';

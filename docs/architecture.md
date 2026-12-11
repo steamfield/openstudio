@@ -8,6 +8,7 @@ loaded by `apps/web/index.html`. The root scripts build, check and test the work
 | Workspace | Holds | May import |
 | --- | --- | --- |
 | `apps/web` (`@openstudio/web`) | Editor, browser storage, UI, Vite config and browser tests | Packages by name, such as `@openstudio/core/project` and `@openstudio/mount` |
+| `apps/site` (`@openstudio/site`) | Public site, documentation and landing demos, built with Astro | `@openstudio/core` and `@openstudio/mount` through `src/lib/studio-*.ts` and the generated operation reference in `src/pages/docs/reference/`; `@openstudio/geography` only through dynamic imports in `src/lib/studio-*.ts`; no other app |
 | `apps/api` (`@opendata-ai/openstudio`) | The local-mode server (RFC 16): Hono on `Bun.serve`, its guards, routes, file store, MCP endpoint ([MCP architecture](mcp-architecture.md)) and CLI; tests run under `bun test` | `@openstudio/library`, `@openstudio/core`, `@openstudio/assistant` and `@openstudio/fonts` by name, and `@openstudio/geography` only in `src/geography.ts` (loads and attaches map boundaries); nothing of `apps/`. `Bun.*` only in `src/main.ts` and `src/server.ts` |
 | `packages/fonts` (`@openstudio/fonts`) | Bundled WOFF2 files and the font face manifest, shared by web and API | Nothing |
 | `packages/assistant` (`@openstudio/assistant`) | The assistant loop, provider adapters and model evaluation | `@openstudio/core` and the provider SDKs; no React, no DOM globals outside `spike/`; nothing of `apps/` |
@@ -26,23 +27,30 @@ Ajv, Node built-ins and OpenChart's static renderer.
 
 ## Folder map
 
-The folders below are relative to `apps/web/src/`.
+The folders below are relative to `apps/web/src/`. Files may import within their own folder.
+The root entry `main.tsx` imports `app/` and `styles/`; `vite-env.d.ts` declares Vite types.
+
+`test/folder-boundary.test.ts` checks relative imports, including dynamic imports and re-exports,
+against this table. It checks source folders and the named file exceptions; loading on demand is
+verified separately. Files named `*.test.ts` or `*.test.tsx` may import any source folder.
 
 | Folder | What lives there | May import |
 | --- | --- | --- |
 | `app/` | The app shell: `App`, `RecoveryBoundary`, `StoreProvider`, and `routes.ts` (the hash routes and the links built from them) | everything below except `test`, including `themes` and `theme-editor` |
+| `accounts/` | The accounts API client, its usage wire shape and guard, and the signed-in account hook | `app` (the store provider), `core`, `@openstudio/library` and `@openstudio/assistant` |
+| `admin/` | Member and invite administration, assistant settings and usage, and server status | `accounts`, `app`, `assistant` (model labels and usage words), `library` (the top bar and account menu), `ui`, `@openstudio/library` and `@openstudio/assistant` |
 | `store/` | Storage adapters behind `ChartStore` and `ThemeStore` (IndexedDB and memory); `open-store.ts` reads the server tag and selects the HTTP chart store for local mode | `core` |
 | `charts/` | Chart services over the store: session, locks, backup, import, thumbnails, library events; `store-words.ts` supplies location-specific copy and `events-stream.ts` shares one server events stream between tabs | `core`, `store`, `samples`, and `@openstudio/geography` (`geography.ts` loads and attaches map boundaries) |
 | `themes/` | Theme services over the theme store: the list of built-in and stored themes, the default for new charts, save, import and fonts (RFC 10) | `core`, `store`; `charts` only for "Apply theme to all my charts" |
-| `library/` | The library, new-chart intake and public-data search screens, with shared chart creation and page-paste hooks | `app`, `charts`, `themes`, `store`, `core`, `samples`, `shared`, `ui`, `opendata` |
-| `opendata/` | OpenData discovery (plan 24): the HTTP client, the find-data host tools, the dataset rows, detail and coverage bar, search state and connection hooks, and the table built from a query result | `core`, `shared`, `ui`, and `@openstudio/assistant`; the key vault in `assistant/keys/` only through a dynamic import |
-| `theme-editor/` | The theme editor screen at `#/themes` and its theme sheet (RFC 10) | `app`, `themes`, `store`, `core`, `samples`, `shared`, `ui`, and `@openstudio/mount` |
-| `assistant/` | The AI assistant in the editor (RFC 19): the panel and its hooks, the key vault and OpenRouter sign-in in `keys/`. Loaded on demand through `LazySurface` | `app`, `charts`, `store`, `core`, `shared`, `ui`, `opendata`, and `@openstudio/assistant`; imported only by `editor/`, `steps/`, `library/` and `opendata/` (the key vault only, through a dynamic import). The `assistant/` and `opendata/` import cycle is intentional |
-| `editor/` | The editor frame. `state/` holds reducers and selectors, `commands/` the commands that run operations, import, export and downloads, `canvas/` the preview. Components, `EditorProvider`, and the autosave, open-chart and shortcut modules sit at the root | `app`, `charts`, `themes`, `store`, `core`, `samples`, `shared`, `ui`, `opendata`, and `@openstudio/mount`; `Shell.tsx` mounts the steps |
+| `library/` | The library, new-chart intake and public-data search screens, with shared chart creation and page-paste hooks | `app`, `charts`, `themes`, `store`, `core`, `samples`, `shared`, `ui`, `opendata`, `accounts` (account controls) and `assistant` (usage words) |
+| `opendata/` | OpenData discovery (plan 24): the HTTP client, the find-data host tools, the dataset rows, detail and coverage bar, search state and connection hooks, and the table built from a query result | `core`, `shared`, `ui`, and `@openstudio/assistant`; the key vault in `assistant/keys/` on demand through dynamic imports, including the `connect-keys.ts` module that imports the vault statically; type imports may be static |
+| `theme-editor/` | The theme editor screen at `#/themes` and its theme sheet (RFC 10) | `app`, `themes`, `store`, `core`, `samples`, `shared`, `ui`, `charts` (`library-events` for live chart counts and `store-words` for failure copy), and `@openstudio/mount` |
+| `assistant/` | The AI assistant in the editor (RFC 19): the panel and its hooks, the key vault and OpenRouter sign-in in `keys/`. Loaded on demand through `LazySurface` | `app`, `charts`, `store`, `core`, `shared`, `ui`, `opendata`, `editor` (state, commands and change destinations), `accounts` (usage), and `@openstudio/assistant`; imported only by `editor/`, `steps/`, `library/`, `admin/` (model labels and usage words) and `opendata/` (the key vault only, loaded on demand). The `assistant/` and `opendata/` import cycle is intentional |
+| `editor/` | The editor frame. `state/` holds reducers and selectors, `commands/` the commands that run operations, import, export and downloads, `canvas/` the preview. Components, `EditorProvider`, and the autosave, open-chart and shortcut modules sit at the root | `app`, `charts`, `themes`, `store`, `core`, `samples`, `shared`, `ui`, `opendata`, `assistant`, `accounts` (usage), and `@openstudio/mount`; only `Shell.tsx` imports `steps` to mount them |
 | `steps/` | The Data, Visualize and Publish steps; the root keeps only what several steps share | `editor`, plus what `editor` may import; the Theme section also uses `theme-editor`'s import dialog; the map picker and Refine sections also use `@openstudio/geography` for the catalog, the name tables and the upload reader |
-| `shared/` | Small named modules used across features: `download.ts`, `ChartThumbnail.tsx`, `SheetPicker.tsx`. Never a utils or helpers file | `core`, `ui` |
+| `shared/` | Small named modules used across features: `download.ts`, `ChartThumbnail.tsx`, `SheetPicker.tsx`, `svg-data-url.ts`. Never a utils or helpers file | `core`, `ui`; `styles/brand-mark-motion.css` for the shared brand mark |
 | `ui/` | Design-system components | nothing of ours |
-| `specimen/` | The design-system specimen page | `ui` |
+| `specimen/` | The design-system specimen page, showing real components | `ui`, `shared`, and `steps/visualize/refine/map/ScaleHistogram` |
 | `styles/` | Tokens and app CSS; `design-rules.test.ts` checks DESIGN.md over `apps/web/src` and `packages/core/{src,samples,test}`, excluding tests and fixture folders | nothing |
 | `test/` | App test infrastructure: render harness, store fakes, app fixtures, and the `*-step.ts` and similar browser helpers | any source folder |
 
@@ -54,7 +62,7 @@ The folders below are relative to `apps/web/src/`.
 - `library` and `editor` import `app` (for `routes.ts`, `notices.ts` and `StoreProvider`), `charts`, `themes`, `store`, `core`, `samples`, `shared` and `ui`.
 - `steps` import `editor`; `editor/Shell.tsx` is the one place the editor mounts them.
 - `app` wires the screens together and may import any of the above.
-- Nothing imports `test` except tests.
+- Nothing imports `test` except tests and test infrastructure.
 
 ## Loading on demand
 
@@ -96,7 +104,7 @@ imports still reach the local error boundary and show the retry notice.
 
 A map names its boundaries and does not carry them. `project.geography` (`GeographyRef` in `packages/core/src/geography/types.ts`) holds a `source` and a `match`. The source is `bundled` with one of `world-countries`, `us-states`, `us-counties` and `europe-countries`, or `embedded` for an uploaded file. The match holds the place columns (one, or county then state), the places the author assigned to a region by hand and the places left off the map.
 
-Import direction: core imports nothing of ours, so it holds the types, the matcher and the pure attach and strip functions (`packages/core/src/geography/`) and no data. `packages/geography` holds the data and the loaders and imports core for its types, `GeographyLoadError` and `featureIndex`. Only apps import it. The site reaches `@openstudio/geography` only through `apps/site/src/lib/studio-map.ts` (the one `src/lib/studio-*.ts` file that imports it today), and only with `import()`, so no boundary data or loader code is in any page's initial requests. Four tests hold the lines: `packages/geography/src/geography-boundary.test.ts` (its own imports, no browser globals, and no other package imports it), `packages/core/src/core-boundary.test.ts` with the `noRestrictedImports` override in `biome.json` (core imports no `@openstudio/` package), `apps/api/biome-plugins/boundaries.grit`, probed by `apps/api/tests/boundaries.test.ts` (in the server only `src/geography.ts` imports it), and `apps/site/src/site-boundary.test.ts`, which fails a static import in any `src/lib/studio-*.ts` file and any import of the package from anywhere else in the site. `packages/mount` and `packages/embed` never import it; they draw a spec that already has its boundaries. The folder rules inside `apps/web` are by convention.
+Import direction: core imports nothing of ours, so it holds the types, the matcher and the pure attach and strip functions (`packages/core/src/geography/`) and no data. `packages/geography` holds the data and the loaders and imports core for its types, `GeographyLoadError` and `featureIndex`. Only apps import it. The site reaches `@openstudio/geography` only through `apps/site/src/lib/studio-map.ts` (the one `src/lib/studio-*.ts` file that imports it today), and only with `import()`, so no boundary data or loader code is in any page's initial requests. Four tests hold the lines: `packages/geography/src/geography-boundary.test.ts` (its own imports, no browser globals, and no other package imports it), `packages/core/src/core-boundary.test.ts` with the `noRestrictedImports` override in `biome.json` (core imports no `@openstudio/` package), `apps/api/biome-plugins/boundaries.grit`, probed by `apps/api/tests/boundaries.test.ts` (in the server only `src/geography.ts` imports it), and `apps/site/src/site-boundary.test.ts`, which fails a static import in any `src/lib/studio-*.ts` file and any import of the package from anywhere else in the site. `packages/mount` and `packages/embed` never import it; they draw a spec that already has its boundaries. The folder rules inside `apps/web` are checked by `apps/web/src/test/folder-boundary.test.ts`.
 
 Loading is lazy. `loadGeography(id)` in `packages/geography/src/load.ts` is the only module in the package that imports an atlas file (core's `samples/` import `world-atlas`' 110m file for the sample map), each behind its own `import()`, so every set is its own chunk and a chart that is not a map requests none. It writes each feature's name, codes and aliases onto its properties (`enrich.ts`) so core's matcher needs only `spec.geo.features`, and it keeps one load per id. A load that fails is not kept: it rejects with `GeographyLoadError` and the next call tries again. `loadNamesIndex(id)` loads a set's name table alone, for the checks that compare a column against another set.
 

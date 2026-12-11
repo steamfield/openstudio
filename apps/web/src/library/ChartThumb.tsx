@@ -4,6 +4,7 @@ import { CHART_TYPE_LABELS } from '@openstudio/core/chart-type';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { JSX } from 'react';
 import { ChartThumbnail, type ThumbnailKind } from '../shared/ChartThumbnail';
+import { svgDataUrl } from '../shared/svg-data-url';
 
 function sketchFor(typeLabel: string): ThumbnailKind {
   const kind = Object.entries(CHART_TYPE_LABELS).find(([, label]) => label === typeLabel)?.[0];
@@ -34,11 +35,6 @@ function sketchFor(typeLabel: string): ThumbnailKind {
     default:
       return 'arc';
   }
-}
-
-/** Encodes generated SVG for use as an image source. */
-export function svgDataUrl(svg: string): string {
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
 /** Props for {@link ChartThumb}. */

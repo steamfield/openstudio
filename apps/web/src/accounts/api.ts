@@ -8,7 +8,7 @@ import type {
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { StoreUnavailableError } from '@openstudio/library/errors';
 import { createServedRequest, type StoreToken } from '@openstudio/library/served-request';
-import { isUsage, type MemberUsage } from '../assistant/usage-words';
+import { isUsage, type MemberUsage } from './usage';
 
 /** A member's workspace permissions. */
 export type Role = 'admin' | 'member';
