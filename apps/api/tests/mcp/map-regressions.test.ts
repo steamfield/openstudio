@@ -25,11 +25,13 @@ import { FONT_FILES } from '@openstudio/fonts';
 import { loadGeography } from '@openstudio/geography/load';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { createFileStore, type FileStore } from '../../src/file-store/file-store';
+import { createServerGeography } from '../../src/geography';
 import { saveChart } from '../../src/mcp/chart-target';
 import { createRenderDeps } from '../../src/mcp/render';
 import type { RouteStore } from '../../src/routes/charts';
 import { testApp } from '../helpers/app';
 import { mcpClient } from '../helpers/mcp-client';
+import { until } from '../helpers/until';
 
 const fonts: StaticFont[] = await Promise.all(
   FONT_FILES.map(async (face) => ({
@@ -90,19 +92,6 @@ function failingOnce(): Loader {
   return (id) => (++calls === 1 ? unreachable(id) : loadGeography(id));
 }
 
-/**
- * Resolves once `condition` holds, then lets every pending microtask run, so a call that has
- * reached a point `condition` sees has also run on to its next real wait.
- */
-async function until(condition: () => boolean): Promise<void> {
-  const deadline = Date.now() + 5000;
-  while (!condition()) {
-    if (Date.now() > deadline) throw new Error('The condition did not hold within 5 s.');
-    await new Promise((resolve) => setTimeout(resolve, 1));
-  }
-  await new Promise((resolve) => setTimeout(resolve, 0));
-}
-
 /** A workspace folder and its file store, removed after the test. */
 async function folderStore() {
   const folder = await mkdtemp(join(tmpdir(), 'openstudio-mcp-map-regressions-'));
@@ -125,20 +114,6 @@ async function serverWithLoader(store: RouteStore, load: Loader, idPrefix = 'cha
 
 async function clientWithLoader(store: RouteStore, load: Loader, idPrefix = 'chart') {
   return (await serverWithLoader(store, load, idPrefix)).client;
-}
-
-/** A memory store whose `get` calls are counted in `gets`. */
-function countedStore() {
-  const base = createMemoryStore();
-  const counter = { gets: 0 };
-  const store: RouteStore = {
-    ...base,
-    get: (id) => {
-      counter.gets++;
-      return base.get(id);
-    },
-  };
-  return { store, counter };
 }
 
 const stored = (folder: string, id: string) =>
@@ -337,9 +312,23 @@ test('each server keeps its own sets: one that loaded US states does not lend th
 });
 
 test('a call that needs a set while another call is loading it waits for that load instead of starting its own', async () => {
-  const { store, counter } = countedStore();
+  const store = createMemoryStore();
   const held = holding();
-  const client = await clientWithLoader(store, held.load);
+  const boundaries = createServerGeography(held.load);
+  const ensured: BundledGeographyId[] = [];
+  const { client } = await mcpClient({
+    era: 'modern',
+    store,
+    render,
+    geography: {
+      ...boundaries,
+      ensure(id) {
+        ensured.push(id);
+        return boundaries.ensure(id);
+      },
+    },
+  });
+  cleanups.unshift(() => client.close());
   for (const _ of [1, 2])
     await client.callTool({
       name: 'create_chart',
@@ -357,11 +346,18 @@ test('a call that needs a set while another call is loading it waits for that lo
       },
     });
   const first = choose('chart-1');
-  await until(() => held.asked.length === 1);
-  counter.gets = 0;
+  await until('the first boundary load to start', () => held.asked.length === 1);
   const second = choose('chart-2');
-  await until(() => counter.gets > 0);
-  held.release();
+  // Cleanup must not replace a wait/assertion failure with a later call rejection.
+  const pending = Promise.allSettled([first, second]);
+  try {
+    await until('both calls to ensure the held set', () => ensured.length === 2);
+    expect(ensured).toEqual(['us-states', 'us-states']);
+    expect(held.asked).toEqual(['us-states']);
+  } finally {
+    held.release();
+    await pending;
+  }
   const results = await Promise.all([first, second]);
   expect(results.map(({ isError }) => isError)).toEqual([undefined, undefined]);
   expect(held.asked).toEqual(['us-states']);
@@ -389,7 +385,7 @@ test('a write that lands while change_chart waits on its load is kept: the chang
       image: false,
     },
   });
-  await until(() => held.asked.length === 1);
+  await until('the first boundary load to start', () => held.asked.length === 1);
   const edited = await storedProject(store, 'chart-1');
   edited.spec.chrome.title = 'Written in the editor';
   const put = await app.request('/_studio/v1/charts/chart-1', {

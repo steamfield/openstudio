@@ -4,7 +4,11 @@ import { resolve } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { type AppOptions, createApp } from '../../src/app';
-import { createServerGeography, type GeographyLoader } from '../../src/geography';
+import {
+  createServerGeography,
+  type GeographyLoader,
+  type ServerGeography,
+} from '../../src/geography';
 import { createLogger } from '../../src/logging';
 import type { RenderDeps, ToolContext } from '../../src/mcp/run';
 import { createPresence } from '../../src/presence';
@@ -45,6 +49,7 @@ interface McpTestOptions {
   newId?(): string;
   /** Loads bundled boundary sets for this server; the real `loadGeography` unless given. */
   loadGeography?: GeographyLoader;
+  geography?: ServerGeography;
 }
 
 /** A fresh createApp and real memory store; no sockets or network stubs. */
@@ -65,7 +70,7 @@ export function mcpTestApp(options: McpTestOptions = {}) {
     logArgs: options.logArgs,
   };
   const presence = createPresence(mcp.now);
-  const geography = createServerGeography(options.loadGeography);
+  const geography = options.geography ?? createServerGeography(options.loadGeography);
   const app = createApp({
     mode: 'local',
     folder: '/tmp/example',

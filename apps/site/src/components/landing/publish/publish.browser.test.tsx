@@ -470,7 +470,6 @@ describe('the publish frame', () => {
     const completed = await widthState();
 
     // A still island supplies the end state: Desktop with an edge, resting without one.
-    vi.useRealTimers();
     vi.mocked(window.matchMedia).mockRestore();
     const original = window.matchMedia.bind(window);
     const preference = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
