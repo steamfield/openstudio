@@ -30,7 +30,9 @@ tasks:
   gate:
     description: Lint, typecheck, Vitest, server, Playwright, site and deploy checks across hosts
     # WebKit runs the built editor's CSP and blob-preview inheritance checks.
-    setup: bun install --frozen-lockfile && bunx playwright install chromium webkit
+    # rr syncs without .git, and the site build reads git history for "Last updated"
+    # (apps/site/src/lib/last-updated.ts), so a host gets a one-commit snapshot repo.
+    setup: bun install --frozen-lockfile && bunx playwright install chromium webkit && (test -e .git || (git init -q && git add -A && git -c user.name=rr -c user.email=rr@localhost commit -qm 'rr snapshot for the site build'))
     parallel: [vitest-1, vitest-2, e2e-2, e2e-3, e2e-1, e2e-4, e2e-csp-nested, site, test-server, check]
     fail_fast: false
 
