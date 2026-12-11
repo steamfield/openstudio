@@ -568,6 +568,8 @@ describe('the publish frame', () => {
     await expect.element(edge).toBeVisible();
     await expect.element(readout).toHaveTextContent('Desktop, 1280 px wide');
     await expect.poll(() => chartWidth()).toBe(1280);
+    // Gaining the edge rebuilds the player, so its control returns a render after the chart redraws.
+    await expect.element(region.getByRole('button', { name: 'Replay demo' })).toBeVisible();
     const desktop = await widthState();
     const shown = recordReadouts();
     (region.getByRole('button', { name: 'Replay demo' }).element() as HTMLElement).focus();
