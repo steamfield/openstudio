@@ -22,9 +22,8 @@
     "test:release": "bun test apps/api/tests/release",
     "test:docker": "bun test apps/api/tests/docker",
     "check:site": "bun run --cwd apps/site check",
-    "test:site": "bun run --cwd apps/site build && bun run --cwd apps/site e2e",
-    "test:deploy": "bun test scripts/assemble-deploy.test.ts && WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe bun run build:deploy && bunx playwright test -c apps/site/playwright.routes.config.ts",
-    "gate": "bun run lint && bun run typecheck && bun run check:site && bun run test && bun run test:server && bun run test:e2e && bun run test:site && bun run test:deploy"
+    "test:site": "bun test scripts/assemble-deploy.test.ts && WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe bun run build:deploy && bun run --cwd apps/site e2e && bunx playwright test -c apps/site/playwright.routes.config.ts",
+    "gate": "bun run lint && bun run typecheck && bun run check:site && bun run test && bun run test:server && bun run test:e2e && bun run test:site"
   },
   "devDependencies": {
     "@openstudio/core": "workspace:*",

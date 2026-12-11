@@ -28,8 +28,7 @@ Work whose goal is how something looks or feels (landing demos, docs walkthrough
 | `bun run test:docker` | Builds and runs the image; needs Docker (`ensure-docker`); outside the gate |
 | `bun run test:e2e` | Builds, then Playwright (`e2e/`); only for the cases `docs/testing.md` keeps there |
 | `bun run check:site` | Check the site |
-| `bun run test:site` | Build the site and run its Playwright suite |
-| `bun run test:deploy` | Test deploy assembly, build the production-style deploy and test its routes |
+| `bun run test:site` | As CI's site job: the deploy assembly test, `build:deploy` with the probe key, the site's Playwright suite (`apps/site/e2e/`) against that build, and the deploy's routes |
 | `bun run gate` | Run the full local gate |
 | `bun run build:deploy` | The studio.steamfield.io deploy: editor and site builds, assembled into `apps/site/dist` with the editor in `app/` (README "Deployment"); `bun run build` stays the editor alone. Build it as production does with `WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe` in front |
 | `bun test scripts/assemble-deploy.test.ts` | The deploy assembly and the editor's `/app/*` headers; in the gate |

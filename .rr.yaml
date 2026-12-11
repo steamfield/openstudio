@@ -47,7 +47,7 @@ tasks:
 
   # Site and deploy builds write apps/site/dist, as do root Playwright builds.
   site:
-    run: bun run check:site && bun run test:site && bun run test:deploy
+    run: bun run check:site && bun run test:site
     hosts: [prod]
 
   test-server:
