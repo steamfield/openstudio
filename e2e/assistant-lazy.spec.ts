@@ -15,30 +15,38 @@ test('chart load defers the panel chunk and opening it does not fetch an SDK', a
   page,
   context,
 }) => {
-  const scripts: { url: string; body: Promise<string> }[] = [];
+  const requested: string[] = [];
+  page.on('request', (request) => {
+    if (request.resourceType() === 'script') requested.push(request.url());
+  });
+  const scripts: Promise<string>[] = [];
   page.on('response', (response) => {
     if (response.request().resourceType() === 'script')
-      scripts.push({ url: response.url(), body: response.text() });
+      scripts.push(response.text());
   });
   await openEditor(page);
-  await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('button', { name: 'Assistant', exact: true })).toHaveAttribute(
+    'aria-pressed', 'false',
+  );
+  await expect(page.getByRole('img', { name: /chart showing/ }).first()).toBeVisible();
   expect(
-    (await Promise.all(scripts.map(({ body }) => body))).flatMap(
+    (await Promise.all(scripts)).flatMap(
       (body) => body.match(VAULT_CODE) ?? [],
     ),
   ).toEqual([]);
-  expect(scripts.map(({ url }) => url).filter((url) => ASSISTANT_CHUNK.test(url))).toEqual([]);
+  expect(requested.filter((url) => ASSISTANT_CHUNK.test(url))).toEqual([]);
   expect(
-    (await Promise.all(scripts.map(({ body }) => body))).filter((body) => SDK_CODE.test(body)),
+    (await Promise.all(scripts)).filter((body) => SDK_CODE.test(body)),
   ).toEqual([]);
   await page.getByRole('button', { name: 'Assistant', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Assistant', exact: true })).toBeVisible();
-  expect(scripts.map(({ url }) => url).filter((url) => SDK_CHUNK.test(url))).toEqual([]);
-  expect(scripts.map(({ url }) => url).filter((url) => PANEL_CHUNK.test(url))).toEqual([
+  await expect(page.getByRole('button', { name: 'Use an endpoint', exact: true })).toBeVisible();
+  expect(requested.filter((url) => SDK_CHUNK.test(url))).toEqual([]);
+  expect(requested.filter((url) => PANEL_CHUNK.test(url))).toEqual([
     expect.stringMatching(PANEL_CHUNK),
   ]);
   expect(
-    (await Promise.all(scripts.map(({ body }) => body))).filter((body) => SDK_CODE.test(body)),
+    (await Promise.all(scripts)).filter((body) => SDK_CODE.test(body)),
   ).toEqual([]);
   const other = await context.newPage();
   await other.goto(page.url());

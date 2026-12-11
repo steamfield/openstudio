@@ -1,6 +1,6 @@
 /** Built-editor deployment boundary: one real local server and folder per test. */
 import { createServer } from 'node:http';
-import { chmod, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -32,7 +32,6 @@ export const test = base.extend<{
   foreignOrigin: string;
   otherContext: BrowserContext;
   otherFolder: string;
-  blockChartWrites(): Promise<void>;
 }>({
   otherFolder: async ({ local }, use) => {
     const folder = await realpath(await mkdtemp(join(tmpdir(), 'openstudio-local-test-')));
@@ -41,14 +40,6 @@ export const test = base.extend<{
     } finally {
       await local.stop();
       await rm(folder, { recursive: true, force: true });
-    }
-  },
-  blockChartWrites: async ({ local }, use) => {
-    const charts = join(local.folder, 'charts');
-    try {
-      await use(() => chmod(charts, 0o500));
-    } finally {
-      await chmod(charts, 0o700);
     }
   },
   foreignOrigin: async ({}, use) => {

@@ -27,8 +27,10 @@ for (const demo of DRIFT_DEMOS) {
   for (const [index, scripted] of demo.script.entries()) {
     test(`${demo.id} chapter ${index + 1} finds its targets in the editor`, async ({ page }) => {
       await seedChapter(page, demo, scripted);
-      const capture = await captureSideBySide(page, demo, index);
-      test.info().annotations.push({ type: 'capture', description: capture });
+      if (process.env.DOCS_DRIFT_CAPTURES === '1') {
+        const capture = await captureSideBySide(page, demo, index);
+        test.info().annotations.push({ type: 'capture', description: capture });
+      }
       await expectTargets(page, demo, index);
     });
   }
@@ -50,4 +52,20 @@ test('a renamed target fails naming the demo, the chapter and the role and name'
   await expect(expectTargets(page, fixture, 0)).rejects.toThrow(
     /fixture\/rename, chapter 1: the editor has no link "Make a chart"/,
   );
+});
+
+
+test('a checkpoint outside the declared batch seeds its requested project', async ({ page }) => {
+  const title = 'A checkpoint outside the walkthrough';
+  const fixture: DriftDemo = {
+    id: 'fixture/extra-checkpoint',
+    startModule: 'docs-demos/get-started/first-chart-project',
+    pasted: {},
+    script: [chapter('An extra checkpoint.', [], {
+      calls: [{ name: 'text.set', input: { key: 'title', text: title } }],
+      ui: { step: 'visualize', tab: 'annotate' },
+    })],
+  };
+  await seedChapter(page, fixture, fixture.script[0]);
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(title);
 });

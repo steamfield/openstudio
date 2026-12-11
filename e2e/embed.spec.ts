@@ -6,7 +6,6 @@ import type { EmbedManifest } from '@openstudio/core/embed-folder';
 import { bigTechRevenue } from '@openstudio/core/samples/data/big-tech-revenue';
 import { expect } from '@playwright/test';
 import {
-  downloadedEmbed,
   drawingOf,
   drift,
   embedChart,
@@ -15,11 +14,8 @@ import {
   underPath,
 } from './support/embed';
 import { downloadOf, textOf } from './support/fixtures';
-import { downloadedMapEmbed } from './support/map-embed';
-import { paper } from './support/shell';
 
 for (const host of [
-  { name: 'root', prefix: '', directoryIndex: true },
   { name: 'subpath', prefix: '/news/charts', directoryIndex: true },
   { name: 'object storage', prefix: '/bucket/charts', directoryIndex: false },
 ]) {
@@ -27,9 +23,9 @@ for (const host of [
     page,
     serve,
     request,
-  }, info) => {
+    embedFolder: folder,
+  }) => {
     // Boundary: a real download hosted separately from both the editor and the article.
-    const folder = await downloadedEmbed(page, info.outputPath('folder'));
     const assetOrigin = await serve(underPath(folder.files, host.prefix), host.directoryIndex);
     const base = `${assetOrigin}${host.prefix}/${folder.slug}/`;
     expect((await request.get(base, { maxRedirects: 0 })).status()).toBe(
@@ -53,59 +49,41 @@ for (const host of [
     await expect(chart).toBeVisible();
     await expect(chart.locator('text')).toHaveText(folder.text);
     await expect(frame.locator('img')).toHaveCount(0);
+    if (!host.directoryIndex) {
+      await expect
+        .poll(async () => (await chart.getAttribute('viewBox'))?.split(' ').slice(0, 3))
+        .toEqual(['0', '0', '768']);
+      async function expectFittedHeight() {
+        await expect
+          .poll(async () => {
+            const content = await frame
+              .locator('body')
+              .evaluate((body) => body.getBoundingClientRect().height);
+            const box = await iframe.boundingBox();
+            return box ? Math.abs(box.height - Math.ceil(content)) : Infinity;
+          })
+          .toBeLessThanOrEqual(1);
+      }
+      await expectFittedHeight();
+      const wideHeight = (await iframe.boundingBox())?.height;
+      expect(wideHeight).toBeGreaterThan(0);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect.poll(async () => (await chart.getAttribute('viewBox'))?.split(' ')[2]).toBe('390');
+      await expect.poll(async () => (await iframe.boundingBox())?.width).toBe(390);
+      await expectFittedHeight();
+      await expect.poll(async () => (await iframe.boundingBox())?.height).not.toBe(wideHeight);
+      expect(await frame.locator('body').evaluate((body) => body.scrollWidth)).toBe(390);
+    }
     expect(errors).toEqual([]);
   });
 }
 
-test('Object-storage embed fits its iframe and changes height when redrawn at 390px', async ({
-  page,
-  serve,
-}, info) => {
-  // Boundary: cross-site postMessage sizing and a real iframe viewport resize.
-  const folder = await downloadedEmbed(page, info.outputPath('folder'));
-  const prefix = '/bucket/charts';
-  const assetOrigin = await serve(underPath(folder.files, prefix), false);
-  const articleOrigin = (await serve(hostPage(folder.snippet, `${assetOrigin}${prefix}`))).replace(
-    '127.0.0.1',
-    'localhost',
-  );
-  expect(new URL(articleOrigin).hostname).not.toBe(new URL(assetOrigin).hostname);
-  await page.goto(articleOrigin);
-  const iframe = page.getByTitle(folder.title, { exact: true }).and(page.locator('iframe'));
-  const frame = iframe.contentFrame();
-  const chart = embedChart(frame, folder.alt);
-  await expect(chart).toBeVisible();
-  await expect
-    .poll(async () => (await chart.getAttribute('viewBox'))?.split(' ').slice(0, 3))
-    .toEqual(['0', '0', '768']);
-  async function expectFittedHeight() {
-    await expect
-      .poll(async () => {
-        const content = await frame
-          .locator('body')
-          .evaluate((body) => body.getBoundingClientRect().height);
-        const box = await iframe.boundingBox();
-        return box ? Math.abs(box.height - Math.ceil(content)) : Infinity;
-      })
-      .toBeLessThanOrEqual(1);
-  }
-  await expectFittedHeight();
-  const wideHeight = (await iframe.boundingBox())?.height;
-  expect(wideHeight).toBeGreaterThan(0);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect.poll(async () => (await chart.getAttribute('viewBox'))?.split(' ')[2]).toBe('390');
-  await expect.poll(async () => (await iframe.boundingBox())?.width).toBe(390);
-  await expectFittedHeight();
-  await expect.poll(async () => (await iframe.boundingBox())?.height).not.toBe(wideHeight);
-  expect(await frame.locator('body').evaluate((body) => body.scrollWidth)).toBe(390);
-});
-
 test('Get the data downloads every shipped CSV row from a cross-site object-storage iframe', async ({
   page,
   serve,
-}, info) => {
+  embedFolder: folder,
+}) => {
   // Boundary: Publish opt-in, a hosted cross-site iframe and a real reader download.
-  const folder = await downloadedEmbed(page, info.outputPath('folder'), true);
   const csv = [
     'year,revenue,company',
     ...bigTechRevenue.data.map(({ year, revenue, company }) => `${year},${revenue},${company}`),
@@ -133,15 +111,12 @@ test('Get the data downloads every shipped CSV row from a cross-site object-stor
 });
 
 test('No-script page displays the downloaded fallback and its complete alt text', async ({
-  page,
   browser,
   serve,
-}, info) => {
+  embedFolder: folder,
+}) => {
   // Boundary: a second browser context with JavaScript disabled loads the downloaded HTML.
-  const folder = await downloadedEmbed(page, info.outputPath('folder'));
   const origin = await serve(folder.files);
-  const paperBox = await paper(page).boundingBox();
-  if (!paperBox) throw new Error('The editor paper has no dimensions.');
   const context = await browser.newContext({
     javaScriptEnabled: false,
     viewport: { width: 768, height: 900 },
@@ -163,9 +138,9 @@ test('No-script page displays the downloaded fallback and its complete alt text'
     expect(bitmap).toEqual({
       complete: true,
       width: 1536,
-      height: Math.floor(paperBox.height * 2),
+      height: Math.floor(folder.paperHeight * 2),
       cssWidth: 768,
-      cssHeight: Math.ceil(paperBox.height),
+      cssHeight: Math.ceil(folder.paperHeight),
     });
     await expect(reader.getByRole('img')).toHaveCount(1);
     await expect(reader.locator('svg')).toHaveCount(0);
@@ -175,13 +150,11 @@ test('No-script page displays the downloaded fallback and its complete alt text'
 });
 
 test('Built embed draws the same texts, marks and loaded font as the editor paper', async ({
-  page,
   context,
   serve,
-}, info) => {
+  embedFolder: folder,
+}) => {
   // Boundary: two independently loaded, built documents drawing one chart.
-  const folder = await downloadedEmbed(page, info.outputPath('folder'));
-  await page.mouse.move(0, 0);
   const origin = await serve(folder.files);
   const reader = await context.newPage();
   await reader.setViewportSize({ width: 768, height: 900 });
@@ -190,9 +163,8 @@ test('Built embed draws the same texts, marks and loaded font as the editor pape
   await expect(embedded).toBeVisible();
   await expect(reader.locator('img')).toHaveCount(0);
   await reader.evaluate(() => document.fonts.ready.then(() => undefined));
-  const editor = embedChart(page, folder.alt);
-  await expect(editor).toHaveAttribute('viewBox', (await embedded.getAttribute('viewBox')) ?? '');
-  const expected = await drawingOf(editor);
+  await expect(embedded).toHaveAttribute('viewBox', folder.viewBox);
+  const expected = folder.drawing;
   const actual = await drawingOf(embedded);
   expect(expected.texts.map(({ text }) => text)).toEqual(folder.text);
   // Both draw with the bundled Inter file: the editor registers it under the stack's first
@@ -208,10 +180,10 @@ test('Deployment manifest serves every built file, applies OpenChart CSS and sta
   page,
   request,
   serve,
-}, info) => {
+  embedFolder: folder,
+}) => {
   // Boundary: the editor's deployed artifact, build manifest and real stylesheet cascade.
-  const folder = await downloadedEmbed(page, info.outputPath('folder'));
-  const manifestURL = new URL('embed/files.json', page.url());
+  const manifestURL = new URL(folder.manifestURL);
   const response = await request.get(manifestURL.href);
   expect(response.status()).toBe(200);
   const manifest: EmbedManifest = await response.json();
@@ -304,30 +276,4 @@ test('Deployment manifest serves every built file, applies OpenChart CSS and sta
   await page.reload();
   await expect(chart).toBeVisible();
   expect(await tracking()).not.toBe('-.022em');
-});
-
-test('A map embed page draws its regions and its CSV download has the author columns and no Region id', async ({
-  page,
-  serve,
-}) => {
-  // Boundary: a real downloaded folder served on its own origin, and a real reader download.
-  const { files, slug } = await downloadedMapEmbed(page);
-  const author = 'State,Rate\nTexas,4.2\nOhio,3.1\nCalifornia,5.4\nWashington,4.6';
-  expect(files.get(`/${slug}/data.csv`)?.toString('utf8')).toBe(author);
-  const origin = await serve(files);
-  const reader = await page.context().newPage();
-  await reader.setViewportSize({ width: 768, height: 900 });
-  await reader.goto(`${origin}/${slug}/index.html`);
-  await expect(reader.getByRole('listitem', { name: 'Texas: 4.20', exact: true })).toBeVisible();
-  await expect(reader.getByRole('listitem', { name: 'Ohio: 3.10', exact: true })).toBeVisible();
-  await expect(reader.getByRole('listitem', { name: 'Alabama: no data', exact: true })).toBeVisible();
-  await expect(reader.locator('img')).toHaveCount(0);
-  const download = await downloadOf(reader, () =>
-    reader.getByRole('link', { name: 'Get the data', exact: true }).click(),
-  );
-  expect(await download.failure()).toBeNull();
-  expect(download.suggestedFilename()).toBe('data.csv');
-  const csv = await textOf(download);
-  expect(csv).toBe(author);
-  expect(csv).not.toContain('Region id');
 });

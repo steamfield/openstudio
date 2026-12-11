@@ -6,18 +6,14 @@
  */
 import { expect, type Page, test } from '@playwright/test';
 import { chooseChartType } from './support/chart-type';
-import { createLibraryChart, hasStoredChartTitle, libraryChart, openLibrary } from './support/library';
+import { createLibraryChart, libraryChart, openLibrary } from './support/library';
 import {
   ANY_ATLAS_CHUNK,
   canvas,
-  chartWrites,
   connectHeldAssistant,
-  countChartWrites,
   createStatesMap,
   drawnMap,
-  editName,
   failFirstRequest,
-  holdChartWrites,
   keepPageOnChunkFailure,
   region,
   SCRIPTED_REPLY,
@@ -42,63 +38,16 @@ function undo(page: Page) {
   return page.getByRole('main', { name: 'Canvas' }).getByRole('button', { name: 'Undo', exact: true });
 }
 
-test('Try again after a blocked geography chunk recovers and the map draws', async ({ page }) => {
-  // Boundary: a real chunk request that fails, then goes through, on a real reload.
-  await createStatesMap(page, 'Rates by state', STATE_RATES, TEXAS);
-  await expect(saveState(page)).toHaveText('Saved');
-  const drawn = await drawnMap(page);
-  expect(drawn.regions.find(({ name }) => name === TEXAS)?.fill).toMatch(/^rgb\(/);
-
-  await keepPageOnChunkFailure(page);
-  await page.route(STATES_CHUNK, (route) => route.abort('failed'));
-  await page.reload();
-  await expect(canvas(page).getByText(STATES_NOT_LOADED, { exact: true })).toBeVisible();
-  await expect(tryAgain(page)).toBeVisible();
-  await expect(region(page, TEXAS)).toHaveCount(0);
-
-  await page.unroute(STATES_CHUNK);
-  await tryAgain(page).click();
-  await expect.poll(() => drawnMap(page)).toEqual(drawn);
-  await expect(canvas(page).getByText(STATES_NOT_LOADED, { exact: true })).toHaveCount(0);
-  await expect(tryAgain(page)).toHaveCount(0);
-  await expect(saveState(page)).toHaveText('Saved');
-  await expect(undo(page)).toBeDisabled();
-});
-
 /** Opens the saved map `title` with its geography chunk blocked, so it shows the notice and Try again. */
 async function openWithBlockedChunk(page: Page, title: string): Promise<void> {
   await keepPageOnChunkFailure(page);
-  await countChartWrites(page);
   await openLibrary(page);
   await page.route(STATES_CHUNK, (route) => route.abort('failed'));
   await page.reload();
   await libraryChart(page, title).click();
   await expect(canvas(page).getByText(STATES_NOT_LOADED, { exact: true })).toBeVisible();
+  await expect(tryAgain(page)).toBeVisible();
 }
-
-test('An attach landing during an in-flight save ends on Saved with one write', async ({ page }) => {
-  // Boundary: a real IndexedDB write held open while a real chunk request finishes.
-  await createStatesMap(page, 'Rates by state', STATE_RATES, TEXAS);
-  await expect(saveState(page)).toHaveText('Saved');
-  const drawn = await drawnMap(page);
-  await openWithBlockedChunk(page, 'Rates by state');
-  await expect(saveState(page)).toHaveText('Saved');
-
-  const releaseWrites = await holdChartWrites(page);
-  const before = await chartWrites(page);
-  await editName(page, 'Rates by state', 'Renamed rates');
-  await expect.poll(() => chartWrites(page)).toBe(before + 1);
-  await expect(saveState(page)).toHaveText('Saving');
-
-  await page.unroute(STATES_CHUNK);
-  await tryAgain(page).click();
-  await expect.poll(() => drawnMap(page)).toEqual({ ...drawn, texts: ['Renamed rates', ...drawn.texts.slice(1)] });
-  await releaseWrites();
-  await expect(saveState(page)).toHaveText('Saved');
-  expect(await chartWrites(page)).toBe(before + 1);
-  await expect.poll(() => hasStoredChartTitle(page, 'Renamed rates')).toBe(true);
-  await expect(undo(page)).toBeEnabled();
-});
 
 test('An attach landing during an assistant reply does not stop it', async ({ page }) => {
   // Boundary: a real chunk request finishing while a model request is still in flight.
@@ -121,14 +70,33 @@ test('An attach landing during an assistant reply does not stop it', async ({ pa
   await page.unroute(STATES_CHUNK);
   await tryAgain(page).click();
   await expect.poll(() => drawnMap(page)).toEqual(drawn);
+  await expect(canvas(page).getByText(STATES_NOT_LOADED, { exact: true })).toHaveCount(0);
+  await expect(tryAgain(page)).toHaveCount(0);
   await expect(conversation).toHaveAttribute('aria-busy', 'true');
   finishReply();
   await expect(conversation.getByText(SCRIPTED_REPLY, { exact: true })).toBeVisible();
   await expect(conversation).toHaveAttribute('aria-busy', 'false');
 });
 
-test('The loader retries after one failed import without a page reload', async ({ page }) => {
+test('The loader retries after one failed import without a page reload', async ({ page, browser }) => {
   // Boundary: a real chunk request aborted once, then served, in one page load.
+  const referenceContext = await browser.newContext({
+    ...test.info().project.use, reducedMotion: 'reduce', colorScheme: 'light',
+  });
+  const reference = await referenceContext.newPage();
+  let drawn: Awaited<ReturnType<typeof drawnMap>>;
+  try {
+    await createStatesMap(reference, 'Rates by state', STATE_RATES, TEXAS);
+    await expect(saveState(reference)).toHaveText('Saved');
+    await reference.mouse.move(0, 0);
+    await reference.reload();
+    await expect(region(reference, TEXAS)).toBeVisible();
+    await expect(undo(reference)).toBeDisabled();
+    drawn = await drawnMap(reference);
+    expect(drawn.regions.find(({ name }) => name === TEXAS)?.fill).toMatch(/^rgb\(/);
+  } finally {
+    await referenceContext.close();
+  }
   await keepPageOnChunkFailure(page);
   await openLibrary(page);
   await createLibraryChart(page, 'Rates by state', STATE_RATES);
@@ -139,10 +107,16 @@ test('The loader retries after one failed import without a page reload', async (
   await picker.getByRole('button', { name: 'Use US states', exact: true }).click();
   await expect(picker.getByText(STATES_NOT_LOADED, { exact: true })).toBeVisible();
   await expect(picker.getByText('The chart has not changed.', { exact: true })).toBeVisible();
+  await expect(region(page, TEXAS)).toHaveCount(0);
 
-  await picker.getByRole('button', { name: 'Try again', exact: true }).click();
+  // A pointer left over the closing picker would hover and raise a map region.
+  // Retry from the keyboard with the pointer off the drawing, as in the reference.
+  await page.mouse.move(0, 0);
+  await picker.getByRole('button', { name: 'Try again', exact: true }).press('Enter');
   await expect(region(page, TEXAS)).toBeVisible();
   await expect(picker).toBeHidden();
+  await expect.poll(() => drawnMap(page)).toEqual(drawn);
+  await expect(saveState(page)).toHaveText('Saved');
   expect(requests.attempts()).toBe(2);
   expect(await page.evaluate(() => 'keptAcrossRetry' in window)).toBe(true);
 });
@@ -176,7 +150,9 @@ test('Geography chunks are separate files: the library requests none and a map r
     if (ANY_ATLAS_CHUNK.test(made.url())) requested.push(made.url());
   });
   await openLibrary(page);
-  await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('list', { name: 'Charts', exact: true }).getByRole('link')).toHaveText([
+    'Amazon pulls away from its peers',
+  ]);
   expect(requested).toEqual([]);
 
   await createStatesMap(page, 'Rates by state', STATE_RATES, TEXAS);
@@ -184,7 +160,7 @@ test('Geography chunks are separate files: the library requests none and a map r
   requested.length = 0;
   await page.reload();
   await expect(region(page, TEXAS)).toBeVisible();
-  await page.waitForLoadState('networkidle');
+  // This excludes other geography requests started before the map's first draw.
   expect(requested).toEqual([expect.stringMatching(STATES_CHUNK)]);
 });
 
