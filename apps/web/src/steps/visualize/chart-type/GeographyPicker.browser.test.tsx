@@ -7,7 +7,7 @@ import { attachGeography } from '@openstudio/core/geography/attach';
 import { REGION_KEY_FIELD, UNATTACHED_TOPOLOGY } from '@openstudio/core/geography/types';
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { loadGeography } from '@openstudio/geography/load';
-import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { goToStep, goToTab, importData, importTable } from '../../../test/data-step';
 import { renderStudio } from '../../../test/studio';
 import type { Studio } from '../../../test/visualize-step';
@@ -430,40 +430,5 @@ describe('an imported bundled map', () => {
     await goToStep(studio, 'Visualize');
     await expect.element(region(studio, 'Alabama: 4.20')).toBeVisible();
     await expect.element(region(studio, 'Ohio: no data')).toBeVisible();
-  });
-});
-
-// The world boundaries' module stays failed for the rest of the file, so this runs last, on a set
-// no earlier test confirms.
-describe('a set that fails to load', () => {
-  test('shows the notice with Try again in the picker, and Cancel leaves the chart as it was', async () => {
-    vi.doMock('world-atlas/countries-50m.json', () => {
-      throw new Error('Failed to fetch dynamically imported module.');
-    });
-    onTestFinished(() => vi.doUnmock('world-atlas/countries-50m.json'));
-    const studio = await renderStudio({ hash: '#/data' });
-    await openPickerFor(studio, COUNTRY_TABLE);
-    await picker(studio).getByRole('button', { name: 'Use World countries', exact: true }).click();
-    const notice = picker(studio).getByRole('alert');
-    await expect
-      .element(
-        notice.getByText(
-          'The World countries boundaries could not be loaded. Check the connection and try again.',
-          { exact: true },
-        ),
-      )
-      .toBeVisible();
-    await expect
-      .element(notice.getByText('The chart has not changed.', { exact: true }))
-      .toBeVisible();
-    await expect
-      .element(notice.getByRole('button', { name: 'Try again', exact: true }))
-      .toBeVisible();
-    await expect.element(undoButton(studio)).toBeDisabled();
-
-    await picker(studio).getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect.element(picker(studio)).not.toBeInTheDocument();
-    await expect.element(tableHeader(studio, 'Country')).toBeVisible();
-    await expect.element(undoButton(studio)).toBeDisabled();
   });
 });

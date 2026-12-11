@@ -39,7 +39,7 @@ function stubModel(): void {
   const original = globalThis.fetch;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
-    if (!request.url.startsWith('http://localhost:11434/')) return original(input, init);
+    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
     if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
     const next = responses.shift();
     if (!next) throw new Error('Missing recorded response.');

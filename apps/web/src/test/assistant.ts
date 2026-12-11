@@ -7,7 +7,7 @@ import { expect } from 'vitest';
 import type { renderStudio } from './studio';
 
 /** The endpoint used by recorded assistant tests. */
-export const ASSISTANT_HOST = 'http://localhost:11434';
+export const ASSISTANT_HOST = 'http://assistant.test';
 
 /**
  * Loads the lazily imported assistant panel and what it imports, for a file's `beforeAll`. On a cold

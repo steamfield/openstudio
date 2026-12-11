@@ -84,7 +84,7 @@ it('disconnect keeps only candidates finished before the late provider response'
   let turn = 0;
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
-    if (!request.url.startsWith('http://localhost:11434/')) return original(input, init);
+    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
     if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
     const index = turn++;
     if (index === 1) {

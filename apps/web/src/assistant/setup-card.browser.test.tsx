@@ -58,8 +58,8 @@ it('first run shows only setup, prefills limits and keeps every connection path 
 const MODEL_LIST = () => Response.json({ data: [{ id: 'test-model' }, { id: 'other-model' }] });
 
 /**
- * Answers model lists from the two local endpoints these cases connect to, with `second`
- * answering the 11435 one, and answers each request to 11434 with a short text reply.
+ * Answers model lists from the two test endpoints, using `second` for assistant-other.test,
+ * and answers chat requests with a short text reply.
  */
 function localEndpoints({
   second = MODEL_LIST,
@@ -69,14 +69,14 @@ function localEndpoints({
   const original = globalThis.fetch;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
-    const host = /^http:\/\/localhost:1143([45])\//.exec(request.url);
-    if (!host) return original(input, init);
+    const host = new URL(request.url).hostname;
+    if (host !== 'assistant.test' && host !== 'assistant-other.test') return original(input, init);
     if (request.method !== 'GET')
       return sseResponse([
         `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'Hello.' }, finish_reason: null }] })}\n\n`,
         'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
       ]);
-    return host[1] === '5' ? second() : MODEL_LIST();
+    return host === 'assistant-other.test' ? second() : MODEL_LIST();
   });
 }
 
@@ -111,7 +111,7 @@ async function connectSecondEndpoint(studio: Awaited<ReturnType<typeof renderStu
   await panel.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
   await panel
     .getByRole('textbox', { name: 'Base URL', exact: true })
-    .fill('http://localhost:11435/v1');
+    .fill('http://assistant-other.test/v1');
   await panel.getByRole('textbox', { name: 'Model', exact: true }).fill('other-model');
   await panel.getByRole('button', { name: 'Connect', exact: true }).click();
 }
@@ -176,7 +176,7 @@ it('Change provider swaps the conversation for setup until a new key connects, a
   await panel.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
   await panel
     .getByRole('textbox', { name: 'Base URL', exact: true })
-    .fill('http://localhost:11435/v1');
+    .fill('http://assistant-other.test/v1');
   await panel.getByRole('textbox', { name: 'Model', exact: true }).fill('other-model');
   await panel.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect.element(request).toBeEnabled();
@@ -234,7 +234,7 @@ it('Change provider’s Cancel is disabled while an OpenRouter sign-in key is ch
   const original = globalThis.fetch;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
-    if (request.url.startsWith('http://localhost:11434/')) return MODEL_LIST();
+    if (request.url.startsWith('http://assistant.test/')) return MODEL_LIST();
     if (request.url === 'https://openrouter.ai/api/v1/auth/keys')
       return Response.json({ key: 'sk-or-v1-test' });
     if (request.url.startsWith('https://openrouter.ai/'))
@@ -298,7 +298,7 @@ it('a failed Change provider connect shows its error, which is gone after Cancel
   await expect
     .element(panel.getByRole('alert'))
     .toHaveTextContent(
-      'localhost:11435 did not answer this page. It may not be running, or it turns away requests from web pages. For Ollama, add this site to OLLAMA_ORIGINS. In LM Studio, turn on CORS in the server settings.',
+      'assistant-other.test did not answer this page. It may not be running, or it turns away requests from web pages. For Ollama, add this site to OLLAMA_ORIGINS. In LM Studio, turn on CORS in the server settings.',
     );
   await panel.getByRole('button', { name: 'Back to all providers', exact: true }).click();
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -370,7 +370,7 @@ it('paste requires a key and displays the provider refusal under the key field',
 it('endpoint requires its URL and model, accepts no key, and shows unreachable help', async () => {
   const original = globalThis.fetch;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    if (new Request(input, init).url.startsWith('http://localhost:11434/'))
+    if (new Request(input, init).url.startsWith('http://assistant.test/'))
       throw new TypeError('Failed to fetch');
     return original(input, init);
   });
@@ -382,7 +382,7 @@ it('endpoint requires its URL and model, accepts no key, and shows unreachable h
   await expect.element(connect).toBeDisabled();
   await studio
     .getByRole('textbox', { name: 'Base URL', exact: true })
-    .fill('http://localhost:11434/v1');
+    .fill('http://assistant.test/v1');
   await studio.getByRole('textbox', { name: 'Model', exact: true }).fill(' ');
   await expect.element(connect).toBeDisabled();
   await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
@@ -391,7 +391,7 @@ it('endpoint requires its URL and model, accepts no key, and shows unreachable h
   await expect
     .element(studio.getByRole('alert'))
     .toHaveTextContent(
-      'localhost:11434 did not answer this page. It may not be running, or it turns away requests from web pages. For Ollama, add this site to OLLAMA_ORIGINS. In LM Studio, turn on CORS in the server settings.',
+      'assistant.test did not answer this page. It may not be running, or it turns away requests from web pages. For Ollama, add this site to OLLAMA_ORIGINS. In LM Studio, turn on CORS in the server settings.',
     );
   await expect
     .element(studio.getByRole('button', { name: 'Try again', exact: true }))
@@ -407,7 +407,7 @@ it('Enter in the endpoint form connects once its URL and model are filled', asyn
   const checks: string[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
-    if (!request.url.startsWith('http://localhost:11434/')) return original(input, init);
+    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
     checks.push(`${request.method} ${request.url}`);
     return Response.json({ data: [{ id: 'test-model' }] });
   });
@@ -420,14 +420,14 @@ it('Enter in the endpoint form connects once its URL and model are filled', asyn
   expect(checks).toEqual([]);
   await studio
     .getByRole('textbox', { name: 'Base URL', exact: true })
-    .fill('http://localhost:11434/v1');
+    .fill('http://assistant.test/v1');
   await model.click();
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
   // One connect checks the endpoint, then lists its models.
   expect(checks).toEqual([
-    'GET http://localhost:11434/v1/models',
-    'GET http://localhost:11434/v1/models',
+    'GET http://assistant.test/v1/models',
+    'GET http://assistant.test/v1/models',
   ]);
 });
 
@@ -435,7 +435,7 @@ async function endpoint(exchange: RecordedExchange) {
   const original = globalThis.fetch;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
-    if (!request.url.startsWith('http://localhost:11434/')) return original(input, init);
+    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
     return request.method === 'GET'
       ? Response.json({ data: [{ id: 'test-model' }] })
       : sseResponse(
@@ -447,7 +447,7 @@ async function endpoint(exchange: RecordedExchange) {
   await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
   await studio
     .getByRole('textbox', { name: 'Base URL', exact: true })
-    .fill('http://localhost:11434/v1');
+    .fill('http://assistant.test/v1');
   await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
   await studio.getByRole('button', { name: 'Connect', exact: true }).click();
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
@@ -526,7 +526,7 @@ for (const next of ['connect', 'new sign-in']) {
       const request = new Request(input, init);
       if (request.url === 'https://openrouter.ai/api/v1/auth/keys')
         return Response.json({ error: 'Refused' }, { status: 400 });
-      if (request.url.startsWith('http://localhost:11434/'))
+      if (request.url.startsWith('http://assistant.test/'))
         return Response.json({ data: [{ id: 'test-model' }] });
       return original(input, init);
     });
@@ -549,7 +549,7 @@ for (const next of ['connect', 'new sign-in']) {
       await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
       await studio
         .getByRole('textbox', { name: 'Base URL', exact: true })
-        .fill('http://localhost:11434/v1');
+        .fill('http://assistant.test/v1');
       await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
       await studio.getByRole('button', { name: 'Connect', exact: true }).click();
       await expect
@@ -578,7 +578,7 @@ it.each(['paste', 'endpoint'] as const)('ignores incomplete %s form submission',
   if (kind === 'endpoint')
     await studio
       .getByRole('textbox', { name: 'Base URL', exact: true })
-      .fill('http://localhost:11434/v1');
+      .fill('http://assistant.test/v1');
   const before = await import('./keys/vault').then((vault) => vault.keyLines());
   const requests: string[] = [];
   const original = globalThis.fetch;
@@ -603,7 +603,7 @@ it('disables endpoint fields and ignores a complete form when its chart becomes 
   await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
   const url = studio.getByRole('textbox', { name: 'Base URL', exact: true });
   const model = studio.getByRole('textbox', { name: 'Model', exact: true });
-  await url.fill('http://localhost:11434/v1');
+  await url.fill('http://assistant.test/v1');
   await model.fill('test-model');
   const { store } = await openStore();
   const [meta] = await store.list();
@@ -646,13 +646,13 @@ it('ignores another complete form submission while the connection is being check
   await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
   await studio
     .getByRole('textbox', { name: 'Base URL', exact: true })
-    .fill('http://localhost:11434/v1');
+    .fill('http://assistant.test/v1');
   await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
   await studio.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect
     .element(studio.getByRole('button', { name: 'Connecting', exact: true }))
     .toBeDisabled();
-  await expect.poll(() => requests).toEqual(['GET http://localhost:11434/v1/models']);
+  await expect.poll(() => requests).toEqual(['GET http://assistant.test/v1/models']);
   studio
     .getByRole('form', { name: 'Connect assistant provider' })
     .element()
@@ -660,7 +660,7 @@ it('ignores another complete form submission while the connection is being check
   waiting.resolve(Response.json({ data: [{ id: 'test-model' }] }));
   await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
   expect(requests).toEqual([
-    'GET http://localhost:11434/v1/models',
-    'GET http://localhost:11434/v1/models',
+    'GET http://assistant.test/v1/models',
+    'GET http://assistant.test/v1/models',
   ]);
 });

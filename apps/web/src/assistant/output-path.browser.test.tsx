@@ -23,7 +23,7 @@ import { forgetKey } from './keys/vault';
 import { KEYS_DATABASE } from './keys/vault-names';
 
 const KEY = 'sk-or-SENTINEL-output-path-4792';
-const HOST = 'http://localhost:11434';
+const HOST = 'http://assistant.test';
 
 afterEach(async () => {
   await forgetKey('custom');

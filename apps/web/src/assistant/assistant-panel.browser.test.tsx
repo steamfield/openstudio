@@ -39,7 +39,7 @@ async function panel(
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
     if (
-      !request.url.startsWith('http://localhost:11434/') &&
+      !request.url.startsWith('http://assistant.test/') &&
       !request.url.startsWith('https://openrouter.ai/')
     )
       return original(input, init);
@@ -54,7 +54,7 @@ async function panel(
   await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
   await studio
     .getByRole('textbox', { name: 'Base URL', exact: true })
-    .fill('http://localhost:11434/v1');
+    .fill('http://assistant.test/v1');
   await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
   if (remember) await studio.getByText('Remember on this device', { exact: true }).click();
   await studio.getByRole('button', { name: 'Connect', exact: true }).click();

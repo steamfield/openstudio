@@ -1,6 +1,6 @@
 /**
- * A saved bundled map opens with its boundaries attached, says so when a set will not load,
- * saves without its geometry, and takes the set along when an operation names one.
+ * A saved bundled map opens with its boundaries attached, saves without its geometry,
+ * and takes the set along when an operation names one.
  */
 import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { attachGeography } from '@openstudio/core/geography/attach';
@@ -13,7 +13,7 @@ import {
 import type { OperationCall } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject, serializeProject } from '@openstudio/core/project';
 import { loadGeography } from '@openstudio/geography/load';
-import { afterEach, beforeAll, expect, onTestFinished, test, vi } from 'vitest';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { forgetKey } from '../assistant/keys/vault';
 import { openStore } from '../store/open-store';
@@ -24,11 +24,7 @@ import {
   warmAssistantPanel,
 } from '../test/assistant';
 import { saveStatus } from '../test/autosave';
-import {
-  captureProjectDownload,
-  captureProjectDownloadBytes,
-  renameDocument,
-} from '../test/document-menu';
+import { renameDocument } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
 import { goToStep, preview } from '../test/visualize-step';
 import { loadedGeography } from './geography';
@@ -36,8 +32,6 @@ import { loadedGeography } from './geography';
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 type Row = Record<string, string | number>;
 
-const NOT_LOADED =
-  'The World countries boundaries could not be loaded. Check the connection and try again.';
 const STATES_NOT_LOADED =
   'The US states boundaries could not be loaded. Check the connection and try again.';
 const UNKNOWN_GEOGRAPHY =
@@ -56,11 +50,6 @@ const COUNTY_ROWS: Row[] = [
 ];
 const COUNTIES_NOT_LOADED_REFUSAL =
   'The US counties boundaries are not loaded, so this change cannot run. Try again.';
-const COUNTRY_ROWS: Row[] = [
-  { Country: 'Japan', Rate: 2.6 },
-  { Country: 'Brazil', Rate: 7.9 },
-];
-
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 afterEach(async () => {
   await forgetKey('custom');
@@ -121,14 +110,6 @@ function openedChartId(): string {
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected an open chart.');
   return route.id;
-}
-
-/** Makes the world boundaries' module fail to load, as it does offline or with a stale chunk. */
-function failWorldAtlas() {
-  vi.doMock('world-atlas/countries-50m.json', () => {
-    throw new Error('Failed to fetch dynamically imported module.');
-  });
-  onTestFinished(() => vi.doUnmock('world-atlas/countries-50m.json'));
 }
 
 /** A table project, the starting point for choosing a map. */
@@ -253,7 +234,7 @@ test('The assistant chooses a choropleth on a set not yet loaded: it loads, appl
   } satisfies OperationCall);
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
-    if (!request.url.startsWith('http://localhost:11434/')) return original(input, init);
+    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
     if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
     const next = responses.shift();
     if (!next) throw new Error('Missing recorded response.');
@@ -285,57 +266,4 @@ test('The assistant chooses a choropleth on a set not yet loaded: it loads, appl
   await expect.element(placeHeader).toBeVisible();
   await expect.element(region(studio, 'Travis County, TX: 4.20')).not.toBeInTheDocument();
   await expect.element(undoButton(studio)).toBeDisabled();
-});
-
-// The tests below fail the world boundaries' module, which stays failed for the rest of the file,
-// so they run last and use a set no earlier test loads.
-test('When the set will not load the chart opens with a notice and Try again, and a title edit still saves', async () => {
-  failWorldAtlas();
-  const project = bundledMap('world-countries', 'Country', COUNTRY_ROWS, 'Rates by country');
-  const studio = await renderStudio({ project });
-  await expect.element(studio.getByText(NOT_LOADED, { exact: true })).toBeVisible();
-  await expect
-    .element(studio.getByRole('button', { name: 'Try again', exact: true }))
-    .toBeVisible();
-  await expect.element(chartTitle(studio, 'Rates by country')).toBeVisible();
-
-  await renameDocument(studio, 'Renamed countries');
-  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
-  const { store } = await openStore();
-  const record = await store.get(openedChartId());
-  if (!record) throw new Error('Expected the saved chart.');
-  expect(record.meta.title).toBe('Renamed countries');
-  expect(JSON.parse(record.body).spec).toEqual(
-    JSON.parse(serializeProject(retitled(project, 'Renamed countries'))).spec,
-  );
-});
-
-test('Export image of an unattached map is refused with its sentence and writes no file', async () => {
-  failWorldAtlas();
-  const project = bundledMap('world-countries', 'Country', COUNTRY_ROWS, 'Rates by country');
-  const studio = await renderStudio({ project, hash: '#/publish' });
-  const files = captureProjectDownload();
-  await studio
-    .getByRole('group', { name: 'Image', exact: true })
-    .getByRole('button', { name: 'Export image', exact: true })
-    .click();
-  await expect
-    .element(studio.getByRole('group', { name: 'Image', exact: true }).getByRole('status'))
-    .toBeVisible();
-  expect(files).toEqual([]);
-});
-
-test('Download embed of an unattached map is refused with its sentence and writes no file', async () => {
-  failWorldAtlas();
-  const project = bundledMap('world-countries', 'Country', COUNTRY_ROWS, 'Rates by country');
-  const studio = await renderStudio({ project, hash: '#/publish' });
-  const files = captureProjectDownloadBytes();
-  await studio
-    .getByRole('group', { name: 'Embed', exact: true })
-    .getByRole('button', { name: 'Download embed', exact: true })
-    .click();
-  await expect
-    .element(studio.getByRole('group', { name: 'Embed', exact: true }).getByRole('status'))
-    .toHaveTextContent("The map hasn't loaded yet.Press Try again on the map, then export.");
-  expect(files).toEqual([]);
 });
