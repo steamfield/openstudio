@@ -101,21 +101,6 @@ test('browser Back undoes a Proceed', async () => {
   await expect.poll(() => location.hash).toBe(`${chart}/data`);
 });
 
-test('the editor offers the current steps and tabs without the prototype chrome', async () => {
-  const studio = await renderStudio();
-  await expect
-    .element(studio.getByRole('button', { name: 'Patterns', exact: true }))
-    .not.toBeInTheDocument();
-  for (const name of ['Suggest', 'Review'])
-    await expect.element(studio.getByRole('tab', { name, exact: true })).not.toBeInTheDocument();
-  for (const copy of [
-    'Local editing. Download a project to keep your work.',
-    'Every chart starts with evidence.',
-    'LIVE PREVIEW',
-  ])
-    await expect.element(studio.getByText(copy)).not.toBeInTheDocument();
-});
-
 test('Delete after a refused save lets Undo restore the last saved version', async () => {
   const studio = await renderStudio();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

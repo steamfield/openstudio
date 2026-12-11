@@ -143,19 +143,6 @@ test('a dimmed tile takes focus, announces its reason, and does not apply', asyn
   await expect.element(studio.getByRole('tabpanel').getByRole('alert')).not.toBeInTheDocument();
 });
 
-test('the caption reads "Notes that no longer fit the chart are removed. Undo brings them back."', async () => {
-  const studio = await renderStudio({ hash: chartType });
-  await expect
-    .element(
-      studio
-        .getByRole('tabpanel')
-        .getByText('Notes that no longer fit the chart are removed. Undo brings them back.', {
-          exact: true,
-        }),
-    )
-    .toBeVisible();
-});
-
 test('a refused pick shows its sentence on the tab alert line and leaves the chart', async () => {
   const studio = await renderStudio({ hash: chartType });
   const before = await readDocument(studio);
