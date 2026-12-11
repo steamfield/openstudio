@@ -230,6 +230,7 @@ test('Deployment manifest serves every built file, applies OpenChart CSS and sta
   // Measured gzip bytes on OpenChart 9.7.1: embed 770, chart 770, chart-export-gif 412,
   // chunk 101897, dist 20112, export-gif 2031, map 406, openchart-vanilla 136, CSS 10256,
   // runtime 236907, simulation-worker 6466, table 692, table-export 4237.
+  // chunk re-measured at 114177 on OpenChart 9.17.0 (map flow lines).
   // Allow 10% headroom, or 2 kB for files smaller than 10 kB: OpenStudio does not optimize size yet
   // (a performance pass comes before public launch), so this only catches an accidental large jump.
   // Hashed chunk names are normalized so a content change exercises the same budget.
@@ -237,7 +238,7 @@ test('Deployment manifest serves every built file, applies OpenChart CSS and sta
     'embed.js': 770,
     'runtime/chart.js': 770,
     'runtime/chart-export-gif.js': 412,
-    'runtime/chunk.js': 101897,
+    'runtime/chunk.js': 114177,
     'runtime/dist.js': 20112,
     'runtime/export-gif.js': 2031,
     'runtime/map.js': 406,
