@@ -28,7 +28,7 @@ import { FAIR_MARKET_RENTS } from './opendata';
 /** A valid OpenData key used only at the fake network boundary. */
 export const OD_KEY = `od_live_${'a1B2c3D4'.repeat(4)}`;
 /** The endpoint that serves fake model replies. */
-export const MODEL_BASE = 'http://localhost:11434/v1';
+export const MODEL_BASE = 'http://assistant.test/v1';
 /** The original question carried from discovery into the composer. */
 export const QUESTION = 'How does rent compare across states?';
 /** The complete dataset summary returned by discovery. */

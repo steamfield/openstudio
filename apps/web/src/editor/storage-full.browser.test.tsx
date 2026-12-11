@@ -183,7 +183,7 @@ test('crash recovery can return to the library when it cannot save an example', 
   expect(location.hash).toBe(chartHash);
   const library = recovery.getByRole('link', { name: 'Open library', exact: true });
   await expect.element(library).toBeVisible();
-  await library.click({ timeout: 3000 });
+  await library.click();
   await expect.poll(() => location.hash).toBe('#/');
 });
 

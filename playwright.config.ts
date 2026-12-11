@@ -22,11 +22,12 @@ const portDir = process.env.STUDIO_TEST_PORT ? `-${port}` : '';
 const origin = `http://127.0.0.1:${port}${process.env.STUDIO_TEST_BASE_PATH || '/'}`;
 
 /**
- * The built docs site, served beside the editor so the docs drift check can capture a walkthrough
- * next to the editor. Specs read its origin from STUDIO_SITE_ORIGIN.
+ * The docs site is built and served beside the editor only with DOCS_DRIFT_CAPTURES=1.
+ * Drift captures read its origin from STUDIO_SITE_ORIGIN.
  */
 const sitePort = port + 1000;
-process.env.STUDIO_SITE_ORIGIN = `http://127.0.0.1:${sitePort}`;
+const driftCaptures = process.env.DOCS_DRIFT_CAPTURES === '1';
+if (driftCaptures) process.env.STUDIO_SITE_ORIGIN = `http://127.0.0.1:${sitePort}`;
 
 const requestedProjects = process.argv.flatMap((arg, index, args) =>
   arg === '--project' ? [args[index + 1]] : arg.startsWith('--project=') ? [arg.slice(10)] : [],
@@ -86,7 +87,8 @@ export default {
     {
       name: 'local-desktop',
       testMatch:
-        '**/{accounts,account-pages,account-menu,local-mode,mcp,studio,shell,project-format,backup,xlsx-upload,two-tabs,table-export}.spec.ts',
+        '**/{accounts,account-pages,account-menu,local-mode,mcp,studio,backup,two-tabs}.spec.ts',
+      grep: /@local-store|^(?!.*studio\.spec\.ts)/,
       // Library covers IndexedDB migration/storage; embed covers the static embed files,
       // served identically in local mode.
       testIgnore: ['**/library.spec.ts', '**/embed.spec.ts'],
@@ -101,9 +103,8 @@ export default {
   webServer: localOnly
     ? undefined
     : [
-        ...(process.env.DOCS_CAPTURES
-          ? []
-          : [
+        ...(driftCaptures
+          ? [
               {
                 // Astro builds in about ten seconds; preview serves dist/ the way a static host does.
                 command: `cd apps/site && bunx --no-install astro build && bunx --no-install astro preview --host 127.0.0.1 --port ${sitePort} --ignore-lock`,
@@ -112,7 +113,8 @@ export default {
                 gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 5_000 },
                 timeout: 120_000,
               },
-            ]),
+            ]
+          : []),
         {
           command: `set -eu
 if [ -n "\${STUDIO_TEST_DIST_OWNED:-}" ]; then

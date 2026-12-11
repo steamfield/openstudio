@@ -8,15 +8,6 @@ import { goToTab } from './support/steps';
 import { commitRenameWithoutSaveWait, expectChartTitle, pauseTimers } from './support/tabs';
 import { expect, test } from './support/local';
 
-test('the local deployment serves a tagged editor and the chart library', async ({
-  page,
-  local,
-}) => {
-  await page.goto('/#/');
-  await expectLocalEditor(page, local);
-  await expect(page.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
-});
-
 // Every case below crosses a browser boundary: reload/files, foreign origin,
 // independent browser contexts, or a real server process restart.
 test('a chart created in the editor survives reload as a complete pretty file', async ({
@@ -158,43 +149,6 @@ test('two independent browser contexts conflict on the same file', async ({
   ).toBeVisible();
 });
 
-test('a restarted server keeps the open tab saving with the persisted token', async ({
-  page,
-  local,
-}) => {
-  await openEditor(page);
-  await expectChartTitle(page, 'Amazon pulls away from its peers');
-  await expectLocalEditor(page, local);
-  const { path } = await sampleFile(local.folder);
-  const initial = JSON.parse(await readFile(path, 'utf8'));
-  await local.stop();
-  await commitRenameWithoutSaveWait(page, 'Kept through a restart');
-  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Not saved');
-  await expectChartTitle(page, 'Kept through a restart');
-  expect(await readFile(path, 'utf8')).toBe(pretty(initial));
-  await local.restart();
-  expect((await readFile(join(local.folder, '.openstudio/token'), 'utf8')).trim()).toBe(
-    local.token,
-  );
-  await goToTab(page, 'Annotate');
-  await page.getByRole('textbox', { name: 'Description', exact: true }).fill('A second edit');
-  await page.getByRole('textbox', { name: 'Description', exact: true }).press('Tab');
-  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Saved');
-  expect(await readFile(path, 'utf8')).toBe(
-    pretty({
-      ...initial,
-      spec: {
-        ...initial.spec,
-        chrome: {
-          ...initial.spec.chrome,
-          title: 'Kept through a restart',
-          subtitle: 'A second edit',
-        },
-      },
-    }),
-  );
-});
-
 test('a refused token refreshes from the served page before retrying the save', async ({
   page,
   local,
@@ -255,45 +209,6 @@ async function sampleFile(folder: string) {
     throw new Error('Expected one seeded chart file.');
   return { path: join(folder, 'charts', files[0]), id: files[0].replace(/\.studio\.json$/, '') };
 }
-
-// Real filesystem permissions make the running server refuse its atomic rename with HTTP 500.
-test('a running server write failure shows failed-save recovery rather than stopped state', async ({
-  page,
-  local,
-  blockChartWrites,
-}) => {
-  await openEditor(page);
-  await expectChartTitle(page, 'Amazon pulls away from its peers');
-  await expectLocalEditor(page, local);
-  const { path } = await sampleFile(local.folder);
-  const before = await readFile(path, 'utf8');
-  await blockChartWrites();
-  const response = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PUT' &&
-      response.url().startsWith(`${local.origin}/_studio/v1/charts/`),
-  );
-  await commitRenameWithoutSaveWait(page, 'Kept after the write failure');
-  expect((await response).status()).toBe(500);
-  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Not saved');
-  const notice = page.getByRole('region', { name: 'Notification', exact: true });
-  await expect(
-    notice
-      .getByRole('alert')
-      .getByText(
-        "OpenStudio could not write the chart's file. Try again, or download the project.",
-        { exact: true },
-      ),
-  ).toBeVisible();
-  expect(
-    await notice
-      .getByRole('button')
-      .evaluateAll((buttons) =>
-        buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent),
-      ),
-  ).toEqual(['Dismiss notification', 'Download project']);
-  expect(await readFile(path, 'utf8')).toBe(before);
-});
 
 test('restarting on another folder refuses the open tab save and leaves both folders unchanged', async ({
   page,

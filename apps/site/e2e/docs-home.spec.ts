@@ -42,7 +42,8 @@ for (const scheme of ['light', 'dark'] as const) {
 }
 
 for (const area of AREAS) {
-  test(`the area row's ${area.name} link brings its heading into view`, async ({ page }) => {
+  test(`the area row's ${area.name} link brings its heading into view`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'area links use the same anchors on the phone');
     await page.goto(HOME);
     const heading = page.getByRole('heading', { level: 2, name: area.name, exact: true });
     await expect(heading).not.toBeInViewport();

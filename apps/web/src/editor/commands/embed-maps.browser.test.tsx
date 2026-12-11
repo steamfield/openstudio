@@ -9,7 +9,7 @@
 import '@opendata-ai/openchart-vanilla/styles.css';
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import { type EmbedDocument, embedDocument } from '@openstudio/core/embed-document';
-import { embedFolder } from '@openstudio/core/embed-folder';
+import { embedFolder, embedSlug } from '@openstudio/core/embed-folder';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperations } from '@openstudio/core/operations/apply';
@@ -19,9 +19,12 @@ import { shippedData } from '@openstudio/core/shipped-data';
 import { startEmbed } from '@openstudio/embed/runtime';
 import { loadGeography } from '@openstudio/geography/load';
 import { mountVisualization } from '@openstudio/mount';
+import { strFromU8, unzipSync } from 'fflate';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
+import { captureProjectDownloadBytes, RENDERED_DOWNLOAD } from '../../test/document-menu';
 import { regionMarks, symbolMarks } from '../../test/map-marks';
+import { renderStudio } from '../../test/studio';
 
 /** One kind of map: the table pasted, how it is chosen, the columns shipped and the symbols drawn. */
 interface MapKind {
@@ -175,6 +178,23 @@ async function drawnByWidth(chart: EmbedDocument, width: number) {
   await mounted.whenDrawn();
   return observed(host);
 }
+
+test('Download embed packages the exact author CSV for a map without Region id', async () => {
+  const project = await projectOf(KINDS[0]);
+  const studio = await renderStudio({ hash: '#/publish', project });
+  const downloads = captureProjectDownloadBytes();
+  await studio
+    .getByRole('group', { name: 'Embed', exact: true })
+    .getByRole('button', { name: 'Download embed', exact: true })
+    .click();
+  const slug = embedSlug(project);
+  await expect
+    .poll(() => downloads.map(({ name }) => name), RENDERED_DOWNLOAD)
+    .toEqual([`${slug}.zip`]);
+  const files = unzipSync(await downloads[0].bytes);
+  const csv = strFromU8(files[`${slug}/data.csv`]);
+  expect(csv).toBe('State,Rate\nTexas,4.2\nOhio,3.1\nCalifornia,5.4\nWashington,4.6');
+});
 
 for (const kind of KINDS) {
   for (const width of WIDTHS) {

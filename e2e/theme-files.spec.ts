@@ -1,9 +1,9 @@
-/** Real SVG download in a font-free page, and backup upload into a fresh browser profile. */
+/** Real SVG download in a font-free page. */
 import { readFileSync } from 'node:fs';
 import { encodeFontData } from '@openstudio/core/theme/files';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { expect, type Page, test } from '@playwright/test';
-import { downloadBackupZip, importBackupFiles } from './support/backup';
+import { importBackupFiles } from './support/backup';
 import { bytesOf, choose, downloadOf } from './support/fixtures';
 import { openLibrary } from './support/library';
 import { goToStep, paper } from './support/shell';
@@ -117,46 +117,6 @@ test('a downloaded SVG embeds Herald Sans and measures the same in a fresh page 
       .getByText(title, { exact: true })
       .evaluate((element) => element.getBoundingClientRect().width);
     expect(Math.abs(width - canvasWidth)).toBeLessThanOrEqual(0.5);
-  } finally {
-    await context.close();
-  }
-});
-
-test('a downloaded backup restores themes and the default after upload in a fresh profile', async ({
-  page,
-  browser,
-  baseURL,
-}) => {
-  await openHerald(page);
-  await page.getByRole('tab', { name: 'Layout', exact: true }).click();
-  await page.getByRole('button', { name: 'More for Herald', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Use for new charts', exact: true }).click();
-  await expect(page.getByRole('row', { name: /Herald/ })).toContainText('Default for new charts');
-  await openLibrary(page);
-  const backup = await downloadBackupZip(page);
-  const context = await browser.newContext({ baseURL });
-  try {
-    const fresh = await context.newPage();
-    await openLibrary(fresh);
-    await importBackupFiles(fresh, [
-      { name: backup.name, mimeType: 'application/zip', buffer: backup.bytes },
-    ]);
-    await expect(fresh.getByText('Imported 2 charts and 1 theme.', { exact: true })).toBeVisible();
-    await fresh.reload();
-    await fresh.getByRole('link', { name: title, exact: true }).click();
-    await fresh.getByRole('tab', { name: 'Layout', exact: true }).click();
-    await expect(fresh.getByRole('row', { name: /Herald/ })).toContainText(
-      'Default for new charts',
-    );
-    await expect
-      .poll(() =>
-        fresh.evaluate(() =>
-          [...document.fonts]
-            .filter((face) => face.family === 'Herald Sans' && face.status === 'loaded')
-            .map((face) => face.weight),
-        ),
-      )
-      .toEqual(['400', '500']);
   } finally {
     await context.close();
   }

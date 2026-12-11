@@ -7,15 +7,17 @@
  * The world atlas module is mocked as an atlas with no countries, so opening the saved map fails,
  * then filled with the real atlas so Try again loads it and the open chart attaches it.
  */
+import { act } from 'react';
 import { expect, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { savedWorldMap } from '../steps/visualize/refine/map/fixtures/match-projects';
 import { holdAutosave, runPendingAutosave, saveStatus } from '../test/autosave';
 import { storedTitle } from '../test/chart-lock';
-import { renameDocument } from '../test/document-menu';
+import { documentTrigger, renameDocument, typeDocumentName } from '../test/document-menu';
 import { holdChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 import { preview, type Studio } from '../test/visualize-step';
+import { whenVisible } from '../test/when-visible';
 
 type Atlas = Record<string, unknown>;
 
@@ -45,17 +47,27 @@ test('A write of an older edit that lands after the attach does not mark the new
   await renameDocument(studio, 'Renamed');
   const release = await holdChartWrites();
   await runPendingAutosave(studio);
-  await renameDocument(studio, 'Renamed twice');
-
+  await typeDocumentName(studio, 'Renamed twice');
+  // Committing the name arms a new debounce. Use immediate commands and a DOM
+  // observation so no waiting element command advances it before the attach.
+  const menuTrigger = documentTrigger(studio).element();
+  if (!(menuTrigger instanceof HTMLButtonElement)) throw new Error('Expected the document button.');
+  await act(() => menuTrigger.click());
+  expect(studio.getByRole('dialog').query()).toBeNull();
+  expect(documentTrigger(studio).element()).toHaveAccessibleName('Renamed twice, document menu');
+  const japan = preview(studio).getByRole('listitem', { name: 'Japan: 2.60', exact: true });
+  const attached = whenVisible(japan);
   Object.assign(atlas, realAtlas);
-  await button(studio, 'Try again').click();
-  await expect
-    .element(preview(studio).getByRole('listitem', { name: 'Japan: 2.60', exact: true }))
-    .toBeVisible();
+  const retry = button(studio, 'Try again').element();
+  if (!(retry instanceof HTMLButtonElement)) throw new Error('Expected the retry button.');
+  await act(() => retry.click());
+  await attached;
+  expect(japan.element()).toBeVisible();
   await release();
 
-  await expect.poll(() => storedTitle(openedChartId())).toBe('Renamed');
-  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saving$/);
+  expect(await storedTitle(openedChartId())).toBe('Renamed');
+  // The storedTitle read above lets React render before this synchronous status check.
+  expect(saveStatus(studio).element()).toMatchTextContent(/^Saving$/);
   await runPendingAutosave(studio);
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
   await expect.poll(() => storedTitle(openedChartId())).toBe('Renamed twice');

@@ -3,6 +3,7 @@ import { afterEach, beforeAll, expect, it } from 'vitest';
 import { connectEndpoint, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { modelText, stubFindDataModel } from '../test/find-data';
 import { renderStudio } from '../test/studio';
+import { tokenColor } from '../test/token-color';
 import { forgetKey } from './keys/vault';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
@@ -36,15 +37,6 @@ function previews(code: Element) {
     height: swatch.getBoundingClientRect().height,
     followingText: swatch.nextSibling?.textContent,
   }));
-}
-
-function tokenColor(name: string) {
-  const probe = document.createElement('span');
-  probe.style.color = `var(--${name})`;
-  document.body.append(probe);
-  const color = getComputedStyle(probe).color;
-  probe.remove();
-  return color;
 }
 
 it('formats a paragraph, bold, a complete bulleted list, inline code and a fenced block', async () => {

@@ -1,8 +1,10 @@
 /** Library backup controls, multi-file and zip project imports, and cross-tab refresh. */
 
 import { serializeProject } from '@openstudio/core/project';
+import { withTheme } from '@openstudio/core/theme/chart-theme';
 import { encodeFontData } from '@openstudio/core/theme/files';
 import type { StudioTheme } from '@openstudio/core/theme/types';
+import mediumURL from '@openstudio/fonts/files/IBMPlexMono-Medium.woff2?url';
 import { titledChart } from '@openstudio/library/test/chart-fixtures';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { wrap } from 'idb';
@@ -267,19 +269,46 @@ test('thirty-seven refused files show the count as the title and list ten with t
 });
 
 test('a backup restored into emptied stores imports three charts and one theme and lists it in Layout', async () => {
-  const theme = {
-    format: 'openstudio-theme',
-    version: 1,
-    id: 'herald',
-    name: 'Herald',
-    config: {},
-    fonts: [],
-    footer: { attribution: true },
-  } satisfies StudioTheme;
+  const regular = await woff2Bytes();
+  const response = await fetch(mediumURL);
+  if (!response.ok) throw new Error(`Could not fetch medium test font: HTTP ${response.status}.`);
+  const medium = new Uint8Array(await response.arrayBuffer());
+  const theme = await readThemeFile(
+    strToU8(
+      JSON.stringify({
+        format: 'openstudio-theme',
+        version: 1,
+        id: 'herald',
+        name: 'Herald',
+        config: {
+          fonts: { family: '"Herald Sans", Inter, sans-serif', weights: { semibold: 500 } },
+          chrome: { title: { fontWeight: 400 } },
+        },
+        fonts: [
+          {
+            family: 'Herald Sans',
+            weight: '400',
+            style: 'normal',
+            assetId: 'regular',
+            data: encodeFontData(regular),
+          },
+          {
+            family: 'Herald Sans',
+            weight: '500',
+            style: 'normal',
+            assetId: 'medium',
+            data: encodeFontData(medium),
+          },
+        ],
+        footer: { attribution: true },
+      }),
+    ),
+  );
   const studio = await renderStudio({
     hash: '#/',
+    project: withTheme(titledChart(SAMPLE_TITLE), theme),
     charts: [titledChart('Second'), titledChart('Third')],
-    themes: { stored: [theme], defaultId: 'herald' },
+    themes: { stored: [theme], defaultId: 'herald', assets: [regular, medium] },
   });
   const downloads = captureBinaryDownloads();
   await studio.getByRole('button', { name: 'Back up all', exact: true }).click();
@@ -289,6 +318,17 @@ test('a backup restored into emptied stores imports three charts and one theme a
   for (const meta of await store.list()) await store.delete(meta.id, Date.now());
   const { themes } = await openThemeStore();
   await themes.delete('herald');
+  await themes.setDefaultId(null);
+  const db = await wrap(indexedDB.open(THEMES_DB));
+  if (!db) throw new Error('No theme database');
+  await db.clear('themeAssets');
+  db.close();
+  const loaded = () =>
+    [...document.fonts]
+      .filter((face) => face.family === 'Herald Sans')
+      .map((face) => ({ weight: face.weight, status: face.status }));
+  await expect.poll(loaded).toEqual([]);
+
   await uploadProjects(studio, [
     new File([new Uint8Array(bytes)], 'backup.zip', { type: 'application/zip' }),
   ]);
@@ -300,9 +340,16 @@ test('a backup restored into emptied stores imports three charts and one theme a
   await studio.getByRole('tab', { name: 'Layout', exact: true }).click();
   await expect
     .element(
-      studio.getByRole('row', { name: 'Herald Default for new charts · Yours', exact: true }),
+      studio.getByRole('row', {
+        name: 'Herald In use · Default for new charts · Yours',
+        exact: true,
+      }),
     )
     .toBeVisible();
+  await expect.poll(loaded).toEqual([
+    { weight: '400', status: 'loaded' },
+    { weight: '500', status: 'loaded' },
+  ]);
 });
 
 test('theme entries still import when the separate chart store refuses a chart write', async () => {

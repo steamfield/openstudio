@@ -48,7 +48,7 @@ function provider(responses: (() => Response)[], gate?: Promise<void>, gateAt = 
   let served = 0;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
-    if (!request.url.startsWith('http://localhost:11434/')) return original(input, init);
+    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
     if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
     if (served++ === gateAt && gate) await gate;
     const next = responses.shift();
@@ -70,6 +70,12 @@ async function connected({
   gate?: Promise<void>;
   gateAt?: number;
 } = {}) {
+  // Keep the flash observable regardless of when the runner first reads its style.
+  const still = document.createElement('style');
+  // .change-flash is a style pin, not a query.
+  still.textContent = '.change-flash { animation-play-state: paused !important; }';
+  document.head.append(still);
+  onTestFinished(() => still.remove());
   provider(responses, gate, gateAt);
   const studio = await renderStudio(viewport ? { viewport } : {});
   await connectEndpoint(studio);
@@ -103,6 +109,20 @@ function animationOf(studio: Studio, name: RegExp): string {
   const element = head(studio, name).query();
   if (!element) throw new Error(`Expected the ${name} section head.`);
   return getComputedStyle(element).animationName;
+}
+
+/** Releases the paused flash and finishes it through the browser's animation lifecycle. */
+function finishFlash(studio: Studio, name: RegExp) {
+  const animations = head(studio, name).element().getAnimations();
+  expect(
+    animations.map((animation) =>
+      animation instanceof CSSAnimation ? animation.animationName : undefined,
+    ),
+  ).toEqual(['change-flash']);
+  for (const animation of animations) {
+    animation.play();
+    animation.finish();
+  }
 }
 
 test('a title change opens Annotate with Text in view, keeps focus and adds no history entry', async () => {
@@ -263,6 +283,7 @@ test('a played flash clears and returning to its tab or step never replays it', 
   const annotate = studio.getByRole('tab', { name: 'Annotate', exact: true });
   await expect.element(annotate).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => animationOf(studio, /^Text/)).toBe('change-flash');
+  finishFlash(studio, /^Text/);
   await expect.poll(() => animationOf(studio, /^Text/)).toBe('none');
 
   await studio.getByRole('tab', { name: 'Refine', exact: true }).click();
@@ -309,6 +330,7 @@ test('with a chart part selected, a change still flashes its own section and the
   await expect
     .element(studio.getByRole('button', { name: 'Clear the selection', exact: true }))
     .toHaveLength(1);
+  finishFlash(studio, /^Horizontal axis/);
   await expect.poll(() => animationOf(studio, /^Horizontal axis/)).toBe('none');
 
   await horizontal.click();
@@ -377,13 +399,7 @@ test('under reduced motion a change still opens its section and the reveal ends 
       original(query === '(prefers-reduced-motion: reduce)' ? 'all' : query),
     );
   onTestFinished(() => reduced.mockRestore());
-  // The stylesheet only animates under no-preference, which Vitest cannot emulate for CSS. A paused
-  // animation stands in for that: it never sends animationend, so only the reduced-motion path can
-  // end the reveal and take the flash off the head.
-  const still = document.createElement('style');
-  still.textContent = '* { animation-play-state: paused !important; }';
-  document.head.append(still);
-  onTestFinished(() => still.remove());
+  // connected pauses the change flash, so only the reduced-motion path can end this reveal.
   const { studio, request } = await connected();
   await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
   const text = head(studio, /^Text/).getByRole('button');
@@ -408,6 +424,7 @@ test('a chart type change switches to Chart type and reveals nothing, keeping a 
   await request.fill('Name the quarters');
   await studio.userEvent.keyboard('{Enter}');
   await settled(studio);
+  finishFlash(studio, /^Horizontal axis/);
   await expect.poll(() => animationOf(studio, /^Horizontal axis/)).toBe('none');
   await studio.getByRole('list', { name: 'What changed', exact: true }).getByRole('button').click();
   const clearMark = head(studio, /^Horizontal axis/).getByRole('button', {

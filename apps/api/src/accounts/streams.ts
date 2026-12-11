@@ -39,7 +39,7 @@ interface RegisteredStream {
 }
 
 /** Creates an empty registry using wall-clock time for expiry and revocation retention. */
-export function createStreamRegistry(now: () => number = Date.now): StreamRegistry {
+export function createStreamRegistry(now: () => number): StreamRegistry {
   const revokedMembers = new Map<string, Revocation>();
   const revokedSessions = new Map<string, Revocation>();
   const members = new Map<string, Set<RegisteredStream>>();

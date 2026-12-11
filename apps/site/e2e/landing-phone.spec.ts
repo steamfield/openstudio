@@ -52,14 +52,14 @@ async function expectNoPlaybar(section: Locator) {
 }
 
 test.describe('phone landing demos', () => {
-  test.skip(({ isMobile }) => !isMobile, 'the built page at phone widths');
   test.setTimeout(120_000);
   test.use({ viewport: { width: 375, height: 667 }, reducedMotion: 'no-preference' });
 
   // Boundary: the built, hydrated page with real scrolling and the real stage observer.
   test('the hero starts with its controls visible and docks its caption until Replay', async ({
     page,
-  }) => {
+  }, info) => {
+    test.skip(info.project.name !== 'mobile', 'the built page at phone widths');
     await page.goto('/');
     const hero = page.getByRole('region', { name: landingCopy.headline });
     await expect(hero.getByRole('group', { name: 'Demo controls' })).toBeVisible();
@@ -69,14 +69,16 @@ test.describe('phone landing demos', () => {
   // Boundary: the built, hydrated page with real scrolling and the real stage observer.
   test('refine starts with its controls visible and docks its caption until Replay', async ({
     page,
-  }) => {
+  }, info) => {
+    test.skip(info.project.name !== 'mobile', 'the built page at phone widths');
     await page.goto('/');
     await expectDockedRun(page.getByRole('region', { name: landingCopy.headings.refine }), 'Title');
   });
 
   for (const width of [360, 390]) {
     // Boundary: the built, hydrated page with real scrolling and the real stage observer.
-    test(`the hero does not scroll sideways mid-run at ${width}px`, async ({ page }) => {
+    test(`the hero does not scroll sideways mid-run at ${width}px`, async ({ page }, info) => {
+      test.skip(info.project.name !== 'mobile', 'the built page at phone widths');
       await page.setViewportSize({ width, height: 812 });
       await page.goto('/');
       const hero = page.getByRole('region', { name: landingCopy.headline });
@@ -97,7 +99,8 @@ test.describe('phone landing demos', () => {
   test('the pinned chart follows Title edits and pinch zoom leaves the page in place', async ({
     page,
     context,
-  }) => {
+  }, info) => {
+    test.skip(info.project.name !== 'mobile', 'the built page at phone widths');
     await page.goto('/');
     const hero = page.getByRole('region', { name: landingCopy.headline });
     const bar = hero.getByRole('group', { name: 'Demo controls' });
@@ -169,7 +172,10 @@ test.describe('phone landing demos', () => {
   });
 
   // Boundary: the built, hydrated page with real scrolling and the real stage observer.
-  test('reduced motion leaves each demo in its end state without a playbar', async ({ page }) => {
+  test('reduced motion leaves each demo in its end state without a playbar', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'mobile', 'the built page at phone widths');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     const hero = page.getByRole('region', { name: landingCopy.headline });
@@ -313,7 +319,11 @@ test('the fine pointer keeps the hero control in its inspector without playbars'
 test('landing controls use pointer size independently of viewport width', async ({
   browser,
   baseURL,
-}) => {
+}, info) => {
+  test.skip(
+    info.project.name !== 'desktop',
+    'the case creates its own fine and coarse pointer contexts',
+  );
   for (const width of [1280, 360]) {
     for (const hasTouch of [false, true]) {
       const context = await browser.newContext({

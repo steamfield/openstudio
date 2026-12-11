@@ -1,9 +1,7 @@
 /**
- * The editor's map boundaries past the given cases: a press that waits for a set before it
- * applies, which loads still apply to the open chart, presses on two charts, exports and the
- * Publish step for an unattached map, the canvas for a chart that is not a map, and a map whose
- * set fails: edits that do not need the set, an outside change, Try again and the canvas
- * sentence.
+ * Boundary presses keep one undo step, drop stale work and let another chart's press run.
+ * Unattached maps refuse exports with their sentence, and the canvas distinguishes unavailable
+ * boundaries from sets that loaded but could not attach.
  */
 import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { geographyLoadMessage, ProjectFormatError } from '@openstudio/core/errors';
@@ -24,20 +22,12 @@ import {
 import { mapOf } from '@openstudio/core/spec-kind';
 import { loadGeography } from '@openstudio/geography/load';
 import { createMemoryThemeStore } from '@openstudio/library/memory-theme-store';
-import { afterEach, beforeAll, expect, onTestFinished, test, vi } from 'vitest';
-import { parseAppRoute } from '../app/routes';
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import { forgetKey } from '../assistant/keys/vault';
 import { downloadCurrentEmbed } from '../editor/commands/downloads';
 import { downloadImageFile } from '../editor/commands/image-export';
 import { runOperation, runOperationWithBoundaries } from '../editor/commands/run-operation';
 import { type EditorAction, editorReducer, initialEditorState } from '../editor/state/state';
-import {
-  connectEndpoint,
-  recordedReply,
-  WARM_ASSISTANT_TIMEOUT,
-  warmAssistantPanel,
-} from '../test/assistant';
-import { saveStatus } from '../test/autosave';
 import { commandDeps } from '../test/command-deps';
 import { captureProjectDownload, captureProjectDownloadBytes } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
@@ -56,7 +46,6 @@ const STATE_ROWS: Row[] = [
   { State: 'Ohio', Rate: 3.1 },
 ];
 
-beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 afterEach(async () => {
   await forgetKey('custom');
   vi.restoreAllMocks();
@@ -91,22 +80,6 @@ function table(rows: Row[], title: string): StudioProject {
   return newProject(spec);
 }
 
-function undoButton(studio: Awaited<ReturnType<typeof renderStudio>>) {
-  return studio
-    .getByRole('main', { name: 'Canvas' })
-    .getByRole('button', { name: 'Undo', exact: true });
-}
-
-function documentMenu(studio: Awaited<ReturnType<typeof renderStudio>>, title: string) {
-  return studio.getByRole('button', { name: `${title}, document menu`, exact: true });
-}
-
-function openedChartId(): string {
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected an open chart.');
-  return route.id;
-}
-
 /** Command deps over the real reducer, starting from `project`, on that chart's route. */
 function editorOver(project: StudioProject) {
   const route = location.hash;
@@ -125,27 +98,6 @@ function editorOver(project: StudioProject) {
     navigate() {},
   });
   return { deps, actions, state: () => state };
-}
-
-/** Makes the world boundaries' module fail to load, as offline or with a stale chunk, for the rest of the file. */
-function failWorldAtlas() {
-  vi.doMock('world-atlas/countries-50m.json', () => {
-    throw new Error('Failed to fetch dynamically imported module.');
-  });
-}
-
-/** Answers the assistant endpoint with `call` once, and every other request as the network does. */
-function replyWith(call: OperationCall) {
-  const original = globalThis.fetch;
-  const responses = recordedReply(call);
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('http://localhost:11434/')) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    const next = responses.shift();
-    if (!next) throw new Error('Missing recorded response.');
-    return next();
-  });
 }
 
 test('A press that names a set not yet loaded waits for it, applies as one undo step, and ignores a second press', async () => {
@@ -282,144 +234,4 @@ test('A chart that is not a map draws with no boundaries notice', async () => {
   const studio = await renderStudio({ project: table(STATE_ROWS, 'Rates by state') });
   await expect.element(preview(studio).getByRole('columnheader', { name: /^State/ })).toBeVisible();
   await expect.element(studio.getByText(NOT_LOADED, { exact: true })).not.toBeInTheDocument();
-});
-
-// The tests below fail the world boundaries' module, which stays failed for the rest of the file.
-test('A press whose set will not load says so with the canvas sentence, logs once and changes nothing', async () => {
-  failWorldAtlas();
-  const warn = vi.spyOn(console, 'warn');
-  const { deps, actions } = editorOver(table([{ Country: 'Japan', Rate: 2.6 }], 'Rates'));
-  await expect(
-    runOperationWithBoundaries(deps, {
-      name: 'chartType.choose',
-      input: { type: 'choropleth', geography: 'world-countries' },
-    }),
-  ).resolves.toEqual({ status: 'not-loaded', message: NOT_LOADED });
-  expect(actions).toEqual([]);
-  expect(warn.mock.calls.map(([message]) => message)).toEqual([
-    'Could not load the World countries boundaries for chartType.choose.',
-  ]);
-});
-
-test('Publish for an unattached map says the export refusal once, in Embed, with no notice or log until a press', async () => {
-  failWorldAtlas();
-  const log = vi.spyOn(console, 'error');
-  const project = bundledMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]);
-  const studio = await renderStudio({ project, hash: '#/publish' });
-  const embed = studio.getByRole('group', { name: 'Embed', exact: true });
-  const download = embed.getByRole('button', { name: 'Download embed', exact: true });
-  await expect.element(download).toHaveAccessibleDescription(EXPORT_REFUSED);
-  await expect
-    .element(embed.getByRole('status'))
-    .toHaveTextContent("The map hasn't loaded yet.Press Try again on the map, then export.");
-  await expect.element(embed.getByRole('region', { name: 'Embed code' })).not.toBeInTheDocument();
-  await expect
-    .element(
-      studio
-        .getByRole('group', { name: 'Image', exact: true })
-        .getByRole('button', { name: 'Export image', exact: true }),
-    )
-    .toBeEnabled();
-  await expect
-    .element(studio.getByRole('region', { name: 'Notification' }))
-    .not.toBeInTheDocument();
-  expect(log.mock.calls).toEqual([]);
-});
-
-test('Try again while the set still fails loads it again and keeps the notice and the chart', async () => {
-  failWorldAtlas();
-  const warn = vi.spyOn(console, 'warn');
-  const project = bundledMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]);
-  const studio = await renderStudio({ project });
-  const notice = studio.getByText(NOT_LOADED, { exact: true });
-  await expect.element(notice).toBeVisible();
-  const opened = warn.mock.calls.length;
-
-  await studio.getByRole('button', { name: 'Try again', exact: true }).click();
-  await expect
-    .poll(() =>
-      warn.mock.calls
-        .slice(opened)
-        .map(([message]) => String(message))
-        .filter((message) => message.includes('boundaries')),
-    )
-    .toEqual(['Could not load the World countries boundaries again.']);
-  await expect.element(notice).toBeVisible();
-  await expect
-    .element(studio.getByRole('button', { name: 'Rates, document menu', exact: true }))
-    .toBeVisible();
-});
-
-test('On a map whose set will not load, a press that does not need the set applies and one that reads its regions says so', async () => {
-  failWorldAtlas();
-  const warn = vi.spyOn(console, 'warn');
-  const { deps, state } = editorOver(
-    bundledMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]),
-  );
-
-  const renamed = await runOperationWithBoundaries(deps, {
-    name: 'document.rename',
-    input: { title: 'Renamed' },
-  });
-  const assigned = await runOperationWithBoundaries(deps, {
-    name: 'map.assignRegion',
-    input: { place: 'Japan', featureId: '392' },
-  });
-
-  expect([renamed, assigned]).toEqual([
-    { status: 'applied' },
-    { status: 'not-loaded', message: NOT_LOADED },
-  ]);
-  expect(state().history.past.map(({ label }) => label)).toEqual(['Rename to “Renamed”']);
-  expect(warn.mock.calls.map(([message]) => message)).toEqual([
-    'Could not load the World countries boundaries for map.assignRegion.',
-  ]);
-});
-
-test('On a map whose set will not load, the assistant sets the title as one undo step and the notice stays', async () => {
-  failWorldAtlas();
-  replyWith({ name: 'text.set', input: { key: 'title', text: 'Assistant title' } });
-  const project = bundledMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]);
-  const studio = await renderStudio({ project });
-  const notice = studio.getByText(NOT_LOADED, { exact: true });
-  await expect.element(notice).toBeVisible();
-  await connectEndpoint(studio);
-  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
-  await expect.element(request).toBeEnabled();
-  await request.fill('Set the title');
-  await studio.userEvent.keyboard('{Enter}');
-
-  await expect
-    .element(studio.getByRole('button', { name: 'Assistant title, document menu', exact: true }))
-    .toBeVisible();
-  await expect
-    .element(studio.getByRole('log', { name: 'Conversation', exact: true }))
-    .toHaveAttribute('aria-busy', 'false');
-  await expect
-    .element(undoButton(studio))
-    .toHaveAccessibleDescription('Assistant: Set the title to “Assistant title”');
-  await expect.element(notice).toBeVisible();
-});
-
-test('A local file changed outside the editor while its set will not load replaces the map as one undo step and keeps the notice', async () => {
-  failWorldAtlas();
-  const project = bundledMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]);
-  const studio = await renderStudio({ store: 'local', project });
-  if (!studio.local) throw new Error('Expected a local server.');
-  const notice = studio.getByText(NOT_LOADED, { exact: true });
-  await expect.element(notice).toBeVisible();
-  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
-  const outside = { ...project, spec: { ...project.spec, chrome: { title: 'Outside rates' } } };
-
-  await studio.local.writeFile(`charts/${openedChartId()}.studio.json`, serializeProject(outside));
-
-  await expect.element(documentMenu(studio, 'Outside rates')).toBeVisible();
-  await expect
-    .element(undoButton(studio))
-    .toHaveAccessibleDescription('change made outside the editor');
-  await expect.element(notice).toBeVisible();
-  await undoButton(studio).click();
-  await expect.element(documentMenu(studio, 'Rates')).toBeVisible();
-  await expect.element(notice).toBeVisible();
-  await expect.element(undoButton(studio)).toBeDisabled();
 });

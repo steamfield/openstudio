@@ -102,16 +102,22 @@ test('the boundaries load only when the maps section nears the viewport', async 
   const errors = collectErrors(page);
   const requested: string[] = [];
   page.on('request', (request: Request) => {
-    if (MAP_CHUNK.test(new URL(request.url()).pathname)) requested.push(request.url());
+    const path = new URL(request.url()).pathname;
+    if (MAP_CHUNK.test(path)) requested.push(path.split('.')[0]);
   });
   await page.goto('/');
-  await page.waitForLoadState('networkidle');
-  expect(requested).toEqual([]);
-
+  const hero = page.getByRole('region', { name: landingCopy.headline, exact: true });
+  await expect(hero.locator('astro-island')).not.toHaveAttribute('ssr', '');
+  await expect(hero.getByRole('tab', { name: 'Refine', exact: true })).toBeVisible();
+  await page.evaluate(() => new Promise<void>((resolve) => requestIdleCallback(() => resolve())));
+  requested.push('scroll');
   const section = await showLiveMap(page);
-  expect(
-    requested.map((url) => new URL(url).pathname.match(MAP_CHUNK)?.[0]?.split('.')[0]).sort(),
-  ).toEqual(['/_astro/MapsDemo', '/_astro/load', '/_astro/states-10m']);
+  expect([requested[0], ...requested.slice(1).sort()]).toEqual([
+    'scroll',
+    '/_astro/MapsDemo',
+    '/_astro/load',
+    '/_astro/states-10m',
+  ]);
   await expect(section.getByText(NO_SCRIPT_NOTE, { exact: true })).toBeHidden();
   expect(errors).toEqual([]);
 });

@@ -2,8 +2,8 @@
 import { expect, test } from 'vitest';
 import { accountsServer } from '../../../test/local-server';
 import { OPENROUTER_KEY } from '../../../test/organization-assistant';
+import { savedKeyDate } from '../../../test/saved-key-date';
 import { renderStudio } from '../../../test/studio';
-import { memberDate } from '../../member-times';
 import { openRouterModels } from './catalog-fixture';
 
 test('a fresh server shows the complete ordered key list, empty models and exact default policy', async () => {
@@ -57,9 +57,10 @@ test('adding a key clears the credential and loads all 300 catalog models with a
   await row.getByRole('button', { name: 'Add key' }).click();
   await studio.getByLabelText('OpenRouter key', { exact: true }).fill(OPENROUTER_KEY);
   await studio.getByRole('button', { name: 'Save key', exact: true }).click();
+  await expect.element(row.getByText(/^Saved /)).toBeVisible();
   await expect
     .poll(() => row.element().textContent)
-    .toBe(`OpenRouterSaved ${memberDate(Date.now(), Date.now())}Replace keyRemove`);
+    .toBe(`OpenRouterSaved ${await savedKeyDate(server)}Replace keyRemove`);
   await expect
     .element(studio.getByLabelText('OpenRouter key', { exact: true }))
     .not.toBeInTheDocument();
@@ -157,9 +158,10 @@ test('a refused key can be corrected and saved without closing its form', async 
   await input.fill(OPENROUTER_KEY);
   await studio.getByRole('button', { name: 'Save key', exact: true }).click();
   await expect.element(studio.getByText('0 of 1 allowed', { exact: true })).toBeVisible();
+  await expect.element(row.getByText(/^Saved /)).toBeVisible();
   await expect
     .poll(() => row.element().textContent)
-    .toBe(`OpenRouterSaved ${memberDate(Date.now(), Date.now())}Replace keyRemove`);
+    .toBe(`OpenRouterSaved ${await savedKeyDate(server)}Replace keyRemove`);
 });
 
 test('a provider outage appears in the key row as the server message', async () => {

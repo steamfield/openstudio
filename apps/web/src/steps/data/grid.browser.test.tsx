@@ -106,12 +106,8 @@ test('choosing two samples before the first saves creates only the first sample'
   const studio = await renderStudio({ hash: '#/data' });
   const release = await holdChartWrites();
   try {
-    await studio
-      .getByRole('button', { name: 'A clear comparison', exact: true })
-      .click({ timeout: 3000 });
-    await studio
-      .getByRole('button', { name: 'A geographic lens', exact: true })
-      .click({ timeout: 3000 });
+    await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
+    await studio.getByRole('button', { name: 'A geographic lens', exact: true }).click();
   } finally {
     await release();
   }

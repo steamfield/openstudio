@@ -45,7 +45,7 @@ test.beforeEach(async ({ page }, info) => {
   await openEditor(page);
 });
 
-test('imports, corrects data, recommends a chart, edits, undoes, reloads, and exports without JSON', async ({
+test('imports, corrects data, recommends a chart, edits, undoes, reloads, and exports without JSON', { tag: '@local-store' }, async ({
   page,
 }) => {
   await importData(page, 'country,value,code\nJapan,84.7,001\nBrazil,75.8,002');

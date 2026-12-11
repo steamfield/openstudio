@@ -123,9 +123,16 @@ test('a quoted current revision saves and a stale revision keeps the complete cu
 });
 
 test('member purge returns forbidden, retains trash and logs its request id and code', async () => {
-  const { store, request } = fixture();
+  const { store, request, attribution } = fixture();
   await request('/charts/chart-1', put('*'));
-  await store.delete('chart-1', 50);
+  const deleted = await request('/charts/chart-1?at=50', { method: 'DELETE' });
+  expect([deleted.status, await deleted.text()]).toEqual([204, '']);
+  const deletedList = {
+    charts: [{ ...expected, ...attribution, revision: 2, deletedAt: 50 }],
+    misnamed: [],
+  };
+  const before = await request('/charts?includeDeleted=1');
+  expect([before.status, await before.json()]).toEqual([200, deletedList]);
   const response = await request('/purge', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -146,6 +153,8 @@ test('member purge returns forbidden, retains trash and logs its request id and 
     },
     { meta: { ...expected, revision: 2, deletedAt: 50 }, body },
   ]);
+  const after = await request('/charts?includeDeleted=1');
+  expect([after.status, await after.json()]).toEqual([200, deletedList]);
   expect(records.filter((r) => r.msg === 'request' && r.status === 403)).toEqual([
     {
       level: 'info',

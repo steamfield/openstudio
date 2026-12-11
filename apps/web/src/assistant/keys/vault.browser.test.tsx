@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 const databaseName = 'openstudio-keys';
 const openrouterKey = 'sk-or-v1-abc3f9a';
 const customKey = 'local-密钥-abcd';
-const baseUrl = 'http://localhost:11434/v1';
+const baseUrl = 'http://assistant.test/v1';
 const rememberedLine = { provider: 'openrouter', label: '••••3f9a', remembered: true };
 
 beforeEach(async () => {

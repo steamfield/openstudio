@@ -2,13 +2,14 @@
 
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { annotationRow } from '../test/annotate-step';
 import { holdAutosave, runPendingAutosave, saveStatus } from '../test/autosave';
 import { storedTitle } from '../test/chart-lock';
 import { SAMPLE_TITLE } from '../test/document-menu';
 import { annotatedProject } from '../test/fixtures/annotate-projects';
 import { renderStudio } from '../test/studio';
+import { expectTooltip } from '../test/tooltip';
 import { preview, type Studio, sectionHead } from '../test/visualize-step';
 
 const textbox = (studio: Studio, name: string) =>
@@ -31,18 +32,16 @@ test('Title updates on each key without dropping focus, remounting or replaying'
   const title = textbox(studio, 'Title');
   await title.fill('');
   let typed = '';
+  // Three real keys prove the per-key rule; each one redraws the chart, so more add time, not coverage.
   for (const key of 'Rev') {
     typed += key;
-    await studio.userEvent.type(title, key);
+    await studio.userEvent.keyboard(key);
     await expect.element(preview(studio).getByText(typed, { exact: true })).toBeVisible();
     await expect.element(title).toHaveFocus();
     expect(svg?.isConnected).toBe(true);
     expect(chart.querySelector('svg')).toBe(svg);
     expect(chart.querySelector('.oc-animate')).toBeNull();
   }
-  await studio.userEvent.type(title, 'enue growth');
-  await expect.element(preview(studio).getByText('Revenue growth', { exact: true })).toBeVisible();
-  await expect.element(title).toHaveFocus();
 });
 
 test('blur leaves one final named step; Undo and Redo restore chart and Title together', async () => {
@@ -54,21 +53,7 @@ test('blur leaves one final named step; Undo and Redo restore chart and Title to
   await expect
     .element(undo(studio))
     .toHaveAccessibleDescription('Set the title to “Revenue growth”');
-  await vi.waitFor(
-    async () => {
-      await undo(studio).unhover();
-      await undo(studio).hover();
-      await expect
-        .element(
-          studio
-            .getByRole('tooltip')
-            .filter({ hasText: /^Undo: set the title to “Revenue growth”$/ }),
-          { timeout: 1000 },
-        )
-        .toBeVisible();
-    },
-    { timeout: 10000, interval: 200 },
-  );
+  await expectTooltip(studio, undo(studio), /^Undo: set the title to “Revenue growth”$/);
   await undo(studio).click();
   await expect.element(preview(studio).getByText(SAMPLE_TITLE, { exact: true })).toBeVisible();
   await expect.element(textbox(studio, 'Title')).toHaveValue(SAMPLE_TITLE);
@@ -119,7 +104,7 @@ test('live Title autosaves while still focused and blur saves the complete text'
   await runPendingAutosave(studio);
   await expect.poll(() => storedTitle(id)).toBe('Rev');
   await expect.element(textbox(studio, 'Title')).toHaveFocus();
-  await studio.userEvent.type(textbox(studio, 'Title'), 'enue growth');
+  await textbox(studio, 'Title').fill('Revenue growth');
   await studio.userEvent.tab();
   await expect.poll(() => storedTitle(id)).toBe('Revenue growth');
   await undo(studio).click();

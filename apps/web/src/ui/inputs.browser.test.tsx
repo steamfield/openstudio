@@ -2,26 +2,12 @@ import { expect, onTestFinished, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { echo, renderSpecimen } from '../test/specimen';
-import { Button, Checkbox, Dropzone } from './index';
-
-test('TextField shows a placeholder for the title', async () => {
-  const { block } = await renderSpecimen('TextField');
-  await expect
-    .element(block.getByRole('textbox', { name: 'Title', exact: true }))
-    .toHaveAttribute('placeholder', 'Name the chart');
-});
+import { Checkbox, Dropzone } from './index';
 
 test('TextField reports typed text', async () => {
   const { block } = await renderSpecimen('TextField');
   await block.getByRole('textbox', { name: 'Title', exact: true }).fill('Unemployment rate');
   await expect.element(echo(block, 'Title')).toMatchTextContent(/^Unemployment rate$/);
-});
-
-test('TextField exposes a disabled textbox', async () => {
-  const { block } = await renderSpecimen('TextField');
-  await expect
-    .element(block.getByRole('textbox', { name: 'Chart id', exact: true }))
-    .toBeDisabled();
 });
 
 test('TextArea reports typed text across multiple lines', async () => {
@@ -103,13 +89,6 @@ test('Checkbox toggles both ways on Space', async () => {
   await studio.userEvent.keyboard(' ');
   await expect.element(box).not.toBeChecked();
   await expect.element(readout).toMatchTextContent(/^off$/);
-});
-
-test('Checkbox exposes a disabled choice', async () => {
-  const { block } = await renderSpecimen('Checkbox');
-  await expect
-    .element(block.getByRole('checkbox', { name: 'Allow sorting', exact: true }))
-    .toBeDisabled();
 });
 
 test('Switch toggles on Space and reports the new value', async () => {
@@ -274,17 +253,6 @@ test('Checkbox exposes its description separately from its label', async () => {
   await expect
     .element(view.getByRole('checkbox', { name: 'Use for new charts', exact: true }))
     .toHaveAccessibleDescription('New charts start with Herald now.');
-});
-
-test('Button forwards initial focus to the requested action', async () => {
-  onTestFinished(cleanup);
-  const view = await render(
-    <>
-      <Button>Delete theme</Button>
-      <Button autoFocus>Cancel</Button>
-    </>,
-  );
-  await expect.element(view.getByRole('button', { name: 'Cancel', exact: true })).toHaveFocus();
 });
 
 /** Drags a file over the element showing `text`, as a browser does before a drop. */

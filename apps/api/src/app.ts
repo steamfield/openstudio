@@ -132,7 +132,7 @@ function accountServices(options: AppOptions) {
   if (options.mode === 'accounts' && (!deps || !options.site))
     throw new Error('Accounts mode needs accounts services and a site.');
   if (!deps) return { accounts: undefined, streams: undefined };
-  const streams = createStreamRegistry();
+  const streams = createStreamRegistry(deps.clock.now);
   const accessChanged = deps.sessions.accessChanged.bind(deps.sessions);
   const sessions = {
     ...deps.sessions,

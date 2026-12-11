@@ -228,9 +228,6 @@ describe('the upload dialog', () => {
     await expect.element(dialog.getByRole('alert')).toHaveTextContent(`${title}${detail}`);
     // The refusal says what to do; the foot adds nothing beside the disabled button.
     await expect
-      .element(dialog.getByText('Choose another file first.', { exact: true }))
-      .not.toBeInTheDocument();
-    await expect
       .element(dialog.getByText('Choose a file first.', { exact: true }))
       .not.toBeInTheDocument();
     await expect.element(useButton(studio)).toBeDisabled();

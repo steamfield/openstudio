@@ -56,7 +56,7 @@ import { forgetKey, getKey, keepKey, keyLines } from './keys/vault';
 import { KEYS_DATABASE } from './keys/vault-names';
 import { useAssistant } from './useAssistant';
 
-const CUSTOM_BASE_URL = 'http://localhost:11434/v1';
+const CUSTOM_BASE_URL = 'http://assistant.test/v1';
 const TEST_KEY = 'sk-or-v1-test0000';
 const TEST_MODEL = 'gpt-6.1-sol';
 const SECOND_MODEL = 'untested-model';
@@ -405,7 +405,7 @@ describe('assistant-copy', () => {
         CUSTOM_BASE_URL,
       ),
     ).toBe(
-      'localhost:11434 did not answer this page. It may not be running, or it turns away requests from web pages. For Ollama, add this site to OLLAMA_ORIGINS. In LM Studio, turn on CORS in the server settings.',
+      'assistant.test did not answer this page. It may not be running, or it turns away requests from web pages. For Ollama, add this site to OLLAMA_ORIGINS. In LM Studio, turn on CORS in the server settings.',
     );
   });
 });

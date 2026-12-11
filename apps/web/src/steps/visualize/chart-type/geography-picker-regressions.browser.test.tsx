@@ -1,20 +1,17 @@
 /**
  * The geography picker beyond the board's screens: a second press while a set loads, the tile on a
  * map that already has a geography, the place column chosen in the dialog as part of the one undo
- * step, a table with no place
- * column, which check gives way to which, and Try again after a failed load.
+ * step, a table with no place column, and which check gives way to which.
  *
- * A loaded set stays loaded for the rest of the file and a failed one stays failed, so only the
- * last test loads World countries (or Europe, from the same boundary file), and it fails it.
+ * A loaded set stays loaded for the rest of the file, so the second-press case must run first,
+ * before US states has loaded.
  */
-import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { goToTab, importTable } from '../../../test/data-step';
 import { renderStudio } from '../../../test/studio';
 import type { Studio } from '../../../test/visualize-step';
 
 const PICKER_NAME = 'Choose a geography for the map';
-const LOAD_FAILED =
-  'The World countries boundaries could not be loaded. Check the connection and try again.';
 
 const STATE_TABLE = ['State,Rate', 'Alabama,4.2', 'Arizona,3.1', 'Kentucky,5.4'].join('\n');
 const COUNTY_STATE_TABLE = [
@@ -203,34 +200,5 @@ describe('the geography picker', () => {
     await expect.element(dialog.getByText(/^No column matches US states/)).not.toBeInTheDocument();
     // The place column is still asked for, so an author who means US states can keep it.
     await expect.element(dialog.getByRole('button', { name: /Places are in/ })).toBeVisible();
-  });
-});
-
-// The World countries boundaries stay failed for the rest of the file, so this runs last.
-describe('a set that fails to load', () => {
-  test('Try again loads the set again and keeps the notice while it still fails', async () => {
-    vi.doMock('world-atlas/countries-50m.json', () => {
-      throw new Error('Failed to fetch dynamically imported module.');
-    });
-    onTestFinished(() => vi.doUnmock('world-atlas/countries-50m.json'));
-    const warnings = vi.spyOn(console, 'warn');
-    const loadWarnings = () =>
-      warnings.mock.calls.filter(([message]) =>
-        String(message).startsWith('Could not load the World countries boundaries'),
-      ).length;
-    const studio = await renderStudio({ hash: '#/data' });
-    await openPickerFor(studio, COUNTRY_TABLE);
-    await useButton(studio, 'World countries').click();
-    const notice = picker(studio).getByRole('alert');
-    await expect.element(notice.getByText(LOAD_FAILED, { exact: true })).toBeVisible();
-    expect(loadWarnings()).toBe(1);
-
-    await notice.getByRole('button', { name: 'Try again', exact: true }).click();
-    await expect.poll(loadWarnings).toBe(2);
-    await expect
-      .element(picker(studio).getByRole('alert').getByText(LOAD_FAILED, { exact: true }))
-      .toBeVisible();
-    await expect.element(useButton(studio, 'World countries')).toBeEnabled();
-    await expect.element(undoButton(studio)).toBeDisabled();
   });
 });

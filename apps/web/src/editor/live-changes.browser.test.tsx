@@ -199,6 +199,7 @@ test('unsaved edits survive an outside event and the next save reports the folde
       .map((element) => element.getAttribute('aria-label')),
   ).toEqual(['Unsaved in this tab, document menu']);
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
+  // Drop the held debounce: only the pagehide request can complete this save.
   vi.useRealTimers();
   const notice = studio.getByRole('region', { name: 'Notification' });
   await expect
@@ -393,6 +394,7 @@ test('Keep pressed while stopped retries the overwrite and clears the conflict a
   await renameDocument(studio, 'Keep this version through restart');
   await outsideWrite(studio, titled(initial, 'Conflicting outside version'));
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
+  // Drop the held debounce: only the pagehide request can complete this save.
   vi.useRealTimers();
   const notice = studio.getByRole('region', { name: 'Notification' });
   const keep = notice.getByRole('button', { name: "Keep this tab's version", exact: true });
@@ -463,6 +465,7 @@ test('an outside write loses no LiveInput frame racing the autosave debounce and
   await outsideWrite(studio, titled(initial, 'Outside while the next frame is unsaved'));
   expect(reloads).toEqual([]);
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
+  // Drop the held debounce: only the pagehide request can complete this save.
   vi.useRealTimers();
   await expect
     .element(studio.getByRole('region', { name: 'Notification' }))

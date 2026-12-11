@@ -24,3 +24,9 @@ Object.defineProperty(navigator, 'clipboard', {
 beforeEach(() => {
   copied = '';
 });
+
+// Classic scrollbars reserve a gutter on Linux; overlay scrollbars do not on macOS.
+// Pin the canvas and grid's available width once for every browser test.
+const noScrollbars = document.createElement('style');
+noScrollbars.textContent = '* { scrollbar-width: none; }';
+document.head.append(noScrollbars);

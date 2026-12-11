@@ -56,7 +56,8 @@ function collectConsole(page: Page) {
 test.describe('opening and closing', () => {
   test('the toggle chord opens the dialog with focus in the input, and closes it again', async ({
     page,
-  }) => {
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'search behavior is the same on the phone');
     await gotoReady(page, DOC);
     const chord = await toggleChord(page);
     await page.keyboard.press(chord);
@@ -66,7 +67,10 @@ test.describe('opening and closing', () => {
     await expect(dialog(page)).toBeHidden();
   });
 
-  test('"/" opens the dialog, and typing "/" in its input stays in the input', async ({ page }) => {
+  test('"/" opens the dialog, and typing "/" in its input stays in the input', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'search behavior is the same on the phone');
     await gotoReady(page, DOC);
     await page.keyboard.press('/');
     await expect(input(page)).toBeFocused();
@@ -75,7 +79,8 @@ test.describe('opening and closing', () => {
     await expect(dialog(page)).toBeVisible();
   });
 
-  test('Escape closes the dialog and focus returns to the trigger', async ({ page }) => {
+  test('Escape closes the dialog and focus returns to the trigger', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'search behavior is the same on the phone');
     await gotoReady(page, DOC);
     await trigger(page).click();
     await expect(input(page)).toBeFocused();
@@ -86,7 +91,8 @@ test.describe('opening and closing', () => {
 
   test('Escape returns focus to the article link that had it when search opened', async ({
     page,
-  }) => {
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'search behavior is the same on the phone');
     await gotoReady(page, DOC);
     const link = page.getByRole('main').getByRole('link').first();
     await link.focus();
@@ -97,7 +103,8 @@ test.describe('opening and closing', () => {
     await expect(link).toBeFocused();
   });
 
-  test('text typed before the index arrives is searched once it does', async ({ page }) => {
+  test('text typed before the index arrives is searched once it does', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'search behavior is the same on the phone');
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -117,7 +124,8 @@ test.describe('opening and closing', () => {
 
   test('closing mid-search and reopening shows the results for what is in the input', async ({
     page,
-  }) => {
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'search behavior is the same on the phone');
     await gotoReady(page, DOC);
     await page.keyboard.press('/');
     await page.keyboard.type('local');
@@ -133,7 +141,8 @@ test.describe('opening and closing', () => {
 test.describe('results', () => {
   test('"local" lists its groups in area order, with the local mode page under Run OpenStudio', async ({
     page,
-  }) => {
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'search behavior is the same on the phone');
     await gotoReady(page, DOC);
     await searchFor(page, 'local');
     // Each group's name is the visible heading it is labelled by.
@@ -156,7 +165,8 @@ test.describe('results', () => {
 
   test('Enter on "local" goes to the best match, the local mode page, not the first group\'s first result', async ({
     page,
-  }) => {
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'search behavior is the same on the phone');
     await gotoReady(page, DOC);
     await searchFor(page, 'local');
     await page.keyboard.press('Enter');
@@ -165,7 +175,8 @@ test.describe('results', () => {
 
   test("Enter pressed while a newer query loads follows that query's best result", async ({
     page,
-  }) => {
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'search behavior is the same on the phone');
     await gotoReady(page, DOC);
     await searchFor(page, 'blog');
     await input(page).fill('local');
@@ -173,7 +184,10 @@ test.describe('results', () => {
     await page.waitForURL((url) => url.pathname === LOCAL_MODE);
   });
 
-  test('typing "age" then "agent" leaves no result from "age" on screen', async ({ page }) => {
+  test('typing "age" then "agent" leaves no result from "age" on screen', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'search behavior is the same on the phone');
     await gotoReady(page, DOC);
     await trigger(page).click();
     await input(page).pressSequentially('age');
@@ -186,7 +200,8 @@ test.describe('results', () => {
     }
   });
 
-  test('ArrowDown moves the active result and Enter goes to it', async ({ page }) => {
+  test('ArrowDown moves the active result and Enter goes to it', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'search behavior is the same on the phone');
     await gotoReady(page, DOC);
     await searchFor(page, 'local');
     const field = input(page);
@@ -203,7 +218,8 @@ test.describe('results', () => {
     await page.waitForURL((url) => `${url.pathname}${url.hash}` === href);
   });
 
-  test('a query with no matches says so', async ({ page }) => {
+  test('a query with no matches says so', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'search behavior is the same on the phone');
     await gotoReady(page, DOC);
     await trigger(page).click();
     await input(page).fill('wombat');
@@ -213,7 +229,8 @@ test.describe('results', () => {
 
   test('when pagefind.js cannot load, the dialog says so and the console says why, once', async ({
     page,
-  }) => {
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'search behavior is the same on the phone');
     const { errors, warnings } = collectConsole(page);
     await page.route('**/pagefind/pagefind.js', (route) => route.fulfill({ status: 404 }));
     await gotoReady(page, DOC);
@@ -227,20 +244,30 @@ test.describe('results', () => {
 test.describe('loading and layout', () => {
   test('no search code or index loads before the trigger is hovered, and hovering preloads both', async ({
     page,
-  }) => {
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'hover preloading uses the desktop pointer');
     const requests: string[] = [];
-    const isSearchCode = (request: Request) => /\/pagefind\/|search-dialog/.test(request.url());
+    const isSearchCode = (request: Request) =>
+      /\/pagefind\/pagefind\.js$|search-dialog/.test(request.url());
     page.on('request', (request) => {
-      if (isSearchCode(request)) requests.push(request.url());
+      if (isSearchCode(request))
+        requests.push(new URL(request.url()).pathname.replace(/\.[\w-]+\.js$/, ''));
     });
     await gotoReady(page, DOC);
-    await page.waitForLoadState('networkidle');
-    expect(requests).toEqual([]);
-    const dialogChunk = page.waitForRequest(/search-dialog/);
-    const index = page.waitForRequest(/\/pagefind\/pagefind\.js$/);
+    await page.evaluate(() => new Promise<void>((resolve) => requestIdleCallback(() => resolve())));
+    requests.push('hover');
     await trigger(page).hover();
-    await dialogChunk;
-    await index;
+    await expect
+      .poll(
+        () =>
+          requests.includes('/_astro/search-dialog') && requests.includes('/pagefind/pagefind.js'),
+      )
+      .toBe(true);
+    expect([requests[0], ...requests.slice(1).sort()]).toEqual([
+      'hover',
+      '/_astro/search-dialog',
+      '/pagefind/pagefind.js',
+    ]);
   });
 
   for (const path of [DOC, '/', '/blog/']) {
