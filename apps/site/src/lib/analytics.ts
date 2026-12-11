@@ -167,13 +167,13 @@ const loadPostHog: Loader = async () => {
   return import('posthog-js');
 };
 
-/** Loads posthog-js and starts capturing, once per page; does nothing without a key. */
+/** Returns true when this call starts analytics for the page. */
 export async function initAnalytics(
   config: AnalyticsConfig,
   load: Loader = loadPostHog,
-): Promise<void> {
+): Promise<boolean> {
   const { key } = config;
-  if (!key || typeof window === 'undefined' || queue || client) return;
+  if (!key || typeof window === 'undefined' || queue || client) return false;
   queue = [];
   let posthog: Pick<PostHog, 'init'>;
   try {
@@ -182,7 +182,7 @@ export async function initAnalytics(
     // An ad blocker or a network failure stopped the SDK: analytics is optional, so
     // drop the queue and leave it off; later calls are no-ops and nothing rejects.
     queue = undefined;
-    return;
+    return false;
   }
   posthog.init(key, {
     api_host: config.host || 'https://us.i.posthog.com',
@@ -232,6 +232,7 @@ export async function initAnalytics(
     before_send: beforeSend(config.site),
     loaded: (instance) => onLoaded(instance, key, config.consent),
   });
+  return true;
 }
 
 /** Captures one catalog event, queued until the SDK has loaded. */

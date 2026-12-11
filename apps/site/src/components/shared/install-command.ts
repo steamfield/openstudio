@@ -7,6 +7,18 @@
 import { enhanceCopyButtons } from '@steamfield/ui/copy';
 import { createTabs } from '@steamfield/ui/tabs';
 
+type InstallCopyProps = { method: 'git_clone'; section: 'run_options' };
+
+export function watchInstallCopies(doc: Document, send: (props: InstallCopyProps) => void): void {
+  doc.addEventListener('sf:copy', (event) => {
+    if (!(event.target instanceof HTMLButtonElement)) return;
+    if (!event.target.hasAttribute('data-track-install-copy')) return;
+    if (event instanceof CustomEvent && event.detail?.ok === true) {
+      send({ method: 'git_clone', section: 'run_options' });
+    }
+  });
+}
+
 /** Clears the copy result text and state in every panel of one install command. */
 function clearCopyResults(root: HTMLElement) {
   for (const node of root.querySelectorAll<HTMLElement>(

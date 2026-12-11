@@ -49,6 +49,7 @@ const panelId = (option: RunOption) => `run-${option.id}`;
             class="install-command-copy"
             hidden
             data-copy-command
+            data-track-install-copy={option.id === "host" ? "" : undefined}
             aria-controls={`${panelId(option)}-command`}
             aria-label="Copy command"
           >

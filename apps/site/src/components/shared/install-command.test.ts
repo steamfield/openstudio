@@ -10,9 +10,9 @@ import { within } from '@testing-library/dom';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { Window } from 'happy-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { RunOption } from '../../landing/copy';
+import { landingCopy, type RunOption } from '../../landing/copy';
 import RunOptions from '../landing/run/RunOptions.astro';
-import { wireInstallCommands } from './install-command';
+import { watchInstallCopies, wireInstallCommands } from './install-command';
 
 const COMMANDS = [
   'bun install --frozen-lockfile && bun run build',
@@ -39,12 +39,16 @@ const optionsFor = (prefix: string): RunOption[] => [
 ];
 
 let markup = '';
+let landingMarkup = '';
 
 beforeAll(async () => {
   const container = await AstroContainer.create();
   const render = (prefix: string) =>
     container.renderToString(RunOptions, { props: { options: optionsFor(prefix) } });
   markup = (await render('first')) + (await render('second'));
+  landingMarkup = await container.renderToString(RunOptions, {
+    props: { options: [...landingCopy.run, ...optionsFor('other').slice(1)] },
+  });
 });
 
 let unwire = () => {};
@@ -59,6 +63,7 @@ function installDom() {
   vi.stubGlobal('history', window.history);
   const globals = [
     'HTMLElement',
+    'HTMLButtonElement',
     'HTMLDetailsElement',
     'Element',
     'Node',
@@ -132,6 +137,45 @@ describe('RunOptions', () => {
     copyButton(first).click();
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     expect(writeText).toHaveBeenCalledWith(COMMANDS[1]);
+  });
+
+  it('reports the Git clone command only after a successful copy', async () => {
+    installDom();
+    const run = document.body;
+    run.innerHTML = landingMarkup;
+    unwire = wireInstallCommands(document);
+    const sent: unknown[] = [];
+    watchInstallCopies(document, (props) => sent.push(props));
+
+    stubClipboard(async () => {
+      throw new Error('Clipboard blocked');
+    });
+    document.execCommand = () => false;
+    tab(run, 'On your host').click();
+    copyButton(run).click();
+    const status = within(shownPanel(run)).getByRole('status');
+    await vi.waitFor(() =>
+      expect(status.textContent).toBe(
+        'Copy failed. The command is selected; press Cmd+C or Ctrl+C.',
+      ),
+    );
+    expect(sent).toEqual([]);
+
+    stubClipboard(async () => {});
+    tab(run, 'Command 2').click();
+    copyButton(run).click();
+    await vi.waitFor(() =>
+      expect(within(shownPanel(run)).getByRole('status').textContent).toBe('Copied to clipboard.'),
+    );
+    expect(sent).toEqual([]);
+
+    const clipboard = Promise.withResolvers<void>();
+    stubClipboard(() => clipboard.promise);
+    tab(run, 'On your host').click();
+    copyButton(run).click();
+    expect(sent).toEqual([]);
+    clipboard.resolve();
+    await vi.waitFor(() => expect(sent).toEqual([{ method: 'git_clone', section: 'run_options' }]));
   });
 
   it("clears a failed copy's message when the reader switches managers", async () => {
