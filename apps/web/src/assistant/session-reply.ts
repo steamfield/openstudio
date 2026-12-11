@@ -110,7 +110,8 @@ interface EarlyEndingRecord {
   step: UndoTarget | null;
 }
 type EarlyChangesOutcome = 'kept' | 'undone';
-function assistantGroup(replyId: string): string {
+/** The edit group a reply records its changes into. */
+export function assistantGroup(replyId: string): string {
   return `assistant:${replyId}`;
 }
 

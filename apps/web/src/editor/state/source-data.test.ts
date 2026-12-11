@@ -113,6 +113,17 @@ it('a viewer reopening a populated chart retires its pending request', () => {
   );
 });
 
+it.each<[EditorState['access'], FindDataRequest | null]>([
+  ['owner', null],
+  ['viewer', request],
+])('a chart still waiting for data, reopened as %s, keeps its request only for a viewer', (access, kept) => {
+  const start = { ...waitingState(), access };
+  const project = pendingTableProject(request.summary.name);
+  const next = editorReducer(start, { type: 'chartOpened', project, revision: 2 });
+  expect(next.history.present).toBe(project);
+  expect(next.findDataRequest).toEqual(kept);
+});
+
 it.each<EditorState['access']>([
   'owner',
   'viewer',

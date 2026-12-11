@@ -223,6 +223,7 @@ Scaffold: e6e674f1
 - Lane 2/b asked: `cli/` modules need `node:path`, `node:util` and `node:os`, which `boundaries.grit` bans outside an allowlist. Answered: add `cli/.*` to that allowlist (it already lists `accounts/.*`, `backup-command.ts`, `system.ts`); the `bun:`, Bun global and `process` bans stay. Lane widened to the grit file and `backup-command.ts` (imports `parseLocalArgs` from `main.ts`).
 - Lane 2/d asked to add a TypeScript 6 alias to `apps/web` for the AST parser (web resolves TypeScript 7, which has no `createSourceFile`). Answered: no manifest change; use the specifier regex `workspace-boundary.test.ts` already uses in the same project.
 - Lane 2/c's `review: lane` folds into the final review (standing rule: opus reviews at phase ends and the final only). Its OpenAPI documents compare byte-identical before and after.
+- Final review (opus): no behavior change found in the assistant split, the main.ts split, requireAdmin or the folder-boundary table. Five fixes, all applied: docs/authoring.md's two change-section paths, AGENTS.md's imports invariant naming folder-boundary.test.ts, one exported `assistantGroup` for the reply's edit group, a test that a source-less chart reopened as a viewer keeps its data request (seen failing with the viewer branch removed), and a duplicated doc comment.
 
 ## Follow-ups
 

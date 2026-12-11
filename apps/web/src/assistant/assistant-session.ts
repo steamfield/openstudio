@@ -22,7 +22,7 @@ import { createSessionCandidates } from './session-candidates';
 import { createSessionConnection } from './session-connection';
 import { createSessionFindData } from './session-find-data';
 import type { SessionHost } from './session-host';
-import { createSessionReply } from './session-reply';
+import { assistantGroup, createSessionReply } from './session-reply';
 
 /** A finished chart candidate built without editing the chart. */
 export type { ChartCandidate } from './candidate-builder';
@@ -480,7 +480,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function replyFinished(replyId: string, recordVersion: number): void {
-    deps.commands.dispatch({ type: 'editGroupClosed', group: `assistant:${replyId}` });
+    deps.commands.dispatch({ type: 'editGroupClosed', group: assistantGroup(replyId) });
     state.checkInterruption = null;
     state.activeAbort = null;
     state.activeReplyId = null;

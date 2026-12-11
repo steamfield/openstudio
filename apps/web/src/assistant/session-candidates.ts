@@ -1,4 +1,3 @@
-/** Builds chart candidates on scratch projects and applies a chosen candidate as one edit. */
 /** Builds chart candidates on scratch projects and applies the chosen candidate as one edit. */
 import {
   type ReplyEnding,
