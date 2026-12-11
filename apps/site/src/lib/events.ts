@@ -7,6 +7,8 @@
 /** Every event name the site sends. */
 export const Events = {
   installCopied: 'install_copied',
+  outboundClicked: 'outbound_clicked',
+  ctaClicked: 'cta_clicked',
   docsLinkClicked: 'docs_link_clicked',
   demoInteracted: 'demo_interacted',
 } as const;

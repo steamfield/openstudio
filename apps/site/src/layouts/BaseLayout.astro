@@ -95,8 +95,11 @@ const pageTitle = path === '/' ? `${site.name}: ${title}` : `${title} | ${site.n
     <script>
       import { enhanceStarButtons } from "@steamfield/ui/github-star";
       import { initReveal } from "@steamfield/ui/reveal";
-      import { initAnalytics } from "../lib/analytics";
+      import { watchInstallCopies } from "../components/shared/install-command";
+      import { initAnalytics, track } from "../lib/analytics";
       import { createSiteConsent, showConsentBanner } from "../lib/consent";
+      import { Events } from "../lib/events";
+      import { watchEditorEntries, watchOutboundClicks } from "../lib/outbound";
       import "../scripts/site";
       import "../scripts/search";
 
@@ -119,6 +122,11 @@ const pageTitle = path === '/' ? `${site.name}: ${title}` : `${title} | ${site.n
           host: import.meta.env.PUBLIC_POSTHOG_HOST,
           site: "openstudio",
           consent,
+        }).then((initialized) => {
+          if (!initialized) return;
+          watchOutboundClicks(document, (props) => track(Events.outboundClicked, props));
+          watchEditorEntries(document, (props) => track(Events.ctaClicked, props));
+          watchInstallCopies(document, (props) => track(Events.installCopied, props));
         });
         showConsentBanner(consent);
       }

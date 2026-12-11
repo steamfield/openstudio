@@ -120,10 +120,11 @@ describe('without a key', () => {
   it('never loads the SDK and every call is a silent no-op', async () => {
     const load = vi.fn(pipeline.load);
     const warn = vi.spyOn(console, 'warn');
-    await analytics.initAnalytics(
+    const initialized = await analytics.initAnalytics(
       { key: '', site: 'openstudio', consent: consentStore('granted') },
       load,
     );
+    expect(initialized).toBe(false);
     analytics.track(testEvent);
     expect(load).not.toHaveBeenCalled();
     expect(pipeline.captured()).toEqual([]);
@@ -405,10 +406,11 @@ describe('init', () => {
 
   it('initializes once across repeated calls', async () => {
     const load = vi.fn(pipeline.load);
-    await Promise.all([
+    const initialized = await Promise.all([
       analytics.initAnalytics({ key, site: 'openstudio' }, load),
       analytics.initAnalytics({ key, site: 'openstudio' }, load),
     ]);
+    expect(initialized).toEqual([true, false]);
     expect(load).toHaveBeenCalledTimes(1);
   });
 });
@@ -751,7 +753,7 @@ describe('the queue', () => {
     const blocked = vi.fn(() => Promise.reject(new Error('blocked')));
     const init = analytics.initAnalytics({ key, site: 'openstudio' }, blocked);
     analytics.track(testEvent, { position: 1 });
-    await expect(init).resolves.toBeUndefined();
+    await expect(init).resolves.toBe(false);
     analytics.track(testEvent, { position: 2 });
     // A later init starts clean: nothing queued before the failure is replayed.
     const sdk = fakeSdk();

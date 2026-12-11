@@ -58,3 +58,7 @@ Content mistakes fail the build with a typed error that names the file: `Duplica
 ## Analytics
 
 Without `PUBLIC_POSTHOG_KEY` the SDK never loads (dev, tests, previews). Consent comes from the shared Steamfield banner (`sf-consent`). Until Accept, PostHog runs cookieless: pageviews, autocapture clicks without input values and web vitals. After Accept it keeps a cookie on this host only and adds heatmaps. There is no session recording. Every event carries `site: "openstudio"`.
+
+- `outbound_clicked` records an activation of a link to OpenStudio on GitHub, with the repository, page surface and link kind.
+- `cta_clicked` records an activation of a same-origin editor link, with the page surface.
+- `install_copied` records a successful copy of the Git clone command in Run Options, with the method and section.
