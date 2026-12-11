@@ -173,7 +173,6 @@ test('losing the chart lock with an edit pending reports it unsaved and never wr
   visibility.mockReturnValue('hidden');
   document.dispatchEvent(new Event('visibilitychange'));
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
-  vi.useRealTimers();
 
   // Delete chart flushes before deleting, which reaches the save itself as a viewer.
   await documentTrigger(studio).click();

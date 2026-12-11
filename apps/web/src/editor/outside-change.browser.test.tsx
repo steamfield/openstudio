@@ -234,7 +234,6 @@ test('an open request for this tab saves the current chart before navigating', a
     title: 'New agent chart',
     image: false,
   });
-  vi.useRealTimers();
   expect(result).toMatchObject({ result: { resultType: 'complete' } });
   await started.promise;
   expect(chartId()).toBe(id);
@@ -297,7 +296,6 @@ test('the latest of two open requests during a held save is the chart that opens
     });
     expect(result).toMatchObject({ result: { resultType: 'complete' } });
   }
-  vi.useRealTimers();
   await started.promise;
   expect(chartId()).toBe(id);
   release.resolve();
@@ -369,7 +367,6 @@ test('Back leaves during a held save and the unmount save still lands', async ()
   field.element().blur();
   expect(await studio.local.readFile(`charts/${id}.studio.json`)).toBe(before);
   history.back();
-  vi.useRealTimers();
   await started.promise;
   await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
   expect(parseAppRoute(location.hash)).toEqual({ name: 'library' });
@@ -434,7 +431,6 @@ test.each([
     await expect.element(studio.getByText(FOLDER_CHANGED_MESSAGE, { exact: true })).toBeVisible();
     await expect.element(saveStatus(studio)).toHaveTextContent('Saving');
     release.resolve();
-    vi.useRealTimers();
     await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
     await expect
       .element(title(studio, chartTitle(newProject(structuredClone(revenueSpec)).spec)))
@@ -452,7 +448,6 @@ test.each([
   claim.onGained(() => gained.resolve());
   release.resolve();
   await gained.promise;
-  vi.useRealTimers();
   await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
   expect(parseAppRoute(location.hash)).toEqual({ name: 'library' });
 });

@@ -57,10 +57,10 @@ test('an import keeps its dialog open and input locked until the write completes
   const release = await holdChartWrites();
   try {
     await submit.click();
-    await expect.element(submit, { timeout: 3000 }).toBeDisabled();
+    await expect.element(submit).toBeDisabled();
     await studio.userEvent.keyboard('{Escape}');
-    await expect.element(dialog, { timeout: 3000 }).toBeVisible();
-    await expect.element(paste, { timeout: 3000 }).toBeDisabled();
+    await expect.element(dialog).toBeVisible();
+    await expect.element(paste).toBeDisabled();
   } finally {
     await release();
   }

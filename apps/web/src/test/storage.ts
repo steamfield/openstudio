@@ -3,8 +3,8 @@ import { revenueSpec } from '@openstudio/core/samples/patterns';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { recordFor } from '@openstudio/library/chart-record';
 import type { ThemeRecord } from '@openstudio/library/theme-types';
-import { openDB, wrap } from 'idb';
-import { onTestFinished } from 'vitest';
+import { wrap } from 'idb';
+import { onTestFinished, vi } from 'vitest';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { openThemeStore, THEMES_DB } from '../store/open-theme-store';
 
@@ -58,28 +58,44 @@ export async function seedDamagedChart(raw: string, id = 'damaged-chart'): Promi
 }
 
 /**
- * Holds chart writes until the returned release function is called.
- * @throws {DOMException} If the library database cannot be opened.
+ * Holds completion of chart writes and body reads until release, without keeping IndexedDB busy.
+ * The real requests and commit run normally; only the complete event that resolves
+ * idb's transaction.done waits. Readonly transactions that include bodies also wait;
+ * metadata-only reads remain available.
  */
 export async function holdChartWrites(): Promise<() => Promise<void>> {
-  const db = await openDB(LIBRARY_DB);
-  const transaction = db.transaction('bodies', 'readwrite');
-  const deadline = performance.now() + 10_000;
-  let released = false;
-  const held = (async () => {
-    try {
-      while (!released && performance.now() < deadline) await transaction.store.count();
-      await transaction.done;
-      return released;
-    } finally {
-      db.close();
+  const originalTransaction = IDBDatabase.prototype.transaction;
+  const released = Promise.withResolvers<void>();
+  const completions: Promise<void>[] = [];
+  let holding = true;
+  const gate = vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(function (
+    this: IDBDatabase,
+    stores,
+    mode,
+    options,
+  ) {
+    const transaction = originalTransaction.call(this, stores, mode, options);
+    if (this.name === LIBRARY_DB && transaction.objectStoreNames.contains('bodies')) {
+      transaction.addEventListener('complete', (event) => {
+        if (!holding) return;
+        event.stopImmediatePropagation();
+        completions.push(
+          released.promise.then(() => {
+            transaction.dispatchEvent(new Event('complete'));
+          }),
+        );
+      });
     }
-  })();
-  return async () => {
-    released = true;
-    if (!(await held))
-      throw new Error('The test did not release chart writes before the deadline.');
+    return transaction;
+  });
+  const release = async () => {
+    holding = false;
+    gate.mockRestore();
+    released.resolve();
+    await Promise.all(completions);
   };
+  onTestFinished(release);
+  return release;
 }
 
 /** Seeds themes and their default through the same store as the mounted app. */

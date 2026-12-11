@@ -120,6 +120,7 @@ test('a signed-out overwrite retries as an overwrite after sign-in and reconnect
     },
   );
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
+  // Drop the held debounce: only the pagehide request can complete this save.
   vi.useRealTimers();
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   const keep = notice.getByRole('button', { name: "Keep this tab's version", exact: true });

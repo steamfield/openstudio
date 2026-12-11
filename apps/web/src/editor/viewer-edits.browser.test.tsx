@@ -66,7 +66,6 @@ test('JSON with new rows, after the lock took an unsaved edit, gives its own rea
   await expect.element(status).toMatchTextContent(/^Saving$/);
   await holdChartLock(route.id, true);
   await expect.element(studio.getByText(READ_ONLY_NOTICE, { exact: true })).toBeVisible();
-  vi.useRealTimers();
   await expect
     .element(studio.getByRole('region', { name: 'Notification', exact: true }))
     .toHaveTextContent(

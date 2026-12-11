@@ -125,6 +125,7 @@ test.each([
   await renameDocument(studio, 'Changed in this tab');
   await studio.local.writeFile(path, pretty(outside));
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
+  // Drop the held debounce: only the pagehide request can complete this save.
   vi.useRealTimers();
   const notice = studio.getByRole('region', { name: 'Notification' });
   await expect
@@ -195,6 +196,7 @@ test('a stopped server keeps the canvas edit and the next edit saves both after 
     });
   expect(await studio.local.readFile(path)).toBe(pretty(initial));
   await studio.local.restart();
+  expect((await studio.local.readFile('.openstudio/token')).trim()).toBe(studio.local.token);
   // An independent edit must preserve the title that failed to save.
   await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
   const subtitle = studio.getByRole('textbox', { name: 'Description', exact: true });

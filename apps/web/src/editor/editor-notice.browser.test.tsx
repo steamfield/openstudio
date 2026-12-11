@@ -12,6 +12,7 @@ import { holdAutosave, saveStatus } from '../test/autosave';
 import { captureProjectDownload, RENDERED_DOWNLOAD, renameDocument } from '../test/document-menu';
 import { failChartWrites, restoreChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';
+import { whenVisible } from '../test/when-visible';
 import { AUTOSAVE_DELAY_MS } from './autosave';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
@@ -281,13 +282,7 @@ function holdClock() {
 }
 
 async function readyCsv(studio: Studio) {
-  const download = studio.getByRole('button', { name: 'Download data', exact: true });
-  await studio.getByRole('banner').hover();
-  download.element().focus();
-  await studio.userEvent.keyboard('{Enter}');
-  await expect
-    .element(notice(studio).getByText('Your CSV export is ready.', { exact: true }))
-    .toBeVisible();
+  return finishExport(studio, 'Download data', 'Your CSV export is ready.');
 }
 
 test("A finished export's notice closes itself after 3 seconds", async () => {
@@ -352,27 +347,23 @@ test("The close button sits at the right end of the notice's title line", async 
   expect(Math.abs(close.right - contentRight)).toBeLessThanOrEqual(1);
 });
 
-/** Observe the new notice's appearance, so rendering time is outside its three seconds. */
+/** Prepares a first export before it owns a notice countdown. */
 async function finishExport(studio: Studio, buttonName: string, message: string) {
   await studio.getByRole('banner').hover();
   const button = studio.getByRole('button', { name: buttonName, exact: true });
   await expect.element(button).toBeEnabled();
   button.element().focus();
+  await pressExport(studio, message);
+}
+
+/** Presses the focused export without letting any waiting command move the held clock. */
+async function pressExport(studio: Studio, message: string) {
   const title = notice(studio).getByText(message, { exact: true });
-  const appeared = new Promise<number>((resolve) => {
-    const observer = new MutationObserver(() => {
-      const next = title.query();
-      if (next) {
-        observer.disconnect();
-        resolve(Date.now());
-      }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-    onTestFinished(() => observer.disconnect());
-  });
+  const appeared = whenVisible(title, title.query());
   await studio.userEvent.keyboard('{Enter}');
-  await expect.element(title).toBeVisible();
-  return appeared;
+  await appeared;
+  await act(async () => {});
+  expect(title.element()).toBeVisible();
 }
 
 async function advanceClock(milliseconds: number) {
@@ -393,12 +384,12 @@ test.each([
       .click();
   }
   holdClock();
-  const appeared = await finishExport(
+  await finishExport(
     studio,
     format === 'embed' ? 'Download embed' : 'Export image',
     format === 'embed' ? 'Your embed is ready.' : `Your ${format} export is ready.`,
   );
-  await advanceClock(2999 - (Date.now() - appeared));
+  await advanceClock(2999);
   expect(notice(studio).query()).not.toBeNull();
   await advanceClock(1);
   expect(notice(studio).query()).toBeNull();
@@ -435,7 +426,7 @@ test('A second export restarts the notice countdown', async () => {
   holdClock();
   await readyCsv(studio);
   await advanceClock(2000);
-  await readyCsv(studio);
+  await pressExport(studio, 'Your CSV export is ready.');
   await advanceClock(2999);
   expect(notice(studio).query()).not.toBeNull();
   await advanceClock(1);

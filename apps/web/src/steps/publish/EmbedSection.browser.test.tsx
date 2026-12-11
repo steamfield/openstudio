@@ -459,17 +459,14 @@ test('Test locally draws a malicious cell as data with no injected code and revo
   const secondURLs = [tabs[1].location.href, ...secondSheets, secondFont, secondFallback];
   tabs[0].close();
   await expect
-    .poll(
-      async () => {
-        try {
-          await fetch(firstURLs[0]);
-          return false;
-        } catch {
-          return true;
-        }
-      },
-      { timeout: 3000 },
-    )
+    .poll(async () => {
+      try {
+        await fetch(firstURLs[0]);
+        return false;
+      } catch {
+        return true;
+      }
+    })
     .toBe(true);
   for (const url of firstURLs) await expect(fetch(url)).rejects.toThrow();
   for (const url of secondURLs) expect((await fetch(url)).ok).toBe(true);

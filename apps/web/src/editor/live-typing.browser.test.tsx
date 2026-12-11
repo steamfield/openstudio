@@ -2,13 +2,14 @@
 
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { annotationRow } from '../test/annotate-step';
 import { holdAutosave, runPendingAutosave, saveStatus } from '../test/autosave';
 import { storedTitle } from '../test/chart-lock';
 import { SAMPLE_TITLE } from '../test/document-menu';
 import { annotatedProject } from '../test/fixtures/annotate-projects';
 import { renderStudio } from '../test/studio';
+import { expectTooltip } from '../test/tooltip';
 import { preview, type Studio, sectionHead } from '../test/visualize-step';
 
 const textbox = (studio: Studio, name: string) =>
@@ -54,21 +55,7 @@ test('blur leaves one final named step; Undo and Redo restore chart and Title to
   await expect
     .element(undo(studio))
     .toHaveAccessibleDescription('Set the title to “Revenue growth”');
-  await vi.waitFor(
-    async () => {
-      await undo(studio).unhover();
-      await undo(studio).hover();
-      await expect
-        .element(
-          studio
-            .getByRole('tooltip')
-            .filter({ hasText: /^Undo: set the title to “Revenue growth”$/ }),
-          { timeout: 1000 },
-        )
-        .toBeVisible();
-    },
-    { timeout: 10000, interval: 200 },
-  );
+  await expectTooltip(studio, undo(studio), /^Undo: set the title to “Revenue growth”$/);
   await undo(studio).click();
   await expect.element(preview(studio).getByText(SAMPLE_TITLE, { exact: true })).toBeVisible();
   await expect.element(textbox(studio, 'Title')).toHaveValue(SAMPLE_TITLE);
