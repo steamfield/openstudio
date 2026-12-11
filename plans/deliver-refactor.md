@@ -140,6 +140,7 @@ Test cases:
 
 Demo: `bun run gate` green; `assistant-session.ts` is a coordinator over four controllers and `apps/api/src/main.ts` holds only platform reads and wiring, both with the same public exports; `folder-boundary.test.ts` fails on a new upward import; a new admin route is one `requireAdmin` line.
 Depends on: phase 1
+Scaffold: e6e674f1
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
