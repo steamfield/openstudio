@@ -264,7 +264,6 @@ test('an open request commits a focused grid draft before leaving the chart', as
       image: false,
     }),
   ).toMatchObject({ result: { resultType: 'complete' } });
-  vi.useRealTimers();
   await expect
     .element(
       studio.getByRole('button', { name: 'Focused draft saved, document menu', exact: true }),

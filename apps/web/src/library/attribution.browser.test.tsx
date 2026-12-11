@@ -123,6 +123,7 @@ test('conflict notices name the saved editor and time, including after Bea renam
   await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
   const field = studio.getByRole('textbox', { name: 'Title', exact: true });
   const notice = studio.getByRole('region', { name: 'Notification' });
+  holdAutosave();
   for (const [name, before, saved] of [
     ['Bea', 'Rainfall', 'Bea’s first save'],
     ['Bea Lind', 'Bea’s first save', 'Bea’s second save'],
@@ -140,7 +141,6 @@ test('conflict notices name the saved editor and time, including after Bea renam
     // Ada appends one character: each keystroke redraws the chart, so a slow host stays fast.
     expect(field.element()).toHaveValue(before);
     const draft = `${before}!`;
-    holdAutosave();
     // Keyboard commands do not advance the held delay while waiting for an element.
     await studio.userEvent.keyboard('{End}!{Tab}');
     expect(field.element()).toHaveValue(draft);
@@ -150,8 +150,7 @@ test('conflict notices name the saved editor and time, including after Bea renam
     if (!current) throw new Error('Expected the saved Rainfall metadata.');
     expect(current.title).toBe(saved);
     expect(field.element()).toHaveValue(draft);
-    vi.advanceTimersByTime(350);
-    vi.useRealTimers();
+    await vi.advanceTimersByTimeAsync(350);
     const time = new Intl.DateTimeFormat(undefined, {
       hour: '2-digit',
       minute: '2-digit',

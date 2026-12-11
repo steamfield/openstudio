@@ -51,6 +51,7 @@ test.each(
   );
   if (store === 'local') {
     window.dispatchEvent(new PageTransitionEvent('pagehide'));
+    // Drop the held debounce: only the pagehide request can complete this save.
     vi.useRealTimers();
   } else await renameDocument(studio, 'This tab title');
   await expect.element(saveStatus(studio)).toMatchTextContent(wholeText('Not saved'));
@@ -185,7 +186,6 @@ test('a dropped-edit notice remains visible while the local server is stopped', 
   await renameDocument(studio, 'Dropped after lock loss');
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Saving$/);
   await holdChartLock(route.id, true);
-  vi.useRealTimers();
   await expect
     .element(notice.getByRole('alert'))
     .toMatchTextContent(

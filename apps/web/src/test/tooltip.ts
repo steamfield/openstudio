@@ -1,21 +1,17 @@
 import { expect } from 'vitest';
-import { RENDERED_DOWNLOAD } from './document-menu';
 import type { renderStudio } from './studio';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
-/** Repeats hover if the first pointer move arrives before the trigger listens. */
+/** Sets pointer modality away from the enabled trigger, then hovers it once. */
 export async function expectTooltip(
   studio: Studio,
   trigger: ReturnType<Studio['getByRole']>,
   name: RegExp,
 ) {
-  const tooltip = studio.getByRole('tooltip').filter({ hasText: name });
-  await expect
-    .poll(async () => {
-      await trigger.unhover();
-      await trigger.hover();
-      return tooltip.elements().some((element) => element.checkVisibility());
-    }, RENDERED_DOWNLOAD)
-    .toBe(true);
+  await expect.element(trigger).toBeEnabled();
+  // A pointer move at another position switches React Aria from keyboard to pointer modality.
+  await studio.getByRole('banner').hover();
+  await trigger.hover();
+  await expect.element(studio.getByRole('tooltip').filter({ hasText: name })).toBeVisible();
 }

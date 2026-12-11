@@ -80,6 +80,7 @@ async function stoppedOverwrite(signedOut = true) {
     { expectedRevision: record.meta.revision },
   );
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
+  // Drop the held debounce: only the pagehide request can complete this save.
   vi.useRealTimers();
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   const keep = notice.getByRole('button', { name: "Keep this tab's version", exact: true });
