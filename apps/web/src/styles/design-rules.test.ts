@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * The checkable items of DESIGN.md's "Do not" list, run over every source file
- * in the app, core and library. Tests (`*.test.ts` and `*.test.tsx`) and test/fixtures are not scanned:
+ * in the app, core and library. Tests (`*.test.ts` and `*.test.tsx`), their `*.test-support.ts(x)` files and test/fixtures are not scanned:
  * they hold fixture data and the patterns these rules look for. The `data-legacy` and `studio.css`
  * rules have no allowlist: the prototype editor is gone, and nothing may bring
  * its markup or stylesheet back.
@@ -153,7 +153,7 @@ function filesUnder(folder: string): string[] {
   if (!existsSync(path)) return [];
   return readdirSync(path).flatMap((name) => {
     const child = join(folder, name);
-    if (unscannedFolders.includes(child) || /\.test\.tsx?$/.test(child)) return [];
+    if (unscannedFolders.includes(child) || /\.(?:test|test-support)\.tsx?$/.test(child)) return [];
     return statSync(join(root, child)).isDirectory() ? filesUnder(child) : [child];
   });
 }

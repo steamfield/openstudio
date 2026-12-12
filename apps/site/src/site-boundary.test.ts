@@ -93,7 +93,7 @@ function islandReaches(sources: ReadonlyMap<string, string>): string[] {
   // Parse each file once; the walks below revisit shared modules for every island.
   const graph = new Map([...sources.keys()].map((file) => [file, localImports(file, sources)]));
   return [...sources.keys()]
-    .filter((file) => file.endsWith('.tsx') && !/\.test\.tsx$/.test(file))
+    .filter((file) => file.endsWith('.tsx') && !/\.(?:test|test-support)\.tsx$/.test(file))
     .flatMap((island) => {
       const seen = new Set([island]);
       const queue = [island];
@@ -124,7 +124,7 @@ const DOM_ONLY = [
 /** Pure authoring metadata is read by the build without a browser or a React island. */
 function isMetadata(file: string): boolean {
   return (
-    !/\.test\.ts$/.test(file) &&
+    !/\.(?:test|test-support)\.ts$/.test(file) &&
     (/^src\/landing\/[^/]+\.ts$/.test(file) ||
       /^src\/docs-demos\/.*\.ts$/.test(file) ||
       /^src\/test\/docs-demo-[\w-]+\.ts$/.test(file) ||
