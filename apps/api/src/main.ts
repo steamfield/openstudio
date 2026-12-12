@@ -3,8 +3,8 @@
 import { Database } from 'bun:sqlite';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { constants, existsSync, rmSync, statSync } from 'node:fs';
-import { access, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { existsSync, rmSync, statSync } from 'node:fs';
+import { readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { newProject, serializeProject } from '@openstudio/core/project';
@@ -27,7 +27,9 @@ import { runBackupCommand } from './backup-command';
 import { backupDirectory, backupKeyPath } from './backup-format';
 import { type LocalArgs, mcpOrigin, parseLocalArgs, UsageError } from './cli/args';
 import { editorUrl, startLines } from './cli/banner';
+import { checkAssets } from './cli/check-assets';
 import { folderFailure } from './cli/folder-failure';
+import { localToken } from './cli/local-token';
 import { NewerDatabaseError } from './db/migrate';
 import { createFileStore, type FileStore } from './file-store/file-store';
 import { type FolderLock, FolderLockedError, takeFolderLock } from './file-store/folder-lock';
@@ -41,7 +43,6 @@ import { purgeExpiredCharts } from './retention';
 import { startServer } from './server';
 import { readDiskSpace, storageWarning } from './system';
 import { createFileThemeStore, type FileThemeStore } from './theme-store/file-theme-store';
-import { readOrCreateToken } from './token';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RETENTION_MS = 30 * DAY_MS;
@@ -85,23 +86,6 @@ function openEditor(url: string): void {
   // Browser opening is optional: a missing opener leaves the printed URL usable.
   child.on('error', () => child.unref());
   child.unref();
-}
-
-/**
- * Returns no shared token in accounts mode, OPENSTUDIO_TOKEN when set, or the folder's token.
- * @throws {UsageError} When the folder token cannot be read or created.
- */
-async function localToken(args: LocalArgs, folder: string): Promise<string> {
-  if (args.accounts) return '';
-  return (
-    args.tokenValue ??
-    (await readOrCreateToken(folder).catch((error: unknown) => {
-      throw new UsageError(
-        `Cannot read ${join(folder, '.openstudio/token')}. Delete it or fix its permissions.`,
-        { cause: error },
-      );
-    }))
-  );
 }
 
 /** Prints the listening server's addresses and opens the editor only in local mode. */
@@ -483,17 +467,6 @@ function openBackupDatabase(path: string): Database | null {
   } catch (error) {
     db.close();
     throw error;
-  }
-}
-
-async function checkAssets(path: string): Promise<void> {
-  try {
-    await access(join(path, 'index.html'), constants.R_OK);
-  } catch (error) {
-    throw new UsageError(
-      `Editor files not found at ${path}. Run bun run build or set OPENSTUDIO_ASSETS.`,
-      { cause: error },
-    );
   }
 }
 

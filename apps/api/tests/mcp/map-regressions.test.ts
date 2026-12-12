@@ -1,8 +1,8 @@
 /**
  * Maps through the MCP tools and chart routes, beyond `map.test.ts`: batches that load a set part
  * way through, servers that keep their own sets, loads shared or raced by another write, the
- * inspect tools when a set will not load, the match and geography lines, and the routes'
- * caller-meta branch. Every test runs through the in-process SDK client or the HTTP routes over
+ * inspect tools when a set will not load, the match and geography lines on real data (the match
+ * line's wording is in `match-summary.test.ts`), and the routes' caller-meta branch. Every test runs through the in-process SDK client or the HTTP routes over
  * the real stores and the real boundary sets; a failed load is a loader that rejects as
  * `loadGeography` does when its atlas chunk fails, and a held load is the real loader behind a gate.
  */
@@ -666,18 +666,6 @@ test('map.assignRegion takes a region by name or code, and refuses an unknown or
   );
 });
 
-test('the match line names the first 20 unmatched places, then counts the rest', async () => {
-  const places = Array.from({ length: 23 }, (_, n) => `Nowhere ${n + 1}`);
-  const csv = ['State,Rate', 'Ohio,1', ...places.map((place) => `${place},2`)].join('\n');
-  const named = places
-    .slice(0, 20)
-    .map((place) => `“${place}”`)
-    .join(', ');
-  expect(await matchLineFor(csv, 'us-states')).toBe(
-    `Matched 1 of 24 places; 23 not matched (${named} and 3 more); 0 matching more than one region. Fix them with map.assignRegion, or leave them off with map.ignorePlace.`,
-  );
-});
-
 test('the match line gives a place matching more than one region its first few candidate ids', async () => {
   const csv = 'County,Population\nLos Angeles County,9.6\nMaricopa County,4.5\nFranklin County,1.3';
   expect(await matchLineFor(csv, 'us-counties')).toBe(
@@ -732,20 +720,6 @@ test('create_chart matches a county table on its County and State columns, so sa
   });
   const checked = await client.callTool({ name: 'check_chart', arguments: { id: 'chart-1' } });
   expect(textOf(checked).split('\n\n').at(-1)).toBe(matchLine);
-});
-
-test('the match line counts rows with no place apart and leaves them out of the names and the fix', async () => {
-  const csv = 'State,Rate\nTexas,12.5\n,9.1\nOhio,7.3';
-  expect(await matchLineFor(csv, 'us-states')).toBe(
-    'Matched 2 of 2 places; 0 not matched; 0 matching more than one region; 1 row with no place.',
-  );
-});
-
-test('the match line counts regions with more than one row and points to a summary step', async () => {
-  const csv = 'State,Rate\nTexas,12.5\nTexas,9.1\nOhio,7.3';
-  expect(await matchLineFor(csv, 'us-states')).toBe(
-    'Matched 2 of 2 places; 0 not matched; 0 matching more than one region; 1 region with more than one row (Texas: 2 rows). Give each region one value with a summary step (data.setSummary).',
-  );
 });
 
 /** PUTs `body` as chart `id` on `app` and returns the text the store then holds. */

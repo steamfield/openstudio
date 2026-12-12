@@ -443,6 +443,7 @@ test('the seed callback runs once only for a first empty folder and the store pe
   await fs.unlink(chart(folder));
   const second = await open(folder, { seed });
   expect(await second.list()).toEqual([]);
+  expect(await fs.readdir(join(folder, 'charts'))).toEqual([]);
   expect(await readIndex(folder)).toEqual({ seeded: true, charts: {} });
 });
 
@@ -464,7 +465,14 @@ for (const state of ['corrupt empty', 'missing populated'] as const) {
         ? [{ ...deriveMeta('existing', pretty('Revenue', 'existing'), null, 1000), revision: 1 }]
         : [];
     expect(await store.list()).toEqual(expected);
-    expect((await readIndex(folder))?.seeded).toBe(false);
+    expect(await fs.readdir(join(folder, 'charts'))).toEqual(
+      expected.map(({ id }) => `${id}.studio.json`),
+    );
+    const index = await readIndex(folder);
+    expect({ ...index, charts: Object.keys(index?.charts ?? {}) }).toEqual({
+      seeded: false,
+      charts: expected.map(({ id }) => id),
+    });
   });
 }
 

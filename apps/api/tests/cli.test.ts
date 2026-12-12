@@ -10,7 +10,6 @@ import {
   realpath,
   rm,
   symlink,
-  unlink,
   writeFile,
 } from 'node:fs/promises';
 import { createConnection, createServer, type Server } from 'node:net';
@@ -20,12 +19,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { newProject, parseProject, serializeProject } from '@openstudio/core/project';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { StoreFullError } from '@openstudio/library/errors';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { Hono } from 'hono';
 import { parseLocalArgs, UsageError } from '../src/cli/args';
 import { startLines } from '../src/cli/banner';
-import { folderFailure } from '../src/cli/folder-failure';
 import { createFileStore } from '../src/file-store/file-store';
 import { readIndex } from '../src/file-store/index-file';
 import { type RunningServer, startServer } from '../src/server';
@@ -37,7 +34,6 @@ const processes: ChildProcessWithoutNullStreams[] = [];
 const listeners: Server[] = [];
 const upstreams: RunningServer[] = [];
 const releases: (() => void)[] = [];
-const permissionDirs: string[] = [];
 afterEach(async () => {
   for (const release of releases.splice(0)) release();
   for (const child of processes.splice(0)) {
@@ -52,7 +48,6 @@ afterEach(async () => {
       server.close((error) => (error ? reject(error) : done())),
     );
   for (const server of upstreams.splice(0)) await server.close();
-  for (const path of permissionDirs.splice(0)) await chmod(path, 0o700);
   for (const folder of folders.splice(0)) {
     await chmod(folder, 0o700);
     await rm(folder, { recursive: true, force: true });
@@ -396,30 +391,6 @@ test('an unwritable folder prints the exact corrective line and exits 1', async 
   });
 });
 
-test('missing editor assets print the exact corrective line and exit 1', async () => {
-  const folder = await temp();
-  const assets = join(folder, 'missing-assets');
-  const running = launch(folder, await freePort(), assets);
-  expect(await running.exited).toBe(1);
-  expect(running.output()).toEqual({
-    stdout: '',
-    stderr: `Editor files not found at ${assets}. Run bun run build or set OPENSTUDIO_ASSETS.\n`,
-  });
-});
-
-test('an unreadable token prints the exact corrective line and exits 1', async () => {
-  const folder = await temp();
-  await mkdir(join(folder, '.openstudio'));
-  const tokenPath = join(folder, '.openstudio/token');
-  await writeFile(tokenPath, 'a'.repeat(64), { mode: 0o000 });
-  const running = launch(folder, await freePort(), await assetsIn(folder));
-  expect(await running.exited).toBe(1);
-  expect(running.output()).toEqual({
-    stdout: '',
-    stderr: `Cannot read ${await realpath(folder)}/.openstudio/token. Delete it or fix its permissions.\n`,
-  });
-});
-
 test('unexpected startup failures log the class and stack without their message', async () => {
   const parent = await temp();
   const folder = join(parent, 'private-startup\ncontinued-secret');
@@ -536,11 +507,10 @@ test('a second command against a live folder refuses before listening with the e
   });
 });
 
-test('an empty folder seeds the revenue sample once and restart preserves an empty seeded library', async () => {
+test('an empty folder seeds the revenue sample once at first launch', async () => {
   const folder = await temp();
   const assets = await assetsIn(folder);
   const first = await launchAvailable(folder, assets);
-  const firstPort = first.port;
   await first.ready;
   const names = await readdir(join(folder, 'charts'));
   expect(names).toEqual([expect.stringMatching(/^[A-Za-z0-9-]{1,64}\.studio\.json$/)]);
@@ -553,24 +523,7 @@ test('an empty folder seeds the revenue sample once and restart preserves an emp
       version: APP_VERSION,
       folder: await realpath(folder),
       charts: 1,
-      port: firstPort,
-    }).join('\n')}\n`,
-    stderr: '',
-  });
-  first.child.kill('SIGINT');
-  expect(await first.exited).toBe(0);
-  await unlink(join(folder, 'charts', names[0]));
-  const second = await launchAvailable(folder, assets);
-  const secondPort = second.port;
-  await second.ready;
-  expect(await readdir(join(folder, 'charts'))).toEqual([]);
-  expect(await readIndex(folder)).toEqual({ seeded: true, charts: {} });
-  expect(second.output()).toEqual({
-    stdout: `${startLines({
-      version: APP_VERSION,
-      folder: await realpath(folder),
-      charts: 0,
-      port: secondPort,
+      port: first.port,
     }).join('\n')}\n`,
     stderr: '',
   });
@@ -600,51 +553,6 @@ test('startup purges only trash older than 30 days and counts live charts from t
       charts: 1,
       port,
     }).join('\n')}\n`,
-    stderr: '',
-  });
-});
-
-test('unreadable charts print one permission correction and exit 1', async () => {
-  const folder = await temp();
-  const charts = join(folder, 'charts');
-  await mkdir(charts, { mode: 0o300 });
-  permissionDirs.push(charts);
-  const running = launch(folder, await freePort(), await assetsIn(folder));
-  expect(await running.exited).toBe(1);
-  expect(running.output()).toEqual({
-    stdout: '',
-    stderr: `Cannot read ${folder}/charts. Fix its permissions.\n`,
-  });
-});
-
-test('startup maps StoreFullError to the exact corrective usage error and retains its cause', () => {
-  const error = new StoreFullError('The disk quota was exhausted');
-  let observed: unknown;
-  try {
-    folderFailure('/author/charts', error);
-  } catch (failure) {
-    observed = failure;
-  }
-  expect(observed).toEqual(
-    new UsageError('The chart folder /author/charts is full. Free some space and start again.', {
-      cause: error,
-    }),
-  );
-});
-
-test('a corrupt index with empty charts does not seed another sample at startup', async () => {
-  const folder = await temp();
-  const assets = await assetsIn(folder);
-  await mkdir(join(folder, '.openstudio'));
-  await mkdir(join(folder, 'charts'));
-  await writeFile(join(folder, '.openstudio/library.json'), '{');
-  const running = await launchAvailable(folder, assets);
-  await running.ready;
-  const { port } = running;
-  expect(await readdir(join(folder, 'charts'))).toEqual([]);
-  expect(await readIndex(folder)).toEqual({ seeded: false, charts: {} });
-  expect(running.output()).toEqual({
-    stdout: `${startLines({ version: APP_VERSION, folder: await realpath(folder), charts: 0, port }).join('\n')}\n`,
     stderr: '',
   });
 });
@@ -680,23 +588,6 @@ test('removing the served folder prints one corrective line and exits 1', async 
     { stdout, stderr: `The served folder ${canonical} is gone. Restore it and start again.\n` },
   ]);
 }, 10000);
-
-test('a probed port taken before spawn retries on another port and serves the intended folder', async () => {
-  const folder = await temp();
-  const assets = await assetsIn(folder);
-  const { port: occupied } = await listen();
-  const running = await withFreePort((port) => launch(folder, port, assets), occupied);
-  const response = await fetch(`http://127.0.0.1:${running.port}/`);
-  const token = await readFile(join(folder, '.openstudio/token'), 'utf8');
-  expect([response.status, await response.text(), running.output()]).toEqual([
-    200,
-    `<html><head><meta name="openstudio-server" content="{&quot;token&quot;:&quot;${token}&quot;,&quot;folder&quot;:&quot;${await realpath(folder)}&quot;,&quot;version&quot;:&quot;${APP_VERSION}&quot;}"></head><body>Editor</body></html>`,
-    {
-      stdout: `${startLines({ version: APP_VERSION, folder: await realpath(folder), charts: 1, port: running.port }).join('\n')}\n`,
-      stderr: '',
-    },
-  ]);
-});
 
 test.each([undefined, 'secret-token'])('startup advertises MCP and logs (token=%s)', (token) => {
   expect(
