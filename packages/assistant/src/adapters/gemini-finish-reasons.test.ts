@@ -2,8 +2,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sseResponse } from '../../test/sse';
 import { PROVIDERS } from '../providers';
+import { expectTurn } from './adapter.test-support';
 import { createGeminiClient } from './gemini';
-import { collect, collectFrames, expectTurn, fixture, frame, signal } from './gemini.test-support';
+import { collect, collectFrames, fixture, frame, signal } from './gemini.test-support';
 
 afterEach(() => vi.unstubAllGlobals());
 

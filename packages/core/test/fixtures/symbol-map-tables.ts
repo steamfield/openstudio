@@ -6,6 +6,7 @@
 import { clarity, type DataRow } from '@opendata-ai/openchart-core';
 import { csvFormat } from 'd3-dsv';
 import { US_STATES, WORLD_COUNTRIES } from './map-geographies';
+import { okResult } from './operation-assertions';
 import { deriveChartType } from '../../src/chart-type';
 import type { BundledGeographyId, LoadedGeography } from '../../src/geography/types';
 import { newChartFromText } from '../../src/new-chart';
@@ -47,11 +48,8 @@ export function run(
   );
 }
 
-/** The project and label of an operation that applied. */
-export function applied(result: OperationResult) {
-  if (!result.ok) throw new Error(`${result.reason}: ${result.message}`);
-  return result;
-}
+/** The project and label of an operation that applied: the shared `okResult`. */
+export const applied = okResult;
 
 /** A table as the editor's paste makes it from `data` written as CSV, with its row ids. */
 export function pastedTable(data: DataRow[]): StudioProject {

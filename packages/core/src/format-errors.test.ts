@@ -1,18 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { thrownBy } from '../test/fixtures/thrown-and-frozen';
 import { importDelimited } from './document';
 import { ImportRefusedError, ProjectFormatError } from './errors';
 import { parseProject } from './project';
 import { ProjectUpgradeError } from './project-format/migrate-v1';
 import { NewerProjectError } from './project-format/version';
-
-function thrownBy(run: () => unknown): unknown {
-  try {
-    run();
-  } catch (error) {
-    return error;
-  }
-  throw new Error('Expected the call to throw.');
-}
 
 describe('format refusals are typed', () => {
   it('a project with an invalid field is a ProjectFormatError', () => {

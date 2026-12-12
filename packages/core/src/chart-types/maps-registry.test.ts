@@ -1,58 +1,19 @@
 /** The choropleth chart type (RFC 08): its registry entry, `fits`, what `chartType.choose` builds from a table and a loaded geography, and how a map type is derived. */
 import { clarity, type DataRow, type GeoMapSpec } from '@opendata-ai/openchart-core';
-import { csvFormat } from 'd3-dsv';
 import { describe, expect, it } from 'vitest';
 import { US_STATES, WORLD_COUNTRIES } from '../../test/fixtures/map-geographies';
+import { applied, CHOROPLETH, pastedTable, run } from '../../test/fixtures/symbol-map-tables';
 import { deriveChartType } from '../chart-type';
 import { CompositionError } from '../composition';
-import {
-  type BundledGeographyId,
-  type LoadedGeography,
-  REGION_KEY_FIELD,
-  UNATTACHED_TOPOLOGY,
-} from '../geography/types';
+import { REGION_KEY_FIELD, UNATTACHED_TOPOLOGY } from '../geography/types';
 import { newChartFromText } from '../new-chart';
-import { applyOperation } from '../operations/apply';
 import { columnInputSpec } from '../operations/columns';
-import type { OperationName, OperationResult } from '../operations/types';
 import { newProject, type StudioProject } from '../project';
 import { chartOf, mapOf } from '../spec-kind';
 import { profileColumns } from './assign';
-import { choropleth, pastedTablePasted, runPasted, STATE_RATES_PASTED } from './maps.test-support';
+import { choropleth, STATE_RATES_PASTED } from './maps.test-support';
 import { CHART_TYPES, chartTypeDef, GALLERY_GROUPS } from './registry';
 import { suggestChartTypes } from './suggest';
-import type { GalleryTypeId } from './types';
-
-const CHOROPLETH = 'choropleth' as GalleryTypeId;
-
-type LoadedSets = Partial<Record<BundledGeographyId, LoadedGeography>>;
-
-const BOTH_SETS: LoadedSets = { 'us-states': US_STATES, 'world-countries': WORLD_COUNTRIES };
-
-/** Applies one operation with the given sets loaded, as the editor does after loading them. */
-function run(
-  project: StudioProject,
-  name: OperationName,
-  input: unknown,
-  loaded: LoadedSets = BOTH_SETS,
-): OperationResult {
-  return applyOperation(
-    project,
-    { name, input },
-    { now: () => 0, newId: () => 'id', geography: (id) => loaded[id] },
-  );
-}
-
-/** The project and label of an operation that applied. */
-function applied(result: OperationResult) {
-  if (!result.ok) throw new Error(`${result.reason}: ${result.message}`);
-  return result;
-}
-
-/** A table as the editor's paste makes it from `data` written as CSV, with its row ids. */
-function pastedTable(data: DataRow[]): StudioProject {
-  return newChartFromText(csvFormat(data));
-}
 
 /** What a pasted table's spec carries into any chart built from it. */
 const PASTED_SETTINGS = {
@@ -465,7 +426,7 @@ describe('chartType.applyFirstSuggestion', () => {
 
 describe('a choropleth elsewhere in the gallery', () => {
   it('has no Columns roles to set', () => {
-    expect(runPasted(choropleth(), 'columns.set', { role: 'values', columns: ['Rate'] })).toEqual({
+    expect(run(choropleth(), 'columns.set', { role: 'values', columns: ['Rate'] })).toEqual({
       ok: false,
       reason: 'refused',
       message: 'Choropleth maps have no Values.',
@@ -473,7 +434,7 @@ describe('a choropleth elsewhere in the gallery', () => {
   });
 
   it('is never suggested, even for the geography question', () => {
-    const profile = profileColumns(columnInputSpec(pastedTablePasted(STATE_RATES_PASTED)));
+    const profile = profileColumns(columnInputSpec(pastedTable(STATE_RATES_PASTED)));
     expect(suggestChartTypes(profile, 'geography')).toEqual([]);
     expect(deriveChartType(choropleth().spec)).toBe('choropleth');
   });

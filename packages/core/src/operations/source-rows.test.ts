@@ -1,17 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';
+import { counter } from '../../test/fixtures/broken-recipe';
 import { expectBadInput } from '../../test/fixtures/operation-assertions';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
 import { newProject, prepareProject, type StudioProject } from '../project';
 import { applyOperation } from './apply';
 import type { OperationCall, OperationContext } from './types';
-
-/** Row identities 1, 2 and on, as an import allocates them. */
-function counter(): () => string {
-  let id = 0;
-  return () => String(++id);
-}
 
 /** Identities new1, new2 and on for the rows an operation adds. */
 function newIds(): OperationContext {

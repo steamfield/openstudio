@@ -4,12 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sseResponse } from '../../test/sse';
 import type { TurnEvent, TurnRequest } from '../model-client';
 import { createModelClient, PROVIDERS } from '../providers';
+import { expectTurn } from './adapter.test-support';
 import { createAnthropicClient } from './anthropic-messages';
 import {
   call,
   collect,
   collectFrames,
-  expectTurn,
   fixture,
   frame,
   signal,

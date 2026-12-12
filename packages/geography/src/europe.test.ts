@@ -12,6 +12,7 @@ import { GEOGRAPHIES } from './catalog';
 import { europeGeo } from './europe';
 import { loadGeography } from './load';
 import { WORLD_NAMES } from './names/world';
+import { referencedArcs } from './referenced-arcs.test-support';
 
 /**
  * ISO 3166-1 numeric ids of the UN geoscheme's Europe (northern, eastern, southern and western)
@@ -159,18 +160,6 @@ function kosovoOf(loaded: LoadedGeography): Feature {
 
 /** The serialized Europe topology is about 174 KB; with the whole world's arcs it was about 725 KB. */
 const EUROPE_TOPOLOGY_BYTES = 200_000;
-
-/** Every arc index a geometry object references, a reversed one read as its arc. */
-function referencedArcs(object: unknown, into = new Set<number>()): Set<number> {
-  if (typeof object === 'number') into.add(object < 0 ? ~object : object);
-  else if (Array.isArray(object)) for (const inner of object) referencedArcs(inner, into);
-  else if (object && typeof object === 'object') {
-    const { arcs, geometries } = object as { arcs?: unknown; geometries?: unknown };
-    referencedArcs(arcs, into);
-    referencedArcs(geometries, into);
-  }
-  return into;
-}
 
 describe('loadGeography europe-countries', () => {
   it('holds the listed European countries and no others', async () => {

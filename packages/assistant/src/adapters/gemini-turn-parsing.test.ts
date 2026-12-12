@@ -5,11 +5,11 @@ import { sseResponse } from '../../test/sse';
 import type { TurnEvent, TurnRequest } from '../model-client';
 import { createModelClient, PROVIDERS } from '../providers';
 import { lowerTools } from '../schema-lowering';
+import { expectTurn } from './adapter.test-support';
 import { createGeminiClient } from './gemini';
 import {
   collect,
   collectFrames,
-  expectTurn,
   fixture,
   frame,
   request,

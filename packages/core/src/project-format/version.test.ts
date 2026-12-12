@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { v1Fixture } from '../../test/fixtures/v1-fixtures';
 import { ProjectFormatError } from '../errors';
 import { parseEnvelope } from './parse';
+import { refusal } from './parse-refusal.test-support';
 import { APP_VERSION, isNewerVersion, NewerProjectError } from './version';
 
 const line = v1Fixture('line').value;
@@ -15,16 +16,6 @@ function savedRecipe(recipe: unknown, writtenBy: unknown = APP_VERSION): unknown
     writtenBy,
     recipe,
   };
-}
-
-function refusal(value: unknown): Error {
-  try {
-    parseEnvelope(value);
-  } catch (error) {
-    if (error instanceof Error) return error;
-    throw error;
-  }
-  throw new Error('parseEnvelope accepted the value.');
 }
 
 describe('writer versions for unknown recipe kinds', () => {

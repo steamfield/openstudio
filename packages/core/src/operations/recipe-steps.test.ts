@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { counter } from '../../test/fixtures/broken-recipe';
-import { run } from '../../test/fixtures/operation-assertions';
+import { applyOk, run } from '../../test/fixtures/operation-assertions';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
 import { prepareProject, type StudioProject } from '../project';
 import { moveRefusal } from '../recipe/order';
 import type { RecipeStep } from '../recipe/types';
 import { withSortStep } from './recipe-steps';
-import type { OperationName } from './types';
 
 /** The recipe list operations: sort, remove and move, with the labels undo shows. */
 
@@ -38,13 +37,6 @@ function plainTable(): StudioProject {
   return tableProject(
     importDelimited('region,year,value\nNorth,2024,10\nSouth,2024,20\nNorth,2025,30', counter('r')),
   );
-}
-
-/** The project after an operation, failing with the operation's own sentence when it is refused. */
-function applied(project: StudioProject, name: OperationName, input: unknown) {
-  const result = run(project, name, input);
-  if (!result.ok) throw new Error(`${name} was refused: ${result.message}`);
-  return result;
 }
 
 /** The identity of each prepared row, in the order the chart plots them. */
@@ -104,7 +96,7 @@ describe('recipe.removeStep', () => {
     const filtered = prepareProject(table, [northOnly, year2024]);
     expect(plotted(filtered)).toEqual(['r1']);
 
-    const result = applied(filtered, 'recipe.removeStep', { id: 'north' });
+    const result = applyOk(filtered, 'recipe.removeStep', { id: 'north' });
     expect(result.label).toBe(`Remove the step “${NORTH_LABEL}”`);
     expect(steps(result.project)).toEqual(['filter:year-2024']);
     expect(plotted(result.project)).toEqual(['r1', 'r2']);
@@ -132,14 +124,14 @@ describe('recipe.moveStep', () => {
   const filtered = prepareProject(plainTable(), [northOnly, year2024]);
 
   it('moves a step up to the index it is given, named in the label', () => {
-    const result = applied(filtered, 'recipe.moveStep', { id: 'year-2024', to: 0 });
+    const result = applyOk(filtered, 'recipe.moveStep', { id: 'year-2024', to: 0 });
     expect(result.label).toBe(`Move “${YEAR_LABEL}” up`);
     expect(steps(result.project)).toEqual(['filter:year-2024', 'filter:north']);
     expect(plotted(result.project)).toEqual(plotted(filtered));
   });
 
   it('moves a step down', () => {
-    const result = applied(filtered, 'recipe.moveStep', { id: 'north', to: 1 });
+    const result = applyOk(filtered, 'recipe.moveStep', { id: 'north', to: 1 });
     expect(result.label).toBe(`Move “${NORTH_LABEL}” down`);
     expect(steps(result.project)).toEqual(['filter:year-2024', 'filter:north']);
   });
@@ -171,7 +163,7 @@ describe('recipe.moveStep', () => {
 
 describe('recipe.setSort', () => {
   it('adds a sort step that orders the prepared rows, with the direction in the label', () => {
-    const result = applied(plainTable(), 'recipe.setSort', {
+    const result = applyOk(plainTable(), 'recipe.setSort', {
       by: [{ column: 'value', direction: 'descending' }],
     });
     expect(result.label).toBe('Sort by value, largest first');
@@ -182,7 +174,7 @@ describe('recipe.setSort', () => {
   });
 
   it('labels a smallest-first sort', () => {
-    const result = applied(plainTable(), 'recipe.setSort', {
+    const result = applyOk(plainTable(), 'recipe.setSort', {
       by: [{ column: 'value', direction: 'ascending' }],
     });
     expect(result.label).toBe('Sort by value, smallest first');
@@ -190,10 +182,10 @@ describe('recipe.setSort', () => {
 
   it('replaces the first sort with a second and keeps the other steps', () => {
     const filtered = prepareProject(plainTable(), [northOnly]);
-    const first = applied(filtered, 'recipe.setSort', {
+    const first = applyOk(filtered, 'recipe.setSort', {
       by: [{ column: 'region', direction: 'ascending' }],
     }).project;
-    const second = applied(first, 'recipe.setSort', {
+    const second = applyOk(first, 'recipe.setSort', {
       by: [{ column: 'value', direction: 'descending' }],
     }).project;
 
@@ -205,10 +197,10 @@ describe('recipe.setSort', () => {
   });
 
   it('removes the sort when given no keys, labelled "Remove the sort"', () => {
-    const sorted = applied(plainTable(), 'recipe.setSort', {
+    const sorted = applyOk(plainTable(), 'recipe.setSort', {
       by: [{ column: 'value', direction: 'descending' }],
     }).project;
-    const result = applied(sorted, 'recipe.setSort', { by: [] });
+    const result = applyOk(sorted, 'recipe.setSort', { by: [] });
     expect(result.label).toBe('Remove the sort');
     expect(result.project.recipe).toEqual([]);
     expect(plotted(result.project)).toEqual(['r1', 'r2', 'r3']);

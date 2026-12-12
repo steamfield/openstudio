@@ -2,13 +2,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProviderError, type TurnEvent } from '../model-client';
 import { PROVIDERS } from '../providers';
+import { expectTurn } from './adapter.test-support';
 import { createOpenAIChatClient } from './openai-chat';
 import {
   call,
   collect,
   collectFrames,
   completedCalls,
-  expectTurn,
   fixture,
   frame,
   request,
