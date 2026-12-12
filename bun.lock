@@ -271,6 +271,7 @@
       "name": "@openstudio/test-network",
       "version": "0.1.0",
       "devDependencies": {
+        "@mswjs/interceptors": "catalog:",
         "msw": "catalog:",
         "vitest": "catalog:",
       },

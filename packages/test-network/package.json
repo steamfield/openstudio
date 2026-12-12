@@ -8,6 +8,7 @@
     "./*": "./src/*.ts"
   },
   "devDependencies": {
+    "@mswjs/interceptors": "catalog:",
     "msw": "catalog:",
     "vitest": "catalog:"
   }
