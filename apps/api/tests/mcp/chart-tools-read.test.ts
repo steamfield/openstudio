@@ -1,0 +1,214 @@
+/** Covers read_chart, list_charts and list_chart_types results. */
+import { expect, test } from 'bun:test';
+import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
+import { newChartFromText } from '@openstudio/core/new-chart';
+import { applyOperation } from '@openstudio/core/operations/apply';
+import { deriveMeta } from '@openstudio/library/derive-meta';
+import { ChartNotFoundError } from '@openstudio/library/errors';
+import { saveChart } from '../../src/mcp/chart-target';
+import { chartLinkLine, textResult } from '../../src/mcp/results';
+import { mcpClient } from '../helpers/mcp-client';
+import { clean, csv } from './chart-tools.test-support';
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s reads the complete assistant context and revision', async (era) => {
+  const { client, context } = await mcpClient({ era });
+  try {
+    const project = newChartFromText(csv);
+    await saveChart(context, 'chart-1', project, { expectedRevision: null });
+    expect(
+      clean(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } })),
+    ).toEqual(
+      textResult(
+        renderContext(buildAssistantContext(project, { sendRows: true })),
+        'Revision: 1',
+        chartLinkLine(context.origin, 'chart-1'),
+      ),
+    );
+  } finally {
+    await client.close();
+  }
+});
+
+test.each(['missing', '../invalid'] as const)('read_chart refuses %s', async (id) => {
+  const { client } = await mcpClient({ era: 'modern' });
+  try {
+    expect(clean(await client.callTool({ name: 'read_chart', arguments: { id } }))).toEqual({
+      ...textResult(new ChartNotFoundError(id).message),
+      isError: true,
+    });
+  } finally {
+    await client.close();
+  }
+});
+
+test('read_chart refuses a trashed chart', async () => {
+  const { client, context, store } = await mcpClient({ era: 'modern' });
+  try {
+    await saveChart(context, 'chart-1', newChartFromText(csv), { expectedRevision: null });
+    await store.delete('chart-1', 100);
+    expect(
+      clean(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } })),
+    ).toEqual({
+      ...textResult(new ChartNotFoundError('chart-1').message),
+      isError: true,
+    });
+  } finally {
+    await client.close();
+  }
+});
+
+test('read_chart with no id explains that no editor chart is open', async () => {
+  const { client } = await mcpClient({ era: 'modern' });
+  try {
+    expect(clean(await client.callTool({ name: 'read_chart', arguments: {} }))).toEqual({
+      ...textResult('No chart is open in the editor. Name one with id.'),
+      isError: true,
+    });
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s lists chart metadata, query matches and excludes trash', async (era) => {
+  let now = 100;
+  const { client, context, store } = await mcpClient({ era, now: () => now });
+  try {
+    const first = newChartFromText(csv);
+    await saveChart(context, 'first', first, { expectedRevision: null });
+    now = 200;
+    const second = applyOperation(
+      first,
+      { name: 'document.rename', input: { title: 'Revenue' } },
+      context,
+    );
+    if (!second.ok) throw new Error(second.message);
+    await saveChart(context, 'second', second.project, { expectedRevision: null });
+    await saveChart(context, 'second', second.project, { expectedRevision: 1 });
+    await saveChart(context, 'another', first, { expectedRevision: null });
+    now = 300;
+    const body = '{bad';
+    const meta = deriveMeta('damaged', body, null, now);
+    await store.put({ meta, body });
+    await saveChart(context, 'trashed', first, { expectedRevision: null });
+    await store.delete('trashed', now);
+    const metas = (await store.list()).sort(
+      (a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id),
+    );
+    const lines = metas.map(
+      (item) =>
+        `${item.id}  ${item.title}  ${item.typeLabel}  revision ${item.revision}${item.status === 'ok' ? '' : ` (${item.status === 'damaged' ? 'damaged' : 'newer version'}: ${item.statusReason})`}`,
+    );
+    expect(clean(await client.callTool({ name: 'list_charts', arguments: {} }))).toEqual(
+      textResult(['4 charts', ...lines].join('\n')),
+    );
+    expect(
+      clean(await client.callTool({ name: 'list_charts', arguments: { query: 'rEvEnUe' } })),
+    ).toEqual(textResult(`1 chart\n${lines.find((line) => line.startsWith('second  '))}`));
+    expect(
+      clean(await client.callTool({ name: 'list_charts', arguments: { query: 'absent' } })),
+    ).toEqual(textResult('No charts match "absent".'));
+    expect(
+      clean(
+        await client.callTool({
+          name: 'list_charts',
+          arguments: { query: `${'x'.repeat(200)}tail` },
+        }),
+      ),
+    ).toEqual(textResult(`No charts match "${'x'.repeat(200)}".`));
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s lists every chart type and its roles in gallery order', async (era) => {
+  const { client } = await mcpClient({ era });
+  try {
+    const expected = [
+      'Bars',
+      '- bar: Bar. Roles: Labels (text or date); Values (number)',
+      '- stacked-bar: Stacked bar. Roles: Labels (text or date); Values (number); Group by (text)',
+      '- grouped-bar: Grouped bar. Roles: Labels (text or date); Values (number); Group by (text)',
+      '- split-bars: Split bars. Roles: Labels (text or date); Values (number); Group by (text)',
+      '- lollipop: Lollipop. Roles: Labels (text); Values (number); Group by (text)',
+      '- dot: Dot plot. Roles: Labels (text); Values (number); Group by (text)',
+      '- range: Range plot. Roles: Labels (text); Start (number); End (number)',
+      '',
+      'Columns',
+      '- column: Column. Roles: Labels (text or date); Values (number)',
+      '- stacked-column: Stacked column. Roles: Labels (date or text); Values (number); Group by (text)',
+      '- grouped-column: Grouped column. Roles: Labels (date or text); Values (number); Group by (text)',
+      '',
+      'Lines and areas',
+      '- line: Line. Roles: Labels (date or text or number); Values (number); Group by (text)',
+      '- area: Area. Roles: Labels (date or text or number); Values (number); Group by (text)',
+      '- stacked-area: Stacked area. Roles: Labels (date or text or number); Values (number); Group by (text)',
+      '',
+      'Parts of a whole',
+      '- pie: Pie. Roles: Labels (text); Values (number)',
+      '- donut: Donut. Roles: Labels (text); Values (number)',
+      '- election-donut: Election donut. Roles: Labels (text); Values (number)',
+      '',
+      'Distribution',
+      '- histogram: Histogram. Roles: Values (number)',
+      '',
+      'Correlation',
+      '- point: Scatter. Roles: X (number); Y (number); Size (number); Group by (text)',
+      '',
+      'Tables and maps',
+      '- table: Table. Roles: ',
+      '- choropleth: Choropleth map. Roles: none. Needs geography: world-countries, us-states, us-counties or europe-countries.',
+      '- symbolMap: Symbol map. Roles: none. Needs latitude and longitude columns, or a place column, and a geography to draw on (set it even with coordinates): world-countries, us-states, us-counties or europe-countries.',
+    ].join('\n');
+    expect(clean(await client.callTool({ name: 'list_chart_types', arguments: {} }))).toEqual(
+      textResult(expected),
+    );
+  } finally {
+    await client.close();
+  }
+});
+
+test('read_chart withholds identity values while exposing prepared rows', async () => {
+  const { fixture } = await import('@openstudio/core/test/assistant-fixtures');
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    const project = fixture('revenue');
+    const identity = String(project.source[0].id);
+    const expected = renderContext(buildAssistantContext(project, { sendRows: true }));
+    expect(expected).not.toContain(identity);
+    expect(expected).toContain('Amazon');
+    await saveChart(context, 'chart-1', project, { expectedRevision: null });
+    expect(
+      clean(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } })),
+    ).toEqual(textResult(expected, 'Revision: 1', chartLinkLine(context.origin, 'chart-1')));
+  } finally {
+    await client.close();
+  }
+});
+
+test('empty folders and newer charts have complete list results', async () => {
+  const { client, context, store } = await mcpClient({ era: 'modern' });
+  try {
+    expect(clean(await client.callTool({ name: 'list_charts', arguments: {} }))).toEqual(
+      textResult('No charts in this folder.'),
+    );
+    const body = JSON.stringify({ format: 'openchart-studio', version: 4 });
+    const meta = deriveMeta('future', body, null, context.now());
+    await store.put({ meta, body });
+    expect(clean(await client.callTool({ name: 'list_charts', arguments: {} }))).toEqual(
+      textResult(
+        `1 chart\nfuture  ${meta.title}  ${meta.typeLabel}  revision 1 (newer version: ${meta.statusReason})`,
+      ),
+    );
+  } finally {
+    await client.close();
+  }
+});
