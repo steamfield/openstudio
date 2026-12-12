@@ -238,10 +238,6 @@ Depends on: phase 4
 
 ## Log
 
-## Follow-ups
-- No test covers a Visualize consumer mounting with a mark already set (a Visualize change pressed from the Data step, which unmounts Visualize). The hand-editable second pass never reached that path, because Visualize tabs force-mount.
-- `mcp.now` is still a separate clock for MCP tool writes in accounts mode. Production defaults agree (both Date.now), so only tests can diverge; fold it into the app clock when next touching the MCP options.
-- Duration records leave out import and browser setup (the JSON report spans first test start to last test end). If CI shards drift apart after a refresh, record the file-level duration from a blob report instead.
 - 1/c merged: rule and coverage map; accepted folder-level map and dropping the specimen keep-list line (its only check was 320 px; phase 5 deletes the test).
 - 1/b merged: nested durations JSON, ties to the lowest shard index, 1000 ms fallback, durations seeded from CI run 48892607432 (839/839 files). Gate wiring for its test added by the orchestrator (test:site, CI site job). Open: shard 1 runs development React, which is slower than the recorded production timings once 1/a lands; check shard 1's CI time after phase 1 and weight it if it becomes the straggler.
 - 1/a merged after one fix round: production React for web-browser (2544/2544, 384 s vs 468 s dev on the Mac at 4 workers, about 18%); landmark banner-or-main then the opening notice; separate optimizer caches per mode; react-dom prebundled. 13 files fixed for production React (act replaced by flushSync-based flushes or condition waits, remounts proven by waiting for the placeholder). Frame-rate flags rejected: 6% faster but zoom "Space drag starting on a bar" failed under load with them. Accepted: the scratch-root `flushEffects` in editor-notice, since production React has no public effect flush.
@@ -254,3 +250,8 @@ Depends on: phase 4
 - 2/e merged after the ownership widening: analyticsConfig unit-tested, two probe builds deleted (site build tests 41 s to 19 s); one clock per app in accounts mode, ClockConflictError for a second clock, users.ts writes take now. Left: MCP tool writes keep their own mcp.now (production defaults agree; see Follow-ups).
 - 3/c merged: shared accounts servers for server-themes (29 to 18 spawns, 29 s to 21 s), baseline checked at each test's start and in its cleanup; 503 and 401 rows deleted with their coverage listed in the hand-off.
 - 3/a merged: second pass kept on 12 rows (one per consumer and ref kind, the Data and null routes); checkMark finds the trigger by name. Finding: Visualize tabs force-mount, so the second pass proves navigation back to the route, tab and section from another tab, not a consumer mounting with a mark already set (that case was never covered; see Follow-ups). Saves 15-20 s, below the RFC's estimate.
+
+## Follow-ups
+- No test covers a Visualize consumer mounting with a mark already set (a Visualize change pressed from the Data step, which unmounts Visualize). The hand-editable second pass never reached that path, because Visualize tabs force-mount.
+- `mcp.now` is still a separate clock for MCP tool writes in accounts mode. Production defaults agree (both Date.now), so only tests can diverge; fold it into the app clock when next touching the MCP options.
+- Duration records leave out import and browser setup (the JSON report spans first test start to last test end). If CI shards drift apart after a refresh, record the file-level duration from a blob report instead.
