@@ -1,7 +1,7 @@
 // Acceptance tests over the real build in dist/. `bun run build` runs them after
-// `astro build`. Probe builds (a bad docs page, a production build without a key,
-// a build with no key at all, a build whose analytics settings come from a .env
-// file) run in their own folders.
+// `astro build`. Probe builds (a bad docs page, a build with no key at all) run in
+// their own folders. The analytics guard, .env precedence and connect-src string are
+// unit-tested in src/lib/analytics-config.test.ts.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -15,7 +15,6 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { revealGateHash, revealGateScript } from '@steamfield/ui/reveal';
@@ -885,19 +884,6 @@ describe('analytics in the build', () => {
   const containing = (reached: Map<string, string>, text: string) =>
     [...reached].filter(([, source]) => source.includes(text)).map(([path]) => path);
 
-  it('fails a production build without a PostHog key, naming the variable', () => {
-    const out = mkdtempSync(join(tmpdir(), 'openstudio-prod-'));
-    try {
-      const built = astroBuild('.', out, { WORKERS_CI_BRANCH: 'main', PUBLIC_POSTHOG_KEY: '' });
-      expect(built.status).not.toBe(0);
-      expect(`${built.stdout}\n${built.stderr}`).toContain(
-        'PUBLIC_POSTHOG_KEY is not set for a production build',
-      );
-    } finally {
-      rmSync(out, { recursive: true, force: true });
-    }
-  });
-
   it('loads no analytics or consent code, and allows no analytics host, without a key', () => {
     // Its own build: dist/ has a key wherever production analytics is on (Workers Builds, CI).
     withSiteCopy((root) => {
@@ -934,24 +920,6 @@ describe('analytics in the build', () => {
     const region = host.match(/^https:\/\/(us|eu)\.i\.posthog\.com$/)?.[1];
     const hosts = region ? `${host} https://${region}-assets.i.posthog.com` : host;
     expect(connect).toBe(`connect-src 'self' ${hosts} https://api.github.com`);
-  });
-
-  it('reads the key and host from a .env file, for the production guard and connect-src', () => {
-    withSiteCopy((root) => {
-      const host = 'https://eu.posthog-probe.example';
-      writeFileSync(
-        join(root, '.env'),
-        `PUBLIC_POSTHOG_KEY=openstudio-env-probe-key\nPUBLIC_POSTHOG_HOST=${host}\n`,
-      );
-      const built = astroBuild(root, join(root, 'dist'), {
-        OPENSTUDIO_REPO_ROOT: resolve('../..'),
-        WORKERS_CI_BRANCH: 'main',
-      });
-      expect(built.status, `${built.stdout}\n${built.stderr}`).toBe(0);
-      expect(directive(policyIn(join(root, 'dist'), 'index.html'), 'connect-src')).toBe(
-        `connect-src 'self' ${host} https://api.github.com`,
-      );
-    });
   });
 });
 

@@ -69,6 +69,7 @@ export interface AppOptions {
   /** Accounts mode serves theme routes over this store. */
   themes?: ThemeStore;
   events?: Omit<EventOptions, 'heartbeatMs'>;
+  /** Local mode's clock in epoch milliseconds, `Date.now` unless given. Accounts mode reads `accounts.clock` and refuses this. */
   now?: () => number;
   logger?: Logger;
   maxBodyBytes?: number;
@@ -84,14 +85,26 @@ export interface AppOptions {
   site?: Site;
 }
 
+/** Accounts mode was given `now` besides the accounts clock, which would stamp with two clocks. */
+export class ClockConflictError extends Error {
+  override name = 'ClockConflictError';
+  constructor() {
+    super(
+      'createApp got AppOptions.now in accounts mode, which reads accounts.clock. Leave now unset so chart routes and accounts share one clock.',
+    );
+  }
+}
+
 /** Assembles guards and routes for browser sessions or shared-token clients.
  * @throws When accounts mode is missing its accounts services or site.
+ * @throws {ClockConflictError} When accounts mode is also given `options.now`.
  */
 export function createApp(options: AppOptions) {
   const { logger = createLogger('info') } = options;
   const app = createRouter();
   const { accounts, streams } = accountServices(options);
-  const limit = createTokenLimit(options.now ?? Date.now, ({ kind, address }) => {
+  const now = appClock(options, accounts);
+  const limit = createTokenLimit(now, ({ kind, address }) => {
     logger.warn(
       { remoteAddress: address },
       kind === 'wrong-token' ? 'wrong token' : 'wrong-token limit reached',
@@ -100,7 +113,7 @@ export function createApp(options: AppOptions) {
   const expected = Buffer.from(accounts ? '' : options.token);
   const checkToken = (value: string | undefined): boolean => matchesToken(value, expected);
   const tokenRequired = Boolean(options.site || options.requireEditorToken);
-  const presence = options.presence ?? createPresence(options.now ?? Date.now);
+  const presence = options.presence ?? createPresence(now);
 
   app.use(requestId({ limitLength: 128 }));
   app.use(requestLogger(logger));
@@ -112,6 +125,7 @@ export function createApp(options: AppOptions) {
 
   const derivedOptions = { ...options, accounts };
   mountResourceRoutes(app, derivedOptions, {
+    now,
     presence,
     logger,
     tokenRequired,
@@ -122,6 +136,17 @@ export function createApp(options: AppOptions) {
   installErrorHandlers(app, logger);
 
   return app;
+}
+
+/**
+ * The one clock this app's routes read: the accounts clock in accounts mode, so chart writes
+ * and account writes stamp the same time, and otherwise `options.now`.
+ * @throws {ClockConflictError} When accounts mode is also given `options.now`.
+ */
+function appClock(options: AppOptions, accounts: AccountsDeps | undefined): () => number {
+  if (!accounts) return options.now ?? Date.now;
+  if (options.now) throw new ClockConflictError();
+  return accounts.clock.now;
 }
 
 /** Composes session cache invalidation and stream revocation for this server.
@@ -231,6 +256,7 @@ function mountResourceRoutes(
   app: App,
   options: AppOptions,
   dependencies: {
+    now: () => number;
     presence: Presence;
     logger: Logger;
     tokenRequired: boolean;
@@ -243,7 +269,7 @@ function mountResourceRoutes(
   app.route(
     '/_studio/v1',
     chartRoutes(options.store, {
-      now: options.now ?? Date.now,
+      now: dependencies.now,
       attribution: dependencies.attribution,
       requireRevision: options.mode === 'accounts',
     }),

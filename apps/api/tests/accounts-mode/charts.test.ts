@@ -8,7 +8,10 @@ import { ErrorEnvelope } from '../../src/errors';
 import { createLogger } from '../../src/logging';
 import { accountsDeps, addMember, type Browser, setUp, signIn } from '../helpers/accounts';
 
-const deps = accountsDeps();
+// One fixed clock for the whole file, near the real time because Better Auth reads Date.now
+// for its own session dates while the fixture's sessions read this clock.
+const NOW = Date.now();
+const deps = accountsDeps({ now: () => NOW });
 let browser: Browser;
 const records: Record<string, unknown>[] = [];
 beforeAll(async () => {
@@ -30,7 +33,6 @@ function fixture() {
     version: 'test',
     store,
     assets: { embedded: new Map() },
-    now: () => 1000,
     logger: createLogger('info', {
       write: (line: string) => {
         records.push(JSON.parse(line));
@@ -55,7 +57,7 @@ function fixture() {
 }
 
 const body = chartFixture().body;
-const expected = { ...deriveMeta('chart-1', body, null, 1000), revision: 1 };
+const expected = { ...deriveMeta('chart-1', body, null, NOW), revision: 1 };
 
 /** Sends the same conditional text write as the editor. */
 function put(match: string, text = body): RequestInit {
@@ -96,7 +98,7 @@ test('a quoted current revision saves and a stale revision keeps the complete cu
   const { store, request, attribution } = fixture();
   await request('/charts/chart-1', put('*'));
   const revised = chartFixture('chart-1', { title: 'Updated' }).body;
-  const current = { ...deriveMeta('chart-1', revised, expected, 1000), revision: 2 };
+  const current = { ...deriveMeta('chart-1', revised, expected, NOW), revision: 2 };
   const updated = await request('/charts/chart-1', put('"1"', revised));
   expect([updated.status, await updated.json(), await store.get('chart-1')]).toEqual([
     200,

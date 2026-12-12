@@ -24,6 +24,16 @@ export interface NewMember {
 /** Called after a change that must end cached sessions (role change, removal, password set). */
 export type AccessChanged = (userId: string) => void;
 
+/** The server's clock in epoch milliseconds, the same one its routes and links read. */
+export type Now = () => number;
+
+/** What a write that ends cached sessions needs: the database, the session notifier and the clock. */
+export interface AccessWriteDeps {
+  db: SqlDatabase;
+  accessChanged: AccessChanged;
+  now: Now;
+}
+
 /** No member has this id. */
 export class MemberNotFoundError extends Error {
   override name = 'MemberNotFoundError';
@@ -124,18 +134,15 @@ export async function createMember(auth: Auth, member: NewMember): Promise<Membe
 }
 
 /**
- * Changes a member's role and revokes unused invites when the new role is not admin.
+ * Changes a member's role and revokes unused invites when the new role is not admin, stamping
+ * `updatedAt` from the server's clock.
  * @throws {MemberNotFoundError} When the member doesn't exist.
  * @throws {LastAdminError} When it would demote the last admin.
  * @throws {APIError} When the role is unknown.
  * @throws Database or notification errors when the change cannot complete.
  */
-export function changeRole(
-  db: SqlDatabase,
-  id: string,
-  role: Role,
-  accessChanged: AccessChanged,
-): Member {
+export function changeRole(deps: AccessWriteDeps, id: string, role: Role): Member {
+  const { db, accessChanged, now } = deps;
   const member = inTransaction(db, () => {
     const current = requireMember(db, id);
     checkRole(role);
@@ -145,7 +152,7 @@ export function changeRole(
     }
     db.prepare('UPDATE "user" SET role = ?, updatedAt = ? WHERE id = ?').run(
       role,
-      new Date().toISOString(),
+      timestamp(now),
       id,
     );
     return { ...current, role };
@@ -155,17 +162,17 @@ export function changeRole(
 }
 
 /**
- * Renames a member.
+ * Renames a member, stamping `updatedAt` from the server's clock.
  * @throws Database errors when the update cannot complete.
  * @throws {MemberNotFoundError} When the member doesn't exist.
  * @throws {AccountInputError} When the name is invalid.
  */
-export function renameMember(db: SqlDatabase, id: string, name: string): Member {
+export function renameMember(db: SqlDatabase, id: string, name: string, now: Now): Member {
   const member = requireMember(db, id);
   const checked = checkName(name);
   db.prepare('UPDATE "user" SET name = ?, updatedAt = ? WHERE id = ?').run(
     checked,
-    new Date().toISOString(),
+    timestamp(now),
     id,
   );
   return { ...member, name: checked };
@@ -198,13 +205,14 @@ function revokeUnusedInvites(db: SqlDatabase, id: string): void {
 }
 
 /**
- * Replaces a member's password through the injected hasher and ends their other sessions.
+ * Replaces a member's password through the injected hasher and ends their other sessions,
+ * stamping the credential's `updatedAt` from the server's clock.
  * @throws Database, hashing or notification errors when the change cannot complete.
  * @throws {MemberNotFoundError} When the member doesn't exist.
  * @throws {AccountInputError} When the password is invalid.
  */
 export async function setPassword(
-  deps: { db: SqlDatabase; auth: Auth; accessChanged: AccessChanged },
+  deps: AccessWriteDeps & { auth: Auth },
   id: string,
   password: string,
 ): Promise<void> {
@@ -217,10 +225,15 @@ export async function setPassword(
       .prepare(
         `UPDATE account SET password = ?, updatedAt = ? WHERE userId = ? AND providerId = 'credential'`,
       )
-      .run(hash, new Date().toISOString(), id);
+      .run(hash, timestamp(deps.now), id);
     deps.db.prepare('DELETE FROM "session" WHERE userId = ?').run(id);
   });
   deps.accessChanged(id);
+}
+
+/** The clock's current time as the ISO string Better Auth writes to its `updatedAt` columns. */
+function timestamp(now: Now): string {
+  return new Date(now()).toISOString();
 }
 
 /** Converts Better Auth's SQLite dates and our millisecond timestamps to epoch milliseconds. */

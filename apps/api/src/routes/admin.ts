@@ -159,10 +159,9 @@ function memberRoutes(deps: AccountsDeps) {
   router.openapi(setRole, (c) =>
     c.json(
       changeRole(
-        deps.db,
+        { db: deps.db, accessChanged: deps.sessions.accessChanged, now: deps.clock.now },
         c.req.valid('param').id,
         c.req.valid('json').role,
-        deps.sessions.accessChanged,
       ),
       200,
     ),
