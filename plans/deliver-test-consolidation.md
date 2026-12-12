@@ -268,10 +268,29 @@ Depends on: phase 4
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | e2e/, playwright.config.ts, apps/web/src/store/capacity.test.ts, scripts/report-timings.ts | plans/test-suite-consolidation.md | | opus | pending | | |
+| a | M | e2e/studio.spec.ts, e2e/local-mode.spec.ts, e2e/account-menu.spec.ts, e2e/accounts.spec.ts, e2e/specimen.spec.ts, e2e/library.spec.ts, e2e/mcp.spec.ts, e2e/support/, apps/web/src/steps/data/, apps/web/src/editor/, apps/web/src/library/, apps/web/src/test/, apps/api/tests/accounts-mode/ | plans/test-suite-consolidation.md | | opus | pending | | |
+| c | M | e2e/embed.spec.ts, e2e/data-grid.spec.ts, apps/web/src/store/capacity.test.ts, packages/embed/test/, packages/embed/vitest.config.ts, scripts/report-timings.ts, scripts/report-timings.test.ts, package.json | plans/test-suite-consolidation.md | | sonnet | pending | | |
 | b | M | apps/site/e2e/, apps/site/playwright.config.ts | plans/test-suite-consolidation.md | | opus | pending | | |
 
-(Briefs written while phase 4 runs. Lane a adds Vitest cases for moved Playwright cases in new files it names in its brief.)
+Lanes 5/a and 5/c add Vitest, node or `bun test` cases for moved Playwright cases beside the code they cover, inside their rows.
+#### Lane 5/a brief (root Playwright moves)
+
+- Goal: RFC section 6's root items except the embed build checks and the timings (lane 5/c), and open decisions 1 and 3.
+- Rows: `e2e/studio.spec.ts` invalid imports, reduced motion and resize, and data-view exports (to the browser tests beside each feature); `e2e/local-mode.spec.ts` token refresh (the browser harness can stop, rewrite and restart the local server: extend `apps/web/src/test/` if needed); `e2e/account-menu.spec.ts` sign-out network failure (no Vitest test asserts its sentence today); `e2e/accounts.spec.ts` signed-out GET case once an `apps/api/tests/accounts-mode/` test asserts the GET `signed_out` envelope; `e2e/specimen.spec.ts` loading its page twice; the 320 px overflow checks in `library.spec.ts` and `specimen.spec.ts` deleted (assumption 1); `e2e/mcp.spec.ts:7` per assumption 3 (find whether any other test drives the MCP SDK client transport end to end; keep it with its boundary named if none does, else delete; say which).
+- Common rules: line numbers in the RFC predate two landings; match by test name. Each move adds the Vitest (or node, or `bun test`) case first, sees it fail under a product break (name the line), then deletes the Playwright case; list everything the Playwright case asserted and where each item lives now, including viewport, persistence and round-trip checks. A Playwright case that does need its boundary stays, with the boundary named in a comment. Apply the "One test, one behavior" rule to specs you touch. Filtered runs only: the touched Vitest files once, and the touched specs with `bunx playwright test <spec>` after `bun run build` (root) or as the site's `e2e` script needs (site); don't run the whole suites. Report spec counts and times before and after.
+
+#### Lane 5/b brief (site Playwright)
+
+- Goal: RFC section 6's site items.
+- Rows: `apps/site/e2e/routes.spec.ts` redirects: check each with `request.get(from, { maxRedirects: 0 })` (status and `location`), keeping one full navigation per redirect kind; `site.spec.ts` case that overlaps `routes.spec.ts` (match by what it asserts); `landing-phone.spec.ts` onto `page.clock` as `landing-shift.spec.ts` does (it waits up to 90 s in real time today); `analytics.spec.ts` real-time delivery waits and flush sentinel replaced with a held clock.
+- Common rules: line numbers in the RFC predate two landings; match by test name. Each move adds the Vitest (or node, or `bun test`) case first, sees it fail under a product break (name the line), then deletes the Playwright case; list everything the Playwright case asserted and where each item lives now, including viewport, persistence and round-trip checks. A Playwright case that does need its boundary stays, with the boundary named in a comment. Apply the "One test, one behavior" rule to specs you touch. Filtered runs only: the touched Vitest files once, and the touched specs with `bunx playwright test <spec>` after `bun run build` (root) or as the site's `e2e` script needs (site); don't run the whole suites. Report spec counts and times before and after.
+
+#### Lane 5/c brief (embed build checks and timings)
+
+- Goal: RFC section 6's embed build checks and open decision 2.
+- Rows: `e2e/embed.spec.ts` "Deployment manifest serves every built file, applies OpenChart CSS and stays within gzip budgets": move the manifest, hash and gzip-budget checks to a node test under `packages/embed/test/` that reads the built output (build it in the test's setup or read `dist/` after the root build, whichever the package's scripts already support; say which and how CI gets the build); keep the CSS cascade block in Playwright with its boundary named. `apps/web/src/store/capacity.test.ts` median-under-200 ms and `e2e/data-grid.spec.ts` median frame rate and longest frame: keep every functional assertion, remove the wall-clock thresholds from the tests, and add `scripts/report-timings.ts` that measures and prints them without failing, plus a `package.json` script to run it and a small `scripts/report-timings.test.ts` for its parsing or formatting. Bundle size is the model (reported, gated only on large jumps).
+- Common rules: line numbers in the RFC predate two landings; match by test name. Each move adds the Vitest (or node, or `bun test`) case first, sees it fail under a product break (name the line), then deletes the Playwright case; list everything the Playwright case asserted and where each item lives now, including viewport, persistence and round-trip checks. A Playwright case that does need its boundary stays, with the boundary named in a comment. Apply the "One test, one behavior" rule to specs you touch. Filtered runs only: the touched Vitest files once, and the touched specs with `bunx playwright test <spec>` after `bun run build` (root) or as the site's `e2e` script needs (site); don't run the whole suites. Report spec counts and times before and after.
+
 
 ## Log
 
