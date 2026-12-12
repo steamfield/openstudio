@@ -1,6 +1,6 @@
 # RFC: test suite consolidation
 
-> **Status:** DRAFT, awaiting sign-off on the open decisions
+> **Status:** Implemented on `deliver/test-consolidation` (phases 1 to 5, run plan `plans/deliver-test-consolidation.md`); open decisions taken as recommended. Remaining: refresh the duration weights and log CI job times from main's first CI run, and the run plan's Follow-ups.
 > **Author:** Riley Hilliard
 > **Date:** 2026-12-11
 > **Depends on:** `deliver/test-hardening` (timing fixes, Playwright pruning, low-value deletions), merged to main first
