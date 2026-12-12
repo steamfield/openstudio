@@ -57,6 +57,8 @@ export type ChapterHarness<State> = Omit<LandingHarness<State>, 'render' | 'scri
   captions: (view: DemoView<State>) => readonly string[];
 };
 export type DemoHarness<State> = LandingHarness<State> | ChapterHarness<State>;
+/** A walkthrough's project and live chart, with geometry, once a script prefix has played to Replay. */
+type PlayedChapter<State> = { played: State; chart: ReturnType<typeof readChart> };
 
 function htmlRoot<State>(view: DemoView<State>): HTMLElement {
   const root = view.root.element();
@@ -234,11 +236,21 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
       if (endChart) expect(readChart(view)).toEqual(endChart);
     });
     /**
+     * Played chapter ends for this walkthrough, keyed by chapter index. Filled lazily by
+     * `playedThrough`, so a case run alone plays its own prefix and a later case reuses it.
+     */
+    const playedChapters = new Map<number, PlayedChapter<State>>();
+    /**
      * The project and live chart (with geometry) after playing the script through chapter
      * `index` on a held clock, read from an island of its own that is gone again on return.
+     * Holds the clock either way, so the case that asks runs on a held clock whether or not the
+     * prefix was already played. Only a prefix played to Replay is cached: a reading taken
+     * mid-play can catch geometry mid-transition.
      */
     const playedThrough = async (chartHarness: ChapterHarness<State>, index: number) => {
       holdClock({ script: harness.script, timing: FAST_TIMING });
+      const cached = playedChapters.get(index);
+      if (cached) return cached;
       const prefix = await chartHarness.render({
         autoplay: false,
         label: `${entry.id} prefix`,
@@ -246,14 +258,15 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         script: harness.script.slice(0, index + 1),
       });
       await finish(prefix);
-      const played = prefix.read();
-      const chart = readChart(prefix, true);
+      const chapterEnd = { played: prefix.read(), chart: readChart(prefix, true) };
       await prefix.unmount();
-      return { played, chart };
+      playedChapters.set(index, chapterEnd);
+      return chapterEnd;
     };
-    // Each chapter's seeks get two cases, with motion and under reduced motion, each against its
-    // own played prefix: a walkthrough whose every redraw is costly (a map) would otherwise spend
-    // one case's whole budget on three islands and nine landings under a loaded CI runner.
+    // Each chapter's seeks get two cases, with motion and under reduced motion, sharing one played
+    // prefix through the cache above: a walkthrough whose every redraw is costly (a map) would
+    // otherwise spend one case's whole budget on three islands and nine landings under a loaded
+    // CI runner.
     if (guided)
       for (const [index] of chapters.entries()) {
         it(`case 3: seek(${index}) from each neighbor shows the same live chart and project as playing through that chapter`, async () => {
