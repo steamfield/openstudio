@@ -220,10 +220,10 @@ Scaffold: 468bbf36
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/editor/, apps/web/src/steps/visualize/, apps/web/src/ui/ | plans/test-suite-consolidation.md | | opus | pending | | |
-| b | M | apps/web/src/assistant/, apps/web/src/steps/data/, apps/web/src/steps/publish/, apps/web/src/library/, apps/web/src/opendata/, apps/web/src/admin/ | plans/test-suite-consolidation.md | | opus | pending | | |
-| c | M | apps/api/tests/, apps/api/src/main.ts, apps/api/src/local-store.ts | plans/test-suite-consolidation.md | | opus | pending | | |
-| d | M | apps/site/src/components/landing/, apps/site/src/demo/, apps/site/src/docs-demos/ | plans/test-suite-consolidation.md | | opus | pending | | |
+| a | M | apps/web/src/editor/, apps/web/src/steps/visualize/, apps/web/src/ui/ | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-4a | |
+| b | M | apps/web/src/assistant/, apps/web/src/steps/data/, apps/web/src/steps/publish/, apps/web/src/library/, apps/web/src/opendata/, apps/web/src/admin/ | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-4b | |
+| c | M | apps/api/tests/, apps/api/src/main.ts, apps/api/src/local-store.ts | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-4c | |
+| d | M | apps/site/src/components/landing/, apps/site/src/demo/, apps/site/src/docs-demos/ | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-4d | |
 
 Lanes edit test files only inside their folders.
 #### Lane 4/a brief (editor and visualize duplicates)
