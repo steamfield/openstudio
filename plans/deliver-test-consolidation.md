@@ -33,6 +33,7 @@ No shared contracts: lanes change tests and test harnesses, plus the small produ
 
 Demo: `bun run test -- --project web-browser apps/web/src/editor` on production React, and the shard script printing six balanced shards.
 Scaffold: 5801637f
+Tag: test-consolidation-phase-1
 Test cases: the sequencer's own unit tests (lane b); every existing `web-browser` test passing on production React (lane a); the placement rule readable in `.claude/rules/testing.md` (lane c).
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
@@ -99,6 +100,7 @@ Depends on: phase 1
 | c | M | apps/web/src/steps/data/project-format.browser.test.tsx, packages/core/src/project-format/migrate-v1.test.ts, packages/core/src/project-format/parse.test.ts, apps/web/src/editor/outside-change-regressions.browser.test.tsx, apps/web/src/charts/chart-session.test.ts, apps/web/src/admin/assistant/usage/refusals.browser.test.tsx, apps/web/src/admin/assistant/usage/usage-report.test.ts | plans/test-suite-consolidation.md | | sonnet | pending | | |
 | d | M | apps/api/tests/mcp/map-regressions.test.ts, apps/api/tests/mcp/match-summary.test.ts, apps/api/tests/cli.test.ts, apps/api/src/main.ts, apps/api/src/cli/, apps/api/tests/cli/, apps/api/tests/file-store/review.test.ts, apps/api/tests/helpers/process.test.ts | plans/test-suite-consolidation.md | | opus | pending | | |
 | e | M | apps/site/tests/build.test.ts, apps/site/astro.config.mjs, apps/site/src/lib/analytics-config.ts, apps/site/src/lib/analytics-config.test.ts, apps/api/src/app.ts, apps/api/src/accounts/users.ts, apps/api/tests/accounts/clock.test.ts | plans/test-suite-consolidation.md | | opus | pending | | |
+| f | M | apps/web/src/steps/visualize/annotate/AnnotateTab.browser.test.tsx, apps/web/src/admin/system/backup-refresh.browser.test.tsx, apps/web/src/admin/system/ | plans/test-suite-consolidation.md, .claude/rules/testing.md | | opus | pending | | |
 
 #### Lane 2/a brief (assistant)
 
@@ -161,6 +163,15 @@ Depends on: phase 1
 - Mutations: put `new Date()` back in one `users.ts` write; make the analytics function ignore `.env`; drop the guard.
 - Common rules: every moved or deleted case gets an assertion inventory in the hand-off (what it asserted, where each item is asserted now); the keeper gains what it lacked before the duplicate goes. Every new node test is seen failing under a product-code break (name the line). The browser rows that stay keep one row per UI path. Line numbers in the RFC are from main at 8e1a31b8 and drift: match tests by name. Filtered runs only, once per change.
 - Done when: site node tests and the owned API tests pass; `bun run check:site` passes; typecheck and lint pass; report the site build test's time before and after.
+
+#### Lane 2/f brief (two load-only flakes)
+
+- Goal: root-cause and fix two tests that failed in `rr vitest-ci` on prod (all six shards on one host) and pass alone on prod every time. Follow `.claude/rules/testing.md` "Flaky tests" and load the `writing-tests` skill first; no retries, longer waits, skips or shorter work.
+- Failures:
+  - `apps/web/src/steps/visualize/annotate/AnnotateTab.browser.test.tsx` "each text field updates live and commits one undoable edit on blur, preserving the other edits", development React (`VITEST_REACT_DEV=1`, CI shard 1): the 30 s test timeout hit at the Undo click in the loop near `:69`, 26 s into the test; the file took 73.6 s. The test is slow under load: find where its time goes (a trace or per-step timing) and make it do less work for the same assertions, or split it by field if that keeps every assertion.
+  - `apps/web/src/admin/system/backup-refresh.browser.test.tsx` "a signed-out refresh after a successful backup keeps sections and shows one notice under the controls", production React (shard 2): `getByRole('region', { name: 'Backups' }).getByRole('alert')` not found within 5 s; the ARIA tree showed the Admin page with its tabs. Decide whether that is slowness or a race (an alert that appears and is replaced, a refresh that lands before the sign-out, an effect ordering that production React exposes); if it is a product bug, fix the product under `apps/web/src/admin/system/`.
+- Reproduce under load: on prod, run the failing file while other shards load the host, e.g. `rr run --host prod "VITEST_REACT_DEV= bun run test --shard=3/6 --maxWorkers=2 >/dev/null 2>&1 & VITEST_REACT_DEV= bun run test --shard=4/6 --maxWorkers=2 >/dev/null 2>&1 & for n in 1 2 3 4 5; do bun run test -- <file> --project web-browser || break; done; wait"` (development React for AnnotateTab). Show it failing under load before the fix and passing 5 of 5 under the same load after.
+- Done when: both pass 5/5 under load on prod; the hand-off names each cause, what changed, the before and after evidence, and (for a product fix) the product line reverted to see the test fail.
 
 ### Phase 3: shared harnesses
 
@@ -231,3 +242,4 @@ Depends on: phase 4
 - 1/b merged: nested durations JSON, ties to the lowest shard index, 1000 ms fallback, durations seeded from CI run 48892607432 (839/839 files). Gate wiring for its test added by the orchestrator (test:site, CI site job). Open: shard 1 runs development React, which is slower than the recorded production timings once 1/a lands; check shard 1's CI time after phase 1 and weight it if it becomes the straggler.
 - 1/a merged after one fix round: production React for web-browser (2544/2544, 384 s vs 468 s dev on the Mac at 4 workers, about 18%); landmark banner-or-main then the opening notice; separate optimizer caches per mode; react-dom prebundled. 13 files fixed for production React (act replaced by flushSync-based flushes or condition waits, remounts proven by waiting for the placeholder). Frame-rate flags rejected: 6% faster but zoom "Space drag starting on a bar" failed under load with them. Accepted: the scratch-root `flushEffects` in editor-notice, since production React has no public effect flush.
 - Phase 1 review: block (two rerender pairs, EmbedSection:768 and find-data-final-review:339, never remounted on production React) fixed with the placeholder wait; the EmbedSection case passed with `writeSiteAddress` removed before the fix and fails after. Follow-up (zero-span files recorded as 0 ms) fixed with a test seen failing. Not fixed: recorded durations are first-test-start to last-test-end and leave out import and setup; balance on CI is checked after the merge (see Follow-ups).
+- Phase 1 gate: `rr gate` 10/10. `rr vitest-ci` on prod: shards 3-6 passed; shard 1 (dev React, 766 s) failed AnnotateTab "each text field updates live…" on the 30 s timeout, shard 2 (609 s) failed backup-refresh "a signed-out refresh…" (alert not found in 5 s). Both pass alone on prod (8/8, 5/5), so they fail only under the six-shard load; neither file changed in phase 1. Root-causing them is lane 2/f. Review-fixed files 3/3 on prod.
