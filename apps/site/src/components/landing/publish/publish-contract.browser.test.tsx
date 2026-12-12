@@ -4,11 +4,9 @@ import { beforeEach, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { demoEntry } from '../../../demo';
-import { describeDemo } from '../../../demo/test/describe-demo';
+import { describeDemo, recordDemoAnalytics } from '../../../demo/test/describe-demo';
 import { holdClock } from '../../../demo/test/landing-demo';
 import { PUBLISH_SAMPLE, publishCopy, publishScript } from '../../../landing/publish';
-import { initAnalytics } from '../../../lib/analytics';
-import { fakeSdk } from '../../../lib/analytics.test-support';
 import { sampleProject, staticSvg } from '../../../lib/studio-demo';
 import { chartSvg } from '../../../test/chart-svg';
 import { PublishFrame } from './PublishFrame';
@@ -113,10 +111,7 @@ describeDemo(demoEntry('landing/publish'), {
 });
 
 it('reports publish play and pause with its registered analytics id', async () => {
-  const sdk = fakeSdk();
-  await initAnalytics({ key: 'phc_publish_test', site: 'openstudio' }, sdk.load);
-  sdk.fireLoaded();
-  sdk.calls.length = 0;
+  const sdk = await recordDemoAnalytics();
   holdClock();
   await render(<Island />);
   const pause = page

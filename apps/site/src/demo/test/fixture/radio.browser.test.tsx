@@ -17,10 +17,12 @@ const SCRIPT = [click({ role: 'radio', name: 'Tablet' })];
 function RadioFixture() {
   const root = useRef<HTMLElement>(null);
   const [width, setWidth] = useState('tablet');
-  const player = useDemo(root, SCRIPT, {
-    reset: () => setWidth('phone'),
-    showEnd: () => setWidth('tablet'),
-  });
+  const player = useDemo(
+    root,
+    SCRIPT,
+    { reset: () => setWidth('phone'), showEnd: () => setWidth('tablet') },
+    { id: ENTRY.id },
+  );
   return (
     <section ref={root} aria-label="Radio fixture">
       <SegmentedRow

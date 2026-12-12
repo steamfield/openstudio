@@ -41,8 +41,6 @@ import {
   DATA_SUBTITLE,
   DATA_TITLE,
 } from '../../../landing/data';
-import { initAnalytics } from '../../../lib/analytics';
-import { fakeSdk } from '../../../lib/analytics.test-support';
 import { staticSvg } from '../../../lib/studio-demo';
 import { chartSvg } from '../../../test/chart-svg';
 import { DATA_PHONE_STILL, DataDemo } from './DataDemo';
@@ -1228,33 +1226,4 @@ describeDemo(demoEntry('landing/data'), {
       unmount: rendered.unmount,
     };
   },
-});
-
-test('data demo reports the reader takeover with its registered analytics id', async () => {
-  const sdk = fakeSdk();
-  await initAnalytics({ key: 'phc_demo_test', site: 'openstudio' }, sdk.load);
-  sdk.fireLoaded();
-  sdk.calls.length = 0;
-  holdClock();
-  await render(
-    <section aria-label="Data analytics">
-      <DataDemo timing={FAST_TIMING} />
-    </section>,
-  );
-  const root = region('Data analytics');
-  await expect.element(root.getByRole('button', { name: 'Pause demo' })).toBeVisible();
-  await root.getByRole('textbox', { name: 'Paste a table', exact: true }).click();
-  await expect.element(root.getByRole('button', { name: 'Replay demo' })).toBeVisible();
-  expect(sdk.calls.filter((call) => call[1] === 'demo_interacted')).toEqual([
-    [
-      'capture',
-      'demo_interacted',
-      { demo: 'landing/data', action: 'play', page: location.pathname },
-    ],
-    [
-      'capture',
-      'demo_interacted',
-      { demo: 'landing/data', action: 'takeover', page: location.pathname },
-    ],
-  ]);
 });

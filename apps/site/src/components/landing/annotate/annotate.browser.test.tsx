@@ -44,8 +44,6 @@ import {
   NOTE_FIRST_TEXT,
   NOTE_TEXT,
 } from '../../../landing/annotate';
-import { initAnalytics } from '../../../lib/analytics';
-import { fakeSdk } from '../../../lib/analytics.test-support';
 import { seriesNames } from '../../../lib/studio-data';
 import { specFor, staticSvg } from '../../../lib/studio-demo';
 import { pointAlongLine } from '../../../test/chart-points';
@@ -1040,38 +1038,6 @@ describeDemo(demoEntry('landing/annotate'), {
       unmount: rendered.unmount,
     };
   },
-});
-
-it('reports reader takeover for landing/annotate', async () => {
-  const sdk = fakeSdk();
-  await initAnalytics({ key: 'phc_annotate_test', site: 'openstudio' }, sdk.load);
-  sdk.fireLoaded();
-  sdk.calls.length = 0;
-  holdClock();
-  await render(<Island label="Analytics" />);
-  const root = region('Analytics');
-  await expect.element(root.getByRole('button', { name: 'Pause demo' })).toBeVisible();
-  const target = root.getByRole('button', { name: 'Add a note at Amazon’s 2024 value' });
-  await expect.element(target).toBeInTheDocument();
-  target.element().focus();
-  await userEvent.keyboard('{Shift}');
-  await expect.element(root.getByRole('button', { name: 'Replay demo' })).toBeVisible();
-  expect(
-    sdk.calls.filter(
-      (call) =>
-        call[1] === 'demo_interacted' &&
-        typeof call[2] === 'object' &&
-        call[2] !== null &&
-        'action' in call[2] &&
-        call[2].action === 'takeover',
-    ),
-  ).toEqual([
-    [
-      'capture',
-      'demo_interacted',
-      { demo: 'landing/annotate', page: location.pathname, action: 'takeover' },
-    ],
-  ]);
 });
 
 function highlightOptions(island: Locator) {

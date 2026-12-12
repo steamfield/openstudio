@@ -44,8 +44,6 @@ import {
   REFINE_SCRIPT,
   REFINE_TITLE,
 } from '../../../landing/refine';
-import { initAnalytics } from '../../../lib/analytics';
-import { fakeSdk } from '../../../lib/analytics.test-support';
 import { specFor, staticSvg } from '../../../lib/studio-demo';
 import { pointAlongLine } from '../../../test/chart-points';
 import { chartSvg } from '../../../test/chart-svg';
@@ -1393,38 +1391,6 @@ describeDemo(demoEntry('landing/refine'), {
       unmount: rendered.unmount,
     };
   },
-});
-
-it('reports reader takeover for landing/refine', async () => {
-  const sdk = fakeSdk();
-  await initAnalytics({ key: 'phc_refine_test', site: 'openstudio' }, sdk.load);
-  sdk.fireLoaded();
-  sdk.calls.length = 0;
-  holdClock();
-  await render(<Island label="Analytics" />);
-  const root = region('Analytics');
-  await expect.element(root.getByRole('button', { name: 'Pause demo' })).toBeVisible();
-  const target = root.getByRole('button', { name: 'Select the title' });
-  await expect.element(target).toBeInTheDocument();
-  target.element().focus();
-  await userEvent.keyboard('{Shift}');
-  await expect.element(root.getByRole('button', { name: 'Replay demo' })).toBeVisible();
-  expect(
-    sdk.calls.filter(
-      (call) =>
-        call[1] === 'demo_interacted' &&
-        typeof call[2] === 'object' &&
-        call[2] !== null &&
-        'action' in call[2] &&
-        call[2].action === 'takeover',
-    ),
-  ).toEqual([
-    [
-      'capture',
-      'demo_interacted',
-      { demo: 'landing/refine', page: location.pathname, action: 'takeover' },
-    ],
-  ]);
 });
 
 it.each([

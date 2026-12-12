@@ -47,8 +47,6 @@ import {
   DESK_TITLE,
   type DeskChartType,
 } from '../../../landing/desk';
-import { initAnalytics } from '../../../lib/analytics';
-import { fakeSdk } from '../../../lib/analytics.test-support';
 import { specFor, staticSvg } from '../../../lib/studio-demo';
 import { chartSvg } from '../../../test/chart-svg';
 import { compactSpec } from './compact-spec';
@@ -1970,31 +1968,6 @@ describeDemo(demoEntry('landing/hero'), {
       unmount: rendered.unmount,
     };
   },
-});
-
-test('hero demo reports the reader takeover with its registered analytics id', async () => {
-  const sdk = fakeSdk();
-  await initAnalytics({ key: 'phc_demo_test', site: 'openstudio' }, sdk.load);
-  sdk.fireLoaded();
-  sdk.calls.length = 0;
-  holdClock();
-  await render(<Desk label="Hero analytics" timing={FAST_TIMING} />);
-  const root = region('Hero analytics');
-  await expect.element(root.getByRole('button', { name: 'Pause demo' })).toBeVisible();
-  await root.getByRole('tab', { name: 'Refine', exact: true }).click();
-  await expect.element(root.getByRole('button', { name: 'Replay demo' })).toBeVisible();
-  expect(sdk.calls.filter((call) => call[1] === 'demo_interacted')).toEqual([
-    [
-      'capture',
-      'demo_interacted',
-      { demo: 'landing/hero', action: 'play', page: location.pathname },
-    ],
-    [
-      'capture',
-      'demo_interacted',
-      { demo: 'landing/hero', action: 'takeover', page: location.pathname },
-    ],
-  ]);
 });
 
 test('restoring the committed title before Undo still undoes the highlight', async () => {
