@@ -11,8 +11,9 @@
  * selected part, because mount reads the selection color (the page's accent)
  * only when it mounts.
  *
- * When a font face finishes loading, the chart draws its current spec again without
- * an entrance, so text first measured in a fallback face takes the loaded face's metrics.
+ * A chart or map draws a spec only once the faces its SVG text uses have loaded:
+ * OpenChart measures text when it draws, and nothing it drew in a fallback face
+ * would be measured again. A table's text is HTML and reflows by itself.
  *
  * The host's size is the island's: the data demo gives it no height, as the
  * embed runtime does, so OpenChart draws the figure as tall as its chrome
@@ -34,6 +35,7 @@ import {
   type SupportedSpec,
 } from '../../lib/studio-demo';
 import { whenEntranceEnded } from '../player/stage';
+import { facesLoaded } from './spec-fonts';
 
 /** Whether the live chart has drawn the current spec, is still to, or failed to draw. */
 export type LiveChartState = 'waiting' | 'drawn' | 'failed';
@@ -211,14 +213,30 @@ export function useLiveChart(
       return;
     }
     if (!ready) return;
-    renderingSpec.current = spec;
     drawing.current = true;
-    if (chart.current?.kind === kindOf(spec)) {
-      chart.current.update(spec);
+    const draw = () => {
+      renderingSpec.current = spec;
+      if (chart.current?.kind === kindOf(spec)) {
+        chart.current.update(spec);
+        return;
+      }
+      chart.current?.destroy();
+      chart.current = mountChart(element, spec);
+    };
+    // A table's text is HTML and reflows by itself once its face loads.
+    const loading = kindOf(spec) === 'table' ? null : facesLoaded(spec);
+    if (!loading) {
+      draw();
       return;
     }
-    chart.current?.destroy();
-    chart.current = mountChart(element, spec);
+    // A newer spec or an unmount while the faces load makes this spec's draw stale.
+    let current = true;
+    void loading.then(() => {
+      if (current) draw();
+    });
+    return () => {
+      current = false;
+    };
   }, [host, ready, spec, release, mountChart]);
 
   useEffect(
@@ -248,19 +266,6 @@ export function useLiveChart(
     drawing.current = true;
     chart.current = mountChart(element, kindOf(drawn) === 'chart' ? stillSpec(drawn) : drawn);
   }, [host, dark, mountChart]);
-
-  // OpenChart measures text when it draws, so a chart drawn while a face was still loading keeps
-  // the fallback's metrics (labels misplaced, one thinned away) until something redraws it.
-  useEffect(() => {
-    const fonts = document.fonts;
-    const remeasure = () => {
-      const drawn = renderingSpec.current;
-      if (!chart.current || !drawn) return;
-      chart.current.update(kindOf(drawn) === 'chart' ? stillSpec(drawn) : drawn);
-    };
-    fonts.addEventListener('loadingdone', remeasure);
-    return () => fonts.removeEventListener('loadingdone', remeasure);
-  }, []);
 
   const settle = useCallback(async () => {
     // The change that set a new spec commits its redraw on React's schedule; give it a frame.
