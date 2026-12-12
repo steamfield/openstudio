@@ -92,13 +92,14 @@ Test cases: the sequencer's own unit tests (lane b); every existing `web-browser
 
 Demo: the moved node tests run in seconds; the browser files they came from are shorter and still pass.
 Depends on: phase 1
+Scaffold: c8c7d0da
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/assistant/reply-text.browser.test.tsx, apps/web/src/assistant/organization.browser.test.tsx, apps/web/src/assistant/organization.test.ts, apps/web/src/assistant/no-auto-run.browser.test.tsx, apps/web/src/assistant/model-choice.test.ts, apps/web/src/assistant/assistant-panel.browser.test.tsx, apps/web/src/assistant/assistant-session.browser.test.tsx | plans/test-suite-consolidation.md | | opus | pending | | |
-| b | M | apps/web/src/steps/visualize/chart-type/ChartTypeTab.browser.test.tsx, apps/web/src/steps/visualize/chart-type/ColumnsSection.browser.test.tsx, packages/core/src/chart-types/registry.test.ts, apps/web/src/steps/visualize/refine/map/match-regressions.browser.test.tsx, apps/web/src/ui/option-rank.test.ts, apps/web/src/steps/visualize/refine/map/match/region-options.test.ts, apps/web/src/steps/visualize/refine/map/match/issue-fixes.test.ts, packages/core/src/geography/near-matches.test.ts, apps/web/src/steps/visualize/chart-type/UploadBoundaries.browser.test.tsx, apps/web/src/steps/visualize/chart-type/upload-read.test.ts | plans/test-suite-consolidation.md | | opus | pending | | |
-| c | M | apps/web/src/steps/data/project-format.browser.test.tsx, packages/core/src/project-format/migrate-v1.test.ts, packages/core/src/project-format/parse.test.ts, apps/web/src/editor/outside-change-regressions.browser.test.tsx, apps/web/src/charts/chart-session.test.ts, apps/web/src/admin/assistant/usage/refusals.browser.test.tsx, apps/web/src/admin/assistant/usage/usage-report.test.ts | plans/test-suite-consolidation.md | | sonnet | pending | | |
-| d | M | apps/api/tests/mcp/map-regressions.test.ts, apps/api/tests/mcp/match-summary.test.ts, apps/api/tests/cli.test.ts, apps/api/src/main.ts, apps/api/src/cli/, apps/api/tests/cli/, apps/api/tests/file-store/review.test.ts, apps/api/tests/helpers/process.test.ts | plans/test-suite-consolidation.md | | opus | pending | | |
+| a | M | apps/web/src/assistant/reply-text.browser.test.tsx, apps/web/src/assistant/organization.browser.test.tsx, apps/web/src/assistant/organization.test.ts, apps/web/src/assistant/no-auto-run.browser.test.tsx, apps/web/src/assistant/model-choice.test.ts, apps/web/src/assistant/assistant-panel.browser.test.tsx, apps/web/src/assistant/assistant-session.browser.test.tsx | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-2a | |
+| b | M | apps/web/src/steps/visualize/chart-type/ChartTypeTab.browser.test.tsx, apps/web/src/steps/visualize/chart-type/ColumnsSection.browser.test.tsx, packages/core/src/chart-types/registry.test.ts, apps/web/src/steps/visualize/refine/map/match-regressions.browser.test.tsx, apps/web/src/ui/option-rank.test.ts, apps/web/src/steps/visualize/refine/map/match/region-options.test.ts, apps/web/src/steps/visualize/refine/map/match/issue-fixes.test.ts, packages/core/src/geography/near-matches.test.ts, apps/web/src/steps/visualize/chart-type/UploadBoundaries.browser.test.tsx, apps/web/src/steps/visualize/chart-type/upload-read.test.ts | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-2b | |
+| c | M | apps/web/src/steps/data/project-format.browser.test.tsx, packages/core/src/project-format/migrate-v1.test.ts, packages/core/src/project-format/parse.test.ts, apps/web/src/editor/outside-change-regressions.browser.test.tsx, apps/web/src/charts/chart-session.test.ts, apps/web/src/admin/assistant/usage/refusals.browser.test.tsx, apps/web/src/admin/assistant/usage/usage-report.test.ts | plans/test-suite-consolidation.md | | sonnet | running | deliver/test-consolidation-2c | |
+| d | M | apps/api/tests/mcp/map-regressions.test.ts, apps/api/tests/mcp/match-summary.test.ts, apps/api/tests/cli.test.ts, apps/api/src/main.ts, apps/api/src/cli/, apps/api/tests/cli/, apps/api/tests/file-store/review.test.ts, apps/api/tests/helpers/process.test.ts | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-2d | |
 | e | M | apps/site/tests/build.test.ts, apps/site/astro.config.mjs, apps/site/src/lib/analytics-config.ts, apps/site/src/lib/analytics-config.test.ts, apps/api/src/app.ts, apps/api/src/accounts/users.ts, apps/api/tests/accounts/clock.test.ts | plans/test-suite-consolidation.md | | opus | pending | | |
 | f | M | apps/web/src/steps/visualize/annotate/AnnotateTab.browser.test.tsx, apps/web/src/admin/system/backup-refresh.browser.test.tsx, apps/web/src/admin/system/ | plans/test-suite-consolidation.md, .claude/rules/testing.md | | opus | pending | | |
 
@@ -177,6 +178,7 @@ Depends on: phase 1
 
 Demo: hand-editable, describeDemo and server-themes run faster with the same assertions.
 Depends on: phase 1
+Scaffold: c8c7d0da
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
