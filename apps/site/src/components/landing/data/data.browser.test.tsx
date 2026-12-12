@@ -21,7 +21,7 @@ import { demoEntry, LIVE_UNAVAILABLE_TEXT } from '../../../demo';
 import { describeDemo } from '../../../demo/test/describe-demo';
 import {
   browserMatches,
-  drawingSize,
+  drawingBox,
   expectPhoneBoxAcross40rem,
   holdClock,
   playUntil,
@@ -46,7 +46,7 @@ import {
 } from '../../../landing/data';
 import { staticSvg } from '../../../lib/studio-demo';
 import { chartSvg } from '../../../test/chart-svg';
-import { DATA_PHONE_STILL, DataDemo } from './DataDemo';
+import { DATA_COMPACT_PHONE_STILL, DATA_PHONE_STILL, DataDemo } from './DataDemo';
 import { endDataProject } from './data-state';
 
 const SAMPLE_SUGGESTIONS = [
@@ -192,7 +192,7 @@ function showServerRender(label: string): Locator {
         `<div data-still="${id}">${staticSvg(project, { width, height, idPrefix: `data-${id}` })}</div>`,
     ).join('') +
     `<div data-still="phone">${staticSvg(project, { width: DATA_PHONE_STILL.width, height: DATA_PHONE_STILL.height, chromeLayout: 'subtract', idPrefix: 'data-phone' })}</div>` +
-    `<div data-still="compact-phone">${staticSvg(project, { width: DATA_PHONE_STILL.width, height: DATA_PHONE_HEIGHT, chromeLayout: 'subtract', idPrefix: 'data-compact-phone' })}</div>`;
+    `<div data-still="compact-phone">${staticSvg(project, { ...DATA_COMPACT_PHONE_STILL, chromeLayout: 'subtract', idPrefix: 'data-compact-phone' })}</div>`;
   const slot = 'BUILD_TIME_SVG';
   const host = document.createElement('div');
   host.innerHTML = renderToString(
@@ -359,9 +359,7 @@ describe('the data demo', () => {
     const server = showServerRender('Phone still');
     const still = shownChart(server);
     if (!still) throw new Error('No phone still was drawn.');
-    // Size only: the phone still sets its title at 21px where the live chart sets 20px, which
-    // the other landings' phone checks (drawingBox) would refuse.
-    const phone = drawingSize(chartSvg(still));
+    const phone = drawingBox(chartSvg(still));
     server.element().remove();
     await render(
       <section aria-label="Phone live" style={{ paddingInline: 20 }}>
@@ -371,7 +369,7 @@ describe('the data demo', () => {
     const demo = region('Phone live');
     await expect.element(demo.getByRole('table')).toBeInTheDocument();
     await expect.element(chart(demo)).toBeVisible();
-    await expectPhoneBoxAcross40rem(phone, () => chartSvg(chart(demo).element()), drawingSize);
+    await expectPhoneBoxAcross40rem(phone, () => chartSvg(chart(demo).element()), drawingBox);
   });
 
   test('fits the phone chart, bar and three title fields in one screen', async () => {

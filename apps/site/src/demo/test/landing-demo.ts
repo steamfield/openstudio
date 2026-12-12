@@ -109,7 +109,7 @@ export function recordDockedRun(bar: Locator, offset: () => number) {
 }
 
 /** A drawing's laid-out width and height and its viewBox height. */
-export function drawingSize(svg: SVGSVGElement) {
+function drawingSize(svg: SVGSVGElement) {
   const box = svg.getBoundingClientRect();
   return { width: box.width, height: box.height, intrinsicHeight: svg.viewBox.baseVal.height };
 }
