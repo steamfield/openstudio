@@ -129,9 +129,18 @@ test.each([
   vi.useRealTimers();
   const notice = studio.getByRole('region', { name: 'Notification' });
   await expect
-    .element(notice.getByRole('button', { name: "Keep this tab's version", exact: true }))
-    .toBeVisible();
+    .element(notice.getByRole('alert'))
+    .toHaveTextContent(
+      "This chart's file was changed outside this tab.Load the newer versionKeep this tab's version",
+    );
+  await expect.element(saveStatus(studio)).toHaveTextContent('Not saved');
   const conflictText = (await notice.findElement()).textContent;
+  expect(
+    notice
+      .getByRole('button')
+      .elements()
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+  ).toEqual(['Load the newer version', "Keep this tab's version"]);
   expect(await studio.local.readFile(path)).toBe(pretty(outside));
   await notice
     .getByRole('button', {
@@ -165,6 +174,9 @@ test('a stopped server keeps the canvas edit and the next edit saves both after 
   if (!studio.local) throw new Error('Expected a local server.');
   const path = `charts/${chartId()}.studio.json`;
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
+  const proceed = studio.getByRole('button', { name: 'Proceed', exact: true });
+  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+  const primary = getComputedStyle(await proceed.findElement()).backgroundColor;
   await studio.local.stop();
   await renameDocument(studio, 'Kept while stopped');
   await expect.element(saveStatus(studio)).toHaveTextContent('Not saved');
@@ -176,10 +188,15 @@ test('a stopped server keeps the canvas edit and the next edit saves both after 
     .toBeInTheDocument();
   await expect
     .poll(() => ({
+      whole: notice.query()?.textContent,
       text: notice
         .getByRole('status')
         .elements()
         .map((status) => status.textContent),
+      links: notice
+        .getByRole('link')
+        .elements()
+        .map((link) => link.textContent),
       alerts: notice
         .getByRole('alert')
         .elements()
@@ -190,10 +207,22 @@ test('a stopped server keeps the canvas edit and the next edit saves both after 
         .map((button) => button.getAttribute('aria-label') ?? button.textContent),
     }))
     .toEqual({
+      whole: 'OpenStudio on this computer stoppedStart it again; your edits are kept in this tab.',
       text: ['OpenStudio on this computer stoppedStart it again; your edits are kept in this tab.'],
+      links: [],
       alerts: [],
       buttons: [],
     });
+  // The stopped notice adds no primary action: Proceed stays the one primary button. Buttons
+  // fade between variants, so read the colors once every transition has run.
+  await Promise.all(document.getAnimations().map((animation) => animation.finished));
+  expect(
+    studio
+      .getByRole('button')
+      .elements()
+      .filter((button) => getComputedStyle(button).backgroundColor === primary)
+      .map((button) => button.textContent?.trim()),
+  ).toEqual(['Proceed']);
   expect(await studio.local.readFile(path)).toBe(pretty(initial));
   await studio.local.restart();
   expect((await studio.local.readFile('.openstudio/token')).trim()).toBe(studio.local.token);
