@@ -44,10 +44,10 @@ import {
   DATA_SUBTITLE,
   DATA_TITLE,
 } from '../../../landing/data';
-import { staticSvg } from '../../../lib/studio-demo';
 import { chartSvg } from '../../../test/chart-svg';
-import { DATA_COMPACT_PHONE_STILL, DATA_PHONE_STILL, DataDemo } from './DataDemo';
+import { DataDemo } from './DataDemo';
 import { endDataProject } from './data-state';
+import { dataStills } from './data-stills';
 
 const SAMPLE_SUGGESTIONS = [
   { name: 'Bar', reason: 'Compares seats by party, with room for long names' },
@@ -185,14 +185,9 @@ async function playedDemo(label = 'Data demo') {
 
 /** The island's server markup with the build-time chart in its slot, as Data.astro renders it, unhydrated. */
 function showServerRender(label: string): Locator {
-  const project = endDataProject();
-  const stills =
-    DATA_STILLS.map(
-      ({ id, width, height }) =>
-        `<div data-still="${id}">${staticSvg(project, { width, height, idPrefix: `data-${id}` })}</div>`,
-    ).join('') +
-    `<div data-still="phone">${staticSvg(project, { width: DATA_PHONE_STILL.width, height: DATA_PHONE_STILL.height, chromeLayout: 'subtract', idPrefix: 'data-phone' })}</div>` +
-    `<div data-still="compact-phone">${staticSvg(project, { ...DATA_COMPACT_PHONE_STILL, chromeLayout: 'subtract', idPrefix: 'data-compact-phone' })}</div>`;
+  const stills = dataStills(endDataProject())
+    .map(({ id, svg }) => `<div data-still="${id}">${svg}</div>`)
+    .join('');
   const slot = 'BUILD_TIME_SVG';
   const host = document.createElement('div');
   host.innerHTML = renderToString(
