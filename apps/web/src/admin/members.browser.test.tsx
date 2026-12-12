@@ -1,34 +1,13 @@
 /** Covers the admin shell, shared member/invite filters and route guards through the real app. */
 import { expect, test } from 'vitest';
-import { page } from 'vitest/browser';
 import { accountsServer } from '../test/local-server';
 import { renderStudio } from '../test/studio';
+import { rows } from './admin-rows.test-support';
 
-type Studio = Awaited<ReturnType<typeof renderStudio>>;
 const ada = ['Ada (you)', 'ada@example.org', 'Admin', 'Now', ''];
 const bea = ['Bea', 'bea@example.org', 'Member', 'Never', ''];
 const cara = ['Cara', 'cara@example.org', 'Member', 'Never', ''];
 const dan = ['Dan', 'dan@example.org', 'Admin', 'Never', ''];
-
-/** Reads every visible table cell through its accessible role. */
-async function rows(studio: Studio, table: string, expected: string[][]) {
-  await expect
-    .poll(() =>
-      studio
-        .getByRole('table', { name: table, exact: true })
-        .getByRole('row')
-        .elements()
-        .slice(1)
-        .map((row) =>
-          page
-            .elementLocator(row)
-            .getByRole('cell')
-            .elements()
-            .map((cell) => cell.textContent),
-        ),
-    )
-    .toEqual(expected);
-}
 
 /** Adds the two extra identities used by the filter examples. */
 async function extraMembers(server: Awaited<ReturnType<typeof accountsServer>>) {

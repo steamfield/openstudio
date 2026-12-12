@@ -8,11 +8,11 @@
  * then filled with the real atlas so Try again loads it and the open chart attaches it.
  */
 import { expect, test, vi } from 'vitest';
-import { parseAppRoute } from '../app/routes';
 import { savedWorldMap } from '../steps/visualize/refine/map/fixtures/match-projects';
 import { openStore } from '../store/open-store';
 import { holdAutosave, runPendingAutosave, saveStatus } from '../test/autosave';
 import { renameDocument } from '../test/document-menu';
+import { openedChartId } from '../test/opened-chart-id';
 import { holdChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 import { preview, type Studio } from '../test/visualize-step';
@@ -38,12 +38,6 @@ async function storedMeta(id: string): Promise<{ title?: string; revision: numbe
   const meta = (await store.get(id))?.meta;
   if (!meta) throw new Error(`The library holds no chart ${id}.`);
   return { title: meta.title, revision: meta.revision };
-}
-
-function openedChartId(): string {
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected an open chart.');
-  return route.id;
 }
 
 test('A write of the open edit that lands after the attach marks the chart saved', async () => {

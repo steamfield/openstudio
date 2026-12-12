@@ -14,7 +14,6 @@ import type { OperationCall } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject, serializeProject } from '@openstudio/core/project';
 import { loadGeography } from '@openstudio/geography/load';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
-import { parseAppRoute } from '../app/routes';
 import { forgetKey } from '../assistant/keys/vault';
 import { openStore } from '../store/open-store';
 import {
@@ -25,6 +24,7 @@ import {
 } from '../test/assistant';
 import { saveStatus } from '../test/autosave';
 import { renameDocument } from '../test/document-menu';
+import { openedChartId } from '../test/opened-chart-id';
 import { renderStudio } from '../test/studio';
 import { goToStep, preview } from '../test/visualize-step';
 import { loadedGeography } from './geography';
@@ -104,12 +104,6 @@ function undoButton(studio: Studio) {
   return studio
     .getByRole('main', { name: 'Canvas' })
     .getByRole('button', { name: 'Undo', exact: true });
-}
-
-function openedChartId(): string {
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected an open chart.');
-  return route.id;
 }
 
 /** A table project, the starting point for choosing a map. */

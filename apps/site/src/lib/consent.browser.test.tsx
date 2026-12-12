@@ -1,11 +1,7 @@
-/**
- * Checks the site's consent wiring against the real @steamfield/ui banner and store.
- * @vitest-environment happy-dom
- */
+/** Checks the site's consent wiring against the real @steamfield/ui banner and store. */
 
-import { screen, within } from '@testing-library/dom';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 import { consentOptions, createSiteConsent, showConsentBanner } from './consent';
 
 const cleanups: (() => void)[] = [];
@@ -33,26 +29,29 @@ describe('consentOptions', () => {
 });
 
 describe('the banner', () => {
-  it('shows the message and privacy link to an undecided visitor', () => {
+  it('shows the message and privacy link to an undecided visitor', async () => {
     const store = createSiteConsent();
     cleanups.push(showConsentBanner(store));
-    const banner = screen.getByRole('region', { name: 'Analytics consent' });
-    expect(banner).toHaveTextContent(consentOptions().message);
-    expect(within(banner).getByRole('link', { name: 'Privacy' })).toHaveAttribute(
-      'href',
-      'https://steamfield.io/privacy',
-    );
+    const banner = page.getByRole('region', { name: 'Analytics consent' });
+    await expect.element(banner.getByText(consentOptions().message)).toBeInTheDocument();
+    await expect
+      .element(banner.getByRole('link', { name: 'Privacy' }))
+      .toHaveAttribute('href', 'https://steamfield.io/privacy');
   });
 
   it("records Accept, closes, and stays closed for the next page's store", async () => {
     const store = createSiteConsent();
     cleanups.push(showConsentBanner(store));
-    await userEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    await userEvent.click(page.getByRole('button', { name: 'Accept' }));
     expect(store.getState()).toBe('granted');
-    expect(screen.queryByRole('region', { name: 'Analytics consent' })).toBeNull();
+    await expect
+      .element(page.getByRole('region', { name: 'Analytics consent' }))
+      .not.toBeInTheDocument();
     const nextPage = createSiteConsent();
     cleanups.push(showConsentBanner(nextPage));
     expect(nextPage.getState()).toBe('granted');
-    expect(screen.queryByRole('region', { name: 'Analytics consent' })).toBeNull();
+    await expect
+      .element(page.getByRole('region', { name: 'Analytics consent' }))
+      .not.toBeInTheDocument();
   });
 });

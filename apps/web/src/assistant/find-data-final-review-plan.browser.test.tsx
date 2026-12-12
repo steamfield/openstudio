@@ -19,8 +19,9 @@ import {
   stubFindDataModel,
 } from '../test/find-data';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
+import { tokenColor } from '../test/token-color';
 import { USE_DATA_COPY } from './assistant-copy';
-import { network, tokenColor } from './find-data-final-review.test-support';
+import { network } from './find-data-final-review.test-support';
 import { OPENROUTER_CALLBACK_KEY, OPENROUTER_SESSION_KEY } from './keys/openrouter-names';
 import { forgetKey } from './keys/vault';
 
@@ -332,7 +333,7 @@ it('a no-match reply keeps OpenData connected and continues with a rephrased que
           panel.getByRole('button', { name: 'Ask differently', exact: true }).element(),
         ).backgroundColor,
     )
-    .not.toBe(tokenColor('--accent'));
+    .not.toBe(tokenColor('accent'));
   await input.fill(rephrase);
   await panel.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.element(panel.getByRole('button', { name: USE_DATA_COPY })).toBeEnabled();

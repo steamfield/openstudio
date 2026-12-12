@@ -8,11 +8,11 @@
  * then filled with the real atlas so Try again loads it and the open chart attaches it.
  */
 import { expect, test, vi } from 'vitest';
-import { parseAppRoute } from '../app/routes';
 import { savedWorldMap } from '../steps/visualize/refine/map/fixtures/match-projects';
 import { holdAutosave, runPendingAutosave, saveStatus } from '../test/autosave';
 import { storedTitle } from '../test/chart-lock';
 import { documentTrigger, renameDocument, typeDocumentName } from '../test/document-menu';
+import { openedChartId } from '../test/opened-chart-id';
 import { holdChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 import { preview, type Studio } from '../test/visualize-step';
@@ -31,12 +31,6 @@ vi.doMock('world-atlas/countries-50m.json', async (importOriginal) => {
 
 function button(studio: Studio, name: string) {
   return studio.getByRole('button', { name, exact: true });
-}
-
-function openedChartId(): string {
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected an open chart.');
-  return route.id;
 }
 
 test('A write of an older edit that lands after the attach does not mark the newer edit saved', async () => {

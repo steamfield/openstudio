@@ -11,6 +11,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { goToStep, goToTab, importData, importTable } from '../../../test/data-step';
 import { renderStudio } from '../../../test/studio';
 import type { Studio } from '../../../test/visualize-step';
+import { tableHeader } from './geography-picker.test-support';
 
 const GALLERY_GROUP = 'Tables and maps';
 const PICKER_NAME = 'Choose a geography for the map';
@@ -88,12 +89,6 @@ function region(studio: Studio, name: string) {
   return studio
     .getByRole('region', { name: 'Chart preview', exact: true })
     .getByRole('listitem', { name, exact: true });
-}
-
-function tableHeader(studio: Studio, column: string) {
-  return studio
-    .getByRole('region', { name: 'Chart preview', exact: true })
-    .getByRole('columnheader', { name: new RegExp(`^${column}`) });
 }
 
 /** Pastes `csv`, returns to the table the author started from, and opens the picker from the tile. */

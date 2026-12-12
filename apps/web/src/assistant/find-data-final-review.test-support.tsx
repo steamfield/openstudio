@@ -9,12 +9,3 @@ export function network() {
     '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }),
   });
 }
-
-export function tokenColor(token: string) {
-  const sample = document.createElement('span');
-  sample.style.color = `var(${token})`;
-  document.body.append(sample);
-  const color = getComputedStyle(sample).color;
-  sample.remove();
-  return color;
-}
