@@ -76,7 +76,7 @@ async function choosePalette(studio: Studio, ...names: string[]) {
   await expect.element(listbox).not.toBeInTheDocument();
 }
 
-test('A map with no scale set reads Continuous and offers only the controls that apply to it', async () => {
+test('A map with no scale set reads Continuous, draws a ramp and offers only the controls that apply to it', async () => {
   const studio = await openColor();
   await expectSummary(studio, /^Color\s*Continuous$/);
   await expect
@@ -89,6 +89,12 @@ test('A map with no scale set reads Continuous and offers only the controls that
   await expect.element(select(studio, 'Value')).toHaveTextContent('Rate');
   await expect.element(select(studio, 'Palette')).toBeVisible();
   await expectText(histogram(studio), /50 places, 1\.8\d* to 5\.4\d*/);
+  await expect
+    .element(mapImage(studio))
+    .toHaveAccessibleName(
+      'Map showing 51 regions with quantitative data. Color ramp from 1.80 to 5.40.',
+    );
+  await expect.element(legend(studio)).toHaveAccessibleName('Color scale from 1.80 to 5.40');
   for (const absent of [
     studio.getByRole('radiogroup', { name: 'Split by', exact: true }),
     studio.getByRole('textbox', { name: 'Number of steps', exact: true }),
