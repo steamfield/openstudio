@@ -24,7 +24,9 @@ export interface ReportedFile {
 
 /**
  * Per-file durations from the reports, keyed as the sequencer reads them. When a file is in
- * more than one report, the last one wins.
+ * more than one report, the last one wins. A file whose report spans no time (it failed to
+ * import, or every test was skipped) is left out, so the sequencer times it at its project's
+ * median instead of treating it as free.
  *
  * @param projectByPath - Each of the suite's test files, by repo-relative path, to its project.
  */
@@ -36,9 +38,11 @@ export function durationsFromReports(
   for (const file of reports.flat()) {
     const path = suitePathOf(file.name, projectByPath);
     if (path === undefined) continue;
+    const ms = Math.round(file.endTime - file.startTime);
+    if (ms <= 0) continue;
     const project = projectByPath.get(path)!;
     durations[project] ??= {};
-    durations[project][path] = Math.round(file.endTime - file.startTime);
+    durations[project][path] = ms;
   }
   return sortedDurations(durations);
 }

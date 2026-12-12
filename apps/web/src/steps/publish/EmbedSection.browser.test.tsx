@@ -765,7 +765,8 @@ test('Site address fills both snippets, survives reopening the app and clears to
     .element(snippets)
     .toHaveTextContent(responsive('https://graphics.example.org/charts'));
   // Recreate all app state while keeping the browser's storage, as a reload does.
-  await studio.rerender(null);
+  await studio.rerender(<p>Reloading</p>);
+  await expect.element(studio.getByText('Reloading', { exact: true })).toBeVisible();
   await studio.rerender(<App />);
   await expect.element(address).toHaveValue('https://graphics.example.org/charts');
   await expect

@@ -337,6 +337,9 @@ it.each([
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected a chart route');
   await studio.rerender(<p>Leaving for model sign-in</p>);
+  await expect
+    .element(studio.getByText('Leaving for model sign-in', { exact: true }))
+    .toBeVisible();
   sessionStorage.setItem(
     FIND_DATA_RESUME_KEY,
     kind === 'malformed'

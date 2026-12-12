@@ -236,6 +236,27 @@ describe('refreshing durations from JSON reports', () => {
     });
   });
 
+  test('leaves out a file whose report spans no time, so it keeps the median', () => {
+    const ci = '/home/runner/work/openstudio/openstudio';
+    const report = parseReport(
+      JSON.stringify({
+        testResults: [
+          { name: `${ci}/packages/core/src/a.test.ts`, startTime: 1_000, endTime: 1_400 },
+          { name: `${ci}/packages/core/src/broken.test.ts`, startTime: 7_000, endTime: 7_000 },
+        ],
+      }),
+      'shard-1.json',
+    );
+    const projects = new Map([
+      ['packages/core/src/a.test.ts', 'core'],
+      ['packages/core/src/broken.test.ts', 'core'],
+    ]);
+
+    expect(durationsFromReports([report], projects)).toEqual({
+      core: { 'packages/core/src/a.test.ts': 400 },
+    });
+  });
+
   test('refuses a file that is not a Vitest JSON report', () => {
     expect(() => parseReport(JSON.stringify({ files: [] }), 'shard-3.json')).toThrow(
       "shard-3.json isn't a Vitest JSON report (run Vitest with --reporter=json).",
