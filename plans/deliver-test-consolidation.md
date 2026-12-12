@@ -295,6 +295,7 @@ Lanes edit test files only inside their folders.
 Demo: root and site Playwright suites are shorter; moved cases fail in Vitest when their product line is broken.
 Depends on: phase 4
 Scaffold: d2a98fd8
+Tag: test-consolidation-phase-5
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
