@@ -2,13 +2,13 @@
 
 import { expect, it, onTestFinished } from 'bun:test';
 import * as fs from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { createFileStore, type FileStoreFs } from '../../src/file-store/file-store';
 import { createLogger } from '../../src/logging';
 import { testApp } from '../helpers/app';
+import { tempFolder } from '../helpers/temp-folder';
 import { reads } from './fs-seam';
 
 const assistant: AssistantRecord = {
@@ -19,8 +19,7 @@ const assistant: AssistantRecord = {
 async function fixture(io?: FileStoreFs) {
   const warnings: unknown[] = [];
   const logger = createLogger('warn', { write: (line: string) => warnings.push(JSON.parse(line)) });
-  const folder = await fs.mkdtemp(join(tmpdir(), 'studio-assistant-'));
-  onTestFinished(() => fs.rm(folder, { recursive: true, force: true }));
+  const folder = tempFolder('studio-assistant-');
   const store = await createFileStore(folder, { now: () => 1000, fs: io, logger });
   onTestFinished(() => store.close());
   const meta = await store.put({ ...chartFixture(), assistant });

@@ -1,20 +1,15 @@
 /** Covers log file rotation at startup, on size and across restarts. */
 import { afterEach, expect, test } from 'bun:test';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { openLogFiles } from '../../src/log-files';
-import { folders, processes } from './log-files.test-support';
-
-afterEach(async () => {
-  for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true });
-});
+import { tempFolder } from '../helpers/temp-folder';
+import { processes } from './log-files.test-support';
 
 afterEach(async () => processes.cleanup());
 
 test('startup rotation retains exactly five generations of each log', async () => {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-logs-'));
-  folders.push(folder);
+  const folder = tempFolder('openstudio-logs-');
   const names = ['server.log', 'errors.log', 'mcp.log'];
   for (let generation = 1; generation <= 7; generation++) {
     const logs = await openLogFiles(folder, { level: 'info', now: () => 100 });
@@ -50,8 +45,7 @@ test('startup rotation retains exactly five generations of each log', async () =
 test('a write over the injected size limit rotates before writing the new record', async () => {
   const { openLogFiles } = await import('../../src/log-files');
   const { default: pino } = await import('pino');
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-log-size-'));
-  folders.push(folder);
+  const folder = tempFolder('openstudio-log-size-');
   const { streams, close } = await openLogFiles(folder, {
     level: 'info',
     now: () => 100,
@@ -70,8 +64,7 @@ test('a write over the injected size limit rotates before writing the new record
       { level: 30, event: 'mcp.tool', tool: 'second', payload: 'b'.repeat(180), msg: 'mcp.tool' },
     ]);
   }
-  const secondFolder = await mkdtemp(join(tmpdir(), 'openstudio-log-warn-'));
-  folders.push(secondFolder);
+  const secondFolder = tempFolder('openstudio-log-warn-');
   const warnings = await openLogFiles(secondFolder, {
     level: 'info',
     now: () => 100,

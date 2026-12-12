@@ -1,14 +1,12 @@
 /** Covers local mode's dev proxy: forwarding, HTML injection and header stripping. */
 import { afterEach, expect, test } from 'bun:test';
-import { rm } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { Hono } from 'hono';
 import { startServer } from '../../src/server';
-import { fixture, folders, readTag, request, servers } from './local-mode.test-support';
+import { fixture, readTag, request, servers } from './local-mode.test-support';
 
 afterEach(async () => {
   for (const server of servers.splice(0)) await server.close();
-  for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true });
 });
 
 test('dev proxy forwards paths, queries and bodies, injects HTML and strips upstream CORS', async () => {

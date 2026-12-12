@@ -1,6 +1,5 @@
 /** Covers local mode's Host, Origin and token guards, security headers and refusal logging. */
 import { afterEach, expect, test } from 'bun:test';
-import { rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { createMemoryStore } from '@openstudio/library/memory-store';
@@ -8,11 +7,10 @@ import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { Hono } from 'hono';
 import { createLogger } from '../../src/logging';
 import { startServer } from '../../src/server';
-import { fixture, folders, request, servers } from './local-mode.test-support';
+import { fixture, request, servers } from './local-mode.test-support';
 
 afterEach(async () => {
   for (const server of servers.splice(0)) await server.close();
-  for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true });
 });
 
 test('Host allows the three loopback names on arbitrary ports and refuses lookalikes or a missing header', async () => {

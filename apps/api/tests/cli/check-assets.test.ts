@@ -1,19 +1,13 @@
 /** The editor build check passes a readable index.html and refuses anything else with one line. */
-import { afterEach, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { expect, test } from 'bun:test';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { UsageError } from '../../src/cli/args';
 import { checkAssets } from '../../src/cli/check-assets';
-
-const folders: string[] = [];
-afterEach(async () => {
-  for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true });
-});
+import { tempFolder } from '../helpers/temp-folder';
 
 async function temp() {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-check-assets-'));
-  folders.push(folder);
+  const folder = tempFolder('openstudio-check-assets-');
   return folder;
 }
 

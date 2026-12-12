@@ -3,21 +3,17 @@
  * check the API's runtime, process, console and schema-import boundaries.
  */
 
-import { afterEach, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { tempFolder } from '../helpers/temp-folder';
 
 const ROOT = join(import.meta.dirname, '../..');
-const fixtures: string[] = [];
-afterEach(() => {
-  for (const dir of fixtures.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
 
 /** The plugin's messages for `source` written at `path` (relative to a src/-shaped fixture). */
 function pluginMessages(path: string, source: string): string[] {
-  const dir = mkdtempSync(join(ROOT, '.boundary-fixture-'));
-  fixtures.push(dir);
+  const dir = tempFolder('.boundary-fixture-', ROOT);
   const file = join(dir, path);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, source);

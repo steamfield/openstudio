@@ -1,8 +1,5 @@
 /** Covers MCP tools acting on the chart the editor reports as open, and the change labels they emit. */
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { identityColumns } from '@openstudio/core/assistant/withheld';
 import { parseProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
@@ -11,6 +8,7 @@ import { createFileStore } from '../../src/file-store/file-store';
 import { saveChart } from '../../src/mcp/chart-target';
 import { textResult } from '../../src/mcp/results';
 import { mcpClient } from '../helpers/mcp-client';
+import { tempFolder } from '../helpers/temp-folder';
 
 async function report(app: Awaited<ReturnType<typeof mcpClient>>['app'], chart: string | null) {
   const response = await app.request('/_studio/v1/presence', {
@@ -140,8 +138,7 @@ test.each(
       ] as const,
   ),
 )('%s %s carries its client name, operation label and target in the file event', async (era, name) => {
-  const folder = await mkdtemp(join(tmpdir(), 'studio-agent-origin-'));
-  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  const folder = tempFolder('studio-agent-origin-');
   const store = await createFileStore(folder, { now: () => 100 });
   onTestFinished(() => store.close());
   const { client, context } = await mcpClient({ era, store });
@@ -186,8 +183,7 @@ test.each([
   'modern',
   'legacy',
 ] as const)('%s creating a chart requests an open only when enabled and an editor tab is visible', async (era) => {
-  const folder = await mkdtemp(join(tmpdir(), 'studio-open-'));
-  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  const folder = tempFolder('studio-open-');
   const store = await createFileStore(folder, { now: () => 100 });
   onTestFinished(() => store.close());
   const { app, client } = await mcpClient({ era, store });
@@ -233,8 +229,7 @@ test.each([
 });
 
 test('a batch emits every change label and formatted target in operation order', async () => {
-  const folder = await mkdtemp(join(tmpdir(), 'studio-agent-batch-'));
-  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  const folder = tempFolder('studio-agent-batch-');
   const store = await createFileStore(folder, { now: () => 100 });
   onTestFinished(() => store.close());
   const { client, context } = await mcpClient({ era: 'modern', store });

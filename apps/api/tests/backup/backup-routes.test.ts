@@ -2,48 +2,13 @@
 
 import { afterEach, expect, test } from 'bun:test';
 import * as fs from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../../src/app';
 import { type BackupFs, createBackups } from '../../src/backup';
-import { createFileStore } from '../../src/file-store/file-store';
 import { createLogger } from '../../src/logging';
 import { Backup } from '../../src/schemas/system';
 import { accountsDeps, addMember, setUp, signIn } from '../helpers/accounts';
-
-const NOW = Date.parse('2026-12-08T14:03:22.123Z');
-const cleanups: (() => Promise<unknown> | undefined)[] = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
-});
-
-/** Creates a temporary folder and registers its cleanup.
- * @throws Filesystem errors when creating the folder fails.
- */
-async function temp() {
-  const folder = await fs.mkdtemp(join(tmpdir(), 'openstudio-backup-'));
-  cleanups.push(() => fs.rm(folder, { recursive: true, force: true }));
-  return folder;
-}
-
-/** Creates a real chart store and a fixed-clock backup service.
- * @throws Filesystem and store errors when initialization fails.
- */
-async function fixture() {
-  const folder = await temp();
-  const store = await createFileStore(folder, { now: () => NOW });
-  cleanups.push(() => store.close());
-  const directory = join(folder, 'backups');
-  const backups = createBackups({
-    folder,
-    directory,
-    store,
-    db: null,
-    now: () => NOW,
-    version: 'test',
-  });
-  return { folder, directory, store, backups };
-}
+import { fixture, NOW } from './backup.test-support';
 
 const databases: ReturnType<typeof accountsDeps>['db'][] = [];
 afterEach(() => {

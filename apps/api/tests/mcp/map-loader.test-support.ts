@@ -1,7 +1,6 @@
 /** Shared loader doubles, folder stores and client helpers for the boundary-loading map tests. */
 import { expect } from 'bun:test';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { StaticFont } from '@opendata-ai/openchart-vanilla/static-png';
 import { GeographyLoadError } from '@openstudio/core/errors';
@@ -20,6 +19,7 @@ import { createFileStore, type FileStore } from '../../src/file-store/file-store
 import { createRenderDeps } from '../../src/mcp/render';
 import type { RouteStore } from '../../src/routes/charts';
 import { mcpClient } from '../helpers/mcp-client';
+import { tempFolder } from '../helpers/temp-folder';
 
 export const fonts: StaticFont[] = await Promise.all(
   FONT_FILES.map(async (face) => ({
@@ -82,11 +82,10 @@ export function failingOnce(): Loader {
 
 /** A workspace folder and its file store, removed after the test. */
 export async function folderStore() {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-mcp-map-regressions-'));
+  const folder = tempFolder('openstudio-mcp-map-regressions-');
   const store = (await createFileStore(folder, { now: () => 100 })) as FileStore;
   cleanups.push(async () => {
     await store.close();
-    await rm(folder, { recursive: true, force: true });
   });
   return { folder, store };
 }

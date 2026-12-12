@@ -1,23 +1,17 @@
 /** Verifies snapshots and restores stream payloads while preserving bytes and file modes. */
-import { afterEach, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { createWriteStream } from 'node:fs';
 import * as fs from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BackupFailedError, type BackupFs, createBackups, restoreSnapshot } from '../../src/backup';
 import type { BackupManifest } from '../../src/backup-format';
-
-const folders: string[] = [];
-afterEach(async () => {
-  for (const folder of folders.splice(0)) await fs.rm(folder, { recursive: true, force: true });
-});
+import { tempFolder } from '../helpers/temp-folder';
 
 /** Creates a temporary folder with a multi-chunk payload.
  * @throws Filesystem errors when creating the source fails.
  */
 async function fixture() {
-  const folder = await fs.mkdtemp(join(tmpdir(), 'openstudio-stream-'));
-  folders.push(folder);
+  const folder = tempFolder('openstudio-stream-');
   const bytes = Buffer.alloc(256 * 1024, 'a');
   await fs.mkdir(join(folder, 'charts'));
   await fs.writeFile(join(folder, 'charts/one.studio.json'), bytes);

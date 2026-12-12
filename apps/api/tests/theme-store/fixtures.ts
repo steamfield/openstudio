@@ -1,14 +1,12 @@
 /** Real temporary theme folders and serialized theme records for server tests. */
 import { afterEach } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { ThemeRecord } from '@openstudio/library/theme-types';
 import {
   createFileThemeStore,
   type FileThemeStore,
   type ThemeDefaults,
 } from '../../src/theme-store/file-theme-store';
+import { tempFolder } from '../helpers/temp-folder';
 
 /** Creates an isolated in-memory workspace default. */
 export function defaults(): ThemeDefaults {
@@ -43,17 +41,13 @@ export function record(id = 'herald', assets: string[] = [], name = id): ThemeRe
 /** Tracks real stores and folders for finalization after every case.
  * @throws Filesystem errors when setup or cleanup cannot complete. */
 export function folders() {
-  const paths: string[] = [];
   const stores: FileThemeStore[] = [];
   afterEach(async () => {
     for (const store of stores.splice(0)) await store.close();
-    for (const path of paths.splice(0)) await rm(path, { recursive: true, force: true });
   });
   return {
     async temp() {
-      const path = await mkdtemp(join(tmpdir(), 'theme-store-'));
-      paths.push(path);
-      return path;
+      return tempFolder('theme-store-');
     },
     async open(path: string, options: Partial<Parameters<typeof createFileThemeStore>[1]> = {}) {
       const store = await createFileThemeStore(path, {

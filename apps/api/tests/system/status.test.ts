@@ -1,5 +1,5 @@
 /** Checks complete System facts and refusals through the accounts HTTP boundary. */
-import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MIGRATIONS } from '../../src/db/migrations';
@@ -18,9 +18,6 @@ beforeAll(async () => {
   memberCookie = (await signIn(accounts, 'lin@example.org')).cookie;
 });
 afterAll(() => accounts.db.close());
-afterEach(async () => {
-  if (fixture) await fixture.cleanup();
-});
 
 /** Returns deterministic API headers, including the request id in refusal envelopes. */
 function headers(session = cookie) {

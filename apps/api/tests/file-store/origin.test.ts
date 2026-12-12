@@ -1,14 +1,11 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { createFileStore } from '../../src/file-store/file-store';
 import { testApp } from '../helpers/app';
+import { tempFolder } from '../helpers/temp-folder';
 
 test('file writes carry origin to subscribers and the events stream, while ordinary writes do not', async () => {
-  const folder = await mkdtemp(join(tmpdir(), 'studio-origin-'));
-  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  const folder = tempFolder('studio-origin-');
   const store = await createFileStore(folder, { now: () => 100 });
   onTestFinished(() => store.close());
   const { app } = testApp({ store });

@@ -9,11 +9,7 @@ import { createLogger } from '../../src/logging';
 import { startServer } from '../../src/server';
 import { failingReadStore, mcpTestApp } from '../helpers/mcp-client';
 import { until } from '../helpers/until';
-import { folders, normalizeRecord, processes } from './log-files.test-support';
-
-afterEach(async () => {
-  for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true });
-});
+import { normalizeRecord, processes } from './log-files.test-support';
 
 afterEach(async () => processes.cleanup());
 

@@ -1,8 +1,5 @@
 /** Covers create_chart: suggested charts, named types, refusals and editor-open requests. */
 import { expect, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { parseProject, serializeProject } from '@openstudio/core/project';
@@ -11,6 +8,7 @@ import { createFileStore } from '../../src/file-store/file-store';
 import { saveChart } from '../../src/mcp/chart-target';
 import { textResult, writeResult } from '../../src/mcp/results';
 import { mcpClient } from '../helpers/mcp-client';
+import { tempFolder } from '../helpers/temp-folder';
 import { clean, createdResult, csv, normalizeIdentities } from './chart-tools.test-support';
 
 test.each([
@@ -272,7 +270,7 @@ test('creating with an existing id refuses without replacing or reviving it', as
 });
 
 test('new charts request an editor open only when enabled and report the result', async () => {
-  const folder = await mkdtemp(join(tmpdir(), 'studio-open-result-'));
+  const folder = tempFolder('studio-open-result-');
   const store = await createFileStore(folder, { now: () => 100 });
   const { app, client, context } = await mcpClient({ era: 'modern', store });
   const stream = await app.request('/_studio/v1/events', {
@@ -338,7 +336,6 @@ test('new charts request an editor open only when enabled and report the result'
     await reader.cancel();
     await client.close();
     await store.close();
-    await rm(folder, { recursive: true, force: true });
   }
 });
 

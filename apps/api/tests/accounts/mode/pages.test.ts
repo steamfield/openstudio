@@ -1,7 +1,6 @@
 /** Checks setup routing, per-session editor metadata and sliding cookies through createApp. */
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ServerTag } from '@openstudio/library/location';
 import { createMemoryStore } from '@openstudio/library/memory-store';
@@ -10,6 +9,7 @@ import { serverTagHtml } from '../../../src/assets';
 import { ErrorEnvelope } from '../../../src/errors';
 import { createLogger } from '../../../src/logging';
 import { accountsDeps, addMember, type Browser, setUp, signIn } from '../../helpers/accounts';
+import { tempFolder } from '../../helpers/temp-folder';
 
 const deps = accountsDeps();
 const html = '<!doctype html><head><title>Editor</title></head><body>Editor</body>';
@@ -48,7 +48,7 @@ test.each([
   'dir',
   'devProxy',
 ])('%s editor pages carry each member session CSRF and the public host', async (source) => {
-  const folder = await mkdtemp(join(tmpdir(), 'accounts-assets-'));
+  const folder = tempFolder('accounts-assets-');
   const proxy =
     source === 'devProxy'
       ? Bun.serve({
@@ -79,7 +79,6 @@ test.each([
     expect(ada.csrf === bea.csrf).toBe(false);
   } finally {
     proxy?.stop(true);
-    await rm(folder, { recursive: true, force: true });
   }
 });
 

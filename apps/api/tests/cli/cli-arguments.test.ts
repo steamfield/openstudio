@@ -1,12 +1,12 @@
 /** Covers the local command's argument parsing, its exact corrective usage lines and the startup line wording. */
 import { afterEach, expect, test } from 'bun:test';
 import { spawn } from 'node:child_process';
-import { chmod, readdir, rm } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { parseLocalArgs, UsageError } from '../../src/cli/args';
 import { startLines } from '../../src/cli/banner';
-import { folders, listeners, processes, releases, temp, upstreams } from './cli.test-support';
+import { listeners, processes, releases, temp, upstreams } from './cli.test-support';
 
 afterEach(async () => {
   for (const release of releases.splice(0)) release();
@@ -22,10 +22,6 @@ afterEach(async () => {
       server.close((error) => (error ? reject(error) : done())),
     );
   for (const server of upstreams.splice(0)) await server.close();
-  for (const folder of folders.splice(0)) {
-    await chmod(folder, 0o700);
-    await rm(folder, { recursive: true, force: true });
-  }
 });
 
 test.each([
