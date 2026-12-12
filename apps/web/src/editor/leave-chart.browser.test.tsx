@@ -1,6 +1,6 @@
 /** Leaving a chart for the library saves what is still unsaved, or says on the library that it could not. */
 
-import { titledChart } from '@openstudio/library/test/chart-fixtures';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { expect, test } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
@@ -78,7 +78,7 @@ test('the library offers the unsaved project for download when the last write fa
 
 test('leaving for another chart with a failed last write tells the next library screen', async () => {
   const { studio } = await renameWithFailedSave('Lost on the way across', {
-    charts: [titledChart('Other chart')],
+    charts: [chartProject('column', { title: 'Other chart' })],
   });
   const { store } = await openStore();
   const other = (await store.list()).find(({ title }) => title === 'Other chart');

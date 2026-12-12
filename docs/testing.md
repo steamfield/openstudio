@@ -17,6 +17,24 @@
 
 The gate is `bun run gate`: lint, typecheck, the site check, all Vitest projects, server tests, root and site Playwright suites, and deploy assembly and routes. `rr gate` runs these checks across the hosts named in `.rr.yaml` with [rr](https://github.com/rileyhilliard/rr). Before the site task was added, the gate took 70 to 85 seconds: Vitest ran in two halves pinned to the two fast hosts (its browser tests are three times slower on m1-mini), and Playwright in four quarters on free hosts, each on its own `STUDIO_TEST_PORT`. The site task's timing is not yet measured. The root Playwright shards exclude the site host because both builds write `apps/site/dist`. CI runs all Playwright projects at a nested base path; `e2e-csp-nested` mirrors that path for the CSP test. `.rr.yaml` records the measured host speeds behind the split; when a host or the suite changes a lot, compare the per-task times in `~/.rr/logs/gate-*/summary.json` and rebalance. The hosts come from your `~/.rr/config.yaml`; without them, run the gate locally. A new host needs bun and the browser builds of the installed Playwright (`bunx playwright install chromium webkit`, which the task's setup runs).
 
+## Fixtures
+
+Tests that need a table, a chart project or a seeded editor take them from the generator in `packages/core/test/generate/` (Faker, English US) instead of writing literals. Import it by package name, for example `@openstudio/core/test/generate/charts`. There is no barrel file. It has three layers, each built from the one below:
+
+| Need | Builder | File |
+| --- | --- | --- |
+| A table: a measure over years by state or country, a ranking, a breakdown, a range between two years, a scatter of countries, a poll, a budget, a distribution | `timeSeriesTable`, `rankingTable`, `breakdownTable`, `rangeTable`, `scatterTable`, `pollTable`, `budgetTable`, `distributionTable` | `tables-series.ts`, `tables-parts.ts` |
+| A table of real places for a map (state, county or country, written as a name, code or id) or of cities with coordinates | `placesTable`, `citiesTable` | `tables-places.ts` |
+| The pasted state of a table (`pastedProject`), or a chart of any gallery type built by importing the table and applying real operations (`chartProject`, or `chartFixture` for the project and its table) | `chartProject(type, options)` | `charts.ts` |
+| A house theme | `themeFixture` | `themes.ts` |
+| A whole `renderStudio` setup: a library, themes, the open chart, step and tab | `studioSetup(options).options` | `apps/web/src/test/studio-setup.ts` |
+
+Every table has `rows` (as the import reads its CSV), `csv` (what a person pastes, with currency, percent and blanks), `text` (title, subtitle, source, note, byline) and `roles` (the columns each chart role uses). Places and ids match the bundled boundary sets; `packages/geography/test/generated-places.test.ts` holds them to the real sets.
+
+Seeds. Every builder takes `seed` (default `DEFAULT_SEED`) and makes its own Faker instance from the seed and its name, with relative dates fixed to `FIXED_NOW`. The same call always returns the same data, and adding a builder or another test changes nothing already generated. Pass a different seed to get different data of the same kind.
+
+Pinning. Pin everything the test asserts on, and leave the rest to the generator: `title`, `subtitle`, `source`, `notes`, `byline`, `rows` (exact row count), `series`, `measure`, `missing` (exact number of blank cells), `geography`, `refine` (how many Refine settings change), `annotations`, `theme`, `table` (your own table) and `edits` (operation calls applied last). A pin the type cannot honor throws a `RangeError` or names the refusing operation. In an editor test use `renderStudio(studioSetup({ open: 'choropleth', step: { name: 'data' } }).options)`, or `{ project: chartProject('bar', { title: 'Jobs' }) }` for one chart. A test that asserts on a literal value uses `edits` or `table` to set it.
+
 ## Browser integration
 
 Import `renderStudio` from `apps/web/src/test/studio.tsx`. Call it once per test. It deletes the library database before seeding IndexedDB, mounts the real app with its providers and styles, and clears the app, database, local storage and hash after the test.

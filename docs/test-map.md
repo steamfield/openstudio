@@ -62,6 +62,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `packages/core/src/theme` | Built-in themes, the chart theme, theme files, locales and theme checks. |
 | `packages/core/test` | The JSON-pointer helper and the theme sample sheet. |
 | `packages/core/test/fixtures` | The Refine project fixtures stay valid. |
+| `packages/core/test/generate` | The fixture generator: seeds, data tables and their CSV, every chart type as a valid project, map places and themes. |
 
 ### Other packages (node unless marked)
 
@@ -72,7 +73,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `packages/assistant/test` | Provider list, the scripted client and SSE replay helpers. |
 | `packages/assistant/eval` | The model-evaluation CLI: case files, patch specs, review commands and runner, `run-model-case` and the report. |
 | `packages/geography/src` | Loading bundled boundary sets (US counties, Europe), name tables and the names index, arc subsets, uploaded boundaries and the package's import boundary. |
-| `packages/geography/test` | Matching places against real boundary sets end to end: columns, match rate, near matches, warnings, uploaded projects and a full choropleth. |
+| `packages/geography/test` | Matching places against real boundary sets end to end: columns, match rate, near matches, warnings, uploaded projects, a full choropleth, and the fixture generator's places held to the real sets. |
 | `packages/library/src` | Chart and theme stores over HTTP and in memory, the wire format and errors, events, derived meta, locations and thumbnails. `packages/library/test` holds the shared store contracts the stores run (`describe-chart-store.ts`, `describe-theme-store.ts`). |
 | `packages/mount/src` | Browser: `mountVisualization` for charts, tables and maps: drawing and export, dark mode, selection focus, map kinds, region focus and names, size key, upload fit. |
 | `packages/embed/src` | Browser: the embed runtime (charts and tables, maps, display options, height) and the loader. |

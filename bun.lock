@@ -193,6 +193,7 @@
         "world-atlas": "catalog:",
       },
       "devDependencies": {
+        "@faker-js/faker": "catalog:",
         "@opendata-ai/openchart-vanilla": "catalog:",
         "@types/d3-dsv": "catalog:",
         "@types/node": "catalog:",
@@ -276,6 +277,7 @@
     "@anthropic-ai/sdk": "1.15.0",
     "@biomejs/biome": "2.4.4",
     "@cf-wasm/resvg": "0.4.0",
+    "@faker-js/faker": "10.6.0",
     "@google/genai": "3.6.1",
     "@hono/zod-openapi": "1.6.3",
     "@modelcontextprotocol/client": "2.4.0",
@@ -496,6 +498,8 @@
     "@emnapi/runtime": ["@emnapi/runtime@1.11.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA=="],
 
     "@emnapi/wasi-threads": ["@emnapi/wasi-threads@1.2.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-ELEBe8PsLvvJ6QMr0zLt8ffvOHW/dc1m3CEzNMg7aJUv3bMaoDtw2TXyDAwkYBuroxxuHEwhRTLJSe5sya547g=="],
+
+    "@faker-js/faker": ["@faker-js/faker@10.6.0", "", {}, "sha512-3RQHgEtvL1Frl/d1cSreo7qhJ3Gk1OdNUai/CtZ8G+wYeRQnJih3s9xJ9/kgYekPQRdwgh0HXRPqMlzWGwivIQ=="],
 
     "@floating-ui/core": ["@floating-ui/core@1.8.0", "", { "dependencies": { "@floating-ui/utils": "^0.2.12" } }, "sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ=="],
 

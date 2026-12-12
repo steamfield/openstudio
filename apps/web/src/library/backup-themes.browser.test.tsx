@@ -1,6 +1,7 @@
 /** Exercises backups with themes: restoring charts and themes, missing assets, listing failures, defaults and quota. */
 
 import { serializeProject } from '@openstudio/core/project';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { withTheme } from '@openstudio/core/theme/chart-theme';
 import { encodeFontData } from '@openstudio/core/theme/files';
 import type { StudioTheme } from '@openstudio/core/theme/types';
@@ -88,7 +89,10 @@ test('a backup restored into emptied stores imports three charts and one theme a
   const studio = await renderStudio({
     hash: '#/',
     project: withTheme(titledChart(SAMPLE_TITLE), theme),
-    charts: [titledChart('Second'), titledChart('Third')],
+    charts: [
+      chartProject('bar', { seed: 2, title: 'Second' }),
+      chartProject('line', { seed: 3, title: 'Third' }),
+    ],
     themes: { stored: [theme], defaultId: 'herald', assets: [regular, medium] },
   });
   const downloads = captureBinaryDownloads();

@@ -17,6 +17,7 @@
     "world-atlas": "catalog:"
   },
   "devDependencies": {
+    "@faker-js/faker": "catalog:",
     "ajv": "catalog:",
     "vitest": "catalog:",
     "@types/d3-dsv": "catalog:",

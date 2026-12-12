@@ -20,7 +20,7 @@ import { newProject, type StudioProject } from '../../src/project';
 /** A loaded set that names its bundled id, as every set the catalog loads does. */
 export type BundledSet = LoadedGeography & { id: BundledGeographyId };
 
-interface FixtureFeature {
+export interface FixtureFeature {
   id: string;
   name: string;
   codes: string[];
@@ -42,7 +42,8 @@ function squareArc([west, south]: [number, number], size: number): [number, numb
   ];
 }
 
-function topologyOf(objectKey: string, features: FixtureFeature[], size: number) {
+/** The topology of one square per feature, `size` degrees wide, under `objectKey`. */
+export function topologyOf(objectKey: string, features: FixtureFeature[], size: number) {
   return {
     type: 'Topology',
     objects: {
