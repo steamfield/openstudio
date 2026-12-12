@@ -11,8 +11,9 @@
  * selected part, because mount reads the selection color (the page's accent)
  * only when it mounts.
  *
- * When a font face finishes loading, the chart draws its current spec again without
- * an entrance, so text first measured in a fallback face takes the loaded face's metrics.
+ * A chart or map draws a spec only once the faces its SVG text uses have loaded:
+ * OpenChart measures text when it draws, and nothing it drew in a fallback face
+ * would be measured again. A table's text is HTML and reflows by itself.
  *
  * The host's size is the island's: the data demo gives it no height, as the
  * embed runtime does, so OpenChart draws the figure as tall as its chrome
@@ -24,7 +25,7 @@
  * island has rendered that state, so its live host is visible to the player.
  * OpenChart's stylesheet is loaded once for the page, in pages/index.astro.
  */
-import type { EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
+import { DEFAULT_THEME, type EditTransaction, type ElementRef } from '@opendata-ai/openchart-core';
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePageDark } from '../../components/shared/page-theme';
 import {
@@ -85,6 +86,44 @@ function useEntranceEnded(host: RefObject<HTMLElement | null>, wait: boolean): b
 /** The kind of renderer `spec` needs. */
 function kindOf(spec: SupportedSpec): string {
   return 'type' in spec ? spec.type : 'chart';
+}
+
+/** The weights OpenChart draws chart text in: one ladder of regular, medium, semibold and bold. */
+const TEXT_WEIGHTS = [400, 500, 600, 700] as const;
+
+/** Each font stack `spec` draws SVG text in: its theme's family, or OpenChart's, and each chrome element's. */
+function textStacks(spec: SupportedSpec): string[] {
+  const theme = 'theme' in spec ? spec.theme : undefined;
+  const stacks = [
+    theme?.fonts?.family ?? DEFAULT_THEME.fonts.family,
+    ...Object.values(theme?.chrome ?? {}).map((chrome) => chrome?.fontFamily),
+  ];
+  return stacks.filter((stack): stack is string => typeof stack === 'string');
+}
+
+/** Whether every declared face `font` names has loaded; a stack the browser can't parse counts as loaded. */
+function fontLoaded(font: string): boolean {
+  try {
+    return document.fonts.check(font);
+  } catch (error) {
+    // A theme can name a family CSS can't parse; the browser draws it in a fallback either way.
+    if (error instanceof DOMException && error.name === 'SyntaxError') return true;
+    throw error;
+  }
+}
+
+/**
+ * Resolves once the declared faces `spec`'s SVG text uses have loaded, or null when nothing needs
+ * to load: a table, or a spec whose faces have all loaded. Resolves after a failed load too.
+ */
+function facesLoaded(spec: SupportedSpec): Promise<void> | null {
+  if (kindOf(spec) === 'table') return null;
+  const pending = textStacks(spec)
+    .flatMap((stack) => TEXT_WEIGHTS.map((weight) => `${weight} 16px ${stack}`))
+    .filter((font) => !fontLoaded(font));
+  if (pending.length === 0) return null;
+  // A face that fails to load leaves the browser's fallback, which is what the chart draws in then.
+  return Promise.allSettled(pending.map((font) => document.fonts.load(font))).then(() => undefined);
 }
 
 /** `spec` with OpenChart's entrance off, for a chart mounted again in place. */
@@ -211,14 +250,29 @@ export function useLiveChart(
       return;
     }
     if (!ready) return;
-    renderingSpec.current = spec;
     drawing.current = true;
-    if (chart.current?.kind === kindOf(spec)) {
-      chart.current.update(spec);
+    const draw = () => {
+      renderingSpec.current = spec;
+      if (chart.current?.kind === kindOf(spec)) {
+        chart.current.update(spec);
+        return;
+      }
+      chart.current?.destroy();
+      chart.current = mountChart(element, spec);
+    };
+    const loading = facesLoaded(spec);
+    if (!loading) {
+      draw();
       return;
     }
-    chart.current?.destroy();
-    chart.current = mountChart(element, spec);
+    // A newer spec or an unmount while the faces load makes this spec's draw stale.
+    let current = true;
+    void loading.then(() => {
+      if (current) draw();
+    });
+    return () => {
+      current = false;
+    };
   }, [host, ready, spec, release, mountChart]);
 
   useEffect(
@@ -248,19 +302,6 @@ export function useLiveChart(
     drawing.current = true;
     chart.current = mountChart(element, kindOf(drawn) === 'chart' ? stillSpec(drawn) : drawn);
   }, [host, dark, mountChart]);
-
-  // OpenChart measures text when it draws, so a chart drawn while a face was still loading keeps
-  // the fallback's metrics (labels misplaced, one thinned away) until something redraws it.
-  useEffect(() => {
-    const fonts = document.fonts;
-    const remeasure = () => {
-      const drawn = renderingSpec.current;
-      if (!chart.current || !drawn) return;
-      chart.current.update(kindOf(drawn) === 'chart' ? stillSpec(drawn) : drawn);
-    };
-    fonts.addEventListener('loadingdone', remeasure);
-    return () => fonts.removeEventListener('loadingdone', remeasure);
-  }, []);
 
   const settle = useCallback(async () => {
     // The change that set a new spec commits its redraw on React's schedule; give it a frame.
