@@ -6,6 +6,18 @@
 
 import { type HttpHandler, http } from 'msw';
 
+/** Resolves on the next macrotask, without a timer that fake timers could hold. */
+function nextTask(): Promise<void> {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      resolve();
+    };
+    channel.port2.postMessage(null);
+  });
+}
+
 /** One captured SSE frame (or HTTP error body) inside a recorded exchange. */
 export interface RecordedEvent {
   frame: string;
@@ -65,8 +77,10 @@ export function sseResponse(
   let index = 0;
   const body = new ReadableStream<Uint8Array>({
     async pull(controller) {
-      // Yield a macrotask between chunks so a network client reads them one at a time.
-      if (index > 0) await new Promise((resolve) => setTimeout(resolve, 1));
+      // Yield a macrotask between chunks so a network client reads them one at a time. A
+      // MessageChannel message, not a timer: a test that holds the clock with fake timers
+      // would otherwise stall the stream after its first chunk.
+      if (index > 0) await nextTask();
       if (signal?.aborted) {
         controller.error(abortError(signal));
         return;
