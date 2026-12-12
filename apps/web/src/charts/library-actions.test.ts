@@ -40,6 +40,7 @@ it('duplicates a chart under a new id without advancing the original’s revisio
 
 it('renames through document.rename and preserves the other title properties and the project', async () => {
   const store = createMemoryStore();
+  // Authored object title tests preserving its offset through rename and serialization.
   const project = newProject({
     ...revenueSpec,
     chrome: { ...revenueSpec.chrome, title: { text: 'Revenue', offset: { dx: 4 } } },
@@ -138,6 +139,7 @@ it('reports a rename and a delete as done when telling other tabs fails', async 
 });
 
 it('writes the project theme reference into chart metadata and clears stale references on rename', async () => {
+  // Authored own theme has no built-in ref; clearing project.theme must remove stale metadata.
   const project = newProject({ ...revenueSpec, theme: { fonts: { family: 'Georgia' } } });
   project.theme = { ref: { id: 'herald', name: 'Herald' } };
   const meta = recordFor(project, null, 100);

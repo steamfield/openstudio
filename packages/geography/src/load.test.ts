@@ -1,4 +1,5 @@
 /** `loadGeography` for each bundled set: its features and names, caching, refusals and a rejected load not being kept. */
+
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
@@ -10,9 +11,9 @@ import {
   type BundledGeographyId,
   type LoadedGeography,
 } from '@openstudio/core/geography/types';
-import { feature } from 'topojson-client';
 import type { Topology } from 'topojson-specification';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { type Feature, featuresOf, normalized } from '../test/geography.test-support';
 import { GEOGRAPHIES } from './catalog';
 import { loadGeography } from './load';
 import { loadNamesIndex } from './names-index';
@@ -77,31 +78,7 @@ const US_STATE_IDS = [
   '78',
 ];
 
-/** A feature as topojson-client returns it; enrich puts name, codes and aliases in its properties. */
-interface Feature {
-  id?: string | number;
-  properties: { name: string; codes: string[]; aliases: string[]; [key: string]: unknown };
-}
-
 const require = createRequire(import.meta.url);
-
-/** Drops case, accents and punctuation the way the matcher's normalizing rule does. */
-function normalized(text: string): string {
-  return text
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/** The features of the loaded set's drawn object. */
-function featuresOf(loaded: LoadedGeography): Feature[] {
-  const topology = loaded.geo.features as Topology;
-  const object = topology.objects[loaded.geo.objectKey as string];
-  return (feature(topology, object) as unknown as { features: Feature[] }).features;
-}
 
 /** The loaded feature with `id`, or a failure naming the id. */
 function featureWithId(loaded: LoadedGeography, id: string): Feature {
@@ -321,6 +298,7 @@ describe('loadGeography us-states on short charts', () => {
     { width: 640, height: 360 },
   ])('compiles a three-row choropleth at $width x $height and matches the Puerto Rico row', async (size) => {
     const loaded = await loadGeography('us-states');
+    // Authored map encoding checks the loaded topology against the actual compiler.
     const spec: GeoMapSpec = {
       type: 'map',
       data: [

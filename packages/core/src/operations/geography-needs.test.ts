@@ -6,10 +6,10 @@
 import { describe, expect, it } from 'vitest';
 import { LOADED_SETS, STATE_ROWS, US_STATES } from '../../test/fixtures/map-geographies';
 import { chartProject, pastedProject } from '../../test/generate/charts';
+import { dataTable } from '../../test/generate/tables-custom';
 import { rankingTable } from '../../test/generate/tables-series';
 import { attachGeography } from '../geography/attach';
 import type { BundledGeographyId, GeographyLookup } from '../geography/types';
-import { newChartFromText } from '../new-chart';
 import { parseProject, type StudioProject, serializeProject } from '../project';
 import { applyOperation } from './apply';
 import { geographyNeededBy } from './geography-needs';
@@ -26,8 +26,11 @@ const waitingMap = parseProject(
 );
 
 // These cities pin the two states available in LOADED_SETS; citiesTable cannot pin cities.
-const cities = newChartFromText(
-  'City,State,Lat,Lon,Visits\nAustin,Texas,30.27,-97.74,120\nColumbus,Ohio,39.96,-83,80',
+const cities = pastedProject(
+  dataTable([
+    { City: 'Austin', State: 'Texas', Lat: '30.27', Lon: '-97.74', Visits: '120' },
+    { City: 'Columbus', State: 'Ohio', Lat: '39.96', Lon: '-83', Visits: '80' },
+  ]),
 );
 const context = { now: () => 0, newId: () => 'id', geography: LOADED_SETS };
 const built = applyOperation(

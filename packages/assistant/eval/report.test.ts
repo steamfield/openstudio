@@ -1,17 +1,11 @@
 /** Checks aggregate statistics and complete failure reporting. */
 
-import { parseProject } from '@openstudio/core/project';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { expect, it } from 'vitest';
 import { formatReport } from './report';
 
 it('uses the median of changed cases, sums cost, and prints every failure', () => {
-  const project = parseProject(
-    JSON.stringify({
-      mark: 'bar',
-      data: [{ x: 'a', y: 1 }],
-      encoding: { x: { field: 'x', type: 'nominal' }, y: { field: 'y', type: 'quantitative' } },
-    }),
-  );
+  const project = chartProject('bar');
   const cases = [
     {
       name: 'slow',

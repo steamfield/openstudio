@@ -104,6 +104,7 @@ test('a refused chart import keeps the pasted data and shows the reason for retr
   await expectCell(studio, 'country', 2, 'Brazil');
 });
 
+// Malformed chrome must bypass the generator so the import refusal sees the invalid shape.
 const MALFORMED_CHROME = JSON.stringify({
   mark: 'bar',
   data: [{ name: 'A', value: 1 }],

@@ -1,11 +1,8 @@
 /** Checks member lifecycle changes against SQLite and the configured Argon2id hasher. */
-import { Database } from 'bun:sqlite';
-import { afterEach, expect, test } from 'bun:test';
+
+import { expect, test } from 'bun:test';
 import { APIError } from 'better-auth/api';
-import { createAuth } from '../../../src/accounts/auth';
-import { createBackoff } from '../../../src/accounts/backoff';
 import { AccountInputError } from '../../../src/accounts/input';
-import { createSessions } from '../../../src/accounts/sessions';
 import {
   changeRole,
   createMember,
@@ -19,51 +16,7 @@ import {
   renameMember,
   setPassword,
 } from '../../../src/accounts/users';
-import { migrate } from '../../../src/db/migrate';
-import { MIGRATIONS } from '../../../src/db/migrations';
-
-const handles: Database[] = [];
-afterEach(() => {
-  for (const db of handles.splice(0)) db.close();
-});
-
-/** A valid password used by the real Argon2id hasher. */
-const password = 'twelve words are enough';
-/** The server secret used to check the complete CSRF derivation. */
-const secret = 'identity-tests-secret-at-least-32-characters';
-
-/** Opens an isolated migrated database and the services a server shares.
- * @throws Database errors when the fixture cannot be initialized.
- */
-function fixture(secure = false) {
-  const db = new Database(':memory:', { strict: true });
-  handles.push(db);
-  db.run('PRAGMA foreign_keys = ON');
-  migrate(db, MIGRATIONS);
-  const auth = createAuth({
-    database: db,
-    secret,
-    secure,
-    origin: secure ? 'https://studio.example.org' : 'http://localhost:6170',
-    passwords: {
-      hash: (value) => Bun.password.hash(value, { algorithm: 'argon2id' }),
-      verify: (value, hash) => Bun.password.verify(value, hash),
-    },
-  });
-  let now = Date.now();
-  const backoff = createBackoff(() => now);
-  const sessions = createSessions({ auth, db, backoff, secret, now: () => now });
-  return {
-    db,
-    auth,
-    backoff,
-    sessions,
-    now: () => now,
-    advance: (ms: number) => {
-      now += ms;
-    },
-  };
-}
+import { identityFixture as fixture, password } from './identity.test-support';
 
 test('create, list, activity, rename and role changes return the complete member list admins first', async () => {
   const { db, auth, now } = fixture();

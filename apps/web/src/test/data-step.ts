@@ -1,20 +1,10 @@
 import type { FilterCondition, FilterOp } from '@openstudio/core/recipe/types';
 import { expect, vi } from 'vitest';
 import type { Locator } from 'vitest/browser';
-import type { renderStudio } from './studio';
+import { drag, fileTransfer } from './drag';
+import { goToStep, type Studio } from './visualize-step';
 
-/** The mounted editor and browser controls. */
-export type Studio = Awaited<ReturnType<typeof renderStudio>>;
-
-/** Follows a step link in the editor's navigation. */
-export async function goToStep(studio: Studio, name: 'Data' | 'Visualize' | 'Publish') {
-  const link = studio.getByRole('navigation', { name: 'Steps' }).getByRole('link', {
-    name: name === 'Publish' ? /^Publish\b/ : name,
-    exact: true,
-  });
-  if (link.query()?.getAttribute('aria-current') !== 'step') await link.click();
-  await expect.element(link).toHaveAttribute('aria-current', 'step');
-}
+export { goToStep, type Studio };
 
 /** Finds a Select trigger, whose accessible name ends with its label. */
 export function select(scope: Pick<Studio, 'getByRole'>, label: string) {
@@ -65,6 +55,23 @@ export async function openImport(studio: Studio) {
   await goToStep(studio, 'Data');
   await studio.getByRole('button', { name: 'Import data', exact: true }).click();
   return studio.getByRole('dialog', { name: 'Start with your data' });
+}
+
+/** Drop a CSV into the open import dialog. A file sets the full text in one change, avoiding
+ * Chromium editing thousands of individual lines during a locator fill. */
+export async function importCsvFile(dialog: Locator, csv: string, name: string) {
+  await drag(
+    dialog.getByRole('button', { name: 'Choose a local file', exact: true }),
+    'drop',
+    fileTransfer(new File([csv], name, { type: 'text/csv' })),
+  );
+  await expect
+    .element(dialog.getByRole('textbox', { name: 'Or paste data', exact: true }))
+    .toHaveValue(csv);
+  const submit = dialog.getByRole('button', { name: 'Preview your data' });
+  await expect.element(submit).toBeEnabled();
+  await submit.click();
+  await expect.element(dialog).not.toBeInTheDocument();
 }
 
 /** Pastes data and submits it, optionally mapping replacement columns. */

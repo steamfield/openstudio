@@ -4,6 +4,7 @@ import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors'
 import { ThemeFormatError } from '@openstudio/core/theme/parse';
 import { describe, expect, it } from 'vitest';
 import { chartFixture } from '../test/chart-fixtures';
+import { tokenHolder } from '../test/store-token';
 import { AssistantRecordError } from './assistant-record';
 import {
   ChartNotFoundError,
@@ -13,7 +14,7 @@ import {
   StoreStoppedError,
   StoreUnavailableError,
 } from './errors';
-import { createHttpStore, type StoreToken } from './http-store';
+import { createHttpStore } from './http-store';
 import {
   StaleThemeError,
   ThemeAssetMissingError,
@@ -22,17 +23,6 @@ import {
 } from './theme-errors';
 import type { ThemeMeta } from './theme-types';
 import { errorFor, statusFor } from './wire';
-
-function tokenHolder(value: string, reload: () => Promise<string | null>): StoreToken {
-  return {
-    currentToken: () => value,
-    async refreshToken() {
-      const next = await reload();
-      if (next !== null) value = next;
-      return next;
-    },
-  };
-}
 
 describe('store failures on the wire', () => {
   const current = chartFixture().meta;

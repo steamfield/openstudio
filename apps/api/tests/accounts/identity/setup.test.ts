@@ -1,12 +1,9 @@
 /** Verifies first-run identity and the private setup-code file through real auth and files. */
-import { Database } from 'bun:sqlite';
-import { afterEach, expect, test } from 'bun:test';
+
+import { expect, test } from 'bun:test';
 import { open, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createAuth } from '../../../src/accounts/auth';
-import { createBackoff } from '../../../src/accounts/backoff';
 import { AccountInputError } from '../../../src/accounts/input';
-import { createSessions } from '../../../src/accounts/sessions';
 import {
   completeSetup,
   ensureSetupCode,
@@ -17,51 +14,8 @@ import {
   workspaceName,
 } from '../../../src/accounts/setup';
 import { listMembers } from '../../../src/accounts/users';
-import { migrate } from '../../../src/db/migrate';
-import { MIGRATIONS } from '../../../src/db/migrations';
 import { tempFolder } from '../../helpers/temp-folder';
-
-const handles: Database[] = [];
-afterEach(() => {
-  for (const db of handles.splice(0)) db.close();
-});
-
-/** A valid password used by the real Argon2id hasher. */
-const password = 'twelve words are enough';
-/** The server secret used to check the complete CSRF derivation. */
-const secret = 'identity-tests-secret-at-least-32-characters';
-
-/** Opens an isolated migrated database and the services a server shares.
- * @throws Database errors when the fixture cannot be initialized.
- */
-function fixture(secure = false) {
-  const db = new Database(':memory:', { strict: true });
-  handles.push(db);
-  db.run('PRAGMA foreign_keys = ON');
-  migrate(db, MIGRATIONS);
-  const auth = createAuth({
-    database: db,
-    secret,
-    secure,
-    origin: secure ? 'https://studio.example.org' : 'http://localhost:6170',
-    passwords: {
-      hash: (value) => Bun.password.hash(value, { algorithm: 'argon2id' }),
-      verify: (value, hash) => Bun.password.verify(value, hash),
-    },
-  });
-  let now = Date.now();
-  const backoff = createBackoff(() => now);
-  const sessions = createSessions({ auth, db, backoff, secret, now: () => now });
-  return {
-    db,
-    auth,
-    backoff,
-    sessions,
-    advance: (ms: number) => {
-      now += ms;
-    },
-  };
-}
+import { identityFixture as fixture, password } from './identity.test-support';
 
 const code = 'abcd1234abcd1234abcd1234abcd1234';
 const input = {

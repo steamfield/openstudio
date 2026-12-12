@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { revenueSpec } from '../../samples/patterns';
+import { chartProject } from '../../test/generate/charts';
 import { type NamedHistory, recordOperation } from '../history';
 import { newProject, type StudioProject, updateSpec } from '../project';
 import { applyOperation } from './apply';
 import type { OperationContext } from './types';
 
 /** document.rename gives today's rename, and an unchanged title is no history step. */
+
+const revenueSpec = chartProject('line', { title: 'Old title', refine: 0 }).spec;
 
 const context: OperationContext = { now: () => 0, newId: () => 'id-1' };
 
@@ -51,7 +53,7 @@ describe('document.rename', () => {
   });
 
   it.each([
-    ['the same title', revenueSpec.chrome?.title as string, revenueSpec],
+    ['the same title', 'Old title', revenueSpec],
     ['an empty title on a chart with none', '', { ...revenueSpec, chrome: {} }],
   ])('records nothing for %s', (_name, title, spec) => {
     const project = newProject(spec);

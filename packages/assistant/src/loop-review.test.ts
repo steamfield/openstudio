@@ -1,82 +1,22 @@
-import { readFileSync } from 'node:fs';
-import { assistantTools } from '@openstudio/core/assistant/tools';
-import { applyOperations } from '@openstudio/core/operations/apply';
-import { newProject, parseProject, type StudioProject } from '@openstudio/core/project';
+import { newProject, type StudioProject } from '@openstudio/core/project';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { describe, expect, it } from 'vitest';
-import { scriptedClient } from '../test/scripted-client';
-import { type ReplyEvent, type ReplyOptions, runReply } from './loop';
+import { runReply } from './loop';
+import { call, done, history, REFUSAL_WARNING, setup as setupReply } from './loop.test-support';
 import type { NativeMessage, TurnEvent } from './model-client';
-
-const REFUSAL_WARNING =
-  ' A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.';
-
-const history: NativeMessage[] = [
-  { provider: 'openai', message: { role: 'assistant', content: 'Earlier' } },
-];
-
-const native = (turn: number): NativeMessage => ({
-  provider: 'openai',
-  message: { role: 'assistant', turn },
-});
-
-const done = (
-  turn: number,
-  stop: 'end' | 'toolCalls' | 'maxTokens' | 'refusal' = 'end',
-): TurnEvent => ({ type: 'done', stop, native: native(turn) });
-
-const call = (id: string, name: string, input: unknown): TurnEvent => ({
-  type: 'toolCall',
-  id,
-  name,
-  input,
-});
 
 const user: NativeMessage = {
   provider: 'openai',
   message: { role: 'user', content: 'Check the chart' },
 };
 
-function setup(turns: readonly (readonly TurnEvent[])[], initial?: StudioProject) {
-  const client = scriptedClient(turns);
-  let project =
-    initial ??
-    parseProject(
-      readFileSync(
-        new URL('../../core/src/evaluation/fixtures/revenue.studio.json', import.meta.url),
-        'utf8',
-      ),
-    );
-  const events: ReplyEvent[] = [];
-  const controller = new AbortController();
-  const options: ReplyOptions = {
-    client,
-    model: 'test-model',
-    system: 'System',
-    messages: history,
-    request: 'Check the chart',
-    tools: assistantTools(),
-    project: () => project,
-    apply: (operation) => {
-      const result = applyOperations(project, [operation], { newId: () => 'new-id', now: () => 0 });
-      if (!result.ok) return { ok: false, message: result.message };
-      project = result.project;
-      return {
-        ok: true,
-        label: result.label,
-        ...(result.notice === undefined ? {} : { notice: result.notice }),
-      };
-    },
-    sendRows: true,
-    signal: controller.signal,
-    onEvent: (event) => events.push(event),
-  };
-  return { client, options, events, controller };
-}
+const setup = (turns: readonly (readonly TurnEvent[])[], initial?: StudioProject) =>
+  setupReply(turns, 'Check the chart', initial);
 
 describe('second review reply rules', () => {
   it('moves the same column earlier twice against successive projects', async () => {
     const columns = [{ key: 'a' }, { key: 'b' }, { key: 'c' }];
-    const initial = newProject({ type: 'table', data: [{ a: 'A', b: 'B', c: 'C' }], columns });
+    const initial = newProject(tableSpec([{ a: 'A', b: 'B', c: 'C' }], { columns }));
     const s = setup(
       [
         [

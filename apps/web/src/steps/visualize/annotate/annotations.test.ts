@@ -1,7 +1,7 @@
 import { annotationFrom } from '@openstudio/core/operations/annotate';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { chartOf } from '@openstudio/core/spec-kind';
-import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { describe, expect, it } from 'vitest';
 import {
   ANNOTATION_KIND_OPTIONS,
@@ -19,7 +19,7 @@ describe('annotations', () => {
     'bar',
     'donut',
   ] as const)('chooses a placement axis and hint word for %s', (type) => {
-    const chart = chartOf(refineProject(type).spec);
+    const chart = chartOf(chartProject(type, { refine: 0 }).spec);
     if (!chart) throw new Error('Expected chart');
     expect(placementAxis(chart)).toBe(type === 'donut' ? null : 'x');
     expect(placementAxis(chart)).toBe(type === 'donut' ? null : 'x');

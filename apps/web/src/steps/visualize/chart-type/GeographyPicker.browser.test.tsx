@@ -3,15 +3,14 @@
  * pastes a table, opens Visualize > Chart type and presses the tile. Each screen of the
  * `MapGeography` board is a state here; sentences come from core's data checks, not the board.
  */
-import { attachGeography } from '@openstudio/core/geography/attach';
-import { REGION_KEY_FIELD, UNATTACHED_TOPOLOGY } from '@openstudio/core/geography/types';
-import { newProject, serializeProject } from '@openstudio/core/project';
-import { loadGeography } from '@openstudio/geography/load';
+import { serializeProject } from '@openstudio/core/project';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { goToStep, goToTab, importData, importTable } from '../../../test/data-step';
 import { renderStudio } from '../../../test/studio';
 import type { Studio } from '../../../test/visualize-step';
-import { tableHeader } from './geography-picker.test-support';
+import { statesMap } from '../refine/map/fixtures/match-projects';
+import { region, setRow, tableHeader } from './geography-picker.test-support';
 
 const GALLERY_GROUP = 'Tables and maps';
 const PICKER_NAME = 'Choose a geography for the map';
@@ -75,20 +74,6 @@ function picker(studio: Studio) {
 
 function undoButton(studio: Studio) {
   return studio.getByRole('button', { name: 'Undo', exact: true });
-}
-
-/** A geography row in the picker's list, by the set's name. */
-function setRow(studio: Studio, name: string) {
-  return picker(studio)
-    .getByRole('listbox', { name: 'Geographies', exact: true })
-    .getByRole('option', { name: new RegExp(`^${name}`) });
-}
-
-/** The map's regions by the names OpenChart gives them. */
-function region(studio: Studio, name: string) {
-  return studio
-    .getByRole('region', { name: 'Chart preview', exact: true })
-    .getByRole('listitem', { name, exact: true });
 }
 
 /** Pastes `csv`, returns to the table the author started from, and opens the picker from the tile. */
@@ -397,28 +382,12 @@ describe('the picker data checks', () => {
 
 describe('an imported bundled map', () => {
   test('draws on Visualize without a further press', async () => {
-    const states = await loadGeography('us-states');
-    const project = attachGeography(
-      {
-        ...newProject({
-          type: 'map',
-          data: [
-            { State: 'Alabama', Rate: 4.2 },
-            { State: 'Arizona', Rate: 3.1 },
-          ],
-          geo: { features: structuredClone(UNATTACHED_TOPOLOGY) },
-          encoding: {
-            key: { field: REGION_KEY_FIELD, type: 'nominal' },
-            color: { field: 'Rate', type: 'quantitative' },
-          },
-          chrome: { title: 'Rates by state' },
-        }),
-        geography: {
-          source: { kind: 'bundled' as const, id: 'us-states' as const },
-          match: { columns: ['State'] },
-        },
-      },
-      states,
+    const project = await statesMap(
+      dataTable([
+        { State: 'Alabama', Rate: 4.2 },
+        { State: 'Arizona', Rate: 3.1 },
+      ]).csv,
+      [{ name: 'text.set', input: { key: 'title', text: 'Rates by state' } }],
     );
     const studio = await renderStudio({ hash: '#/data' });
     await importData(studio, serializeProject(project));

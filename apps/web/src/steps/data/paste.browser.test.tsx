@@ -61,6 +61,7 @@ test('a chart open read-only in another tab ignores a paste on the Data step', a
 
 test('a pasted replacement keeps a numeric Year a number on a quantitative axis', async () => {
   // A scatter, since OpenChart refuses a quantitative x on a line chart.
+  // The numeric Year and quantitative X are authored input under test; CSV infers Year as a date.
   const scatter = newProject({
     mark: 'point',
     data: [

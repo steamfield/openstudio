@@ -15,6 +15,7 @@ import {
   STATE_VISITS,
   symbolMapOf,
 } from '../../test/fixtures/symbol-map-tables';
+import { dataTable } from '../../test/generate/tables-custom';
 import { parseProject, type StudioProject } from '../project';
 import { buildAssistantContext } from './context';
 
@@ -39,12 +40,12 @@ const STATE_CONTEXT = {
   ],
   recipe: [],
   rows: {
-    rows: [
+    rows: dataTable([
       { State: 'Texas', Visits: 120 },
       { State: 'Ohio', Visits: 80 },
       { State: 'California', Visits: 95 },
       { State: 'Georgia', Visits: 60 },
-    ],
+    ]).rows,
     total: 4,
     sample: false,
   },
@@ -86,21 +87,23 @@ it('shows a choropleth’s rows without Region id', () => {
 
 it('sends points drawn from their own table as point rows, label key included', () => {
   const imported = parseProject(
-    JSON.stringify({
-      type: 'map',
-      data: [{ id: 'tx', State: 'Texas' }],
-      geo: US_STATES.geo,
-      encoding: { key: { field: 'id', type: 'nominal' } },
-      points: {
-        data: [
-          { City: 'Austin', lat: 30.27, lon: -97.74 },
-          { City: 'Dallas', lat: 32.78, lon: -96.8 },
-        ],
-        key: { field: 'City', type: 'nominal' },
-        latitude: { field: 'lat', type: 'quantitative' },
-        longitude: { field: 'lon', type: 'quantitative' },
+    JSON.stringify(
+      /* Preserve the imported map geometry and channels without gallery defaults. */ {
+        type: 'map',
+        data: dataTable([{ id: 'tx', State: 'Texas' }]).rows,
+        geo: US_STATES.geo,
+        encoding: { key: { field: 'id', type: 'nominal' } },
+        points: {
+          data: dataTable([
+            { City: 'Austin', lat: 30.27, lon: -97.74 },
+            { City: 'Dallas', lat: 32.78, lon: -96.8 },
+          ]).rows,
+          key: { field: 'City', type: 'nominal' },
+          latitude: { field: 'lat', type: 'quantitative' },
+          longitude: { field: 'lon', type: 'quantitative' },
+        },
       },
-    }),
+    ),
   );
   const inPoints = { inSource: false, inChart: true, points: true } as const;
   expect(contextOf(imported)).toEqual({

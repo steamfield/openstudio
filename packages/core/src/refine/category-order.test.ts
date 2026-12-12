@@ -4,6 +4,7 @@ import { compileChart } from '@opendata-ai/openchart-engine';
 import { expect, test } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';
 import { refineProject } from '../../test/fixtures/refine-projects';
+import { dataTable } from '../../test/generate/tables-custom';
 import { withSortOrder } from '../operations/refine-chart-spec';
 import { chartOf, isSupported } from '../spec-kind';
 import { categoryOrderOf } from './category-order';
@@ -55,13 +56,14 @@ function comparison(): ChartSpec {
 }
 
 function bars(): ChartSpec {
+  // Inference needs the original channels before the gallery assigns fields.
   return {
     mark: 'bar',
-    data: [
+    data: dataTable([
       { category: 'A', value: 4 },
       { category: 'B', value: 10 },
       { category: 'C', value: 2 },
-    ],
+    ]).rows,
     encoding: {
       x: { field: 'value', type: 'quantitative' },
       y: { field: 'category', type: 'nominal' },

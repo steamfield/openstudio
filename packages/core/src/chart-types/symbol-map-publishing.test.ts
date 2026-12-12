@@ -16,28 +16,23 @@ import {
   sizedBy,
   symbolMapOf,
 } from '../../test/fixtures/symbol-map-tables';
+import { dataTable } from '../../test/generate/tables-custom';
 import { embedDocument } from '../embed-document';
 import { attachGeography } from '../geography/attach';
 import { parseProject, type StudioProject, serializeProject } from '../project';
 import { shippedData } from '../shipped-data';
 import { mapOf } from '../spec-kind';
+import { pointsOf } from './symbol-map.test-support';
 
 const input = { runtime: 'runtime-hash', width: 640 };
 
 /** A newsletter's subscribers by city: an email per row, so the email column names every row. */
-const SUBSCRIBERS = [
+const SUBSCRIBERS = dataTable([
   { Email: 'ana@example.org', City: 'Austin', Lat: 30.27, Lon: -97.74, Visits: 120 },
   { Email: 'ben@example.org', City: 'Columbus', Lat: 39.96, Lon: -83, Visits: 80 },
   { Email: 'cy@example.org', City: 'Atlanta', Lat: 33.75, Lon: -84.39, Visits: 95 },
-];
+]).rows;
 const subscriberMap = lazy(() => symbolMapOf(pastedTable(SUBSCRIBERS)));
-
-/** The points layer of a project's map. */
-function pointsOf(project: StudioProject) {
-  const points = mapOf(project.spec)?.points;
-  if (!points) throw new Error('Expected a points layer');
-  return points;
-}
 
 /** The embedded spec's points layer. */
 function embeddedPoints(project: StudioProject) {
@@ -51,12 +46,13 @@ function publishing(columns: 'chart' | string[]) {
 
 /** A map imported as a plain spec: Austin and Boston keyed on `id`, with a points layer. */
 function importedMap(pointRows: GeoMapSpec['data']): StudioProject {
+  // Preserve the imported map geometry and channels without gallery defaults.
   const spec: GeoMapSpec = {
     type: 'map',
-    data: [
+    data: dataTable([
       { id: 'austin', name: 'Austin' },
       { id: 'boston', name: 'Boston' },
-    ],
+    ]).rows,
     geo: US_STATES.geo,
     encoding: { key: { field: 'id', type: 'nominal' } },
     points: {
@@ -71,10 +67,10 @@ function importedMap(pointRows: GeoMapSpec['data']): StudioProject {
 
 describe('saving the rows a map’s points draw', () => {
   it('keeps points with the map’s ids but their own columns, and reopens them unchanged', () => {
-    const ownRows = [
+    const ownRows = dataTable([
       { id: 'austin', lat: 30.27, lon: -97.74, pop: 9 },
       { id: 'boston', lat: 42.36, lon: -71.06, pop: 7 },
-    ];
+    ]).rows;
     const imported = importedMap(ownRows);
     const text = serializeProject(imported);
     expect(JSON.parse(text).spec.points.data).toEqual(ownRows);

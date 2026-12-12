@@ -3,8 +3,9 @@ import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { US_STATES } from '../../test/fixtures/map-geographies';
 import { applied, pastedTable, run } from '../../test/fixtures/symbol-map-tables';
+import { pastedProject } from '../../test/generate/projects';
+import { dataTable } from '../../test/generate/tables-custom';
 import { REGION_KEY_FIELD } from '../geography/types';
-import { newChartFromText } from '../new-chart';
 import { applyOperation } from '../operations/apply';
 import { columnInputSpec } from '../operations/columns';
 import {
@@ -57,6 +58,7 @@ describe('leaving a choropleth', () => {
       ...row,
       [REGION_KEY_FIELD]: ['48', '39', '06'][index],
     }));
+    // Preserve the imported map geometry and channels without gallery defaults.
     const spec: GeoMapSpec = {
       type: 'map',
       data: keyed,
@@ -160,7 +162,12 @@ describe('choosing a choropleth', () => {
 
 describe('rereading the source under a choropleth', () => {
   it('keeps the map and its keys when a header row off keeps the column names', () => {
-    const table = newChartFromText('Column 1,Column 2\nTexas,4.2\nOhio,4.6');
+    const table = pastedProject(
+      dataTable([
+        { 'Column 1': 'Texas', 'Column 2': '4.2' },
+        { 'Column 1': 'Ohio', 'Column 2': '4.6' },
+      ]),
+    );
     const map = choropleth(table);
     expect(map.geography?.match).toEqual({ columns: ['Column 1'] });
     const { project, label } = applied(run(map, 'data.setHeaderRow', { on: false }));
@@ -175,7 +182,14 @@ describe('rereading the source under a choropleth', () => {
   });
 
   it('keeps the map and its keys when a swap keeps the column names', () => {
-    const map = choropleth(newChartFromText('State,Texas,Ohio\nTexas,0,5\nOhio,5,0'));
+    const map = choropleth(
+      pastedProject(
+        dataTable([
+          { State: 'Texas', Texas: '0', Ohio: '5' },
+          { State: 'Ohio', Texas: '5', Ohio: '0' },
+        ]),
+      ),
+    );
     expect(map.geography?.match).toEqual({ columns: ['State'] });
     const { project, label } = applied(run(map, 'data.transpose', {}));
     expect(label).toBe('Swap rows and columns');
@@ -189,7 +203,14 @@ describe('rereading the source under a choropleth', () => {
   });
 
   it('refuses a header row off that loses the place column, and leaves the map as it was', () => {
-    const map = choropleth(newChartFromText('State,Column 2\nTexas,4.2\nOhio,4.6'));
+    const map = choropleth(
+      pastedProject(
+        dataTable([
+          { State: 'Texas', 'Column 2': '4.2' },
+          { State: 'Ohio', 'Column 2': '4.6' },
+        ]),
+      ),
+    );
     expect(map.geography?.match).toEqual({ columns: ['State'] });
     expect(run(map, 'data.setHeaderRow', { on: false })).toEqual({
       ok: false,

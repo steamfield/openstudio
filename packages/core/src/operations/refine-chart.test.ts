@@ -22,6 +22,7 @@ const bar: ChartSpec = {
     y: { field: 'Company', type: 'nominal' },
   },
 };
+// Keep the imported channels and metadata that this test reads.
 const range: ChartSpec = {
   mark: 'range',
   data: [line.data[0], line.data[1]],

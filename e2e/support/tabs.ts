@@ -1,21 +1,12 @@
 /** Playwright helpers for exercising two-tab chart locking and takeover. */
 
 import { type BrowserContext, expect, type Locator, type Page } from '@playwright/test';
+import { documentMenu, documentMenuTrigger } from './documentMenu';
 
 const READ_ONLY_NOTICE = 'This chart is open in another tab.';
 
 function stepsNav(page: Page): Locator {
   return page.getByRole('navigation', { name: 'Steps', exact: true });
-}
-
-function documentMenuTrigger(page: Page): Locator {
-  return page.getByRole('banner').getByRole('button', { name: /, document menu$/ });
-}
-
-function documentMenuDialog(page: Page): Locator {
-  return page
-    .getByRole('dialog')
-    .filter({ has: page.getByRole('textbox', { name: 'Name', exact: true }) });
 }
 
 /** Opens `url` in a second tab within `context` and waits for the editor to load. */
@@ -67,7 +58,7 @@ export async function takeOverChart(page: Page): Promise<void> {
 export async function commitRenameWithoutSaveWait(page: Page, title: string): Promise<void> {
   const trigger = documentMenuTrigger(page);
   await trigger.click();
-  const menu = documentMenuDialog(page);
+  const menu = documentMenu(page);
   await expect(menu).toBeVisible();
   await menu.getByRole('textbox', { name: 'Name', exact: true }).fill(title);
   await trigger.click({ force: true });

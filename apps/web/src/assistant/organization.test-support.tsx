@@ -29,9 +29,7 @@ export async function open(studio: Awaited<ReturnType<typeof renderStudio>>) {
   return studio.getByRole('region', { name: 'Assistant', exact: true });
 }
 
-export async function close(studio: Awaited<ReturnType<typeof renderStudio>>) {
-  await studio.getByRole('button', { name: 'Close the assistant', exact: true }).click();
-}
+export { closePanel as close } from '../test/assistant';
 
 export async function send(
   studio: Awaited<ReturnType<typeof renderStudio>>,

@@ -4,8 +4,9 @@
  * history alone and passes the operation's message on as is. Redo puts back
  * what Undo took, newest undo first, until a new change clears it.
  */
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { describe, expect, it } from 'vitest';
-import { demoContext, type OperationCall, sampleProject } from '../../lib/studio-demo';
+import { demoContext, type OperationCall } from '../../lib/studio-demo';
 import {
   DemoScriptError,
   playCalls,
@@ -27,8 +28,8 @@ const titleOf = (history: { project: { spec: unknown } }) =>
 
 describe('a demo history', () => {
   it('names each step by its operation and undoes them newest first', () => {
-    const start = startHistory(sampleProject('composition'));
-    const sampleTitle = titleOf(start);
+    const start = startHistory(chartProject('line', { title: 'Starting title' }));
+
     const played = playCalls(
       start.project,
       [retitle('First'), retitle('Second')],
@@ -43,7 +44,7 @@ describe('a demo history', () => {
     expect([titleOf(played), titleOf(undo(played)), titleOf(undo(undo(played)))]).toEqual([
       'Second',
       'First',
-      sampleTitle,
+      'Starting title',
     ]);
     expect(undo(undo(undo(played)))).toEqual(undo(undo(played)));
   });
@@ -51,14 +52,14 @@ describe('a demo history', () => {
   it('redoes what Undo took back, newest first, and a new change clears it', () => {
     const context = demoContext('test');
     const played = playCalls(
-      sampleProject('composition'),
+      chartProject('line', { title: 'Starting title' }),
       [retitle('First'), retitle('Second')],
       context,
     );
     const undone = undo(undo(played));
     const steps = [undone, redo(undone), redo(redo(undone))];
     expect(steps.map((step) => [titleOf(step), undoLabel(step), redoLabel(step)])).toEqual([
-      [titleOf(startHistory(sampleProject('composition'))), null, 'Set the title to “First”'],
+      ['Starting title', null, 'Set the title to “First”'],
       ['First', 'Set the title to “First”', 'Set the title to “Second”'],
       ['Second', 'Set the title to “Second”', null],
     ]);
@@ -72,7 +73,7 @@ describe('a demo history', () => {
   });
 
   it("keeps the history and returns the operation's message when a change is refused", () => {
-    const start = startHistory(sampleProject('composition'));
+    const start = startHistory(chartProject('line', { title: 'Starting title' }));
     const result = record(
       start,
       { name: 'colors.setHighlight', input: { values: 'Renewables' } },
@@ -83,7 +84,7 @@ describe('a demo history', () => {
   });
 
   it('stops a script whose step is refused, naming the operation', () => {
-    const start = startHistory(sampleProject('composition'));
+    const start = startHistory(chartProject('line', { title: 'Starting title' }));
     expect(() =>
       recordStep(
         start,

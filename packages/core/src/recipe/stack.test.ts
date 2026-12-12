@@ -2,6 +2,7 @@ import type { DataRow } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { after as applying, counter } from '../../test/fixtures/broken-recipe';
 import { run } from '../../test/fixtures/operation-assertions';
+import { dataTable } from '../../test/generate/tables-custom';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
 import { prepareSpec } from '../prepare-spec';
@@ -15,12 +16,35 @@ import type { RecipeStep } from './types';
  */
 
 const COMPANIES = ['Apple', 'Microsoft', 'Alphabet', 'Amazon', 'Meta'];
-const WIDE = [
-  'year,Region,Apple,Microsoft,Alphabet,Amazon,Meta',
-  '2019,US,260,126,162,280,71',
-  '2020,US,274,143,183,386,86',
-  '2021,EU,366,168,258,470,118',
-].join('\n');
+const WIDE = dataTable([
+  {
+    year: '2019',
+    Region: 'US',
+    Apple: '260',
+    Microsoft: '126',
+    Alphabet: '162',
+    Amazon: '280',
+    Meta: '71',
+  },
+  {
+    year: '2020',
+    Region: 'US',
+    Apple: '274',
+    Microsoft: '143',
+    Alphabet: '183',
+    Amazon: '386',
+    Meta: '86',
+  },
+  {
+    year: '2021',
+    Region: 'EU',
+    Apple: '366',
+    Microsoft: '168',
+    Alphabet: '258',
+    Amazon: '470',
+    Meta: '118',
+  },
+]).csv;
 
 /** The wide table as a pasted table project, with row identities `1`, `2` and `3`. */
 function wideProject(): StudioProject {
@@ -38,7 +62,7 @@ const stackStep: RecipeStep = {
 
 describe('running a stack step', () => {
   it('gives one row per listed column for each source row, in source order, with the rest carried over', () => {
-    const source: DataRow[] = [
+    const source: DataRow[] = dataTable([
       {
         _rowId: 'r1',
         year: '2019',
@@ -59,7 +83,7 @@ describe('running a stack step', () => {
         Amazon: 386,
         Meta: 86,
       },
-    ];
+    ]).rows;
     const rows = runRecipe(source, [stackStep], '_rowId');
     const expected = source.flatMap(({ _rowId, year, Region, ...columns }) =>
       COMPANIES.map((company) => ({
@@ -80,7 +104,7 @@ describe('running a stack step', () => {
   });
 
   it('folds the columns in the step’s order, not the source’s', () => {
-    const source: DataRow[] = [{ _rowId: 'r1', Apple: 1, Meta: 2, Amazon: 3 }];
+    const source: DataRow[] = dataTable([{ _rowId: 'r1', Apple: 1, Meta: 2, Amazon: 3 }]).rows;
     const step: RecipeStep = { ...stackStep, columns: ['Meta', 'Apple'], key: 'k', value: 'v' };
     expect(runRecipe(source, [step], '_rowId')).toEqual([
       { _rowId: 'r1', Amazon: 3, k: 'Meta', v: 2, _studioStack: JSON.stringify(['r1', 'Meta']) },
@@ -89,17 +113,17 @@ describe('running a stack step', () => {
   });
 
   it('does not change the source rows', () => {
-    const source: DataRow[] = [{ _rowId: 'r1', Apple: 1, Meta: 2 }];
+    const source: DataRow[] = dataTable([{ _rowId: 'r1', Apple: 1, Meta: 2 }]).rows;
     const copy = structuredClone(source);
     runRecipe(source, [{ ...stackStep, columns: ['Apple', 'Meta'] }], '_rowId');
     expect(source).toEqual(copy);
   });
 
   it('gives every row of a second stack its own identity and leaves a single stack’s keys as they were', () => {
-    const source: DataRow[] = [
+    const source: DataRow[] = dataTable([
       { _rowId: 'r1', A: 1, B: 2, C: 3, D: 4 },
       { _rowId: 'r2', A: 5, B: 6, C: 7, D: 8 },
-    ];
+    ]).rows;
     const first: RecipeStep = {
       ...stackStep,
       id: 'ab',
@@ -159,7 +183,13 @@ describe('recipe.stack', () => {
 
   it('refuses columns of different types with the sentence naming both', () => {
     const start = tableProject(
-      importDelimited('Name,Rate,Note\nAda,2,alpha\nBo,3,beta', counter()),
+      importDelimited(
+        dataTable([
+          { Name: 'Ada', Rate: '2', Note: 'alpha' },
+          { Name: 'Bo', Rate: '3', Note: 'beta' },
+        ]).csv,
+        counter(),
+      ),
     );
     const result = run(start, 'recipe.stack', { columns: ['Rate', 'Note'], key: 'k', value: 'v' });
     expect(result).toMatchObject({ ok: false });

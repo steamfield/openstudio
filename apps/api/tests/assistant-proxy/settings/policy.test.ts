@@ -1,5 +1,7 @@
 /** Covers policy, model ordering and the credential-free member configuration. */
+
 import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { wireUpstreams } from '../../helpers/upstream.test-support';
 import {
   DEFAULTS,
   type Fixture,
@@ -180,3 +182,5 @@ test('allowlist database failures roll back list replacement and default clearin
   );
   await success(await f.request('/admin/assistant'), { ...DEFAULTS, models: MODELS, defaultModel });
 });
+
+wireUpstreams();

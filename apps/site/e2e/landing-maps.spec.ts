@@ -12,6 +12,7 @@ import { site } from '../src/config';
 import { landingCopy } from '../src/landing/copy';
 import { pageViolations } from './axe';
 import { sidewaysOverflow } from './layout';
+import { collectErrors } from './support/browser-errors';
 import { test } from './test';
 
 /** The chunks only the live map needs: its island, the geography loader and the US states. */
@@ -38,14 +39,6 @@ const STATE_NAMES = STATE_UNEMPLOYMENT.map(
 ).sort();
 
 /** Every console error and page error from now on. */
-function collectErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
-  page.on('pageerror', (error) => errors.push(error.message));
-  return errors;
-}
 
 /**
  * Scrolls the section into view and waits until the live map has replaced the still: only the

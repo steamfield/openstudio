@@ -5,14 +5,10 @@
  * upgrade writes a style element again, this fails, and the page would
  * otherwise log a blocked inline style.
  */
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
-import {
-  type MountedVisualization,
-  mountVisualization,
-  sampleProject,
-  specFor,
-} from '../../lib/studio-demo';
+import { type MountedVisualization, mountVisualization, specFor } from '../../lib/studio-demo';
 
 let mounted: MountedVisualization | null = null;
 let host: HTMLElement | null = null;
@@ -33,7 +29,7 @@ describe('an editable OpenChart chart', () => {
     host.style.width = '640px';
     host.style.height = '400px';
     document.body.append(host);
-    mounted = mountVisualization(host, specFor(sampleProject('line')), {
+    mounted = mountVisualization(host, specFor(chartProject('line')), {
       darkMode: 'off',
       interaction: mode,
       reader: false,

@@ -1,8 +1,8 @@
 /** Reviews explicit models, custom endpoints, setup diagnostics and unexpected reply failures. */
-import { readFileSync } from 'node:fs';
 import type { ModelEvaluationCase } from '@openstudio/core/evaluation/model-case';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { TurnEvent } from '../src/model-client';
+import { historicalProjectText } from '../test/project-fixtures';
 import { scriptedClient } from '../test/scripted-client';
 import { runEvaluationCommand } from './command';
 import { formatReport } from './report';
@@ -16,11 +16,7 @@ const evaluation: ModelEvaluationCase = {
   expect: { unchanged: true },
   tags: ['cannot'],
 };
-const load = () =>
-  readFileSync(
-    new URL('../../core/src/evaluation/fixtures/visits.studio.json', import.meta.url),
-    'utf8',
-  );
+const load = () => historicalProjectText('visits.studio.json');
 const done: TurnEvent = { type: 'done', stop: 'end', native: { provider: 'openai', message: {} } };
 afterEach(() => vi.useRealTimers());
 

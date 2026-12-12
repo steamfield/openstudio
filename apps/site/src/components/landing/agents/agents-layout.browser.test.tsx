@@ -112,6 +112,8 @@ describe('the agents demo', () => {
     }
   });
 
+  // Each turn follows the previous one: the card height and origin must stay constant
+  // through the session while its newest wrapped entry remains beside the chart.
   it.each([
     { width: 375, height: 812 },
     { width: 360, height: 640 },

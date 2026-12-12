@@ -5,19 +5,14 @@ import {
   REGION_KEY_FIELD,
   UNATTACHED_TOPOLOGY,
 } from '@openstudio/core/geography/types';
-import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import type { OperationCall, OperationName } from '@openstudio/core/operations/types';
 import { newProject, prepareProject, type StudioProject } from '@openstudio/core/project';
 import type { RecipeStep } from '@openstudio/core/recipe/types';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
-import { rates, ratesTable } from '@openstudio/core/test/fixtures/phase-3-projects';
-import { refineProject, singleLineProject } from '@openstudio/core/test/fixtures/refine-projects';
-import {
-  CITY_DETAILS,
-  pastedTable,
-  symbolMapOf,
-} from '@openstudio/core/test/fixtures/symbol-map-tables';
+import { CITY_DETAILS } from '@openstudio/core/test/fixtures/symbol-map-tables';
+import { chartProject } from '@openstudio/core/test/generate/charts';
+import { dataTable, tableSpec } from '@openstudio/core/test/generate/tables-custom';
 
 const seedTypes: Partial<
   Record<
@@ -46,6 +41,7 @@ const seedTypes: Partial<
   'axis.setIntervalEndpoint': 'range',
 };
 
+// Legacy maps intentionally omit geography so these changes exercise LegacyMapRefine.
 function mapSeed(): StudioProject {
   const spec = referencePatterns.find(({ id }) => id === 'map')?.spec;
   if (!spec || !('type' in spec) || spec.type !== 'map') throw new Error('Missing map sample.');
@@ -61,6 +57,12 @@ function mapSeed(): StudioProject {
     },
   });
 }
+
+const RATE_ROWS = [
+  { Year: '2023-01-01', Rate: 0.2, Revenue: 20, Region: 'North', Company: 'Acme' },
+  { Year: '2024-01-01', Rate: 0.3, Revenue: 30, Region: 'South', Company: 'Acme' },
+  { Year: '2025-01-01', Rate: 0.4, Revenue: 40, Region: 'North', Company: 'Beta' },
+];
 
 /**
  * Choropleth seeds as a saved file holds them, with placeholder boundaries the editor attaches on
@@ -146,6 +148,7 @@ const CHOROPLETH_SEEDS: Partial<
 function choroplethSeed(operation: OperationName): StudioProject | undefined {
   const seeded = CHOROPLETH_SEEDS[operation];
   if (!seeded) return undefined;
+  // Authored saved-map matching (including unmatched places) must survive before boundaries attach.
   const spec: GeoMapSpec = {
     type: 'map',
     data: seeded.rows,
@@ -166,14 +169,15 @@ function choroplethSeed(operation: OperationName): StudioProject | undefined {
 }
 
 function dataSeed(operation: OperationName): StudioProject {
-  const project = newProject({
-    type: 'table',
-    columns: [{ key: 'Year' }, { key: 'Rate' }],
-    data: [
-      { Year: '2023', Rate: 10, Region: 'North', A: 1, B: 2, Total: 3, 'Internal note': 'one' },
-      { Year: '2024', Rate: 20, Region: 'South', A: 4, B: 5, Total: 9, 'Internal note': 'two' },
-    ],
-  });
+  const project = newProject(
+    tableSpec(
+      [
+        { Year: '2023', Rate: 10, Region: 'North', A: 1, B: 2, Total: 3, 'Internal note': 'one' },
+        { Year: '2024', Rate: 20, Region: 'South', A: 4, B: 5, Total: 9, 'Internal note': 'two' },
+      ],
+      { columns: [{ key: 'Year' }, { key: 'Rate' }] },
+    ),
+  );
   const filterId = 'b28a11c1-eae5-41bc-a17a-a3be245b6011';
   const removeId = '9eb872f3-0855-40af-a1ef-ddf5aa8c5c8b';
   const filter: RecipeStep = {
@@ -211,23 +215,25 @@ function dataSeed(operation: OperationName): StudioProject {
 }
 
 function multipleValuesSeed(): StudioProject {
-  const project = newChartFromText(
-    'year,revenue,Rate,Total\n2023-01-01,20,10,15\n2024-01-01,30,20,25',
-  );
-  const outcome = applyOperation(
-    project,
-    {
-      name: 'chartType.choose',
-      input: { type: 'line', assignment: { labels: ['year'], values: ['revenue'] } },
-    },
-    { now: () => 0, newId: () => 'seed' },
-  );
-  if (!outcome.ok) throw new Error(outcome.message);
-  return outcome.project;
+  return chartProject('line', {
+    refine: 0,
+    table: dataTable(
+      [
+        { year: '2023-01-01', revenue: 20, Rate: 10, Total: 15 },
+        { year: '2024-01-01', revenue: 30, Rate: 20, Total: 25 },
+      ],
+      { roles: { labels: ['year'], values: ['revenue'] } },
+    ),
+  });
 }
 
 function noteSeed(operation: OperationName): StudioProject {
-  const project = newProject(structuredClone(rates));
+  const project = chartProject('line', {
+    refine: 0,
+    table: dataTable(RATE_ROWS, {
+      roles: { labels: ['Year'], values: ['Rate'], groupBy: ['Company'] },
+    }),
+  });
   if (operation !== 'annotation.remove' && operation !== 'annotation.update') return project;
   const outcome = applyOperation(
     project,
@@ -253,16 +259,53 @@ const SETUP_CALLS: Partial<Record<OperationName, OperationCall>> = {
 /** Builds a project where the accepted example produces an observable transition. */
 export function seed(operation: OperationName): StudioProject {
   const type = seedTypes[operation] ?? 'line';
-  const lineRows =
-    'year,company,revenue,region,Region,Year\n2023-01-01,Acme,20,North,North,2023-01-01\n2023-01-01,Other,30,South,South,2023-01-01\n2024-01-01,Acme,25,North,North,2024-01-01\n2024-01-01,Other,35,South,South,2024-01-01';
-  const columnRows = 'company,region,revenue,profit\nOther,North,20,5\nAcme,South,30,8';
-  const rangeRows =
-    'company,region,revenue,profit,Upper\nAcme,North,20,25,30\nOther,South,30,35,40';
-  const typeRows: Partial<Record<typeof type, string>> = {
-    line: lineRows,
-    range: rangeRows,
-    column: columnRows,
-  };
+  const lineRows = [
+    {
+      year: '2023-01-01',
+      company: 'Acme',
+      revenue: 20,
+      region: 'North',
+      Region: 'North',
+      Year: '2023-01-01',
+    },
+    {
+      year: '2023-01-01',
+      company: 'Other',
+      revenue: 30,
+      region: 'South',
+      Region: 'South',
+      Year: '2023-01-01',
+    },
+    {
+      year: '2024-01-01',
+      company: 'Acme',
+      revenue: 25,
+      region: 'North',
+      Region: 'North',
+      Year: '2024-01-01',
+    },
+    {
+      year: '2024-01-01',
+      company: 'Other',
+      revenue: 35,
+      region: 'South',
+      Region: 'South',
+      Year: '2024-01-01',
+    },
+  ];
+  const columnRows = [
+    { company: 'Other', region: 'North', revenue: 20, profit: 5 },
+    { company: 'Acme', region: 'South', revenue: 30, profit: 8 },
+  ];
+  const rangeRows = [
+    { company: 'Acme', region: 'North', revenue: 20, profit: 25, Upper: 30 },
+    { company: 'Other', region: 'South', revenue: 30, profit: 35, Upper: 40 },
+  ];
+  const categoryRows = [
+    { company: 'Acme', region: 'North', revenue: 20, profit: 5 },
+    { company: 'Beta', region: 'South', revenue: 30, profit: 8 },
+    { company: 'Core', region: 'North', revenue: 40, profit: 12 },
+  ];
   let project: StudioProject;
   switch (operation.split('.')[0]) {
     case 'annotation':
@@ -275,22 +318,59 @@ export function seed(operation: OperationName): StudioProject {
       break;
     case 'map':
       // A symbol map placed by coordinates, whose State column lets `{ place: 'regions' }` match.
-      if (operation === 'map.setSymbols') project = symbolMapOf(pastedTable(CITY_DETAILS));
+      if (operation === 'map.setSymbols')
+        project = chartProject('symbolMap', {
+          geography: 'us-states',
+          refine: 0,
+          table: dataTable(CITY_DETAILS),
+        });
       else project = choroplethSeed(operation) ?? mapSeed();
       break;
     case 'table':
     case 'tableColumn':
       project = newProject(
-        operation === 'table.showColumn'
-          ? { ...structuredClone(ratesTable), columns: [ratesTable.columns[0]] }
-          : structuredClone(ratesTable),
+        tableSpec(RATE_ROWS, {
+          columns:
+            operation === 'table.showColumn'
+              ? [{ key: 'Year' }]
+              : [{ key: 'Year' }, { key: 'Rate', sortable: false }],
+          search: false,
+        }),
       );
       break;
     default:
       if (operation === 'columns.set') project = multipleValuesSeed();
-      else if (type === 'single') project = singleLineProject();
-      else project = refineProject(type, typeRows[type]);
+      else {
+        const isLine = type === 'line' || type === 'single' || type === 'grouped-bar';
+        const rows = isLine
+          ? lineRows
+          : type === 'range'
+            ? rangeRows
+            : type === 'column'
+              ? columnRows
+              : categoryRows;
+        const roles =
+          type === 'point'
+            ? { x: ['revenue'], y: ['profit'], groupBy: ['region'] }
+            : type === 'range'
+              ? { labels: ['company'], values: ['revenue'], end: ['profit'] }
+              : isLine
+                ? {
+                    labels: ['year'],
+                    values: ['revenue'],
+                    ...(type !== 'single' && { groupBy: ['company'] }),
+                  }
+                : { labels: ['company'], values: ['revenue'] };
+        project = chartProject(type === 'single' ? 'line' : type, {
+          refine: 0,
+          table: dataTable(
+            type === 'single' ? rows.filter((row) => row.company === 'Acme') : rows,
+            { roles },
+          ),
+        });
+      }
   }
+  // An authored image makes turning Logo off an observable change.
   if (operation === 'layout.setLogo')
     project = {
       ...project,

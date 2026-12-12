@@ -1,4 +1,5 @@
 /** Imperative preview selection and draw notifications. */
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import '../../styles/app.css';
 import type {
   AnnotationPlacementTool,
@@ -18,15 +19,16 @@ import { renderStudio } from '../../test/studio';
 import { preview, type Studio } from '../../test/visualize-step';
 import { Preview, type PreviewHandle } from './Preview';
 
+// The pinned datum must contain only name and value. Paste would add a row identity.
 const bars: ChartSpec = {
   width: 680,
   height: 400,
   mark: 'bar',
   animation: false,
-  data: [
+  data: dataTable([
     { name: 'A', value: 10 },
     { name: 'B', value: 20 },
-  ],
+  ]).rows,
   encoding: { x: { field: 'value', type: 'quantitative' }, y: { field: 'name', type: 'nominal' } },
 };
 

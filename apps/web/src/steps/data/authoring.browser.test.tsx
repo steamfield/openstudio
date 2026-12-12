@@ -50,6 +50,7 @@ test('Undo restores both columns after replacing data', async () => {
   await expectCell(studio, 'value', 2, '30');
 });
 
+// Import the authored aggregate directly so the suggested field exists only after the transform.
 const TRANSFORM_SOURCE = [
   { region: 'North', value: 10 },
   { region: 'North', value: 30 },

@@ -120,7 +120,7 @@ for (const path of ['/', '/docs/', '/blog/', ...(POST ? [POST] : [])]) {
     });
     const [policy, ...others] = await policies(page);
     expect(others).toEqual([]);
-    // Only the site's own files and hashed inline scripts; Pagefind needs wasm.
+    // Own files and hashed inline scripts; Pagefind's main-thread fallback needs wasm.
     expect(policy).toMatch(/(^|;)\s*script-src 'self' 'wasm-unsafe-eval'( 'sha256-[\w+/=]+')+;/);
     await expect(page.getByRole('link', { name: 'Open the editor' }).first()).toBeVisible();
     expect(await violations()).toEqual([]);
@@ -137,18 +137,43 @@ test('a docs walkthrough hydrates under the site policy', async ({ page }) => {
   expect(await violations()).toEqual([]);
 });
 
-test('site search runs under the site policy', async ({ page }) => {
-  const violations = await collectViolations(page);
-  await page.goto(LOCAL_MODE);
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Search the site' }).fill('agent');
+for (const worker of ['available', 'unavailable']) {
+  test(`site search runs under the site policy with its worker ${worker}`, async ({ page }) => {
+    // Pagefind 1.6 normally fetches and compiles wasm inside its own worker. The page's
+    // connect-src 'self' and wasm-unsafe-eval are needed by its real main-thread fallback.
+    if (worker === 'unavailable') {
+      await page.route(`${ORIGIN}/pagefind/pagefind-worker.js`, (route) =>
+        route.fulfill({ status: 404 }),
+      );
+    }
+    const violations = await collectViolations(page);
+    const workerResponse = page.waitForResponse(`${ORIGIN}/pagefind/pagefind-worker.js`);
+    await page.goto(LOCAL_MODE);
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Search the site' }).fill('agent');
 
-  // Pagefind's index and wasm load only once a query is typed.
-  await expect(
-    page.getByRole('dialog', { name: 'Search the site' }).getByRole('status'),
-  ).toHaveText(/results? for “agent”/);
-  expect(await violations()).toEqual([]);
-});
+    // Pagefind's index and wasm load only once a query is typed.
+    await expect(
+      page.getByRole('dialog', { name: 'Search the site' }).getByRole('status'),
+    ).toHaveText(/results? for “agent”/);
+    const result = page
+      .getByRole('dialog', { name: 'Search the site' })
+      .getByRole('group', { name: 'Run OpenStudio', exact: true })
+      .getByRole('option', { name: 'Working with an agent', exact: true });
+    await expect(result).toHaveAttribute('href', /^\/docs\/agents\/connect-an-agent\/(#.*)?$/);
+    const response = await workerResponse;
+    expect({ url: response.url(), status: response.status() }).toEqual({
+      url: `${ORIGIN}/pagefind/pagefind-worker.js`,
+      status: worker === 'unavailable' ? 404 : 200,
+    });
+    expect(await violations()).toEqual([]);
+    await result.click();
+    await expect(
+      page.getByRole('heading', { name: 'Working with an agent', level: 1 }),
+    ).toBeVisible();
+    expect(await violations()).toEqual([]);
+  });
+}
 
 test('/app/ is the editor under its own script policy, framable by the site only and unindexed', async ({
   page,

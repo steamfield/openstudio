@@ -1,7 +1,9 @@
+import { chartProject } from '@openstudio/core/test/generate/charts';
+import { SAMPLE_TITLE } from '../test/document-menu';
 /** Exercises text, chooser and whole-box file intake through the real new-chart page. */
 
-import { newProject, parseProject, serializeProject } from '@openstudio/core/project';
-import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
+import { parseProject, serializeProject } from '@openstudio/core/project';
+import { referencePatterns } from '@openstudio/core/samples/patterns';
 import zipCodesUrl from '@openstudio/core/test/fixtures/spreadsheets/zip-codes.csv?url';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
@@ -100,13 +102,13 @@ test('Create chart requires non-whitespace data and imports the complete field',
 
 test('JSON in Your data opens the whole project', async () => {
   const studio = await renderStudio({ hash: '#/new' });
-  const project = newProject(structuredClone(revenueSpec));
+  const project = chartProject('column', { title: SAMPLE_TITLE, refine: 0 });
   await studio.getByRole('textbox', { name: 'Your data' }).fill(serializeProject(project));
   await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
   await expect
     .element(
       studio.getByRole('button', {
-        name: `${revenueSpec.chrome?.title}, document menu`,
+        name: `${SAMPLE_TITLE}, document menu`,
         exact: true,
       }),
     )

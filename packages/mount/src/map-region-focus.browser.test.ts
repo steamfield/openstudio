@@ -60,8 +60,11 @@ test('the arrow key after a click on a region moves to the region after it', asy
   const regions = await mountedMap();
   const { region, index } = california(regions);
   await userEvent.click(region);
+  await expect.poll(focusedName).toBe(region.getAttribute('aria-label'));
   await userEvent.keyboard('{ArrowRight}');
   expect(focusedName()).toBe(regions[index + 1]?.getAttribute('aria-label'));
+  expect(page.getByRole('listitem').elements()).toContain(document.activeElement);
+  expect(focusedName()).not.toBe(region.getAttribute('aria-label'));
 });
 
 test('Shift+Tab after a click on a region leaves the map for what comes before it', async () => {

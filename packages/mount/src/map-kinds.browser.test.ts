@@ -16,10 +16,11 @@ import {
   STATE_VISITS,
   symbolMapOf,
 } from '@openstudio/core/test/fixtures/symbol-map-tables';
-import { expect, onTestFinished, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { regionMarks, symbolMarks, tooltipOf } from '../test/map-marks';
-import { type MountOptions, mountVisualization } from './index';
+import type { MountOptions } from './index';
+import { mount as mountFigure } from './mount.test-support';
 
 /** One kind of map: how to build its spec from a table, and the column its marks are sized or colored by. */
 interface MapKind {
@@ -92,21 +93,7 @@ function mount(
   options: Partial<MountOptions> = {},
   { width, height } = { width: 480, height: 320 },
 ) {
-  const container = document.createElement('div');
-  container.style.width = `${width}px`;
-  container.style.height = `${height}px`;
-  document.body.append(container);
-  const mounted = mountVisualization(container, still(spec), {
-    darkMode: 'off',
-    interaction: 'read',
-    reader: false,
-    ...options,
-  });
-  onTestFinished(() => {
-    mounted.destroy();
-    container.remove();
-  });
-  return { container, mounted };
+  return mountFigure(still(spec), options, { width, height });
 }
 
 /** The paint of a mark, with OpenChart's per-draw pattern number left out of the url. */
@@ -266,21 +253,3 @@ for (const kind of KINDS) {
     }
   });
 }
-
-test('a region pinned by a click holds focus, and an arrow key moves on from it', async () => {
-  const { container, mounted } = mount(
-    choroplethProject({ rows: STATE_ROWS }).spec as SupportedSpec,
-  );
-  await mounted.whenDrawn();
-  const [mark] = regionMarks(container, { withData: true });
-  if (!mark) throw new Error('The choropleth drew no region to pin.');
-  const name = mark.getAttribute('aria-label');
-
-  await userEvent.click(mark);
-  await expect.poll(() => document.activeElement?.getAttribute('aria-label')).toBe(name);
-
-  await userEvent.keyboard('{ArrowRight}');
-  const focused = document.activeElement;
-  expect(regionMarks(container)).toContain(focused);
-  expect(focused?.getAttribute('aria-label')).not.toBe(name);
-});

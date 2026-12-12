@@ -2,7 +2,7 @@
 
 Where every test lives. Find a feature in the first table, open the folders it names, then search inside them by the behavior's visible text or operation name. To add a test, put it in the folder that already covers the feature, at the layer `.claude/rules/testing.md` picks.
 
-`scripts/test-layout.test.ts` keeps this page true: it fails when a folder holds tests and is missing from "Every folder", when a listed folder holds none, when a test file passes 800 lines, or when two test files in one app or package share a name (unless each is named for the module beside it).
+`scripts/test-layout.test.ts` keeps this page true: it fails when a folder holds tests and is missing from "Every folder", when a listed folder holds none, when a test file passes 800 lines, or when two test files in one app or package share a name (unless outside the editor and each is named for the module beside it).
 
 ## How files are laid out
 
@@ -50,7 +50,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `packages/core/src/evaluation` | Assistant evaluation cases and their runner. |
 | `packages/core/src/geography` | Matching places to regions and Region id keys, map data checks (`data-checks-*`), attaching and saving bundled boundaries (`reference-*`), the feature index and shipped keys. |
 | `packages/core/src/import` | Importing delimited and pasted tables, and import limits. |
-| `packages/core/src/opendata` | OpenData SQL query outlines and data-origin refusals. |
+| `packages/core/src/opendata` | OpenData SQL query outlines. |
 | `packages/core/src/operations` | Every operation, one family per file prefix: `map-*`, `columns-*`, `annotat*`, `axis-*`, `refine-*`, `recipe-*`, `should-*`, `source-*`, `table-*`, chart type, layout, publish, plus `apply` and refusals. |
 | `packages/core/src/project-format` | Parsing, migrating (v1, render) and saving project files, annotation ids, data origin and source reading. |
 | `packages/core/src/reading` | Reading cells and columns: dates, numbers, alternatives, column detection, summary and usage. |
@@ -111,7 +111,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/web/src/steps/visualize/refine/map/match` | Match helpers (Node). |
 | `apps/web/src/store` | The IndexedDB chart and theme stores, capacity and the store contract (Node). |
 | `apps/web/src/styles` | Design rules over the app's CSS. |
-| `apps/web/src/test` | The harness's own checks and repo-wide checks: folder and workspace import rules, unique test names, workspace versions, refusal agreement, the CSP and embed assets, the local server and `renderStudio` seeding. |
+| `apps/web/src/test` | The harness's own checks and repo-wide checks: folder and workspace import rules, workspace versions, refusal agreement, the CSP and embed assets, the local server and `renderStudio` seeding. |
 | `apps/web/src/theme-editor` | The theme editor: editing, brand, fonts, the import dialog, conflicts, apply to all and typography. |
 | `apps/web/src/themes` | The theme library, server themes, theme assets, backup and events. |
 | `apps/web/src/ui` | Shared UI components: dialogs, menus, inputs, grids, overlays, palettes and status. |
@@ -121,7 +121,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | Folder | Covers |
 | --- | --- |
 | `apps/api/src` | Error and logging helpers beside their source. |
-| `apps/api/tests/accounts` | Accounts mode's clock, streams, stream pruning and the shared fixture. |
+| `apps/api/tests/accounts` | Accounts mode's clock through server startup, purge, backups and MCP, streams, stream pruning and the shared fixture. |
 | `apps/api/tests/accounts/attribution` | Attributed chart writes: authors, the attributed store, assistant records, events, maps, pruning and purge races. |
 | `apps/api/tests/accounts/config` | Accounts configuration: the database, start lines and the process. |
 | `apps/api/tests/accounts/identity` | Users, sessions, setup, password rules, backoff and input checks. |
@@ -140,7 +140,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/api/tests/docs` | Docs that name CLI flags match the CLI. |
 | `apps/api/tests/events` | The events stream: writes, the stream, the folder watcher and lifecycle. |
 | `apps/api/tests/file-store` | The file chart store: the folder lock, large uploads, origins, review and assistant files. |
-| `apps/api/tests/helpers` | The harness's process and polling helpers. |
+| `apps/api/tests/helpers` | Process and polling helpers, declared upstream requests and refusals. |
 | `apps/api/tests/http` | The public HTTP contract through `app.request()` and the real server on a socket. |
 | `apps/api/tests/http-store` | The HTTP chart store contract over the file store, and keepalive. |
 | `apps/api/tests/http-theme-store` | The HTTP theme store contract over the file theme store. |

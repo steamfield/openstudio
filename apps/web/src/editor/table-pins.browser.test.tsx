@@ -1,16 +1,13 @@
 /** A pinned table row never shows stale evidence after a data correction or an import. */
 
 import { expect, test } from 'vitest';
+import { details } from '../test/canvas-step';
 import { importData } from '../test/data-step';
 import { editCell } from '../test/grid';
 import { renderStudio } from '../test/studio';
 import { chooseSample, goToStep, preview, type Studio } from '../test/visualize-step';
 
 const TABLE_SAMPLE = 'The details matter';
-
-function details(studio: Studio) {
-  return studio.getByRole('region', { name: 'Observation details', exact: true });
-}
 
 /** Waits for the renderer's entrance animation to end, after which rows take a press. */
 async function settled(studio: Studio) {

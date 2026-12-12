@@ -33,13 +33,15 @@ const unitOf = (path: string): string => {
 
 /** True when a test is named for a source module beside it (`columns.test.ts` next to `columns.ts`). */
 const namedForModuleBeside = (path: string, sources: ReadonlySet<string>): boolean => {
+  // Editor tests are selected by basename even when they sit beside a matching module.
+  if (path.startsWith('apps/web/src/')) return false;
   const stem = path.replace(/(\.browser)?\.(test|spec)\.tsx?$/, '');
   return ['.ts', '.tsx', '.astro'].some((extension) => sources.has(`${stem}${extension}`));
 };
 
 /**
  * Lists every way the test files break the layout rules, or nothing when they follow them.
- * Basenames are unique within each app or package; a test named for a module beside it may
+ * Basenames are unique within each app or package; outside the editor a test named for a module beside it may
  * repeat another such test's name, because its folder already says which module it is.
  */
 export function checkTestLayout(input: {

@@ -13,6 +13,7 @@ import {
 } from '../../test/data-step';
 import { cell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
+import { header } from './data.test-support';
 
 const NOTE_SHIPS =
   'What leaves with the chart: the Year, Rate and Note columns, 2 rows. The Region column stays in this project.';
@@ -62,10 +63,6 @@ async function expectPublished(studio: Studio, sentence: string) {
     )
     .toBeVisible();
   await goToStep(studio, 'Data');
-}
-
-function header(studio: Studio, column: string) {
-  return grid(studio).getByRole('columnheader', { name: new RegExp(`^${column} column, `) });
 }
 
 test('Add column adds "Column 4" at the end, then "Column 5" after it', async () => {

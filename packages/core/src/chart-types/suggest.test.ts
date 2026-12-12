@@ -1,6 +1,7 @@
 /** Ranking cases and the fit constraints implied by each suggestion. */
 import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
+import { tableSpec } from '../../test/generate/tables-custom';
 import { profileColumns } from './assign';
 import { suggestChartTypes } from './suggest';
 import type { ColumnProfile, GalleryTypeId } from './types';
@@ -175,11 +176,7 @@ it.each([
     place: `District ${index}`,
     value: index,
   }));
-  const profile = profileColumns({
-    type: 'table',
-    columns: [{ key: 'place' }, { key: 'value' }],
-    data,
-  });
+  const profile = profileColumns(tableSpec(data));
   expect(suggestChartTypes(profile, undefined, data)).toEqual(expected);
 });
 
@@ -188,11 +185,7 @@ it('counts distinct categories rather than rows', () => {
     place: `District ${index % 50}`,
     value: index,
   }));
-  const profile = profileColumns({
-    type: 'table',
-    columns: [{ key: 'place' }, { key: 'value' }],
-    data,
-  });
+  const profile = profileColumns(tableSpec(data));
   expect(suggestChartTypes(profile, undefined, data)).toEqual(['bar', 'column', 'donut']);
 });
 
@@ -201,11 +194,7 @@ it('keeps date series suggested over many observations', () => {
     day: new Date(Date.UTC(2020, 0, index + 1)).toISOString().slice(0, 10),
     value: index,
   }));
-  const dated = profileColumns({
-    type: 'table',
-    columns: [{ key: 'day' }, { key: 'value' }],
-    data: dates,
-  });
+  const dated = profileColumns(tableSpec(dates));
   expect(suggestChartTypes(dated, undefined, dates)).toEqual(['line', 'area', 'column']);
 });
 
@@ -219,11 +208,7 @@ it.each([
     place: `District ${index}`,
     value: index,
   }));
-  const profile = profileColumns({
-    type: 'table',
-    columns: [{ key: 'place' }, { key: 'value' }],
-    data,
-  });
+  const profile = profileColumns(tableSpec(data));
   expect(suggestChartTypes(profile, question, data)).toEqual(expected);
 });
 
@@ -243,11 +228,6 @@ it('counts text categories the same way as the drawn labels when numbers and str
     { place: index, value: index },
     { place: String(index), value: index },
   ]).flat();
-  const profile = profileColumns({
-    type: 'table',
-    fields: { place: { type: 'text' } },
-    columns: [{ key: 'place' }, { key: 'value' }],
-    data,
-  });
+  const profile = profileColumns(tableSpec(data, { fields: { place: { type: 'text' } } }));
   expect(suggestChartTypes(profile, undefined, data)).toEqual(['bar', 'column', 'donut']);
 });

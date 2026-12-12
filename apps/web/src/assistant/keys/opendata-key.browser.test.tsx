@@ -3,10 +3,11 @@
  * an OpenData key never counts as a model-provider key.
  */
 
-import { deleteDB, type IDBPDatabase, openDB } from 'idb';
+import { deleteDB } from 'idb';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { announceKeyChange, useKeyPresent } from '../key-present';
+import { inspectDatabase, reloadVault } from './vault.test-support';
 
 const databaseName = 'openstudio-keys';
 const openDataKey = `od_live_${'a'.repeat(31)}7`;
@@ -24,22 +25,6 @@ afterEach(async () => {
   await cleanup();
   await deleteDB(databaseName);
 });
-
-let reload = 0;
-async function reloadVault(): Promise<typeof import('./vault')> {
-  vi.resetModules();
-  // Browser ESM retains its native cache after resetModules, so use a fresh URL too.
-  return import(/* @vite-ignore */ `./vault.ts?reload=${++reload}`);
-}
-
-async function inspectDatabase<T>(inspect: (db: IDBPDatabase) => Promise<T>): Promise<T> {
-  const db = await openDB(databaseName);
-  try {
-    return await inspect(db);
-  } finally {
-    db.close();
-  }
-}
 
 test('keeps an OpenData key for this tab with a masked label until a fresh module load', async () => {
   const vault = await reloadVault();

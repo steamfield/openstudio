@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { tableSpec } from '../test/generate/tables-custom';
 import { embedDocument } from './embed-document';
 import {
   DEFAULT_EMBED_WIDTH,
@@ -13,13 +14,12 @@ function folderInput(): EmbedFolderInput {
   return {
     slug: 'rates',
     document: embedDocument(
-      newProject({
-        type: 'table',
-        chrome: { title: 'Rates' },
-        a11y: { description: 'Yearly rates' },
-        data: [{ Year: 2025, Rate: 2 }],
-        columns: [{ key: 'Year' }, { key: 'Rate' }],
-      }),
+      newProject(
+        tableSpec([{ Year: 2025, Rate: 2 }], {
+          chrome: { title: 'Rates' },
+          a11y: { description: 'Yearly rates' },
+        }),
+      ),
       { runtime: 'hash', width: DEFAULT_EMBED_WIDTH },
     ),
     runtimeFiles: [

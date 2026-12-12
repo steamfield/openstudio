@@ -2,13 +2,14 @@ import { type ChartSpec, isChartSpec } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';
+import { dataTable } from '../../test/generate/tables-custom';
 import { CompositionError, RepeatedObservationsError } from '../composition';
 import revenue from '../evaluation/fixtures/revenue.studio.json';
 import revenueBars from '../evaluation/fixtures/revenue-bars.studio.json';
 import visits from '../evaluation/fixtures/visits.studio.json';
 import { isSupported, type SupportedSpec } from '../spec-kind';
 import { deriveType } from './derive';
-import { ASSIGNMENT_FIXTURES } from './fixtures';
+import { ASSIGNMENT_FIXTURES } from './fixtures.test-support';
 import { chartTypeDef } from './registry';
 import type { ColumnAssignment, GalleryGroup, GalleryTypeId } from './types';
 
@@ -19,12 +20,13 @@ type AssignmentFixture = {
   assignment: ColumnAssignment;
 };
 
+// Inference needs the original channels before the gallery assigns fields.
 const input: ChartSpec = {
   mark: 'bar',
-  data: [
+  data: dataTable([
     { region: 'West', group: 'A', amount: 12, end: 18 },
     { region: 'East', group: 'B', amount: 8, end: 14 },
-  ],
+  ]).rows,
   encoding: {
     x: { field: 'amount', type: 'quantitative' },
     y: { field: 'region', type: 'nominal' },

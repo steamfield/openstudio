@@ -1,11 +1,12 @@
 /** Supplies real accounts servers and exact response assertions for assistant settings tests. */
-import { expect } from 'bun:test';
+
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { createApp } from '../../../src/app';
 import { createLogger } from '../../../src/logging';
 import type { AllowedModel } from '../../../src/schemas/assistant';
 import { accountsDeps, addMember, type Browser, setUp, signIn } from '../../helpers/accounts';
 import { connectTo, fakeProvider } from '../../helpers/fake-provider';
+import { expectResponse } from '../../helpers/response';
 
 /** A fixed clock value for credential metadata. */
 export const NOW = Date.now();
@@ -101,9 +102,7 @@ export type Fixture = Awaited<ReturnType<typeof fixture>>;
  * @throws Assertion failures when the response differs.
  */
 export async function success(response: Response, body: unknown, status = 200) {
-  expect([response.status, status === 204 ? await response.text() : await response.json()]).toEqual(
-    [status, body],
-  );
+  await expectResponse(response, status, body);
 }
 
 /** Asserts an exact typed refusal including field issues and request id.

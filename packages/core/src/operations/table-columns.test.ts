@@ -3,17 +3,19 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { expectEdit, run } from '../../test/fixtures/operation-assertions';
+import { dataTable } from '../../test/generate/tables-custom';
 import { newProject, type StudioProject, updateSpec } from '../project';
 import type { OperationName } from './types';
 
 const ticker = { key: 'ticker', label: 'Ticker' };
 const price = { key: 'price', label: 'Price', format: '$,.2f' };
+// Keep these authored columns and their settings when reading the table.
 const table: TableSpec = {
   type: 'table',
-  data: [
+  data: dataTable([
     { ticker: 'AAPL', price: 189.84 },
     { ticker: 'MSFT', price: 378.91 },
-  ],
+  ]).rows,
   columns: [ticker, price],
 };
 const project = newProject(table);

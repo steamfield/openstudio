@@ -1,3 +1,5 @@
+import { chartProject } from '@openstudio/core/test/generate/charts';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 /** Named undo steps for gallery, Columns and suggestion changes. */
 
 import { newProject } from '@openstudio/core/project';
@@ -10,10 +12,13 @@ import { preview, readDocument, select } from '../../../test/visualize-step';
 test('choosing Line from the gallery leaves a named undo step', async () => {
   const studio = await renderStudio({
     hash: '#/visualize/chart-type',
-    project: newProject({
-      ...rates,
-      mark: 'area',
-      encoding: { ...rates.encoding, y: { ...rates.encoding.y, stack: null } },
+    project: chartProject('area', {
+      table: dataTable(rates.data, {
+        roles: { labels: ['Year'], values: ['Rate'], groupBy: ['Company'] },
+      }),
+      title: 'Rates by year',
+      byline: 'Riley',
+      refine: 0,
     }),
   });
   const gallery = studio.getByRole('grid', { name: 'Lines and areas', exact: true });

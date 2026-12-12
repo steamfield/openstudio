@@ -1,18 +1,20 @@
 import { type ChartSpec, isChartSpec } from '@opendata-ai/openchart-core';
 import { compileChart, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
+import { dataTable } from '../../test/generate/tables-custom';
 import { CompositionError, RepeatedObservationsError } from '../composition';
 import { deriveType } from './derive';
 import { chartTypeDef } from './registry';
 import { markOf } from './shape';
 import type { ColumnAssignment, GalleryTypeId } from './types';
 
+// The gallery would replace the authored transform or encoding under test.
 const input: ChartSpec = {
   mark: 'bar',
-  data: [
+  data: dataTable([
     { id: 'a', region: 'West', group: 'A', amount: 12 },
     { id: 'b', region: 'East', group: 'B', amount: 8 },
-  ],
+  ]).rows,
   fields: { id: { type: 'text', role: 'identity' } },
   chrome: { title: 'Regional totals' },
   theme: { colors: { background: '#ffffff' } },
@@ -76,10 +78,10 @@ describe('Columns', () => {
   it('keeps a date Labels field temporal', () => {
     const dated: ChartSpec = {
       ...input,
-      data: [
+      data: dataTable([
         { id: 'a', date: '2024-01-01', amount: 12 },
         { id: 'b', date: '2024-02-01', amount: 8 },
-      ],
+      ]).rows,
     };
     const built = chartTypeDef('column')?.build(dated, { labels: ['date'], values: ['amount'] });
     if (!built || !isChartSpec(built)) throw new Error('Expected a chart');
@@ -103,10 +105,10 @@ describe('Columns', () => {
   it('grouped columns show repeated labels when the series differ', () => {
     const repeated: ChartSpec = {
       ...input,
-      data: [
+      data: dataTable([
         { id: 'a', region: 'West', group: 'A', amount: 12 },
         { id: 'b', region: 'West', group: 'B', amount: 8 },
-      ],
+      ]).rows,
     };
     const result = chartTypeDef('grouped-column')?.build(repeated, grouped);
     expect(result && deriveType(result)).toBe('grouped-column');

@@ -1,10 +1,12 @@
 /** The Download embed folder: its files, withheld columns and table fallback, through the real editor and OpenChart. */
+
 import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
 import type { EmbedDocument } from '@openstudio/core/embed-document';
 import type { EmbedManifest } from '@openstudio/core/embed-folder';
 import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
 import { newProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { strFromU8, unzipSync } from 'fflate';
 import { StrictMode } from 'react';
 import { expect, onTestFinished, test, vi } from 'vitest';
@@ -20,6 +22,7 @@ const mapSample = referencePatterns.find(({ id }) => id === 'map')?.spec;
 if (!mapSample || !('type' in mapSample) || mapSample.type !== 'map')
   throw new Error('Missing sample map.');
 
+// This authored two-layer sample tests withholding fields from both regions and overlaid points.
 const map: GeoMapSpec = {
   ...mapSample,
   animation: false,
@@ -118,18 +121,14 @@ for (const kind of ['chart', 'map'] as const) {
 }
 
 test('A table fallback decodes at twice the reference width and reflects its first page', async () => {
-  const table: TableSpec = {
-    type: 'table',
-    chrome: { title: 'Rates & growth' },
-    data: [
+  const table: TableSpec = tableSpec(
+    [
       { Year: 2023, Rate: 2 },
       { Year: 2024, Rate: 3 },
       { Year: 2025, Rate: 4 },
     ],
-    columns: [{ key: 'Year' }, { key: 'Rate' }],
-    pagination: { pageSize: 2 },
-    search: false,
-  };
+    { chrome: { title: 'Rates & growth' }, pagination: { pageSize: 2 }, search: false },
+  );
   const studio = await renderStudio({ hash: '#/publish', project: newProject(table) });
   const files = await folder(studio);
   const page = new DOMParser().parseFromString(
@@ -170,14 +169,11 @@ test('A table fallback decodes at twice the reference width and reflects its fir
 });
 
 test('Initial table export keeps every row when pagination is off', async () => {
-  const spec: TableSpec = {
-    type: 'table',
-    data: [{ Name: 'Alpha' }, { Name: 'Beta' }, { Name: 'Gamma' }],
-    columns: [{ key: 'Name' }],
+  const spec: TableSpec = tableSpec([{ Name: 'Alpha' }, { Name: 'Beta' }, { Name: 'Gamma' }], {
     pagination: false,
     search: false,
     watermark: false,
-  };
+  });
   const texts = await withImage(
     spec,
     DEFAULT_IMAGE_OPTIONS,
@@ -244,15 +240,16 @@ test('An unpublished column the chart reads refuses Download embed and Test loca
 });
 
 test('A tall unpaginated fallback drops to 1x while keeping its reference CSS width', async () => {
-  const table: TableSpec = {
-    type: 'table',
-    chrome: { title: 'Rates & growth' },
-    columns: [{ key: 'Name' }],
-    data: Array.from({ length: 160 }, (_, index) => ({ Name: `Row ${index}` })),
-    pagination: false,
-    search: false,
-    watermark: false,
-  };
+  const table: TableSpec = tableSpec(
+    Array.from({ length: 160 }, (_, index) => ({ Name: `Row ${index}` })),
+    {
+      chrome: { title: 'Rates & growth' },
+      columns: [{ key: 'Name' }],
+      pagination: false,
+      search: false,
+      watermark: false,
+    },
+  );
   const studio = await renderStudio({ hash: '#/publish', project: newProject(table) });
   const files = await folder(studio);
   const png = await createImageBitmap(

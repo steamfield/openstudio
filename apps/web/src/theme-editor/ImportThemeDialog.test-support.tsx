@@ -1,11 +1,9 @@
 /** Shared helpers for the theme import dialog browser tests: the Herald fixtures, the file upload and the missing-theme opener. */
 
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
-import { withTheme } from '@openstudio/core/theme/chart-theme';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { expect } from 'vitest';
 import { renderStudio } from '../test/studio';
+import { herald } from '../test/theme-editor';
 import { themeFileInput } from '../test/theme-import';
 
 export async function upload(studio: Awaited<ReturnType<typeof renderStudio>>, value: unknown) {
@@ -22,7 +20,7 @@ export async function upload(studio: Awaited<ReturnType<typeof renderStudio>>, v
   return dialog;
 }
 
-export const herald = { ...BUILT_IN_THEMES[0], id: 'herald', name: 'Herald' };
+export { herald };
 
 export const changed = { ...herald, name: 'Changed Herald' };
 
@@ -30,7 +28,7 @@ export async function openMissing(stored: (typeof herald)[] = []) {
   const missing = { ...herald, id: 'missing', name: 'Missing' };
   const studio = await renderStudio({
     hash: '#/visualize/layout',
-    project: withTheme(newProject(revenueSpec), missing),
+    project: chartProject('line', { theme: missing, refine: 0 }),
     themes: { stored },
   });
   const section = studio.getByRole('group', { name: 'Theme', exact: true });

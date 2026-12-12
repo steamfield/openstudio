@@ -1,6 +1,7 @@
 /** Prepared derived rows, metadata, publication and recovery from source changes. */
 import { csvFormat } from 'd3-dsv';
 import { expect, it } from 'vitest';
+import { dataTable } from '../test/generate/tables-custom';
 import { importDelimited } from './document';
 import { ProjectFormatError } from './errors';
 import { tableProject } from './new-chart';
@@ -12,11 +13,16 @@ import type { RecipeStep } from './recipe/types';
 import { replaceNotice } from './replace-notice';
 import { shippedData } from './shipped-data';
 
-const source = [
+const source = dataTable([
   { _rowId: 'a', Region: 'West', Revenue: 12, Cost: 5 },
   { _rowId: 'b', Region: 'West', Revenue: 15, Cost: 8 },
   { _rowId: 'c', Region: 'East', Revenue: 9, Cost: 4 },
-];
+]).rows.map((row) => {
+  // The expected calculation needs numeric readings.
+  if (typeof row.Revenue !== 'number' || typeof row.Cost !== 'number')
+    throw new Error('Expected numeric fixture readings.');
+  return { ...row, _rowId: row._rowId, Region: row.Region, Revenue: row.Revenue, Cost: row.Cost };
+});
 const fields = {
   _rowId: { type: 'text' as const, role: 'identity' as const },
   Region: { type: 'text' as const },
@@ -222,7 +228,7 @@ it('reports missing reads and a taken write after Replace data and keeps last go
   const imported = {
     key: '_rowId',
     fields: { Region: 'text' as const, Margin: 'number' as const },
-    rows: [{ _rowId: 'n', Region: 'North', Margin: 100 }],
+    rows: dataTable([{ _rowId: 'n', Region: 'North', Margin: 100 }]).rows,
   };
   const expected = {
     ...ready.project,
@@ -271,7 +277,7 @@ it('keeps a derived output that neither the replacement source nor table columns
   };
   const replaced = {
     ...uncharted,
-    source: [{ _rowId: 'n', Region: 'North', Cost: 3 }],
+    source: dataTable([{ _rowId: 'n', Region: 'North', Cost: 3 }]).rows,
     sourceFields: { _rowId: fields._rowId, Region: fields.Region, Cost: fields.Cost },
   };
   expect(prepareProject(replaced, replaced.recipe).spec.data).toEqual(uncharted.spec.data);
@@ -305,7 +311,7 @@ it('refuses a newly added derive step whose output is taken', () => {
 it('checks recipe order before keeping broken steps', () => {
   const broken = {
     ...table,
-    source: [{ _rowId: 'n' }],
+    source: dataTable([{ _rowId: 'n' }]).rows,
     recipe: [summary, { ...summary, id: 'second' }],
   };
   expect(() => prepareProject(broken, broken.recipe)).toThrow(
@@ -316,7 +322,14 @@ it('checks recipe order before keeping broken steps', () => {
 it('names a taken output when changing source reading would break a derive step', () => {
   let id = 0;
   const start = tableProject(
-    importDelimited('Item,Revenue,Cost\nRevenue,12,13\nCost,5,6\nMargin,9,8', () => `r${id++}`),
+    importDelimited(
+      dataTable([
+        { Item: 'Revenue', Revenue: '12', Cost: '13' },
+        { Item: 'Cost', Revenue: '5', Cost: '6' },
+        { Item: 'Margin', Revenue: '9', Cost: '8' },
+      ]).csv,
+      () => `r${id++}`,
+    ),
   );
   const step: RecipeStep = {
     ...margin,
@@ -435,10 +448,10 @@ it('keeps missing authored fields undefined for an unchanged summary without der
 
 it('carries inferred period date metadata through the summary shape and a derived lag', () => {
   const dated = tableProject({
-    rows: [
+    rows: dataTable([
       { _rowId: 'a', Date: '2024-01-15', Revenue: 12 },
       { _rowId: 'b', Date: '2024-04-15', Revenue: 15 },
-    ],
+    ]).rows,
     fields: { Date: 'date', Revenue: 'number' },
     key: '_rowId',
   });

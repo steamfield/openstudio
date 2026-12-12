@@ -3,7 +3,7 @@ import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { recordFor } from '../src/chart-record';
 import type { ChartMeta, ChartRecord } from '../src/types';
 
-/** A revenue project with a specified title. */
+/** Historical revenue schema: API file-store/review callers replace company/revenue rows directly. */
 export function titledChart(title: string) {
   return newProject({ ...revenueSpec, chrome: { ...revenueSpec.chrome, title } });
 }

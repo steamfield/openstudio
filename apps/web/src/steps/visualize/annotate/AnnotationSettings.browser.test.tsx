@@ -1,7 +1,7 @@
 /** Each phone display choice is one undoable note operation. */
 
 import { chartOf } from '@openstudio/core/spec-kind';
-import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { describe, expect, test } from 'vitest';
 import { annotationRow, openAddWithValues } from '../../../test/annotate-step';
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';
@@ -95,7 +95,7 @@ describe('refused anchors and chart-specific placement help', () => {
     ['pie', 'a pie'],
     ['election-donut', 'an election donut'],
   ] as const)('%s names itself in canvas and typed placement help', async (type, name) => {
-    const studio = await renderStudio({ hash, project: refineProject(type) });
+    const studio = await renderStudio({ hash, project: chartProject(type, { refine: 0 }) });
     await expect
       .element(
         studio.getByText(`Notes need an axis to anchor to, and ${name} has none.`, { exact: true }),

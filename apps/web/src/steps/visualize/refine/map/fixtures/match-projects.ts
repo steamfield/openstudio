@@ -9,10 +9,12 @@ import {
   REGION_KEY_FIELD,
   UNATTACHED_TOPOLOGY,
 } from '@openstudio/core/geography/types';
-import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject } from '@openstudio/core/project';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
+import { csvParse } from 'd3-dsv';
 import { ensureGeography, loadedGeography } from '../../../../../charts/geography';
 
 /** Pasted tables, each the starting point of one kind of match report. */
@@ -53,18 +55,19 @@ export function tableWithUnmatched(count: number): string {
  * `calls` as an author's press would run it.
  * @throws {Error} When an operation refuses, naming it.
  */
-export async function choroplethOf(
+export async function mapProjectFrom(
   table: string,
   geography: BundledGeographyId,
+  type: 'choropleth' | 'symbolMap',
   calls: OperationCall[] = [],
 ): Promise<StudioProject> {
   await ensureGeography(geography);
   let counter = 0;
   const context = { now: () => 0, newId: () => `step-${++counter}`, geography: loadedGeography };
-  let project = newChartFromText(table);
+  let project = pastedProject(dataTable(csvParse(table)));
   const choose: OperationCall = {
     name: 'chartType.choose',
-    input: { type: 'choropleth', geography },
+    input: { type, geography },
   };
   for (const call of [choose, ...calls]) {
     const result = applyOperation(project, call, context);
@@ -72,6 +75,15 @@ export async function choroplethOf(
     project = result.project;
   }
   return project;
+}
+
+/** A choropleth made by choosing the real boundary set over generated spreadsheet pins. */
+export function choroplethOf(
+  table: string,
+  geography: BundledGeographyId,
+  calls: OperationCall[] = [],
+): Promise<StudioProject> {
+  return mapProjectFrom(table, geography, 'choropleth', calls);
 }
 
 /** A US states choropleth over `table`, matched on State unless `calls` change it. */
@@ -93,6 +105,7 @@ export function leaveOff(...places: string[]): OperationCall {
  * A world countries map as a saved file holds it, with the placeholder boundaries and no set
  * loaded. It stands in for a chart opened when the set will not load, which no steps can produce.
  */
+// Unattached topology is the saved failure state; generating a drawn map would attach its boundaries.
 export function savedWorldMap(): StudioProject {
   const spec: GeoMapSpec = {
     type: 'map',

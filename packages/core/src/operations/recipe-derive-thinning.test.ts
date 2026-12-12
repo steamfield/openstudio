@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest';
 import { after } from '../../test/fixtures/broken-recipe';
 import { run } from '../../test/fixtures/operation-assertions';
+import { tableSpec } from '../../test/generate/tables-custom';
 import { ProjectFormatError } from '../errors';
 import { newProject, prepareProject } from '../project';
 import type { DeriveTransform, RecipeStep } from '../recipe/types';
@@ -32,11 +33,7 @@ const monthly = Array.from({ length: 945 }, (_, index) => ({
   Cost: (index % 5) + 3,
 }));
 
-const monthlyProject = newProject({
-  type: 'table',
-  data: monthly,
-  columns: Object.keys(monthly[0]).map((key) => ({ key })),
-});
+const monthlyProject = newProject(tableSpec(monthly));
 
 const thin: RecipeStep = {
   id: 'thin',
@@ -82,7 +79,7 @@ it('omits the notice when thinning keeps every prepared row', () => {
 
 it('formats thousands in the prepared row notice', () => {
   const data = Array.from({ length: 1001 }, (_, Index) => ({ Index, Rate: 10 }));
-  const start = newProject({ type: 'table', data, columns: [{ key: 'Index' }, { key: 'Rate' }] });
+  const start = newProject(tableSpec(data));
   const transform: DeriveTransform = { downsample: { points: 3, x: 'Index', y: 'Rate' } };
   expectDerived(
     start,

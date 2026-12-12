@@ -6,6 +6,7 @@
  */
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { dataTable } from '../../test/generate/tables-custom';
 import { embedDocument } from '../embed-document';
 import { imageSpec } from '../export-options';
 import { featureIndex } from '../geography/feature-index';
@@ -15,8 +16,16 @@ import { mapOf } from '../spec-kind';
 import { applyOperation } from './apply';
 
 const WARDS = ['Riverside', 'Northgate', 'Old Town'];
-const NAME_TABLE = 'Ward,Turnout\nRiverside,41\nNorthgate,38\nOld Town,52';
-const CODE_TABLE = 'Ward,Turnout\nW00,41\nW01,38\nW02,52';
+const NAME_TABLE = dataTable([
+  { Ward: 'Riverside', Turnout: '41' },
+  { Ward: 'Northgate', Turnout: '38' },
+  { Ward: 'Old Town', Turnout: '52' },
+]).csv;
+const CODE_TABLE = dataTable([
+  { Ward: 'W00', Turnout: '41' },
+  { Ward: 'W01', Turnout: '38' },
+  { Ward: 'W02', Turnout: '52' },
+]).csv;
 
 const square = (i: number) => [
   [

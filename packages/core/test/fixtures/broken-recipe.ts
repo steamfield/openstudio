@@ -10,6 +10,7 @@ import type { OperationName } from '../../src/operations/types';
 import { prepareProject, type StudioProject } from '../../src/project';
 import type { RecipeStep } from '../../src/recipe/types';
 import { run } from './operation-assertions';
+import { dataTable } from '../generate/tables-custom';
 
 /** Row identities with `prefix` and 1, 2 and on, so whole projects can be compared. */
 export function counter(prefix = ''): () => string {
@@ -43,12 +44,20 @@ export const westOnly = {
  */
 export function brokenFilterChart(): StudioProject {
   const table = tableProject(
-    importDelimited('Region,year,value\nWest,2024,4\nEast,2024,6\nWest,2025,5', counter()),
+    importDelimited(dataTable([
+  { "Region": "West", "year": "2024", "value": "4" },
+  { "Region": "East", "year": "2024", "value": "6" },
+  { "Region": "West", "year": "2025", "value": "5" }
+]).csv, counter()),
   );
   const assignment = { labels: ['year'], values: ['value'] };
   const lines = after(prepareProject(table, [westOnly]), 'chartType.choose', { type: 'line', assignment });
   const charted = after(lines, 'document.rename', { title: 'Western sales' });
-  const replacement = importDelimited('year,value\n2024,7\n2025,8\n2026,9', counter('n'));
+  const replacement = importDelimited(dataTable([
+  { "year": "2024", "value": "7" },
+  { "year": "2025", "value": "8" },
+  { "year": "2026", "value": "9" }
+]).csv, counter('n'));
   const { Region: _region, ...sourceFields } = charted.sourceFields ?? {};
   const sourceColumns = charted.sourceColumns?.filter(({ key }) => key !== 'Region');
   return { ...charted, source: replacement.rows, sourceFields, sourceColumns };

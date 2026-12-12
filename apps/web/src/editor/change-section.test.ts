@@ -1,14 +1,11 @@
 /** Pins whole inspector destinations for every exposed assistant tool. */
 import { assistantTools } from '@openstudio/core/assistant/tools';
-import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
-import { choroplethProject } from '@openstudio/core/test/fixtures/map-geographies';
-import {
-  pastedTable,
-  STATE_VISITS,
-  symbolMapOf,
-} from '@openstudio/core/test/fixtures/symbol-map-tables';
+import { referencePatterns } from '@openstudio/core/samples/patterns';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { describe, expect, it } from 'vitest';
 import { changeSection } from './change-section';
+
+const line = chartProject('line', { refine: 0 }).spec;
 
 const EXPECTED: Record<string, ReturnType<typeof changeSection>> = {
   'document.rename': { route: null },
@@ -136,10 +133,10 @@ describe('assistant operation destinations', () => {
   for (const tool of assistantTools())
     it(`${tool.operation} has its whole declared place`, () => {
       expect(Object.hasOwn(EXPECTED, tool.operation)).toBe(true);
-      expect(changeSection(tool.operation, revenueSpec)).toEqual(EXPECTED[tool.operation]);
+      expect(changeSection(tool.operation, line)).toEqual(EXPECTED[tool.operation]);
     });
   it('targets Theme for library theme application outside the exposed tool set', () => {
-    expect(changeSection('theme.apply', revenueSpec)).toEqual({
+    expect(changeSection('theme.apply', line)).toEqual({
       route: { name: 'visualize', tab: 'layout' },
       section: 'theme',
     });
@@ -158,7 +155,9 @@ describe('assistant operation destinations', () => {
       'map.setZoom',
     ] as const;
     const refine = { name: 'visualize', tab: 'refine' } as const;
-    expect(operations.map((name) => changeSection(name, choroplethProject().spec))).toEqual([
+    expect(
+      operations.map((name) => changeSection(name, chartProject('choropleth', { refine: 0 }).spec)),
+    ).toEqual([
       { route: refine, section: 'geography' },
       { route: refine, section: 'geography' },
       { route: refine, section: 'match' },
@@ -182,7 +181,7 @@ describe('assistant operation destinations', () => {
       'map.setKeys',
       'map.setZoom',
     ] as const;
-    const spec = symbolMapOf(pastedTable(STATE_VISITS)).spec;
+    const spec = chartProject('symbolMap', { refine: 0 }).spec;
     const refine = { name: 'visualize', tab: 'refine' } as const;
     expect(operations.map((name) => changeSection(name, spec))).toEqual([
       { route: refine, section: 'geography' },
@@ -196,6 +195,7 @@ describe('assistant operation destinations', () => {
     ]);
   });
   it('keeps a legacy map, keyed on its own ids, on its one map section', () => {
+    // Historical map sample has legacy own-id geography, unlike generated bundled maps.
     const legacy = referencePatterns.find(({ id }) => id === 'map')?.spec;
     if (!legacy || !('type' in legacy) || legacy.type !== 'map')
       throw new Error('Missing the map sample.');
@@ -219,7 +219,7 @@ describe('assistant operation destinations', () => {
           'range.add',
           'endLabel.set',
         ] as const
-      ).map((name) => changeSection(name, revenueSpec)),
+      ).map((name) => changeSection(name, line)),
     ).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 });

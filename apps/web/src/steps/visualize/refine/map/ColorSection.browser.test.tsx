@@ -15,6 +15,7 @@ import { expectUndo, pressChoice, typeNumber } from '../../../../test/refine-con
 import { renderStudio } from '../../../../test/studio';
 import { preview, type Studio, sectionHead } from '../../../../test/visualize-step';
 import { choroplethFrom, colorMapProject, type Step } from './fixtures/color-map-project';
+import { rangesOf } from './map-selects.test-support';
 
 const equalSteps = (classes: number) =>
   ({
@@ -49,10 +50,6 @@ const mapImage = (studio: Studio) => preview(studio).getByRole('img', { name: /^
 const legend = (studio: Studio) => preview(studio).getByRole('img', { name: /^Color scale from / });
 
 /** The map's accessible name when it is drawn in `count` classes, whatever their break values. */
-const rangesOf = (count: number) =>
-  new RegExp(
-    `^Map showing \\d+ regions with quantitative data\\. Color ranges: ([^;]+; ){${count - 1}}[^;]+\\.$`,
-  );
 
 /** Waits until the text of `locator` matches `pattern`; `toHaveTextContent` takes only a string. */
 async function expectText(locator: ReturnType<typeof histogram>, pattern: RegExp) {

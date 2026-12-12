@@ -1,8 +1,7 @@
 /** Exercises how an outside write reloads the open chart: undo steps, focused fields, open dialogs, selection, fix previews and live typing. */
-
-import { newProject, parseProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { parseProject } from '@openstudio/core/project';
 import { chartOf } from '@openstudio/core/spec-kind';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { chartTitle } from '@openstudio/library/chart-record';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
@@ -11,31 +10,24 @@ import { openStore } from '../store/open-store';
 import { addTypedNote, annotationRow } from '../test/annotate-step';
 import { holdAutosave, saveStatus } from '../test/autosave';
 import { holdChartLock } from '../test/chart-lock';
-import { renameDocument } from '../test/document-menu';
+import { documentMenu, renameDocument, retitled } from '../test/document-menu';
 import { network } from '../test/network/browser';
 import { forwardToServer, localRoute, recordStudioExchanges } from '../test/network/studio-server';
 import { renderStudio } from '../test/studio';
 import { expectTooltip } from '../test/tooltip';
 import { AUTOSAVE_DELAY_MS } from './autosave';
-import {
-  outsideWrite,
-  path,
-  pretty,
-  title,
-  titled,
-  traceRequests,
-} from './live-changes.test-support';
+import { outsideWrite, path, pretty, traceRequests } from './live-changes.test-support';
 
 test('an outside edit updates the saved canvas and Undo restores the previous chart as one named step', async () => {
-  const initial = newProject(structuredClone(revenueSpec));
+  const initial = chartProject('line', { title: 'Original chart', refine: 0, subtitle: '' });
   const original = chartTitle(initial.spec);
   const studio = await renderStudio({ store: 'local', project: initial });
-  await expect.element(title(studio, original)).toBeVisible();
+  await expect.element(documentMenu(studio, original)).toBeVisible();
   await expect
     .element(studio.getByRole('img', { name: new RegExp(original) }).first())
     .toBeInTheDocument();
-  await outsideWrite(studio, titled(initial, 'Written outside'));
-  await expect.element(title(studio, 'Written outside')).toBeVisible();
+  await outsideWrite(studio, retitled(initial, 'Written outside'));
+  await expect.element(documentMenu(studio, 'Written outside')).toBeVisible();
   await expect
     .element(studio.getByRole('img', { name: /Written outside/ }).first())
     .toBeInTheDocument();
@@ -43,15 +35,15 @@ test('an outside edit updates the saved canvas and Undo restores the previous ch
   await expectTooltip(studio, undo, /^Undo: change made outside the editor$/);
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
   await undo.click();
-  await expect.element(title(studio, original)).toBeVisible();
+  await expect.element(documentMenu(studio, original)).toBeVisible();
   await expect.element(undo).toBeDisabled();
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
   expect(await studio.local?.readFile(path())).toBe(pretty(initial));
   if (!studio.local) throw new Error('Expected a local server.');
   await studio.local.stop();
-  await studio.local.writeFile(path(), pretty(titled(initial, 'Written while disconnected')));
+  await studio.local.writeFile(path(), pretty(retitled(initial, 'Written while disconnected')));
   await studio.local.restart();
-  await expect.element(title(studio, 'Written while disconnected')).toBeVisible();
+  await expect.element(documentMenu(studio, 'Written while disconnected')).toBeVisible();
   await expect
     .element(studio.getByRole('img', { name: /Written while disconnected/ }).first())
     .toBeInTheDocument();
@@ -59,7 +51,7 @@ test('an outside edit updates the saved canvas and Undo restores the previous ch
 });
 
 test('an outside write keeps typed text in a focused commit-on-blur field', async () => {
-  const initial = newProject(structuredClone(revenueSpec));
+  const initial = chartProject('line', { title: 'Original chart', refine: 0, subtitle: '' });
   const studio = await renderStudio({
     store: 'local',
     project: initial,
@@ -67,29 +59,29 @@ test('an outside write keeps typed text in a focused commit-on-blur field', asyn
   });
   const alt = studio.getByRole('textbox', { name: 'Alt text', exact: true });
   await alt.fill('The author is still typing this description');
-  const matchingDraft = titled(initial, 'Outside matched the typed draft');
+  const matchingDraft = retitled(initial, 'Outside matched the typed draft');
   matchingDraft.spec.a11y = {
     ...matchingDraft.spec.a11y,
     description: 'The author is still typing this description',
   };
   await outsideWrite(studio, matchingDraft);
-  await expect.element(title(studio, 'Outside matched the typed draft')).toBeVisible();
+  await expect.element(documentMenu(studio, 'Outside matched the typed draft')).toBeVisible();
   await expect.element(alt).toHaveValue('The author is still typing this description');
-  const conflictingDraft = titled(initial, 'Outside during typing');
+  const conflictingDraft = retitled(initial, 'Outside during typing');
   conflictingDraft.spec.a11y = {
     ...conflictingDraft.spec.a11y,
     description: 'Another description from the file',
   };
   await outsideWrite(studio, conflictingDraft);
-  await expect.element(title(studio, 'Outside during typing')).toBeVisible();
+  await expect.element(documentMenu(studio, 'Outside during typing')).toBeVisible();
   await expect.element(alt).toHaveValue('The author is still typing this description');
   await studio.userEvent.tab();
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
   const saved = await studio.local?.readFile(path());
   expect(saved && JSON.parse(saved)).toEqual({
-    ...titled(initial, 'Outside during typing'),
+    ...retitled(initial, 'Outside during typing'),
     spec: {
-      ...titled(initial, 'Outside during typing').spec,
+      ...retitled(initial, 'Outside during typing').spec,
       a11y: {
         ...initial.spec.a11y,
         description: 'The author is still typing this description',
@@ -99,13 +91,13 @@ test('an outside write keeps typed text in a focused commit-on-blur field', asyn
 });
 
 test('an outside write leaves Import and its pasted table open', async () => {
-  const initial = newProject(structuredClone(revenueSpec));
+  const initial = chartProject('line', { title: 'Original chart', refine: 0, subtitle: '' });
   const studio = await renderStudio({ store: 'local', project: initial, hash: '#/data' });
   await studio.getByRole('button', { name: 'Import data', exact: true }).click();
   const dialog = studio.getByRole('dialog', { name: 'Start with your data', exact: true });
   const paste = dialog.getByRole('textbox', { name: 'Or paste data', exact: true });
   await paste.fill('region,value\nNorth,3\nSouth,8');
-  await outsideWrite(studio, titled(initial, 'Outside with Import open'));
+  await outsideWrite(studio, retitled(initial, 'Outside with Import open'));
   await expect
     .element(
       studio.getByRole('button', {
@@ -118,11 +110,11 @@ test('an outside write leaves Import and its pasted table open', async () => {
   await expect.element(dialog).toBeVisible();
   await expect.element(paste).toHaveValue('region,value\nNorth,3\nSouth,8');
   await studio.userEvent.keyboard('{Escape}');
-  await expect.element(title(studio, 'Outside with Import open')).toBeVisible();
+  await expect.element(documentMenu(studio, 'Outside with Import open')).toBeVisible();
 });
 
 test('a reload clears the old redo and Undo and Redo describe exactly the outside change', async () => {
-  const initial = newProject(structuredClone(revenueSpec));
+  const initial = chartProject('line', { title: 'Original chart', refine: 0, subtitle: '' });
   const studio = await renderStudio({ store: 'local', hash: '#/data', project: initial });
   await renameDocument(studio, 'First edit');
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
@@ -133,23 +125,23 @@ test('a reload clears the old redo and Undo and Redo describe exactly the outsid
   await undo.click();
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
   await expect.element(redo).toHaveAccessibleDescription('Rename to “Second edit”');
-  await outsideWrite(studio, titled(initial, 'Outside after undo'));
-  await expect.element(title(studio, 'Outside after undo')).toBeVisible();
+  await outsideWrite(studio, retitled(initial, 'Outside after undo'));
+  await expect.element(documentMenu(studio, 'Outside after undo')).toBeVisible();
   await expect.element(undo).toHaveAccessibleDescription('change made outside the editor');
   await expect.element(redo).toHaveAccessibleDescription('Nothing to redo');
   await expect.element(redo).toBeDisabled();
   await undo.click();
-  await expect.element(title(studio, 'First edit')).toBeVisible();
+  await expect.element(documentMenu(studio, 'First edit')).toBeVisible();
   await expect.element(undo).toHaveAccessibleDescription('Rename to “First edit”');
   await expect.element(redo).toHaveAccessibleDescription('change made outside the editor');
   await redo.click();
-  await expect.element(title(studio, 'Outside after undo')).toBeVisible();
+  await expect.element(documentMenu(studio, 'Outside after undo')).toBeVisible();
   await expect.element(undo).toHaveAccessibleDescription('change made outside the editor');
   await expect.element(redo).toHaveAccessibleDescription('Nothing to redo');
 });
 
 test('a folder viewer follows the owner save with Undo and Redo unavailable', async () => {
-  const initial = newProject(structuredClone(revenueSpec));
+  const initial = chartProject('line', { title: 'Original chart', refine: 0, subtitle: '' });
   const studio = await renderStudio({ store: 'local', hash: '#/data', project: initial });
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected an open chart.');
@@ -163,12 +155,12 @@ test('a folder viewer follows the owner save with Undo and Redo unavailable', as
   const { store } = await openStore();
   const record = await store.get(route.id);
   if (!record) throw new Error('Expected the saved chart.');
-  const owner = titled(initial, 'Saved by the owning tab');
+  const owner = retitled(initial, 'Saved by the owning tab');
   await store.put(
     { meta: record.meta, body: pretty(owner) },
     { expectedRevision: record.meta.revision },
   );
-  await expect.element(title(studio, 'Saved by the owning tab')).toBeVisible();
+  await expect.element(documentMenu(studio, 'Saved by the owning tab')).toBeVisible();
   await expect.element(undo).toBeDisabled();
   await expect.element(undo).toHaveAccessibleDescription('Nothing to undo');
   await expect.element(redo).toBeDisabled();
@@ -176,7 +168,7 @@ test('a folder viewer follows the owner save with Undo and Redo unavailable', as
 });
 
 test('an outside write loses no LiveInput frame racing the autosave debounce and completion', async () => {
-  const initial = newProject(structuredClone(revenueSpec));
+  const initial = chartProject('line', { title: 'Original chart', refine: 0, subtitle: '' });
   const responseReady = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   onTestFinished(() => release.resolve());
@@ -222,7 +214,7 @@ test('an outside write loses no LiveInput frame racing the autosave debounce and
   vi.advanceTimersToNextFrame();
   await expect.element(description).toHaveValue('Last frame must survive');
   trackReload = true;
-  await outsideWrite(studio, titled(initial, 'Outside while the next frame is unsaved'));
+  await outsideWrite(studio, retitled(initial, 'Outside while the next frame is unsaved'));
   expect(reloads).toEqual([]);
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
   // Drop the held debounce: only the pagehide request can complete this save.
@@ -236,7 +228,7 @@ test('an outside write loses no LiveInput frame racing the autosave debounce and
 });
 
 test('focusing an untouched commit-on-blur field accepts its outside value and blur writes nothing', async () => {
-  const initial = newProject(structuredClone(revenueSpec));
+  const initial = chartProject('line', { title: 'Original chart', refine: 0, subtitle: '' });
   const log = recordStudioExchanges();
   const studio = await renderStudio({
     store: 'local',
@@ -248,10 +240,10 @@ test('focusing an untouched commit-on-blur field accepts its outside value and b
   await expect.element(alt).toHaveValue('');
   await alt.click();
   await expect.element(alt).toHaveFocus();
-  const outside = titled(initial, 'Outside changed the untouched field');
+  const outside = retitled(initial, 'Outside changed the untouched field');
   outside.spec.a11y = { ...outside.spec.a11y, description: 'This description was written outside' };
   await outsideWrite(studio, outside);
-  await expect.element(title(studio, 'Outside changed the untouched field')).toBeVisible();
+  await expect.element(documentMenu(studio, 'Outside changed the untouched field')).toBeVisible();
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected an open chart.');
   const before = await (await studio.local.request(`/charts/${route.id}`)).json();
@@ -299,7 +291,7 @@ test('outside writes keep a present selected note and clear a removed selection 
     },
   };
   await outsideWrite(studio, kept);
-  await expect.element(title(studio, 'Outside kept the selected note')).toBeVisible();
+  await expect.element(documentMenu(studio, 'Outside kept the selected note')).toBeVisible();
   await expect
     .element(annotationRow(studio, 'Selected note'))
     .toHaveAttribute('aria-selected', 'true');
@@ -313,7 +305,7 @@ test('outside writes keep a present selected note and clear a removed selection 
     },
   };
   await outsideWrite(studio, removed);
-  await expect.element(title(studio, 'Outside removed the selected note')).toBeVisible();
+  await expect.element(documentMenu(studio, 'Outside removed the selected note')).toBeVisible();
   await expect.element(studio.getByText('No notes yet.', { exact: true })).toBeVisible();
   await expect.element(fields).not.toBeInTheDocument();
   const returned = {
@@ -321,7 +313,7 @@ test('outside writes keep a present selected note and clear a removed selection 
     spec: { ...chart, chrome: { ...chart.chrome, title: 'Outside restored both notes' } },
   };
   await outsideWrite(studio, returned);
-  await expect.element(title(studio, 'Outside restored both notes')).toBeVisible();
+  await expect.element(documentMenu(studio, 'Outside restored both notes')).toBeVisible();
   await expect
     .element(annotationRow(studio, 'Selected note'))
     .toHaveAttribute('aria-selected', 'false');
@@ -332,7 +324,16 @@ test('outside writes keep a present selected note and clear a removed selection 
 });
 
 test('an outside reload closes the stale fix preview and shows the reloaded chart', async () => {
-  const initial = newProject({ ...revenueSpec, theme: { fonts: { sizes: { axisTick: 8 } } } });
+  const initial = chartProject('line', {
+    title: 'Original chart',
+    refine: 0,
+    theme: {
+      id: 'small-type',
+      name: 'Small type',
+      config: { fonts: { sizes: { axisTick: 8 } } },
+      footer: { attribution: false },
+    },
+  });
   const studio = await renderStudio({ store: 'local', hash: '#/publish', project: initial });
   const check = studio
     .getByRole('region', { name: 'Checks', exact: true })
@@ -345,9 +346,9 @@ test('an outside reload closes the stale fix preview and shows the reloaded char
   await expect
     .element(dialog.getByRole('button', { name: 'Apply improvement', exact: true }))
     .toBeEnabled();
-  await outsideWrite(studio, titled(initial, 'Outside the fix preview'));
+  await outsideWrite(studio, retitled(initial, 'Outside the fix preview'));
   await expect.element(dialog).not.toBeInTheDocument();
-  await expect.element(title(studio, 'Outside the fix preview')).toBeVisible();
+  await expect.element(documentMenu(studio, 'Outside the fix preview')).toBeVisible();
   await expect
     .element(studio.getByRole('img', { name: /Outside the fix preview/ }).first())
     .toBeInTheDocument();
@@ -362,7 +363,7 @@ test('an outside reload closes the stale fix preview and shows the reloaded char
 });
 
 test('a formatting-only outside edit adopts its revision without adding an undo step', async () => {
-  const initial = newProject(structuredClone(revenueSpec));
+  const initial = chartProject('line', { title: 'Original chart', refine: 0, subtitle: '' });
   const trace = traceRequests();
   const studio = await renderStudio({ store: 'local', hash: '#/data', project: initial });
   if (!studio.local) throw new Error('Expected a local server.');
@@ -384,7 +385,7 @@ test('a formatting-only outside edit adopts its revision without adding an undo 
   await renameDocument(studio, 'Saved after formatting outside');
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
   expect(await studio.local.readFile(path())).toBe(
-    pretty(titled(initial, 'Saved after formatting outside')),
+    pretty(retitled(initial, 'Saved after formatting outside')),
   );
   await expect
     .element(undo)

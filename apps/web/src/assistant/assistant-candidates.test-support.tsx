@@ -8,17 +8,12 @@ import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { deleteDB } from 'idb';
 import { expect, onTestFinished } from 'vitest';
-import { createCommands } from '../editor/commands/commands';
-import {
-  type EditorAction,
-  type EditorState,
-  editorReducer,
-  initialEditorState,
-} from '../editor/state/state';
-import { commandDeps } from '../test/command-deps';
 import { abortError, stubCustomModel } from '../test/network/models';
 import { type AssistantSession, createAssistantSession } from './assistant-session';
+import { liveEditorDeps as editorHarness } from './assistant-session.test-support';
 import { KEYS_DATABASE } from './keys/vault-names';
+
+export { editorHarness };
 
 export const TEST_KEY = 'sk-test-fake-candidates-0000';
 
@@ -98,21 +93,6 @@ export function stubProvider(steps: readonly ChatStep[]) {
     },
   );
   return { chatBodies, held: () => held };
-}
-
-export function editorHarness(project: StudioProject) {
-  let state: EditorState = {
-    ...initialEditorState(),
-    history: { past: [], present: project, future: [] },
-  };
-  const deps = commandDeps({
-    getState: () => state,
-    dispatch(action: EditorAction) {
-      state = editorReducer(state, action);
-    },
-    navigate() {},
-  });
-  return { deps, commands: createCommands(deps), state: () => state, dispatch: deps.dispatch };
 }
 
 export async function connectedSession(

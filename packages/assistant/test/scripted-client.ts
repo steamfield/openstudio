@@ -1,3 +1,4 @@
+import { abortError } from './abort.test-support';
 /**
  * Scripted `ModelClient` test double for driving the assistant reply loop without network calls.
  */
@@ -16,12 +17,6 @@ import type {
 export interface ScriptedClient extends ModelClient {
   /** Every `TurnRequest` passed to `streamTurn`, in call order. */
   readonly requests: TurnRequest[];
-}
-
-function abortError(signal: AbortSignal): Error {
-  return signal.reason instanceof Error
-    ? signal.reason
-    : new DOMException('The operation was aborted.', 'AbortError');
 }
 
 function throwIfAborted(signal: AbortSignal): void {

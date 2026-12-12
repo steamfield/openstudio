@@ -22,7 +22,7 @@ import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opend
 import { CONNECT_EMAIL, connectedResponse, fakeOpenDataPopup } from '../test/opendata-connect';
 import { tokenColor } from '../test/token-color';
 import { OPENDATA_KEY_COPY, USE_DATA_COPY } from './assistant-copy';
-import { network } from './find-data-final-review.test-support';
+import { openDataNetwork as network } from './find-data-panel.test-support';
 import { forgetKey } from './keys/vault';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);

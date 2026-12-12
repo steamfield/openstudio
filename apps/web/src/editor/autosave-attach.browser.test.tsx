@@ -59,6 +59,7 @@ const WORLD: SavedMap = {
 
 /** `map` as a saved file holds it, with the placeholder boundaries and no set attached. */
 function savedProject({ set, column, place }: SavedMap): StudioProject {
+  // Authored placeholder topology tests delayed attachment; Atlantis pins the unmatched-place case.
   const spec: GeoMapSpec = {
     type: 'map',
     data: [

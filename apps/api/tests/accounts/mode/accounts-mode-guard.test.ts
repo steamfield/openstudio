@@ -26,7 +26,7 @@ const app = createApp({
       records.push(JSON.parse(line));
     },
   }),
-  mcp: { origin: deps.site.origin, now: deps.clock.now, newId: () => 'chart-new', render: null },
+  mcp: { origin: deps.site.origin, newId: () => 'chart-new', render: null },
 });
 let browser: Browser;
 beforeAll(async () => {

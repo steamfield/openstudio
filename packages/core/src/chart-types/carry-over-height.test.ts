@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { LOADED_SETS } from '../../test/fixtures/map-geographies';
 import { applyOk } from '../../test/fixtures/operation-assertions';
 import { chartProject } from '../../test/generate/charts';
+import { dataTable } from '../../test/generate/tables-custom';
 import { rankingTable } from '../../test/generate/tables-series';
 import type { OperationCall } from '../operations/types';
 import type { StudioProject } from '../project';
@@ -50,9 +51,10 @@ test('height follows chart and map switches until a table resets it to Auto', ()
 });
 
 test('Auto chart carry-over stays byte identical with its document settings', () => {
+  // Inference needs the original channels before the gallery assigns fields.
   const next: ChartSpec = {
     mark: 'line',
-    data: [{ x: 'A', y: 1 }],
+    data: dataTable([{ x: 'A', y: 1 }]).rows,
     encoding: { x: { field: 'x', type: 'nominal' }, y: { field: 'y', type: 'quantitative' } },
   };
   const previous: ChartSpec = { ...next, mark: 'bar', chromeLayout: 'grow', responsive: false };

@@ -65,7 +65,6 @@ async function fixture(hold?: { ready(): void; wait: Promise<void> }) {
     logger: createLogger('silent'),
     mcp: {
       origin: deps.site.origin,
-      now: deps.clock.now,
       newId: () => 'agent-chart',
       render: null,
     },

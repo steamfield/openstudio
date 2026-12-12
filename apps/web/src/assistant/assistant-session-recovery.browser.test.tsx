@@ -12,10 +12,9 @@ import setTitleRecording from '@openstudio/assistant/test/recordings/openai/sess
 import suggestTitleRecording from '@openstudio/assistant/test/recordings/openai/session-suggest-title.json';
 import twiceFailedRecording from '@openstudio/assistant/test/recordings/openai/session-twice-failed.json';
 import twoParallelCallsRecording from '@openstudio/assistant/test/recordings/openai/two-parallel-calls.json';
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { deleteDB } from 'idb';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { assistantChart } from '../test/assistant-projects';
 import { connectCopy, endingCopy, UNEXPECTED_STOP_COPY } from './assistant-copy';
 import { createAssistantSession } from './assistant-session';
 import {
@@ -36,7 +35,7 @@ import {
 } from './assistant-session.test-support';
 import { KEYS_DATABASE } from './keys/vault-names';
 
-describe('session review regressions', () => {
+describe('connection failures, interrupted replies and viewer restrictions', () => {
   it('stores fixed bad-request copy and quotes connection details only in setup', () => {
     expect(
       endingCopy(
@@ -64,7 +63,7 @@ describe('session review regressions', () => {
   for (const provider of ['anthropic', 'gemini'] as const) {
     it(`matches the ${provider} preview to its actual SDK wire body`, async () => {
       await deleteDB(KEYS_DATABASE);
-      const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+      const harness = liveEditorDeps(assistantChart());
       const recordings =
         provider === 'anthropic'
           ? { models: anthropicModels, text: anthropicText }
@@ -108,9 +107,7 @@ describe('session review regressions', () => {
         signal,
       ),
     );
-    const session = await connectedSession(
-      liveEditorDeps(newProject(structuredClone(revenueSpec))),
-    );
+    const session = await connectedSession(liveEditorDeps(assistantChart()));
     session.send('Expired key');
     await expect.poll(() => session.view().running).toBe(false);
     expect(session.view().connection).toEqual({ state: 'none' });
@@ -140,9 +137,7 @@ describe('session review regressions', () => {
         { headers: { 'content-type': 'text/event-stream' } },
       );
     });
-    const session = await connectedSession(
-      liveEditorDeps(newProject(structuredClone(revenueSpec))),
-    );
+    const session = await connectedSession(liveEditorDeps(assistantChart()));
     session.send('Dropped reply');
     await expect.poll(() => session.view().running).toBe(false);
     expectTranscript(session, [
@@ -173,9 +168,7 @@ describe('session review regressions', () => {
         }
         return replayExchange(twoParallelCallsRecording.exchanges[1], signal);
       });
-      const session = await connectedSession(
-        liveEditorDeps(newProject(structuredClone(revenueSpec))),
-      );
+      const session = await connectedSession(liveEditorDeps(assistantChart()));
       session.send('Earlier conversation');
       await expect.poll(() => session.view().running).toBe(false);
       holdNext = true;
@@ -214,7 +207,7 @@ describe('session review regressions', () => {
       held = createHeldStreamResponse(signal);
       return held.response;
     });
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     const session = await connectedSession(harness);
     session.send('Held request');
     await expect.poll(() => held !== undefined).toBe(true);
@@ -270,9 +263,7 @@ describe('session review regressions', () => {
         signal,
       );
     });
-    const session = await connectedSession(
-      liveEditorDeps(newProject(structuredClone(revenueSpec))),
-    );
+    const session = await connectedSession(liveEditorDeps(assistantChart()));
     const previous = session.view().connection;
     await session.connect({
       provider: 'custom',
@@ -299,9 +290,7 @@ describe('session review regressions', () => {
 
   it('reports a key deletion failure without rejecting forget', async () => {
     stubProviderFetch((_request, signal) => replayExchange(modelsRecording.exchanges[0], signal));
-    const session = await connectedSession(
-      liveEditorDeps(newProject(structuredClone(revenueSpec))),
-    );
+    const session = await connectedSession(liveEditorDeps(assistantChart()));
     await session.connect({
       provider: 'custom',
       key: TEST_KEY,
@@ -326,7 +315,7 @@ describe('session review regressions', () => {
 
   for (const failure of ['failed', 'unexpected'] as const) {
     it(`keeps changes with ${failure} copy and no whole-reply undo after the group closed`, async () => {
-      const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+      const harness = liveEditorDeps(assistantChart());
       let turn = 0;
       stubProviderFetch((request, signal) => {
         if (request.url.endsWith('/models'))
@@ -381,7 +370,7 @@ describe('session review regressions', () => {
   }
 
   it('refuses undo and suggestions in viewer tabs without changing history', async () => {
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     let turn = 0;
     let suggesting = false;
     stubProviderFetch((request, signal) => {

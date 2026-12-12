@@ -1,14 +1,20 @@
 /** Recipe transitions and facet boundaries through the public Columns operations. */
 import { describe, expect, it } from 'vitest';
 import { run } from '../../test/fixtures/operation-assertions';
+import { pastedProject } from '../../test/generate/projects';
+import { dataTable } from '../../test/generate/tables-custom';
 import { readAssignment } from '../chart-types/assign';
 import { encodingRows } from '../composition';
-import { newChartFromText } from '../new-chart';
 import { newProject, type StudioProject } from '../project';
 import { chartOf } from '../spec-kind';
 
 function wideChart(type: 'line' | 'donut' = 'line'): StudioProject {
-  const table = newChartFromText('Region,Sales,Profit\nWest,10,2\nEast,20,3');
+  const table = pastedProject(
+    dataTable([
+      { Region: 'West', Sales: '10', Profit: '2' },
+      { Region: 'East', Sales: '20', Profit: '3' },
+    ]),
+  );
   const chosen = run(table, 'chartType.choose', {
     type,
     assignment: { labels: ['Region'], values: ['Sales'] },
@@ -38,7 +44,12 @@ function calculatedChart(): StudioProject {
 
 describe('Columns recipe transitions', () => {
   it('keeps accessibility and fitting notes while dropping a note outside the new Labels', () => {
-    const table = newChartFromText('region,area,sales\nWest,West,2\nEast,North,3');
+    const table = pastedProject(
+      dataTable([
+        { region: 'West', area: 'West', sales: '2' },
+        { region: 'East', area: 'North', sales: '3' },
+      ]),
+    );
     const bar = run(table, 'chartType.choose', {
       type: 'bar',
       assignment: { labels: ['region'], values: ['sales'] },
@@ -151,7 +162,12 @@ describe('Columns recipe transitions', () => {
   });
 
   it('keeps summarized Values when an unstacked Group by could separate repeated source labels', () => {
-    const table = newChartFromText('Region,Company,Sales,Profit\nWest,A,10,2\nWest,B,20,3');
+    const table = pastedProject(
+      dataTable([
+        { Region: 'West', Company: 'A', Sales: '10', Profit: '2' },
+        { Region: 'West', Company: 'B', Sales: '20', Profit: '3' },
+      ]),
+    );
     const stacked = run(table, 'recipe.stack', {
       owner: 'columns',
       columns: ['Sales', 'Profit'],
@@ -248,16 +264,17 @@ describe('Columns recipe transitions', () => {
   });
 
   it('removes a generated stack identity when the source has no row key', () => {
+    // Keep the imported channels and metadata that this test reads.
     const original = newProject({
       mark: 'line',
       encoding: {
         x: { field: 'Region', type: 'ordinal' },
         y: { field: 'Sales', type: 'quantitative' },
       },
-      data: [
+      data: dataTable([
         { Region: 'West', Sales: 10, Profit: 2 },
         { Region: 'East', Sales: 20, Profit: 3 },
-      ],
+      ]).rows,
     });
     const single = run(severalValues(original), 'columns.set', {
       role: 'values',

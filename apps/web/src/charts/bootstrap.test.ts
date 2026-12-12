@@ -2,8 +2,6 @@
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { v1Fixture } from '@openstudio/core/test/fixtures/v1-fixtures';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import 'fake-indexeddb/auto';
 import { createHttpStore } from '@openstudio/library/http-store';
 import { createHttpThemeStore } from '@openstudio/library/http-theme-store';
 import { createMemoryStore } from '@openstudio/library/memory-store';
@@ -11,7 +9,9 @@ import { createMemoryThemeStore } from '@openstudio/library/memory-theme-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { network } from '@openstudio/test-network/node';
 import { logRequests } from '@openstudio/test-network/request-log';
+import 'fake-indexeddb/auto';
 import { HttpResponse, http } from 'msw';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { openStore } from '../store/open-store';
 import { openThemeStore } from '../store/open-theme-store';
 import { LEGACY_DRAFT_KEY, LIBRARY_MARKER_KEY, legacyStorage } from '../test/legacy-storage';
@@ -43,6 +43,7 @@ it('seeds the revenue project only once in an empty library', async () => {
   expect((await bootstrapLibrary(deps)).store).toBe(store);
   const charts = await store.list();
   expect(charts).toMatchObject([{ title: 'Amazon pulls away from its peers', revision: 1 }]);
+  // Historical sample bytes are bootstrap's default library seed, the behavior under test.
   expect((await store.get(charts[0].id))?.body).toBe(serializeProject(newProject(revenueSpec)));
   expect(JSON.parse(storage.getItem(LIBRARY_MARKER_KEY) ?? '{}')).toMatchObject({ seeded: true });
   await bootstrapLibrary(deps);

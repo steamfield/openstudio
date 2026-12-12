@@ -2,6 +2,7 @@ import type { DataRow } from '@opendata-ai/openchart-core';
 import { featureIndex } from '@openstudio/core/geography/feature-index';
 import { matchRegions } from '@openstudio/core/geography/match';
 import type { BundledGeographyId } from '@openstudio/core/geography/types';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { feature } from 'topojson-client';
 import type { Topology } from 'topojson-specification';
 import { describe, expect, it } from 'vitest';
@@ -38,7 +39,7 @@ async function matchTable(
   rows: DataRow[],
 ): Promise<{ keys: (string | null)[]; share: number }> {
   const loaded = await loadGeography(geography);
-  const { keys } = matchRegions(rows, { columns }, featureIndex(loaded.geo));
+  const { keys } = matchRegions(tableSpec(rows).data, { columns }, featureIndex(loaded.geo));
   return { keys, share: keys.filter((key) => key !== null).length / rows.length };
 }
 

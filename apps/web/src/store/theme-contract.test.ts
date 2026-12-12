@@ -1,10 +1,9 @@
 /** Runs the theme contract over IndexedDB and checks browser-only recovery and upload timing. */
 
 import 'fake-indexeddb/auto';
-import type { StudioTheme } from '@openstudio/core/theme/types';
 import { StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
 import { createMemoryThemeStore } from '@openstudio/library/memory-theme-store';
-import { describeThemeStore } from '@openstudio/library/test/describe-theme-store';
+import { describeThemeStore, themeRecord } from '@openstudio/library/test/describe-theme-store';
 import type { ThemeRecord } from '@openstudio/library/theme-types';
 import { unwrap, wrap } from 'idb';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -13,27 +12,6 @@ import { legacyStorage } from '../test/legacy-storage';
 import { seedRawThemes } from '../test/storage';
 import { LIBRARY_DB, openStore } from './open-store';
 import { createIndexedDbThemeStore, openThemeStore, THEMES_DB } from './open-theme-store';
-
-function record(id = 'herald', assetIds: string[] = []): ThemeRecord {
-  const theme: StudioTheme = {
-    format: 'openstudio-theme',
-    version: 1,
-    id,
-    name: id,
-    config: {},
-    footer: { attribution: true },
-    fonts: assetIds.map((assetId) => ({
-      family: 'Herald Sans',
-      weight: '400',
-      style: 'normal',
-      assetId,
-    })),
-  };
-  return {
-    meta: { id, name: id, revision: 0, updatedAt: 100, status: 'ok', assetIds, editable: true },
-    body: JSON.stringify(theme),
-  };
-}
 
 async function indexedThemes() {
   const factory = new IDBFactory();
@@ -61,14 +39,14 @@ describe.each([
     const store = await createStore();
     const file = new Blob(['shared draft font']);
     const asset = await store.putAsset(file);
-    await store.put(record('a', [asset]));
+    await store.put(themeRecord('a', [asset]));
     expect(await store.putAsset(file)).toBe(asset);
-    if (action === 'save') await store.put(record('a'));
+    if (action === 'save') await store.put(themeRecord('a'));
     else await store.delete('a');
     expect(await (await store.getAsset(asset))?.text()).toBe('shared draft font');
-    await store.put(record('b', [asset]));
+    await store.put(themeRecord('b', [asset]));
     expect(await (await store.getAsset(asset))?.text()).toBe('shared draft font');
-    await store.put(record('b'));
+    await store.put(themeRecord('b'));
     expect(await store.getAsset(asset)).toBeNull();
   });
 });
@@ -77,7 +55,7 @@ it('lists already-stored invalid JSON and invalid themes as damaged and future v
   const factory = new IDBFactory();
   const { themes } = await openThemeStore(factory);
   const bodies = ['{broken', JSON.stringify({ version: 1 }), JSON.stringify({ version: 2 })];
-  const records = bodies.map((body, index) => ({ ...record(`bad-${index}`), body }));
+  const records = bodies.map((body, index) => ({ ...themeRecord(`bad-${index}`), body }));
   await seedRawThemes(records, factory);
   expect(await themes.list()).toEqual(
     records.map(({ meta, body }, index) => ({

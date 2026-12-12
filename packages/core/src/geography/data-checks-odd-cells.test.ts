@@ -1,16 +1,17 @@
 /** `mapDataChecks`: other-geography suggestions and object cells in scanned columns. */
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { dataTable } from '../../test/generate/tables-custom';
 import { mapDataChecks } from './data-checks';
 import { usCountiesChecked, usStatesChecked } from './data-checks.test-support';
 
 describe('mapDataChecks', () => {
   it('other-geography stays quiet when neither set matches a row', () => {
     const issues = mapDataChecks({
-      rows: [
+      rows: dataTable([
         { Place: 'Narnia', Rate: 10 },
         { Place: 'Gotham', Rate: 20 },
-      ],
+      ]).rows,
       fields: { Place: 'text', Rate: 'number' },
       kind: 'choropleth',
       geography: usStatesChecked,
@@ -68,6 +69,7 @@ describe('mapDataChecks', () => {
 describe('mapDataChecks', () => {
   it('object cells in the measure and beside the matched places do not throw', () => {
     const issues = mapDataChecks({
+      // CSV would turn these cell values into strings.
       rows: [
         { State: 'Texas', Note: { toString: 1 }, Rate: { toString: 1 } },
         { State: 'Texas', Note: { toString: 2 }, Rate: '4.2%' },

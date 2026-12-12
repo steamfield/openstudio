@@ -1,18 +1,8 @@
 import { expect, it } from 'bun:test';
-import { createHttpStore, type StoreToken } from '@openstudio/library/http-store';
+import { createHttpStore } from '@openstudio/library/http-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
+import { tokenHolder } from '@openstudio/library/test/store-token';
 import { testApp } from '../helpers/app';
-
-function tokenHolder(value: string, reload: () => Promise<string | null>): StoreToken {
-  return {
-    currentToken: () => value,
-    async refreshToken() {
-      const next = await reload();
-      if (next !== null) value = next;
-      return next;
-    },
-  };
-}
 
 it.each([
   60 * 1024 - 1,

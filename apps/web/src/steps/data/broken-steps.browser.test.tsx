@@ -5,11 +5,12 @@
  * removing the step prepares the chart again.
  */
 
-import { importDelimited } from '@openstudio/core/document';
-import { tableProject } from '@openstudio/core/new-chart';
 import { prepareProject, type StudioProject } from '@openstudio/core/project';
 import type { RecipeStep } from '@openstudio/core/recipe/types';
-import { after, brokenFilterChart, counter } from '@openstudio/core/test/fixtures/broken-recipe';
+import { after, brokenFilterChart } from '@openstudio/core/test/fixtures/broken-recipe';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
+import { csvParse } from 'd3-dsv';
 import { expect, test } from 'vitest';
 import { choose, downloadProject, goToStep, importData } from '../../test/data-step';
 import { editCell } from '../../test/grid';
@@ -29,7 +30,7 @@ const STACK_LABEL = 'Stacked 3 columns into company / revenue';
 /** A pasted wide table, stacked into company and revenue, drawn as Lines of revenue by company. */
 function stackedLines(): StudioProject {
   const wide = 'year,Apple,Microsoft,Alphabet\n2019,260,126,162\n2020,274,143,183';
-  const stacked = prepareProject(tableProject(importDelimited(wide, counter())), [companies]);
+  const stacked = prepareProject(pastedProject(dataTable(csvParse(wide))), [companies]);
   const assignment = { labels: ['year'], values: ['revenue'], groupBy: ['company'] };
   return after(stacked, 'chartType.choose', { type: 'line', assignment });
 }
@@ -136,7 +137,12 @@ test('a chart saved with a broken step reopens with its last good rows, and a ce
 });
 
 test('replacing data that drops a derive input keeps the last good rows', async () => {
-  const base = tableProject(importDelimited('year,Apple,Cost\n2019,10,4\n2020,20,6', counter()));
+  const base = pastedProject(
+    dataTable([
+      { year: '2019', Apple: '10', Cost: '4' },
+      { year: '2020', Apple: '20', Cost: '6' },
+    ]),
+  );
   const step: RecipeStep = {
     id: 'derive',
     owner: 'data',
@@ -171,7 +177,7 @@ test('replacing data that drops a derive input keeps the last good rows', async 
 });
 
 test('a saved derive step lists multiple taken output names', async () => {
-  const base = tableProject(importDelimited('value\n2', counter()));
+  const base = pastedProject(dataTable([{ value: '2' }]));
   const step: RecipeStep = {
     id: 'derive',
     owner: 'data',
@@ -205,7 +211,12 @@ test('a saved derive step lists multiple taken output names', async () => {
 });
 
 test('a taken derive output remains marked when replacement also drops an input', async () => {
-  const base = tableProject(importDelimited('year,Apple,Cost\n2019,10,4\n2020,20,6', counter()));
+  const base = pastedProject(
+    dataTable([
+      { year: '2019', Apple: '10', Cost: '4' },
+      { year: '2020', Apple: '20', Cost: '6' },
+    ]),
+  );
   const step: RecipeStep = {
     id: 'derive',
     owner: 'data',
@@ -238,7 +249,12 @@ test('a taken derive output remains marked when replacement also drops an input'
 });
 
 test('a Data draft applies beside a held broken derive and its reader', async () => {
-  const base = tableProject(importDelimited('Region,Rate,Cost\nWest,10,2\nEast,20,4', counter()));
+  const base = pastedProject(
+    dataTable([
+      { Region: 'West', Rate: '10', Cost: '2' },
+      { Region: 'East', Rate: '20', Cost: '4' },
+    ]),
+  );
   const steps: RecipeStep[] = [
     {
       id: 'margin',

@@ -1,5 +1,4 @@
 /** Request, replay and collection helpers shared by the OpenAI chat adapter tests. */
-import { readFileSync } from 'node:fs';
 import { network } from '@openstudio/test-network/node';
 import {
   logOpenAi,
@@ -18,9 +17,10 @@ import type {
   TurnRequest,
 } from '../model-client';
 import { createModelClient, PROVIDERS } from '../providers';
+import { collectTurn, loadRecording, signal } from './adapter.test-support';
 import type { createOpenAIChatClient } from './openai-chat';
 
-export const signal = () => new AbortController().signal;
+export { signal } from './adapter.test-support';
 
 export function request(): TurnRequest {
   return {
@@ -36,15 +36,7 @@ export async function collect(
   client: ReturnType<typeof createOpenAIChatClient>,
   abortSignal: AbortSignal,
 ): Promise<TurnEvent[]> {
-  const events: TurnEvent[] = [];
-  for await (const event of client.streamTurn(request(), abortSignal)) events.push(event);
-  return events;
-}
-
-function loadRecording(path: string): Recording {
-  return JSON.parse(
-    readFileSync(new URL(`../../test/recordings/${path}`, import.meta.url), 'utf8'),
-  );
+  return collectTurn(client, request(), abortSignal);
 }
 
 /** Where a recording or answer is served: OpenAI's base unless the test is about another host. */

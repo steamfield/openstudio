@@ -6,26 +6,14 @@ import { parseAppRoute } from '../app/routes';
 import { onLibraryChange, onStoreReconnect } from '../charts/library-events';
 import { network } from '../test/network/browser';
 import { forwardToServer, localRoute, requestPath, STUDIO_V1 } from '../test/network/studio-server';
+import { chartFile as path } from '../test/opened-chart-id';
 import type { renderStudio } from '../test/studio';
 
+export { path };
 export type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
 export function pretty(project: StudioProject) {
   return JSON.stringify(project, null, 2);
-}
-
-export function titled(project: StudioProject, title: string): StudioProject {
-  return { ...project, spec: { ...project.spec, chrome: { ...project.spec.chrome, title } } };
-}
-
-export function path() {
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected an open chart.');
-  return `charts/${route.id}.studio.json`;
-}
-
-export function title(studio: Studio, name: string) {
-  return studio.getByRole('button', { name: `${name}, document menu`, exact: true });
 }
 
 // The trailing store read is also an ordering barrier: it forces the watcher to reconcile

@@ -80,3 +80,8 @@ export async function readDocument(studio: Studio): Promise<SupportedSpec> {
   await expect.element(dialog).not.toBeInTheDocument();
   return spec;
 }
+
+/** The geography picker opened by the Choropleth map tile. */
+export function geographyPicker(studio: Studio) {
+  return studio.getByRole('dialog', { name: 'Choose a geography for the map', exact: true });
+}

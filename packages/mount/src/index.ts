@@ -116,6 +116,7 @@ export function mountVisualization(
   const signals = watchDraws(container, {
     ...options,
     read: () => (renderer ? { layout: renderer.layout, ...size() } : null),
+    remeasure: kind === 'table' ? undefined : () => attempt(() => redraw()),
   });
   const { drawn, failed } = signals;
   const attempt = (action: () => void) => {

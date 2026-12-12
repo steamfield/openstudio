@@ -5,13 +5,12 @@
  * The World countries atlas module stays failed for the whole file, isolating these cases from
  * successful boundary loads.
  */
-import { afterEach, describe, expect, test, vi } from 'vitest';
-import { goToTab, importTable } from '../../../test/data-step';
-import { renderStudio } from '../../../test/studio';
-import type { Studio } from '../../../test/visualize-step';
-import { tableHeader } from './geography-picker.test-support';
 
-const PICKER_NAME = 'Choose a geography for the map';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { renderStudio } from '../../../test/studio';
+import { geographyPicker as picker, type Studio } from '../../../test/visualize-step';
+import { openPickerFor, tableHeader, useButton } from './geography-picker.test-support';
+
 const LOAD_FAILED =
   'The World countries boundaries could not be loaded. Check the connection and try again.';
 const COUNTRY_TABLE = [
@@ -26,30 +25,9 @@ vi.doMock('world-atlas/countries-50m.json', () => {
   throw new Error('Failed to fetch dynamically imported module.');
 });
 afterEach(() => vi.restoreAllMocks());
-function mapTile(studio: Studio) {
-  return studio
-    .getByRole('tabpanel')
-    .getByRole('grid', { name: 'Tables and maps', exact: true })
-    .getByRole('row', { name: 'Choropleth map', exact: true });
-}
-
-function picker(studio: Studio) {
-  return studio.getByRole('dialog', { name: PICKER_NAME, exact: true });
-}
-
-function useButton(studio: Studio, name: string) {
-  return picker(studio).getByRole('button', { name: `Use ${name}`, exact: true });
-}
 
 function undoButton(studio: Studio) {
   return studio.getByRole('button', { name: 'Undo', exact: true });
-}
-
-async function openPickerFor(studio: Studio, csv: string) {
-  await importTable(studio, csv);
-  await goToTab(studio, 'Chart type');
-  await mapTile(studio).click();
-  await expect.element(picker(studio)).toBeVisible();
 }
 
 describe('a set that fails to load', () => {

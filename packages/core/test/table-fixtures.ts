@@ -23,6 +23,7 @@ const LOGOS = [
  * ISO date strings. Seed it through `renderStudio({ project: countriesProject() })`, since CSV
  * cannot hold number lists.
  */
+// Keep these authored columns and their settings when reading the table.
 export const countriesTable: TableSpec = {
   type: 'table',
   mobileLayout: 'priority',

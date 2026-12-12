@@ -1,21 +1,20 @@
 /** Period grouping through Data operations and their exact undo labels. */
 import { describe, expect, it } from 'vitest';
 import { expectEdit, run } from '../../test/fixtures/operation-assertions';
+import { tableSpec } from '../../test/generate/tables-custom';
 import { newProject, prepareProject } from '../project';
 import type { SummarizeRecipeStep } from '../recipe/summarize';
 import type { RecipeStep } from '../recipe/types';
 import { operations } from './registry';
 import { OperationInputError } from './types';
 
-const original = newProject({
-  type: 'table',
-  data: [
+const original = newProject(
+  tableSpec([
     { Date: '2024-04-01', Region: 'West', Rate: 10 },
     { Date: '2024-05-01', Region: 'West', Rate: 20 },
     { Date: '2024-07-01', Region: 'East', Rate: 30 },
-  ],
-  columns: [{ key: 'Date' }, { key: 'Region' }, { key: 'Rate' }],
-});
+  ]),
+);
 const summary = { groupby: ['Date', 'Region'], field: 'Rate', op: 'mean' as const };
 const quarter = { ...summary, period: { field: 'Date', unit: 'quarter' as const } };
 const step: SummarizeRecipeStep = {

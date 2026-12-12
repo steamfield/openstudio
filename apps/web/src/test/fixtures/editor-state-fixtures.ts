@@ -1,13 +1,13 @@
 import type { DesignDiagnostic, SpecPatch } from '@opendata-ai/openchart-core';
-import { newProject, type StudioProject } from '@openstudio/core/project';
+import type { StudioProject } from '@openstudio/core/project';
+import { chartProject } from '@openstudio/core/test/generate/charts';
+import { EMPTY_SELECTION } from '../../editor/state/selection';
 import {
   type EditorAction,
   type EditorState,
   editorReducer,
   initialEditorState,
 } from '../../editor/state/state';
-import { EMPTY_SELECTION } from '../../editor/state/selection';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
 
 /** Values and builders shared by the editor reducer's tests. */
 
@@ -29,9 +29,7 @@ export const diagnostic: DesignDiagnostic = {
 };
 
 /** The revenue sample as a project titled `title`. */
-export function titled(title: string): StudioProject {
-  return newProject({ ...revenueSpec, chrome: { ...revenueSpec.chrome, title } });
-}
+export { titledChart as titled } from '@openstudio/library/test/chart-fixtures';
 
 /** The state after each of `actions` in turn. */
 export function run(state: EditorState, ...actions: EditorAction[]): EditorState {
@@ -43,5 +41,17 @@ export function withHistory(before: StudioProject, after: StudioProject): Editor
   return {
     ...initialEditorState(),
     history: { past: [{ project: before, label: 'Edit the chart' }], present: after, future: [] },
+  };
+}
+
+/** An editor over a generated chart or a pinned project, before any user edit. */
+export function editorState(
+  project: StudioProject = chartProject('line'),
+  overrides: Partial<EditorState> = {},
+): EditorState {
+  return {
+    ...initialEditorState(),
+    history: { past: [], present: project, future: [] },
+    ...overrides,
   };
 }

@@ -1,5 +1,15 @@
 /** Real browser Files with the file-entry metadata a native OS drag supplies. */
 import type { Locator } from 'vitest/browser';
+import type { Studio } from './visualize-step';
+
+/** Drops a file on the new chart chooser. */
+export async function dropImport(studio: Studio, file: File) {
+  await drag(
+    studio.getByRole('button', { name: 'Choose a file', exact: true }),
+    'drop',
+    fileTransfer(file),
+  );
+}
 
 export function fileTransfer(...files: File[]): DataTransfer {
   const data = new DataTransfer();

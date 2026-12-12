@@ -6,16 +6,18 @@
  * ship and never the internal `Region id` or row identity. It lives in the web app because only
  * apps load a bundled set.
  */
-import '@opendata-ai/openchart-vanilla/styles.css';
+import type { DataRow } from '@opendata-ai/openchart-core';
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
+import '@opendata-ai/openchart-vanilla/styles.css';
 import { type EmbedDocument, embedDocument } from '@openstudio/core/embed-document';
 import { embedFolder, embedSlug } from '@openstudio/core/embed-folder';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
-import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperations } from '@openstudio/core/operations/apply';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { shippedData } from '@openstudio/core/shipped-data';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { startEmbed } from '@openstudio/embed/runtime';
 import { loadGeography } from '@openstudio/geography/load';
 import { mountVisualization } from '@openstudio/mount';
@@ -30,6 +32,7 @@ import { renderStudio } from '../../test/studio';
 interface MapKind {
   name: string;
   csv: string;
+  rows: DataRow[];
   type: 'choropleth' | 'symbolMap';
   columns: string[];
   symbols: number;
@@ -42,6 +45,12 @@ interface MapKind {
 const KINDS: MapKind[] = [
   {
     name: 'choropleth',
+    rows: [
+      { State: 'Texas', Rate: 4.2 },
+      { State: 'Ohio', Rate: 3.1 },
+      { State: 'California', Rate: 5.4 },
+      { State: 'Washington', Rate: 4.6 },
+    ],
     csv: 'State,Rate\nTexas,4.2\nOhio,3.1\nCalifornia,5.4\nWashington,4.6',
     type: 'choropleth',
     columns: ['State', 'Rate'],
@@ -49,6 +58,11 @@ const KINDS: MapKind[] = [
   },
   {
     name: 'symbol map by coordinates',
+    rows: [
+      { City: 'Austin', Lat: 30.27, Lon: -97.74, Visits: 120 },
+      { City: 'Columbus', Lat: 39.96, Lon: -83, Visits: 80 },
+      { City: 'Atlanta', Lat: 33.75, Lon: -84.39, Visits: 95 },
+    ],
     csv: 'City,Lat,Lon,Visits\nAustin,30.27,-97.74,120\nColumbus,39.96,-83,80\nAtlanta,33.75,-84.39,95',
     type: 'symbolMap',
     columns: ['City', 'Lat', 'Lon', 'Visits'],
@@ -56,6 +70,12 @@ const KINDS: MapKind[] = [
   },
   {
     name: 'symbol map on regions',
+    rows: [
+      { State: 'Texas', Visits: 120 },
+      { State: 'Ohio', Visits: 80 },
+      { State: 'California', Visits: 60 },
+      { State: 'Georgia', Visits: 40 },
+    ],
     csv: 'State,Visits\nTexas,120\nOhio,80\nCalifornia,60\nGeorgia,40',
     type: 'symbolMap',
     columns: ['State', 'Visits'],
@@ -83,7 +103,7 @@ async function projectOf(kind: MapKind): Promise<StudioProject> {
       ? [{ name: 'map.ignorePlace', input: { places: kind.leftOff, ignored: true } } as const]
       : []),
   ];
-  const result = applyOperations(newChartFromText(kind.csv), calls, {
+  const result = applyOperations(pastedProject(dataTable(kind.rows)), calls, {
     now: () => 0,
     newId: () => `row-${++ids}`,
     geography: () => states,
@@ -241,6 +261,12 @@ for (const kind of KINDS) {
 test('a choropleth embed offers its places with their values, without the rows left off the map', async () => {
   const project = await projectOf({
     name: 'choropleth with a total left off',
+    rows: [
+      { State: 'Texas', Rate: 4.2 },
+      { State: 'Atlantis', Rate: 3 },
+      { State: 'Ohio', Rate: 3.1 },
+      { State: 'United States', Rate: 4.1 },
+    ],
     csv: 'State,Rate\nTexas,4.2\nAtlantis,3\nOhio,3.1\nUnited States,4.1',
     type: 'choropleth',
     columns: ['State', 'Rate'],
@@ -266,6 +292,11 @@ function symbolNamesIn(host: Element): (string | null)[] {
 test('an embed names symbols no shipped column labels Symbol N of M, and shows no Region id', async () => {
   const project = await projectOf({
     name: 'symbol map on regions, State withheld',
+    rows: [
+      { State: 'Texas', Visits: 120 },
+      { State: 'Ohio', Visits: 80 },
+      { State: 'California', Visits: 60 },
+    ],
     csv: 'State,Visits\nTexas,120\nOhio,80\nCalifornia,60',
     type: 'symbolMap',
     columns: ['Visits'],

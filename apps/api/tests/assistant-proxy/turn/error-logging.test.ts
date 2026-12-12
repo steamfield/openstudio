@@ -1,4 +1,5 @@
 /** Pins the diagnostic helper shared by HTTP and streaming failures. */
+
 import { expect, test } from 'bun:test';
 import { createLogger, logUnhandledError } from '../../../src/logging';
 

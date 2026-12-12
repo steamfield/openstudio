@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../../test/fixtures/operation-assertions';
 import { pastedProject } from '../../test/generate/charts';
+import { dataTable } from '../../test/generate/tables-custom';
 import { rankingTable } from '../../test/generate/tables-series';
 import { readAssignment } from '../chart-types/assign';
 import { chartTypeDef } from '../chart-types/registry';
-import { newChartFromText } from '../new-chart';
 import { updateSpec } from '../project';
 
 describe('First suggestion', () => {
   it('opens pasted year, company and revenue as a Line grouped by company', () => {
-    const project = newChartFromText(
-      'year,company,revenue\n2024-01-01,A,1\n2024-01-01,B,2\n2024-01-02,A,3\n2024-01-02,B,4',
+    const project = pastedProject(
+      dataTable([
+        { year: '2024-01-01', company: 'A', revenue: '1' },
+        { year: '2024-01-01', company: 'B', revenue: '2' },
+        { year: '2024-01-02', company: 'A', revenue: '3' },
+        { year: '2024-01-02', company: 'B', revenue: '4' },
+      ]),
     );
     const result = run(project, 'chartType.applyFirstSuggestion', {});
     expect(result.ok).toBe(true);
@@ -34,7 +39,12 @@ describe('First suggestion', () => {
   });
 
   it('refuses when Bar, Column and Donut all fail to build repeated categories', () => {
-    const project = newChartFromText('region,product,sales\nWest,A,2\nWest,B,3');
+    const project = pastedProject(
+      dataTable([
+        { region: 'West', product: 'A', sales: '2' },
+        { region: 'West', product: 'B', sales: '3' },
+      ]),
+    );
     const before = structuredClone(project);
     expect(run(project, 'chartType.applyFirstSuggestion', {})).toEqual({
       ok: false,
@@ -45,7 +55,12 @@ describe('First suggestion', () => {
   });
 
   it('refuses text-only data with no suggestions', () => {
-    const project = newChartFromText('region,product\nWest,A\nEast,B');
+    const project = pastedProject(
+      dataTable([
+        { region: 'West', product: 'A' },
+        { region: 'East', product: 'B' },
+      ]),
+    );
     expect(run(project, 'chartType.applyFirstSuggestion', {})).toEqual({
       ok: false,
       reason: 'refused',
@@ -54,7 +69,12 @@ describe('First suggestion', () => {
   });
 
   it('builds a Bar when category values are unique', () => {
-    const project = newChartFromText('region,sales\nWest,2\nEast,3');
+    const project = pastedProject(
+      dataTable([
+        { region: 'West', sales: '2' },
+        { region: 'East', sales: '3' },
+      ]),
+    );
     const result = run(project, 'chartType.applyFirstSuggestion', {});
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error(result.message);

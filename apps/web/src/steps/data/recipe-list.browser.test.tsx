@@ -6,6 +6,7 @@
 
 import { newProject, prepareProject } from '@openstudio/core/project';
 import type { RecipeStep } from '@openstudio/core/recipe/types';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import {
   downloadProject,
@@ -21,18 +22,21 @@ import { renderStudio } from '../../test/studio';
 
 const REGIONS = 'region,year,value\nNorth,2024,10\nSouth,2024,5\nWest,2024,30\nNorth,2025,25';
 
-const sales = newProject({
-  type: 'table',
-  rowKey: 'id',
-  columns: [{ key: 'region' }, { key: 'year' }, { key: 'value' }],
-  fields: { id: { type: 'text', role: 'identity' } },
-  data: [
-    { id: 'a', region: 'North', year: 2024, value: 10 },
-    { id: 'b', region: 'South', year: 2024, value: 20 },
-    { id: 'c', region: 'North', year: 2025, value: 30 },
-    { id: 'd', region: 'North', year: 2024, value: 40 },
-  ],
-});
+const sales = newProject(
+  tableSpec(
+    [
+      { id: 'a', region: 'North', year: 2024, value: 10 },
+      { id: 'b', region: 'South', year: 2024, value: 20 },
+      { id: 'c', region: 'North', year: 2025, value: 30 },
+      { id: 'd', region: 'North', year: 2024, value: 40 },
+    ],
+    {
+      rowKey: 'id',
+      columns: [{ key: 'region' }, { key: 'year' }, { key: 'value' }],
+      fields: { id: { type: 'text', role: 'identity' } },
+    },
+  ),
+);
 
 /** A Data filter on one column, whose label is "Filtered: <column> = <value>". */
 function filterOn(id: string, column: string, value: string): RecipeStep {

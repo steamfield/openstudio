@@ -129,8 +129,10 @@ describe('tableColumn.setCellVisualization', () => {
   });
 
   it('never refuses Text, even on an empty column', () => {
+    // Keep these authored columns and their settings when reading the table.
     const empty: TableSpec = {
       type: 'table',
+      // Pasting these cells would change their types or values.
       data: [{ v: null }, { v: null }],
       columns: [{ key: 'v', label: 'V', bar: {} }],
     };

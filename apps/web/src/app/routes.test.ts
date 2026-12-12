@@ -1,5 +1,4 @@
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { recordFor } from '@openstudio/library/chart-record';
 import { describe, expect, it } from 'vitest';
 import {
@@ -115,7 +114,7 @@ describe('routes', () => {
   });
 
   it('round trips a generated chart id through routes', () => {
-    const meta = recordFor(newProject(revenueSpec), null, 100);
+    const meta = recordFor(chartProject('line', { rows: 4, series: 1, refine: 0 }), null, 100);
     expect(parseAppRoute(chartHash(meta.id, DEFAULT_ROUTE))).toMatchObject({
       name: 'chart',
       id: meta.id,

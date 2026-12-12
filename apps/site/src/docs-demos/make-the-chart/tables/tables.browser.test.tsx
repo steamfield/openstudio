@@ -1,11 +1,12 @@
 import { renderToString } from 'react-dom/server';
-import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { demoEntry } from '../../../demo';
 import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describe-demo';
 import { holdClock, playUntil, preferReducedMotion, rowsOf } from '../../../demo/test/landing-demo';
 import { FAST_TIMING } from '../../../demo/test/timing';
+import { recordUndo } from '../../../test/undo-history';
 import '../../../styles/global.css';
 import Tables from './Tables';
 import { TABLES_ID, TABLES_SCRIPT, TABLES_TITLE } from './tables-script';
@@ -110,20 +111,7 @@ describe('W11 tables', () => {
   it('plays real operations with core’s exact Undo labels, including the default search and page size round trips', async () => {
     holdClock({ script: TABLES_SCRIPT, timing: FAST_TIMING });
     const view = await mount({ timing: FAST_TIMING });
-    const labels: string[] = [];
-    const record = () => {
-      const label = view.read().undo;
-      if (labels.at(-1) !== label) labels.push(label);
-    };
-    const observer = new MutationObserver(record);
-    observer.observe(view.root.element(), {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributes: true,
-    });
-    onTestFinished(() => observer.disconnect());
-    record();
+    const { labels, record } = recordUndo(view);
     await view.root.getByRole('button', { name: 'Play demo', exact: true }).click();
     await playUntil(view.root.getByRole('button', { name: 'Replay demo', exact: true }));
     record();

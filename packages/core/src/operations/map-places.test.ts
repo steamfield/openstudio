@@ -7,6 +7,7 @@ import {
   US_COUNTIES,
   WORLD_COUNTRIES,
 } from '../../test/fixtures/map-geographies';
+import { dataTable } from '../../test/generate/tables-custom';
 import { moveToGeography } from '../geography/attach';
 import type { GeographyRef } from '../geography/types';
 import type { StudioProject } from '../project';
@@ -24,12 +25,12 @@ function withScale(project: StudioProject, scale: Record<string, unknown>): GeoM
   return { ...map, encoding: { ...map.encoding, color: { ...color, scale } } };
 }
 
-const companyRows: DataRow[] = [
+const companyRows: DataRow[] = dataTable([
   { Company: 'Acme', Country: 'France', Rate: 3.1 },
   { Company: 'Globex', Country: 'Germany', Rate: 4.2 },
   { Company: 'Initech', Country: 'Atlantis', Rate: 1.5 },
   { Company: 'Umbrella', Country: 'Japan', Rate: 2.2 },
-];
+]).rows;
 
 describe('map.setGeography', () => {
   it('moves to another loaded set, keeps the value column and scale, picks match columns again and drops assign and ignore', () => {
@@ -69,11 +70,11 @@ describe('map.setGeography', () => {
   });
 
   it('matches counties by their name and state when it moves to a set with two key parts', () => {
-    const rows: DataRow[] = [
+    const rows: DataRow[] = dataTable([
       { County: 'Washington County', State: 'Oregon', Rate: 3.1 },
       { County: 'Washington County', State: 'GA', Rate: 2.2 },
       { County: 'Multnomah County', State: 'Oregon', Rate: 5.5 },
-    ];
+    ]).rows;
     const before = choroplethProject({ rows, match: { columns: ['State'] } });
 
     const result = applied(before, 'map.setGeography', { id: 'us-counties' });
@@ -175,11 +176,11 @@ describe('map.setMatchColumns', () => {
   });
 
   it('matches a county by its name and state when the set has two key parts', () => {
-    const rows: DataRow[] = [
+    const rows: DataRow[] = dataTable([
       { County: 'Washington County', State: 'Oregon', Rate: 3.1 },
       { County: 'Washington County', State: 'Georgia', Rate: 2.2 },
       { County: 'Multnomah County', State: 'OR', Rate: 5.5 },
-    ];
+    ]).rows;
     const before = choroplethProject({ set: US_COUNTIES, rows, match: { columns: ['County'] } });
     expect(regionKeys(before)).toEqual([null, null, '41051']);
 
@@ -280,7 +281,7 @@ describe('map.assignRegion', () => {
   });
 
   it('takes a county by its name and state, and refuses a bare name two counties share, listing both with their ids', () => {
-    const rows: DataRow[] = [{ County: 'Washingtn', State: 'Oregon', Rate: 3.1 }];
+    const rows: DataRow[] = dataTable([{ County: 'Washingtn', State: 'Oregon', Rate: 3.1 }]).rows;
     const project = choroplethProject({
       set: US_COUNTIES,
       rows,
@@ -368,7 +369,7 @@ describe('map.assignRegion with display names', () => {
     const set = countiesWithDisplayNames();
     const project = choroplethProject({
       set,
-      rows: [{ County: 'Washington County', State: 'Somewhere', Rate: 1 }],
+      rows: dataTable([{ County: 'Washington County', State: 'Somewhere', Rate: 1 }]).rows,
       match: { columns: ['County', 'State'] },
     });
 

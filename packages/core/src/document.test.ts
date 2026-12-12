@@ -71,6 +71,7 @@ describe('workbench document', () => {
   });
   it('reopens a count recipe whose ignored field is also its grouping key', () => {
     const source = [{ region: 'North' }, { region: 'North' }, { region: 'South' }];
+    // This is the on-disk shape the reader must accept or refuse.
     const saved = newProject({ type: 'table', data: source, columns: [{ key: 'region' }] });
     const recipe: RecipeStep[] = [
       {
@@ -147,6 +148,7 @@ const rows = importDelimited(
     return () => String(++id);
   })(),
 );
+// This is the on-disk shape the reader must accept or refuse.
 const table: TableSpec = {
   type: 'table',
   data: rows.rows,

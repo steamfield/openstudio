@@ -1,15 +1,16 @@
 /** Shared helpers for the canvas zoom browser tests: the bar chart project, desk and zoom lookups and the wheel event. */
 
 import { newProject } from '@openstudio/core/project';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { preview, type Studio } from '../../test/visualize-step';
 
 export function bars() {
   return newProject({
     mark: 'bar',
-    data: [
+    data: dataTable([
       { Region: 'North', Value: 10 },
       { Region: 'South', Value: 20 },
-    ],
+    ]).rows,
     encoding: {
       x: { field: 'Region', type: 'nominal' },
       y: { field: 'Value', type: 'quantitative' },

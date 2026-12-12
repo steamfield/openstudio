@@ -11,14 +11,10 @@ import {
 } from '../../test/data-step';
 import { notification, stackColumns, swapRowsAndColumns } from '../../test/recipe-controls';
 import { renderStudio } from '../../test/studio';
+import { header } from './data.test-support';
 
 function grid(studio: Studio) {
   return studio.getByRole('region', { name: 'Data editor' });
-}
-
-/** The Data editor's header cell for `column`. */
-function header(studio: Studio, column: string) {
-  return grid(studio).getByRole('columnheader', { name: new RegExp(`^${column} column, `) });
 }
 
 /** Draws Value by Region as bars, so Note is a column the chart does not use. */

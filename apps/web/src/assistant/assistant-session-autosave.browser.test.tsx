@@ -3,8 +3,8 @@
 import modelsRecording from '@openstudio/assistant/test/recordings/openai/acceptance-models.json';
 import twoParallelCallsRecording from '@openstudio/assistant/test/recordings/openai/two-parallel-calls.json';
 import { importDelimited } from '@openstudio/core/document';
-import { newProject, serializeProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { serializeProject } from '@openstudio/core/project';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { recordFor } from '@openstudio/library/chart-record';
 import { deleteDB } from 'idb';
 import { useEffect, useRef } from 'react';
@@ -16,8 +16,10 @@ import { openChart } from '../charts/chart-session';
 import { type EditorApi, EditorProvider, useEditor } from '../editor/EditorProvider';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { THEMES_DB } from '../store/open-theme-store';
+import { assistantChart } from '../test/assistant-projects';
 import { holdAutosave } from '../test/autosave';
 import { holdChartLock } from '../test/chart-lock';
+import { setHash } from '../test/studio';
 import type { AssistantSession, AssistantView } from './assistant-session';
 import {
   CUSTOM_BASE_URL,
@@ -30,12 +32,6 @@ import {
 } from './assistant-session.test-support';
 import { KEYS_DATABASE } from './keys/vault-names';
 import { useAssistant } from './useAssistant';
-
-function setHash(hash: string): void {
-  const url = new URL(location.href);
-  url.hash = hash;
-  history.replaceState(null, '', url);
-}
 
 async function resetBrowserStorage(): Promise<void> {
   await Promise.all([deleteDB(LIBRARY_DB), deleteDB(THEMES_DB), deleteDB(KEYS_DATABASE)]);
@@ -80,7 +76,7 @@ describe('useAssistant and editor autosave persistence', () => {
       return replayExchange(twoParallelCallsRecording.exchanges[1], signal);
     });
 
-    const seeded = newProject(structuredClone(revenueSpec));
+    const seeded = assistantChart();
     const { store } = await openStore();
     const meta = recordFor(seeded, null, Date.now());
     await store.put({ meta, body: serializeProject(seeded) });
@@ -176,8 +172,8 @@ describe('useAssistant and editor autosave persistence', () => {
       return createHeldStreamResponse(signal).response;
     });
     const { store } = await openStore();
-    const chartA = newProject(structuredClone(revenueSpec));
-    const chartB = newProject(structuredClone(revenueSpec));
+    const chartA = assistantChart();
+    const chartB = assistantChart();
     const metaA = recordFor(chartA, null, Date.now());
     const metaB = recordFor(chartB, null, Date.now());
     await store.put({ meta: metaA, body: serializeProject(chartA) });
@@ -259,7 +255,7 @@ describe('useAssistant and editor autosave persistence', () => {
       return replayExchange(twoParallelCallsRecording.exchanges[1], signal);
     });
 
-    const seeded = newProject(structuredClone(revenueSpec));
+    const seeded = assistantChart();
     const { store } = await openStore();
     const meta = recordFor(seeded, null, Date.now());
     await store.put({ meta, body: serializeProject(seeded) });
@@ -309,7 +305,10 @@ describe('useAssistant and editor autosave persistence', () => {
     });
 
     const imported = importDelimited(
-      'year,company,revenue\n2023,Amazon,575\n2024,Amazon,638\n',
+      dataTable([
+        { year: 2023, company: 'Amazon', revenue: 575 },
+        { year: 2024, company: 'Amazon', revenue: 638 },
+      ]).csv,
       () => crypto.randomUUID(),
     );
     const result = await ready().editor.importTable(imported, {
@@ -351,7 +350,7 @@ describe('useAssistant and editor autosave persistence', () => {
       heldSignal = signal;
       return createHeldStreamResponse(signal).response;
     });
-    const seeded = newProject(structuredClone(revenueSpec));
+    const seeded = assistantChart();
     const { store } = await openStore();
     const meta = recordFor(seeded, null, Date.now());
     await store.put({ meta, body: serializeProject(seeded) });
@@ -413,10 +412,7 @@ describe('useAssistant and editor autosave persistence', () => {
     expect(ready().view.transcript).toEqual(stopped);
 
     const base = ready().editor.state.history.present;
-    const outside = newProject({
-      ...structuredClone(revenueSpec),
-      chrome: { ...revenueSpec.chrome, title: 'Changed in another tab' },
-    });
+    const outside = assistantChart({ title: 'Changed in another tab' });
     ready().editor.dispatch({ type: 'outsideChartChanged', project: outside, base });
     await expect.poll(() => ready().editor.state.history.present).toBe(outside);
     expect(ready().view.transcript).toEqual(stopped);

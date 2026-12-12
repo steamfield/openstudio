@@ -1,5 +1,6 @@
 /** `mapDataChecks`: the warnings, place columns, tables that trigger several issues, and inputs before a geography is picked or invalid. */
 import { describe, expect, it } from 'vitest';
+import { dataTable } from '../../test/generate/tables-custom';
 import { type MapDataCheckInput, mapDataChecks } from './data-checks';
 import { stateFields, stateRows, usCounties, usStates } from './data-checks.test-support';
 
@@ -7,7 +8,7 @@ describe('mapDataChecks', () => {
   describe('one case per row of the RFC table', () => {
     it('coordinates-out-of-range lists the row numbers', () => {
       const issues = mapDataChecks({
-        rows: [
+        rows: dataTable([
           { Latitude: 40, Longitude: -100, Count: 1 },
           { Latitude: 35, Longitude: -90, Count: 2 },
           { Latitude: 95, Longitude: -100, Count: 3 },
@@ -15,7 +16,7 @@ describe('mapDataChecks', () => {
           { Latitude: 45, Longitude: -70, Count: 5 },
           { Latitude: 91, Longitude: -120, Count: 6 },
           { Latitude: 50, Longitude: 181, Count: 7 },
-        ],
+        ]).rows,
         fields: { Latitude: 'number', Longitude: 'number', Count: 'number' },
         kind: 'symbolMap',
         geography: usStates,
@@ -34,12 +35,12 @@ describe('mapDataChecks', () => {
 
     it('coordinates-swapped fires when most rows have latitudes over 90 and longitudes under 90', () => {
       const issues = mapDataChecks({
-        rows: [
+        rows: dataTable([
           { Latitude: -100, Longitude: 40, Count: 1 },
           { Latitude: -95, Longitude: 35, Count: 2 },
           { Latitude: -120, Longitude: 45, Count: 3 },
           { Latitude: 45, Longitude: -100, Count: 4 },
-        ],
+        ]).rows,
         fields: { Latitude: 'number', Longitude: 'number', Count: 'number' },
         kind: 'symbolMap',
         geography: usStates,
@@ -144,13 +145,13 @@ describe('mapDataChecks', () => {
   describe('place columns', () => {
     it('finds a column of five-digit numbers that match county FIPS codes, whatever its field type', () => {
       const issues = mapDataChecks({
-        rows: [
+        rows: dataTable([
           { FIPS: 41039, Rate: 1 },
           { FIPS: 41003, Rate: 2 },
           { FIPS: 41067, Rate: 3 },
           { FIPS: 49035, Rate: 4 },
           { FIPS: 49053, Rate: 5 },
-        ],
+        ]).rows,
         fields: { FIPS: 'number', Rate: 'number' },
         kind: 'choropleth',
         geography: usCounties,
@@ -161,11 +162,11 @@ describe('mapDataChecks', () => {
 
     it('a county column with a state column to match on has no county-needs-state', () => {
       const issues = mapDataChecks({
-        rows: [
+        rows: dataTable([
           { County: 'Washington County', State: 'Utah', Rate: 1 },
           { County: 'Lane County', State: 'Oregon', Rate: 2 },
           { County: 'Benton County', State: 'Oregon', Rate: 3 },
-        ],
+        ]).rows,
         fields: { County: 'text', State: 'text', Rate: 'number' },
         kind: 'choropleth',
         geography: usCounties,
@@ -194,6 +195,7 @@ describe('mapDataChecks', () => {
 
     it('returns several issues in the order of the RFC table', () => {
       const issues = mapDataChecks({
+        // Pasting these cells would change their types or values.
         rows: [
           { State: 'California', Year: 2020, Rate: '4.2%' },
           { State: 'California', Year: 2021, Rate: '4.5%' },
@@ -222,7 +224,7 @@ describe('mapDataChecks', () => {
   describe('before the geography is picked', () => {
     it('no-value-column runs on a table of dates', () => {
       const issues = mapDataChecks({
-        rows: [{ Start: '2020-01-01', End: '2020-02-01' }],
+        rows: dataTable([{ Start: '2020-01-01', End: '2020-02-01' }]).rows,
         fields: { Start: 'date', End: 'date' },
         kind: 'choropleth',
       });
@@ -231,7 +233,7 @@ describe('mapDataChecks', () => {
 
     it('no-coordinates runs on a symbol map without latitude and longitude', () => {
       const issues = mapDataChecks({
-        rows: [{ Name: 'Springfield', Count: 3 }],
+        rows: dataTable([{ Name: 'Springfield', Count: 3 }]).rows,
         fields: { Name: 'text', Count: 'number' },
         kind: 'symbolMap',
       });
@@ -240,6 +242,7 @@ describe('mapDataChecks', () => {
 
     it('runs no check that needs the geography or the match', () => {
       const text = mapDataChecks({
+        // Pasting these cells would change their types or values.
         rows: [
           { State: 'California', Year: 2020, Rate: '4.2%' },
           { State: 'California', Year: 2021, Rate: '4.5%' },
@@ -250,7 +253,7 @@ describe('mapDataChecks', () => {
         midpoint: 8,
       });
       const coordinates = mapDataChecks({
-        rows: [{ Latitude: 95, Longitude: -100, Count: 1 }],
+        rows: dataTable([{ Latitude: 95, Longitude: -100, Count: 1 }]).rows,
         fields: { Latitude: 'number', Longitude: 'number', Count: 'number' },
         kind: 'symbolMap',
       });
@@ -321,6 +324,7 @@ describe('mapDataChecks', () => {
 
     it('rows whose every place is empty report that no column matches, naming none', () => {
       const issues = noThrow({
+        // Pasting these cells would change their types or values.
         rows: [
           { State: '', Rate: 1 },
           { State: '', Rate: 2 },

@@ -1,4 +1,6 @@
 /** Editor births resolve defaults without retheming portable or duplicated documents. */
+
+// Historical first-run sample pins Clarity, its exact title, and the raw/edited sample JSON paths.
 import { newProject, parseProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { builtInTheme, CLARITY_SNAPSHOT } from '@openstudio/core/theme/built-in';
@@ -21,6 +23,7 @@ import {
   type Studio,
 } from '../../test/data-step';
 import { documentTrigger, RENDERED_DOWNLOAD, SAMPLE_TITLE } from '../../test/document-menu';
+import { savedProject } from '../../test/opened-chart-id';
 import { renderStudio } from '../../test/studio';
 import { chooseSample } from '../../test/visualize-step';
 import { workbookFile } from '../../test/xlsx-fixture';
@@ -32,15 +35,6 @@ function requiredBroadsheet() {
 }
 const broadsheet = requiredBroadsheet();
 const csv = 'name,value\nAlpha,10\nBeta,20';
-
-async function savedProject() {
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected a chart route.');
-  const { store } = await openStore();
-  const record = await store.get(route.id);
-  if (!record) throw new Error('Expected a saved chart.');
-  return parseProject(record.body);
-}
 
 async function expectTheme(studio: Pick<Studio, 'getByRole'>, themed: boolean, title: string) {
   const titleText = studio

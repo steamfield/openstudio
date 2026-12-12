@@ -16,6 +16,7 @@ import type { ThemeRecord } from './theme-types';
 
 const base = 'https://studio.example.org';
 const token = { currentToken: () => 'csrf', refreshToken: async () => null };
+// Deliberately opaque wire body: the HTTP adapter snapshots and forwards bytes without parsing a theme.
 const record: ThemeRecord = {
   meta: {
     id: 'herald',

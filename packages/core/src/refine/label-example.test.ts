@@ -3,6 +3,7 @@ import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { computeFieldFormatContext } from '@opendata-ai/openchart-core';
 import { expect, test } from 'vitest';
 import { refineProject } from '../../test/fixtures/refine-projects';
+import { dataTable } from '../../test/generate/tables-custom';
 import { chartOf } from '../spec-kind';
 import { formatExample, labelValues } from './label-example';
 
@@ -39,7 +40,7 @@ test.each([
   );
   const chart: ChartSpec =
     type === 'donut'
-      ? {
+      ? /* Inference needs the original channels before the gallery assigns fields. */ {
           mark: 'arc',
           encoding: {
             theta: { field: 'value', type: 'quantitative' },
@@ -47,7 +48,7 @@ test.each([
           },
           data,
         }
-      : {
+      : /* Inference needs the original channels before the gallery assigns fields. */ {
           mark: 'bar',
           encoding: {
             x: { field: 'value', type: 'quantitative' },
@@ -59,6 +60,7 @@ test.each([
 });
 
 test('percent stacks keep each finite value aligned with its category after gaps', () => {
+  // Inference needs the original channels before the gallery assigns fields.
   const chart: ChartSpec = {
     ...sample('bar'),
     mark: 'bar',
@@ -83,6 +85,7 @@ test.each([
   'row',
   'facet',
 ] as const)('percent bars normalize each category and %s group', (facet) => {
+  // Inference needs the original channels before the gallery assigns fields.
   const chart: ChartSpec = {
     ...sample('bar'),
     mark: 'bar',
@@ -92,14 +95,14 @@ test.each([
       color: { field: 'series', type: 'nominal' },
       [facet]: { field: 'panel', type: 'nominal' },
     },
-    data: [
+    data: dataTable([
       { category: 'A', panel: 'North', series: 'One', value: 20 },
       { category: 'A', panel: 'North', series: 'Two', value: 30 },
       { category: 'A', panel: 'South', series: 'One', value: 30 },
       { category: 'A', panel: 'South', series: 'Two', value: 70 },
       { category: 'B', panel: 'North', series: 'One', value: 10 },
       { category: 'B', panel: 'North', series: 'Two', value: 30 },
-    ],
+    ]).rows,
   };
   expect(labelValues(chart)).toEqual([0.4, 0.6, 0.3, 0.7, 0.25, 0.75]);
 });

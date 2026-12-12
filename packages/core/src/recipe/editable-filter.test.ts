@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { after, counter } from '../../test/fixtures/broken-recipe';
+import { dataTable } from '../../test/generate/tables-custom';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
 import { prepareProject, type StudioProject } from '../project';
@@ -27,7 +28,15 @@ const stackOf = (owner: 'data' | 'columns') =>
   }) satisfies RecipeStep;
 
 function projectWith(recipe: RecipeStep[]): StudioProject {
-  const table = tableProject(importDelimited('Name,Apple,Meta\nA,1,2\nB,3,4', counter('r')));
+  const table = tableProject(
+    importDelimited(
+      dataTable([
+        { Name: 'A', Apple: '1', Meta: '2' },
+        { Name: 'B', Apple: '3', Meta: '4' },
+      ]).csv,
+      counter('r'),
+    ),
+  );
   return prepareProject(table, recipe);
 }
 

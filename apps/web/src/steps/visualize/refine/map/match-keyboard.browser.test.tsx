@@ -89,6 +89,10 @@ test('Use moves focus to the next place’s first control', async () => {
 test('Leave off on the last place moves focus to the place before it', async () => {
   const studio = await renderStudio({ project: await statesMap(TABLES.unmatched) });
 
+  // Near matches load separately; the previous row must already have its first control.
+  await expect
+    .element(inspector(studio).getByRole('button', { name: 'Use Pennsylvania', exact: true }))
+    .toBeVisible();
   await pressFromKeyboard(studio, 'Leave Narnia off the map');
 
   await expectUndo(studio, 'Leave “Narnia” off the map');

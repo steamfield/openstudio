@@ -1,7 +1,7 @@
 /** Replays stored assistant changes through the reducer and the real inspector sections. */
-import { newProject, serializeProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { serializeProject } from '@openstudio/core/project';
 import { chartOf } from '@openstudio/core/spec-kind';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { recordFor } from '@openstudio/library/chart-record';
 import { deleteDB } from 'idb';
 import { useEffect } from 'react';
@@ -41,7 +41,7 @@ it.each([
     history.replaceState(null, '', location.pathname);
     await Promise.all([deleteDB(LIBRARY_DB), deleteDB(THEMES_DB)]);
   });
-  const project = newProject(structuredClone(revenueSpec));
+  const project = chartProject('line', { refine: 0 });
   const { store } = await openStore();
   const meta = recordFor(project, null, Date.now());
   await store.put({ meta, body: serializeProject(project) });

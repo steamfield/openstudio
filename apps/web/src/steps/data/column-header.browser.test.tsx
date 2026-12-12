@@ -1,8 +1,8 @@
 /** Column headers say how each column is read, and their menu changes the reading. */
 
-import { importDelimited } from '@openstudio/core/document';
-import { tableProject } from '@openstudio/core/new-chart';
 import { run } from '@openstudio/core/test/fixtures/operation-assertions';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import {
   columnButton,
@@ -14,17 +14,10 @@ import {
 } from '../../test/data-step';
 import { editCell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
+import { header, sourceValues } from './data.test-support';
 
 function grid(studio: Studio) {
   return studio.getByRole('region', { name: 'Data editor' });
-}
-
-/**
- * The header cell that holds `column`'s menu button, found by its name, which starts with the
- * button's. (A `filter({ has })` locator matched no header cell in Vitest's browser mode.)
- */
-function header(studio: Studio, column: string) {
-  return grid(studio).getByRole('columnheader', { name: new RegExp(`^${column} column, `) });
 }
 
 function undoButton(studio: Studio) {
@@ -40,12 +33,6 @@ async function chooseInMenu(studio: Studio, column: string, group: string, item:
     .getByRole('menuitem', { name: item, exact: true })
     .click();
   await expect.element(menu).not.toBeInTheDocument();
-}
-
-/** The values of `column` in the downloaded project's source rows, in row order. */
-async function sourceValues(studio: Studio, column: string): Promise<unknown[]> {
-  const project = await downloadProject(studio);
-  return project.source.map((row: Record<string, unknown>) => row[column]);
 }
 
 test('each header shows its type icon and name, and its reading only when that says more than the type', async () => {
@@ -204,7 +191,12 @@ test('a new number format re-reads the written values, and undo restores values 
 });
 
 test('a new date pattern re-reads the written dates', async () => {
-  const start = tableProject(importDelimited('Day,value\n03/04/2020,1\n05/06/2021,2'));
+  const start = pastedProject(
+    dataTable([
+      { Day: '03/04/2020', value: '1' },
+      { Day: '05/06/2021', value: '2' },
+    ]),
+  );
   const dayFirst = run(start, 'data.setColumnType', {
     column: 'Day',
     type: 'date',

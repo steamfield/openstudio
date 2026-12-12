@@ -6,8 +6,8 @@ import { openStore } from '../../store/open-store';
 import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../../test/assistant';
 import { holdChartLock } from '../../test/chart-lock';
 import { paste } from '../../test/clipboard';
+import { importCsvFile } from '../../test/data-step';
 import { renameDocument } from '../../test/document-menu';
-import { drag, fileTransfer } from '../../test/drag';
 import { DATASET, findDataKeys, QUESTION } from '../../test/find-data';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../../test/opendata';
 import { renderStudio } from '../../test/studio';
@@ -150,14 +150,7 @@ test('waiting controls return after importing a file', async () => {
     .getByRole('button', { name: 'Start a new chart Import action', exact: true })
     .click();
   await studio.getByRole('option', { name: 'Replace data · keep this design' }).click();
-  await drag(
-    dialog.getByRole('button', { name: 'Choose a local file', exact: true }),
-    'drop',
-    fileTransfer(
-      new File(['City,Population\nChicago,2700000\nIowa,100'], 'cities.csv', { type: 'text/csv' }),
-    ),
-  );
-  await dialog.getByRole('button', { name: 'Preview your data' }).click();
+  await importCsvFile(dialog, 'City,Population\nChicago,2700000\nIowa,100', 'cities.csv');
   await full(studio);
 });
 

@@ -1,7 +1,9 @@
 /** Covers the member and admin weekly usage reports: totals, ordering, removed members and past weeks. */
+
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import kimi from '@openstudio/assistant/test/recordings/openrouter/sdk-kimi-k3.1-pro-reasoning.json';
 import { addMember } from '../../helpers/accounts';
+import { wireUpstreams } from '../../helpers/upstream.test-support';
 import {
   ada,
   bea,
@@ -307,3 +309,5 @@ test('former members with equal spend sort by member id after name', async () =>
     ],
   });
 });
+
+wireUpstreams();

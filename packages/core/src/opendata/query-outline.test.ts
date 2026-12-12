@@ -1,9 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { revenueSpec } from '../../samples/patterns';
-import { ProjectFormatError } from '../errors';
-import { newProject, serializeProject } from '../project';
-import { parseEnvelope } from '../project-format/parse';
-import type { DataOrigin } from '../project-format/types';
 import { outlineQuery } from './query-outline';
 
 /** The outline of a query as an author sees it on a data plan: sources, filters, grouping, ordering, limit. */
@@ -12,25 +7,10 @@ const EMPTY = { sources: [], filters: [], grouping: [], ordering: [] };
 
 /**
  * Query shapes the outline must not misread (quoted names, BETWEEN, CASE, subqueries, semicolons,
- * set operations, odd limits), and the refusal sentences for a bad saved data origin.
+ * set operations and odd limits).
  */
 
 const EMPTY_OUTLINE = { sources: [], filters: [], grouping: [], ordering: [] };
-
-/** A version 2 file as this build saves it, read back as JSON. */
-function savedFile(): Record<string, unknown> {
-  return JSON.parse(serializeProject(newProject(revenueSpec)));
-}
-
-const validOrigin: DataOrigin = {
-  kind: 'opendata',
-  title: 'US GDP by year',
-  datasets: ['fred/gdp'],
-  sql: 'SELECT year, value FROM fred/gdp',
-  params: [],
-  retrievedAt: '2026-12-02T09:30:00Z',
-  url: 'https://www.opendata.ai/datasets/fred/gdp',
-};
 
 describe('outlining a query', () => {
   it('splits a WHERE on AND into one filter per condition', () => {
@@ -393,38 +373,5 @@ describe('outlining statements, CASE, FROM lists, OR and set operations', () => 
       ordering: ['state DESC'],
       limit: 5,
     });
-  });
-});
-
-describe('refusing a bad data origin', () => {
-  it.each<[string, Record<string, unknown>, string]>([
-    ['a kind other than opendata', { kind: 'csv' }, `"dataOrigin.kind" field must be 'opendata'.`],
-    ['an empty title', { title: '' }, `"dataOrigin.title" field must be non-empty text.`],
-    [
-      'an empty datasets list',
-      { datasets: [] },
-      `"dataOrigin.datasets" field must be a non-empty list of dataset names.`,
-    ],
-    ['an empty sql', { sql: '' }, `"dataOrigin.sql" field must be the query text.`],
-    ['a whitespace-only sql', { sql: ' \n\t' }, `"dataOrigin.sql" field must be the query text.`],
-    [
-      'a NaN param',
-      { params: [Number.NaN] },
-      `"dataOrigin.params" field must be a list of text, numbers, true, false or null.`,
-    ],
-    [
-      'an Infinity param',
-      { params: [1, Number.POSITIVE_INFINITY] },
-      `"dataOrigin.params" field must be a list of text, numbers, true, false or null.`,
-    ],
-    [
-      'a date without a time',
-      { retrievedAt: '2026-12-02' },
-      `"dataOrigin.retrievedAt" field must be a date and time such as 2026-12-02T09:30:00Z.`,
-    ],
-    ['an ftp url', { url: 'ftp://x' }, `"dataOrigin.url" field must be an http or https address.`],
-  ])('refuses %s, saying what the field must be', (_case, change, expected) => {
-    const open = () => parseEnvelope({ ...savedFile(), dataOrigin: { ...validOrigin, ...change } });
-    expect(open).toThrow(new ProjectFormatError(`The project's ${expected}`));
   });
 });

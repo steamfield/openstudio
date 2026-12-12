@@ -1,21 +1,33 @@
 /** Specs and helpers shared by the Embed section's browser tests. */
+
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import type { renderStudio } from '../../test/studio';
+import { generatedChart } from '../steps.test-support';
 
 export type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
-export const chart: ChartSpec = {
-  mark: 'bar',
-  animation: false,
-  chrome: { title: 'Rates & growth' },
-  data: [
-    { Year: '2023', Rate: 2, Confidential: 'withheld-secret-123' },
-    { Year: '2025', Rate: 4, Confidential: 'withheld-secret-456' },
+export const chart: ChartSpec = generatedChart('table', {
+  table: dataTable(
+    [
+      { Year: '2023', Rate: 2, Confidential: 'withheld-secret-123' },
+      { Year: '2025', Rate: 4, Confidential: 'withheld-secret-456' },
+    ],
+    { roles: { labels: ['Year'], values: ['Rate'] } },
+  ),
+  refine: 0,
+  title: 'Rates & growth',
+  edits: [
+    { name: 'data.setColumnType', input: { column: 'Year', type: 'text' } },
+    {
+      name: 'chartType.choose',
+      input: { type: 'column', assignment: { labels: ['Year'], values: ['Rate'] } },
+    },
+    { name: 'layout.setMotion', input: { choice: 'off' } },
   ],
-  fields: { Year: { type: 'text' }, Rate: { type: 'number' }, Confidential: { type: 'text' } },
-  encoding: { x: { field: 'Year', type: 'ordinal' }, y: { field: 'Rate', type: 'quantitative' } },
-};
+});
 
+// Expected publication output stays explicit so stripping confidential fields cannot define its own oracle.
 export const publicChart: ChartSpec = {
   ...chart,
   data: [

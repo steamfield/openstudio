@@ -1,8 +1,9 @@
 /** Exact, local requests for the source shapes an author can import. */
-import { chartTypeDef } from '@openstudio/core/chart-types/registry';
 import type { ColumnAssignment, GalleryTypeId } from '@openstudio/core/chart-types/types';
-import { applyOperation } from '@openstudio/core/operations/apply';
 import { newProject, type StudioProject } from '@openstudio/core/project';
+import { chartProject } from '@openstudio/core/test/generate/charts';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable, tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { expect, it } from 'vitest';
 import { nextStepExamples } from './next-step-examples';
 
@@ -53,16 +54,16 @@ it.each([
     ],
   },
 ])('offers supported requests for $name', ({ rows, expected }) => {
-  const project = newProject({ type: 'table', data: rows, columns: [] });
+  // Preserve authored numeric strings so the suggestion reads raw spec values, before a paste.
+  const project = newProject(tableSpec(rows));
   expect(nextStepExamples(project, { rows: true })).toEqual(expected);
 });
 
 it('uses current field types and omits hidden columns and authored identities', () => {
-  const project = newProject({
-    type: 'table',
-    data: [{ Record: 1, Private: 2, Date: '2025', State: 'Illinois', Rent: '1200' }],
-    columns: [],
-  });
+  const project = pastedProject(
+    dataTable([{ Record: 1, Private: 2, Date: '2025', State: 'Illinois', Rent: '1200' }]),
+  );
+  // Authored type and identity overrides must take precedence over the imported source.
   expect(
     nextStepExamples(
       {
@@ -82,18 +83,12 @@ function chart(
   type: GalleryTypeId = 'line',
   assignment: ColumnAssignment = { labels: ['year'], values: ['Rate'] },
 ) {
-  const project = newProject({
-    type: 'table',
-    data: [{ year: '2025-01-01', Rate: 5, Other: 3, State: 'Illinois' }],
-    columns: [],
+  return chartProject(type, {
+    refine: 0,
+    table: dataTable([{ year: '2025-01-01', Rate: 5, Other: 3, State: 'Illinois' }], {
+      roles: assignment,
+    }),
   });
-  const result = applyOperation(
-    project,
-    { name: 'chartType.choose', input: { type, assignment } },
-    { now: () => 0, newId: () => 'columns-stack' },
-  );
-  if (!result.ok) throw new Error(result.message);
-  return result.project;
 }
 
 it.each([
@@ -137,14 +132,13 @@ it.each([
 });
 
 it('omits the chart request the chart already shows for a category bar chart', () => {
-  const project = newProject({
-    type: 'table',
-    data: [{ State: 'Illinois', Rate: 5 }],
-    columns: [],
+  const project = chartProject('bar', {
+    refine: 0,
+    table: dataTable([{ State: 'Illinois', Rate: 5 }], {
+      roles: { labels: ['State'], values: ['Rate'] },
+    }),
   });
-  const spec = chartTypeDef('bar')?.build(project.spec, { labels: ['State'], values: ['Rate'] });
-  if (!spec) throw new Error('Expected a bar chart');
-  expect(nextStepExamples({ ...project, spec }, { rows: false })).toEqual([TITLE_REQUEST]);
+  expect(nextStepExamples(project, { rows: false })).toEqual([TITLE_REQUEST]);
 });
 
 it.each([
@@ -162,6 +156,7 @@ it.each([
   ...chrome
 }) => {
   const project = chart();
+  // These authored ChromeText shapes (including blanks) are the input being classified.
   expect(
     nextStepExamples({ ...project, spec: { ...project.spec, chrome } }, { rows: false }),
   ).toEqual(expected);
@@ -169,6 +164,7 @@ it.each([
 
 it('names columns by their field label', () => {
   const project = chart('bar');
+  // Conflicting authored labels check that the prepared spec’s current label wins.
   expect(
     nextStepExamples(
       {
@@ -204,11 +200,7 @@ it('offers requests for the current prepared columns', () => {
       {
         ...project,
         chartType: 'table',
-        spec: {
-          type: 'table',
-          data: [{ period: '2025-01-01', total: 5 }],
-          columns: [{ key: 'period' }, { key: 'total' }],
-        },
+        spec: tableSpec([{ period: '2025-01-01', total: 5 }]),
       },
       { rows: true },
     ),

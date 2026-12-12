@@ -1,6 +1,8 @@
 /** Covers credential verification, encryption, replacement and safe failure responses. */
+
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { createKeyring } from '../../../src/assistant-proxy/keyring';
+import { wireUpstreams } from '../../helpers/upstream.test-support';
 import {
   DEFAULTS,
   type Fixture,
@@ -200,3 +202,5 @@ test.each([401, 503])('key refusal %s masks every echoed credential', async (sta
   expect(JSON.stringify(f.records)).not.toContain(KEY);
   expect(f.deps.db.query('SELECT * FROM provider_key').all()).toEqual([]);
 });
+
+wireUpstreams();

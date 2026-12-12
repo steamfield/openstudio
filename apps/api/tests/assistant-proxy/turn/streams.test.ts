@@ -1,4 +1,5 @@
 /** Exercises recorded provider turns, native replay and safe failures through accounts HTTP. */
+
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import type { OrganizationProvider, TurnFrame } from '@openstudio/assistant/proxy-wire';
 import { readTurnFrames } from '@openstudio/assistant/proxy-wire';
@@ -11,6 +12,7 @@ import { createLogger } from '../../../src/logging';
 import type { TurnBody } from '../../../src/schemas/assistant';
 import { accountsDeps, addMember, type Browser, setUp, signIn } from '../../helpers/accounts';
 import { connectTo, fakeProvider } from '../../helpers/fake-provider';
+import { wireUpstreams } from '../../helpers/upstream.test-support';
 
 const fake = fakeProvider();
 const now = Date.UTC(2026, 11, 9, 12);
@@ -42,7 +44,7 @@ beforeEach(() => {
     'DELETE FROM setting; DELETE FROM model_allow; DELETE FROM provider_key; DELETE FROM assistant_usage; DELETE FROM assistant_limit',
   );
   deps.db.run("INSERT INTO setting VALUES ('assistant.enabled', '1')");
-  fake.requests.length = 0;
+  fake.reset();
   logs.length = 0;
 });
 afterAll(async () => {
@@ -340,3 +342,5 @@ for (const [name, message, expected] of [
     expect(deps.db.query('SELECT * FROM assistant_usage').all()).toEqual([]);
   });
 }
+
+wireUpstreams();

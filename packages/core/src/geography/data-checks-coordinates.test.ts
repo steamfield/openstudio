@@ -1,6 +1,7 @@
 /** `mapDataChecks`: blank and text coordinates, symbol maps placed on regions and choropleths on coordinates. */
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { dataTable } from '../../test/generate/tables-custom';
 import { mapDataChecks } from './data-checks';
 import { usStatesChecked } from './data-checks.test-support';
 
@@ -128,10 +129,10 @@ describe('mapDataChecks', () => {
 
   it('a symbol map placed on regions does not check its blank coordinates', () => {
     const issues = mapDataChecks({
-      rows: [
+      rows: dataTable([
         { State: 'Texas', Lat: null, Lon: null },
         { State: 'Ohio', Lat: 40, Lon: -83 },
-      ],
+      ]).rows,
       fields: { State: 'text', Lat: 'number', Lon: 'number' },
       kind: 'symbolMap',
       geography: usStatesChecked,
@@ -144,10 +145,10 @@ describe('mapDataChecks', () => {
 describe('mapDataChecks', () => {
   it('a symbol map matched on regions runs the place checks and not the coordinate ones', () => {
     const issues = mapDataChecks({
-      rows: [
+      rows: dataTable([
         { State: 'Texas', Latitude: 95, Longitude: -100 },
         { State: 'Atlantis', Latitude: 30, Longitude: -90 },
-      ],
+      ]).rows,
       fields: { State: 'text', Latitude: 'number', Longitude: 'number' },
       kind: 'symbolMap',
       geography: usStatesChecked,
@@ -168,10 +169,10 @@ describe('mapDataChecks', () => {
 describe('mapDataChecks', () => {
   it('a symbol map with a place column and no coordinates has no no-coordinates', () => {
     const issues = mapDataChecks({
-      rows: [
+      rows: dataTable([
         { State: 'Texas', Count: 3 },
         { State: 'Ohio', Count: 5 },
-      ],
+      ]).rows,
       fields: { State: 'text', Count: 'number' },
       kind: 'symbolMap',
       geography: usStatesChecked,
@@ -183,10 +184,10 @@ describe('mapDataChecks', () => {
 describe('mapDataChecks', () => {
   it('a choropleth on a table of coordinates and no places points at a symbol map', () => {
     const issues = mapDataChecks({
-      rows: [
+      rows: dataTable([
         { City: 'Houston', Lat: 29.76, Lon: -95.37, Visits: 10 },
         { City: 'Columbus', Lat: 39.96, Lon: -83, Visits: 20 },
-      ],
+      ]).rows,
       fields: { City: 'text', Lat: 'number', Lon: 'number', Visits: 'number' },
       kind: 'choropleth',
       geography: usStatesChecked,
@@ -207,10 +208,10 @@ describe('mapDataChecks', () => {
 describe('mapDataChecks', () => {
   it('a choropleth on coordinates beside a column of places offers a symbol map, not a place column', () => {
     const issues = mapDataChecks({
-      rows: [
+      rows: dataTable([
         { State: 'Texas', Lat: 29.76, Lon: -95.37, Visits: 10 },
         { State: 'Ohio', Lat: 39.96, Lon: -83, Visits: 20 },
-      ],
+      ]).rows,
       fields: { State: 'text', Lat: 'number', Lon: 'number', Visits: 'number' },
       kind: 'choropleth',
       geography: usStatesChecked,

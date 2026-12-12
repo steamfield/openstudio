@@ -36,7 +36,8 @@ export type TableKind =
   | 'budget'
   | 'distribution'
   | 'places'
-  | 'cities';
+  | 'cities'
+  | 'custom';
 
 /** The place set a table of places is keyed to, and the columns that name the place. */
 export interface PlaceKeys {

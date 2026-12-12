@@ -2,7 +2,8 @@
 
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import { sseResponse } from '@openstudio/assistant/test/sse';
-import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
+import { chartProject } from '@openstudio/core/test/generate/charts';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { connected, held } from './conversation.test-support';
 import { forgetKey } from './keys/vault';
@@ -185,7 +186,16 @@ it('a Sorting change marks only the Sorting section', async () => {
       () => sseResponse(frames),
       () => sseResponse(title.exchanges[1].events.map(({ frame }) => frame)),
     ],
-    refineProject('column'),
+    chartProject('column', {
+      refine: 0,
+      table: dataTable(
+        [
+          { company: 'Acme', revenue: 20 },
+          { company: 'Beta', revenue: 30 },
+        ],
+        { roles: { labels: ['company'], values: ['revenue'] } },
+      ),
+    }),
   );
   await studio.request.fill('Sorting');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();

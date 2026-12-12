@@ -1,6 +1,8 @@
 /** Covers bounded provider requests and cancellation through the accounts routes. */
+
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { connectTo } from '../../helpers/fake-provider';
+import { wireUpstreams } from '../../helpers/upstream.test-support';
 import { type Fixture, fixture, KEY, putKey, refusal } from './fixture';
 
 let f: Fixture;
@@ -84,3 +86,5 @@ test.each(
   ).toEqual([]);
   if (method === 'PUT') expect(f.deps.db.query('SELECT * FROM provider_key').all()).toEqual([]);
 });
+
+wireUpstreams();

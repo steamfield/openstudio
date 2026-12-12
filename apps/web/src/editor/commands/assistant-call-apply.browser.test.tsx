@@ -1,23 +1,18 @@
 /** Exercises applyAssistantCall: undo entry labels, no-op calls, interruptions, edit-group closes and lock loss. */
-
 import { importDelimited } from '@openstudio/core/document';
 import { undoLabel } from '@openstudio/core/history';
-import { tableProject } from '@openstudio/core/new-chart';
-import { applyOperation } from '@openstudio/core/operations/apply';
-import { newProject, type StudioProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+import type { StudioProject } from '@openstudio/core/project';
 import { chartOf } from '@openstudio/core/spec-kind';
+import { chartProject } from '@openstudio/core/test/generate/charts';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { describe, expect, it } from 'vitest';
 import { holdChartLock } from '../../test/chart-lock';
 import { commandDeps } from '../../test/command-deps';
-import {
-  type EditorAction,
-  type EditorState,
-  editorReducer,
-  initialEditorState,
-} from '../state/state';
+import { editorState } from '../../test/fixtures/editor-state-fixtures';
+import { type EditorAction, editorReducer } from '../state/state';
 import {
   addPeakNoteCall,
+  assistantProject,
   firstNoteId,
   INITIAL_TITLE,
   mountEditorWithDraftField,
@@ -28,10 +23,7 @@ import { createCommands } from './commands';
 import { applyAssistantCall } from './run-operation';
 
 function liveDeps(project: StudioProject) {
-  let state: EditorState = {
-    ...initialEditorState(),
-    history: { past: [], present: project, future: [] },
-  };
+  let state = editorState(project);
   const actions: EditorAction[] = [];
   const deps = commandDeps({
     getState: () => state,
@@ -54,24 +46,21 @@ function liveDeps(project: StudioProject) {
 }
 
 function lineProjectWithUnusedColumn(): StudioProject {
-  let id = 0;
-  const imported = importDelimited('year,value,Note\n2019,1,a\n2020,2,b', () => String(++id));
-  const table = tableProject(imported);
-  const charted = applyOperation(
-    table,
-    {
-      name: 'chartType.choose',
-      input: { type: 'line', assignment: { labels: ['year'], values: ['value'] } },
-    },
-    { now: () => 0, newId: () => String(++id) },
-  );
-  if (!charted.ok) throw new Error(charted.message);
-  return charted.project;
+  return chartProject('line', {
+    refine: 0,
+    table: dataTable(
+      [
+        { year: '2019', value: 1, Note: 'a' },
+        { year: '2020', value: 2, Note: 'b' },
+      ],
+      { roles: { labels: ['year'], values: ['value'] } },
+    ),
+  });
 }
 
 describe('applyAssistantCall', () => {
   it('keeps the opening call label across add-note, move-note and chart-type change in one undo entry', () => {
-    const initial = newProject(structuredClone(revenueSpec));
+    const initial = assistantProject;
     const harness = liveDeps(initial);
     const reply = newReply('reply-three');
 
@@ -122,7 +111,7 @@ describe('applyAssistantCall', () => {
   });
 
   it('labels the next entry from the new call after a reply returns to its starting project', () => {
-    const initial = newProject(structuredClone(revenueSpec));
+    const initial = assistantProject;
     const harness = liveDeps(initial);
     const reply = newReply('reply-return');
 
@@ -160,7 +149,7 @@ describe('applyAssistantCall', () => {
   });
 
   it('does not let a no-op first call record or name a later entry', () => {
-    const initial = newProject(structuredClone(revenueSpec));
+    const initial = assistantProject;
     const harness = liveDeps(initial);
     const reply = newReply('reply-noop');
 
@@ -189,7 +178,7 @@ describe('applyAssistantCall', () => {
   });
 
   it('splits a reply interrupted by a manual edit so whole-reply undo refuses', () => {
-    const initial = newProject(structuredClone(revenueSpec));
+    const initial = assistantProject;
     const harness = liveDeps(initial);
     const reply = newReply('reply-split');
 
@@ -238,7 +227,7 @@ describe('applyAssistantCall', () => {
   });
 
   it('closes nothing when editGroupClosed names another group, and splits on a matching close', () => {
-    const initial = newProject(structuredClone(revenueSpec));
+    const initial = assistantProject;
     const harness = liveDeps(initial);
     const reply = newReply('reply-close');
 

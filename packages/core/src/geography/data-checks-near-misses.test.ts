@@ -1,5 +1,6 @@
 /** `mapDataChecks`: near misses that must not fire a check. */
 import { describe, expect, it } from 'vitest';
+import { dataTable } from '../../test/generate/tables-custom';
 import { mapDataChecks } from './data-checks';
 import { geoOf, stateFields, stateRows, usStates } from './data-checks.test-support';
 import { featureIndex } from './feature-index';
@@ -12,10 +13,10 @@ describe('mapDataChecks', () => {
   describe('near misses', () => {
     it('places-in-headers needs three matching headers, not two', () => {
       const issues = mapDataChecks({
-        rows: [
+        rows: dataTable([
           { State: 'Utah', Texas: 1, Ohio: 2 },
           { State: 'Oregon', Texas: 3, Ohio: 4 },
-        ],
+        ]).rows,
         fields: { State: 'text', Texas: 'number', Ohio: 'number' },
         kind: 'choropleth',
         geography: usStates,
@@ -25,6 +26,7 @@ describe('mapDataChecks', () => {
 
     it('several-rows-per-place needs more than half the matched places to repeat', () => {
       const issues = mapDataChecks({
+        // Pasting these cells would change their types or values.
         rows: [
           { State: 'California', Year: 2020, Rate: 1 },
           { State: 'California', Year: 2021, Rate: 2 },
@@ -113,12 +115,12 @@ describe('mapDataChecks', () => {
 
     it('value-is-text stays quiet for a column of categories', () => {
       const issues = mapDataChecks({
-        rows: [
+        rows: dataTable([
           { State: 'California', Party: 'Red' },
           { State: 'Texas', Party: 'Blue' },
           { State: 'Ohio', Party: 'Red' },
           { State: 'Utah', Party: 'Green' },
-        ],
+        ]).rows,
         fields: { State: 'text', Party: 'text' },
         kind: 'choropleth',
         geography: usStates,
@@ -129,12 +131,12 @@ describe('mapDataChecks', () => {
 
     it('value-is-text stays quiet when fewer than half the cells parse as numbers', () => {
       const issues = mapDataChecks({
-        rows: [
+        rows: dataTable([
           { State: 'California', Tag: '4.2%' },
           { State: 'Texas', Tag: 'Red' },
           { State: 'Ohio', Tag: 'Blue' },
           { State: 'Utah', Tag: 'Green' },
-        ],
+        ]).rows,
         fields: { State: 'text', Tag: 'text' },
         kind: 'choropleth',
         geography: usStates,
@@ -145,11 +147,11 @@ describe('mapDataChecks', () => {
 
     it('no-value-column stays quiet when a text category sits beside the place column', () => {
       const issues = mapDataChecks({
-        rows: [
+        rows: dataTable([
           { State: 'California', Party: 'Red' },
           { State: 'Texas', Party: 'Blue' },
           { State: 'Ohio', Party: 'Red' },
-        ],
+        ]).rows,
         fields: { State: 'text', Party: 'text' },
         kind: 'choropleth',
         geography: usStates,
@@ -159,13 +161,13 @@ describe('mapDataChecks', () => {
 
     it('coordinates-out-of-range, not swapped, when a minority of rows look swapped', () => {
       const issues = mapDataChecks({
-        rows: [
+        rows: dataTable([
           { Latitude: 40, Longitude: -100, Count: 1 },
           { Latitude: 95, Longitude: 40, Count: 2 },
           { Latitude: 35, Longitude: -90, Count: 3 },
           { Latitude: 120, Longitude: -30, Count: 4 },
           { Latitude: 45, Longitude: -70, Count: 5 },
-        ],
+        ]).rows,
         fields: { Latitude: 'number', Longitude: 'number', Count: 'number' },
         kind: 'symbolMap',
         geography: usStates,

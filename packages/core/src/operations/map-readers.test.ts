@@ -3,25 +3,24 @@
  * exact undo label, every refusal with its sentence, and the readings Refine's Readers section
  * shows. Maps are built by the real `chartType.choose` over pasted tables.
  */
-import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { refineProject } from '../../test/fixtures/refine-projects';
-import { applied, pastedTable, run, symbolMapOf } from '../../test/fixtures/symbol-map-tables';
+import {
+  applied,
+  mapIn,
+  pastedTable,
+  run,
+  symbolMapOf,
+} from '../../test/fixtures/symbol-map-tables';
+import { dataTable } from '../../test/generate/tables-custom';
 import type { StudioProject } from '../project';
-import { mapOf } from '../spec-kind';
 import { defaultTooltipLine, mapKeys, mapTooltipColumns, mapTooltipFields } from './map-readers';
 
-const CITIES = [
+const CITIES = dataTable([
   { City: 'Austin', Region: 'South', Lat: 30.27, Lon: -97.74, Visits: 120 },
   { City: 'Boston', Region: 'Northeast', Lat: 42.36, Lon: -71.06, Visits: 80 },
   { City: 'Denver', Region: 'West', Lat: 39.74, Lon: -104.99, Visits: 64 },
-];
-
-function mapIn(project: StudioProject): GeoMapSpec {
-  const map = mapOf(project.spec);
-  if (!map) throw new Error('Expected a map.');
-  return map;
-}
+]).rows;
 
 /** The symbol map of the cities, sized by Visits, after `calls`. */
 function cities(...calls: [string, unknown][]): StudioProject {

@@ -3,34 +3,20 @@
  * picture draws them without loading any bundled set, and the file is never rewritten by drawing.
  * The server's loader rejects every set, so a test that needed one would fail.
  */
+
 import { afterEach, expect, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { StaticFont } from '@opendata-ai/openchart-vanilla/static-png';
-import { GeographyLoadError } from '@openstudio/core/errors';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
-import {
-  BUNDLED_GEOGRAPHY_NAMES,
-  type BundledGeographyId,
-  type LoadedGeography,
-} from '@openstudio/core/geography/types';
 import { parseProject, serializeProject } from '@openstudio/core/project';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
-import { FONT_FILES } from '@openstudio/fonts';
 import { uploadedChoropleth, uploadFixture } from '@openstudio/geography/test/uploaded-project';
 import { createFileStore, type FileStore } from '../../src/file-store/file-store';
 import { saveChart } from '../../src/mcp/chart-target';
-import { createRenderDeps } from '../../src/mcp/render';
+import { unreachable } from '../helpers/geography';
 import { mcpClient } from '../helpers/mcp-client';
 import { tempFolder } from '../helpers/temp-folder';
-
-const fonts: StaticFont[] = await Promise.all(
-  FONT_FILES.map(async (face) => ({
-    ...face,
-    data: await readFile(new URL(import.meta.resolve(`@openstudio/fonts/files/${face.file}`))),
-  })),
-);
-const render = createRenderDeps(fonts);
+import { render } from './render.test-support';
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -38,12 +24,6 @@ afterEach(async () => {
 });
 
 /** Rejects as `loadGeography` does when a set's atlas chunk cannot be fetched. */
-const unreachable = (id: BundledGeographyId): Promise<LoadedGeography> =>
-  Promise.reject(
-    new GeographyLoadError(BUNDLED_GEOGRAPHY_NAMES[id], {
-      cause: new TypeError('Failed to fetch'),
-    }),
-  );
 
 async function workspace() {
   const folder = tempFolder('openstudio-mcp-upload-');

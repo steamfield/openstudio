@@ -1,3 +1,4 @@
+import { dragAbove, listRow, openColumn } from './open-column.test-support';
 /** Named undo for table and map Refine controls in the rendered editor. */
 
 import { newProject } from '@openstudio/core/project';
@@ -8,7 +9,6 @@ import {
   chooseSample,
   preview,
   readDocument,
-  type Studio,
   sectionHead,
   select,
 } from '../../../test/visualize-step';
@@ -17,26 +17,6 @@ const repeatedRateTable = {
   ...ratesTable,
   columns: [...ratesTable.columns, { key: 'Rate', label: 'Change rate' }],
 };
-
-/** The Columns list row for `heading`. */
-function listRow(studio: Studio, heading: string) {
-  return studio
-    .getByRole('grid', { name: 'Columns', exact: true })
-    .getByRole('row', { name: heading, exact: true });
-}
-
-/** Opens a column's settings by pressing its heading in the Columns list. */
-async function openColumn(studio: Studio, heading: string) {
-  await listRow(studio, heading).getByRole('button', { name: heading, exact: true }).click();
-}
-
-/** Drags `heading`'s row by its handle onto the top edge of `above`'s row. */
-async function dragAbove(studio: Studio, heading: string, above: string) {
-  await studio.userEvent.dragAndDrop(listRow(studio, heading), listRow(studio, above), {
-    sourcePosition: { x: 20, y: 12 },
-    targetPosition: { x: 20, y: 2 },
-  });
-}
 
 test('moving Rate before Year leaves a named undo step', async () => {
   const studio = await renderStudio({ project: newProject(ratesTable) });

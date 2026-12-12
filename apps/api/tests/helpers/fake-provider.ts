@@ -4,6 +4,7 @@ import { createModelClient } from '@openstudio/assistant/providers';
 import type { OrganizationProvider } from '@openstudio/assistant/proxy-wire';
 import { sseResponse } from '@openstudio/assistant/test/sse';
 import type { AssistantDeps } from '../../src/assistant-proxy/deps';
+import { upstream } from './upstream';
 
 /** A queued provider response, including an optional held SSE stream. */
 export type FakeProviderResponse =
@@ -20,6 +21,8 @@ export interface ProviderRequest {
 /** A fake provider with per-path response queues. */
 export interface FakeProvider {
   requests: ProviderRequest[];
+  /** Drops pending responses and prior requests between tests sharing this server. */
+  reset(): void;
   /** Queues the next response for a pathname. */
   enqueue(path: string, response: FakeProviderResponse): void;
   /** Returns the base URL expected by a provider adapter. */
@@ -33,55 +36,54 @@ export interface FakeProvider {
  */
 export function fakeProvider(): FakeProvider {
   const requests: ProviderRequest[] = [];
-  const queues = new Map<string, FakeProviderResponse[]>();
-  const server = Bun.serve({
-    port: 0,
-    async fetch(request) {
-      const path = new URL(request.url).pathname;
-      const raw = await request.text();
-      const entry: ProviderRequest = {
-        method: request.method,
-        path,
-        headers: Object.fromEntries(request.headers),
-        body: raw ? JSON.parse(raw) : null,
-        hungUp: request.signal.aborted,
-      };
-      requests.push(entry);
-      request.signal.addEventListener(
-        'abort',
-        () => {
-          entry.hungUp = true;
-        },
-        { once: true },
-      );
-      const queued = queues.get(path)?.shift();
-      if (!queued)
-        return Response.json(
-          { error: { message: `No queued response for ${path}` } },
-          { status: 500 },
-        );
-      if ('json' in queued) return Response.json(queued.json, { status: queued.status });
-      if (!queued.hold) return sseResponse(queued.frames, queued.status, request.signal);
-      return new Response(
-        new ReadableStream<Uint8Array>({
-          start(controller) {
-            for (const frame of queued.frames) controller.enqueue(new TextEncoder().encode(frame));
-            request.signal.addEventListener('abort', () => controller.close(), { once: true });
-          },
-          cancel() {
-            entry.hungUp = true;
-          },
-        }),
-        { status: queued.status ?? 200, headers: { 'content-type': 'text/event-stream' } },
-      );
-    },
-  });
+  const network = upstream();
+  const server = network.listen();
   return {
     requests,
-    enqueue(path, response) {
-      const queue = queues.get(path) ?? [];
-      queue.push(response);
-      queues.set(path, queue);
+    reset() {
+      network.reset();
+      requests.length = 0;
+    },
+    enqueue(path, queued) {
+      network.use({
+        method: path.endsWith('/models') || path.endsWith('/key') ? 'GET' : 'POST',
+        url: path.includes(':streamGenerateContent') ? `${path}?alt=sse` : path,
+        once: true,
+        async respond(request) {
+          const path = new URL(request.url).pathname;
+          const raw = await request.text();
+          const entry: ProviderRequest = {
+            method: request.method,
+            path,
+            headers: Object.fromEntries(request.headers),
+            body: raw ? JSON.parse(raw) : null,
+            hungUp: request.signal.aborted,
+          };
+          requests.push(entry);
+          request.signal.addEventListener(
+            'abort',
+            () => {
+              entry.hungUp = true;
+            },
+            { once: true },
+          );
+          if ('json' in queued) return Response.json(queued.json, { status: queued.status });
+          if (!queued.hold) return sseResponse(queued.frames, queued.status, request.signal);
+          return new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                for (const frame of queued.frames)
+                  controller.enqueue(new TextEncoder().encode(frame));
+                request.signal.addEventListener('abort', () => controller.close(), { once: true });
+              },
+              cancel() {
+                entry.hungUp = true;
+              },
+            }),
+            { status: queued.status ?? 200, headers: { 'content-type': 'text/event-stream' } },
+          );
+        },
+      });
     },
     baseUrl(provider) {
       const url = server.url.origin;
@@ -89,6 +91,7 @@ export function fakeProvider(): FakeProvider {
     },
     async close() {
       await server.stop(true);
+      network.assertAllHandled();
     },
   };
 }

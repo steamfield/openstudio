@@ -363,10 +363,31 @@ Lanes 5/a and 5/c add Vitest, node or `bun test` cases for moved Playwright case
 - Final gate: changed browser files 5/5 in a loop on prod; `rr vitest-ci` all six shards green (12,063 tests); `rr gate` 10/10.
 
 ## Follow-ups
-- No test covers a Visualize consumer mounting with a mark already set (a Visualize change pressed from the Data step, which unmounts Visualize). The hand-editable second pass never reached that path, because Visualize tabs force-mount.
-- `mcp.now` is still a separate clock for MCP tool writes in accounts mode. Production defaults agree (both Date.now), so only tests can diverge; fold it into the app clock when next touching the MCP options.
-- Duration records leave out import and browser setup (the JSON report spans first test start to last test end). If CI shards drift apart after a refresh, record the file-level duration from a blob report instead.
-- The editor preview (`apps/web/src/editor/canvas/Preview.tsx`) likely keeps fallback metrics when a bundled face (Inter, Source Serif) finishes loading after the first draw, as the site did before 3/b; the embed redraws after `document.fonts.ready` but not for faces that start loading later. Verify each with a late FontFace, and fix in `packages/mount` so all three paths share it.
+
+Closeout on `deliver/test-closeout`, 2026-12-12. The appendix records the original loaded run.
+
+- Closed — `change-target.browser.test.tsx` presses an assistant change from Data. Annotate mounts with Tooltips marked, expanded and showing the changed fields. Initializing a disclosure as already revealed left it closed and failed the test.
+- Closed — `AssistantPanel` uses empty requests for focus. Leaving Find data clears the draft. Theme export gathers all missing asset ids once, in order. The store's `allowWrite` owns the reserved-id rule. Import checks it before uploading fonts because relying on the final save alone left an orphaned upload.
+- Closed — Vitest derived action deadlines from the remaining test time. The Playwright provider now gives locator actions the same five seconds as condition waits in every Chromium project. A temporary missing-control probe covered click, double and triple click, hover, fill and clear. No test asserts elapsed time.
+- Closed — Pagefind normally fetches and compiles WebAssembly in a worker. When that worker cannot load, the page fetches the index and compiles the module itself. Removing either `connect-src 'self'` or `'wasm-unsafe-eval'` failed the fallback search in `apps/site/e2e/routes.spec.ts`. Both stay.
+- Closed — Astro and the browser tests now share `annotateStills` and `refineStills`. Changing either desktop or phone height breaks the corresponding comparison. The empty Title and Y axis title drafts have separate Undo cases.
+- Closed — startup purge uses the clock supplied to accounts bootstrap. The daily purge, live backups and MCP writes read the same clock. Tests drive the production server entry point with a fixed time and advance its daily timer, and check MCP writes through the app.
+- Closed — a real bundled face loaded after the first draw left fallback measurements in the preview and embed. `watchDraws` in `packages/mount` now asks a chart or map to remeasure when a matching face arrives. Tables reflow without losing their search. Preview, embed and image export each compare the late result with a fresh render.
+- Open after landing — refresh `scripts/vitest-durations.json` from all six CI reports and log the shard, demo and site job times against 13.9, 13.4 and 11.4 minutes in `test-suite-consolidation.md`. Rebalance if the slowest shard exceeds the fastest by more than 20%. If the reports miss enough import and setup time to skew the balance, use file-level blob durations.
+
+### Review of the long cases
+
+The 35 rows below predate the earlier splits. The current tests group steps only where one step supplies the state needed by the next.
+
+| Cases from the appendix | Current coverage and reason |
+| --- | --- |
+| Text fields, Text summary, note controls, alt text | `AnnotateTab` has adjacent edits to check undo isolation and separate guidance and clearing cases. `AnnotationsSection` separates text, connector and phone settings. Alt text must survive a type switch. |
+| Key lifecycle, limit precision, assistant usage | The unreadable key and its replacement are separate tests. The two removal cases exercise a concurrent removal and retention of the entire catalog respectively. Precision errors and a removed member live in `refusals` and `limits`. Each account-menu row checks a distinct response. |
+| Backup refresh, deleted file, attribution | The refresh cases each observe one backup through the status response. Deletion needs a folder save. Separate member and agent writes cover different authors. Consecutive conflicts catch a cached editor name after a rename. |
+| Suggestions, grouping, county picker, readers, layout | Each suggestion or grouping case follows one selection through rendering and undo. County Change and Cancel are separate outcomes. Zoom undo, tooltip order, and theme snapshot history each need the preceding state. |
+| Title focus, version 1 import, request highlighting | Typing replaces the title selected by the click. The filtered migration and the colors of one JSON request each have one result. |
+| OpenData author journey, check requests, own key | Query correction, import, charting and repeated refusal have separate cases. Check prefill, reopening, replacement and sending are tested separately. A second workspace exposes a leaked host preference. |
+| Walkthrough seek, wrapped entries, Publish, demo replay | Play uses the state left by seeking. The two viewport rows each measure a wrapped layout. Publish checks a single constrained ending. Replay must start from the completed run to catch stale state. |
 
 ## Appendix: single tests over 8 s on the loaded Linux run
 
@@ -409,9 +430,3 @@ From `rr vitest-ci` on prod after phase 1 (six shards on one host, so times are 
 | 8198 | apps/web/src/library/attribution.browser.test.tsx | member and agent writes update the preview and replace Ada’s own Undo label |
 | 8141 | apps/site/src/demo/test/describe-demo.ts | case 2: full play and Replay match the server project, Undo and fields |
 | 8133 | apps/web/src/steps/visualize/layout/theme-notices.browser.test.tsx | an updated theme keeps the snapshot until Apply, and Undo and Redo restore the notice and drawing |
-- Some failing browser assertions time out at the 30 s test limit instead of the 5 s element wait (seen by lane 4/a under several breaks): a locator action waiting on a missing element runs to the test timeout. Failures then cost 30 s each on CI; find which commands wait on the test timeout and give them the 5 s default.
-- Product guards that duplicate each other, found by lane 4/e (a test fails only when both are broken): the next-step composer is cleared at `next-step` line 121 and again through `setDraft(request.text)` at line 101; theme export's missing asset is refused at `theme-library.ts:370` and `:374`; importing over a built-in at `theme-library.ts:338` and `theme-record.ts:70`. Pick one owner for each and remove the other.
-- Site search works with `'wasm-unsafe-eval'` removed from the page policy and with `'self'` dropped from connect-src (lane 5b): find whether Pagefind needs either and drop what it doesn't, or pin why it stays.
-- `createBackups({ now: Date.now })` and `store.purge(Date.now() - RETENTION_MS)` in `apps/api/src/main.ts` still read the system clock in accounts mode (with `mcp.now`); production clocks agree, only tests can diverge.
-- After merge: refresh `scripts/vitest-durations.json` from main's first CI run's shard reports and log the six shard, demo and site job times against the RFC baseline (13.9, 13.4 and 11.4 min); decide shard 1's weighting from those numbers.
-- The annotate and refine landing tests still copy their Astro still markup (`annotate.browser.test.tsx:71-85` plus ad hoc stills at :229, :942, :978; `refine.browser.test.tsx:73-87`), so a change to a page's still can pass its test; move them to shared still functions as `deskStills` and `dataStills` do.

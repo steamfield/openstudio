@@ -1,4 +1,5 @@
 /** Exercises the CLI's live key, HTTP backup and shutdown across the process boundary. */
+
 import { afterEach, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
@@ -9,6 +10,8 @@ import { readManifest } from '../../src/backup-format';
 import { takeFolderLock } from '../../src/file-store/folder-lock';
 import { PASSWORD } from '../helpers/accounts';
 import { processHarness } from '../helpers/process';
+import { upstream } from '../helpers/upstream';
+import { wireUpstreams } from '../helpers/upstream.test-support';
 
 const harness = processHarness();
 afterEach(harness.cleanup);
@@ -201,11 +204,11 @@ test('an HTML backup response exits with the fixed sentence and error class', as
     hostname: hostname(),
     isRunning: () => true,
   });
-  const listener = Bun.serve({
-    hostname: '127.0.0.1',
-    port: 0,
-    fetch: () => new Response('<html>private upstream error</html>'),
-  });
+  const listener = upstream({
+    method: 'POST',
+    url: '/_studio/v1/backups',
+    respond: () => new Response('<html>private upstream error</html>'),
+  }).listen();
   try {
     await writeFile(
       join(folder, '.openstudio/backup-key'),
@@ -231,15 +234,15 @@ test('forced shutdown removes backup credentials after the five second drain dea
   const { folder, env } = await fixture(false);
   const entered = Promise.withResolvers<void>();
   const finish = Promise.withResolvers<void>();
-  const upstream = Bun.serve({
-    hostname: '127.0.0.1',
-    port: 0,
-    async fetch() {
+  const heldUpstream = upstream({
+    method: 'GET',
+    url: '/held',
+    async respond() {
       entered.resolve();
       await finish.promise;
       return new Response('finished');
     },
-  });
+  }).listen();
   const abort = new AbortController();
   let request: Promise<unknown> | undefined;
   try {
@@ -253,7 +256,7 @@ test('forced shutdown removes backup credentials after the five second drain dea
         String(port),
         '--no-open',
         '--dev-proxy',
-        upstream.url.origin,
+        heldUpstream.url.origin,
       ],
       API,
       env,
@@ -280,6 +283,8 @@ test('forced shutdown removes backup credentials after the five second drain dea
     finish.resolve();
     abort.abort();
     await request;
-    await upstream.stop(true);
+    await heldUpstream.stop(true);
   }
 }, 15_000);
+
+wireUpstreams();

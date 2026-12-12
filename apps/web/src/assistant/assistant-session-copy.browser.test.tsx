@@ -6,10 +6,9 @@ import modelsRecording from '@openstudio/assistant/test/recordings/openai/accept
 import error429Recording from '@openstudio/assistant/test/recordings/openai/error-429.json';
 import setTitleRecording from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import error402Recording from '@openstudio/assistant/test/recordings/openrouter/error-402.json';
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { deleteDB } from 'idb';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { assistantChart } from '../test/assistant-projects';
 import { connectCopy, endingCopy, endingDetail, UNEXPECTED_STOP_COPY } from './assistant-copy';
 import { createAssistantSession } from './assistant-session';
 import {
@@ -128,7 +127,7 @@ describe('assistant-copy', () => {
 describe('createAssistantSession', () => {
   it('keeps the reply’s changes, shows the fixed sentence, and logs once without key, body or rows on unexpected failure', async () => {
     await deleteDB(KEYS_DATABASE);
-    const initial = newProject(structuredClone(revenueSpec));
+    const initial = assistantChart();
     const harness = liveEditorDeps(initial);
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     onTestFinished(() => errors.mockRestore());
@@ -235,7 +234,7 @@ describe('createAssistantSession', () => {
       return replayExchange(next.exchange, signal);
     });
 
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     const session = createAssistantSession({
       commands: harness.deps,
       record: null,

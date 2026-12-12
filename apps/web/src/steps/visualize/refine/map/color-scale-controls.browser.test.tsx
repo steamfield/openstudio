@@ -10,6 +10,7 @@ import { expectUndo, pressChoice, typeNumber } from '../../../../test/refine-con
 import { renderStudio } from '../../../../test/studio';
 import { preview, type Studio, sectionHead } from '../../../../test/visualize-step';
 import { choroplethFrom, colorMapProject, type Step } from './fixtures/color-map-project';
+import { rangesOf } from './map-selects.test-support';
 
 const FIVE_STATES = [
   'State,Rate,Households',
@@ -43,10 +44,6 @@ async function expectFieldValue(field: ReturnType<typeof steps>, value: string) 
 }
 
 /** The map's accessible name when it is drawn in `count` classes, whatever their break values. */
-const rangesOf = (count: number) =>
-  new RegExp(
-    `^Map showing \\d+ regions with quantitative data\\. Color ranges: ([^;]+; ){${count - 1}}[^;]+\\.$`,
-  );
 
 async function choosePalette(studio: Studio, name: string) {
   await select(studio, 'Palette').click();

@@ -1,5 +1,7 @@
 /** Helpers shared by the Image section's browser tests. */
+
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { expect, onTestFinished, vi } from 'vitest';
 import { captureProjectDownload, RENDERED_DOWNLOAD } from '../../test/document-menu';
 import type { renderStudio } from '../../test/studio';
@@ -36,15 +38,11 @@ export async function exportedSvg(studio: Studio) {
   return new DOMParser().parseFromString(await files[0].text, 'image/svg+xml');
 }
 
-export const table: TableSpec = {
-  type: 'table',
-  data: [
+export const table: TableSpec = tableSpec(
+  [
     { Name: 'Alpha', Value: 10 },
     { Name: 'Beta', Value: 20 },
     { Name: 'Gamma', Value: 30 },
   ],
-  columns: [{ key: 'Name' }, { key: 'Value' }],
-  pagination: { pageSize: 2 },
-  search: false,
-  chrome: { title: 'First page' },
-};
+  { pagination: { pageSize: 2 }, search: false, chrome: { title: 'First page' } },
+);

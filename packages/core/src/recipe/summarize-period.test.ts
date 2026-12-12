@@ -1,5 +1,6 @@
 /** Calendar summaries through the recipe kind, preparation and saved-file boundary. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { tableSpec } from '../../test/generate/tables-custom';
 import { ProjectFormatError } from '../errors';
 import { newProject, prepareProject, serializeProject } from '../project';
 import { parseEnvelope } from '../project-format/parse';
@@ -11,6 +12,7 @@ import type { SummarizeRecipeStep } from './summarize';
 import { summarizeTransform } from './summarize';
 import type { SummaryPeriodUnit } from './types';
 
+// Pasting these cells would change their types or values.
 const source = [
   { Date: '2023-12-31', Region: 'West', Rate: 2 },
   { Date: '2024-01-01', Region: 'West', Rate: 4 },
@@ -32,11 +34,7 @@ const summary: SummarizeRecipeStep = {
 };
 const context = { source, stackKeys: new Set<string>() };
 const before: StepShape = { columns: new Set(['Date', 'Region', 'Rate']), fields: undefined };
-const project = newProject({
-  type: 'table',
-  data: source,
-  columns: [{ key: 'Date' }, { key: 'Region' }, { key: 'Rate' }],
-});
+const project = newProject(tableSpec(source));
 const previousTZ = process.env.TZ;
 beforeAll(() => {
   process.env.TZ = 'America/Los_Angeles';

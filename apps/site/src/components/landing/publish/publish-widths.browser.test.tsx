@@ -189,6 +189,8 @@ describe('the publish frame', () => {
     expect(checked()).toEqual([false, false, true]);
   });
 
+  // Keep this playback whole: intermediate drag readouts and the final Desktop state must
+  // come from the same run in a measured column narrower than the advertised drawing.
   // The run redraws a 1280px chart at each preset and through the drag; on CI's runners those
   // real redraws take longer than the 5 s default wait, so this run gets 20 s inside a 30 s test.
   it(

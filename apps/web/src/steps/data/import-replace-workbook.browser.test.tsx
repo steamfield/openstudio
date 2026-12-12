@@ -3,10 +3,10 @@
  * the existing fields before the import, as they are for pasted text.
  */
 
-import { importDelimited } from '@openstudio/core/document';
-import { tableProject } from '@openstudio/core/new-chart';
 import type { StudioProject } from '@openstudio/core/project';
 import { run } from '@openstudio/core/test/fixtures/operation-assertions';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import { choose, downloadProject, openImport, type Studio, select } from '../../test/data-step';
 import { renderStudio } from '../../test/studio';
@@ -16,8 +16,12 @@ type Row = Record<string, unknown>;
 
 /** A pasted table drawn as Lines of Rate by Year. */
 function linesOfRate(): StudioProject {
-  let id = 0;
-  const table = tableProject(importDelimited('Year,Rate\n2019,3.5\n2020,6.1', () => String(++id)));
+  const table = pastedProject(
+    dataTable([
+      { Year: '2019', Rate: '3.5' },
+      { Year: '2020', Rate: '6.1' },
+    ]),
+  );
   const charted = run(table, 'chartType.choose', {
     type: 'line',
     assignment: { labels: ['Year'], values: ['Rate'] },

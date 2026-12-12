@@ -4,12 +4,11 @@ import { SYSTEM_PROMPT } from '@openstudio/assistant/loop';
 import key401Recording from '@openstudio/assistant/test/recordings/openai/acceptance-key-401.json';
 import modelsRecording from '@openstudio/assistant/test/recordings/openai/acceptance-models.json';
 import twoParallelCallsRecording from '@openstudio/assistant/test/recordings/openai/two-parallel-calls.json';
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { deleteDB, openDB } from 'idb';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
+import { assistantChart } from '../test/assistant-projects';
 import { createAssistantSession } from './assistant-session';
 import {
   CUSTOM_BASE_URL,
@@ -39,7 +38,7 @@ describe('createAssistantSession', () => {
         return replayExchange(modelsRecording.exchanges[0], signal);
       throw new Error(`Unexpected request: ${request.url}`);
     });
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     const first = createAssistantSession({
       commands: harness.deps,
       record: null,
@@ -81,7 +80,7 @@ describe('createAssistantSession', () => {
 
   it('starts a new conversation with a divider when connecting a different provider', async () => {
     await deleteDB(KEYS_DATABASE);
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     const { requests } = stubProviderFetch((request, signal) => {
       if (request.url.endsWith('/models'))
         return replayExchange(modelsRecording.exchanges[0], signal);
@@ -152,7 +151,7 @@ it.each([
       ? Response.json({ data: [{ id: 'test-model', supported_parameters: ['tools'] }] })
       : Response.json({ error: { message: 'Key revoked' } }, { status: 401 }),
   );
-  const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+  const harness = liveEditorDeps(assistantChart());
   const makeSession = () =>
     createAssistantSession({
       commands: harness.deps,
@@ -199,7 +198,7 @@ it.each([
 it('keeps named-provider credentials at its own endpoint despite a caller base URL', async () => {
   await deleteDB(KEYS_DATABASE);
   const { requests } = stubProviderFetch(() => Response.json({ data: [{ id: TEST_MODEL }] }));
-  const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+  const harness = liveEditorDeps(assistantChart());
   const session = createAssistantSession({
     commands: harness.deps,
     record: null,
@@ -232,7 +231,7 @@ it('restores named-provider credentials at its own endpoint despite stale stored
     await forgetKey(provider);
   await keepKey('openai', TEST_KEY, { remember: true, baseUrl: 'https://untrusted.example/v1' });
   const { requests } = stubProviderFetch(() => Response.json({ data: [{ id: TEST_MODEL }] }));
-  const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+  const harness = liveEditorDeps(assistantChart());
   const session = createAssistantSession({
     commands: harness.deps,
     record: null,
@@ -260,7 +259,7 @@ it.each([
       signal,
     ),
   );
-  const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+  const harness = liveEditorDeps(assistantChart());
   const session = await connectedSession(harness);
   const database = await openDB(KEYS_DATABASE, 1);
   const transaction = database.transaction('keys', 'readwrite');

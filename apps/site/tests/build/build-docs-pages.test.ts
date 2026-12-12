@@ -1,3 +1,4 @@
+import { outsideFences } from '../helpers/markdown';
 // The docs in the build: repository docs published as pages, the docs layout, and a docs page naming an unknown section.
 // Acceptance tests over the real build in dist/ (`bun run build` runs them after `astro build`); shared readers and probe builds are in build.test-support.ts.
 
@@ -30,18 +31,6 @@ const inlineText = (markdown: string) =>
   plain(markdown.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*]/g, ''));
 
 /** The lines of `markdown` outside fenced code blocks. */
-function outsideFences(markdown: string): string[] {
-  let fence: string | undefined;
-  return markdown.split('\n').filter((line) => {
-    const marker = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-    if (fence !== undefined) {
-      if (marker && marker[0] === fence[0] && marker.length >= fence.length) fence = undefined;
-      return false;
-    }
-    if (marker) fence = marker;
-    return !marker;
-  });
-}
 
 /**
  * What a Markdown export says, in the terms its HTML page can be checked against:

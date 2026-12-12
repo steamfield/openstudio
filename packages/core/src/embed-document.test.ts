@@ -20,6 +20,7 @@ import {
 import { readEmbedDocument } from './read-embed-document';
 
 const input = { runtime: 'runtime-hash', width: 640 };
+// Keep the imported channels and metadata that this test reads.
 const chart: ChartSpec = {
   mark: 'line',
   chrome: { title: 'Rates', subtitle: 'All years' },
@@ -113,6 +114,7 @@ const countriesTopology = {
   ],
 } as const;
 
+// Preserve the imported map geometry and channels without gallery defaults.
 const pointMap: GeoMapSpec = {
   type: 'map',
   geo: {
@@ -330,6 +332,7 @@ it('drops an explicitly withheld point key when no point feature needs it', () =
 });
 
 it('describes a map with styled title and subtitle as plain text', () => {
+  // Preserve the imported map geometry and channels without gallery defaults.
   const spec: GeoMapSpec = {
     type: 'map',
     geo: pointMap.geo,
@@ -421,6 +424,7 @@ const twoStates: LoadedGeography = {
 
 /** A State, Rate choropleth on bundled US states, as a saved file reads before its boundaries load. */
 function unattachedStatesMap(): StudioProject {
+  // Preserve the imported map geometry and channels without gallery defaults.
   const project = newProject({
     type: 'map',
     data: [

@@ -1,25 +1,16 @@
 import { afterAll, expect, test } from 'bun:test';
-import { readFile } from 'node:fs/promises';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { resolveTheme } from '@opendata-ai/openchart-core';
 import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
-import { renderStaticPNG, type StaticFont } from '@opendata-ai/openchart-vanilla/static-png';
+import { renderStaticPNG } from '@opendata-ai/openchart-vanilla/static-png';
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { choroplethProject } from '@openstudio/core/test/fixtures/map-geographies';
-import { FONT_FILES } from '@openstudio/fonts';
 import { saveChart } from '../../src/mcp/chart-target';
-import { createRenderDeps } from '../../src/mcp/render';
 import { mcpClient } from '../helpers/mcp-client';
+import { fonts, render } from './render.test-support';
 
-const fonts: StaticFont[] = await Promise.all(
-  FONT_FILES.map(async (face) => ({
-    ...face,
-    data: await readFile(new URL(import.meta.resolve(`@openstudio/fonts/files/${face.file}`))),
-  })),
-);
-const render = createRenderDeps(fonts);
 const fixture = await mcpClient({ era: 'modern', render });
 afterAll(() => fixture.client.close());
 

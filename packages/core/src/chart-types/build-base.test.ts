@@ -2,6 +2,7 @@
 
 import { type ChartSpec, clarity, type TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { dataTable } from '../../test/generate/tables-custom';
 import { CompositionError } from '../composition';
 import {
   chartBase,
@@ -13,9 +14,10 @@ import {
 } from './build-base';
 import { chartTypeDef } from './registry';
 
+// The gallery would replace the authored transform or encoding under test.
 const spec = {
   mark: 'bar',
-  data: [{ id: 'west', region: 'West', amount: 12 }],
+  data: dataTable([{ id: 'west', region: 'West', amount: 12 }]).rows,
   fields: { id: { type: 'text', role: 'identity' } },
   encoding: {
     x: { field: 'amount', type: 'quantitative', format: ',.0f', axis: { title: 'Revenue' } },
@@ -28,6 +30,7 @@ const spec = {
   animation: false,
   watermark: false,
 } satisfies ChartSpec;
+// Keep these authored columns and their settings when reading the table.
 const table: TableSpec = {
   type: 'table',
   data: spec.data,
@@ -106,10 +109,11 @@ describe('shared chart builds', () => {
   });
 
   it('keeps a temporal axis channel when the row key uses the same field first', () => {
+    // Inference needs the original channels before the gallery assigns fields.
     const dated: ChartSpec = {
       ...spec,
       mark: 'line',
-      data: [{ date: '2026-01-01', amount: 12 }],
+      data: dataTable([{ date: '2026-01-01', amount: 12 }]).rows,
       encoding: {
         key: { field: 'date', type: 'nominal' },
         x: { field: 'date', type: 'temporal', format: '%Y', axis: { title: 'Year' } },

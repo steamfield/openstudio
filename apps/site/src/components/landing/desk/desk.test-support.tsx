@@ -13,7 +13,12 @@ import { renderToString } from 'react-dom/server';
 import { expect, onTestFinished, vi } from 'vitest';
 import { cdp, type Locator, page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { COARSE_POINTER_QUERY, type DemoTiming, NOTHING_TO_UNDO } from '../../../demo';
+import {
+  COARSE_POINTER_QUERY,
+  type DemoTiming,
+  NOTHING_TO_UNDO,
+  PINNED_KEYBOARD_SETTLE_MS,
+} from '../../../demo';
 import {
   browserMatches,
   holdClock,
@@ -270,4 +275,20 @@ export function showInspector(desk: Locator) {
 /** Places the first tab on either side of the pinned box's bottom edge. */
 export function scrollTabsTo(desk: Locator, top: number) {
   scrollTopTo(desk.getByRole('tablist', { name: 'Inspector' }), top);
+}
+
+/** The focused title and scroll offset while a phone keyboard settles. */
+export function titlePosition(field: Locator) {
+  return { scrollY: window.scrollY, title: field.element().getBoundingClientRect().top };
+}
+
+/** No late scroll or title movement after the keyboard settle window and subsequent paints. */
+export async function checkTitleFrames(field: Locator) {
+  const before = titlePosition(field);
+  await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS + 1);
+  expect(titlePosition(field)).toEqual(before);
+  for (let frame = 0; frame < 3; frame++) {
+    await new Promise(requestAnimationFrame);
+    expect(titlePosition(field)).toEqual(before);
+  }
 }

@@ -6,16 +6,16 @@
  * small square at a real longitude and latitude, so the engine projects and draws it.
  */
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
+import { regionMapSpec } from '../generate/maps';
 import { attachGeography } from '../../src/geography/attach';
 import {
   type BundledGeographyId,
   type GeographyLookup,
   type GeographyMatch,
   type LoadedGeography,
-  REGION_KEY_FIELD,
-  UNATTACHED_TOPOLOGY,
 } from '../../src/geography/types';
 import { newProject, type StudioProject } from '../../src/project';
+import { dataTable } from '../generate/tables-custom';
 
 /** A loaded set that names its bundled id, as every set the catalog loads does. */
 export type BundledSet = LoadedGeography & { id: BundledGeographyId };
@@ -162,14 +162,14 @@ export const LOADED_SETS: GeographyLookup = (id) =>
   [US_STATES, WORLD_COUNTRIES, US_COUNTIES].find((set) => set.id === id);
 
 /** The state table an author pastes: one row per place, with a place that matches no state. */
-export const STATE_ROWS: DataRow[] = [
+export const STATE_ROWS: DataRow[] = dataTable([
   { State: 'Alabama', Rate: 2.9 },
   { State: 'California', Rate: 5.4 },
   { State: 'Georgia', Rate: 3.5 },
   { State: 'Texas', Rate: 4.2 },
   { State: 'Washington DC', Rate: 5.5 },
   { State: 'Puerto Rico', Rate: 6.1 },
-];
+]).rows;
 
 /**
  * A choropleth over `rows` with the boundaries attached, as `chartType.choose` leaves it: the
@@ -191,19 +191,7 @@ export function choroplethProject(
     match = { columns: ['State'] },
     measure = 'Rate',
   } = options;
-  const spec: GeoMapSpec = {
-    type: 'map',
-    data: rows,
-    geo: { features: structuredClone(UNATTACHED_TOPOLOGY) },
-    encoding: {
-      key: { field: REGION_KEY_FIELD, type: 'nominal' },
-      color: {
-        field: measure,
-        type: 'quantitative',
-        ...(options.scale ? { scale: options.scale } : {}),
-      },
-    },
-  };
+  const spec = regionMapSpec(rows, { measure, scale: options.scale });
   const project: StudioProject = {
     ...newProject(spec),
     sourceKey: undefined,

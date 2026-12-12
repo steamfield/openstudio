@@ -9,7 +9,11 @@ A test file's name is unique inside this tree. A file named `<feature>.test-supp
 - [helpers/app.ts](helpers/app.ts): `testApp()` builds a fresh app with an isolated store and captured logs, plus JSON request options.
 - [helpers/accounts.ts](helpers/accounts.ts): an accounts-mode workspace, members and signed-in browsers.
 - [helpers/mcp-client.ts](helpers/mcp-client.ts): an in-process MCP SDK client over a real app.
-- [helpers/fake-provider.ts](helpers/fake-provider.ts): a fake assistant provider server.
+- [helpers/upstream.ts](helpers/upstream.ts): exact method/URL declarations and complete request logs for injected fetch or real Bun sockets. Every consuming Bun test file calls `wireUpstreams()` from [helpers/upstream.test-support.ts](helpers/upstream.test-support.ts); Bun hooks are scoped to a file, so a cached module must not install them as an import side effect. Unknown requests fail after the test even when their rejection was caught.
+- [helpers/fake-provider.ts](helpers/fake-provider.ts): queued assistant provider responses over the declared socket upstream, retaining stream cancellation. It has no Bun test hooks and can run in subprocesses; `close()` also refuses undeclared requests.
+- [helpers/mcp-results.ts](helpers/mcp-results.ts), [helpers/geography.ts](helpers/geography.ts), [helpers/response.ts](helpers/response.ts), [library/test/store-token.ts](../../../packages/library/test/store-token.ts): result projections, failed boundary loading, whole HTTP response assertions and refreshed store credentials.
+- [mcp/render.test-support.ts](mcp/render.test-support.ts): shared bundled fonts, real render dependencies and full PNG expectations. [accounts/identity/identity.test-support.ts](accounts/identity/identity.test-support.ts): real identity services with either a movable injected clock or the system clock needed by Better Auth session-cache cases.
+- [accounts/accounts-clock.test-support.ts](accounts/accounts-clock.test-support.ts) and [helpers/clock-main.ts](helpers/clock-main.ts): the production entry point on a fixed clock, with explicitly stepped daily maintenance.
 - [helpers/process.ts](helpers/process.ts): child cleanup, port probes, bounded startup retries and readiness deadlines. [helpers/until.ts](helpers/until.ts): bounded condition polling while application timers are frozen. Both have their own tests beside them.
 - [helpers/temp-folder.ts](helpers/temp-folder.ts): `tempFolder(prefix)` makes a folder under the OS temp folder and removes it when the test finishes, after the `afterEach` hooks. Its own test sits beside it.
 - [helpers/docker.ts](helpers/docker.ts), [helpers/seed-usage.ts](helpers/seed-usage.ts), [helpers/disk-shim.ts](helpers/disk-shim.ts), [helpers/redirected-provider-main.ts](helpers/redirected-provider-main.ts): the image, usage seeding, disk-failure and provider-redirect helpers.
@@ -19,7 +23,7 @@ A test file's name is unique inside this tree. A file named `<feature>.test-supp
 
 | Folder | Covers |
 | --- | --- |
-| `accounts/` | Accounts mode as a whole. Root files: the accounts clock, the fixture's refusal mapping, event streams and stream pruning. |
+| `accounts/` | Accounts mode as a whole. Root files: the accounts clock through HTTP/MCP writes and production startup, recurring purge and backup wiring, the fixture's refusal mapping, event streams and stream pruning. |
 | `accounts/identity/` | Sign-up, sign-in, passwords, sessions, users, setup, backoff and shared handles. |
 | `accounts/links/` | Invites, resets, agent tokens and link revocation. |
 | `accounts/config/` | Accounts-mode configuration, the database file, its process and its start lines. |

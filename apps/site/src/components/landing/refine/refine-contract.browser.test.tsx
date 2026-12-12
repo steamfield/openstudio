@@ -19,7 +19,7 @@ import {
   walkScript,
 } from '../../../demo/test/landing-demo';
 import { REFINE_SCRIPT } from '../../../landing/refine';
-import { contractRead } from '../pinned-island.test-support';
+import { contractRead, contractServer } from '../pinned-island.test-support';
 import { RefineDemo } from './RefineDemo';
 import { RefineFields } from './RefineFields';
 import { AXIS_LABEL, Island, lineChartName, panelOf } from './refine.test-support';
@@ -29,20 +29,9 @@ beforeEach(async () => {
   await page.viewport(1280, 900);
 });
 
-function contractServer() {
-  const container = document.createElement('div');
-  container.innerHTML = renderToString(<Island label="Contract server" />);
-  document.body.append(container);
-  try {
-    return contractRead(region('Contract server'), panelOf);
-  } finally {
-    container.remove();
-  }
-}
-
 describeDemo(demoEntry('landing/refine'), {
   script: REFINE_SCRIPT,
-  server: contractServer,
+  server: () => contractServer(Island, panelOf),
   act: async (step, root) => {
     const element = root.element();
     if (!(element instanceof HTMLElement)) throw new Error('Missing refine root');

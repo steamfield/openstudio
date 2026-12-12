@@ -1,4 +1,5 @@
 /** Reader behavior of the embed runtime display options: dark mode, data link, chrome lines, transparency and static mode. */
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import '@opendata-ai/openchart-vanilla/styles.css';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, onTestFinished, test } from 'vitest';
@@ -124,13 +125,13 @@ test('static keeps the chart and data link visible without a hover tooltip', asy
 
 test('static leaves table pagination usable by mouse', async () => {
   query('?static');
-  const { host } = inline({
-    type: 'table',
-    columns: [{ key: 'company', label: 'Company' }],
-    data: [{ company: 'Alpha' }, { company: 'Beta' }, { company: 'Gamma' }],
-    pagination: { pageSize: 2 },
-    animation: 'fluid',
-  });
+  const { host } = inline(
+    tableSpec([{ company: 'Alpha' }, { company: 'Beta' }, { company: 'Gamma' }], {
+      columns: [{ key: 'company', label: 'Company' }],
+      pagination: { pageSize: 2 },
+      animation: 'fluid',
+    }),
+  );
   await boot();
   expect(host.getAnimations({ subtree: true })).toEqual([]);
   await page.getByRole('button', { name: /next/i }).click();

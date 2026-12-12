@@ -1,33 +1,24 @@
 /** Defaults apply at data/sample birth, while portable documents keep their theme. */
 import { resolveTheme } from '@opendata-ai/openchart-core';
-import { newProject, parseProject, serializeProject } from '@openstudio/core/project';
+import { serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { builtInTheme, CLARITY_SNAPSHOT } from '@openstudio/core/theme/built-in';
 import { chartTheme } from '@openstudio/core/theme/chart-theme';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { parseAppRoute } from '../app/routes';
-import { openStore } from '../store/open-store';
 import { openThemeStore } from '../store/open-theme-store';
 import { paste } from '../test/clipboard';
 import { goToStep, type Studio } from '../test/data-step';
 import { RENDERED_DOWNLOAD, SAMPLE_TITLE } from '../test/document-menu';
-import { drag, fileTransfer } from '../test/drag';
+import { dropImport } from '../test/drag';
+import { savedProject } from '../test/opened-chart-id';
 import { renderStudio } from '../test/studio';
 import { workbookFile } from '../test/xlsx-fixture';
 
 const broadsheet = builtInTheme('broadsheet');
 if (!broadsheet) throw new Error('Expected Broadsheet.');
 const csv = 'name,value\nAlpha,10\nBeta,20';
-
-async function savedProject() {
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected a chart route.');
-  const { store } = await openStore();
-  const record = await store.get(route.id);
-  if (!record) throw new Error('Expected a saved chart.');
-  return parseProject(record.body);
-}
 
 async function expectTheme(
   studio: Studio,
@@ -74,14 +65,6 @@ async function expectTheme(
     });
 }
 
-async function drop(studio: Studio, file: File) {
-  await drag(
-    studio.getByRole('button', { name: 'Choose a file', exact: true }),
-    'drop',
-    fileTransfer(file),
-  );
-}
-
 test.each([
   'sample',
   'paste field',
@@ -95,9 +78,9 @@ test.each([
     await studio.getByRole('textbox', { name: 'Your data' }).fill(csv);
     await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
   } else if (source === 'CSV file')
-    await drop(studio, new File([csv], 'data.csv', { type: 'text/csv' }));
+    await dropImport(studio, new File([csv], 'data.csv', { type: 'text/csv' }));
   else {
-    await drop(
+    await dropImport(
       studio,
       workbookFile([
         {
@@ -173,10 +156,14 @@ test.each([
   'paste field',
   'project file',
 ] as const)('a library %s keeps its own Clarity theme', async (source) => {
-  const project = newProject(structuredClone(revenueSpec));
+  const project = chartProject('column', {
+    title: SAMPLE_TITLE,
+    refine: 0,
+    edits: [{ name: 'layout.setWatermark', input: { watermark: false } }],
+  });
   const studio = await renderStudio({ hash: '#/new', themes: { defaultId: 'broadsheet' } });
   if (source === 'project file')
-    await drop(
+    await dropImport(
       studio,
       new File([serializeProject(project)], 'chart.studio.json', { type: 'application/json' }),
     );
@@ -216,6 +203,7 @@ test('a JSON paste never looks up an unusable default or warns', async () => {
     hash: '#/new',
     themes: { defaultId: 'missing-for-json' },
   });
+  // Paste the raw OpenChart sample without a project envelope or a stored theme.
   await studio.getByRole('textbox', { name: 'Your data' }).fill(JSON.stringify(revenueSpec));
   await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
   await expectTheme(studio, undefined, SAMPLE_TITLE, false);

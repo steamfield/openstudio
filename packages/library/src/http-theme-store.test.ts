@@ -1,12 +1,13 @@
+/** Checks theme request snapshots and credential recovery at the HTTP boundary. */
 import { network } from '@openstudio/test-network/node';
 import { readStudioRequest, studioRoute } from '@openstudio/test-network/studio';
-/** Checks theme request snapshots and credential recovery at the HTTP boundary. */
 import { expect, it } from 'vitest';
 import { ForbiddenError, SignedOutError, StoreUnavailableError } from './errors';
 import { createHttpThemeStore } from './http-theme-store';
 import type { StoreToken } from './served-request';
 import type { ThemeRecord } from './theme-types';
 
+// Deliberately opaque wire body: the HTTP adapter snapshots and forwards bytes without parsing a theme.
 const input: ThemeRecord = {
   meta: {
     id: 'herald',

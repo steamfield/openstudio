@@ -7,30 +7,20 @@
  * The World countries boundaries are held behind a gate, and a loaded set stays loaded for the
  * rest of the file, so this file has one test.
  */
+
 import { parseProject, serializeProject } from '@openstudio/core/project';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
-import { parseAppRoute } from '../../../app/routes';
 import { boundaryStatus } from '../../../charts/geography';
 import { goToTab, importData } from '../../../test/data-step';
+import { chartFile } from '../../../test/opened-chart-id';
 import { renderStudio } from '../../../test/studio';
-import type { Studio } from '../../../test/visualize-step';
+import { geographyPicker as picker, type Studio } from '../../../test/visualize-step';
 
-const PICKER_NAME = 'Choose a geography for the map';
 const CHART_CHANGED = 'The chart changed while the boundaries loaded. Press Use again.';
 const COUNTRY_TABLE = ['Country,GDP', 'Japan,4.2', 'Brazil,2.1', 'India,3.7'].join('\n');
 
-function picker(studio: Studio) {
-  return studio.getByRole('dialog', { name: PICKER_NAME, exact: true });
-}
-
 function undoButton(studio: Studio) {
   return studio.getByRole('button', { name: 'Undo', exact: true });
-}
-
-function chartFile(): string {
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected an open chart.');
-  return `charts/${route.id}.studio.json`;
 }
 
 describe('a Use press the chart changed under', () => {

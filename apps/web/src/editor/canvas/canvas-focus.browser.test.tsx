@@ -1,6 +1,8 @@
 /** Pointer selection hands editing to the Inspector without taking keyboard selection away. */
+
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import { addTypedNote, annotationRow } from '../../test/annotate-step';
 import { goToTab } from '../../test/data-step';
@@ -147,10 +149,10 @@ test('a legend click reveals Legend and focuses the checked position', async () 
   const studio = await renderStudio({
     project: newProject({
       mark: 'point',
-      data: [
+      data: dataTable([
         { value: 1, rate: 2 },
         { value: 3, rate: 4 },
-      ],
+      ]).rows,
       encoding: {
         x: { field: 'value', type: 'quantitative' },
         y: { field: 'rate', type: 'quantitative' },

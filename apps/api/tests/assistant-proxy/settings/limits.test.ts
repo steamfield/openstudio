@@ -1,6 +1,8 @@
 /** Covers explicit unlimited overrides, restoring defaults and member lifetime. */
+
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { weeklyLimit } from '../../../src/assistant-proxy/store';
+import { wireUpstreams } from '../../helpers/upstream.test-support';
 import { DEFAULTS, type Fixture, fixture, invalid, POLICY, refusal, success } from './fixture';
 
 let f: Fixture;
@@ -87,3 +89,5 @@ test.each([
     limits: [{ memberId, weeklyUsd }],
   });
 });
+
+wireUpstreams();

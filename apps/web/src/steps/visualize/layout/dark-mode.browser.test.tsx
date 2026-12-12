@@ -1,5 +1,6 @@
 import { newProject } from '@openstudio/core/project';
 import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { chartBackground } from '../../../test/chart-background';
@@ -71,11 +72,7 @@ test('dark mode redraws the canvas, persists across steps, and can be undone', a
 
 const map = referencePatterns.find(({ id }) => id === 'map')?.spec;
 if (!map) throw new Error('Missing map sample');
-const table = {
-  type: 'table' as const,
-  data: [{ Name: 'Alpha', Value: 10 }],
-  columns: [{ key: 'Name' }, { key: 'Value' }],
-};
+const table = tableSpec([{ Name: 'Alpha', Value: 10 }]);
 
 test.each([
   ['chart', revenueSpec],

@@ -1,5 +1,6 @@
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { dataTable } from '../../test/generate/tables-custom';
 import { profileColumns } from '../chart-types/assign';
 import { ProjectFormatError } from '../errors';
 import { prepareSpec } from '../prepare-spec';
@@ -42,12 +43,12 @@ const statesGeo: GeoMapSpec['geo'] = {
   idField: 'id',
 };
 
-const sourceRows: DataRow[] = [
+const sourceRows: DataRow[] = dataTable([
   { State: 'Alabama', Rate: 2 },
   { State: 'California', Rate: 9 },
   { State: 'Texas', Rate: 5 },
   { State: 'Georgia', Rate: 1 },
-];
+]).rows;
 
 const keyedEncoding: GeoMapSpec['encoding'] = {
   key: { field: 'Region id', type: 'nominal' },
@@ -69,6 +70,7 @@ function mapProject(
   } = {},
 ): StudioProject {
   const { rows = sourceRows, geo = statesGeo, match = stateMatch, bundled = true } = options;
+  // Preserve the imported map geometry and channels without gallery defaults.
   const project = newProject({ type: 'map', geo, data: rows, encoding: keyedEncoding });
   return {
     ...project,
@@ -134,7 +136,7 @@ describe('prepareSpec on a map with a match', () => {
 
   it('uses the per-place assignment the project stores', () => {
     const project = mapProject({
-      rows: [{ State: 'Texsa', Rate: 5 }],
+      rows: dataTable([{ State: 'Texsa', Rate: 5 }]).rows,
       match: { columns: ['State'], assign: { Texsa: '48' } },
     });
     expect(prepareSpec(project, []).data).toEqual([{ State: 'Texsa', Rate: 5, 'Region id': '48' }]);
@@ -163,6 +165,7 @@ describe('prepareSpec without usable boundaries', () => {
   });
 
   it('returns the rows unchanged for a map with no geography', () => {
+    // Preserve the imported map geometry and channels without gallery defaults.
     const project = newProject({
       type: 'map',
       geo: statesGeo,
@@ -175,7 +178,7 @@ describe('prepareSpec without usable boundaries', () => {
 });
 
 describe('a source column named Region id', () => {
-  const rows = [{ State: 'Texas', Rate: 5, 'Region id': 'mine' }];
+  const rows = dataTable([{ State: 'Texas', Rate: 5, 'Region id': 'mine' }]).rows;
 
   it('is refused on a map with a match', () => {
     const error = thrown(() => prepareSpec(mapProject({ rows }), []));

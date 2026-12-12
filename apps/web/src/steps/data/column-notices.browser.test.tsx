@@ -1,9 +1,10 @@
 /** Notices above the grid for mixed columns and ambiguous dates, computed from the current values. */
 
 import { expect, test } from 'vitest';
-import { downloadProject, importData, type Studio } from '../../test/data-step';
+import { importData, type Studio } from '../../test/data-step';
 import { cell, editCell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
+import { sourceValues } from './data.test-support';
 
 const STATES = [
   'Alabama',
@@ -35,11 +36,6 @@ function notices(studio: Studio) {
 
 function undoButton(studio: Studio) {
   return studio.getByRole('button', { name: 'Undo', exact: true });
-}
-
-async function sourceValues(studio: Studio, column: string): Promise<unknown[]> {
-  const project = await downloadProject(studio);
-  return project.source.map((row: Record<string, unknown>) => row[column]);
 }
 
 test('a mixed column gets one notice naming its first unread row, and only that column does', async () => {

@@ -1,14 +1,14 @@
 /** Request, replay and collection helpers shared by the Anthropic messages adapter tests. */
-import { readFileSync } from 'node:fs';
 import { ANTHROPIC_ORIGIN, anthropicRoute, logAnthropic } from '@openstudio/test-network/anthropic';
 import { network } from '@openstudio/test-network/node';
 import type { RequestLog } from '@openstudio/test-network/request-log';
 import type { HttpResponseResolver } from 'msw';
-import { type Recording, type ReplayOptions, replayRecording } from '../../test/sse';
+import { type ReplayOptions, replayRecording } from '../../test/sse';
 import type { ModelClient, TurnEvent, TurnRequest } from '../model-client';
+import { collectTurn, loadRecording } from './adapter.test-support';
 import type { createAnthropicClient } from './anthropic-messages';
 
-export const signal = () => new AbortController().signal;
+export { signal } from './adapter.test-support';
 
 export function request(): TurnRequest {
   return {
@@ -24,23 +24,10 @@ export async function collect(
   client: ReturnType<typeof createAnthropicClient>,
   abortSignal: AbortSignal,
 ): Promise<TurnEvent[]> {
-  const events: TurnEvent[] = [];
-  for await (const event of client.streamTurn(request(), abortSignal)) events.push(event);
-  return events;
+  return collectTurn(client, request(), abortSignal);
 }
 
-function loadRecording(path: string): Recording {
-  return JSON.parse(
-    readFileSync(new URL(`../../test/recordings/${path}`, import.meta.url), 'utf8'),
-  );
-}
-
-/** The stream text of the first exchange of a recording, with its frame boundaries removed. */
-export function recordedStreamText(path: string): string {
-  return loadRecording(path)
-    .exchanges[0].events.map((event) => event.frame)
-    .join('');
-}
+export { recordedStreamText } from './adapter.test-support';
 
 /**
  * Answers every Anthropic request with the exchanges of a recording under `test/recordings/`, in

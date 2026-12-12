@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { parseProject, prepareProject } from '../src/project';
 
+// These are the shipped evaluation cases; context tests must describe those exact authored inputs.
 export function fixture(name: 'revenue' | 'revenue-bars' | 'visits') {
   return parseProject(
     readFileSync(

@@ -1,8 +1,10 @@
 /** Export failures stay beside the control that started them. */
+import { http } from 'msw';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { embedAssetURL } from '../../editor/commands/embed-download';
 import { choose } from '../../test/data-step';
 import { captureProjectDownloadBytes, RENDERED_DOWNLOAD } from '../../test/document-menu';
+import { network } from '../../test/network/browser';
 import { pressChoice, typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
 
@@ -40,17 +42,11 @@ test('A failed PNG explains the failure under Export image', async () => {
 
 test('An embed failure offers Try again beside Download embed and clears after success', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
-  const original = window.fetch.bind(window);
-  const network = vi
-    .spyOn(window, 'fetch')
-    .mockImplementation((input, init) =>
-      String(input) === embedAssetURL('files.json')
-        ? Promise.resolve(new Response('', { status: 404 }))
-        : original(input, init),
-    );
+  network.use(
+    http.get(embedAssetURL('files.json'), () => new Response('', { status: 404 }), { once: true }),
+  );
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   onTestFinished(() => {
-    network.mockRestore();
     log.mockRestore();
   });
   const embed = studio.getByRole('group', { name: 'Embed', exact: true });
@@ -60,7 +56,6 @@ test('An embed failure offers Try again beside Download embed and clears after s
     .element(failure.getByText("The embed couldn't be made.", { exact: true }))
     .toBeVisible();
   await expect.element(failure.getByText('Try again.', { exact: true })).toBeVisible();
-  network.mockRestore();
   const files = captureProjectDownloadBytes();
   await failure.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect
@@ -106,13 +101,29 @@ test('Try again repeats the image format and scale that failed', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   await pressChoice(studio, 'Format', 'PNG');
   await pressChoice(studio, 'Scale', '3x');
-  const click = failDownload();
+  // Fail at the encoder to avoid making a full 3x PNG just to reject its download.
+  // Try again must produce the same size and format through the real browser encoder.
+  const attempted: { width: number; type: string | undefined }[] = [];
+  const encode = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (
+    this: HTMLCanvasElement,
+    done,
+    type,
+  ) {
+    attempted.push({ width: this.width, type });
+    done(null);
+  });
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => {
+    encode.mockRestore();
+    log.mockRestore();
+  });
   await image(studio).getByRole('button', { name: 'Export image', exact: true }).click();
   const failure = image(studio).getByRole('alert');
   await expect
     .element(failure)
     .toHaveTextContent("The image couldn't be made.Try again, or export SVG.Try again");
-  click.mockRestore();
+  expect(attempted).toEqual([{ width: 2304, type: 'image/png' }]);
+  encode.mockRestore();
   const files = captureProjectDownloadBytes();
   await failure.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect

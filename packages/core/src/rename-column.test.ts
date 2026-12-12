@@ -6,6 +6,7 @@ import { renameColumn } from './rename-column';
 
 /** Renaming a column the recipe stacks, as RFC 05's Columns and the Data step both write it. */
 
+// Pasting these cells would change their types or values.
 const source: DataRow[] = [
   { _rowId: 'r1', year: 2024, Apple: 10, Meta: 5 },
   { _rowId: 'r2', year: 2025, Apple: 12, Meta: 6 },
@@ -41,6 +42,7 @@ function stackedTable(owner: StepOwner): StudioProject {
       _studioStack: JSON.stringify([_rowId, 'Meta']),
     },
   ]);
+  // Keep these authored columns and their settings when reading the table.
   const table = newProject({
     type: 'table',
     rowKey: '_studioStack',

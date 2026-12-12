@@ -4,18 +4,15 @@
  * their undo labels, or refuses with core's sentence and saves nothing. Runs through the
  * in-process SDK client over the real memory store and the real US states set.
  */
+
 import { expect, test } from 'bun:test';
 import { TOOL_SPECS } from '@openstudio/core/assistant/tool-specs/index';
 import { loadGeography } from '@openstudio/geography/load';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { mcpClient } from '../helpers/mcp-client';
+import { textOf } from '../helpers/mcp-results';
 
 const SYMBOLS_CSV = 'City,Lat,Lon,Visits\nAustin,30.27,-97.74,5\nBoston,42.36,-71.06,9';
-
-function textOf(result: { content: unknown }): string {
-  const blocks = result.content as { type: string; text?: string }[];
-  return blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n');
-}
 
 /** A client over a memory store holding the symbol map of the two cities as `chart-1`. */
 async function symbolMapClient() {

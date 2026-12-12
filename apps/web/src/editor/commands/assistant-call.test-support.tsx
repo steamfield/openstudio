@@ -1,8 +1,8 @@
 /** Shared helpers for the assistant call browser tests: live editor deps, the editor harness and the draft-field mount. */
-
-import { newProject, type StudioProject, serializeProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import { chartOf } from '@openstudio/core/spec-kind';
+import { chartProject } from '@openstudio/core/test/generate/charts';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { recordFor } from '@openstudio/library/chart-record';
 import { deleteDB } from 'idb';
 import { useEffect, useRef } from 'react';
@@ -13,10 +13,23 @@ import { StoreProvider } from '../../app/StoreProvider';
 import { DraftTextField } from '../../steps/DraftTextField';
 import { LIBRARY_DB, openStore } from '../../store/open-store';
 import { THEMES_DB } from '../../store/open-theme-store';
+import { setHash } from '../../test/studio';
 import { type EditorApi, EditorProvider, useEditor } from '../EditorProvider';
 import type { AssistantReply } from './run-operation';
 
 export const INITIAL_TITLE = 'Amazon pulls away from its peers';
+
+export const assistantProject = chartProject('line', {
+  title: INITIAL_TITLE,
+  refine: 0,
+  table: dataTable(
+    [
+      { year: '2023', revenue: 450, company: 'Acme' },
+      { year: '2024', revenue: 600, company: 'Acme' },
+    ],
+    { roles: { labels: ['year'], values: ['revenue'], groupBy: ['company'] } },
+  ),
+});
 
 export const REVENUE_ASSIGNMENT = {
   labels: ['year'],
@@ -96,12 +109,6 @@ export function EditorHarness({
   );
 }
 
-export function setHash(hash: string): void {
-  const url = new URL(location.href);
-  url.hash = hash;
-  history.replaceState(null, '', url);
-}
-
 export async function mountEditorWithDraftField(hideOnArea = false) {
   onTestFinished(async () => {
     await cleanup();
@@ -110,7 +117,7 @@ export async function mountEditorWithDraftField(hideOnArea = false) {
     setHash('');
   });
   await Promise.all([deleteDB(LIBRARY_DB), deleteDB(THEMES_DB)]);
-  const seeded = newProject(structuredClone(revenueSpec));
+  const seeded = assistantProject;
   const { store } = await openStore();
   const meta = recordFor(seeded, null, Date.now());
   await store.put({ meta, body: serializeProject(seeded) });

@@ -2,6 +2,7 @@
 import Ajv from 'ajv';
 import { expect, it } from 'vitest';
 import { fixture, withRows } from '../../test/assistant-fixtures';
+import { dataTable } from '../../test/generate/tables-custom';
 import { OperationInputError } from '../operations/types';
 import { prepareProject, type StudioProject } from '../project';
 import { COMPUTE_TOOL, type ComputeInput, computeRows, parseComputeInput } from './compute';
@@ -21,16 +22,17 @@ function privateProject(): StudioProject {
   };
 }
 
-const POINT_ROWS = [
+const POINT_ROWS = dataTable([
   { pointId: 'p1', lon: 1, lat: 2, Visits: 7, private: 30, identity: 'first' },
   { pointId: 'p2', lon: 3, lat: 4, Visits: 11, private: 40, identity: 'second' },
-];
+]).rows;
 
 function pointProject(points = POINT_ROWS): StudioProject {
   const project = privateProject();
   return {
     ...project,
     chartType: 'map',
+    // Preserve the imported map geometry and channels without gallery defaults.
     spec: {
       type: 'map',
       data: project.spec.data,
@@ -73,6 +75,7 @@ it('withholds every identity source and hidden column for both tables', () => {
   expect(
     withheldColumns({
       ...project,
+      // Keep these authored columns and their settings when reading the table.
       spec: { type: 'table', data: project.spec.data, columns: [], rowKey: 'tableId' },
     }),
   ).toEqual({
@@ -103,10 +106,10 @@ it('omits withheld values from default compute output and context rows', () => {
   const before = structuredClone(project);
   const result = {
     columns: ['Month', 'Visits'],
-    rows: [
+    rows: dataTable([
       { Month: 'A', Visits: 2 },
       { Month: 'B', Visits: 3 },
-    ],
+    ]).rows,
     totalRows: 2,
     truncated: false,
   };
@@ -128,12 +131,12 @@ function monthlyProject(): StudioProject {
   return prepareProject(
     {
       ...fixture('revenue'),
-      source: [
+      source: dataTable([
         { year: '2021-01-01', revenue: 2, company: 'A', id: 'a1' },
         { year: '2022-01-01', revenue: 4, company: 'A', id: 'a2' },
         { year: '2021-01-01', revenue: 3, company: 'B', id: 'b1' },
         { year: '2022-01-01', revenue: 5, company: 'B', id: 'b2' },
-      ],
+      ]).rows,
     },
     [],
   );

@@ -1,10 +1,8 @@
-import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap, validateSpec } from '@opendata-ai/openchart-engine';
 import { needsGeography } from '@openstudio/core/geography/reference';
-import { REGION_KEY_FIELD } from '@openstudio/core/geography/types';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
-import { mapOf } from '@openstudio/core/spec-kind';
+import { mapIn, regionKeysOf } from '@openstudio/core/test/fixtures/symbol-map-tables';
 import { describe, expect, it } from 'vitest';
 import { uploadedChoropleth, uploadFixture } from './uploaded-project';
 
@@ -23,19 +21,9 @@ const ROWS = [
   { Ward: 'Harbour', Rate: 2.5 },
 ];
 
-function mapSpec(project: StudioProject): GeoMapSpec {
-  const map = mapOf(project.spec);
-  if (!map) throw new Error('Expected a map');
-  return map;
-}
-
-function keysOf(project: StudioProject): unknown[] {
-  return mapSpec(project).data.map((row) => row[REGION_KEY_FIELD]);
-}
-
 /** The ids of the drawn regions that have a row, in the engine's order. */
 function drawnWithData(project: StudioProject): string[] {
-  const layout = compileGeoMap(mapSpec(project), { width: 640, height: 360 });
+  const layout = compileGeoMap(mapIn(project), { width: 640, height: 360 });
   return layout.features.filter((feature) => !feature.noData).map(({ id }) => String(id));
 }
 
@@ -44,7 +32,13 @@ describe('a choropleth on an uploaded GeoJSON file, regions named by its name fi
   const project = uploadedChoropleth('wards', { features: wards, idField: 'name' }, ROWS);
 
   it('keys each row to the region whose name it gives, ignoring case and spacing', () => {
-    expect(keysOf(project)).toEqual(['Riverside', 'Northgate', 'Old Town', 'Eastfield', null]);
+    expect(regionKeysOf(project)).toEqual([
+      'Riverside',
+      'Northgate',
+      'Old Town',
+      'Eastfield',
+      null,
+    ]);
     expect(needsGeography(project)).toBeUndefined();
     expect(validateSpec(project.spec).errors).toEqual([]);
     expect(drawnWithData(project).sort()).toEqual([
@@ -69,7 +63,7 @@ describe('a choropleth on an uploaded GeoJSON file, regions named by its name fi
     const text = serializeProject(project);
     const reopened = parseProject(text);
     expect(needsGeography(reopened)).toBeUndefined();
-    expect(keysOf(reopened)).toEqual(keysOf(project));
+    expect(regionKeysOf(reopened)).toEqual(regionKeysOf(project));
     expect(reopened.spec).toEqual(project.spec);
     expect(serializeProject(reopened)).toBe(text);
   });
@@ -81,8 +75,8 @@ describe('a choropleth on an uploaded GeoJSON file, regions named by its name fi
       { now: () => 0, newId: () => 'id' },
     );
     if (!renamed.ok) throw new Error(renamed.message);
-    expect(mapSpec(renamed.project).geo).toEqual(mapSpec(project).geo);
-    expect(keysOf(renamed.project)).toEqual(keysOf(project));
+    expect(mapIn(renamed.project).geo).toEqual(mapIn(project).geo);
+    expect(regionKeysOf(renamed.project)).toEqual(regionKeysOf(project));
   });
 });
 
@@ -97,7 +91,7 @@ describe('a choropleth on an uploaded TopoJSON object, regions keyed by a code f
       { Ward: 'Old Town', Rate: 3 },
       { Ward: 'W09', Rate: 4 },
     ]);
-    expect(keysOf(project)).toEqual(['W01', 'W02', null, null]);
+    expect(regionKeysOf(project)).toEqual(['W01', 'W02', null, null]);
   });
 
   it('round-trips through save byte for byte with its object and field', () => {
@@ -109,6 +103,6 @@ describe('a choropleth on an uploaded TopoJSON object, regions keyed by a code f
       objectKey: 'wards',
     });
     expect(serializeProject(parseProject(text))).toBe(text);
-    expect(keysOf(parseProject(text))).toEqual(['W04']);
+    expect(regionKeysOf(parseProject(text))).toEqual(['W04']);
   });
 });

@@ -1,6 +1,6 @@
 /** Selecting a table column by pressing its header label on the canvas, with the stock sample at the Desktop and Phone previews. */
-
 import { expect, test } from 'vitest';
+import { tableColumnRow as listRow } from '../test/fixtures/editor-controls';
 import { renderStudio } from '../test/studio';
 import { chooseSample, goToStep, preview, type Studio, sectionHead } from '../test/visualize-step';
 
@@ -60,13 +60,6 @@ function sortableHeader(studio: Studio, heading: string) {
 /** The select button holding `heading`'s label in its canvas header. */
 function headerButton(studio: Studio, heading: string) {
   return preview(studio).getByRole('button', { name: heading, exact: true });
-}
-
-/** The row for `heading` in the Refine Columns list. */
-function listRow(studio: Studio, heading: string) {
-  return studio
-    .getByRole('grid', { name: 'Columns', exact: true })
-    .getByRole('row', { name: heading, exact: true });
 }
 
 /** Checks the column settings are open on `heading` and its list row is the one marked current. */

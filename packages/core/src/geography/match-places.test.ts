@@ -1,6 +1,7 @@
 /** Matching places to features: names, codes, aliases, ambiguity, assignment, ignored places, duplicates and the feature index. */
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { dataTable } from '../../test/generate/tables-custom';
 import { featureIndex } from './feature-index';
 import { matchRegions } from './match';
 import { counties, countyGeo, geoOf, states, world } from './match.test-support';
@@ -112,12 +113,12 @@ it('reports a place that normalizes to two features as ambiguous with both candi
 
 describe('assign', () => {
   it('wins over automatic matching and an assignment to a missing feature is unmatched', () => {
-    const rows = [
+    const rows = dataTable([
       { State: 'Georgia' },
       { State: 'Texsa' },
       { State: 'California' },
       { State: 'Atlantis' },
-    ];
+    ]).rows;
     const { keys, report } = matchRegions(
       rows,
       { columns: ['State'], assign: { Georgia: '06', Texsa: '48', Atlantis: '99' } },

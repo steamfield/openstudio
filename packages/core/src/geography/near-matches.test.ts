@@ -1,6 +1,7 @@
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { US_COUNTIES } from '../../test/fixtures/map-geographies';
+import { dataTable } from '../../test/generate/tables-custom';
 import { countingNameReads } from '../../test/name-reads';
 import { editDistance } from './edit-distance';
 import { featureIndex } from './feature-index';
@@ -252,6 +253,7 @@ describe('near matches', () => {
   });
 
   it('looks for a county only under its own state, and not without one', () => {
+    // Pasting these cells would change their types or values.
     const rows: DataRow[] = [
       { County: 'Washingtn County', State: 'Oregon' },
       { County: 'Washingtn County', State: 'Narnia' },
@@ -268,7 +270,7 @@ describe('near matches', () => {
   });
 
   it('leaves the match report itself without near matches', () => {
-    const rows: DataRow[] = [{ Place: 'Pennsylvnia' }, { Place: 'Texas' }];
+    const rows: DataRow[] = dataTable([{ Place: 'Pennsylvnia' }, { Place: 'Texas' }]).rows;
     expect(matchRegions(rows, { columns: ['Place'] }, states).report).toEqual({
       regions: 51,
       matched: [{ place: 'Texas', featureId: '48', rows: 1 }],

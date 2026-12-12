@@ -39,3 +39,10 @@ export async function choose2021(studio: Studio) {
   await yearSelect(studio).click();
   await studio.getByRole('listbox').getByRole('option', { name: '2021', exact: true }).click();
 }
+
+/** Undo in the canvas, excluding the assistant's reply controls. */
+export function undoButton(studio: Studio) {
+  return studio
+    .getByRole('main', { name: 'Canvas' })
+    .getByRole('button', { name: 'Undo', exact: true });
+}

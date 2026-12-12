@@ -1,16 +1,13 @@
 /** Covers area tool enforcement and partial metrics after unexpected stream failures. */
-import { readFileSync } from 'node:fs';
 import type { ModelEvaluationCase } from '@openstudio/core/evaluation/model-case';
 import { parseProject } from '@openstudio/core/project';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { TurnEvent } from '../src/model-client';
+import { historicalProjectText } from '../test/project-fixtures';
 import { scriptedClient } from '../test/scripted-client';
 import { runModelCase } from './run-model-case';
 
-const fixture = readFileSync(
-  new URL('../../core/src/evaluation/fixtures/visits.studio.json', import.meta.url),
-  'utf8',
-);
+const fixture = historicalProjectText('visits.studio.json');
 const evaluation: ModelEvaluationCase = {
   name: 'Keep chart',
   project: 'visits.studio.json',

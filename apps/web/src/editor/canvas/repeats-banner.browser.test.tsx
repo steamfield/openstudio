@@ -1,19 +1,21 @@
 /** Repeat recovery for saved projects opened through the library. */
 
 import { newProject, serializeProject } from '@openstudio/core/project';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import { downloadProject } from '../../test/data-step';
 import { renderStudio } from '../../test/studio';
 import type { Studio } from '../../test/visualize-step';
 
 async function openSavedChart(studio: Studio, repeats: boolean) {
+  // A saved chart can contain repeats that chartType.choose refuses, with its own identity column.
   const project = newProject({
     mark: 'bar',
-    data: [
+    data: dataTable([
       { id: 'north-1', Region: 'North', Value: 10 },
       { id: 'north-2', Region: repeats ? 'North' : 'East', Value: 30 },
       { id: 'south-1', Region: 'South', Value: 20 },
-    ],
+    ]).rows,
     fields: { id: { type: 'text', role: 'identity' } },
     encoding: {
       key: { field: 'id', type: 'nominal' },

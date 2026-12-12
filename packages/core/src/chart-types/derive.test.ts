@@ -8,6 +8,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';
+import { dataTable } from '../../test/generate/tables-custom';
 import { isSupported } from '../spec-kind';
 import { deriveType, typeOfShape } from './derive';
 import { chartShape, markOf, seriesField } from './shape';
@@ -20,10 +21,11 @@ const vertical: Encoding = { x: labels, y: values };
 const stacks = [undefined, true, 'zero', 'normalize', 'center', false, null] as const;
 
 function chart(mark: ChartSpec['mark'], encoding: Encoding = horizontal): ChartSpec {
+  // Inference needs the original channels before the gallery assigns fields.
   const spec = {
     mark,
     encoding,
-    data: [{ region: 'West', amount: 12, group: 'A' }],
+    data: dataTable([{ region: 'West', amount: 12, group: 'A' }]).rows,
   };
   if (!isChartSpec(spec)) throw new Error('Expected a chart fixture.');
   return spec;

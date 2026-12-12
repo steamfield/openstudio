@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
+import { dataTable } from '../../test/generate/tables-custom';
 import { coerceField, importDelimited } from '../document';
 import { tableProject } from '../new-chart';
 import {
@@ -16,13 +17,14 @@ import { withDataSteps } from '../recipe/data-steps';
 import type { RecipeStep } from '../recipe/types';
 import type { OperationName } from './types';
 
+// Keep the imported number format and text override on ISO dates across data edits.
 const spec = {
   type: 'table' as const,
-  data: [
+  data: dataTable([
     { region: 'North', Year: '2024-01-01', value: 10 },
     { region: 'North', Year: '2025-01-01', value: 30 },
     { region: 'South', Year: '2024-01-01', value: 20 },
-  ],
+  ]).rows,
   columns: [{ key: 'region' }, { key: 'Year' }, { key: 'value', format: '.1f' }],
   fields: { Year: { type: 'text' as const } },
 };
@@ -201,7 +203,12 @@ describe('Data operations', () => {
     });
   });
 
-  const imported = importDelimited('place,period,amount\nNorth,2026,9\nSouth,2026,7');
+  const imported = importDelimited(
+    dataTable([
+      { place: 'North', period: '2026', amount: '9' },
+      { place: 'South', period: '2026', amount: '7' },
+    ]).csv,
+  );
   const mapping = { region: 'place', Year: 'period', value: 'amount' };
 
   it('maps replacement rows into the existing design and replays the recipe', () => {
@@ -228,6 +235,7 @@ describe('Data operations', () => {
   });
 
   it('refuses a replacement that removes numeric axis data', () => {
+    // Keep the imported channels and metadata that this test reads.
     const line = newProject({
       mark: 'line',
       data: spec.data,
@@ -236,7 +244,9 @@ describe('Data operations', () => {
         y: { field: 'value', type: 'quantitative' },
       },
     });
-    const textValues = importDelimited('place,period,amount\nNorth,2026,unknown');
+    const textValues = importDelimited(
+      dataTable([{ place: 'North', period: '2026', amount: 'unknown' }]).csv,
+    );
     expect(run(line, 'data.replaceData', { imported: textValues, mapping })).toMatchObject({
       ok: false,
       reason: 'refused',
@@ -306,8 +316,10 @@ const GERMAN: NumberFormat = { ...PLAIN_NUMBER, decimal: ',', group: '.' };
 
 describe('A replace keeps the current reading when the new values read under it', () => {
   it('keeps a numeric Year a number on a quantitative axis instead of reading it as dates', () => {
+    // Keep the imported channels and metadata that this test reads.
     const line = newProject({
       mark: 'point',
+      // Pasting these cells would change their types or values.
       data: [
         { Year: 2020, value: 1 },
         { Year: 2021, value: 2 },
@@ -317,7 +329,13 @@ describe('A replace keeps the current reading when the new values read under it'
         y: { field: 'value', type: 'quantitative' },
       },
     });
-    const imported = importDelimited('Year,value\n2023,5\n2024,6', rowIds());
+    const imported = importDelimited(
+      dataTable([
+        { Year: '2023', value: '5' },
+        { Year: '2024', value: '6' },
+      ]).csv,
+      rowIds(),
+    );
     const result = run(line, 'data.replaceData', { imported, mapping: {} });
     if (!result.ok) throw new Error(result.message);
     expect(result.project.source).toEqual([
@@ -341,7 +359,13 @@ describe('A replace keeps the current reading when the new values read under it'
 
   it('takes the new reading when the new values do not read under the current one', () => {
     const start = pasted('region,value\nNorth,10\nSouth,20');
-    const imported = importDelimited('region,value\nNorth,about ten\nSouth,twenty', rowIds());
+    const imported = importDelimited(
+      dataTable([
+        { region: 'North', value: 'about ten' },
+        { region: 'South', value: 'twenty' },
+      ]).csv,
+      rowIds(),
+    );
     const result = run(start, 'data.replaceData', { imported, mapping: {} });
     if (!result.ok) throw new Error(result.message);
     expect(result.project.source.map(({ value }) => value)).toEqual(['about ten', 'twenty']);
@@ -361,7 +385,13 @@ describe('A replace keeps the current reading when the new values read under it'
         'Unemployment rate': { ...start.columns?.['Unemployment rate'], importedAs: 'Rate' },
       },
     };
-    const replacement = importDelimited('region,Rate\nNorth,5.2\nSouth,6.1', rowIds());
+    const replacement = importDelimited(
+      dataTable([
+        { region: 'North', Rate: '5.2' },
+        { region: 'South', Rate: '6.1' },
+      ]).csv,
+      rowIds(),
+    );
     expectEdit(
       renamed,
       { name: 'data.replaceData', input: { imported: replacement, mapping: {} } },

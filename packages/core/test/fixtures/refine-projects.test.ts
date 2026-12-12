@@ -1,13 +1,17 @@
 /** The no-series fixture matches an authored chart-type choice. */
 import { expect, test } from 'vitest';
 import { deriveChartType } from '../../src/chart-type';
-import { newChartFromText } from '../../src/new-chart';
 import { chartOf } from '../../src/spec-kind';
 import { run } from './operation-assertions';
 import { singleLineProject } from './refine-projects';
+import { pastedProject } from '../generate/projects';
+import { dataTable } from '../generate/tables-custom';
 
 test('singleLineProject keeps the ungrouped line choice and authored extras', () => {
-  const chosen = run(newChartFromText('year,company,revenue,region\n2023-01-01,Acme,20,North\n2024-01-01,Acme,25,North'), 'chartType.choose', {
+  const chosen = run(pastedProject(dataTable([
+  { "year": "2023-01-01", "company": "Acme", "revenue": "20", "region": "North" },
+  { "year": "2024-01-01", "company": "Acme", "revenue": "25", "region": "North" }
+])), 'chartType.choose', {
     type: 'line', assignment: { labels: ['year'], values: ['revenue'] },
   });
   if (!chosen.ok) throw new Error(chosen.message);

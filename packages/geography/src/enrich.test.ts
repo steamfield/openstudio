@@ -1,44 +1,13 @@
 /** `enrich` and the generated names tables: copies, county parents, features it cannot read and agreement with the atlases. */
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+
 import type { BundledGeographyId, LoadedGeography } from '@openstudio/core/geography/types';
-import { feature } from 'topojson-client';
 import type { Topology } from 'topojson-specification';
 import { describe, expect, it } from 'vitest';
+import { featuresIn, normalized, readAtlasTopology } from '../test/geography.test-support';
 import { enrich } from './enrich';
 import { loadGeography } from './load';
 import { US_STATE_NAMES } from './names/us';
 import { WORLD_NAMES } from './names/world';
-
-/** A feature as topojson-client returns it; enrich puts name, codes and aliases in its properties. */
-interface Feature {
-  id?: string | number;
-  properties: { name: string; codes: string[]; aliases: string[]; [key: string]: unknown };
-}
-
-const require = createRequire(import.meta.url);
-
-/** One atlas file as parsed from disk, so a test never shares the loader's imported object. */
-function readAtlas(specifier: string): Topology {
-  return JSON.parse(readFileSync(require.resolve(specifier), 'utf8')) as Topology;
-}
-
-/** The normalizing rule the matcher uses for names and aliases. */
-function normalized(text: string): string {
-  return text
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/** The features of an object in a topology. */
-function featuresIn(topology: Topology, objectKey: string): Feature[] {
-  return (feature(topology, topology.objects[objectKey]) as unknown as { features: Feature[] })
-    .features;
-}
 
 /** Atlas features that have an id but no row in `names`, and table ids no atlas feature has. */
 function idDifferences(
@@ -83,7 +52,7 @@ function collisions(loaded: LoadedGeography): string[] {
     .map(([key, ids]) => `${key}: ${[...ids].join(', ')}`);
 }
 
-/** A two-feature topology: one feature the names table knows, one it does not. */
+/** Authored topology isolates known/unknown feature ids and property copying in enrich. */
 const TWO_REGIONS: Topology = {
   type: 'Topology',
   objects: {
@@ -109,7 +78,7 @@ const ALPHA_NAMES = { a: { name: 'Alpha Land', codes: ['A'], aliases: ['Alphalan
 
 describe('enrich', () => {
   it('returns a copy with names on the features and leaves the topology it was given untouched', () => {
-    const atlas = readAtlas('us-atlas/states-10m.json');
+    const atlas = readAtlasTopology('us-atlas/states-10m.json');
     const before = structuredClone(atlas);
 
     const enriched = enrich(atlas, 'states', US_STATE_NAMES);
@@ -156,7 +125,7 @@ describe('enrich', () => {
   });
 
   it('leaves a feature with no id as the atlas has it', () => {
-    const atlas = readAtlas('world-atlas/countries-50m.json');
+    const atlas = readAtlasTopology('world-atlas/countries-50m.json');
     const unidentified = (topology: Topology) =>
       featuresIn(topology, 'countries').filter((item) => item.id === undefined);
     expect(unidentified(atlas).map((item) => item.properties)).toEqual([
@@ -180,7 +149,9 @@ describe('enrich', () => {
 
 describe('names tables', () => {
   it('US state names and the us-atlas states differ in no id', () => {
-    expect(idDifferences(readAtlas('us-atlas/states-10m.json'), 'states', US_STATE_NAMES)).toEqual({
+    expect(
+      idDifferences(readAtlasTopology('us-atlas/states-10m.json'), 'states', US_STATE_NAMES),
+    ).toEqual({
       atlasWithoutRow: [],
       rowWithoutAtlas: [],
     });

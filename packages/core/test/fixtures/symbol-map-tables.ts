@@ -9,16 +9,16 @@ import { US_STATES, WORLD_COUNTRIES } from './map-geographies';
 import { okResult } from './operation-assertions';
 import { deriveChartType } from '../../src/chart-type';
 import type { BundledGeographyId, LoadedGeography } from '../../src/geography/types';
-import { newChartFromText } from '../../src/new-chart';
+import { pastedProject } from '../generate/projects';
+import { dataTable } from '../generate/tables-custom';
 import { applyOperation } from '../../src/operations/apply';
 import type { OperationName, OperationResult } from '../../src/operations/types';
 import type { StudioProject } from '../../src/project';
 import { mapOf } from '../../src/spec-kind';
 import type { GalleryTypeId } from '../../src/chart-types/types';
 
-/** `'symbolMap'` is not a `GalleryTypeId` until the implementation adds it. */
-export const SYMBOL_MAP = 'symbolMap' as GalleryTypeId;
-export const CHOROPLETH = 'choropleth' as GalleryTypeId;
+export const SYMBOL_MAP: GalleryTypeId = 'symbolMap';
+export const CHOROPLETH: GalleryTypeId = 'choropleth';
 
 /** The `chartType.choose` input that builds a symbol map on the US states. */
 export const CHOOSE_SYMBOLS_ON_STATES = { type: SYMBOL_MAP, geography: 'us-states' };
@@ -53,7 +53,7 @@ export const applied = okResult;
 
 /** A table as the editor's paste makes it from `data` written as CSV, with its row ids. */
 export function pastedTable(data: DataRow[]): StudioProject {
-  return newChartFromText(csvFormat(data));
+  return pastedProject(dataTable(data));
 }
 
 /** `rows` written as CSV, as the published data download writes them. */
@@ -64,6 +64,18 @@ export function csvText(rows: DataRow[]): string {
 /** The symbol map `chartType.choose` makes of `table` on the US states. */
 export function symbolMapOf(table: StudioProject): StudioProject {
   return applied(run(table, 'chartType.choose', CHOOSE_SYMBOLS_ON_STATES)).project;
+}
+
+/** The map a public project carries, or an explicit fixture error for another visualization. */
+export function mapIn(project: StudioProject) {
+  const map = mapOf(project.spec);
+  if (!map) throw new Error('Expected a map.');
+  return map;
+}
+
+/** Prepared row keys in source order, including unmatched places. */
+export function regionKeysOf(project: StudioProject): unknown[] {
+  return mapIn(project).data.map((row) => row['Region id']);
 }
 
 /** A project's spec as a map, with the boundaries left out of the comparison. */
@@ -89,11 +101,11 @@ export function pastedFields(types: Record<string, 'text' | 'number'>) {
 }
 
 /** Cities with their coordinates and a number of visits; the visit counts are made up. */
-export const CITY_VISITS: DataRow[] = [
+export const CITY_VISITS: DataRow[] = dataTable([
   { City: 'Austin', Lat: 30.27, Lon: -97.74, Visits: 120 },
   { City: 'Columbus', Lat: 39.96, Lon: -83, Visits: 80 },
   { City: 'Atlanta', Lat: 33.75, Lon: -84.39, Visits: 95 },
-];
+]).rows;
 
 /** The column types `CITY_VISITS` is read as. */
 export const CITY_VISIT_TYPES = {
@@ -104,12 +116,12 @@ export const CITY_VISIT_TYPES = {
 } as const;
 
 /** Places with a value and no coordinates: the table a symbol map places on regions. */
-export const STATE_VISITS: DataRow[] = [
+export const STATE_VISITS: DataRow[] = dataTable([
   { State: 'Texas', Visits: 120 },
   { State: 'Ohio', Visits: 80 },
   { State: 'California', Visits: 95 },
   { State: 'Georgia', Visits: 60 },
-];
+]).rows;
 
 /** The matched region ids of `STATE_VISITS`, in row order. */
 export const STATE_VISIT_KEYS = ['48', '39', '06', '13'];
@@ -119,6 +131,7 @@ export const STATE_VISIT_KEYS = ['48', '39', '06', '13'];
  * read as numbers but are text ("1,204"), so every setting of `map.setSymbols` has a column to
  * point at. The numbers are made up.
  */
+// Pasting these cells would change their types or values.
 export const CITY_DETAILS: DataRow[] = [
   {
     City: 'Austin',

@@ -71,6 +71,7 @@ const STATE_RATES: readonly [state: string, rate: number][] = [
 
 /** The demo choropleth before its boundaries are attached, as the end-to-end test builds it. */
 function sampleProject(): StudioProject {
+  // Authored state rates and map encoding are the visual sample this script renders for inspection.
   const spec: GeoMapSpec = {
     type: 'map',
     data: STATE_RATES.map(([State, Rate]) => ({ State, Rate })),

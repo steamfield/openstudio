@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { counter } from '../../test/fixtures/broken-recipe';
 import { applyOk, run } from '../../test/fixtures/operation-assertions';
+import { dataTable } from '../../test/generate/tables-custom';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
 import { prepareProject, type StudioProject } from '../project';
@@ -35,7 +36,14 @@ const YEAR_LABEL = 'Filtered: year = 2024';
 /** Three rows r1 to r3 of region, year and value, prepared as a table with no steps. */
 function plainTable(): StudioProject {
   return tableProject(
-    importDelimited('region,year,value\nNorth,2024,10\nSouth,2024,20\nNorth,2025,30', counter('r')),
+    importDelimited(
+      dataTable([
+        { region: 'North', year: '2024', value: '10' },
+        { region: 'South', year: '2024', value: '20' },
+        { region: 'North', year: '2025', value: '30' },
+      ]).csv,
+      counter('r'),
+    ),
   );
 }
 
@@ -85,7 +93,13 @@ const recipe: RecipeStep[] = [northOnly, year2024Managed, values, total];
 /** Three rows of region, year and value, holding `recipe` without preparing it. */
 function managedProject(): StudioProject {
   const table = tableProject(
-    importDelimited('region,year,value\nNorth,2024,10\nSouth,2024,20', counter('r')),
+    importDelimited(
+      dataTable([
+        { region: 'North', year: '2024', value: '10' },
+        { region: 'South', year: '2024', value: '20' },
+      ]).csv,
+      counter('r'),
+    ),
   );
   return { ...table, recipe };
 }
@@ -266,7 +280,14 @@ describe('sorting from the column menu once a summary exists', () => {
 
   it('puts the new sort before the summary so it can sort by a column the summary drops', () => {
     const table = tableProject(
-      importDelimited('region,year,value\nNorth,2025,10\nSouth,2024,5\nNorth,2024,7', counter('r')),
+      importDelimited(
+        dataTable([
+          { region: 'North', year: '2025', value: '10' },
+          { region: 'South', year: '2024', value: '5' },
+          { region: 'North', year: '2024', value: '7' },
+        ]).csv,
+        counter('r'),
+      ),
     );
     const summarized = prepareProject(table, [summary]);
     const result = run(summarized, 'recipe.setSort', {
@@ -285,7 +306,14 @@ describe('sorting from the column menu once a summary exists', () => {
 
   it('puts the sort after the summary when it sorts the summarized measure', () => {
     const table = tableProject(
-      importDelimited('region,value\nWest,5\nWest,5\nEast,8', counter('r')),
+      importDelimited(
+        dataTable([
+          { region: 'West', value: '5' },
+          { region: 'West', value: '5' },
+          { region: 'East', value: '8' },
+        ]).csv,
+        counter('r'),
+      ),
     );
     const summarized = prepareProject(table, [summary]);
     const result = run(summarized, 'recipe.setSort', {

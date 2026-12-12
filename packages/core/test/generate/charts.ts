@@ -6,9 +6,7 @@
 import type { Faker } from '@faker-js/faker';
 import { chartTypeDef } from '../../src/chart-types/registry';
 import type { ColumnAssignment, GalleryTypeId } from '../../src/chart-types/types';
-import { importDelimited } from '../../src/document';
 import type { BundledGeographyId } from '../../src/geography/types';
-import { tableProject } from '../../src/new-chart';
 import { applyOperation } from '../../src/operations/apply';
 import type { OperationCall, OperationContext } from '../../src/operations/types';
 import type { StudioProject } from '../../src/project';
@@ -16,9 +14,12 @@ import type { ThemeInput } from '../../src/theme/types';
 import { CHART_PLANS } from './chart-plans';
 import { GENERATED_SETS } from './map-sets';
 import type { MeasureName } from './measures';
+import { pastedProject } from './projects';
 import { refineCalls } from './refine-choices';
 import { DEFAULT_SEED, FIXED_NOW, fakerFor, sequentialIds } from './seed';
 import type { GeneratedTable } from './table-core';
+
+export { pastedProject } from './projects';
 
 /** What a test can pin on a generated chart. Anything left out is drawn from the seed. */
 export interface ChartOptions {
@@ -134,14 +135,6 @@ function applyAll(
     project = result.project;
   }
   return project;
-}
-
-/**
- * The project a person gets by pasting a generated table: a table chart with its rows read from
- * the table's CSV, with stable row ids.
- */
-export function pastedProject(table: GeneratedTable, theme?: ThemeInput): StudioProject {
-  return tableProject(importDelimited(table.csv, sequentialIds('row')), theme);
 }
 
 /**

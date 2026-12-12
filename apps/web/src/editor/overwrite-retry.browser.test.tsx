@@ -1,20 +1,15 @@
 /** Exercises stopped overwrite retries against intervening member writes and repeated flushes. */
-import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
+import { parseProject, serializeProject } from '@openstudio/core/project';
 import { HttpResponse } from 'msw';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
 import { holdAutosave, saveStatus } from '../test/autosave';
-import { renameDocument } from '../test/document-menu';
+import { renameDocument, retitled } from '../test/document-menu';
 import { accountsServer } from '../test/local-server';
 import { network as pageNetwork } from '../test/network/browser';
 import { localRoute, requestPath } from '../test/network/studio-server';
 import { renderStudio } from '../test/studio';
-
-/** Returns a complete project after a document rename. */
-function titled(project: StudioProject, title: string): StudioProject {
-  return { ...project, spec: { ...project.spec, chrome: { ...project.spec.chrome, title } } };
-}
 
 /** Holds network responses while leaving the app's stores and sessions real. */
 function holdNetwork() {
@@ -102,7 +97,7 @@ async function stoppedOverwrite(signedOut = true) {
   const conflicting = await store.put(
     {
       ...record,
-      body: serializeProject(titled(initial, 'First outside edit')),
+      body: serializeProject(retitled(initial, 'First outside edit')),
     },
     { expectedRevision: record.meta.revision },
   );
@@ -134,7 +129,7 @@ test.each([
 ] as const)('a stopped overwrite retried by %s refuses a newer member revision', async (retry) => {
   const { server, studio, id, initial, conflicting, notice, network } = await stoppedOverwrite();
   const bea = await server.signIn(server.accounts.member.email);
-  const outside = titled(initial, 'Bea saved a newer revision');
+  const outside = retitled(initial, 'Bea saved a newer revision');
   const written = await server.request(`/charts/${id}`, {
     method: 'PUT',
     headers: {
@@ -176,11 +171,13 @@ test('pagehide and a hidden tab share one pending overwrite of an unchanged draf
   expect(network.requests).toEqual([
     {
       path: `/_studio/v1/charts/${id}`,
-      body: serializeProject(titled(initial, 'Ada keeps this draft')),
+      body: serializeProject(retitled(initial, 'Ada keeps this draft')),
       expected: `"${conflicting.revision}"`,
     },
   ]);
   const stored = await server.request(`/charts/${id}`);
   expect(stored.status).toBe(200);
-  expect(parseProject((await stored.json()).body)).toEqual(titled(initial, 'Ada keeps this draft'));
+  expect(parseProject((await stored.json()).body)).toEqual(
+    retitled(initial, 'Ada keeps this draft'),
+  );
 });

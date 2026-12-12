@@ -101,6 +101,8 @@ export const projects = [
           // renderer heaps before that limit stalls every page, while retaining ample room
           // for the 1,200-row editor regressions.
           provider: playwright({
+            // Without a provider deadline, locator actions get the rest of the 30 s test.
+            actionTimeout: 5_000,
             launchOptions: { args: ['--js-flags=--max-old-space-size=512'] },
           }),
           instances: [{ browser: 'chromium' }],

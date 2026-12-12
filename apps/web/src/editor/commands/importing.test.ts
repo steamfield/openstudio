@@ -1,14 +1,16 @@
 import { ProjectFormatError } from '@openstudio/core/errors';
 import { tableFromCells } from '@openstudio/core/import/table';
 import { tableProject } from '@openstudio/core/new-chart';
-import { newProject, replaceSource } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { replaceSource } from '@openstudio/core/project';
+import { chartProject } from '@openstudio/core/test/generate/charts';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { createMemoryThemeStore } from '@openstudio/library/memory-theme-store';
 import { describe, expect, it } from 'vitest';
 import { chartHash, type EditorRoute } from '../../app/routes';
 import { commandDeps } from '../../test/command-deps';
-import { type EditorAction, type EditorState, initialEditorState } from '../state/state';
+import { editorState } from '../../test/fixtures/editor-state-fixtures';
+import type { EditorAction, EditorState } from '../state/state';
 import { createCommands } from './commands';
 
 /** `importTable`: the import command for a table that is already read, such as a workbook sheet. */
@@ -21,10 +23,7 @@ function counter(): () => string {
 
 /** The commands over `project`, with a memory store, recording actions, navigation and opened hashes. */
 function commandsOver(project: EditorState['history']['present']) {
-  const state: EditorState = {
-    ...initialEditorState(),
-    history: { past: [], present: project, future: [] },
-  };
+  const state = editorState(project);
   const dispatched: EditorAction[] = [];
   const navigated: EditorRoute[] = [];
   const opened: [string, { showChartType: boolean; firstSuggestion: boolean }][] = [];
@@ -54,7 +53,16 @@ function commandsOver(project: EditorState['history']['present']) {
   return { commands, dispatched, navigated, opened, store };
 }
 
-const revenue = newProject(structuredClone(revenueSpec));
+const revenue = chartProject('line', {
+  refine: 0,
+  table: dataTable(
+    [
+      { company: 'Acme', year: '2023', revenue: 10 },
+      { company: 'Acme', year: '2024', revenue: 20 },
+    ],
+    { roles: { labels: ['year'], values: ['revenue'], groupBy: ['company'] } },
+  ),
+});
 const sheet = [
   ['company', 'year', 'revenue'],
   ['Acme', new Date(Date.UTC(2024, 0, 1)), 12],

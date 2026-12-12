@@ -2,22 +2,16 @@
  * Candidates mode loads the map boundaries a call needs before it applies, as the editor's own
  * apply path does, so a choropleth candidate builds on a set not loaded yet.
  */
-import type { TableSpec } from '@opendata-ai/openchart-core';
 import { needsGeography } from '@openstudio/core/geography/reference';
-import { newProject } from '@openstudio/core/project';
 import { mapOf } from '@openstudio/core/spec-kind';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import { loadedGeography } from '../charts/geography';
 import { createCandidateBuilder } from './candidate-builder';
 
 test('A choropleth candidate on a set not loaded yet waits for it and builds attached', async () => {
-  const table: TableSpec = {
-    type: 'table',
-    data: [{ FIPS: '48453', Rate: 4.2 }],
-    columns: [{ key: 'FIPS' }, { key: 'Rate' }],
-    search: false,
-  };
-  const request = newProject(table);
+  const request = pastedProject(dataTable([{ FIPS: '48453', Rate: 4.2 }]));
   const builder = createCandidateBuilder(request, () => {});
   expect(loadedGeography('us-counties')).toBeUndefined();
 

@@ -1,21 +1,18 @@
 /** Recipe dependency and held-output checks through the operation registry. */
 import { expect, it } from 'vitest';
 import { expectEdit, run } from '../../test/fixtures/operation-assertions';
+import { dataTable, tableSpec } from '../../test/generate/tables-custom';
 import { newProject, prepareProject, type StudioProject } from '../project';
 import { brokenSteps } from '../recipe/broken';
 import type { RecipeStep } from '../recipe/types';
 import type { OperationName } from './types';
 import { OperationRefusedError } from './types';
 
-const rows = [
+const rows = dataTable([
   { Region: 'West', Rate: 10, Cost: 2 },
   { Region: 'East', Rate: 20, Cost: 4 },
-];
-const base = newProject({
-  type: 'table',
-  data: rows,
-  columns: Object.keys(rows[0]).map((key) => ({ key })),
-});
+]).rows;
+const base = newProject(tableSpec(rows));
 const margin: RecipeStep = {
   id: 'margin',
   owner: 'data',

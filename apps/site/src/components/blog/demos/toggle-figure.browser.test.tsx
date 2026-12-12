@@ -5,10 +5,11 @@
  * a reader's press stops it at once, and reduced motion leaves the figure to
  * the reader.
  */
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { type StudioProject, sampleProject } from '../../../lib/studio-demo';
+import { recordChecked } from '../../../test/radio-history';
 import '../../../styles/global.css';
 import {
   holdClock,
@@ -60,22 +61,6 @@ function figure() {
 }
 
 /** The labels of the checked radio now and each one it moves to, in order, without repeats. */
-function recordChecked(): string[] {
-  const read = () =>
-    page
-      .getByRole('radio')
-      .elements()
-      .filter((radio) => (radio as HTMLInputElement).checked)
-      .map((radio) => radio.parentElement?.textContent ?? '')[0] ?? '';
-  const seen = [read()];
-  const observer = new MutationObserver(() => {
-    const now = read();
-    if (now !== seen.at(-1)) seen.push(now);
-  });
-  observer.observe(document.body, { subtree: true, childList: true, attributes: true });
-  onTestFinished(() => observer.disconnect());
-  return seen;
-}
 
 beforeEach(async () => {
   await page.viewport(1280, 900);

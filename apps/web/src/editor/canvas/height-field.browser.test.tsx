@@ -36,6 +36,7 @@ test('typing and clearing height updates the whole figure and the exact undo lab
 
 test('Auto restores the original grow layout after a fixed height', async () => {
   const studio = await renderStudio({
+    // The sample’s original multi-series layout must return when Auto clears the saved height.
     project: newProject({ ...revenueSpec, chromeLayout: 'grow' }),
   });
   const paper = await preview(studio).findElement();

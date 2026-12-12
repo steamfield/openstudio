@@ -59,7 +59,10 @@ function browserProject(
         commands: browserMemoryCommands,
         enabled: true,
         // Match the editor's renderer budget when all six CI shards share the Linux host.
-        provider: playwright({ launchOptions: { args: ['--js-flags=--max-old-space-size=512'] } }),
+        provider: playwright({
+          actionTimeout: 5_000,
+          launchOptions: { args: ['--js-flags=--max-old-space-size=512'] },
+        }),
         instances: [{ browser: 'chromium' }],
         headless: true,
       },

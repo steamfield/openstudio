@@ -105,3 +105,8 @@ export async function changeProvider(studio: Awaited<ReturnType<typeof renderStu
   const menu = await openProviderMenu(studio);
   await menu.getByRole('button', { name: 'Change provider', exact: true }).click();
 }
+
+/** Closes the open assistant from its panel. */
+export async function closePanel(studio: Awaited<ReturnType<typeof renderStudio>>) {
+  await studio.getByRole('button', { name: 'Close the assistant', exact: true }).click();
+}

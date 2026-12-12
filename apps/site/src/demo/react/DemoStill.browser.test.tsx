@@ -1,3 +1,4 @@
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { within } from '@testing-library/dom';
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
@@ -7,7 +8,6 @@ import { HeroDesk } from '../../components/landing/desk/HeroDesk';
 import { PublishFrame } from '../../components/landing/publish/PublishFrame';
 import { RefineDemo } from '../../components/landing/refine/RefineDemo';
 import { TablesDemo } from '../../components/landing/tables/TablesDemo';
-import { sampleProject } from '../../lib/studio-demo';
 import { DemoStill, type DemoStillProps, demoStills, type StillSize } from '..';
 
 it('preserves all five existing fallback blocks and keeps alt text only on their stills', () => {
@@ -25,7 +25,7 @@ it('preserves all five existing fallback blocks and keeps alt text only on their
       variant: 'publish',
       island: (
         <PublishFrame
-          project={sampleProject('change')}
+          project={chartProject('range')}
           widths={[{ id: 'desktop', label: 'Desktop', width: 880, height: 400 }]}
           groupLabel="Preview width"
           frameLabel="Chart preview"

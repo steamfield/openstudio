@@ -1,18 +1,10 @@
 /** MultiSelect acceptance through ValuesPicker; the specimen has no MultiSelect section. */
+
 import { expect, test } from 'vitest';
 import { goToTab, importData } from '../test/data-step';
 import { renderStudio } from '../test/studio';
+import { companies, values as trigger, wide } from '../test/values-picker';
 import { preview, type Studio } from '../test/visualize-step';
-
-const companies = ['Apple', 'Microsoft', 'Alphabet', 'Amazon', 'Meta'];
-const wide =
-  'year,Apple,Microsoft,Alphabet,Amazon,Meta\n2023-01-01,383,212,307,575,135\n2024-01-01,391,245,350,638,164';
-
-function trigger(studio: Studio) {
-  return studio
-    .getByRole('tabpanel')
-    .getByRole('button', { name: /(^|\s)Values(?:, \d+ columns?)?$/ });
-}
 
 async function openValues() {
   const studio = await renderStudio();

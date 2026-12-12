@@ -1,14 +1,14 @@
 /** Scripted-client setup and message builders shared by the assistant reply loop tests. */
-import { readFileSync } from 'node:fs';
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute';
 import { SUGGEST_TOOL } from '@openstudio/core/assistant/suggest';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import { applyOperations } from '@openstudio/core/operations/apply';
-import { parseProject } from '@openstudio/core/project';
+import { parseProject, type StudioProject } from '@openstudio/core/project';
 import { expect } from 'vitest';
+import { historicalProjectText } from '../test/project-fixtures';
 import { scriptedClient } from '../test/scripted-client';
 import type { ReplyEvent, ReplyOptions } from './loop';
-import type { NativeMessage, TurnEvent, TurnRequest } from './model-client';
+import type { NativeMessage, ToolResult, TurnEvent, TurnRequest } from './model-client';
 
 export const REFUSAL_WARNING =
   ' A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.';
@@ -39,14 +39,14 @@ export const user: NativeMessage = {
   message: { role: 'user', content: 'Update the chart' },
 };
 
-export function setup(turns: readonly (readonly TurnEvent[])[]) {
+export function setup(
+  turns: readonly (readonly TurnEvent[])[],
+  requestText = 'Update the chart',
+  initial?: StudioProject,
+) {
   const client = scriptedClient(turns);
-  let project = parseProject(
-    readFileSync(
-      new URL('../../core/src/evaluation/fixtures/revenue.studio.json', import.meta.url),
-      'utf8',
-    ),
-  );
+  // Historical revenue rows pin compute_rows totals, filters and existing review context.
+  let project = initial ?? parseProject(historicalProjectText('revenue.studio.json'));
   const events: ReplyEvent[] = [];
   const controller = new AbortController();
   const options: ReplyOptions = {
@@ -54,7 +54,7 @@ export function setup(turns: readonly (readonly TurnEvent[])[]) {
     model: 'test-model',
     system: 'System',
     messages: history,
-    request: 'Update the chart',
+    request: requestText,
     tools: assistantTools(),
     project: () => project,
     apply: (operation) => {
@@ -117,36 +117,16 @@ export const checkUser: NativeMessage = {
 };
 
 export function setupCheck(turns: readonly (readonly TurnEvent[])[]) {
-  const client = scriptedClient(turns);
-  let project = parseProject(
-    readFileSync(
-      new URL('../../core/src/evaluation/fixtures/revenue.studio.json', import.meta.url),
-      'utf8',
-    ),
-  );
-  const events: ReplyEvent[] = [];
-  const controller = new AbortController();
-  const options: ReplyOptions = {
-    client,
-    model: 'test-model',
-    system: 'System',
-    messages: history,
-    request: 'Check the chart',
-    tools: assistantTools(),
-    project: () => project,
-    apply: (operation) => {
-      const result = applyOperations(project, [operation], { newId: () => 'new-id', now: () => 0 });
-      if (!result.ok) return { ok: false, message: result.message };
-      project = result.project;
-      return {
-        ok: true,
-        label: result.label,
-        ...(result.notice === undefined ? {} : { notice: result.notice }),
-      };
-    },
-    sendRows: true,
-    signal: controller.signal,
-    onEvent: (event) => events.push(event),
-  };
-  return { client, options, events, controller };
+  return setup(turns, 'Check the chart');
+}
+
+/** The tool results the loop sent back in the request after `turn`. */
+export function toolResultsAfter(
+  s: { client: { requests: readonly TurnRequest[] } },
+  turn: number,
+): ToolResult[] {
+  const message = s.client.requests[turn].messages.at(-1)?.message;
+  if (typeof message !== 'object' || message === null || !('results' in message))
+    throw new Error(`Expected tool results in request ${turn + 1}.`);
+  return message.results as ToolResult[];
 }

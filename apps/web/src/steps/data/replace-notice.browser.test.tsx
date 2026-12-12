@@ -3,10 +3,10 @@
  * notice, and gone when the chart is opened again. Needs 4/d's replace that drops unused columns.
  */
 
-import { importDelimited } from '@openstudio/core/document';
-import { tableProject } from '@openstudio/core/new-chart';
 import type { StudioProject } from '@openstudio/core/project';
 import { run } from '@openstudio/core/test/fixtures/operation-assertions';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import { goToStep, importData } from '../../test/data-step';
 import { notification } from '../../test/recipe-controls';
@@ -14,9 +14,11 @@ import { renderStudio } from '../../test/studio';
 
 /** A pasted table drawn as Lines of value by year, so Note and Source are read by nothing. */
 function linesWithNotes(): StudioProject {
-  let id = 0;
-  const table = tableProject(
-    importDelimited('year,value,Note,Source\n2019,1,a,x\n2020,2,b,y', () => String(++id)),
+  const table = pastedProject(
+    dataTable([
+      { year: '2019', value: '1', Note: 'a', Source: 'x' },
+      { year: '2020', value: '2', Note: 'b', Source: 'y' },
+    ]),
   );
   const assignment = { labels: ['year'], values: ['value'] };
   const charted = run(table, 'chartType.choose', { type: 'line', assignment });

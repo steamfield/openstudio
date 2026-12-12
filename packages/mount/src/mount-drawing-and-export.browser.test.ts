@@ -1,4 +1,5 @@
 /** The host-facing mount contract: lazy loading, in-place updates, recovery from a failed update, exports and maps drawn in views. */
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import '@opendata-ai/openchart-core/styles.css';
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
@@ -71,15 +72,13 @@ test('destroying before lazy loading completes leaves the host empty and sends n
 test('an update before the first lazy draw renders the complete latest spec', async () => {
   const { container, mounted } = mount(table);
   expect(container.childNodes.length).toBe(0);
-  const next: TableSpec = {
-    type: 'table',
-    chrome: { title: 'Latest table' },
-    columns: [{ key: 'city' }, { key: 'total' }],
-    data: [
+  const next: TableSpec = tableSpec(
+    [
       { city: 'Chicago', total: 30 },
       { city: 'Houston', total: 40 },
     ],
-  };
+    { chrome: { title: 'Latest table' }, columns: [{ key: 'city' }, { key: 'total' }] },
+  );
   mounted.update(next);
   await mounted.whenDrawn();
   await expect.element(page.getByText('Latest table', { exact: true })).toBeVisible();

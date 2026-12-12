@@ -1,7 +1,7 @@
 /** Typed annotation creation, selection and settings. */
 
 import { chartOf } from '@openstudio/core/spec-kind';
-import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { expect, test } from 'vitest';
 import { annotationRow, openAddWithValues } from '../../../test/annotate-step';
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';
@@ -53,7 +53,7 @@ test.each([
   expect(notes).toEqual([expected]);
 });
 test('pie Range replaces anchors and Add with the reason and adds nothing', async () => {
-  const studio = await renderStudio({ hash, project: refineProject('pie') });
+  const studio = await renderStudio({ hash, project: chartProject('pie', { refine: 0 }) });
   await openAddWithValues(studio);
   await studio
     .getByRole('radiogroup', { name: 'Note type', exact: true })

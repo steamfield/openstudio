@@ -10,7 +10,8 @@ import {
 } from '../src/theme-errors';
 import type { ThemeRecord, ThemeStore } from '../src/theme-types';
 
-function record(id = 'herald', assetIds: string[] = []): ThemeRecord {
+/** A theme record with the exact metadata and asset order expected by the store contract. */
+export function themeRecord(id = 'herald', assetIds: string[] = []): ThemeRecord {
   const theme: StudioTheme = {
     format: 'openstudio-theme',
     version: 1,
@@ -62,7 +63,7 @@ export function describeThemeStore(
   describe('shared themes', () => {
     it('reads and lists a new theme at revision one and advances an accepted edit', async () => {
       const store = await createStore();
-      const input = record();
+      const input = themeRecord();
       expect(await store.get(input.meta.id)).toBeNull();
       const meta = await store.put(input, { expectedRevision: null });
       expect(meta).toEqual({ ...input.meta, revision: 1 });
@@ -73,11 +74,11 @@ export function describeThemeStore(
 
     it('rejects stale puts and deletes with the current metadata without changing the record', async () => {
       const store = await createStore();
-      const input = record();
+      const input = themeRecord();
       const current = await store.put(input);
       for (const write of [
-        () => store.put(record('herald'), { expectedRevision: 0 }),
-        () => store.put(record('herald'), { expectedRevision: null }),
+        () => store.put(themeRecord('herald'), { expectedRevision: 0 }),
+        () => store.put(themeRecord('herald'), { expectedRevision: null }),
         () => store.delete('herald', { expectedRevision: 0 }),
       ]) {
         const result = write();
@@ -93,7 +94,7 @@ export function describeThemeStore(
     it('reports missing deletes and puts expecting an existing revision', async () => {
       const store = await createStore();
       await expect(store.delete('missing')).rejects.toBeInstanceOf(ThemeNotFoundError);
-      const write = store.put(record(), { expectedRevision: 1 });
+      const write = store.put(themeRecord(), { expectedRevision: 1 });
       await expect(write).rejects.toBeInstanceOf(StaleThemeError);
       await expect(write).rejects.toMatchObject({ current: null });
       expect(await store.list()).toEqual([]);
@@ -102,7 +103,7 @@ export function describeThemeStore(
     it('refuses writes and deletes of every reserved id', async () => {
       for (const id of BUILT_IN_IDS) {
         const store = await createStore();
-        const saving = store.put(record(id));
+        const saving = store.put(themeRecord(id));
         await expect(saving).rejects.toBeInstanceOf(ThemeNotAllowedError);
         await expect(saving).rejects.toHaveProperty(
           'message',
@@ -130,23 +131,23 @@ export function describeThemeStore(
       const store = await createStore();
       const pending = await store.putAsset(new Blob(['pending']));
       const shared = await store.putAsset(new Blob(['shared']));
-      await store.put(record('unrelated'));
+      await store.put(themeRecord('unrelated'));
       expect(await (await store.getAsset(pending))?.text()).toBe('pending');
-      await store.put(record('a', [shared]));
-      await store.put(record('b', [shared]));
+      await store.put(themeRecord('a', [shared]));
+      await store.put(themeRecord('b', [shared]));
       await store.delete('a');
       expect(await (await store.getAsset(pending))?.text()).toBe('pending');
       expect(await (await store.getAsset(shared))?.text()).toBe('shared');
-      await store.put(record('b'));
+      await store.put(themeRecord('b'));
       expect(await store.getAsset(shared)).toBeNull();
-      await store.put(record('a', [pending]));
+      await store.put(themeRecord('a', [pending]));
       await store.delete('a');
       expect(await store.getAsset(pending)).toBeNull();
     });
 
     it('retains a revision floor across deletion and recreation of the same id', async () => {
       const store = await createStore();
-      const input = record();
+      const input = themeRecord();
       const original = await store.put(input);
       await store.delete(original.id);
       expect(await store.get(original.id)).toBeNull();
@@ -165,17 +166,17 @@ export function describeThemeStore(
 
     it('derives readable metadata names from the body on put, get and list', async () => {
       const store = await createStore();
-      const input = record();
+      const input = themeRecord();
       input.meta.name = 'Outdated metadata';
       const meta = await store.put(input);
-      expect(meta).toEqual({ ...record().meta, revision: 1 });
+      expect(meta).toEqual({ ...themeRecord().meta, revision: 1 });
       expect(await store.get(meta.id)).toEqual({ meta, body: input.body });
       expect(await store.list()).toEqual([{ meta, body: input.body }]);
     });
 
     it('refuses a write whose metadata id differs from its readable body id', async () => {
       const store = await createStore();
-      const input = record();
+      const input = themeRecord();
       input.meta.id = 'other-id';
       await expect(store.put(input)).rejects.toBeInstanceOf(ThemeFormatError);
       expect(await store.get('other-id')).toBeNull();
@@ -185,7 +186,7 @@ export function describeThemeStore(
 
     it('keeps stored metadata intact when a caller edits a stale-write error', async () => {
       const store = await createStore();
-      const input = record();
+      const input = themeRecord();
       const meta = await store.put(input);
       const stale: unknown = await store
         .put(input, { expectedRevision: 0 })
@@ -215,7 +216,9 @@ export function describeThemeStore(
         JSON.stringify({ version: 2 }),
       ]) {
         const store = await createStore();
-        await expect(store.put({ ...record(), body })).rejects.toBeInstanceOf(ThemeFormatError);
+        await expect(store.put({ ...themeRecord(), body })).rejects.toBeInstanceOf(
+          ThemeFormatError,
+        );
         expect(await store.get('herald')).toBeNull();
         expect(await store.list()).toEqual([]);
       }
@@ -224,9 +227,9 @@ export function describeThemeStore(
     it('refuses missing font assets without changing the record or collecting stored assets', async () => {
       const store = await createStore();
       const stored = await store.putAsset(new Blob(['stored font']));
-      const input = record('herald', [stored]);
+      const input = themeRecord('herald', [stored]);
       const meta = await store.put(input);
-      const saving = store.put(record('herald', ['missing-a', stored, 'missing-b']), {
+      const saving = store.put(themeRecord('herald', ['missing-a', stored, 'missing-b']), {
         expectedRevision: meta.revision,
       });
       await expect(saving).rejects.toBeInstanceOf(ThemeAssetMissingError);
@@ -237,7 +240,7 @@ export function describeThemeStore(
       });
       expect(await store.get('herald')).toEqual({ meta, body: input.body });
       expect(await (await store.getAsset(stored))?.text()).toBe('stored font');
-      await expect(store.put(record('new', ['missing-a']))).rejects.toMatchObject({
+      await expect(store.put(themeRecord('new', ['missing-a']))).rejects.toMatchObject({
         name: 'ThemeAssetMissingError',
         assetIds: ['missing-a'],
       });
@@ -246,8 +249,8 @@ export function describeThemeStore(
 
     it('clears a deleted default while keeping another theme’s default', async () => {
       const store = await createStore();
-      await store.put(record('a'));
-      await store.put(record('b'));
+      await store.put(themeRecord('a'));
+      await store.put(themeRecord('b'));
       await store.setDefaultId('a');
       await store.delete('b');
       expect(await store.getDefaultId()).toBe('a');
@@ -257,7 +260,7 @@ export function describeThemeStore(
 
     it('isolates stored metadata from mutations of inputs and returned values', async () => {
       const store = await createStore();
-      const input = record();
+      const input = themeRecord();
       const write = store.put(input);
       input.meta.name = 'Changed';
       input.meta.assetIds.push('changed');
@@ -267,8 +270,8 @@ export function describeThemeStore(
       meta.name = 'Changed again';
       (await store.list())[0].meta.assetIds.push('also changed');
       expect(await store.get('herald')).toEqual({
-        meta: { ...record().meta, revision: 1 },
-        body: record().body,
+        meta: { ...themeRecord().meta, revision: 1 },
+        body: themeRecord().body,
       });
     });
   });

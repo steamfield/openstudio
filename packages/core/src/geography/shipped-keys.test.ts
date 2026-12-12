@@ -1,6 +1,7 @@
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { filteredPublication } from '../../test/fixtures/phase-3-projects';
+import { dataTable } from '../../test/generate/tables-custom';
 import { embedDocument } from '../embed-document';
 import { newProject, prepareProject, type StudioProject } from '../project';
 import type { RecipeStep } from '../recipe/types';
@@ -41,13 +42,13 @@ const statesGeo: GeoMapSpec['geo'] = {
   idField: 'id',
 };
 
-const sourceRows: DataRow[] = [
+const sourceRows: DataRow[] = dataTable([
   { State: 'Alabama', Rate: 2 },
   { State: 'California', Rate: 9 },
   { State: 'Texas', Rate: 5 },
   { State: 'Atlantis', Rate: 7 },
   { State: 'Georgia', Rate: 1 },
-];
+]).rows;
 
 const withoutAlabama: RecipeStep = {
   id: 'without-alabama',
@@ -63,6 +64,7 @@ const withoutAlabama: RecipeStep = {
  * `sourceKey`, but `Region id` is prepared, not a source column, so the fixture clears it.
  */
 function keyedMap(published?: StudioProject['published']): StudioProject {
+  // Preserve the imported map geometry and channels without gallery defaults.
   const project = newProject({
     type: 'map',
     geo: statesGeo,

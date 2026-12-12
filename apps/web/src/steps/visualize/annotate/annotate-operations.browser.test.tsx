@@ -1,3 +1,5 @@
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
+import { generatedChart } from '../../steps.test-support';
 /** Named undo for edits from the Annotate tab and the chart canvas. */
 
 import { newProject } from '@openstudio/core/project';
@@ -64,18 +66,20 @@ test('editing the title on the canvas names its undo step and restores the title
 
 test('a note added on the canvas can be removed from the inspector and restored by undo', async () => {
   const title = 'Weight and height';
-  const project = newProject({
-    mark: 'point',
-    data: [
-      { Weight: 50, Height: 160 },
-      { Weight: 80, Height: 180 },
-    ],
-    encoding: {
-      x: { field: 'Weight', type: 'quantitative' },
-      y: { field: 'Height', type: 'quantitative' },
-    },
-    chrome: { title },
-  });
+  const project = newProject(
+    generatedChart('point', {
+      table: dataTable(
+        [
+          { Weight: 50, Height: 160 },
+          { Weight: 80, Height: 180 },
+        ],
+        { roles: { x: ['Weight'], y: ['Height'] } },
+      ),
+      refine: 0,
+      title: title,
+      edits: [],
+    }),
+  );
   const studio = await renderStudio({ hash: '#/visualize/annotate', project });
   const chart = preview(studio);
   await expect.element(chart.getByText(title, { exact: true })).toBeVisible();
@@ -134,6 +138,7 @@ test.each([
   const studio = await renderStudio({
     hash: entry === 'Import data' ? '#/data' : '#/visualize/annotate',
   });
+  // Missing annotation ids are authored import input; the generator would assign valid ids.
   const first = {
     type: 'text',
     x: '2021-01-01',
@@ -176,6 +181,7 @@ test.each([
   '',
   'repeated',
 ])('a saved note can be removed and edited even when its original id is %j', async (id) => {
+  // Duplicate or missing saved ids are the repair input under test.
   const spec = {
     ...revenueSpec,
     annotations: [

@@ -1,4 +1,5 @@
 /** Checks per-member turn slots through admission, completion, provider failure and disconnect. */
+
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { readTurnFrames, type TurnFrame } from '@openstudio/assistant/proxy-wire';
 import kimi from '@openstudio/assistant/test/recordings/openrouter/sdk-kimi-k3.1-pro-reasoning.json';
@@ -8,6 +9,7 @@ import { createLogger } from '../../../src/logging';
 import { accountsDeps, addMember, type Browser, setUp, signIn } from '../../helpers/accounts';
 import { connectTo, fakeProvider } from '../../helpers/fake-provider';
 import { until } from '../../helpers/until';
+import { wireUpstreams } from '../../helpers/upstream.test-support';
 
 const now = Date.UTC(2026, 11, 9);
 const fake = fakeProvider();
@@ -41,7 +43,7 @@ beforeEach(async () => {
   deps.db
     .prepare("INSERT INTO provider_key VALUES ('openrouter', 'Org', ?, ?, ?, NULL)")
     .run(key.nonce, key.ciphertext, now);
-  fake.requests.length = 0;
+  fake.reset();
 });
 afterAll(async () => {
   await fake.close();
@@ -226,3 +228,5 @@ async function stop(frames: AsyncGenerator<TurnFrame>): Promise<void> {
   await frames.return(undefined);
   await until('stopped turn charged', () => turns() > before);
 }
+
+wireUpstreams();

@@ -77,7 +77,14 @@ export interface AppOptions {
   presence?: Presence;
   mcp?: Omit<
     McpDeps,
-    'store' | 'logger' | 'token' | 'openChart' | 'requestOpen' | 'attribution' | 'boundaries'
+    | 'store'
+    | 'logger'
+    | 'token'
+    | 'openChart'
+    | 'requestOpen'
+    | 'attribution'
+    | 'boundaries'
+    | 'now'
   >;
   /** The MCP tools' bundled boundary sets; one per server, loading with `loadGeography` unless given. */
   geography?: ServerGeography;
@@ -310,6 +317,7 @@ function mountMcpRoutes(
   app: App,
   options: AppOptions,
   dependencies: {
+    now: () => number;
     presence: Presence;
     logger: Logger;
     tokenRequired: boolean;
@@ -322,6 +330,7 @@ function mountMcpRoutes(
     '/mcp',
     mcpRoutes({
       ...options.mcp,
+      now: dependencies.now,
       origin: options.site?.origin ?? options.mcp.origin,
       openChart: presence.openChart,
       requestOpen: presence.requestOpen,

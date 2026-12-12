@@ -9,7 +9,7 @@ import { afterEach, expect, it } from 'vitest';
 import { announceKeyChange } from '../../assistant/key-present';
 import { forgetKey } from '../../assistant/keys/vault';
 import { openStore } from '../../store/open-store';
-import { forgetProvider, openSentOptions } from '../../test/assistant';
+import { closePanel, forgetProvider, openSentOptions } from '../../test/assistant';
 import { saveStatus } from '../../test/autosave';
 import { holdChartLock } from '../../test/chart-lock';
 import { stubCustomModel } from '../../test/network/models';
@@ -52,10 +52,6 @@ async function connect(studio: Studio) {
   await studio.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
   await closePanel(studio);
-}
-
-async function closePanel(studio: Studio) {
-  await studio.getByRole('button', { name: 'Close the assistant', exact: true }).click();
 }
 
 function checks(studio: Studio) {

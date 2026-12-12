@@ -5,10 +5,10 @@
  */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
-import { importDelimited } from '@openstudio/core/document';
-import { tableProject } from '@openstudio/core/new-chart';
 import { newProject, prepareProject, serializeProject } from '@openstudio/core/project';
 import type { RecipeStep } from '@openstudio/core/recipe/types';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable, tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import {
   columnButton,
@@ -90,8 +90,12 @@ test('a value typed in the column’s format compares as the number it reads as'
 
 test('a filter on a hidden column still works and the column still does not ship', async () => {
   // A column the table shows cannot be hidden, so the table leaves Note out, as it would first.
-  const imported = tableProject(
-    importDelimited('Region,Rate,Note\nNorth,1,a\nSouth,2,b\nWest,3,a'),
+  const imported = pastedProject(
+    dataTable([
+      { Region: 'North', Rate: '1', Note: 'a' },
+      { Region: 'South', Rate: '2', Note: 'b' },
+      { Region: 'West', Rate: '3', Note: 'a' },
+    ]),
   );
   const spec = imported.spec as TableSpec;
   const project = {
@@ -143,14 +147,12 @@ test('editing a condition updates the same step in one undo step', async () => {
 });
 
 test('a saved file with today’s single equality filter opens showing one condition', async () => {
-  const start = newProject({
-    type: 'table',
-    columns: [{ key: 'region' }, { key: 'value' }],
-    data: [
+  const start = newProject(
+    tableSpec([
       { region: 'North', value: 10 },
       { region: 'South', value: 20 },
-    ],
-  });
+    ]),
+  );
   const north = {
     id: 'v1-filter',
     owner: 'data',

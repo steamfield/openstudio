@@ -1,3 +1,4 @@
+import { checkTitleFrames, titlePosition } from './desk.test-support';
 /**
  * The pinned hero chart in Chromium, part one: pin restore, compact labels, and the phone keyboard (viewport resizes and
  * focus) around the Title field.
@@ -112,19 +113,8 @@ describe('the pinned hero chart', () => {
       await page.viewport(375, height);
       await resized;
     };
-    const position = () => ({
-      scrollY: window.scrollY,
-      title: field.element().getBoundingClientRect().top,
-    });
-    const checkFrames = async () => {
-      const before = position();
-      await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS + 1);
-      expect(position()).toEqual(before);
-      for (let frame = 0; frame < 3; frame++) {
-        await new Promise(requestAnimationFrame);
-        expect(position()).toEqual(before);
-      }
-    };
+    const position = () => titlePosition(field);
+    const checkFrames = () => checkTitleFrames(field);
     const aligned = () => {
       const title = field.element().getBoundingClientRect();
       const box = pinnedChart().element().getBoundingClientRect();

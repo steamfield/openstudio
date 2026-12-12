@@ -1,4 +1,5 @@
 /** Checks setup routing, per-session editor metadata and sliding cookies through createApp. */
+
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -10,6 +11,8 @@ import { ErrorEnvelope } from '../../../src/errors';
 import { createLogger } from '../../../src/logging';
 import { accountsDeps, addMember, type Browser, setUp, signIn } from '../../helpers/accounts';
 import { tempFolder } from '../../helpers/temp-folder';
+import { upstream } from '../../helpers/upstream';
+import { wireUpstreams } from '../../helpers/upstream.test-support';
 
 const deps = accountsDeps();
 const html = '<!doctype html><head><title>Editor</title></head><body>Editor</body>';
@@ -51,10 +54,11 @@ test.each([
   const folder = tempFolder('accounts-assets-');
   const proxy =
     source === 'devProxy'
-      ? Bun.serve({
-          port: 0,
-          fetch: () => new Response(html, { headers: { 'content-type': 'text/html' } }),
-        })
+      ? upstream({
+          method: 'GET',
+          url: '/',
+          respond: () => new Response(html, { headers: { 'content-type': 'text/html' } }),
+        }).listen()
       : undefined;
   try {
     await writeFile(join(folder, 'index.html'), html);
@@ -261,15 +265,9 @@ test.each([
 });
 
 test('accounts proxy POST keeps its context session after body limiting and returns 404', async () => {
-  const forwarded: string[] = [];
   const records: Record<string, unknown>[] = [];
-  const proxy = Bun.serve({
-    port: 0,
-    fetch: (request) => {
-      forwarded.push(request.method);
-      return new Response('upstream response');
-    },
-  });
+  const network = upstream();
+  const proxy = network.listen();
   try {
     const target = createApp({
       ...options,
@@ -288,7 +286,7 @@ test('accounts proxy POST keeps its context session after body limiting and retu
     expect([
       response.status,
       ErrorEnvelope.parse(await response.json()),
-      forwarded,
+      (await network.sent()).map(({ method }) => method),
       records.filter((record) => record.level === 'error'),
     ]).toEqual([
       404,
@@ -300,3 +298,5 @@ test('accounts proxy POST keeps its context session after body limiting and retu
     proxy.stop(true);
   }
 });
+
+wireUpstreams();

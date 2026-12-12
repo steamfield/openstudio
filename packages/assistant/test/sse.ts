@@ -1,3 +1,4 @@
+import { abortError } from './abort.test-support';
 /**
  * SSE and HTTP recording replay for provider adapter tests: `replayRecording` is an MSW handler for
  * the Node test network, and `sseResponse` builds the streamed response it and other handlers
@@ -45,12 +46,6 @@ export interface Recording {
   source?: 'documented';
   docs?: string;
   exchanges: RecordedExchange[];
-}
-
-function abortError(signal: AbortSignal): Error {
-  return signal.reason instanceof Error
-    ? signal.reason
-    : new DOMException('The operation was aborted.', 'AbortError');
 }
 
 function contentTypeFor(frames: readonly string[], status: number): string {

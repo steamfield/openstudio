@@ -4,11 +4,9 @@
  * turned into a symbol map on the US states by the real `chartType.choose`, then any further
  * steps applied as the same operations the editor runs.
  */
-import { newChartFromText } from '@openstudio/core/new-chart';
-import { applyOperation } from '@openstudio/core/operations/apply';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
-import { loadGeography } from '@openstudio/geography/load';
+import { mapProjectFrom } from './match-projects';
 
 /** City, state, census region, latitude and longitude. */
 const CITIES: readonly (readonly [string, string, string, number, number])[] = [
@@ -91,23 +89,8 @@ export const EVERY_ROW = CITIES.map((_, index) => index);
  * undo history is empty, so the first Undo in a test is the test's.
  * @throws {Error} When the choose or a step is refused, which means the fixture is wrong.
  */
-export async function symbolMapFrom(
-  table: string,
-  ...steps: OperationCall[]
-): Promise<StudioProject> {
-  const states = await loadGeography('us-states');
-  const context = { now: Date.now, newId: () => crypto.randomUUID(), geography: () => states };
-  let project = newChartFromText(table);
-  const calls: OperationCall[] = [
-    { name: 'chartType.choose', input: { type: 'symbolMap', geography: 'us-states' } },
-    ...steps,
-  ];
-  for (const call of calls) {
-    const applied = applyOperation(project, call, context);
-    if (!applied.ok) throw new Error(`${call.name} was refused: ${applied.message}`);
-    project = applied.project;
-  }
-  return project;
+export function symbolMapFrom(table: string, ...steps: OperationCall[]): Promise<StudioProject> {
+  return mapProjectFrom(table, 'us-states', 'symbolMap', steps);
 }
 
 /** {@link symbolMapFrom} the plain 30-city table. */

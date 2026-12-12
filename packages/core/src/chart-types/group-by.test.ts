@@ -2,16 +2,18 @@
 
 import { type ChartSpec, clarity } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { dataTable } from '../../test/generate/tables-custom';
 import { groupChannel } from './build-base';
 import { chartTypeDef } from './registry';
 import type { GalleryTypeId } from './types';
 
-const rows = [
+const rows = dataTable([
   { place: 'A', year: '2024-01-01', value: 10 },
   { place: 'A', year: '2025-01-01', value: 18 },
   { place: 'B', year: '2024-01-01', value: 30 },
   { place: 'B', year: '2025-01-01', value: 50 },
-];
+]).rows;
+// Inference needs the original channels before the gallery assigns fields.
 const spec = {
   mark: 'bar',
   data: rows,

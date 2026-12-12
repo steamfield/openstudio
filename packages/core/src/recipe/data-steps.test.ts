@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { tableSpec } from '../../test/generate/tables-custom';
 import { newProject, type Preparation, prepareProject } from '../project';
 import { dataFilterRows, dataStepsView, withDataSteps } from './data-steps';
 import { stepsFromPreparation } from './legacy';
@@ -230,6 +231,7 @@ describe('filters the Data step does not manage', () => {
 
 describe('dataFilterRows', () => {
   it('offers counts from a draft summary before the filter and keeps both step ids on apply', () => {
+    // Pasting these cells would change their types or values.
     const source = [
       { year: 2024, value: 10 },
       { year: 2024, value: 20 },
@@ -239,10 +241,7 @@ describe('dataFilterRows', () => {
       summary,
       { ...filter, conditions: [{ column: 'value', op: 'equals', value: '30' }] },
     ];
-    const project = prepareProject(
-      newProject({ type: 'table', data: source, columns: [{ key: 'year' }, { key: 'value' }] }),
-      recipe,
-    );
+    const project = prepareProject(newProject(tableSpec(source)), recipe);
     const draft: Preparation = {
       ...dataStepsView(recipe),
       summary: { op: 'count', groupby: ['year'], field: '' },

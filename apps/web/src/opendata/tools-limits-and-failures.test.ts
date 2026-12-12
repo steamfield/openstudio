@@ -6,17 +6,13 @@
  * importer are real.
  */
 
-import type { HostTool } from '@openstudio/assistant/loop';
 import { ImportRefusedError } from '@openstudio/core/errors';
 import { HttpResponse } from 'msw';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createOpenDataClient, type QueryResult } from './client';
-import { answerOpenData, BASE } from './client.test-support';
+import type { QueryResult } from './client';
 import { importedFromResult } from './rows';
-import { openDataTools, type ProposedData } from './tools';
+import { json, live, setup, toolNamed } from './tools.test-support';
 
-const KEY = `od_live_${'b'.repeat(32)}`;
-const live = new AbortController().signal;
 const ROW_ID = expect.any(String);
 
 const PROPOSAL = {
@@ -28,28 +24,6 @@ const PROPOSAL = {
 };
 const PREVIEW = { sql: PROPOSAL.sql, params: [], description: 'Looks at rent.' };
 
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
-
-/** The tools over a fake OpenData whose every request gets `respond()`, plus the proposals heard. */
-function setup(respond: () => Response | Promise<Response>) {
-  const proposals: ProposedData[] = [];
-  answerOpenData(respond);
-  const client = createOpenDataClient({ baseUrl: BASE });
-  const tools = openDataTools(client, KEY, { onProposal: (proposed) => proposals.push(proposed) });
-  return { tools, proposals };
-}
-
-function toolNamed(tools: HostTool[], name: string): HostTool {
-  const tool = tools.find((candidate) => candidate.definition.name === name);
-  if (!tool) throw new Error(`No tool named ${name}.`);
-  return tool;
-}
-
 function result(columns: string[], types: string[], rows: unknown[][]): QueryResult {
   return { columns, types, rows, rowCount: rows.length, truncated: false, warnings: [] };
 }
@@ -58,7 +32,7 @@ describe('tool failures the model can work around', () => {
   it.each([
     {
       name: 'an OpenData outage',
-      respond: async () => json({ detail: 'boom' }, 503),
+      respond: async () => json({ detail: 'boom' }, { status: 503 }),
       message: 'OpenData had a problem answering. Try again.',
     },
     {

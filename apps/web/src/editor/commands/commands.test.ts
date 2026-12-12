@@ -3,24 +3,16 @@ import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { OperationRefusedError } from '@openstudio/core/operations/types';
 import { MAX_PROJECT_BYTES, newProject, prepareProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartProject } from '@openstudio/core/test/generate/charts';
+import { dataTable, tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { describe, expect, it, vi } from 'vitest';
 import type { EditorRoute } from '../../app/routes';
 import { commandDeps } from '../../test/command-deps';
-import { titled } from '../../test/fixtures/editor-state-fixtures';
-import {
-  type EditorAction,
-  type EditorState,
-  editorReducer,
-  initialEditorState,
-} from '../state/state';
+import { editorState as stateWith, titled } from '../../test/fixtures/editor-state-fixtures';
+import { type EditorAction, type EditorState, editorReducer } from '../state/state';
 import { createCommands } from './commands';
 
 /** The editor's commands, run against a real state with the actions they send recorded. */
-
-/** The initial state with `project` as the present document. */
-function stateWith(project: EditorState['history']['present']): EditorState {
-  return { ...initialEditorState(), history: { past: [], present: project, future: [] } };
-}
 
 /** What the commands read and call over `state`, recording every action and navigation. */
 function depsOver(state: EditorState) {
@@ -40,6 +32,18 @@ function commandsOver(state: EditorState) {
   return { commands: createCommands(commandDeps(deps)), dispatched, navigated };
 }
 
+const jsonSource = chartProject('line', {
+  refine: 0,
+  table: dataTable(
+    [
+      { year: '2023', revenue: 10, company: 'Acme' },
+      { year: '2024', revenue: 20, company: 'Acme' },
+    ],
+    { roles: { labels: ['year'], values: ['revenue'], groupBy: ['company'] } },
+  ),
+});
+
+// Authored missing title exercises the rename fallback against the same historical rows as titled().
 const untitled = newProject({
   ...revenueSpec,
   chrome: { ...revenueSpec.chrome, title: undefined },
@@ -79,7 +83,7 @@ describe('editor commands: operation batches', () => {
   });
 
   it('discards earlier changes when a later call refuses', () => {
-    const original = newProject({ type: 'table', data: [{ Rate: 5 }], columns: [{ key: 'Rate' }] });
+    const original = newProject(tableSpec([{ Rate: 5 }]));
     const { commands, dispatched } = commandsOver(stateWith(original));
     expect(
       commands.applyAll([
@@ -130,7 +134,7 @@ describe('editor commands: failures that are bugs', () => {
 
   it('logs nothing when the operation refuses the change', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const table = newProject({ type: 'table', data: [{ Rate: 5 }], columns: [{ key: 'Rate' }] });
+    const table = newProject(tableSpec([{ Rate: 5 }]));
     const { commands } = commandsOver(stateWith(table));
 
     expect(commands.apply(motionOff)).toBe(false);
@@ -180,6 +184,7 @@ describe('editor commands: rename', () => {
   });
 
   it('keeps the object form and its other fields when the title is an object', () => {
+    // Authored object title and offset are the preservation behavior under test.
     const offset = { dx: 4, dy: 0 };
     const project = newProject({
       ...revenueSpec,
@@ -197,6 +202,7 @@ describe('editor commands: rename', () => {
 
 describe('editor commands: downloadProject', () => {
   it('explains in a danger notice when the project is too large to download', () => {
+    // Deliberately oversized authored spec exercises the download refusal.
     const huge = newProject({ ...revenueSpec, data: [{ note: 'x'.repeat(MAX_PROJECT_BYTES) }] });
     const { commands, dispatched } = commandsOver(stateWith(huge));
     commands.downloadProject();
@@ -260,6 +266,7 @@ describe('editor commands: refused edits', () => {
   });
 
   it('keeps the JSON dialog open when the edited spec is refused', async () => {
+    // Historical year/revenue rows must match titled() so JSON changes only prepared rows.
     const original = prepareProject(titled('Revenue'), [
       {
         id: 'filter',
@@ -284,7 +291,7 @@ describe('editor commands: refused edits', () => {
 
 describe('editor commands: JSON edits', () => {
   it('keeps pinned evidence when applying unchanged JSON', async () => {
-    const original = newProject(revenueSpec);
+    const original = jsonSource;
     const open: EditorState = { ...stateWith(original), dialog: 'json' };
     const { commands, dispatched } = commandsOver(open);
     await commands.applyJson(JSON.stringify(original.spec));
@@ -295,10 +302,11 @@ describe('editor commands: JSON edits', () => {
   });
 
   it('derives the chart type from the edited spec while keeping the source', async () => {
-    const original = newProject(revenueSpec);
+    const original = jsonSource;
     const open: EditorState = { ...stateWith(original), dialog: 'json' };
     const { commands, dispatched } = commandsOver(open);
-    const spec = { type: 'table', data: revenueSpec.data, columns: [{ key: 'company' }] };
+    // Authored JSON removes the chart encoding and keeps only the company column.
+    const spec = { type: 'table', data: original.spec.data, columns: [{ key: 'company' }] };
     await commands.applyJson(JSON.stringify(spec));
     const edited = dispatched.reduce(editorReducer, open);
     expect(edited.history.present).toMatchObject({
@@ -313,7 +321,7 @@ describe('editor commands: JSON edits', () => {
 
 describe('editor commands: chart type edits', () => {
   it('records the new chart type when a composition changes', () => {
-    const original = newProject(revenueSpec);
+    const original = jsonSource;
     const start = stateWith(original);
     const { commands, dispatched } = commandsOver(start);
     const spec = chartTypeDef('stacked-area')!.build(original.spec, {

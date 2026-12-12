@@ -2,6 +2,7 @@
 
 import { newProject, prepareProject } from '@openstudio/core/project';
 import type { RecipeStep } from '@openstudio/core/recipe/types';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import {
   applyButton,
@@ -23,14 +24,12 @@ import {
 import { editCell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
-const start = newProject({
-  type: 'table',
-  columns: [{ key: 'region' }, { key: 'value' }],
-  data: [
+const start = newProject(
+  tableSpec([
     { region: 'North', value: 10 },
     { region: 'South', value: 20 },
-  ],
-});
+  ]),
+);
 const northFilter = {
   id: 'north',
   owner: 'data',
@@ -149,11 +148,11 @@ test('a summary and then its downstream filter can change', async () => {
   ];
   // A table, since a bar of value by region refuses the in-between rows (two years per region)
   // that changing the summary before its filter now passes through.
-  const chart = newProject({
-    type: 'table',
-    data: source,
-    columns: [{ key: 'region' }, { key: 'year' }, { key: 'value' }],
-  });
+  const chart = newProject(
+    tableSpec(source, {
+      columns: [{ key: 'region' }, { key: 'year' }, { key: 'value' }],
+    }),
+  );
   const project = prepareProject(chart, [
     {
       id: 'total',

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { thrownBy } from '../test/fixtures/thrown-and-frozen';
+import { dataTable } from '../test/generate/tables-custom';
 import { importDelimited } from './document';
 import { ImportRefusedError, ProjectFormatError } from './errors';
 import { parseProject } from './project';
@@ -12,7 +13,12 @@ describe('format refusals are typed', () => {
       format: 'openchart-studio',
       version: 2,
       writtenBy: 7,
-      spec: { type: 'table', data: [{ a: 1 }], columns: [{ key: 'a', label: 'a' }] },
+      // Keep these authored columns and their settings when reading the table.
+      spec: {
+        type: 'table',
+        data: dataTable([{ a: 1 }]).rows,
+        columns: [{ key: 'a', label: 'a' }],
+      },
     });
     const error = thrownBy(() => parseProject(text));
     expect(error).toBeInstanceOf(ProjectFormatError);

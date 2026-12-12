@@ -1,16 +1,18 @@
 import { type ChartSpec, clarity } from '@opendata-ai/openchart-core';
 import { compileTable, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
+import { dataTable } from '../../test/generate/tables-custom';
 import { tableOf } from '../spec-kind';
 import { deriveType } from './derive';
 import { tableBehaviors } from './table';
 
+// Inference needs the original channels before the gallery assigns fields.
 const spec = {
   mark: 'line',
-  data: [
+  data: dataTable([
     { id: 'a', region: 'North', value: 12 },
     { id: 'b', region: 'South', value: 20 },
-  ],
+  ]).rows,
   fields: { id: { type: 'text', role: 'identity' } },
   encoding: {
     x: { field: 'region', type: 'nominal' },
@@ -56,9 +58,10 @@ describe('Tables and maps', () => {
     expect(deriveType(table)).toBe('table');
   });
   it('Table preserves a table row key and gives later columns lower priority', () => {
+    // Start with a row key but no columns so the Table builder must assign priorities.
     const input = {
       type: 'table' as const,
-      data: [{ a: 'one', b: 2, c: 3 }],
+      data: dataTable([{ a: 'one', b: 2, c: 3 }]).rows,
       rowKey: 'a',
       columns: [],
     };

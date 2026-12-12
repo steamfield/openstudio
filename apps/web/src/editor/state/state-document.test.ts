@@ -1,8 +1,8 @@
 /** Tests editor state for the document and history, the selected table column and the placement tool. */
-
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { newProject, updateSpec } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { describe, expect, it, test, vi } from 'vitest';
 import { run, titled, withHistory } from '../../test/fixtures/editor-state-fixtures';
 import { type EditorAction, type EditorState, editorReducer, initialEditorState } from './state';
@@ -20,6 +20,7 @@ function runAt(time: number, state: EditorState, ...actions: EditorAction[]): Ed
 describe('editor state: document and history', () => {
   it('starts on the revenue sample with the documented defaults', () => {
     const state = initialEditorState();
+    // Historical sample is the editor's documented initial document, including its rows.
     expect(state.history).toEqual({ past: [], present: newProject(revenueSpec), future: [] });
     expect(state).toMatchObject({
       autosaveArmed: false,
@@ -68,7 +69,7 @@ describe('editor state: document and history', () => {
 
   it('records an undo label and arms autosave after a source edit', () => {
     const start = initialEditorState();
-    const next = newProject({ ...revenueSpec, data: revenueSpec.data.slice(1) });
+    const next = chartProject('line', { rows: 3, refine: 0 });
     const state = run(start, { type: 'operationApplied', project: next, label: 'Edit the data' });
     expect(state.history).toEqual({
       past: [{ project: start.history.present, label: 'Edit the data' }],
@@ -80,7 +81,8 @@ describe('editor state: document and history', () => {
 
   it('applies a spec edit within the present project and keeps the selection', () => {
     const start = initialEditorState();
-    const spec = { ...revenueSpec, chrome: { ...revenueSpec.chrome, title: 'Changed' } };
+    const current = start.history.present.spec;
+    const spec = { ...current, chrome: { ...current.chrome, title: 'Changed' } };
     const project = updateSpec(start.history.present, spec);
     const state = run(start, { type: 'operationApplied', project, label: 'Rename to “Changed”' });
     expect(state.history.present).toEqual(project);

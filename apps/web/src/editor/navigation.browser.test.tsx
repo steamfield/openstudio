@@ -1,5 +1,4 @@
 /** Browser navigation across the library and the editor steps. */
-
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { recordFor } from '@openstudio/library/chart-record';
@@ -7,11 +6,10 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
 import { documentTrigger, renameDocument, SAMPLE_TITLE } from '../test/document-menu';
+import { stepLink as step } from '../test/fixtures/editor-controls';
 import { expectCell } from '../test/grid';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
-
-type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
 const TABS = [
   ['#/visualize/chart-type', 'Chart type'],
@@ -24,10 +22,6 @@ const ORDER = ['#/data', ...TABS.map(([hash]) => hash), '#/publish'];
 
 function chartPrefix() {
   return location.hash.split('/').slice(0, 3).join('/');
-}
-
-function step(studio: Studio, name: string | RegExp) {
-  return studio.getByRole('navigation', { name: 'Steps' }).getByRole('link', { name, exact: true });
 }
 
 test.each([
@@ -144,6 +138,7 @@ test('Duplicate copies the displayed chart after another tab saves a newer versi
   const { store } = await openStore();
   const displayed = await store.get(route.id);
   if (!displayed) throw new Error('Expected the displayed chart in storage.');
+  // Historical revenue rows distinguish the displayed 280 from the newer tab's 900 below.
   const other = newProject({
     ...revenueSpec,
     chrome: { ...revenueSpec.chrome, title: 'Newer title from another tab' },

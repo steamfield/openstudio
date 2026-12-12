@@ -5,30 +5,19 @@
  * The World countries boundaries are held behind a gate, and a loaded set stays loaded for the
  * rest of the file, so this file has one test.
  */
+
 import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { boundaryStatus } from '../../../charts/geography';
 import { goToTab, importTable } from '../../../test/data-step';
 import { renderStudio } from '../../../test/studio';
-import type { Studio } from '../../../test/visualize-step';
-import { tableHeader } from './geography-picker.test-support';
+import { geographyPicker as picker, type Studio } from '../../../test/visualize-step';
+import { mapTile, tableHeader } from './geography-picker.test-support';
 
-const PICKER_NAME = 'Choose a geography for the map';
 const COUNTRY_TABLE = ['Country,GDP', 'Japan,4.2', 'Brazil,2.1', 'India,3.7'].join('\n');
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
-
-function mapTile(studio: Studio) {
-  return studio
-    .getByRole('tabpanel')
-    .getByRole('grid', { name: 'Tables and maps', exact: true })
-    .getByRole('row', { name: 'Choropleth map', exact: true });
-}
-
-function picker(studio: Studio) {
-  return studio.getByRole('dialog', { name: PICKER_NAME, exact: true });
-}
 
 function undoButton(studio: Studio) {
   return studio.getByRole('button', { name: 'Undo', exact: true });

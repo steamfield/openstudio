@@ -1,9 +1,9 @@
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { builtInTheme } from '@openstudio/core/theme/built-in';
+import { requiredTheme } from '@openstudio/core/test/fixtures/built-in-theme';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { withTheme } from '@openstudio/core/theme/chart-theme';
 import { encodeFontData } from '@openstudio/core/theme/files';
-import type { StudioTheme } from '@openstudio/core/theme/types';
 import mediumURL from '@openstudio/fonts/files/IBMPlexMono-Medium.woff2?url';
 import regularURL from '@openstudio/fonts/files/IBMPlexMono-Regular.woff2?url';
 // IBM Plex Mono SemiBold: IBM/plex packages/plex-mono/fonts/complete/woff2 (SIL OFL; public/IBMPlexMono-LICENSE.txt).
@@ -92,11 +92,6 @@ const face = (family: string, weight: string, src: string) => ({
   style: 'normal',
   src: `url("${src}") format("woff2")`,
 });
-function requiredTheme(id: string): StudioTheme {
-  const theme = builtInTheme(id);
-  if (!theme) throw new Error(`Missing built-in ${id}`);
-  return theme;
-}
 const loadedHerald = () =>
   [...document.fonts]
     .filter((font) => font.family === 'Herald Sans')
@@ -449,16 +444,15 @@ test('switching Herald to Clarity releases all uploaded faces while the chart st
 test('Publish measures a table and iframe with uploaded theme fonts', async () => {
   const { bytes, medium, semibold, theme } = await fixture();
   const project = withTheme(
-    newProject({
-      type: 'table',
-      data: [
-        { Name: 'Alpha', Value: 10 },
-        { Name: 'Beta', Value: 20 },
-      ],
-      columns: [{ key: 'Name' }, { key: 'Value' }],
-      search: false,
-      chrome: { title: 'First page' },
-    }),
+    newProject(
+      tableSpec(
+        [
+          { Name: 'Alpha', Value: 10 },
+          { Name: 'Beta', Value: 20 },
+        ],
+        { search: false, chrome: { title: 'First page' } },
+      ),
+    ),
     theme,
   );
   const warn = vi.spyOn(console, 'warn');

@@ -1,6 +1,6 @@
 # RFC: test suite consolidation
 
-> **Status:** Implemented on `deliver/test-consolidation` (phases 1 to 5, run plan `plans/deliver-test-consolidation.md`); open decisions taken as recommended. Remaining: refresh the duration weights and log CI job times from main's first CI run, and the run plan's Follow-ups.
+> **Status:** Implemented on `deliver/test-consolidation` (phases 1 to 5, run plan `plans/deliver-test-consolidation.md`); open decisions taken as recommended. Follow-ups in `deliver/test-closeout`. Refresh duration weights and record job times after landing.
 > **Author:** Riley Hilliard
 > **Date:** 2026-12-11
 > **Depends on:** `deliver/test-hardening` (timing fixes, Playwright pruning, low-value deletions), merged to main first
@@ -34,6 +34,16 @@ CI's critical path is three jobs of 13 to 14 minutes: the slowest Vitest shard (
 Vitest is about 95 minutes of test time per run. `web-browser` is 82% of it at about 2 s per test. The profiling spike found where that goes: `renderStudio` setup and teardown cost under 10 ms; React's development build is about 30% of CPU; clicks are 50 to 85% of a test's time, at a floor of about 35 ms of Playwright actionability checks each plus the app's work; each file pays about 1.1 s of module import. The six shards range from 574 s to 1,369 s because Vitest shards by file, not duration.
 
 There are about 1,050 test files: 384 node, 399 Vitest browser, 60 happy-dom, 37 Playwright, 175 `bun test`. 98 are `*-regressions` sidecars, some a single 10 to 30 line case.
+
+### Closeout measurements
+
+The comparison needs the first successful main workflow containing the closeout changes. Use elapsed job time for the comparison and each shard's report for the file weights in `scripts/vitest-durations.json`. Rebalance if the slowest shard takes over 1.2 times as long as the fastest.
+
+| CI job | Baseline (minutes) | Closeout run |
+| --- | ---: | --- |
+| Vitest shards 1–6 | 13.9 (slowest) | Pending |
+| Production demo | 13.4 | Pending |
+| Site | 11.4 | Pending |
 
 ## Goals
 

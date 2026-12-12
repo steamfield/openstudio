@@ -3,16 +3,18 @@ import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { compileChart, validateSpec } from '@opendata-ai/openchart-engine';
 import { expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
+import { dataTable } from '../../test/generate/tables-custom';
 import { newProject } from '../project';
 import { formatReport } from './format';
 import { type ReportSize, renderReport } from './report';
 import { size } from './report.test-support';
 
 it('formats a small chart as complete text in drawing order', () => {
+  // Authored rendering settings/encodings pin the report input independently of gallery defaults.
   const spec: ChartSpec = {
     mark: 'bar',
     watermark: false,
-    data: [{ region: 'North', value: 12 }],
+    data: dataTable([{ region: 'North', value: 12 }]).rows,
     encoding: {
       x: { field: 'region', type: 'nominal' },
       y: { field: 'value', type: 'quantitative' },
@@ -99,10 +101,10 @@ it.each([
   'tick',
 ] as const)('recovers %s series from the color field when marks omit series keys', (mark) => {
   const base = {
-    data: [
+    data: dataTable([
       { x: 1, y: 1, group: 'North', text: 'A' },
       { x: 2, y: 2, group: 'South', text: 'B' },
-    ],
+    ]).rows,
     encoding: {
       x: { field: 'x', type: 'quantitative' },
       y: { field: 'y', type: 'quantitative' },
@@ -122,12 +124,13 @@ it.each([
 });
 
 it('reports each facet panel axis and annotation with its panel context', () => {
+  // Authored rendering settings/encodings pin the report input independently of gallery defaults.
   const spec: ChartSpec = {
     mark: 'bar',
-    data: [
+    data: dataTable([
       { group: 'North', category: 'A', value: 12 },
       { group: 'South', category: 'B', value: 10 },
-    ],
+    ]).rows,
     encoding: {
       x: { field: 'category', type: 'nominal', axis: { title: 'Category' } },
       y: { field: 'value', type: 'quantitative', axis: { title: 'Value' } },

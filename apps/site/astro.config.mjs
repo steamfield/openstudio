@@ -29,7 +29,9 @@ export default defineConfig({
   // every script on the origin being our own (plans/deliver-landing-site.md,
   // Decision 1). Astro writes a CSP meta tag on every page with a hash for each
   // inline script and style it emits, so nothing else inline runs. Pagefind's search
-  // runs WebAssembly, which needs 'wasm-unsafe-eval'.
+  // normally runs in its own worker. If that worker fails, its main-thread fallback
+  // fetches the index from 'self' and compiles WebAssembly with 'wasm-unsafe-eval'.
+  // The deployed routes tests exercise both paths under this policy.
   security: {
     csp: {
       scriptDirective: {

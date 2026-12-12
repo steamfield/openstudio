@@ -15,16 +15,17 @@ import {
   sizedBy,
   symbolMapOf,
 } from '../../test/fixtures/symbol-map-tables';
+import { dataTable } from '../../test/generate/tables-custom';
 import { parseProject, type StudioProject, serializeProject } from '../project';
 import { mapOf } from '../spec-kind';
 import { attachGeography } from './attach';
 import { symbolSizing } from './symbol-sizes';
 
-const CITIES: DataRow[] = [
+const CITIES: DataRow[] = dataTable([
   { City: 'Austin', Lat: 30.27, Lon: -97.74, Visits: 120 },
   { City: 'Columbus', Lat: 39.96, Lon: -83, Visits: 60 },
   { City: 'Atlanta', Lat: 33.75, Lon: -84.39, Visits: 30 },
-];
+]).rows;
 
 function mapIn(project: StudioProject): GeoMapSpec {
   const map = mapOf(project.spec);

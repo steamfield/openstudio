@@ -7,6 +7,7 @@ import type { DataRow } from '@opendata-ai/openchart-core';
 import { featureIndex } from '@openstudio/core/geography/feature-index';
 import { suggestMatchColumns } from '@openstudio/core/geography/match';
 import type { BundledGeographyId } from '@openstudio/core/geography/types';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { describe, expect, it } from 'vitest';
 import { loadGeography } from '../src/load';
 import {
@@ -19,7 +20,11 @@ import { WORLD_BY_NAME } from './fixtures/world-places';
 /** The columns the real set `id` suggests for `rows`. */
 async function suggested(id: BundledGeographyId, rows: DataRow[]): Promise<string[]> {
   const loaded = await loadGeography(id);
-  return suggestMatchColumns(rows, Object.keys(rows[0] ?? {}), featureIndex(loaded.geo));
+  return suggestMatchColumns(
+    tableSpec(rows).data,
+    Object.keys(rows[0] ?? {}),
+    featureIndex(loaded.geo),
+  );
 }
 
 /** The 50 states and DC by name, with their FIPS codes read as numbers (Alabama is 1). */

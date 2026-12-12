@@ -11,6 +11,7 @@ const document: EmbedDocument = {
   width: 640,
   darkMode: 'off',
   getTheData: false,
+  // Keep the imported channels and metadata that this test reads.
   spec: {
     mark: 'line',
     data: [

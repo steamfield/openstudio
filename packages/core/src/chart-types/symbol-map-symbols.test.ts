@@ -4,12 +4,9 @@ import {
   applied,
   CHOROPLETH,
   CITY_DETAIL_KEYS,
-  CITY_DETAILS,
   CITY_VISITS,
-  lazy,
   mapWithoutFeatures,
   pastedTable,
-  pastedWithTextColumn,
   run,
   STATE_VISITS,
   sizedBy,
@@ -18,9 +15,9 @@ import {
 import { REGION_KEY_FIELD } from '../geography/types';
 import {
   coordinateMap,
+  details,
   keyed,
   pointsOf,
-  pointsOfEdit,
   refused,
   regionMap,
 } from './symbol-map.test-support';
@@ -28,8 +25,6 @@ import {
 const badInput = (message: string) => ({ ok: false, reason: 'input', message });
 
 describe('map.setSymbols', () => {
-  const details = pastedWithTextColumn(CITY_DETAILS, 'Population');
-  const coordinateMap = lazy(() => symbolMapOf(details));
   /** CITY_DETAILS's largest Visits is 120 and largest Share 0.4. */
   const detailSize = (field: 'Visits' | 'Share', range?: [number, number]) =>
     sizedBy(field, field === 'Share' ? 0.4 : 120, range);
@@ -138,7 +133,7 @@ describe('map.setSymbols', () => {
       expect(pointsOf(result.project)).toEqual({ ...pointsOf(coordinateMap()), shape: 'square' });
     });
 
-    it.each(['circle', 'square', 'diamond', 'triangle', 'spike'])('accepts %s', (shape) => {
+    it.each(['circle', 'diamond', 'triangle', 'spike'])('accepts %s', (shape) => {
       const { project } = applied(run(coordinateMap(), 'map.setSymbols', { shape }));
       expect(pointsOf(project).shape).toBe(shape);
     });
@@ -193,7 +188,7 @@ describe('map.setSymbols', () => {
       ['a minimum that is not below the maximum', [20, 20]],
       ['a minimum above the maximum', [20, 3]],
     ])('refuses %s with the author’s sentence', (_name, radius) => {
-      expect(run(coordinateMap(), 'map.setSymbols', { radius })).toMatchObject({
+      expect(run(coordinateMap(), 'map.setSymbols', { radius })).toEqual({
         ok: false,
         reason: 'input',
         message: 'The smallest radius must be below the largest. Both are 0 to 60 px.',
@@ -338,9 +333,6 @@ describe('map.setSymbols inputs', () => {
       {},
       'Set at least one of “place”, “latitude”, “longitude”, “sizeField”, “radius”, “color”, “opacity”, “shape”.',
     ],
-    [{ radius: [20, 3] }, 'The smallest radius must be below the largest. Both are 0 to 60 px.'],
-    [{ radius: [12, 12] }, 'The smallest radius must be below the largest. Both are 0 to 60 px.'],
-    [{ radius: [-1, 61] }, 'The smallest radius must be below the largest. Both are 0 to 60 px.'],
     [{ radius: [4, '20'] }, '“radius” must be [min, max]: two numbers in px; received [4,"20"].'],
     [{ opacity: '50%' }, '“opacity” must be a number from 0.05 to 1; received "50%".'],
     [
@@ -374,7 +366,7 @@ describe('map.setSymbols inputs', () => {
       run(oneSize, 'map.setSymbols', { sizeField: 'Share', radius: [2, 30] }),
     );
     expect(resized.label).toBe('Size symbols by Share');
-    expect(pointsOfEdit(resized.project).size).toEqual(sizedBy('Share', 0.4, [2, 30]));
+    expect(pointsOf(resized.project).size).toEqual(sizedBy('Share', 0.4, [2, 30]));
   });
 
   it('refuses a palette on a text column, and colors a number column on it', () => {
@@ -388,7 +380,7 @@ describe('map.setSymbols inputs', () => {
     const colored = applied(
       run(coordinateMap(), 'map.setSymbols', { color: { field: 'Share', palette: 'blue' } }),
     );
-    expect(pointsOfEdit(colored.project).color).toEqual({
+    expect(pointsOf(colored.project).color).toEqual({
       field: 'Share',
       type: 'quantitative',
       scale: { scheme: 'blue' },

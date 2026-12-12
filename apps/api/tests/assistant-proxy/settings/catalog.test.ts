@@ -1,7 +1,9 @@
 /** Covers live provider model filtering, metadata and the server price table. */
+
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { OrganizationProvider } from '@openstudio/assistant/proxy-wire';
+import { wireUpstreams } from '../../helpers/upstream.test-support';
 import { type Fixture, fixture, KEY, NOW, putKey, refusal, success } from './fixture';
 
 let f: Fixture;
@@ -182,3 +184,5 @@ test.each([401, 503])('catalog refusal %s masks every echoed credential', async 
   await refusal(response, 502, 'provider_unavailable', 'Rejected "••••"; retry "••••".');
   expect(JSON.stringify(f.records)).not.toContain(KEY);
 });
+
+wireUpstreams();

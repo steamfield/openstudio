@@ -1,6 +1,4 @@
 /** Browser coverage for save state and its recovery notices. */
-
-import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { openDB, unwrap } from 'idb';
 import { flushSync } from 'react-dom';
@@ -52,7 +50,7 @@ test('save status goes from Saved to Saving to Saved and stays Saved when reopen
 });
 
 test('opening a stored chart shows Saved', async () => {
-  const studio = await renderStudio({ project: newProject(revenueSpec) });
+  const studio = await renderStudio();
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
 });
 
@@ -220,6 +218,7 @@ test('View JSON keeps edited rows and reports when the separate chart cannot be 
   await studio.getByRole('button', { name: 'View JSON', exact: true }).click();
   const dialog = studio.getByRole('dialog', { name: 'Portable JSON document', exact: true });
   const json = dialog.getByRole('textbox', { name: 'JSON spec', exact: true });
+  // Historical initial rows make this JSON edit change source data, the refusal under test.
   const edited = JSON.stringify({ ...revenueSpec, data: revenueSpec.data.slice(0, -1) });
   await json.fill(edited);
 

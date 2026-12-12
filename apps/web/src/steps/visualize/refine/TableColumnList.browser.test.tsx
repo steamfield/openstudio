@@ -1,3 +1,5 @@
+import { expectUndo } from '../../../test/refine-controls';
+import { dragAbove, listRow, openColumn as pressColumn } from './open-column.test-support';
 /** The Columns list in table Refine: reorder by drag, show and hide, and the selected column's settings. */
 
 import { newProject } from '@openstudio/core/project';
@@ -20,11 +22,6 @@ function columnList(studio: Studio) {
   return studio.getByRole('grid', { name: 'Columns', exact: true });
 }
 
-/** The list row for `heading`. */
-function listRow(studio: Studio, heading: string) {
-  return columnList(studio).getByRole('row', { name: heading, exact: true });
-}
-
 /** The "Show <heading>" checkbox in that heading's row. */
 function showBox(studio: Studio, heading: string) {
   return listRow(studio, heading).getByRole('checkbox', { name: `Show ${heading}`, exact: true });
@@ -34,19 +31,6 @@ function showBox(studio: Studio, heading: string) {
 async function toggleShown(studio: Studio, heading: string) {
   (await showBox(studio, heading).findElement()).focus();
   await studio.userEvent.keyboard(' ');
-}
-
-/** Opens a column's settings by pressing its heading in the list. */
-async function pressColumn(studio: Studio, heading: string) {
-  await listRow(studio, heading).getByRole('button', { name: heading, exact: true }).click();
-}
-
-/** Drags `heading`'s row by its handle onto the top edge of `above`'s row. */
-async function dragAbove(studio: Studio, heading: string, above: string) {
-  await studio.userEvent.dragAndDrop(listRow(studio, heading), listRow(studio, above), {
-    sourcePosition: { x: 20, y: 12 },
-    targetPosition: { x: 20, y: 2 },
-  });
 }
 
 function escapeRegExp(text: string): string {
@@ -79,12 +63,6 @@ async function expectRows(studio: Studio, rows: [heading: string, shown: boolean
 /** The editor's notification region, where a refused change says why. */
 function notice(studio: Studio) {
   return studio.getByRole('region', { name: 'Notification', exact: true });
-}
-
-async function expectUndo(studio: Studio, label: string) {
-  await expect
-    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
-    .toHaveAccessibleDescription(label);
 }
 
 /** The open column's heading field, which names the column the settings are for. */

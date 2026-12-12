@@ -1,34 +1,25 @@
 /** Shared loader doubles, folder stores and client helpers for the boundary-loading map tests. */
+
 import { expect } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { StaticFont } from '@opendata-ai/openchart-vanilla/static-png';
-import { GeographyLoadError } from '@openstudio/core/errors';
-import {
-  BUNDLED_GEOGRAPHY_NAMES,
-  type BundledGeographyId,
-  type LoadedGeography,
-} from '@openstudio/core/geography/types';
+import type { BundledGeographyId, LoadedGeography } from '@openstudio/core/geography/types';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import type { StudioProject } from '@openstudio/core/project';
-import { FONT_FILES } from '@openstudio/fonts';
 import { loadGeography } from '@openstudio/geography/load';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { createFileStore, type FileStore } from '../../src/file-store/file-store';
-import { createRenderDeps } from '../../src/mcp/render';
 import type { RouteStore } from '../../src/routes/charts';
+import { unreachable } from '../helpers/geography';
 import { mcpClient } from '../helpers/mcp-client';
+import { textOf } from '../helpers/mcp-results';
 import { tempFolder } from '../helpers/temp-folder';
+import { render } from './render.test-support';
 
-export const fonts: StaticFont[] = await Promise.all(
-  FONT_FILES.map(async (face) => ({
-    ...face,
-    data: await readFile(new URL(import.meta.resolve(`@openstudio/fonts/files/${face.file}`))),
-  })),
-);
-
-export const render = createRenderDeps(fonts);
+export { unreachable } from '../helpers/geography';
+export { textOf } from '../helpers/mcp-results';
+export { fonts, render } from './render.test-support';
 
 export const STATES_CSV = 'State,Rate\nTexas,12.5\nCalifornia,9.1\nOhio,7.3\nAtlantis,3';
 
@@ -40,14 +31,6 @@ export const EDITOR_LINK = 'Editor: http://127.0.0.1/#/chart/chart-1';
 export type Loader = (id: BundledGeographyId) => Promise<LoadedGeography>;
 
 export const cleanups: (() => Promise<void>)[] = [];
-
-/** Rejects as `loadGeography` does when a set's atlas chunk cannot be fetched. */
-export const unreachable: Loader = (id) =>
-  Promise.reject(
-    new GeographyLoadError(BUNDLED_GEOGRAPHY_NAMES[id], {
-      cause: new TypeError('Failed to fetch'),
-    }),
-  );
 
 /** The real loader, with every id it was asked for in `asked`. */
 export function counting() {
@@ -110,11 +93,6 @@ export async function storedProject(store: RouteStore, id: string) {
   const record = await store.get(id);
   if (!record) throw new Error(`Chart ${id} is missing.`);
   return JSON.parse(record.body);
-}
-
-export function textOf(result: { content: unknown }): string {
-  const blocks = result.content as { type: string; text?: string }[];
-  return blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n');
 }
 
 export const outcome = (result: { content: unknown; isError?: unknown }) => ({

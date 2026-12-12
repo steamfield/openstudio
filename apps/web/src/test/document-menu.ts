@@ -1,3 +1,4 @@
+import type { StudioProject } from '@openstudio/core/project';
 import { expect, onTestFinished, vi } from 'vitest';
 import type { renderStudio } from './studio';
 
@@ -61,4 +62,14 @@ export function captureProjectDownload() {
     name: link.download,
     text: fetch(link.href).then((response) => response.text()),
   }));
+}
+
+/** The complete project after changing only the document title. */
+export function retitled(project: StudioProject, title: string): StudioProject {
+  return { ...project, spec: { ...project.spec, chrome: { ...project.spec.chrome, title } } };
+}
+
+/** A named document menu trigger in the visible editor. */
+export function documentMenu(studio: Studio, title: string) {
+  return studio.getByRole('button', { name: `${title}, document menu`, exact: true });
 }

@@ -17,7 +17,7 @@
 
 The gate is `bun run gate`: lint, typecheck, the site check, all Vitest projects, server tests, root and site Playwright suites, and deploy assembly and routes. `rr gate` runs these checks across the hosts named in `.rr.yaml` with [rr](https://github.com/rileyhilliard/rr). Before the site task was added, the gate took 70 to 85 seconds: Vitest ran in two halves pinned to the two fast hosts (its browser tests are three times slower on m1-mini), and Playwright in four quarters on free hosts, each on its own `STUDIO_TEST_PORT`. The site task's timing is not yet measured. The root Playwright shards exclude the site host because both builds write `apps/site/dist`. CI runs all Playwright projects at a nested base path; `e2e-csp-nested` mirrors that path for the CSP test. `.rr.yaml` records the measured host speeds behind the split; when a host or the suite changes a lot, compare the per-task times in `~/.rr/logs/gate-*/summary.json` and rebalance. The hosts come from your `~/.rr/config.yaml`; without them, run the gate locally. A new host needs bun and the browser builds of the installed Playwright (`bunx playwright install chromium webkit`, which the task's setup runs).
 
-`rr vitest-ci` reproduces CI’s six shards at two workers on the Linux host. `scripts/vitest-ci-shards.sh` limits V8 old space to 512 MiB per Node process and glibc to two allocation arenas per process. On Linux each shard inherits a CPU affinity of up to three allowed CPUs, so native compiler pools size themselves to its share. The editor and site browser projects also budget 512 MiB of V8 old space per Chromium renderer. Before each browser file, `scripts/vitest-browser-memory-setup.ts` asks Playwright to collect discarded pages: Vitest reuses renderers, and completed editor trees otherwise accumulate until Chromium’s next collection. Tests keep the same workers, isolation, inputs and deadlines.
+`rr vitest-ci` reproduces CI’s six shards at two workers on the Linux host. `scripts/vitest-ci-shards.sh` limits V8 old space to 512 MiB per Node process and glibc to two allocation arenas per process. On Linux each shard inherits a CPU affinity of up to three allowed CPUs, so native compiler pools size themselves to its share. The runner deals one CPU per shard on each pass to spread the hybrid host’s low-power cores across shards. The editor and site browser projects also budget 512 MiB of V8 old space per Chromium renderer. Before each browser file, `scripts/vitest-browser-memory-setup.ts` asks Playwright to collect discarded pages: Vitest reuses renderers, and completed editor trees otherwise accumulate until Chromium’s next collection. Tests keep the same workers, isolation, inputs and deadlines.
 
 ## Fixtures
 
@@ -30,6 +30,8 @@ Tests that need a table, a chart project or a seeded editor take them from the g
 | The pasted state of a table (`pastedProject`), or a chart of any gallery type built by importing the table and applying real operations (`chartProject`, or `chartFixture` for the project and its table) | `chartProject(type, options)` | `charts.ts` |
 | A house theme | `themeFixture` | `themes.ts` |
 | A whole `renderStudio` setup: a library, themes, the open chart, step and tab | `studioSetup(options).options` | `apps/web/src/test/studio-setup.ts` |
+
+For fixed columns, use `dataTable([{ Year: 2024, Rate: '10%' }])` from `tables-custom`. Its CSV keeps the percent sign and its rows contain the value read by the importer. Pin column order with `columns` and chart assignments with `roles`. Pass the table to `pastedProject` from `projects` for a real paste with deterministic row ids. For an already authored table use `tableSpec(rows, pins)` from `tables-custom` to preserve the exact cell types. For a plain region map without imported row identities, use `regionMapSpec(rows, options)` from `maps`. It defaults to an unattached Rate map keyed by Region id.
 
 Every table has `rows` (as the import reads its CSV), `csv` (what a person pastes, with currency, percent and blanks), `text` (title, subtitle, source, note, byline) and `roles` (the columns each chart role uses). Places and ids match the bundled boundary sets; `packages/geography/test/generated-places.test.ts` holds them to the real sets.
 
@@ -54,6 +56,8 @@ For local tests, `studio.local` exposes `request(path, init)`, `readFile(path)`,
 Start with `const studio = await renderStudio()`. Query by role and name with `studio.getByRole(...)`, send keyboard input with `studio.userEvent`, and use `await expect.element(locator)` to wait for the UI to update.
 
 ### Harness
+
+Every Chromium project sets Playwright's `actionTimeout` to 5 s. This gives locator actions (including click, fill, clear, hover, drag, select and upload) the same deadline as `expect.element`. Without it Vitest gives the action the remaining test time. Keyboard and Tab act immediately.
 
 The `web-browser` project runs on React's production build. `render` and `rerender` return before React commits, so wait on an element (`renderStudio` waits for the app's banner or main landmark) before reading, and wait for a placeholder or landmark between two `rerender` calls that must each commit. `VITEST_REACT_DEV=1` selects the development build, which CI's Vitest shard 1 uses; run a file that way when a failure only shows there.
 
@@ -84,7 +88,9 @@ Requests to services the app doesn't own go through [Mock Service Worker](https:
 
 Each setup starts the network before a file's tests, calls `resetHandlers()` after each test and stops it after the file. A request no handler answers is refused, and the setup fails the test that sent it after the test ends (`unhandledGuard` in `packages/test-network/src/unhandled.ts`), even when the app caught the refusal. The browser lets the page's own origin through (the local server behind the `/_studio` proxy) and Node lets loopback hosts through, so a test that starts a real server talks to it. `logRequests` in `packages/test-network/src/request-log.ts` records what was sent; in Node it leaves out the headers undici adds to every request (`TRANSPORT_HEADERS`). Handlers for one upstream sit in one module: `apps/web/src/test/network/opendata.ts` for OpenData, `models.ts` for custom model endpoints and real providers, and `studio-server.ts` for the app’s server. Node served-store tests use `@openstudio/test-network/studio` for that API and its complete wire snapshots.
 
-The `mount`, `embed`, `core` and `geography` projects have no network wired, and `bun test` under `apps/api` fakes no `fetch` in-process. Wire a project the same way before its first MSW test.
+The `mount`, `embed`, `core` and `geography` projects have no network wired. Wire a project the same way before its first MSW test.
+
+Bun does not intercept requests through MSW. In `apps/api/tests`, declare each method, URL and response with `upstream` from `helpers/upstream.ts`. Inject its `fetch` for an exact absolute URL or call `listen()` for a real loopback server with path and query routes. Read the sent requests with `await network.sent()`. Call `wireUpstreams()` from `helpers/upstream.test-support.ts` in each consuming test file so an unexpected request fails the test even if the client catches it. Bun scopes the hook to that file and caches imported modules.
 
 ## Playwright keep list
 

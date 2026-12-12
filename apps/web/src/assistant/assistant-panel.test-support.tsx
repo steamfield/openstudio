@@ -8,7 +8,7 @@ import { renderStudio } from '../test/studio';
 export const encoder = new TextEncoder();
 
 export async function panel(
-  responses: (() => Response)[] = [],
+  responses: (() => Response | Promise<Response>)[] = [],
   models: () => Response | Promise<Response> = () =>
     Response.json({ data: [{ id: 'test-model' }] }),
   remember = false,

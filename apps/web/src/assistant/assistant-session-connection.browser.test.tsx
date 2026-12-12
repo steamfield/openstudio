@@ -4,11 +4,10 @@ import { SYSTEM_PROMPT } from '@openstudio/assistant/loop';
 import key401Recording from '@openstudio/assistant/test/recordings/openai/acceptance-key-401.json';
 import modelsRecording from '@openstudio/assistant/test/recordings/openai/acceptance-models.json';
 import twoParallelCallsRecording from '@openstudio/assistant/test/recordings/openai/two-parallel-calls.json';
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { deleteDB } from 'idb';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { assistantChart } from '../test/assistant-projects';
 import { createAssistantSession } from './assistant-session';
 import {
   CUSTOM_BASE_URL,
@@ -36,7 +35,7 @@ describe('createAssistantSession', () => {
       }
       throw new Error(`Unexpected request: ${request.method} ${request.url}`);
     });
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     const session = createAssistantSession({
       commands: harness.deps,
       record: null,
@@ -62,7 +61,7 @@ describe('createAssistantSession', () => {
 
   it('adds a divider on chooseModel and clears native history for the next request', async () => {
     await deleteDB(KEYS_DATABASE);
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     const { requests } = stubProviderFetch((request, signal) => {
       if (request.url.endsWith('/models'))
         return replayExchange(modelsRecording.exchanges[0], signal);
@@ -119,7 +118,7 @@ describe('createAssistantSession', () => {
 
   it('changing provider waits for a model before adding exactly one transcript divider', async () => {
     await deleteDB(KEYS_DATABASE);
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     stubProviderFetch((request, signal) => {
       if (request.url.includes('openrouter.ai'))
         return Response.json({
@@ -155,7 +154,7 @@ describe('createAssistantSession', () => {
     await deleteDB(KEYS_DATABASE);
     const warnings = vi.spyOn(console, 'warn').mockImplementation(() => {});
     onTestFinished(() => warnings.mockRestore());
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
 
     const malformed = JSON.parse('{"sendRows":"Private malformed value"}') as AssistantRecord;
     const session = createAssistantSession({
@@ -174,7 +173,7 @@ describe('createAssistantSession', () => {
   });
 
   it('a viewer tab is read-only and refuses to send', async () => {
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     const { requests } = stubProviderFetch((request, signal) => {
       if (request.url.endsWith('/models'))
         return replayExchange(modelsRecording.exchanges[0], signal);
@@ -193,7 +192,7 @@ describe('createAssistantSession', () => {
 
   it('reports restoring from restore start until its promise resolves without a kept key', async () => {
     await deleteDB(KEYS_DATABASE);
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     const session = createAssistantSession({
       commands: harness.deps,
       record: null,

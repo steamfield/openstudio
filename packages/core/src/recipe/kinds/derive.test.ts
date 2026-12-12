@@ -1,5 +1,6 @@
 /** Derive labels, saved-field boundaries, shapes and read-only renaming. */
 import { expect, it } from 'vitest';
+import { dataTable } from '../../../test/generate/tables-custom';
 import { ProjectFormatError } from '../../errors';
 import { tableProject } from '../../new-chart';
 import { parseProject } from '../../project';
@@ -16,7 +17,10 @@ const calculation: DeriveTransform = {
   calculate: { op: '-', field: 'Revenue', field2: 'Cost' },
   as: 'Margin',
 };
-const context = { source: [{ Revenue: 12, Cost: 5 }], stackKeys: new Set<string>() };
+const context = {
+  source: dataTable([{ Revenue: 12, Cost: 5 }]).rows,
+  stackKeys: new Set<string>(),
+};
 const before = {
   columns: new Set(['Revenue', 'Cost']),
   fields: { Revenue: { type: 'number' as const, unit: 'USD' }, Cost: { type: 'number' as const } },
@@ -381,17 +385,17 @@ it.each<[DeriveTransform, string, string]>([
 });
 
 it('infers missing read metadata and accepts a date x with numeric y', () => {
-  const source = [
+  const source = dataTable([
     { Day: '2024-01-01', Sales: 4 },
     { Day: '2024-02-01', Sales: 5 },
-  ];
+  ]).rows;
   const shape = { columns: new Set(['Day', 'Sales']), fields: undefined };
   const step = derive({ downsample: { points: 3, x: 'Day', y: 'Sales' } });
   expect(deriveKind.after(step, shape, { ...context, source })).toEqual(shape);
 });
 
 it('refuses an inferred text numeric read instead of coercing it', () => {
-  const source = [{ Revenue: 'not numeric', Cost: 5 }];
+  const source = dataTable([{ Revenue: 'not numeric', Cost: 5 }]).rows;
   const run = () =>
     deriveKind.after(derive(calculation), { ...before, fields: undefined }, { ...context, source });
   expect(run).toThrow(ProjectFormatError);

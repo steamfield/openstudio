@@ -6,13 +6,18 @@
  * A loaded set stays loaded for the rest of the file, so the second-press case must run first,
  * before US states has loaded.
  */
-import { afterEach, describe, expect, test, vi } from 'vitest';
-import { goToTab, importTable } from '../../../test/data-step';
-import { renderStudio } from '../../../test/studio';
-import type { Studio } from '../../../test/visualize-step';
-import { tableHeader } from './geography-picker.test-support';
 
-const PICKER_NAME = 'Choose a geography for the map';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { renderStudio } from '../../../test/studio';
+import { geographyPicker as picker, type Studio } from '../../../test/visualize-step';
+import {
+  mapTile,
+  openPickerFor,
+  region,
+  setRow,
+  tableHeader,
+  useButton,
+} from './geography-picker.test-support';
 
 const STATE_TABLE = ['State,Rate', 'Alabama,4.2', 'Arizona,3.1', 'Kentucky,5.4'].join('\n');
 const COUNTY_STATE_TABLE = [
@@ -37,42 +42,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mapTile(studio: Studio) {
-  return studio
-    .getByRole('tabpanel')
-    .getByRole('grid', { name: 'Tables and maps', exact: true })
-    .getByRole('row', { name: 'Choropleth map', exact: true });
-}
-
-function picker(studio: Studio) {
-  return studio.getByRole('dialog', { name: PICKER_NAME, exact: true });
-}
-
-function setRow(studio: Studio, name: string) {
-  return picker(studio)
-    .getByRole('listbox', { name: 'Geographies', exact: true })
-    .getByRole('option', { name: new RegExp(`^${name}`) });
-}
-
-function useButton(studio: Studio, name: string) {
-  return picker(studio).getByRole('button', { name: `Use ${name}`, exact: true });
-}
-
 function undoButton(studio: Studio) {
   return studio.getByRole('button', { name: 'Undo', exact: true });
-}
-
-function region(studio: Studio, name: string) {
-  return studio
-    .getByRole('region', { name: 'Chart preview', exact: true })
-    .getByRole('listitem', { name, exact: true });
-}
-
-async function openPickerFor(studio: Studio, csv: string) {
-  await importTable(studio, csv);
-  await goToTab(studio, 'Chart type');
-  await mapTile(studio).click();
-  await expect.element(picker(studio)).toBeVisible();
 }
 
 describe('the geography picker', () => {

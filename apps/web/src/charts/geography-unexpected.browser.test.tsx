@@ -3,20 +3,18 @@
  * read): the map opens without boundaries and the canvas says the map could not be drawn, and a
  * press or an assistant call that needs the set gets the editor's fixed sentence, each logged once.
  */
-import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { geographyLoadMessage } from '@openstudio/core/errors';
-import { REGION_KEY_FIELD, UNATTACHED_TOPOLOGY } from '@openstudio/core/geography/types';
 import { UNEXPECTED_FAILURE_MESSAGE } from '@openstudio/core/operations/apply';
 import type { OperationCall } from '@openstudio/core/operations/types';
-import { newProject, type StudioProject } from '@openstudio/core/project';
-import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
+import type { StudioProject } from '@openstudio/core/project';
+import { beforeEach, expect, test, vi } from 'vitest';
 import {
   loadBoundariesForAssistant,
   runOperationWithBoundaries,
 } from '../editor/commands/run-operation';
-import { editorReducer, initialEditorState } from '../editor/state/state';
-import { commandDeps } from '../test/command-deps';
+import { unattachedMap } from '../test/fixtures/editor-map-projects';
 import { renderStudio } from '../test/studio';
+import { editorOver, table } from './geography-editor.test-support';
 
 const CONNECTION = geographyLoadMessage('World countries');
 const NOT_DRAWN = 'The map could not be drawn. Reload the page and try again.';
@@ -37,51 +35,12 @@ beforeEach(() => {
 
 /** A world map as a saved file holds it, its boundaries not attached. */
 function worldMap(): StudioProject {
-  const spec: GeoMapSpec = {
-    type: 'map',
-    data: [{ Country: 'Japan', Rate: 2.6 }],
-    geo: { features: structuredClone(UNATTACHED_TOPOLOGY) },
-    encoding: {
-      key: { field: REGION_KEY_FIELD, type: 'nominal' },
-      color: { field: 'Rate', type: 'quantitative' },
-    },
-    chrome: { title: 'Rates by country' },
-  };
-  return {
-    ...newProject(spec),
-    geography: {
-      source: { kind: 'bundled', id: 'world-countries' },
-      match: { columns: ['Country'] },
-    },
-  };
-}
-
-/** Command deps over the real reducer, on a chart route, starting from a country table. */
-function editorOverTable() {
-  const route = location.hash;
-  location.hash = '#/chart/chart-under-test/data';
-  onTestFinished(() => {
-    location.hash = route;
-  });
-  const table: TableSpec = {
-    type: 'table',
-    data: [{ Country: 'Japan', Rate: 2.6 }],
-    columns: [{ key: 'Country' }, { key: 'Rate' }],
-    search: false,
-  };
-  let state = editorReducer(initialEditorState(), {
-    type: 'chartOpened',
-    project: newProject(table),
-    revision: 1,
-  });
-  const deps = commandDeps({
-    getState: () => state,
-    dispatch(action) {
-      state = editorReducer(state, action);
-    },
-    navigate() {},
-  });
-  return { deps, state: () => state };
+  return unattachedMap(
+    'world-countries',
+    'Country',
+    [{ Country: 'Japan', Rate: 2.6 }],
+    'Rates by country',
+  );
 }
 
 /** The first argument of each console call that mentions boundaries. */
@@ -122,7 +81,7 @@ test('A map whose set fails unexpectedly opens saying it could not be drawn, wit
 
 test('A press and an assistant call that need a set failing unexpectedly get the fixed sentence, logged once each', async () => {
   const error = vi.spyOn(console, 'error');
-  const { deps, state } = editorOverTable();
+  const { deps, state } = editorOver(table([{ Country: 'Japan', Rate: 2.6 }], 'Rates by country'));
   const before = state();
 
   const pressed = await runOperationWithBoundaries(deps, CHOOSE_WORLD);
