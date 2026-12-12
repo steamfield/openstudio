@@ -236,7 +236,15 @@ it.each([
 });
 
 it('retains the original transport cause through the SDK network error', async () => {
-  answerOpenAi(() => HttpResponse.error());
+  // Allowed exception to faking the network with MSW: this proves the adapter passes on the very
+  // TypeError the transport threw, and MSW's `HttpResponse.error()` builds its own error instead.
+  const cause = new TypeError('Connection lost');
+  vi.stubGlobal('fetch', async () => {
+    throw cause;
+  });
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
   const client = await createModelClient('openai', { key: 'test-key' });
   const turn = (async () => {
     const events: TurnEvent[] = [];
@@ -247,7 +255,7 @@ it('retains the original transport cause through the SDK network error', async (
   await expect(turn).rejects.toMatchObject({
     kind: 'network',
     provider: 'openai',
-    cause: { cause: expect.any(TypeError) },
+    cause: { cause },
   });
 });
 

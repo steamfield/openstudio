@@ -2,11 +2,11 @@
 import { network } from '@openstudio/test-network/node';
 import { logRequests } from '@openstudio/test-network/request-log';
 import { HttpResponse, http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ProviderError } from '../model-client';
 import { PROVIDERS } from '../providers';
 import { createGeminiClient } from './gemini';
-import { answerGemini, fixture, signal } from './gemini.test-support';
+import { fixture, signal } from './gemini.test-support';
 
 describe('gemini model discovery', () => {
   it('checks the key at the models endpoint using the provider header', async () => {
@@ -47,14 +47,22 @@ it.each([
   'checkKey',
   'listModels',
 ] as const)('%s preserves network causes and preflight abort reasons', async (method) => {
-  answerGemini(() => HttpResponse.error());
+  // Allowed exception to faking the network with MSW: this proves the adapter passes on the very
+  // TypeError the transport threw, and MSW's `HttpResponse.error()` builds its own error instead.
+  const cause = new TypeError('Connection lost');
+  vi.stubGlobal('fetch', async () => {
+    throw cause;
+  });
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
   const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
   const failed = client[method](signal());
   await expect(failed).rejects.toBeInstanceOf(ProviderError);
   await expect(failed).rejects.toMatchObject({
     provider: 'gemini',
     kind: 'network',
-    cause: expect.any(TypeError),
+    cause,
     message: 'The Gemini request or response stream failed. Please try again.',
   });
   const controller = new AbortController();
