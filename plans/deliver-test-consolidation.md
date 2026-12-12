@@ -217,6 +217,7 @@ Tag: test-consolidation-phase-3
 Demo: the suite is smaller with every listed assertion still asserted once.
 Depends on: phase 2, phase 3
 Scaffold: 468bbf36
+Tag: test-consolidation-phase-4
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -293,6 +294,7 @@ Lanes edit test files only inside their folders.
 
 Demo: root and site Playwright suites are shorter; moved cases fail in Vitest when their product line is broken.
 Depends on: phase 4
+Scaffold: d2a98fd8
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
