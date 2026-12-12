@@ -1,8 +1,31 @@
 /** Configures Node and Chromium editor tests with the real server commands and proxy. */
 import { playwright } from '@vitest/browser-playwright';
+import type { UserConfig } from 'vite';
 import { defineConfig, defineProject, mergeConfig } from 'vitest/config';
 import { localServerCommands, localServerProxy } from './src/test/local-server-commands';
 import vite from './vite.config';
+
+/** Set to `1` to run the browser tests on development React, as one CI shard does. */
+const REACT_DEV_VARIABLE = 'VITEST_REACT_DEV';
+
+const PRODUCTION_NODE_ENV = { 'process.env.NODE_ENV': JSON.stringify('production') };
+
+/**
+ * Compiles React's production build for the browser tests unless `VITEST_REACT_DEV` is `1`.
+ * Production React cuts the run by about a quarter. It has no `act()`, so `renderStudio`
+ * waits for the app to mount itself. Development React (warnings for keys, unknown props and
+ * hook order) stays on one CI shard through the variable.
+ */
+function reactBuild(environment: NodeJS.ProcessEnv): UserConfig {
+  if (environment[REACT_DEV_VARIABLE] === '1') return {};
+  return {
+    // Source modules and prebundled dependencies each read NODE_ENV through their own define,
+    // and Vite picks the JSX dev runtime from its mode, which Vitest keeps at "test".
+    define: PRODUCTION_NODE_ENV,
+    optimizeDeps: { rolldownOptions: { transform: { define: PRODUCTION_NODE_ENV } } },
+    oxc: { jsx: { development: false } },
+  };
+}
 
 /** Editor test projects with isolated per-request server routing in Chromium. */
 export const projects = [
@@ -11,7 +34,7 @@ export const projects = [
     test: { name: 'web-node', environment: 'node', include: ['src/**/*.test.ts'] },
   }),
   defineProject(
-    mergeConfig(vite, {
+    mergeConfig(mergeConfig(vite, reactBuild(process.env)), {
       // React Aria's Virtualizer renders every row when NODE_ENV is "test" unless VIRT_ON is
       // set, and reads `process`, which the browser lacks. The Data grid's tests need the
       // virtualized grid the app ships.
