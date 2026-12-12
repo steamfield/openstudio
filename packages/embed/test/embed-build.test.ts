@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { buildEmbed } from '../scripts/build-embed.mjs';
 import { allowedGzipBytes, budgetName, MEASURED_GZIP_BYTES } from './gzip-budgets';
 
+// A full Vite build of the runtime and loader; about 3x its loaded duration.
 const BUILD_TIMEOUT_MS = 120_000;
 
 let outDir: string;

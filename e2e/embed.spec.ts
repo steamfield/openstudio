@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import type { EmbedManifest } from '@openstudio/core/embed-folder';
 import { bigTechRevenue } from '@openstudio/core/samples/data/big-tech-revenue';
 import { expect } from '@playwright/test';
@@ -174,7 +176,7 @@ test('Built embed draws the same texts, marks and loaded font as the editor pape
 
 // Boundary: the deployed artifact served over HTTP. The manifest's contents, hashes and gzip
 // budgets are checked against the build in packages/embed/test/embed-build.test.ts.
-test('Deployment serves every file its manifest lists at the recorded size', async ({
+test('Deployment serves every file its manifest lists, byte for byte as built', async ({
   request,
   embedFolder: folder,
 }) => {
@@ -182,15 +184,23 @@ test('Deployment serves every file its manifest lists at the recorded size', asy
   const response = await request.get(manifestURL.href);
   expect(response.status()).toBe(200);
   const manifest: EmbedManifest = await response.json();
+  // The QA server serves the run-owned build that playwright.config.ts names.
+  const built = process.env.STUDIO_TEST_DIST;
+  if (!built) throw new Error('STUDIO_TEST_DIST is not set; playwright.config.ts sets it.');
+  const dist = path.join(built, 'embed');
+  expect(await readFile(path.join(dist, 'files.json'), 'utf8')).toBe(await response.text());
   const served = await Promise.all(
     manifest.files.map(async ({ path: file }) => {
       const asset = await request.get(new URL(file, manifestURL).href);
-      return { file, status: asset.status(), bytes: (await asset.body()).length };
+      return { file, status: asset.status(), body: await asset.body() };
     }),
   );
-  expect(served).toEqual(
-    manifest.files.map(({ path: file, bytes }) => ({ file, status: 200, bytes })),
+  expect(served.map(({ file, status }) => ({ file, status }))).toEqual(
+    manifest.files.map(({ path: file }) => ({ file, status: 200 })),
   );
+  for (const { file, body } of served) {
+    expect(body.equals(await readFile(path.join(dist, file))), file).toBe(true);
+  }
 });
 
 // Boundary: the real stylesheet cascade in a browser.
