@@ -291,6 +291,7 @@ Depends on: phase 4
 - Phase 3 review: block (the loadingdone redraw snapped running transitions and fired for any face) and follow-up (tables redrawn, dropping the scripted search) both fixed in 3/b: a probe showed any OpenChart update mid-transition snaps it and there is no transition-end hook, so useLiveChart now waits for the spec's faces before drawing (spec-fonts.ts) and has no listener; tables never wait. Three hook tests, each seen failing under its break.
 - 2/f merged: AnnotateTab's single test made about 19 chart redraws at 1.5-3 s each under load (dev React), so it split into five cases of two adjacent fields (0/3 before, 5/5 after under 5 shards plus 18 busy loops; each undo now checked against the edit before it only). backup-refresh was slowness: the 5 s poll covered the backup POST, the sign-out command and the refusal; it now waits for the sign-out to complete first, as the file's first test does (5/5 after). No product change.
 - Phase 2 review: no blocks; two follow-ups assigned to phase 4 (the Show-more grouped label to 4/a; the clock not reaching the attributed file store to 4/c).
+- Phase 2 gate (with phase 3): `rr vitest-ci` on prod all six shards green (12,019 tests), `rr gate` 10/10. The disk test fails on Linux with `bfree` in place of `bavail` and passes restored.
 
 ## Follow-ups
 - No test covers a Visualize consumer mounting with a mark already set (a Visualize change pressed from the Data step, which unmounts Visualize). The hand-editable second pass never reached that path, because Visualize tabs force-mount.
