@@ -170,7 +170,7 @@ test('a failed boundary load makes create_chart fail with the server sentence, w
   });
 });
 
-test('with the set unloadable, map.setColorScale still applies while map.setGeography reports the load failure', async () => {
+test('with the set unloadable, map.setColorScale applies to a saved map', async () => {
   const { client, context, folder } = await workspace(unreachable);
   const project = placeholderChoropleth();
   await saveChart(context, 'chart-1', project, { expectedRevision: null });
@@ -195,8 +195,15 @@ test('with the set unloadable, map.setColorScale still applies while map.setGeog
       'The chart was saved, but the US states boundaries could not be loaded on the server to report on it or draw it. Call check_chart to try again.',
     ].join('\n\n'),
   });
-  const afterScale = await stored(folder, 'chart-1');
-  expect(JSON.parse(afterScale)).toEqual(JSON.parse(serializeProject(expected.project)));
+  expect(JSON.parse(await stored(folder, 'chart-1'))).toEqual(
+    JSON.parse(serializeProject(expected.project)),
+  );
+});
+
+test('with the set unloadable, map.setGeography reports the load failure and leaves the file as it was', async () => {
+  const { client, context, folder } = await workspace(unreachable);
+  await saveChart(context, 'chart-1', placeholderChoropleth(), { expectedRevision: null });
+  const before = await stored(folder, 'chart-1');
   const failed = await client.callTool({
     name: 'change_chart',
     arguments: {
@@ -208,7 +215,7 @@ test('with the set unloadable, map.setColorScale still applies while map.setGeog
     isError: true,
     text: `Call 1 (map.setGeography): ${LOAD_FAILURE}`,
   });
-  expect(await stored(folder, 'chart-1')).toBe(afterScale);
+  expect(await stored(folder, 'chart-1')).toBe(before);
 });
 
 test('create_chart makes a choropleth that saves without boundaries or keys and draws its regions', async () => {
@@ -261,7 +268,7 @@ test('create_chart ignores geography on a type that is not a map', async () => {
   expect(saved.geography).toBeUndefined();
 });
 
-test('change_chart turns a FIPS table into a county map after loading the set, and refuses a missing or unknown geography', async () => {
+test('change_chart refuses a choropleth with no geography or an unknown one and leaves the file as it was', async () => {
   const { client, context, folder } = await workspace();
   await client.callTool({
     name: 'create_chart',
@@ -299,9 +306,16 @@ test('change_chart turns a FIPS table into a county map after loading the set, a
     isError: true,
     text: refusalOf({ type: 'choropleth', geography: 'moon' }),
   });
-  for (const id of BUNDLED_GEOGRAPHY_IDS) expect(textOf(unknown)).toContain(id);
+  expect(BUNDLED_GEOGRAPHY_IDS.filter((id) => !textOf(unknown).includes(id))).toEqual([]);
   expect(await stored(folder, 'chart-1')).toBe(before);
+});
 
+test('change_chart turns a FIPS table into a county map after loading the set', async () => {
+  const { client, folder } = await workspace();
+  await client.callTool({
+    name: 'create_chart',
+    arguments: { csv: COUNTIES_CSV, type: 'table', image: false },
+  });
   const changed = await client.callTool({
     name: 'change_chart',
     arguments: {
@@ -322,12 +336,17 @@ test('change_chart turns a FIPS table into a county map after loading the set, a
   expect(saved.spec.geo.features).toEqual(UNATTACHED_TOPOLOGY);
 });
 
-test('change_chart loads the set first for map.setGeography and map.assignRegion, and map.setColorScale needs none', async () => {
-  const { client, context, folder } = await workspace();
-  await saveChart(context, 'chart-1', await attachedChoropleth(STATES_CSV), {
+/** A workspace holding a saved US states choropleth of `STATES_CSV` as chart-1. */
+async function savedStatesMap() {
+  const space = await workspace();
+  await saveChart(space.context, 'chart-1', await attachedChoropleth(STATES_CSV), {
     expectedRevision: null,
   });
+  return space;
+}
 
+test('change_chart loads the set for map.assignRegion and saves the match', async () => {
+  const { client, folder } = await savedStatesMap();
   const assigned = await client.callTool({
     name: 'change_chart',
     arguments: {
@@ -342,18 +361,10 @@ test('change_chart loads the set first for map.setGeography and map.assignRegion
     columns: ['State'],
     assign: { Atlantis: '12' },
   });
+});
 
-  const scaled = await client.callTool({
-    name: 'change_chart',
-    arguments: {
-      id: 'chart-1',
-      operations: [{ name: 'map.setColorScale', input: { mode: 'continuous' } }],
-      image: false,
-    },
-  });
-  expect(scaled.isError).not.toBe(true);
-  expect(textOf(scaled)).toContain('Color the map on a continuous scale');
-
+test('change_chart loads the new set for map.setGeography and saves it unattached', async () => {
+  const { client, folder } = await savedStatesMap();
   const moved = await client.callTool({
     name: 'change_chart',
     arguments: {
