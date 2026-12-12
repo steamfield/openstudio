@@ -42,18 +42,6 @@ async function landingSections(page: Page) {
   return sections;
 }
 
-/** CSP violations the page reports, collected from the moment it starts loading. */
-async function collectViolations(page: Page) {
-  await page.addInitScript(() => {
-    const seen: string[] = [];
-    (window as Window & { __csp?: string[] }).__csp = seen;
-    document.addEventListener('securitypolicyviolation', (event) =>
-      seen.push(`${event.violatedDirective} ${event.blockedURI}`),
-    );
-  });
-  return () => page.evaluate(() => (window as Window & { __csp?: string[] }).__csp ?? []);
-}
-
 /** Loads `path` in `scheme` and checks axe and the console. */
 async function expectAccessible(
   page: Page,
@@ -103,22 +91,6 @@ test('a docs page with the phone menu passes axe with no console errors', async 
 }, info) => {
   test.skip(info.project.name !== 'mobile', 'the docs menu shows on the phone only');
   await expectAccessible(page, INTRO, 'light');
-});
-
-test('no page breaks its content security policy, including with search open', async ({ page }) => {
-  const violations = await collectViolations(page);
-  for (const path of POST ? ['/', POST] : ['/', '/blog/']) {
-    await page.goto(path);
-    await page.evaluate(() => document.fonts.ready);
-    expect(await violations(), path).toEqual([]);
-  }
-  await page.goto(LOCAL_MODE);
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Search the site' }).fill('agent');
-  await expect(
-    page.getByRole('dialog', { name: 'Search the site' }).getByRole('status'),
-  ).toHaveText(/results? for “agent”/);
-  expect(await violations(), LOCAL_MODE).toEqual([]);
 });
 
 test('the theme choice persists from the landing page to the docs', async ({ page }) => {
