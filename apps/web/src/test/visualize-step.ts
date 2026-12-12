@@ -74,7 +74,9 @@ export async function readDocument(studio: Studio): Promise<SupportedSpec> {
   const field = await dialog.getByRole('textbox', { name: 'JSON spec', exact: true }).findElement();
   if (!(field instanceof HTMLTextAreaElement)) throw new Error('Expected a JSON text area');
   const spec = JSON.parse(field.value) as SupportedSpec;
-  await dialog.getByRole('button', { name: 'Close Portable JSON document', exact: true }).click();
+  // Escape closes the dialog from the keyboard without a click's actionability checks (about
+  // 45 ms each); the wait below still proves the dialog went.
+  await studio.userEvent.keyboard('{Escape}');
   await expect.element(dialog).not.toBeInTheDocument();
   return spec;
 }

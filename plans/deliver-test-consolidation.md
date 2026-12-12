@@ -37,7 +37,7 @@ Test cases: the sequencer's own unit tests (lane b); every existing `web-browser
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/vitest.config.ts, apps/web/src/test/studio.tsx, apps/web/src/test/visualize-step.ts | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-1a | web-browser passes on production React, measured |
+| a | M | apps/web/vitest.config.ts, apps/web/src/test/studio.tsx, apps/web/src/test/visualize-step.ts, apps/web/src/editor/editor-notice.browser.test.tsx, apps/web/src/steps/DraftTextField.browser.test.tsx, apps/web/src/editor/autosave-attach-older-write.browser.test.tsx, apps/web/src/test/theme-editor.ts, apps/web/src/library/ChartThumb.browser.test.tsx, apps/web/src/ui/inputs.browser.test.tsx, apps/web/src/editor/canvas/preview-contract.browser.test.tsx, apps/web/src/editor/canvas/renderer-regressions.browser.test.tsx, apps/web/src/assistant/assistant-panel.browser.test.tsx, apps/web/src/assistant/find-data-panel.browser.test.tsx, apps/web/src/assistant/no-auto-run.browser.test.tsx, apps/web/src/test/find-data.tsx, apps/web/src/test/find-data-import.tsx | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-1a | web-browser passes on production React, measured |
 | b | M | vitest.config.ts, scripts/vitest-sequencer.ts, scripts/vitest-sequencer.test.ts, scripts/vitest-durations.json, scripts/refresh-vitest-durations.ts, scripts/vitest-ci-shards.sh, .github/workflows/ci.yml | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-1b | sequencer tests pass, shards balanced |
 | c | S | .claude/rules/testing.md, docs/testing.md, AGENTS.md | plans/test-suite-consolidation.md, docs/testing.md | | sonnet | merged | deliver/test-consolidation-1c | rule and map written |
 
@@ -226,3 +226,6 @@ Depends on: phase 4
 ## Log
 
 ## Follow-ups
+- 1/c merged: rule and coverage map; accepted folder-level map and dropping the specimen keep-list line (its only check was 320 px; phase 5 deletes the test).
+- 1/b merged: nested durations JSON, ties to the lowest shard index, 1000 ms fallback, durations seeded from CI run 48892607432 (839/839 files). Gate wiring for its test added by the orchestrator (test:site, CI site job). Open: shard 1 runs development React, which is slower than the recorded production timings once 1/a lands; check shard 1's CI time after phase 1 and weight it if it becomes the straggler.
+- 1/a merged after one fix round: production React for web-browser (2544/2544, 384 s vs 468 s dev on the Mac at 4 workers, about 18%); landmark banner-or-main then the opening notice; separate optimizer caches per mode; react-dom prebundled. 13 files fixed for production React (act replaced by flushSync-based flushes or condition waits, remounts proven by waiting for the placeholder). Frame-rate flags rejected: 6% faster but zoom "Space drag starting on a bar" failed under load with them. Accepted: the scratch-root `flushEffects` in editor-notice, since production React has no public effect flush.

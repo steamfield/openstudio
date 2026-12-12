@@ -760,6 +760,10 @@ it.each([
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected chart');
   await studio.rerender(<p>Chart closed for navigation</p>);
+  // The app unmounts only once this placeholder commits, so the next render mounts afresh.
+  await expect
+    .element(studio.getByText('Chart closed for navigation', { exact: true }))
+    .toBeVisible();
   savedOpenDataReturn(
     route.id,
     approved
@@ -864,6 +868,10 @@ it.each([
   });
   const studio = await buildFindDataChart();
   await studio.rerender(<p>Chart closed for navigation</p>);
+  // The app unmounts only once this placeholder commits, so the next render mounts afresh.
+  await expect
+    .element(studio.getByText('Chart closed for navigation', { exact: true }))
+    .toBeVisible();
   savedOpenDataReturn('another-chart');
   if (kind === 'unreadable') sessionStorage.setItem(CONNECT_RESUME, '{');
   await studio.rerender(<App />);
@@ -898,6 +906,10 @@ it('shows finishing instead of another handoff while a same-tab exchange is pend
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected chart');
   await studio.rerender(<p>Chart closed for navigation</p>);
+  // The app unmounts only once this placeholder commits, so the next render mounts afresh.
+  await expect
+    .element(studio.getByText('Chart closed for navigation', { exact: true }))
+    .toBeVisible();
   savedOpenDataReturn(route.id);
   await studio.rerender(<App />);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });

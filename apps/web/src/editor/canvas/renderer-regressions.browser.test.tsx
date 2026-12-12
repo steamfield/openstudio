@@ -21,6 +21,8 @@ test('a failed interaction change reports an error while the preview stays mount
     },
   };
   const view = await render(<Preview darkMode="off" {...props} ref={ref} interaction="edit" />);
+  // Arm the tool on the drawn chart, before the change to read disarms it.
+  await expect.element(view.getByRole('img').first()).toBeVisible();
   ref.current?.setPlacementTool({ type: 'text' });
   await view.rerender(<Preview darkMode="off" {...props} ref={ref} interaction="read" />);
   await expect.element(view.getByRole('alert')).toHaveTextContent('Placement cancellation failed.');
@@ -40,6 +42,8 @@ test('a failed controlled selection reports an error while the preview stays mou
     },
   } satisfies PreviewProps;
   const view = await render(<Preview {...props} />);
+  // The selection must arrive as a change to a drawn chart, not as part of its first draw.
+  await expect.element(view.getByRole('img').first()).toBeVisible();
   await view.rerender(
     <Preview
       {...props}

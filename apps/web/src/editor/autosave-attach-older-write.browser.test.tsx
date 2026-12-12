@@ -7,7 +7,6 @@
  * The world atlas module is mocked as an atlas with no countries, so opening the saved map fails,
  * then filled with the real atlas so Try again loads it and the open chart attaches it.
  */
-import { act } from 'react';
 import { expect, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { savedWorldMap } from '../steps/visualize/refine/map/fixtures/match-projects';
@@ -52,7 +51,8 @@ test('A write of an older edit that lands after the attach does not mark the new
   // observation so no waiting element command advances it before the attach.
   const menuTrigger = documentTrigger(studio).element();
   if (!(menuTrigger instanceof HTMLButtonElement)) throw new Error('Expected the document button.');
-  await act(() => menuTrigger.click());
+  menuTrigger.click();
+  await whenVisible(button(studio, 'Renamed twice, document menu'));
   expect(studio.getByRole('dialog').query()).toBeNull();
   expect(documentTrigger(studio).element()).toHaveAccessibleName('Renamed twice, document menu');
   const japan = preview(studio).getByRole('listitem', { name: 'Japan: 2.60', exact: true });
@@ -60,7 +60,7 @@ test('A write of an older edit that lands after the attach does not mark the new
   Object.assign(atlas, realAtlas);
   const retry = button(studio, 'Try again').element();
   if (!(retry instanceof HTMLButtonElement)) throw new Error('Expected the retry button.');
-  await act(() => retry.click());
+  retry.click();
   await attached;
   expect(japan.element()).toBeVisible();
   await release();
