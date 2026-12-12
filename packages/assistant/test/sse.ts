@@ -1,7 +1,10 @@
 /**
- * SSE and HTTP recording replay harness over a stubbed `fetch` for provider adapter tests.
+ * SSE and HTTP recording replay for provider adapter tests: `replayRecording` is an MSW handler for
+ * the Node test network, `replayFetch` the older stubbed `fetch` (still used by tests not yet
+ * moved to MSW).
  */
 
+import { type HttpHandler, http } from 'msw';
 import type { FetchTransport } from '../src/model-client';
 
 /** One captured SSE frame (or HTTP error body) inside a recorded exchange. */
@@ -141,4 +144,41 @@ export function replayFetch(recording: Recording): ReplayFetch {
   };
 
   return { fetch: stubFetch, requests };
+}
+
+/** How `replayRecording` answers, beyond the recording itself. */
+export interface ReplayOptions {
+  /** Overrides the response's content type, for a recording of a plain JSON endpoint. */
+  contentType?: string;
+}
+
+/**
+ * An MSW handler that answers each request to `url` with the next exchange of `recording`, in
+ * order, delivering every frame as its own chunk. Add it with `network.use(...)` and read what
+ * was sent with the upstream's request log. A request past the last exchange gets a 500 whose
+ * text names the exchange count.
+ */
+export function replayRecording(
+  url: string,
+  recording: Recording,
+  options: ReplayOptions = {},
+): HttpHandler {
+  let nextExchange = 0;
+  return http.all(url, ({ request }) => {
+    if (nextExchange >= recording.exchanges.length) {
+      return new Response(
+        `Replay exhausted: received request ${nextExchange + 1}, but recording has ${recording.exchanges.length} exchange(s).`,
+        { status: 500 },
+      );
+    }
+    const exchange = recording.exchanges[nextExchange];
+    nextExchange += 1;
+    const response = sseResponse(
+      exchange.events.map((event) => event.frame),
+      exchange.status,
+      request.signal,
+    );
+    if (options.contentType) response.headers.set('content-type', options.contentType);
+    return response;
+  });
 }

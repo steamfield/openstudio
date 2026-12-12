@@ -1,7 +1,7 @@
 /** Anthropic messages adapter keeping signed and redacted thinking and native messages across turns. */
 
 import { assistantTools } from '@openstudio/core/assistant/tools';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { sseResponse } from '../../test/sse';
 import type { NativeMessage, TurnEvent } from '../model-client';
 import { createModelClient, PROVIDERS } from '../providers';
@@ -9,6 +9,7 @@ import { lowerTools } from '../schema-lowering';
 import { expectTurn } from './adapter.test-support';
 import { createAnthropicClient } from './anthropic-messages';
 import {
+  answerAnthropic,
   collect,
   collectFrames,
   fixture,
@@ -18,8 +19,6 @@ import {
   streamRequest,
   turnFrames,
 } from './anthropic-messages.test-support';
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe('Anthropic streamed messages', () => {
   const signed = {
@@ -49,8 +48,7 @@ describe('Anthropic streamed messages', () => {
     'tool-call-thinking.json',
     'acceptance-malformed-line.json',
   ])('assembles split arguments and retains the signed thinking block: %s', async (name) => {
-    const replay = fixture(`anthropic/${name}`);
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture(`anthropic/${name}`);
     const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
     expectTurn(await collect(client, signal())).toEqual([
       tool,
@@ -61,7 +59,6 @@ describe('Anthropic streamed messages', () => {
 
   it('sends the signed assistant turn unchanged with the key only in the Anthropic header', async () => {
     const replay = fixture('anthropic/tool-call-thinking.json');
-    vi.stubGlobal('fetch', replay.fetch);
     const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
     const user = client.userMessage('Set the chart title');
     const tools = assistantTools().filter((tool) => tool.name === 'text_set');
@@ -107,14 +104,14 @@ describe('Anthropic streamed messages', () => {
       },
     ]);
     expect(
-      replay.requests
+      (await replay.sent())
         .slice(1)
         .map(({ headers }) =>
           Object.entries(headers).filter(([, value]) => value.includes('test-key')),
         ),
     ).toEqual([[['x-api-key', 'test-key']]]);
     expect(
-      replay.requests.slice(1).map(({ url, method, headers, body }) => ({
+      (await replay.sent()).slice(1).map(({ url, method, headers, body }) => ({
         url,
         method,
         key: headers['x-api-key'],
@@ -150,7 +147,6 @@ describe('Anthropic streamed messages', () => {
 
 it('retains redacted thinking in the native message and the next request', async () => {
   const replay = fixture('anthropic/acceptance-redacted-thinking.json');
-  vi.stubGlobal('fetch', replay.fetch);
   const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
   const first = await collect(client, signal());
   const native = {
@@ -200,7 +196,7 @@ it('retains redacted thinking in the native message and the next request', async
       },
     },
   ]);
-  expect(replay.requests[1].body).toMatchObject({
+  expect((await replay.sent())[1].body).toMatchObject({
     messages: [
       native,
       {
@@ -220,7 +216,6 @@ it('retains redacted thinking in the native message and the next request', async
 
 it('answers both Anthropic parallel calls in one user message in order, marking the error', async () => {
   const replay = fixture('anthropic/acceptance-parallel.json');
-  vi.stubGlobal('fetch', replay.fetch);
   const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
   const first = await collect(client, signal());
   const done = first.at(-1);
@@ -295,7 +290,7 @@ it('answers both Anthropic parallel calls in one user message in order, marking 
       },
     },
   ]);
-  expect(replay.requests[1].body).toMatchObject({
+  expect((await replay.sent())[1].body).toMatchObject({
     messages: [
       done.native.message,
       {
@@ -361,11 +356,7 @@ it('includes cache tokens and round-trips extended native blocks with thinking s
     frame('message_delta', { delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 5 } }),
     frame('message_stop'),
   ];
-  const messages: unknown[] = [];
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    messages.push(await new Request(input, init).json());
-    return sseResponse(frames);
-  });
+  const log = answerAnthropic(() => sseResponse(frames));
   const client = await createModelClient('anthropic', { key: 'test-key' });
   const native: NativeMessage = {
     provider: 'anthropic',
@@ -390,7 +381,7 @@ it('includes cache tokens and round-trips extended native blocks with thinking s
   ))
     nextEvents.push(event);
   expect(nextEvents).toEqual(expected);
-  expect(messages).toEqual([
+  expect((await log.sent()).map(({ body }) => body)).toEqual([
     {
       model: streamRequest.model,
       system: streamRequest.system,
@@ -422,7 +413,7 @@ it('replaces the native thinking signature with a signature delta', async () => 
       delta: { type: 'signature_delta', signature: 'new' },
     }),
   );
-  vi.stubGlobal('fetch', async () => sseResponse(frames));
+  answerAnthropic(() => sseResponse(frames));
   const client = await createModelClient('anthropic', { key: 'test-key' });
   expect(await collectFrames(client)).toEqual([
     { type: 'usage', inputTokens: 10, outputTokens: 5 },

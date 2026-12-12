@@ -2,14 +2,23 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import { GoogleGenAI } from '@google/genai';
+import { ANTHROPIC_ORIGIN } from '@openstudio/test-network/anthropic';
+import { GEMINI_ORIGIN } from '@openstudio/test-network/gemini';
+import { network } from '@openstudio/test-network/node';
+import { logOpenAi, OPENAI_BASE, OPENROUTER_BASE } from '@openstudio/test-network/openai';
 import OpenAI from 'openai';
 import { describe, expect, it } from 'vitest';
-import { type Recording, replayFetch, sseResponse } from './sse';
+import { type Recording, replayRecording, sseResponse } from './sse';
 
 const RECORDINGS = path.join(import.meta.dirname, 'recordings');
 
 function loadRecording(relativePath: string): Recording {
   return JSON.parse(readFileSync(path.join(RECORDINGS, relativePath), 'utf8')) as Recording;
+}
+
+/** Answers the origin or base `url` with the recording for the rest of the test. */
+function replay(url: string, recording: Recording): void {
+  network.use(replayRecording(`${url}/*`, recording));
 }
 
 async function readChunks(response: Response): Promise<string[]> {
@@ -25,7 +34,7 @@ async function readChunks(response: Response): Promise<string[]> {
   return chunks;
 }
 
-describe('replayFetch and sseResponse', () => {
+describe('replayRecording and sseResponse', () => {
   it('records a documentation URL for every documented fixture', () => {
     const files = readdirSync(RECORDINGS, { recursive: true, encoding: 'utf8' }).filter((name) =>
       name.endsWith('.json'),
@@ -45,11 +54,11 @@ describe('replayFetch and sseResponse', () => {
 
   it('replays the live DeepSeek recording through the OpenAI SDK and records both request bodies', async () => {
     const recording = loadRecording('openrouter/sdk-deepseek-v4.1-flash-tool-call.json');
-    const replay = replayFetch(recording);
+    replay(OPENROUTER_BASE, recording);
+    const sent = logOpenAi(network, [OPENROUTER_BASE]);
     const client = new OpenAI({
       apiKey: 'test',
-      baseURL: 'https://openrouter.ai/api/v1',
-      fetch: replay.fetch,
+      baseURL: OPENROUTER_BASE,
       maxRetries: 0,
       dangerouslyAllowBrowser: true,
     });
@@ -177,19 +186,20 @@ describe('replayFetch and sseResponse', () => {
     expect(answer).toBe('The chart title has been set to "Provider spike".');
     expect(finishReason2).toBe('stop');
 
-    expect(replay.requests).toHaveLength(2);
-    expect(replay.requests[0].url).toBe('https://openrouter.ai/api/v1/chat/completions');
-    expect(replay.requests[0].headers.authorization).toBe('Bearer test');
-    expect(replay.requests[0].body).toEqual({
+    const requests = await sent.sent();
+    expect(requests).toHaveLength(2);
+    expect(requests[0].url).toBe(`${OPENROUTER_BASE}/chat/completions`);
+    expect(requests[0].headers.authorization).toBe('Bearer test');
+    expect(requests[0].body).toEqual({
       model: 'deepseek/deepseek-v4.1-flash-1017',
       messages: firstMessages,
       stream: true,
       stream_options: { include_usage: true },
       tools,
     });
-    expect(replay.requests[1].url).toBe('https://openrouter.ai/api/v1/chat/completions');
-    expect(replay.requests[1].headers.authorization).toBe('Bearer test');
-    expect(replay.requests[1].body).toEqual({
+    expect(requests[1].url).toBe(`${OPENROUTER_BASE}/chat/completions`);
+    expect(requests[1].headers.authorization).toBe('Bearer test');
+    expect(requests[1].body).toEqual({
       model: 'deepseek/deepseek-v4.1-flash-1017',
       messages: secondMessages,
       stream: true,
@@ -200,37 +210,46 @@ describe('replayFetch and sseResponse', () => {
 
   it('delivers each recorded frame as its own stream chunk and serves exchanges in order', async () => {
     const recording = loadRecording('openrouter/sdk-deepseek-v4.1-flash-tool-call.json');
-    const replay = replayFetch(recording);
+    replay(OPENROUTER_BASE, recording);
+    const frames = (index: number) => recording.exchanges[index].events.map((event) => event.frame);
 
-    const first = await replay.fetch('https://openrouter.ai/api/v1/chat/completions', {
+    const first = await fetch(`${OPENROUTER_BASE}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ turn: 1 }),
     });
-    const firstChunks = await readChunks(first);
     expect(first.status).toBe(200);
-    expect(firstChunks).toEqual(recording.exchanges[0].events.map((event) => event.frame));
+    expect(await first.text()).toBe(frames(0).join(''));
 
-    const second = await replay.fetch('https://openrouter.ai/api/v1/chat/completions', {
+    const second = await fetch(`${OPENROUTER_BASE}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ turn: 2 }),
     });
-    const secondChunks = await readChunks(second);
     expect(second.status).toBe(200);
-    expect(secondChunks).toEqual(recording.exchanges[1].events.map((event) => event.frame));
+    expect(await second.text()).toBe(frames(1).join(''));
+
+    // Over the network MSW's interception may merge chunks, so the chunking is checked on the
+    // response `replayRecording` builds each exchange from.
+    for (const exchange of recording.exchanges) {
+      const exchangeFrames = exchange.events.map((event) => event.frame);
+      expect(await readChunks(sseResponse(exchangeFrames, exchange.status))).toEqual(
+        exchangeFrames,
+      );
+    }
   });
 
   it('throws an error naming the exchange count when called beyond the recorded exchanges', async () => {
     const recording = loadRecording('openrouter/sdk-deepseek-v4.1-flash-tool-call.json');
-    const replay = replayFetch(recording);
+    replay(OPENROUTER_BASE, recording);
+    const post = () => fetch(`${OPENROUTER_BASE}/chat/completions`, { method: 'POST' });
 
-    await replay.fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST' });
-    await replay.fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST' });
+    await post();
+    await post();
 
-    await expect(
-      replay.fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST' }),
-    ).rejects.toThrow(/2 exchange/);
+    const exhausted = await post();
+    expect(exhausted.status).toBe(500);
+    expect(await exhausted.text()).toMatch(/2 exchange/);
   });
 
   it('builds hand-crafted SSE and HTTP JSON error responses through sseResponse', async () => {
@@ -251,10 +270,9 @@ describe('replayFetch and sseResponse', () => {
     const anthropicThinking = loadRecording('anthropic/tool-call-thinking.json');
     expect(anthropicThinking.source).toBe('documented');
     expect(anthropicThinking.docs).toMatch(/^https:\/\//);
-    const antReplay = replayFetch(anthropicThinking);
+    replay(ANTHROPIC_ORIGIN, anthropicThinking);
     const anthropic = new Anthropic({
       apiKey: 'test',
-      fetch: antReplay.fetch,
       maxRetries: 0,
       dangerouslyAllowBrowser: true,
     });
@@ -278,10 +296,9 @@ describe('replayFetch and sseResponse', () => {
     expect(JSON.parse(antJson)).toEqual({ field: 'title', value: 'Quarterly Revenue' });
     expect(antSignature).toBe('EqQBCgIYAhIMredactedThinkingSignature1');
 
-    const antOverloaded = replayFetch(loadRecording('anthropic/error-overloaded.json'));
+    replay(ANTHROPIC_ORIGIN, loadRecording('anthropic/error-overloaded.json'));
     const antErrorClient = new Anthropic({
       apiKey: 'test',
-      fetch: antOverloaded.fetch,
       maxRetries: 0,
       dangerouslyAllowBrowser: true,
     });
@@ -297,10 +314,10 @@ describe('replayFetch and sseResponse', () => {
     const geminiFixture = loadRecording('gemini/tool-call-thought-signature.json');
     expect(geminiFixture.source).toBe('documented');
     expect(geminiFixture.docs).toMatch(/^https:\/\//);
-    const gemReplay = replayFetch(geminiFixture);
+    replay(GEMINI_ORIGIN, geminiFixture);
     const gemini = new GoogleGenAI({
       apiKey: 'test',
-      httpOptions: { apiVersion: 'v1beta', fetch: gemReplay.fetch, retryOptions: { attempts: 1 } },
+      httpOptions: { apiVersion: 'v1beta', retryOptions: { attempts: 1 } },
     });
     const gemStream = await gemini.models.generateContentStream({
       model: 'gemini-3.8-flash',
@@ -322,10 +339,9 @@ describe('replayFetch and sseResponse', () => {
 
     const openaiParallel = loadRecording('openai/two-parallel-calls.json');
     expect(openaiParallel.source).toBe('documented');
-    const oaiReplay = replayFetch(openaiParallel);
+    replay(OPENAI_BASE, openaiParallel);
     const openai = new OpenAI({
       apiKey: 'test',
-      fetch: oaiReplay.fetch,
       maxRetries: 0,
       dangerouslyAllowBrowser: true,
     });
@@ -353,11 +369,10 @@ describe('replayFetch and sseResponse', () => {
       title: 'USD (millions)',
     });
 
-    const openrouter402 = replayFetch(loadRecording('openrouter/error-402.json'));
+    replay(OPENROUTER_BASE, loadRecording('openrouter/error-402.json'));
     const orClient = new OpenAI({
       apiKey: 'test',
       baseURL: 'https://openrouter.ai/api/v1',
-      fetch: openrouter402.fetch,
       maxRetries: 0,
       dangerouslyAllowBrowser: true,
     });
