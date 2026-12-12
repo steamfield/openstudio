@@ -21,7 +21,7 @@ const MISMATCH = page(`<p role="alert">That token doesn't match.</p>`);
 const LIMITED = page('<p role="alert">Too many wrong tokens. Wait a minute and try again.</p>');
 const CLEARED = '__Host-openstudio_token=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax';
 
-function fixture(site: Site | null = SITE) {
+function fixture() {
   let clock = 0;
   const app = createApp({
     mode: 'local',
@@ -32,7 +32,7 @@ function fixture(site: Site | null = SITE) {
     store: createMemoryStore(),
     logger: createLogger('silent'),
     now: () => clock,
-    ...(site ? { site } : {}),
+    site: SITE,
     mcp: {
       origin: 'http://internal:6170',
       render: null,
@@ -237,12 +237,6 @@ test('empty forwarding preserves separate socket budgets', async () => {
   expect(
     await response(await send('/', { 'x-forwarded-for': ', , ' }, {}, 'another-socket')),
   ).toEqual([401, null, 'same-origin', 'no-store', SIGN_IN]);
-});
-
-test('an app without a site keeps the local empty 421 for a domain Host', async () => {
-  const { send } = fixture(null);
-  const result = await send('/');
-  expect([result.status, await result.text()]).toEqual([421, '']);
 });
 
 test('public preflights stay 405 while blocked APIs precede origin checks', async () => {

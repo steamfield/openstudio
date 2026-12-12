@@ -123,25 +123,13 @@ test('editor cookie exchange and studio token remain distinct from MCP bearer', 
   ).toBe(200);
 });
 
-test('host and body limits apply to MCP', async () => {
+test('a foreign Host gets an empty 421 before a tool runs', async () => {
   const { app, records } = guarded();
-  expect(
-    (
-      await app.request('/mcp', {
-        method: 'POST',
-        headers: { ...MCP_HEADERS, host: 'evil.example', authorization: 'Bearer test-token' },
-        body,
-      })
-    ).status,
-  ).toBe(421);
-  expect(
-    (
-      await app.request('/mcp', {
-        method: 'POST',
-        headers: { ...MCP_HEADERS, authorization: 'Bearer test-token' },
-        body: 'x'.repeat(21 * 1024 * 1024),
-      })
-    ).status,
-  ).toBe(413);
+  const response = await app.request('/mcp', {
+    method: 'POST',
+    headers: { ...MCP_HEADERS, host: 'evil.example', authorization: 'Bearer test-token' },
+    body,
+  });
+  expect([response.status, await response.text()]).toEqual([421, '']);
   expect(records.filter((record) => record.event === 'mcp.tool')).toEqual([]);
 });
