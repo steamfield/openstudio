@@ -12,6 +12,7 @@ import {
 } from '../../lib/studio-demo';
 import { useLiveChart } from './use-live-chart';
 import '../../styles/global.css';
+import lateFaceUrl from '@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2?url';
 
 const project = sampleProject('line');
 const retitled = runOperation(
@@ -218,4 +219,55 @@ test('a failed first draw releases settle, and a later spec can draw and settle'
     settle: `Settled 3: ${LATEST_NAME}`,
     charts: [LATEST_NAME],
   });
+});
+
+/** A family no stylesheet declares, so a chart drawn in it measures in the fallback until the test adds it. */
+const LATE_FAMILY = 'Late Face Test';
+/** The retitled chart drawn in LATE_FAMILY, without an entrance so its first draw is already settled. */
+const LATE_SPEC = {
+  ...LATEST,
+  animation: false,
+  theme: { ...LATEST.theme, fonts: { ...LATEST.theme?.fonts, family: `"${LATE_FAMILY}", serif` } },
+} as SupportedSpec;
+
+/** A read-only chart in LATE_FAMILY, mounted at once as an island without an entrance gate. */
+function LateFaceFixture({ name }: { name: string }) {
+  const host = useRef<HTMLDivElement>(null);
+  useLiveChart(host, LATE_SPEC, { label: name, waitForEntrance: false });
+  return (
+    <section aria-label={name}>
+      <div ref={host} style={{ width: 600 }} />
+    </section>
+  );
+}
+
+/** Every chart text with its laid-out position: what a face's metrics move. */
+function textLayout(screen: Locator) {
+  return [...screen.element().querySelectorAll('svg text')].map((text) => ({
+    text: text.textContent,
+    x: text.getAttribute('x'),
+    y: text.getAttribute('y'),
+    transform: text.getAttribute('transform'),
+  }));
+}
+
+test('a chart drawn before its face loads lays its text out again once the face has loaded', async () => {
+  await render(<LateFaceFixture name="Drawn early" />);
+  const early = page.getByRole('region', { name: 'Drawn early' });
+  await expect.poll(() => textLayout(early).length).toBeGreaterThan(0);
+  const fallback = textLayout(early);
+
+  const face = new FontFace(LATE_FAMILY, `url(${lateFaceUrl})`, { weight: '200 900' });
+  document.fonts.add(face);
+  onTestFinished(() => {
+    document.fonts.delete(face);
+  });
+  await face.load();
+
+  await render(<LateFaceFixture name="Drawn after the face loaded" />);
+  const fresh = page.getByRole('region', { name: 'Drawn after the face loaded' });
+  await expect.poll(() => textLayout(fresh).length).toBeGreaterThan(0);
+  const loaded = textLayout(fresh);
+  expect(loaded, 'The late face must change the measured layout.').not.toEqual(fallback);
+  await expect.poll(() => textLayout(early)).toEqual(loaded);
 });
