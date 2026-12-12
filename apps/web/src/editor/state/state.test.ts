@@ -1,8 +1,9 @@
 /** Tests editor history and view state through reducer actions. */
 
+import { applyOperation } from '@openstudio/core/operations/apply';
 import { newProject, updateSpec } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, test, vi } from 'vitest';
 import { run, titled, withHistory } from '../../test/fixtures/editor-state-fixtures';
 import { type EditorAction, type EditorState, editorReducer, initialEditorState } from './state';
 
@@ -512,4 +513,31 @@ describe('assistant change reveals', () => {
         focusRequest: null,
       });
     });
+});
+
+test('closing an already closed edit group preserves editor state identity', () => {
+  const start = initialEditorState();
+  expect(editorReducer(start, { type: 'editGroupClosed' })).toBe(start);
+  const edited = applyOperation(
+    start.history.present,
+    {
+      name: 'text.set',
+      input: { key: 'title', text: 'Changed title' },
+    },
+    { now: () => 0, newId: () => 'title' },
+  );
+  if (!edited.ok) throw new Error(edited.message);
+  const grouped = editorReducer(start, {
+    type: 'operationApplied',
+    project: edited.project,
+    label: edited.label,
+    group: 'title',
+  });
+  const closed = editorReducer(grouped, { type: 'editGroupClosed' });
+  expect(closed).not.toBe(grouped);
+  expect(closed.history.group).toBeUndefined();
+  expect(closed.history.past).toBe(grouped.history.past);
+  expect(closed.history.present).toBe(grouped.history.present);
+  expect(closed.history.future).toBe(grouped.history.future);
+  expect(editorReducer(closed, { type: 'editGroupClosed' })).toBe(closed);
 });
