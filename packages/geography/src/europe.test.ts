@@ -1,3 +1,4 @@
+/** The Europe set: its countries, projection and fit, and the topology cut down to the arcs it uses. */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
@@ -11,12 +12,6 @@ import { GEOGRAPHIES } from './catalog';
 import { europeGeo } from './europe';
 import { loadGeography } from './load';
 import { WORLD_NAMES } from './names/world';
-
-/**
- * The Europe set and the world features that had no atlas id, against the real `world-atlas`
- * file. The expected country list is written out below from the UN geoscheme, not read from the
- * module under test.
- */
 
 /**
  * ISO 3166-1 numeric ids of the UN geoscheme's Europe (northern, eastern, southern and western)
@@ -162,6 +157,21 @@ function kosovoOf(loaded: LoadedGeography): Feature {
   return found;
 }
 
+/** The serialized Europe topology is about 174 KB; with the whole world's arcs it was about 725 KB. */
+const EUROPE_TOPOLOGY_BYTES = 200_000;
+
+/** Every arc index a geometry object references, a reversed one read as its arc. */
+function referencedArcs(object: unknown, into = new Set<number>()): Set<number> {
+  if (typeof object === 'number') into.add(object < 0 ? ~object : object);
+  else if (Array.isArray(object)) for (const inner of object) referencedArcs(inner, into);
+  else if (object && typeof object === 'object') {
+    const { arcs, geometries } = object as { arcs?: unknown; geometries?: unknown };
+    referencedArcs(arcs, into);
+    referencedArcs(geometries, into);
+  }
+  return into;
+}
+
 describe('loadGeography europe-countries', () => {
   it('holds the listed European countries and no others', async () => {
     const loaded = await loadGeography('europe-countries');
@@ -305,5 +315,17 @@ describe('loadGeography world-countries for the features world-atlas gives no id
         .filter((id) => !featureIds.has(id))
         .sort(),
     }).toEqual({ featureWithoutRow: [], rowWithoutFeature: [] });
+  });
+});
+
+describe('the Europe topology', () => {
+  it('holds exactly the arcs its countries and fit object use, under 200 KB serialized', async () => {
+    const topology = (await loadGeography('europe-countries')).geo.features as Topology;
+
+    expect(Object.keys(topology.objects).sort()).toEqual(['countries', 'countriesWithoutRussia']);
+    expect(referencedArcs(Object.values(topology.objects))).toEqual(
+      new Set(topology.arcs.map((_, index) => index)),
+    );
+    expect(JSON.stringify(topology).length).toBeLessThan(EUROPE_TOPOLOGY_BYTES);
   });
 });

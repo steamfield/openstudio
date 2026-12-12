@@ -1,0 +1,444 @@
+/** OpenAI chat adapter assembling streamed tool calls: indexes, ids, argument fragments and parallel calls. */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { sseResponse } from '../../test/sse';
+import { ProviderError, type TurnEvent } from '../model-client';
+import { createModelClient, PROVIDERS } from '../providers';
+import { createOpenAIChatClient } from './openai-chat';
+import {
+  call,
+  collect,
+  collectFrames,
+  completedCalls,
+  consume,
+  expectTurn,
+  fixture,
+  frame,
+  request,
+  signal,
+  streamRequest,
+  terminal,
+  totals,
+} from './openai-chat.test-support';
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('OpenAI-compatible streamed messages', () => {
+  const parallel = [
+    {
+      id: 'call_redacted_1',
+      type: 'function',
+      function: { name: 'text_set', arguments: '{"field":"title","value":"Quarterly Revenue"}' },
+    },
+    {
+      id: 'call_redacted_2',
+      type: 'function',
+      function: { name: 'axis_setTitle', arguments: '{"axis":"y","title":"USD (millions)"}' },
+    },
+  ];
+  const calls = [
+    {
+      type: 'toolCall',
+      id: 'call_redacted_1',
+      name: 'text_set',
+      input: { field: 'title', value: 'Quarterly Revenue' },
+    },
+    {
+      type: 'toolCall',
+      id: 'call_redacted_2',
+      name: 'axis_setTitle',
+      input: { axis: 'y', title: 'USD (millions)' },
+    },
+  ];
+  const usage = { type: 'usage', inputTokens: 145, outputTokens: 42 };
+  it.each([
+    'two-parallel-calls.json',
+    'acceptance-malformed-line.json',
+  ])('assembles parallel calls despite split arguments or malformed lines: %s', async (name) => {
+    const replay = fixture(`openai/${name}`);
+    vi.stubGlobal('fetch', replay.fetch);
+    expectTurn(
+      await collect(createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' }), signal()),
+    ).toEqual([
+      ...calls,
+      usage,
+      {
+        type: 'done',
+        stop: 'toolCalls',
+        native: {
+          provider: 'openai',
+          message: { role: 'assistant', content: null, tool_calls: parallel },
+        },
+      },
+    ]);
+  });
+
+  it('returns unparsable streamed arguments as the raw string', async () => {
+    const replay = fixture('openai/acceptance-invalid-arguments.json');
+    vi.stubGlobal('fetch', replay.fetch);
+    expectTurn(
+      await collect(createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' }), signal()),
+    ).toEqual([
+      { ...calls[0], input: '{bad' },
+      calls[1],
+      usage,
+      {
+        type: 'done',
+        stop: 'toolCalls',
+        native: {
+          provider: 'openai',
+          message: {
+            role: 'assistant',
+            content: null,
+            tool_calls: [
+              { ...parallel[0], function: { name: 'text_set', arguments: '{bad' } },
+              parallel[1],
+            ],
+          },
+        },
+      },
+    ]);
+  });
+});
+
+it('answers parallel OpenAI calls with ordered tool messages including an error result', async () => {
+  const replay = fixture('openai/acceptance-parallel-roundtrip.json');
+  vi.stubGlobal('fetch', replay.fetch);
+  const client = createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' });
+  const first = await collect(client, signal());
+  const done = first.at(-1);
+  if (!done || done.type !== 'done') throw new Error('Expected completed turn');
+  const native = {
+    role: 'assistant',
+    content: null,
+    tool_calls: [
+      {
+        id: 'call_redacted_1',
+        type: 'function',
+        function: { name: 'text_set', arguments: '{"field":"title","value":"Quarterly Revenue"}' },
+      },
+      {
+        id: 'call_redacted_2',
+        type: 'function',
+        function: { name: 'axis_setTitle', arguments: '{"axis":"y","title":"USD (millions)"}' },
+      },
+    ],
+  };
+  expectTurn(first).toEqual([
+    {
+      type: 'toolCall',
+      id: 'call_redacted_1',
+      name: 'text_set',
+      input: { field: 'title', value: 'Quarterly Revenue' },
+    },
+    {
+      type: 'toolCall',
+      id: 'call_redacted_2',
+      name: 'axis_setTitle',
+      input: { axis: 'y', title: 'USD (millions)' },
+    },
+    { type: 'usage', inputTokens: 145, outputTokens: 42 },
+    { type: 'done', stop: 'toolCalls', native: { provider: 'openai', message: native } },
+  ]);
+  const results = client.toolResults([
+    { id: 'call_redacted_1', name: 'text_set', content: 'Title set', isError: false },
+    { id: 'call_redacted_2', name: 'axis_setTitle', content: 'Axis failed', isError: true },
+  ]);
+  const events: TurnEvent[] = [];
+  for await (const event of client.streamTurn(
+    { ...request(), messages: [done.native, results] },
+    signal(),
+  ))
+    events.push(event);
+  const content = 'Revenue increased steadily across all four quarters, led by';
+  expectTurn(events).toEqual([
+    { type: 'text', delta: content },
+    { type: 'usage', inputTokens: 52, outputTokens: 16 },
+    {
+      type: 'done',
+      stop: 'maxTokens',
+      native: { provider: 'openai', message: { role: 'assistant', content } },
+    },
+  ]);
+  expect(replay.requests[1].body).toMatchObject({
+    messages: [
+      { role: 'system', content: 'System instructions' },
+      native,
+      { role: 'tool', tool_call_id: 'call_redacted_1', content: 'Title set' },
+      { role: 'tool', tool_call_id: 'call_redacted_2', content: 'Axis failed' },
+    ],
+  });
+});
+
+it('rejects an incomplete tool call with a network error', async () => {
+  const turn = collectFrames([
+    frame({ tool_calls: [{ index: 0, id: 'call-1', type: 'function' }] }, 'tool_calls'),
+    'data: [DONE]\n\n',
+  ]);
+  await expect(turn).rejects.toBeInstanceOf(ProviderError);
+  await expect(turn).rejects.toMatchObject({
+    kind: 'network',
+    provider: 'openai',
+    message: 'The provider stream returned an incomplete tool call.',
+  });
+});
+
+it('replaces a repeated full function name while appending argument fragments', async () => {
+  const { index: _index, ...nativeCall } = call;
+  await expect(
+    collectFrames([
+      frame({
+        tool_calls: [{ ...call, function: { name: 'text_set', arguments: '{"field":"title",' } }],
+      }),
+      frame(
+        {
+          tool_calls: [
+            {
+              index: 0,
+              type: 'function',
+              function: { name: 'text_set', arguments: '"value":"Sales"}' },
+            },
+          ],
+        },
+        'tool_calls',
+      ),
+      terminal,
+    ]),
+  ).resolves.toEqual(
+    completedCalls(
+      [nativeCall],
+      [{ id: 'call-1', name: 'text_set', input: { field: 'title', value: 'Sales' } }],
+    ),
+  );
+});
+
+it('keeps complete parallel calls without indexes separate by their ids', async () => {
+  const first = { id: 'one', type: 'function', function: { name: 'first', arguments: '{}' } };
+  const second = { id: 'two', type: 'function', function: { name: 'second', arguments: '{}' } };
+  await expect(
+    collectFrames([
+      frame({ tool_calls: [first] }),
+      frame({ tool_calls: [second] }, 'tool_calls'),
+      terminal,
+    ]),
+  ).resolves.toEqual(
+    completedCalls(
+      [first, second],
+      [
+        { id: 'one', name: 'first', input: {} },
+        { id: 'two', name: 'second', input: {} },
+      ],
+    ),
+  );
+});
+
+it('merges an unindexed argument continuation into the last call when no id arrives', async () => {
+  const first = { id: 'one', type: 'function', function: { name: 'first', arguments: '{}' } };
+  const second = {
+    id: 'two',
+    type: 'function',
+    function: { name: 'second', arguments: '{"value":' },
+  };
+  await expect(
+    collectFrames([
+      frame({ tool_calls: [first, second] }),
+      frame({ tool_calls: [{ function: { arguments: '1}' } }] }, 'tool_calls'),
+      terminal,
+    ]),
+  ).resolves.toEqual(
+    completedCalls(
+      [first, { ...second, function: { name: 'second', arguments: '{"value":1}' } }],
+      [
+        { id: 'one', name: 'first', input: {} },
+        { id: 'two', name: 'second', input: { value: 1 } },
+      ],
+    ),
+  );
+});
+
+it('writes a missing call id into the native message and matching tool result', async () => {
+  const bodies: unknown[] = [];
+  const nativeCall = {
+    id: 'call_7',
+    type: 'function',
+    function: { name: 'first', arguments: '{}' },
+  };
+  const stubFetch: typeof fetch = async (input, init) => {
+    const outbound = new Request(input, init);
+    bodies.push(await outbound.json());
+    return sseResponse(
+      bodies.length === 1
+        ? [
+            frame(
+              { tool_calls: [{ index: 7, type: 'function', function: nativeCall.function }] },
+              'tool_calls',
+            ),
+            terminal,
+          ]
+        : [frame({ content: 'Done' }, 'stop'), terminal],
+    );
+  };
+  vi.stubGlobal('fetch', stubFetch);
+  const client = await createModelClient('openai', { key: 'test-key' });
+  const first = await consume(client);
+  expect(first).toEqual(completedCalls([nativeCall], [{ id: 'call_7', name: 'first', input: {} }]));
+  const done = first.at(-1);
+  if (!done || done.type !== 'done') throw new Error('Expected completed turn');
+  await expect(
+    consume(client, {
+      ...streamRequest,
+      messages: [
+        done.native,
+        client.toolResults([{ id: 'call_7', name: 'first', content: 'OK', isError: false }]),
+      ],
+    }),
+  ).resolves.toEqual([
+    { type: 'text', delta: 'Done' },
+    totals,
+    {
+      type: 'done',
+      stop: 'end',
+      native: { provider: 'openai', message: { role: 'assistant', content: 'Done' } },
+    },
+  ]);
+  expect(bodies).toEqual([
+    {
+      model: 'test-model',
+      messages: [{ role: 'system', content: 'System' }],
+      tools: [],
+      stream: true,
+      stream_options: { include_usage: true },
+      max_completion_tokens: 4096,
+    },
+    {
+      model: 'test-model',
+      messages: [
+        { role: 'system', content: 'System' },
+        done.native.message,
+        { role: 'tool', tool_call_id: 'call_7', content: 'OK' },
+      ],
+      tools: [],
+      stream: true,
+      stream_options: { include_usage: true },
+      max_completion_tokens: 4096,
+    },
+  ]);
+});
+
+it('keeps call identity when continuations send empty id, name, type and role', async () => {
+  await expect(
+    collectFrames([
+      frame({
+        role: 'assistant',
+        tool_calls: [
+          {
+            index: 0,
+            id: 'one',
+            type: 'function',
+            function: { name: 'first', arguments: '{"key":' },
+          },
+        ],
+      }),
+      frame(
+        {
+          role: '',
+          tool_calls: [
+            { index: 0, id: '', type: '', function: { name: '', arguments: '"title"}' } },
+          ],
+        },
+        'tool_calls',
+      ),
+      terminal,
+    ]),
+  ).resolves.toEqual(
+    completedCalls(
+      [{ id: 'one', type: 'function', function: { name: 'first', arguments: '{"key":"title"}' } }],
+      [{ id: 'one', name: 'first', input: { key: 'title' } }],
+    ),
+  );
+});
+
+it.each([
+  undefined,
+  '',
+  '   ',
+])('keeps idless parallel calls separate with unique fallback ids (%j)', async (id) => {
+  const first = {
+    ...(id === undefined ? {} : { id }),
+    type: 'function',
+    function: { name: 'first', arguments: '{}' },
+  };
+  const second = {
+    ...(id === undefined ? {} : { id }),
+    type: 'function',
+    function: { name: 'second', arguments: '{}' },
+  };
+  await expect(
+    collectFrames([frame({ tool_calls: [first, second] }, 'tool_calls'), terminal]),
+  ).resolves.toEqual(
+    completedCalls(
+      [
+        { ...first, id: 'call_0' },
+        { ...second, id: 'call_1' },
+      ],
+      [
+        { id: 'call_0', name: 'first', input: {} },
+        { id: 'call_1', name: 'second', input: {} },
+      ],
+    ),
+  );
+});
+
+it.each([
+  'x',
+  undefined,
+])('joins repeated-name continuations when the first fragment has id %j', async (id) => {
+  const resolved = id ?? 'call_0';
+  await expect(
+    collectFrames([
+      frame({
+        tool_calls: [
+          {
+            ...(id ? { id } : {}),
+            type: 'function',
+            function: { name: 'first', arguments: '{"a":' },
+          },
+        ],
+      }),
+      frame({ tool_calls: [{ function: { name: 'first', arguments: '1}' } }] }, 'tool_calls'),
+      terminal,
+    ]),
+  ).resolves.toEqual(
+    completedCalls(
+      [{ id: resolved, type: 'function', function: { name: 'first', arguments: '{"a":1}' } }],
+      [{ id: resolved, name: 'first', input: { a: 1 } }],
+    ),
+  );
+});
+
+it('keeps complete idless calls to the same tool separate', async () => {
+  await expect(
+    collectFrames([
+      frame(
+        {
+          tool_calls: [
+            { function: { name: 'first', arguments: '{"a":1}' } },
+            { function: { name: 'first', arguments: '{"a":2}' } },
+          ],
+        },
+        'tool_calls',
+      ),
+      terminal,
+    ]),
+  ).resolves.toEqual(
+    completedCalls(
+      [
+        { id: 'call_0', function: { name: 'first', arguments: '{"a":1}' } },
+        { id: 'call_1', function: { name: 'first', arguments: '{"a":2}' } },
+      ],
+      [
+        { id: 'call_0', name: 'first', input: { a: 1 } },
+        { id: 'call_1', name: 'first', input: { a: 2 } },
+      ],
+    ),
+  );
+});

@@ -1,4 +1,6 @@
+/** `loadNamesIndex`: every name, code and alias of each set, and its imports staying off the atlas files. */
 import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { featureIndex } from '@openstudio/core/geography/feature-index';
 import {
@@ -8,16 +10,12 @@ import {
   type LoadedGeography,
 } from '@openstudio/core/geography/types';
 import { feature } from 'topojson-client';
-import type { Topology } from 'topojson-specification';
+import type { GeometryCollection, Topology } from 'topojson-specification';
 import { describe, expect, it } from 'vitest';
 import { loadGeography } from './load';
+import { US_STATES_ATLAS_ORDER, WORLD_ATLAS_ORDER } from './names/atlas-order';
+import { US_COUNTY_ROWS } from './names/us-counties';
 import { loadNamesIndex } from './names-index';
-
-/**
- * `loadNamesIndex` against `featureIndex` over the loaded sets, and a read of the module's own
- * source to prove it reaches no atlas file. The terms compared come from the loaded features'
- * properties, so the check does not read the names tables the module under test reads.
- */
 
 interface Feature {
   id?: string | number;
@@ -25,6 +23,7 @@ interface Feature {
 }
 
 const ATLAS_PACKAGES = ['us-atlas', 'world-atlas'];
+
 const SOURCE = join(import.meta.dirname, 'names-index.ts');
 
 function featuresOf(loaded: LoadedGeography): Feature[] {
@@ -52,6 +51,55 @@ function disagreements(names: FeatureIndex, loaded: FeatureIndex, features: Feat
     }
   }
   return differences;
+}
+
+/** Every module specifier in `source`: static and side-effect imports, re-exports and `import()`. */
+function specifiersIn(source: string): string[] {
+  const pattern =
+    /(?:import|export)\s[^'"`;]*?\sfrom\s*['"]([^'"]+)['"]|import\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
+  return [...source.matchAll(pattern)].flatMap((match) => match[1] ?? match[2] ?? match[3] ?? []);
+}
+
+/** The file a relative specifier from `from` names, or undefined when none of its spellings exist. */
+function resolveRelative(from: string, specifier: string): string | undefined {
+  const base = join(dirname(from), specifier);
+  return [`${base}.ts`, join(base, 'index.ts'), base].find(
+    (path) => existsSync(path) && path.endsWith('.ts'),
+  );
+}
+
+/** Every source file reachable from `entry` through relative imports, and every specifier read. */
+function importGraph(entry: string): { files: string[]; specifiers: string[] } {
+  const files: string[] = [];
+  const specifiers: string[] = [];
+  const pending = [entry];
+  while (pending.length > 0) {
+    const file = pending.pop() as string;
+    if (files.includes(file)) continue;
+    files.push(file);
+    for (const specifier of specifiersIn(readFileSync(file, 'utf8'))) {
+      specifiers.push(specifier);
+      const target = specifier.startsWith('.') ? resolveRelative(file, specifier) : undefined;
+      if (target) pending.push(target);
+    }
+  }
+  return { files, specifiers };
+}
+
+const require = createRequire(import.meta.url);
+
+/** An atlas file as parsed from disk, apart from anything the loader imported. */
+function readAtlasTopology(specifier: string): Topology {
+  return JSON.parse(readFileSync(require.resolve(specifier), 'utf8')) as Topology;
+}
+
+/** Each geometry's id (or undefined) and atlas name, in file order. */
+function atlasEntries(atlas: Topology, objectKey: string): { id?: string; name: string }[] {
+  const object = atlas.objects[objectKey] as GeometryCollection<{ name: string }>;
+  return object.geometries.map((geometry) => ({
+    id: geometry.id === undefined ? undefined : String(geometry.id),
+    name: (geometry.properties as { name: string }).name,
+  }));
 }
 
 describe('loadNamesIndex', () => {
@@ -101,39 +149,6 @@ describe('loadNamesIndex', () => {
   });
 });
 
-/** Every module specifier in `source`: static and side-effect imports, re-exports and `import()`. */
-function specifiersIn(source: string): string[] {
-  const pattern =
-    /(?:import|export)\s[^'"`;]*?\sfrom\s*['"]([^'"]+)['"]|import\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
-  return [...source.matchAll(pattern)].flatMap((match) => match[1] ?? match[2] ?? match[3] ?? []);
-}
-
-/** The file a relative specifier from `from` names, or undefined when none of its spellings exist. */
-function resolveRelative(from: string, specifier: string): string | undefined {
-  const base = join(dirname(from), specifier);
-  return [`${base}.ts`, join(base, 'index.ts'), base].find(
-    (path) => existsSync(path) && path.endsWith('.ts'),
-  );
-}
-
-/** Every source file reachable from `entry` through relative imports, and every specifier read. */
-function importGraph(entry: string): { files: string[]; specifiers: string[] } {
-  const files: string[] = [];
-  const specifiers: string[] = [];
-  const pending = [entry];
-  while (pending.length > 0) {
-    const file = pending.pop() as string;
-    if (files.includes(file)) continue;
-    files.push(file);
-    for (const specifier of specifiersIn(readFileSync(file, 'utf8'))) {
-      specifiers.push(specifier);
-      const target = specifier.startsWith('.') ? resolveRelative(file, specifier) : undefined;
-      if (target) pending.push(target);
-    }
-  }
-  return { files, specifiers };
-}
-
 describe('names-index.ts imports', () => {
   it('reach a names table and no atlas file, directly or through any module they import', () => {
     const { files, specifiers } = importGraph(SOURCE);
@@ -145,5 +160,28 @@ describe('names-index.ts imports', () => {
       ),
     ).toEqual([]);
     expect(files.filter((file) => file.endsWith('/load.ts'))).toEqual([]);
+  });
+});
+
+describe('generated names tables', () => {
+  it('list every county of counties-10m.json with its atlas name, in atlas order', () => {
+    const atlas = atlasEntries(readAtlasTopology('us-atlas/counties-10m.json'), 'counties');
+
+    expect(US_COUNTY_ROWS.map(([fips, name]) => ({ id: fips, name }))).toEqual(atlas);
+  });
+
+  it('list the world and US states ids in atlas order, the idless countries by their given ids', () => {
+    const given: Record<string, string> = {
+      Somaliland: 'SOL',
+      Kosovo: 'KOS',
+      'N. Cyprus': 'CYN',
+      'Indian Ocean Ter.': 'IOA',
+      'Siachen Glacier': 'KAS',
+    };
+    const world = atlasEntries(readAtlasTopology('world-atlas/countries-50m.json'), 'countries');
+    const states = atlasEntries(readAtlasTopology('us-atlas/states-10m.json'), 'states');
+
+    expect(WORLD_ATLAS_ORDER).toEqual(world.map(({ id, name }) => id ?? given[name]));
+    expect(US_STATES_ATLAS_ORDER).toEqual(states.map(({ id }) => id));
   });
 });
