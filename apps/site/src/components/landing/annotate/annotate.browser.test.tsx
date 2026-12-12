@@ -832,12 +832,11 @@ async function pinnedIsland() {
 }
 
 describe('the pinned annotate fields', () => {
-  it('previews note keystrokes and highlight changes in the pin and restores both with Undo', async () => {
+  it('previews each note keystroke in the pin and Undo restores the note', async () => {
     const island = await pinnedIsland();
     scrollPanel(island);
     await expect.element(pinnedChart()).toBeVisible();
     await expect.element(pinnedDrawing().getByText(NOTE_TEXT, { exact: true })).toBeVisible();
-    await expect.element(pinnedDrawing().getByText('Amazon', { exact: true })).toBeVisible();
     const field = island.getByRole('textbox', { name: 'Text', exact: true });
     await userEvent.fill(field, 'Revenue');
     await expect.element(pinnedDrawing().getByText('Revenue', { exact: true })).toBeVisible();
@@ -846,6 +845,18 @@ describe('the pinned annotate fields', () => {
     await userEvent.keyboard('{Enter}');
     await undoButton(island).click();
     await expect.element(pinnedDrawing().getByText(NOTE_TEXT, { exact: true })).toBeVisible();
+    expect(panelOf(island)).toEqual({
+      pressed: ['Amazon'],
+      fields: [`Text: ${NOTE_TEXT}`],
+      undo: MOVE_LABEL,
+    });
+  });
+
+  it('redraws a highlight change in the pin and Undo restores the highlight', async () => {
+    const island = await pinnedIsland();
+    scrollPanel(island);
+    await expect.element(pinnedChart()).toBeVisible();
+    await expect.element(pinnedDrawing().getByText('Amazon', { exact: true })).toBeVisible();
     await island
       .getByRole('radiogroup', { name: 'Highlight' })
       .getByText('Apple', { exact: true })

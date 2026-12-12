@@ -1084,7 +1084,7 @@ async function pinnedIsland() {
 }
 
 describe('the pinned refine fields', () => {
-  it('previews title and axis keystrokes in the pin and restores each with Undo', async () => {
+  it('previews each title keystroke in the pin and Undo restores the title', async () => {
     const island = await pinnedIsland();
     const titleTarget = island.getByRole('button', { name: 'Select the title', exact: true });
     titleTarget.element().focus();
@@ -1101,9 +1101,19 @@ describe('the pinned refine fields', () => {
     await expect
       .element(pinnedDrawing().getByText('Renewables reached 14% of the mix…', { exact: true }))
       .toBeVisible();
+    expect(panelOf(island)).toEqual({
+      ...END_PANEL,
+      heading: 'Title',
+      fields: [`Title: ${REFINE_TITLE}`],
+    });
+  });
+
+  it('previews each axis title keystroke in the pin and Undo restores the axis title', async () => {
+    const island = await pinnedIsland();
     island.getByRole('button', { name: 'Select the vertical axis' }).element().focus();
     await userEvent.keyboard('{Enter}');
     scrollPanel(island);
+    await expect.element(pinnedChart()).toBeVisible();
     const axis = island.getByRole('textbox', { name: 'Y axis title' });
     await userEvent.fill(axis, 'World');
     await expect.element(pinnedDrawing().getByText('World', { exact: true })).toBeVisible();
