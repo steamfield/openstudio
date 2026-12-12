@@ -11,6 +11,9 @@
  * selected part, because mount reads the selection color (the page's accent)
  * only when it mounts.
  *
+ * When a font face finishes loading, the chart draws its current spec again without
+ * an entrance, so text first measured in a fallback face takes the loaded face's metrics.
+ *
  * The host's size is the island's: the data demo gives it no height, as the
  * embed runtime does, so OpenChart draws the figure as tall as its chrome
  * needs; the hero desk, refine and annotate give it a fixed one. Either way the
@@ -245,6 +248,19 @@ export function useLiveChart(
     drawing.current = true;
     chart.current = mountChart(element, kindOf(drawn) === 'chart' ? stillSpec(drawn) : drawn);
   }, [host, dark, mountChart]);
+
+  // OpenChart measures text when it draws, so a chart drawn while a face was still loading keeps
+  // the fallback's metrics (labels misplaced, one thinned away) until something redraws it.
+  useEffect(() => {
+    const fonts = document.fonts;
+    const remeasure = () => {
+      const drawn = renderingSpec.current;
+      if (!chart.current || !drawn) return;
+      chart.current.update(kindOf(drawn) === 'chart' ? stillSpec(drawn) : drawn);
+    };
+    fonts.addEventListener('loadingdone', remeasure);
+    return () => fonts.removeEventListener('loadingdone', remeasure);
+  }, []);
 
   const settle = useCallback(async () => {
     // The change that set a new spec commits its redraw on React's schedule; give it a frame.

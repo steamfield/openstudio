@@ -183,7 +183,7 @@ Scaffold: c8c7d0da
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/web/src/test/hand-editable.ts, apps/web/src/test/hand-editable-checks.ts | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-3a | |
-| b | M | apps/site/src/demo/test/describe-demo.ts, apps/site/src/test/browser-setup.ts, apps/site/src/components/landing/, apps/site/src/docs-demos/style/use-a-theme/, apps/site/src/demo/react/use-live-chart.ts, apps/site/src/demo/react/use-live-chart.browser.test.tsx | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-3b | |
+| b | M | apps/site/src/demo/test/describe-demo.ts, apps/site/src/test/browser-setup.ts, apps/site/src/components/landing/, apps/site/src/docs-demos/style/use-a-theme/, apps/site/src/demo/react/use-live-chart.ts, apps/site/src/demo/react/use-live-chart.browser.test.tsx | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-3b | |
 | c | M | apps/web/src/themes/server-themes.browser.test.tsx, apps/web/src/test/shared-server.ts | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-3c | |
 
 #### Lane 3/a brief (hand-editable)
@@ -277,8 +277,10 @@ Depends on: phase 4
 - 3/c merged: shared accounts servers for server-themes (29 to 18 spawns, 29 s to 21 s), baseline checked at each test's start and in its cleanup; 503 and 401 rows deleted with their coverage listed in the hand-off.
 - 3/a merged: second pass kept on 12 rows (one per consumer and ref kind, the Data and null routes); checkMark finds the trigger by name. Finding: Visualize tabs force-mount, so the second pass proves navigation back to the route, tab and section from another tab, not a consumer mounting with a mark already set (that case was never covered; see Follow-ups). Saves 15-20 s, below the RFC's estimate.
 - test:server after 2/e: 1799 tests, 1 failure in apps/api/tests/system/helpers.test.ts (free space bracketed between two statfs reads; fails when free space moves both ways while other builds write). Rewritten to read in a still window and compare exactly; the change landed inside commit 25b3a117 by mistake. Linux check that it fails with bfree is pending (APFS reports bfree equal to bavail).
+- 3/b merged after two widenings: describeDemo caches each chapter's settled prefix per walkthrough (case 3 summed 132 s to 92 s). Found a product bug: a site chart drawn while its theme face loads keeps fallback metrics; useLiveChart now redraws on document.fonts loadingdone (hook test with a late real FontFace, seen failing without the listener); use-a-theme seek(0) passes alone. Editor preview likely has the same gap for bundled faces (unverified); the embed redraws after fonts.ready but not for faces that start loading later (see Follow-ups).
 
 ## Follow-ups
 - No test covers a Visualize consumer mounting with a mark already set (a Visualize change pressed from the Data step, which unmounts Visualize). The hand-editable second pass never reached that path, because Visualize tabs force-mount.
 - `mcp.now` is still a separate clock for MCP tool writes in accounts mode. Production defaults agree (both Date.now), so only tests can diverge; fold it into the app clock when next touching the MCP options.
 - Duration records leave out import and browser setup (the JSON report spans first test start to last test end). If CI shards drift apart after a refresh, record the file-level duration from a blob report instead.
+- The editor preview (`apps/web/src/editor/canvas/Preview.tsx`) likely keeps fallback metrics when a bundled face (Inter, Source Serif) finishes loading after the first draw, as the site did before 3/b; the embed redraws after `document.fonts.ready` but not for faces that start loading later. Verify each with a late FontFace, and fix in `packages/mount` so all three paths share it.
