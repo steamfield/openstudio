@@ -74,7 +74,7 @@ describe('find_datasets', () => {
   };
 
   it('searches with the key, announces the search and lists each dataset for the model', async () => {
-    const { tools, sent, steps } = setup(() =>
+    const { tools, log, steps } = setup(() =>
       json({
         datasets: [RENT, INCOME],
         join_hints: [
@@ -92,14 +92,14 @@ describe('find_datasets', () => {
       live,
     );
 
-    expect(sent).toEqual([
+    expect(await log.sent()).toEqual([
       {
         url: `${BASE}/v1/discover/batch`,
         method: 'POST',
         headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${KEY}`,
-          'Content-Type': 'application/json',
+          accept: 'application/json',
+          authorization: `Bearer ${KEY}`,
+          'content-type': 'application/json',
         },
         body: { queries: ['rent by state', 'household income'], limit_per_query: 5 },
       },
@@ -166,14 +166,14 @@ describe('find_datasets', () => {
 describe('describe_dataset', () => {
   it('returns the dataset metadata as JSON when it fits the cap', async () => {
     const meta = { name: 'Fair Market Rents', columns: [{ name: 'state' }] };
-    const { tools, sent, steps } = setup(() => json(meta));
+    const { tools, log, steps } = setup(() => json(meta));
 
     const outcome = await toolNamed(tools, 'describe_dataset').run(
       { dataset: 'hud/fair-market-rents' },
       live,
     );
 
-    expect(sent.map(({ url, method }) => ({ url, method }))).toEqual([
+    expect((await log.sent()).map(({ url, method }) => ({ url, method }))).toEqual([
       { url: `${BASE}/v1/datasets/hud/fair-market-rents/meta`, method: 'GET' },
     ]);
     expect(JSON.parse(contentOf(outcome))).toEqual(meta);
@@ -195,7 +195,7 @@ describe('describe_dataset', () => {
 
 describe('preview_query', () => {
   it('runs the query for 50 rows, announces its description and returns the result to the model', async () => {
-    const { tools, sent, steps } = setup(() =>
+    const { tools, log, steps } = setup(() =>
       json(queryBody({ truncated: true, warnings: ['Result truncated'] })),
     );
 
@@ -204,7 +204,7 @@ describe('preview_query', () => {
       live,
     );
 
-    expect(sent.map(({ url, body }) => ({ url, body }))).toEqual([
+    expect((await log.sent()).map(({ url, body }) => ({ url, body }))).toEqual([
       {
         url: `${BASE}/v1/query`,
         body: { sql: SQL, params: [2024], row_limit: 50, response_format: 'columnar' },

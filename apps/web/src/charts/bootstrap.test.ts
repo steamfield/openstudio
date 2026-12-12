@@ -9,6 +9,9 @@ import { createHttpThemeStore } from '@openstudio/library/http-theme-store';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { createMemoryThemeStore } from '@openstudio/library/memory-theme-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
+import { network } from '@openstudio/test-network/node';
+import { logRequests } from '@openstudio/test-network/request-log';
+import { HttpResponse, http } from 'msw';
 import { openStore } from '../store/open-store';
 import { openThemeStore } from '../store/open-theme-store';
 import { LEGACY_DRAFT_KEY, LIBRARY_MARKER_KEY, legacyStorage } from '../test/legacy-storage';
@@ -194,12 +197,14 @@ it('keeps browser themes for a folder even when its chart store has a token', as
 /** Covers startup maintenance at the served-store boundary. */
 describe('bootstrap against a served store', () => {
   it('server bootstrap skips migration, seeding and client purge', async () => {
-    const requests: string[] = [];
+    network.use(
+      http.all('https://studio.example.org/*', () =>
+        HttpResponse.json({ charts: [], misnamed: [], purged: 0 }),
+      ),
+    );
+    const log = logRequests(network, (url) => url.origin === 'https://studio.example.org');
     const store = createHttpStore('https://studio.example.org', {
-      fetch: async (input) => {
-        requests.push(String(input));
-        return Response.json({ charts: [], misnamed: [], purged: 0 });
-      },
+      fetch: globalThis.fetch,
       token: { currentToken: () => 'csrf', refreshToken: async () => null },
     });
     const storage = legacyStorage({ [LEGACY_DRAFT_KEY]: chartFixture('legacy').body });
@@ -216,7 +221,7 @@ describe('bootstrap against a served store', () => {
       now: () => 90 * 24 * 60 * 60 * 1000,
     });
     expect(result).toEqual({ ...opened, ...themes, migrationProblem: null });
-    expect(requests).toEqual([]);
+    expect(await log.sent()).toEqual([]);
     expect(storage.getItem(LEGACY_DRAFT_KEY)).toBe(chartFixture('legacy').body);
   });
 });

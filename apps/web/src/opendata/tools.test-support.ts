@@ -1,54 +1,24 @@
-/** Shared helpers for the find-data tool tests: the fake fetch, tool setup, the sample SQL, proposal and imported rent fixtures. */
+/** Shared helpers for the find-data tool tests: the faked OpenData, tool setup, the sample SQL, proposal and imported rent fixtures. */
 
 import type { HostTool } from '@openstudio/assistant/loop';
 import { createOpenDataClient } from './client';
+import { answerOpenData, BASE, json } from './client.test-support';
 import { openDataTools, type ProposedData } from './tools';
 
-export const BASE = 'https://api.example.test';
+export { BASE, json };
 
 export const KEY = `od_live_${'a'.repeat(32)}`;
 
-export interface Sent {
-  url: string;
-  method: string;
-  headers: Record<string, string>;
-  body: unknown;
-}
-
-/** A fetch that records each request and answers with `respond`; a signal already aborted throws its reason. */
-export function fakeFetch(respond: (sent: Sent) => Response) {
-  const sent: Sent[] = [];
-  const fetch: typeof globalThis.fetch = async (input, init) => {
-    sent.push({
-      url: String(input),
-      method: init?.method ?? 'GET',
-      headers: { ...(init?.headers as Record<string, string>) },
-      body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
-    });
-    init?.signal?.throwIfAborted();
-    return respond(sent[sent.length - 1] as Sent);
-  };
-  return { fetch, sent };
-}
-
-export function json(body: unknown, init: ResponseInit = {}): Response {
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-    ...init,
-  });
-}
-
-/** The tools over a fake OpenData answering with `respond`, plus what the hooks heard. */
-export function setup(respond: (sent: Sent) => Response) {
-  const { fetch, sent } = fakeFetch(respond);
+/** The tools over an OpenData answering with `respond`, plus what was sent and what the hooks heard. */
+export function setup(respond: (request: Request) => Response | Promise<Response>) {
+  const log = answerOpenData(respond);
   const steps: { sentence: string; sql?: string }[] = [];
   const proposals: ProposedData[] = [];
-  const tools = openDataTools(createOpenDataClient({ baseUrl: BASE, fetch }), KEY, {
+  const tools = openDataTools(createOpenDataClient({ baseUrl: BASE }), KEY, {
     onStep: (sentence, sql) => steps.push({ sentence, ...(sql === undefined ? {} : { sql }) }),
     onProposal: (proposed) => proposals.push(proposed),
   });
-  return { tools, sent, steps, proposals };
+  return { tools, log, steps, proposals };
 }
 
 export function toolNamed(tools: HostTool[], name: string): HostTool {

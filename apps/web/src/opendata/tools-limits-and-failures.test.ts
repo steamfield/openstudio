@@ -8,8 +8,10 @@
 
 import type { HostTool } from '@openstudio/assistant/loop';
 import { ImportRefusedError } from '@openstudio/core/errors';
+import { HttpResponse } from 'msw';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createOpenDataClient, type QueryResult } from './client';
+import { answerOpenData, BASE } from './client.test-support';
 import { importedFromResult } from './rows';
 import { openDataTools, type ProposedData } from './tools';
 
@@ -34,9 +36,10 @@ function json(body: unknown, status = 200): Response {
 }
 
 /** The tools over a fake OpenData whose every request gets `respond()`, plus the proposals heard. */
-function setup(respond: () => Promise<Response>) {
+function setup(respond: () => Response | Promise<Response>) {
   const proposals: ProposedData[] = [];
-  const client = createOpenDataClient({ baseUrl: 'https://api.example.test', fetch: respond });
+  answerOpenData(respond);
+  const client = createOpenDataClient({ baseUrl: BASE });
   const tools = openDataTools(client, KEY, { onProposal: (proposed) => proposals.push(proposed) });
   return { tools, proposals };
 }
@@ -60,9 +63,7 @@ describe('tool failures the model can work around', () => {
     },
     {
       name: 'an unreachable OpenData',
-      respond: async (): Promise<Response> => {
-        throw new TypeError('Failed to fetch');
-      },
+      respond: () => HttpResponse.error(),
       message: 'Couldn’t reach OpenData.',
     },
   ])('hands $name back to the model without ending the reply', async ({ respond, message }) => {

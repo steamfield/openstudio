@@ -1,4 +1,11 @@
-/** Verifies stream retries, cancellation and local delivery. */
+/**
+ * Verifies stream retries, cancellation and local delivery.
+ *
+ * Every test hands the stream its own `fetch` instead of faking the network with MSW. The stream
+ * requests the relative path `/_studio/v1/events`, which Node's `fetch` cannot resolve (there is
+ * no page origin), and the tests hold the response body open, error it and cancel it under fake
+ * timers, which they drive through the body's own controller.
+ */
 import { formatChartEvent } from '@openstudio/library/events';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { startEventsStream } from './events-stream';

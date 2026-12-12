@@ -7,6 +7,8 @@ import {
 } from '@openstudio/library/errors';
 import { createHttpStore } from '@openstudio/library/http-store';
 import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
+import { network } from '@openstudio/test-network/node';
+import { HttpResponse, http } from 'msw';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { createChartSession } from './chart-session';
 import { id, readyChart } from './chart-session.test-support';
@@ -163,8 +165,11 @@ it.each([
 
 it('a signed-out server save keeps the edit in the stopped path', async () => {
   const { opened } = await readyChart();
+  network.use(
+    http.all('https://studio.example.org/*', () => new HttpResponse('any body', { status: 401 })),
+  );
   const store = createHttpStore('https://studio.example.org', {
-    fetch: async () => new Response('any body', { status: 401 }),
+    fetch: globalThis.fetch,
     token: { currentToken: () => 'csrf', refreshToken: async () => null },
   });
   const session = createChartSession(
@@ -185,12 +190,16 @@ it('a signed-out server save keeps the edit in the stopped path', async () => {
 
 it('a forbidden server save preserves the role refusal', async () => {
   const { opened } = await readyChart();
-  const store = createHttpStore('https://studio.example.org', {
-    fetch: async () =>
-      Response.json(
+  network.use(
+    http.all('https://studio.example.org/*', () =>
+      HttpResponse.json(
         { error: { code: 'forbidden', message: 'Only admins can do this.' } },
         { status: 403 },
       ),
+    ),
+  );
+  const store = createHttpStore('https://studio.example.org', {
+    fetch: globalThis.fetch,
     token: { currentToken: () => 'csrf', refreshToken: async () => null },
   });
   const session = createChartSession(
