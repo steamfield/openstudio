@@ -86,7 +86,7 @@ function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const file = path.join(directory, entry.name);
     if (entry.isDirectory()) return sourceFiles(file);
-    return /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) ? [file] : [];
+    return /\.tsx?$/.test(file) && !/\.test(-support)?\.tsx?$/.test(file) ? [file] : [];
   });
 }
 
