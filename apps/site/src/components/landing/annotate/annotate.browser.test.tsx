@@ -33,7 +33,6 @@ import {
   stageOffset,
   walkScript,
 } from '../../../demo/test/landing-demo';
-import { scriptTargets } from '../../../demo/test/script-targets';
 import {
   ANNOTATE_CHART_SIZES,
   ANNOTATE_PHONE_HEIGHT,
@@ -147,17 +146,19 @@ beforeEach(async () => {
 });
 
 describe('the annotate demo', () => {
-  it("resolves each of the script's targets when the script reaches it", async () => {
+  // The contract's case 1 already walks this script and checks each target is the control a
+  // reader's query finds and that the walk reaches the server's end state. This walk adds what
+  // only the annotate script has: the kinds of control it presses, the first one sitting on the
+  // chart, and where its drag leaves the note, which depends on the walk before it.
+  it("walks the script's controls on the chart and drops the note where a live end state draws it", async () => {
     preferReducedMotion();
     await render(<Island label="Annotate demo" />);
     const island = region('Annotate demo');
     await expect.element(undoButton(island)).toHaveTextContent(MOVE_LABEL);
     await expect.element(liveChart(island)).toBeVisible();
     await undoAll(island);
-    await expect.element(undoButton(island)).toHaveTextContent('Nothing to undo yet');
 
     const walked = await walkScript(island.element() as HTMLElement, ANNOTATE_SCRIPT);
-    expect(walked).toHaveLength(scriptTargets(ANNOTATE_SCRIPT).length);
     const first = walked[0];
     if (!first) throw new Error('The script reached no press target.');
     expect({
@@ -171,7 +172,6 @@ describe('the annotate demo', () => {
       'input',
       'button',
     ]);
-    await expect.element(undoButton(island)).toHaveTextContent(MOVE_LABEL);
     await render(<Island label="Walked drop reference" />);
     const reference = region('Walked drop reference');
     await expect
@@ -194,11 +194,11 @@ describe('the annotate demo', () => {
       .toEqual({ left: true, top: true });
   });
 
-  it('ends a full play in the state the server renders, with the drop as one Move step', async () => {
+  // The contract's case 2 checks a full play ends in the server's panel and chart; this play adds
+  // the Undo labels it passes through, the note's place against the static render, and that the
+  // drop's frames left one step, each read from the state the play before it left.
+  it('a full play passes through each note step, drops the note where the still draws it and records the drop as one Move', async () => {
     browserMatches(COARSE_POINTER_QUERY, true);
-    const serverIsland = document.createElement('div');
-    serverIsland.innerHTML = renderToString(<Island label="Server render" />);
-    document.body.append(serverIsland);
     await render(<Island label="Played" />);
     const played = region('Played');
     // The beats at the page's own pace: the note is added, written, then dragged and dropped.
@@ -210,10 +210,6 @@ describe('the annotate demo', () => {
       .toHaveTextContent(`Undo: Edit the note “${NOTE_FIRST_TEXT}”`);
     await expect.element(undoButton(played)).toHaveTextContent(MOVE_LABEL);
     await expect.element(played.getByRole('button', { name: 'Replay demo' })).toBeVisible();
-
-    const expected = { pressed: ['Amazon'], fields: [`Text: ${NOTE_TEXT}`], undo: MOVE_LABEL };
-    expect(panelOf(played)).toEqual(expected);
-    expect(panelOf(region('Server render'))).toEqual(expected);
 
     // The note sits where the server's end state draws it, at the same size. The
     // static renderer measures text by estimate, so the two agree to a few pixels;
@@ -247,7 +243,6 @@ describe('the annotate demo', () => {
     // Every step is one Undo: the drag's frames left no steps of their own.
     expect(await undoAll(played)).toEqual(END_STEPS);
     await expect.element(undoButton(played)).toHaveTextContent('Nothing to undo yet');
-    serverIsland.remove();
   });
 
   it("a reader's drag of the note records its own Move", async () => {

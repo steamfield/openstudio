@@ -36,7 +36,6 @@ import {
   stageOffset,
   walkScript,
 } from '../../../demo/test/landing-demo';
-import { scriptTargets } from '../../../demo/test/script-targets';
 import {
   REFINE_AXIS_TITLE,
   REFINE_CHART_SIZES,
@@ -162,7 +161,9 @@ describe('the refine demo', () => {
       });
   });
 
-  it("resolves each of the script's targets when the script reaches it", async () => {
+  // The contract's case 1 walks this script too and checks every target and the end state; this
+  // walk adds the kinds of control the refine script presses and types into.
+  it("walks the script through a part target then its field, twice, and ends on the axis title's step", async () => {
     preferReducedMotion();
     const screen = await render(<Island label="Refine" />);
     const island = region('Refine');
@@ -173,25 +174,23 @@ describe('the refine demo', () => {
     await expect.element(chartTitled(island, SAMPLE_TITLE)).toBeVisible();
 
     const walked = await walkScript(island.element() as HTMLElement, REFINE_SCRIPT);
-    expect(walked).toHaveLength(scriptTargets(REFINE_SCRIPT).length);
     expect(walked.map((element) => element.localName)).toEqual([
       'button',
       'input',
       'button',
       'input',
     ]);
-    await expect.element(chartTitled(island, REFINE_TITLE)).toBeVisible();
     await expect.element(island.getByRole('button', { name: AXIS_LABEL })).toBeVisible();
-    expect(panelOf(island)).toEqual(END_PANEL);
     screen.unmount();
   });
 
-  it('ends a full play in the state the server renders', async () => {
+  // The contract's case 2 checks a full play ends in the server's panel and chart name. This play
+  // adds a reader's pause partway through the title and its resume, the series the end state
+  // draws, and that the resumed run recorded exactly its two steps; each reads the state the play
+  // before it left.
+  it('a full play paused mid-title resumes to draw every series and the axis title, with two Undo steps', async () => {
     browserMatches(COARSE_POINTER_QUERY, true);
     holdClock();
-    const server = document.createElement('div');
-    server.innerHTML = renderToString(<Island label="Server render" />);
-    document.body.append(server);
     await render(<Island label="Played" />);
     const played = region('Played');
     await expect
@@ -243,18 +242,6 @@ describe('the refine demo', () => {
       .element(chartTitled(played, REFINE_TITLE).getByText(REFINE_AXIS_TITLE, { exact: true }))
       .toBeVisible();
 
-    expect(panelOf(played)).toEqual(END_PANEL);
-    expect(panelOf(region('Server render'))).toEqual(END_PANEL);
-    // The real still names the same type, data and title the live chart draws.
-    await expect
-      .element(
-        region('Server render').getByRole('img', {
-          name: lineChartName(REFINE_TITLE),
-          exact: true,
-        }),
-      )
-      .toBeInTheDocument();
-    server.remove();
     await played.getByRole('button', { name: AXIS_LABEL }).click();
     await played.getByRole('button', { name: TITLE_LABEL }).click();
     await expect.element(chartTitled(played, SAMPLE_TITLE)).toBeVisible();

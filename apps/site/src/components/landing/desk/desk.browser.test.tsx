@@ -65,8 +65,6 @@ const MUTED = '#d4d4d8';
 /** The line chart's end labels at the desk's full width, top to bottom by value order. */
 const END_LABELS = ['Apple: 396', 'Alphabet: 350', 'Microsoft: 262', 'Meta: 164', 'Amazon: 638'];
 const WIDE = DESK_STILLS[0];
-/** Every step's target, in order (the player's own list lives with its tests). */
-const TARGETS = DESK_SCRIPT.flatMap((step) => ('target' in step ? [step.target] : []));
 
 /** The build-time stills, as Desk.astro draws them. */
 function stillsHtml(): string {
@@ -247,7 +245,10 @@ describe('the hero desk', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  test("the end state equals the server render, drawn at the same size, and every script target resolves to the control a reader's query finds", async () => {
+  // The contract's case 2 compares the played project to the server's, without the eased series
+  // colors, and case 1 checks each target against a reader's query; this adds the colors, the
+  // drawn text and the wide still's size.
+  test('the played desk shows the server render’s colors and chart text at the wide still’s size', async () => {
     const desk = await playedDesk('Live desk');
     const server = showServerRender('Server render');
 
@@ -256,19 +257,6 @@ describe('the hero desk', () => {
     expect(chartText(desk)).toBe(chartText(server));
     expect(chartSize(desk)).toEqual({ width: WIDE.width, height: WIDE.height });
     expect(chartSize(server)).toEqual({ width: WIDE.width, height: WIDE.height });
-
-    const root = desk.element();
-    const resolved = new Set<number>();
-    for (const tab of ['Chart type', 'Refine']) {
-      await userEvent.click(desk.getByRole('tab', { name: tab }));
-      for (const [index, target] of TARGETS.entries()) {
-        const byRole = desk.getByRole(target.role as 'button', { name: target.name, exact: true });
-        if (!byRole.query()) continue;
-        expect(resolveTarget(root, target)).toBe(byRole.element());
-        resolved.add(index);
-      }
-    }
-    expect([...resolved].sort((a, b) => a - b)).toEqual(TARGETS.map((_, index) => index));
   });
 
   test('the script draws each partial title and a reader can stop it mid-word', async () => {

@@ -17,7 +17,7 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { demoEntry, LIVE_UNAVAILABLE_TEXT, resolveTarget } from '../../../demo';
+import { demoEntry, LIVE_UNAVAILABLE_TEXT } from '../../../demo';
 import { describeDemo } from '../../../demo/test/describe-demo';
 import {
   browserMatches,
@@ -46,7 +46,6 @@ import { chartSvg } from '../../../test/chart-svg';
 import { DATA_PHONE_STILL, DataDemo } from './DataDemo';
 import { endDataProject } from './data-state';
 
-const TARGETS = DATA_SCRIPT.flatMap((step) => ('target' in step ? [step.target] : []));
 const SAMPLE_SUGGESTIONS = [
   { name: 'Bar', reason: 'Compares seats by party, with room for long names' },
   { name: 'Column', reason: 'Compares seats by party in upright columns' },
@@ -405,10 +404,11 @@ describe('the data demo', () => {
     }
   });
 
-  test('the end state equals the server render, drawn at the same size, and every script target resolves to the control a reader finds', async () => {
+  // The contract checks the played state against the server render (case 2) and each target
+  // against a reader's query (case 1); this adds the drawing itself, still by still.
+  test('the played chart draws the server still’s texts at each still’s size', async () => {
     const demo = await playedDemo('Live data');
     const server = showServerRender('Server data');
-    expect(seen(demo)).toEqual(seen(server));
     expect(drawnTexts(demo)).toEqual(drawnTexts(server));
     for (const still of DATA_STILLS) {
       await page.viewport(still.id === 'wide' ? 1280 : 390, 900);
@@ -426,12 +426,6 @@ describe('the data demo', () => {
         height: still.id === 'narrow' ? DATA_PHONE_HEIGHT : still.height,
       });
       expect(drawnTexts(demo)).toEqual(drawnTexts(server));
-    }
-
-    const root = demo.element();
-    for (const target of TARGETS) {
-      const byRole = demo.getByRole(target.role as 'button', { name: target.name, exact: true });
-      expect(resolveTarget(root, target)).toBe(byRole.element());
     }
   });
 
