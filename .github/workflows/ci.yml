@@ -42,6 +42,7 @@ jobs:
           bun run lint
           bun run typecheck
           bun run test:server
+          bun run test:embed-build
       - name: Build and test the nested deployment in every browser profile
         env:
           STUDIO_TEST_BASE_PATH: /openstudio/

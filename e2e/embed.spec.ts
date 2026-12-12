@@ -1,7 +1,5 @@
-import { createHash } from 'node:crypto';
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { gzipSync } from 'node:zlib';
 import type { EmbedManifest } from '@openstudio/core/embed-folder';
 import { bigTechRevenue } from '@openstudio/core/samples/data/big-tech-revenue';
 import { expect } from '@playwright/test';
@@ -176,90 +174,41 @@ test('Built embed draws the same texts, marks and loaded font as the editor pape
   expect(actual.marks).toEqual(expected.marks);
 });
 
-test('Deployment manifest serves every built file, applies OpenChart CSS and stays within gzip budgets', async ({
-  page,
+// Boundary: the deployed artifact served over HTTP. The manifest's contents, hashes and gzip
+// budgets are checked against the build in packages/embed/test/embed-build.test.ts.
+test('Deployment serves every file its manifest lists, byte for byte as built', async ({
   request,
-  serve,
   embedFolder: folder,
 }) => {
-  // Boundary: the editor's deployed artifact, build manifest and real stylesheet cascade.
   const manifestURL = new URL(folder.manifestURL);
   const response = await request.get(manifestURL.href);
   expect(response.status()).toBe(200);
   const manifest: EmbedManifest = await response.json();
   // The QA server serves the run-owned build that playwright.config.ts names.
-  const served = process.env.STUDIO_TEST_DIST;
-  if (!served) throw new Error('STUDIO_TEST_DIST is not set; playwright.config.ts sets it.');
-  const dist = path.join(served, 'embed');
+  const built = process.env.STUDIO_TEST_DIST;
+  if (!built) throw new Error('STUDIO_TEST_DIST is not set; playwright.config.ts sets it.');
+  const dist = path.join(built, 'embed');
   expect(await readFile(path.join(dist, 'files.json'), 'utf8')).toBe(await response.text());
-  expect(manifest).toMatchObject({
-    loader: 'embed.js',
-    entry: 'runtime/runtime.js',
-    styles: 'runtime/openchart.css',
-  });
-  expect(manifest.runtime).toMatch(/^[a-f0-9]{64}$/);
-  const entries = await readdir(dist, { recursive: true, withFileTypes: true });
-  expect(manifest.files.map(({ path }) => path).sort()).toEqual(
-    entries
-      .filter((entry) => entry.isFile() && entry.name !== 'files.json')
-      .map((entry) =>
-        path.relative(dist, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'),
-      )
-      .sort(),
+  const served = await Promise.all(
+    manifest.files.map(async ({ path: file }) => {
+      const asset = await request.get(new URL(file, manifestURL).href);
+      return { file, status: asset.status(), body: await asset.body() };
+    }),
   );
-  expect(manifest.files.map(({ path }) => path)).toEqual(
-    expect.arrayContaining([manifest.loader, manifest.entry, manifest.styles]),
+  expect(served.map(({ file, status }) => ({ file, status }))).toEqual(
+    manifest.files.map(({ path: file }) => ({ file, status: 200 })),
   );
-  const hash = createHash('sha256');
-  const sizes: Record<string, number> = {};
-  for (const file of [...manifest.files].sort((a, b) =>
-    a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
-  )) {
-    const asset = await request.get(new URL(file.path, manifestURL).href);
-    expect(asset.status(), file.path).toBe(200);
-    const bytes = await asset.body();
-    expect(bytes, file.path).toEqual(await readFile(path.join(dist, file.path)));
-    expect({ bytes: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length }, file.path).toEqual({
-      bytes: file.bytes,
-      gzip: file.gzip,
-    });
-    sizes[file.path] = file.gzip;
-    if (file.path.startsWith('runtime/')) hash.update(file.path).update('\0').update(bytes);
+  for (const { file, body } of served) {
+    expect(body.equals(await readFile(path.join(dist, file))), file).toBe(true);
   }
-  expect(hash.digest('hex')).toBe(manifest.runtime);
-  // Measured gzip bytes on OpenChart 9.7.1: embed 770, chart 770, chart-export-gif 412,
-  // chunk 101897, dist 20112, export-gif 2031, map 406, openchart-vanilla 136, CSS 10256,
-  // runtime 236907, simulation-worker 6466, table 692, table-export 4237.
-  // chunk re-measured at 114177 on OpenChart 9.17.0 (map flow lines).
-  // Allow 10% headroom, or 2 kB for files smaller than 10 kB: OpenStudio does not optimize size yet
-  // (a performance pass comes before public launch), so this only catches an accidental large jump.
-  // Hashed chunk names are normalized so a content change exercises the same budget.
-  const measured: Record<string, number> = {
-    'embed.js': 770,
-    'runtime/chart.js': 770,
-    'runtime/chart-export-gif.js': 412,
-    'runtime/chunk.js': 114177,
-    'runtime/dist.js': 20112,
-    'runtime/export-gif.js': 2031,
-    'runtime/map.js': 406,
-    'runtime/openchart-vanilla.js': 136,
-    'runtime/openchart.css': 10256,
-    'runtime/runtime.js': 262791,
-    'runtime/simulation-worker.js': 6466,
-    'runtime/table.js': 692,
-    'runtime/table-export.js': 4237,
-  };
-  const budgetNames = Object.keys(sizes).map((file) =>
-    file.replace(/(?:-[A-Za-z0-9_-]{8})+(?=\.js$)/, ''),
-  );
-  expect(budgetNames.sort()).toEqual(Object.keys(measured).sort());
-  for (const [file, size] of Object.entries(sizes)) {
-    const name = file.replace(/(?:-[A-Za-z0-9_-]{8})+(?=\.js$)/, '');
-    expect(measured[name], `Missing gzip budget for ${file}`).toBeDefined();
-    expect(size, file).toBeLessThanOrEqual(
-      measured[name] + (measured[name] < 10_000 ? 2_000 : Math.ceil(measured[name] * 0.1)),
-    );
-  }
+});
+
+// Boundary: the real stylesheet cascade in a browser.
+test('OpenChart stylesheet declarations win over the embed page inline fallback', async ({
+  page,
+  serve,
+  embedFolder: folder,
+}) => {
   const origin = await serve(folder.files);
   await page.goto(`${origin}/${folder.slug}/index.html`);
   const chart = embedChart(page, folder.alt);
