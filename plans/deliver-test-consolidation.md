@@ -101,7 +101,7 @@ Scaffold: c8c7d0da
 | c | M | apps/web/src/steps/data/project-format.browser.test.tsx, packages/core/src/project-format/migrate-v1.test.ts, packages/core/src/project-format/parse.test.ts, apps/web/src/editor/outside-change-regressions.browser.test.tsx, apps/web/src/charts/chart-session.test.ts, apps/web/src/admin/assistant/usage/refusals.browser.test.tsx, apps/web/src/admin/assistant/usage/usage-report.test.ts | plans/test-suite-consolidation.md | | sonnet | merged | deliver/test-consolidation-2c | |
 | d | M | apps/api/tests/mcp/map-regressions.test.ts, apps/api/tests/mcp/match-summary.test.ts, apps/api/tests/cli.test.ts, apps/api/src/main.ts, apps/api/src/cli/, apps/api/tests/cli/, apps/api/tests/file-store/review.test.ts, apps/api/tests/helpers/process.test.ts | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-2d | |
 | e | M | apps/site/tests/build.test.ts, apps/site/astro.config.mjs, apps/site/src/lib/analytics-config.ts, apps/site/src/lib/analytics-config.test.ts, apps/api/src/app.ts, apps/api/src/accounts/users.ts, apps/api/tests/accounts/clock.test.ts | plans/test-suite-consolidation.md | | opus | pending | | |
-| f | M | apps/web/src/steps/visualize/annotate/AnnotateTab.browser.test.tsx, apps/web/src/admin/system/backup-refresh.browser.test.tsx, apps/web/src/admin/system/ | plans/test-suite-consolidation.md, .claude/rules/testing.md | | opus | pending | | |
+| f | M | apps/web/src/steps/visualize/annotate/AnnotateTab.browser.test.tsx, apps/web/src/admin/system/backup-refresh.browser.test.tsx, apps/web/src/admin/system/ | plans/test-suite-consolidation.md, .claude/rules/testing.md | | opus | running | deliver/test-consolidation-2f | |
 
 #### Lane 2/a brief (assistant)
 
