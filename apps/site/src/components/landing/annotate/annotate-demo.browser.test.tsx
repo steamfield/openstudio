@@ -7,7 +7,7 @@ import '../../../styles/global.css';
 import '../../shared/chart-fonts';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { COARSE_POINTER_QUERY, demoEntry } from '../../../demo';
 import { describeDemo } from '../../../demo/test/describe-demo';
@@ -27,6 +27,7 @@ import {
 import { staticSvg } from '../../../lib/studio-demo';
 import { pointAlongLine } from '../../../test/chart-points';
 import { chartSvg } from '../../../test/chart-svg';
+import { contractRead } from '../pinned-island.test-support';
 import { AnnotateDemo } from './AnnotateDemo';
 import {
   END_STEPS,
@@ -245,17 +246,6 @@ describe('the annotate demo', () => {
   });
 });
 
-/** The contract reads the same fields and drawing name in SSR and live output. */
-function contractRead(island: Locator) {
-  return {
-    panel: panelOf(island),
-    chart: island
-      .getByRole('img', { name: /^Line chart showing/ })
-      .element()
-      .getAttribute('aria-label'),
-  };
-}
-
 function contractServer() {
   const container = document.createElement('div');
   container.innerHTML = renderToString(
@@ -275,7 +265,7 @@ function contractServer() {
   );
   document.body.append(container);
   try {
-    return contractRead(region('Contract server'));
+    return contractRead(region('Contract server'), panelOf);
   } finally {
     container.remove();
   }
@@ -314,7 +304,7 @@ describeDemo(demoEntry('landing/annotate'), {
     await expect.element(root.getByRole('img', { name: /^Line chart showing/ })).toBeVisible();
     return {
       root,
-      read: () => contractRead(root),
+      read: () => contractRead(root, panelOf),
       reset: async () => {
         const undo = root.getByRole('button', { name: /^(Undo:|Nothing to undo)/ });
         while (!undo.element().hasAttribute('disabled')) await undo.click();

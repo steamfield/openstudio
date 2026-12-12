@@ -1,32 +1,11 @@
 /** Verifies limit edge cases and partial or refused admin requests with the real server. */
 import { expect, onTestFinished, test } from 'vitest';
-import { page } from 'vitest/browser';
 import { accountsServer } from '../../../test/local-server';
 import { enableAssistant, json, spend } from '../../../test/organization-assistant';
 import { renderStudio } from '../../../test/studio';
+import { rows } from '../../admin-rows.test-support';
 
-type Studio = Awaited<ReturnType<typeof renderStudio>>;
 const kimi = 'moonshotai/kimi-k3.1-pro';
-
-/** Reads the entire table as a user sees it. */
-async function rows(studio: Studio, name: string, expected: string[][]) {
-  await expect
-    .poll(() =>
-      studio
-        .getByRole('table', { name, exact: true })
-        .getByRole('row')
-        .elements()
-        .slice(1)
-        .map((row) =>
-          page
-            .elementLocator(row)
-            .getByRole('cell')
-            .elements()
-            .map((cell) => cell.textContent),
-        ),
-    )
-    .toEqual(expected);
-}
 
 /** Starts a workspace with one real priced turn and returns Bea's identifier. */
 async function workspace() {

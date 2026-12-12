@@ -1,4 +1,3 @@
-import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Locator, page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
@@ -7,43 +6,11 @@ import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describ
 import { preferReducedMotion } from '../../../demo/test/landing-demo';
 import { chartSvg } from '../../../test/chart-svg';
 import '../../../styles/global.css';
+import { read, server } from '../../../test/share-panel';
 import Component from './ExportAnImage';
 import { ID, SCRIPT, TITLE } from './export-an-image';
 
 beforeEach(() => page.viewport(1280, 900));
-function read(root: Element) {
-  const panel = root.querySelector('fieldset[aria-label="Editor"]');
-  if (!panel) throw new Error('No Editor panel');
-  return [...panel.querySelectorAll<HTMLElement>('h3,a[href],button,input,pre')].map((element) => {
-    const input = element instanceof HTMLInputElement;
-    const described = element.getAttribute('aria-describedby');
-    return {
-      role: element.getAttribute('role') ?? (input ? element.type : element.tagName.toLowerCase()),
-      name: (
-        element.getAttribute('aria-label') ??
-        (input ? element.labels?.[0]?.textContent : element.textContent) ??
-        ''
-      ).trim(),
-      value: described
-        ? document.getElementById(described)?.textContent
-        : input
-          ? ['radio', 'checkbox'].includes(element.type)
-            ? element.checked
-            : element.value
-          : (element.getAttribute('aria-current') ?? element.getAttribute('aria-expanded') ?? ''),
-    };
-  });
-}
-function server() {
-  const root = document.createElement('div');
-  root.innerHTML = renderToString(<Component />);
-  document.body.append(root);
-  try {
-    return read(root);
-  } finally {
-    root.remove();
-  }
-}
 async function reset(root: Locator) {
   await root.getByRole('link', { name: 'Publish', exact: true }).click();
   await root.getByRole('radiogroup', { name: 'Format' }).getByText('PNG', { exact: true }).click();
@@ -58,7 +25,7 @@ async function reset(root: Locator) {
   await root.getByRole('link', { name: 'Visualize', exact: true }).click();
 }
 function editedState() {
-  return server().map((control) =>
+  return server(<Component />).map((control) =>
     control.role === 'radio' && control.name === 'PNG'
       ? { ...control, value: true }
       : control.role === 'radio' && control.name === 'SVG'
@@ -97,7 +64,7 @@ async function mount({ autoplay = false, label = ID, timing, script }: DemoRende
 }
 describeDemo(demoEntry(ID), {
   script: SCRIPT,
-  server,
+  server: () => server(<Component />),
   render: mount,
   edited: () => editedState(),
   captions: (view) =>
@@ -111,7 +78,7 @@ describe(TITLE, () => {
   it('keeps image settings outside Undo and restores them when you seek', async () => {
     preferReducedMotion();
     const view = await mount();
-    expect(view.read()).toEqual(server());
+    expect(view.read()).toEqual(server(<Component />));
     await view.reset();
     await view.root.getByRole('link', { name: 'Publish', exact: true }).click();
     await expect.element(view.root.getByRole('radio', { name: 'PNG', exact: true })).toBeChecked();
@@ -140,7 +107,7 @@ describe(TITLE, () => {
     await expect.poll(preview).toEqual({ width: 1080, height: 1080, title: null });
     await view.root.getByRole('button', { name: /Size$/ }).click();
     await view.root.getByRole('option', { name: /^Social card/ }).click();
-    expect(view.read()).toEqual(server());
+    expect(view.read()).toEqual(server(<Component />));
     await expect
       .element(view.root.getByRole('button', { name: 'Undo', exact: true }))
       .toBeDisabled();

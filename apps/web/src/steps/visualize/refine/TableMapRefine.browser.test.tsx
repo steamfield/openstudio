@@ -1,24 +1,10 @@
 import { expect, test } from 'vitest';
 import { renderStudio } from '../../../test/studio';
-import {
-  chooseSample,
-  preview,
-  readDocument,
-  type Studio,
-  select,
-} from '../../../test/visualize-step';
+import { chooseSample, preview, readDocument, select } from '../../../test/visualize-step';
+import { openColumn } from './open-column.test-support';
 
 const tableSample = 'The details matter';
 const mapSample = 'A geographic lens';
-
-/** Opens a table column's settings by pressing its heading in the Columns list. */
-async function openColumn(studio: Studio, heading: string) {
-  await studio
-    .getByRole('grid', { name: 'Columns', exact: true })
-    .getByRole('row', { name: heading, exact: true })
-    .getByRole('button', { name: heading, exact: true })
-    .click();
-}
 
 test('Let readers search removes the search box when cleared', async () => {
   const studio = await renderStudio();

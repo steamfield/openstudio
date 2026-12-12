@@ -19,6 +19,7 @@ import {
 } from '../test/find-data';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { fakeOpenDataPopup } from '../test/opendata-connect';
+import { tokenColor } from '../test/token-color';
 import {
   FIND_DATA_MODEL_COPY,
   findDataPrivacyCopy,
@@ -28,7 +29,7 @@ import {
   REMEMBER_DEVICE_COPY,
   USE_DATA_COPY,
 } from './assistant-copy';
-import { openDataNetwork, tokenColor } from './find-data-panel.test-support';
+import { openDataNetwork } from './find-data-panel.test-support';
 import { getOpenDataKey } from './keys/vault';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
@@ -78,7 +79,7 @@ it('shows two numbered setup steps with OpenData before the model and a checked 
   await expect.element(connect).toBeEnabled();
   await expect
     .poll(() => getComputedStyle(connect.element()).backgroundColor)
-    .toBe(tokenColor('--accent'));
+    .toBe(tokenColor('accent'));
   await expect.element(remember).toBeChecked();
   await openDataStep.getByText(REMEMBER_DEVICE_COPY, { exact: true }).click();
   await expect.element(remember).not.toBeChecked();

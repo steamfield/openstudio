@@ -11,6 +11,7 @@ import { expectUndo, pressChoice, typeNumber } from '../../../../test/refine-con
 import { renderStudio } from '../../../../test/studio';
 import { readDocument, type Studio, sectionHead } from '../../../../test/visualize-step';
 import { cityTable, symbolMapFrom, symbolMapProject } from './fixtures/symbol-map-project';
+import { optionsOf, selectNamed } from './map-selects.test-support';
 
 /** The editor opened on Refine over the cities symbol map after `steps`, with Symbols in view. */
 async function openSymbols(...steps: Parameters<typeof symbolMapProject>) {
@@ -30,30 +31,12 @@ async function expectHead(studio: Studio, text: string) {
 const undo = (studio: Studio) => studio.getByRole('button', { name: 'Undo', exact: true });
 const redo = (studio: Studio) => studio.getByRole('button', { name: 'Redo', exact: true });
 
-/** The Refine select labelled `label`, whose button name ends with it. */
-const selectNamed = (studio: Studio, label: string) =>
-  inspector(studio).getByRole('button', { name: new RegExp(`^(.*\\s)?${label}$`) });
-
 /** Opens the select labelled `label` and picks `option`, waiting for the list to close. */
 async function choose(studio: Studio, label: string, option: string) {
   await selectNamed(studio, label).click();
   const list = studio.getByRole('listbox');
   await list.getByRole('option', { name: option, exact: true }).click();
   await expect.element(list).not.toBeInTheDocument();
-}
-
-/** The options the select labelled `label` lists, in order, closing it again. */
-async function optionsOf(studio: Studio, label: string): Promise<string[]> {
-  await selectNamed(studio, label).click();
-  const list = studio.getByRole('listbox');
-  await expect.element(list).toBeVisible();
-  const names = list
-    .getByRole('option')
-    .elements()
-    .map((option) => option.textContent ?? '');
-  await studio.userEvent.keyboard('{Escape}');
-  await expect.element(list).not.toBeInTheDocument();
-  return names;
 }
 
 /** The saved map's points layer. */

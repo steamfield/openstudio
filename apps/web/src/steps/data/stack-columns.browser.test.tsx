@@ -4,16 +4,10 @@
  */
 
 import { expect, test } from 'vitest';
-import {
-  choose,
-  downloadProject,
-  goToStep,
-  goToTab,
-  importData,
-  type Studio,
-} from '../../test/data-step';
+import { choose, downloadProject, goToTab, importData, type Studio } from '../../test/data-step';
 import { stackColumns } from '../../test/recipe-controls';
 import { renderStudio } from '../../test/studio';
+import { chooseTable } from './choose-table.test-support';
 
 const COMPANIES = ['Apple', 'Microsoft', 'Alphabet', 'Amazon', 'Meta'];
 const WIDE = [
@@ -32,17 +26,6 @@ async function chooseLines(studio: Studio) {
     .getByRole('row', { name: 'Line', exact: true });
   await lines.click();
   await expect.element(lines).toHaveAttribute('aria-selected', 'true');
-}
-
-/** Chooses Table so preparation can remove the suggestion's encoded columns. */
-async function chooseTable(studio: Studio) {
-  await goToTab(studio, 'Chart type');
-  const table = studio
-    .getByRole('grid', { name: 'Tables and maps', exact: true })
-    .getByRole('row', { name: 'Table', exact: true });
-  await table.click();
-  await expect.element(table).toHaveAttribute('aria-selected', 'true');
-  await goToStep(studio, 'Data');
 }
 
 test('a pasted wide table becomes a line chart of five series after stacking its columns', async () => {

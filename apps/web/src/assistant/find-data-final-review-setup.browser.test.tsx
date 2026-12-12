@@ -21,8 +21,9 @@ import {
 } from '../test/find-data';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { CONNECT_EMAIL, connectedResponse, fakeOpenDataPopup } from '../test/opendata-connect';
+import { tokenColor } from '../test/token-color';
 import { OPENDATA_KEY_COPY, USE_DATA_COPY } from './assistant-copy';
-import { network, tokenColor } from './find-data-final-review.test-support';
+import { network } from './find-data-final-review.test-support';
 import { forgetKey } from './keys/vault';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
@@ -114,7 +115,7 @@ it.each([
   await expect.element(action).toBeEnabled();
   await expect
     .poll(() => getComputedStyle(action.element()).backgroundColor)
-    .toBe(tokenColor('--accent'));
+    .toBe(tokenColor('accent'));
   if (kind === 'expired-revision') {
     expired = true;
     await panel.getByRole('textbox', { name: 'Request' }).fill('Only show 2025');
@@ -124,10 +125,10 @@ it.each([
     await expect.element(connect).toBeEnabled();
     await expect
       .poll(() => getComputedStyle(connect.element()).backgroundColor)
-      .toBe(tokenColor('--accent'));
+      .toBe(tokenColor('accent'));
     await expect
       .poll(() => getComputedStyle(action.element()).backgroundColor)
-      .not.toBe(tokenColor('--accent'));
+      .not.toBe(tokenColor('accent'));
     await expect.element(action).toBeDisabled();
     await expect.element(panel.getByRole('textbox', { name: 'Request' })).toBeDisabled();
     return;
@@ -139,10 +140,10 @@ it.each([
   expect(
     getComputedStyle(panel.getByRole('button', { name: 'Sign in with OpenRouter' }).element())
       .backgroundColor,
-  ).toBe(tokenColor('--accent'));
+  ).toBe(tokenColor('accent'));
   await expect
     .poll(() => getComputedStyle(action.element()).backgroundColor)
-    .not.toBe(tokenColor('--accent'));
+    .not.toBe(tokenColor('accent'));
   if (hasProposal) {
     await expect.element(action).toBeDisabled();
     await expect.element(panel.getByRole('textbox', { name: 'Request' })).not.toBeInTheDocument();
@@ -151,7 +152,7 @@ it.each([
   await expect.element(action).toBeEnabled();
   await expect
     .poll(() => getComputedStyle(action.element()).backgroundColor)
-    .toBe(tokenColor('--accent'));
+    .toBe(tokenColor('accent'));
 });
 
 it('forgetting the model reopens step two while keeping the data plan', async () => {

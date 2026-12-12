@@ -16,19 +16,10 @@ import {
 } from '../../test/data-step';
 import { expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
+import { chooseTable } from './choose-table.test-support';
 
 const REPLACEMENT = { region: 'area', value: 'amount' };
 const REUSABLE_TITLE = 'A reusable comparison';
-
-async function chooseTable(studio: Studio) {
-  await goToTab(studio, 'Chart type');
-  const table = studio
-    .getByRole('grid', { name: 'Tables and maps', exact: true })
-    .getByRole('row', { name: 'Table', exact: true });
-  await table.click();
-  await expect.element(table).toHaveAttribute('aria-selected', 'true');
-  await goToStep(studio, 'Data');
-}
 
 async function replaceData(studio: Studio) {
   await importData(studio, 'region,value\nA,10\nB,30');

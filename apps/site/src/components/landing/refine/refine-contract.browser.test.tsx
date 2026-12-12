@@ -7,7 +7,7 @@ import '../../../styles/global.css';
 import '../../shared/chart-fonts';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, expect, it, onTestFinished } from 'vitest';
-import { type Locator, page, userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { demoEntry } from '../../../demo';
 import { describeDemo } from '../../../demo/test/describe-demo';
@@ -18,6 +18,7 @@ import {
   walkScript,
 } from '../../../demo/test/landing-demo';
 import { REFINE_SCRIPT } from '../../../landing/refine';
+import { contractRead } from '../pinned-island.test-support';
 import { RefineDemo } from './RefineDemo';
 import { RefineFields } from './RefineFields';
 import { AXIS_LABEL, Island, lineChartName, panelOf } from './refine.test-support';
@@ -27,23 +28,12 @@ beforeEach(async () => {
   await page.viewport(1280, 900);
 });
 
-/** The contract reads the same fields and drawing name in SSR and live output. */
-function contractRead(island: Locator) {
-  return {
-    panel: panelOf(island),
-    chart: island
-      .getByRole('img', { name: /^Line chart showing/ })
-      .element()
-      .getAttribute('aria-label'),
-  };
-}
-
 function contractServer() {
   const container = document.createElement('div');
   container.innerHTML = renderToString(<Island label="Contract server" />);
   document.body.append(container);
   try {
-    return contractRead(region('Contract server'));
+    return contractRead(region('Contract server'), panelOf);
   } finally {
     container.remove();
   }
@@ -76,7 +66,7 @@ describeDemo(demoEntry('landing/refine'), {
     await expect.element(root.getByRole('textbox')).toBeVisible();
     return {
       root,
-      read: () => contractRead(root),
+      read: () => contractRead(root, panelOf),
       reset: async () => {
         const undo = root.getByRole('button', { name: /^(Undo:|Nothing to undo)/ });
         while (!undo.element().hasAttribute('disabled')) await undo.click();

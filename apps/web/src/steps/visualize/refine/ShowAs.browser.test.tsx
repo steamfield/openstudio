@@ -7,18 +7,10 @@ import {
 import { expect, test } from 'vitest';
 import { renderStudio } from '../../../test/studio';
 import { chooseSample, preview, type Studio, select } from '../../../test/visualize-step';
+import { openColumn } from './open-column.test-support';
 
 const tableSample = 'The details matter';
 const showAs = /Show as$/;
-
-/** Opens a column's settings by pressing its heading in the Columns list. */
-async function openColumn(studio: Studio, heading: string) {
-  await studio
-    .getByRole('grid', { name: 'Columns', exact: true })
-    .getByRole('row', { name: heading, exact: true })
-    .getByRole('button', { name: heading, exact: true })
-    .click();
-}
 
 /** The "Show as" trigger of the column section that is open. */
 function showAsControl(studio: Studio) {

@@ -21,6 +21,7 @@ import {
   stubFindDataModel,
 } from '../test/find-data';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
+import { tokenColor } from '../test/token-color';
 import {
   DATA_LIMITATION_COPY,
   DATA_SHAPING_COPY,
@@ -29,7 +30,7 @@ import {
   USE_DATA_COPY,
   VIEW_OPENDATA_COPY,
 } from './assistant-copy';
-import { openDataNetwork, tokenColor } from './find-data-panel.test-support';
+import { openDataNetwork } from './find-data-panel.test-support';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 
@@ -110,8 +111,8 @@ it('makes Use this data primary and sends a revision', async () => {
   await expect.element(use).toBeEnabled();
   await expect
     .poll(() => getComputedStyle(use.element()).backgroundColor)
-    .toBe(tokenColor('--accent'));
-  await expect.poll(() => getComputedStyle(use.element()).color).toBe(tokenColor('--accent-ink'));
+    .toBe(tokenColor('accent'));
+  await expect.poll(() => getComputedStyle(use.element()).color).toBe(tokenColor('accent-ink'));
   await panel.getByRole('textbox', { name: 'Request' }).fill('Only show 2025');
   await panel.getByRole('button', { name: 'Send', exact: true }).click();
   const request = panel.getByRole('textbox', { name: 'Request', exact: true });
