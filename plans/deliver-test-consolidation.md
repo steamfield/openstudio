@@ -93,6 +93,7 @@ Test cases: the sequencer's own unit tests (lane b); every existing `web-browser
 Demo: the moved node tests run in seconds; the browser files they came from are shorter and still pass.
 Depends on: phase 1
 Scaffold: c8c7d0da
+Tag: test-consolidation-phase-2
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -215,6 +216,7 @@ Tag: test-consolidation-phase-3
 
 Demo: the suite is smaller with every listed assertion still asserted once.
 Depends on: phase 2, phase 3
+Scaffold: 468bbf36
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
