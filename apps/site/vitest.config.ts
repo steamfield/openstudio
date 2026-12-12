@@ -48,7 +48,11 @@ function browserProject(
       name,
       ...files,
       fileParallelism: !serial,
-      setupFiles: ['../../scripts/vitest-browser-memory-setup.ts', './src/test/browser-setup.ts'],
+      setupFiles: [
+        '../../scripts/vitest-browser-memory-setup.ts',
+        './src/test/browser-setup.ts',
+        ...(serial ? [] : ['./src/test/network-setup.ts']),
+      ],
       // The same 5 s condition waits the editor's browser tests use on CI's small runners.
       expect: { poll: { timeout: 5_000 } },
       browser: {

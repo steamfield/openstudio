@@ -9,8 +9,6 @@
  * faces as the page instead of each host's system fallbacks, and OpenChart's
  * code, so held-clock playback doesn't outrun the first chart's module load.
  *
- * Wires the faked network (`network.ts`) for every `site-browser` file.
- *
  * Then pins the scrollbar difference between test hosts.
  * Headless Chromium hides scrollbars everywhere, but where the system's bars
  * are classic (Linux CI) `scrollbar-gutter: stable` from global.css still
@@ -19,9 +17,6 @@
  */
 import { beforeAll } from 'vitest';
 import { layerOrderStyle } from '../scripts/inline/layer-order';
-import { wireBrowserNetwork } from './network';
-
-wireBrowserNetwork();
 
 const layerOrder = document.createElement('style');
 layerOrder.textContent = layerOrderStyle;

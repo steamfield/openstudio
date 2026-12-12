@@ -6,6 +6,7 @@ import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { rankingTable } from '@openstudio/core/test/generate/tables-series';
 import { describe, expect, onTestFinished, test } from 'vitest';
+import { emulateReducedMotion } from '../../../test/reduced-motion';
 import { expectUndo, pressChoice, readChartDocument } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 import { chooseSample, preview, type Studio, sectionHead } from '../../../test/visualize-step';
@@ -323,12 +324,16 @@ test('a hidden Refine tab leaves no order rows mounted and restores them when se
 });
 
 test('a large order list keeps keyboard reordering and focus on the moved row', async () => {
+  await emulateReducedMotion();
   const { names, project } = largeComparison();
   const studio = await renderStudio({ project });
   const list = studio.getByRole('grid', { name: 'Bar order, top first', exact: true });
   const rows = list.getByRole('row');
   await expect.poll(() => rows.elements().map((row) => row.textContent)).toEqual(names);
-  await rows.nth(1).click();
+  await studio.getByRole('tab', { name: 'Refine', exact: true }).click();
+  const row = list.getByRole('row', { name: 'District 2', exact: true });
+  (await row.findElement()).focus();
+  await expect.element(row).toHaveFocus();
   const handle = list.getByRole('button', { name: 'Move District 2', exact: true });
   (await handle.findElement()).focus();
   await expect.element(handle).toHaveFocus();

@@ -7,10 +7,10 @@
  */
 import { sseResponse } from '@openstudio/assistant/test/sse';
 import {
+  createRequestLog,
   logRequests,
   type RequestEvents,
   type RequestLog,
-  readRequest,
   type SentRequest,
 } from '@openstudio/test-network/request-log';
 import { HttpResponse, http } from 'msw';
@@ -140,21 +140,19 @@ export const ANY_OFF_ORIGIN_HOST: HostMatcher = () => true;
  * network, until the test ends. Requests to the page's own origin reach the real server, and a
  * request to a host `matches` refuses has no handler, so it is refused and fails the test. A
  * responder that throws or rejects fails the request the way a dropped connection does.
- * @returns Every matching request a responder received, in order.
+ * @returns Every matching request this handler received, in order. `sent()` waits for all
+ * captured bodies; each response also waits for its own snapshot before calling `respond`.
  */
 export function answerHosts(
   matches: HostMatcher,
   respond: (request: Request, sent: SentRequest) => Response | Promise<Response>,
-): { requests: SentRequest[] } {
-  const { requests } = logRequests(
-    network,
-    (url) => url.origin !== location.origin && matches(url),
-  );
+): RequestLog {
+  const log = createRequestLog();
   network.use(
     http.all('*', async ({ request }) => {
       const url = new URL(request.url);
       if (url.origin === location.origin || !matches(url)) return undefined;
-      const sent = await readRequest(request.clone());
+      const sent = await log.record(request);
       try {
         return await respond(request, sent);
       } catch {
@@ -162,5 +160,5 @@ export function answerHosts(
       }
     }),
   );
-  return { requests };
+  return log;
 }

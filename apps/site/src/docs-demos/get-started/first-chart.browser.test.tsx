@@ -114,15 +114,10 @@ async function createAsReader(root: Locator) {
   await root.getByRole('button', { name: 'Create chart', exact: true }).click();
 }
 
-/** Back to the script's start the way a reader gets there: undo everything, clear the box, return to the list. */
+/** Start the reader walk from the first chapter, through the walkthrough's own control. */
 async function resetAsReader(root: Locator) {
-  const undo = root.getByRole('button', { name: 'Undo', exact: true });
-  while (!(undo.element() as HTMLButtonElement).disabled) await undo.click();
-  const brand = root.getByRole('link', { name: 'OpenStudio', exact: true });
-  if (brand.query()) await brand.click();
-  await root.getByRole('link', { name: 'New chart', exact: true }).click();
-  await userEvent.fill(root.getByRole('textbox', { name: 'Your data' }), '');
-  await brand.click();
+  await root.getByRole('button', { name: CAPTIONS[0], exact: true }).click();
+  await root.getByRole('link', { name: 'OpenStudio', exact: true }).click();
 }
 
 async function mount({

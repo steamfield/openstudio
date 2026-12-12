@@ -1,7 +1,7 @@
 /**
  * A record of the requests a test sent through an MSW network, for tests whose assertion is what
- * was sent (method, URL, headers, body, order). It listens to the network's `request:start`
- * event, so it sees every matching request, handled or not, and needs no spy on `fetch`.
+ * was sent (method, URL, headers, body, order). Observe `request:start` to include unhandled
+ * requests, or record requests inside a responder. Both use the same ordered snapshots.
  */
 import { onTestFinished } from 'vitest';
 
@@ -45,14 +45,24 @@ export interface RequestEvents {
 
 /** The requests logged so far. */
 export interface RequestLog {
-  /** Logged requests whose bodies have been read so far, in send order. Prefer sent() at an assertion boundary. */
+  /** Metadata arrives in send order; bodies fill in as read. Prefer sent() at an assertion boundary. */
   readonly requests: SentRequest[];
   /** Every logged request in the order it was sent, once all their bodies are read. */
   sent(): Promise<SentRequest[]>;
 }
 
-/** Reads a cloned request into the common snapshot used by handlers and logs. */
-export async function readRequest(request: Request): Promise<SentRequest> {
+function requestMetadata(request: Request): SentRequest {
+  return {
+    method: request.method,
+    url: request.url,
+    headers: Object.fromEntries(
+      [...request.headers].filter(([name]) => !TRANSPORT_HEADERS.has(name)),
+    ),
+    body: undefined,
+  };
+}
+
+async function readBody(request: Request): Promise<unknown> {
   const text = await request.text();
   let body: unknown = text === '' ? undefined : text;
   if (text !== '') {
@@ -62,13 +72,31 @@ export async function readRequest(request: Request): Promise<SentRequest> {
       // Not JSON: keep the text.
     }
   }
+  return body;
+}
+
+/** A log a responder records directly, awaiting that request before sending its response. */
+export interface RequestRecorder extends RequestLog {
+  record(request: Request): Promise<SentRequest>;
+}
+
+/** Shares the same dense, ordered snapshots between event observers and answering handlers. */
+export function createRequestLog(): RequestRecorder {
+  const pending: Promise<SentRequest>[] = [];
+  const requests: SentRequest[] = [];
   return {
-    method: request.method,
-    url: request.url,
-    headers: Object.fromEntries(
-      [...request.headers].filter(([name]) => !TRANSPORT_HEADERS.has(name)),
-    ),
-    body,
+    requests,
+    record(request) {
+      const sent = requestMetadata(request);
+      requests.push(sent);
+      const reading = readBody(request.clone()).then((body) => {
+        sent.body = body;
+        return sent;
+      });
+      pending.push(reading);
+      return reading;
+    },
+    sent: () => Promise.all(pending),
   };
 }
 
@@ -78,22 +106,15 @@ export async function readRequest(request: Request): Promise<SentRequest> {
  * to other upstreams and, in the browser, the app's own server.
  */
 export function logRequests(network: RequestEvents, matches: (url: URL) => boolean): RequestLog {
-  const pending: Promise<SentRequest>[] = [];
-  const requests: SentRequest[] = [];
+  const log = createRequestLog();
   const listener: RequestStartListener = ({ request }) => {
     if (matches(new URL(request.url))) {
-      const index = pending.length;
-      pending.push(
-        readRequest(request.clone()).then((sent) => {
-          requests[index] = sent;
-          return sent;
-        }),
-      );
+      void log.record(request);
     }
   };
   network.events.on('request:start', listener);
   onTestFinished(() => {
     network.events.removeListener('request:start', listener);
   });
-  return { requests, sent: () => Promise.all(pending) };
+  return log;
 }

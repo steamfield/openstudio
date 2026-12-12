@@ -1,6 +1,5 @@
 /** Tests how the OpenData client reports failures: refusals, unsafe sign-up URLs, broken bodies, rejected fetches and aborts. */
 
-import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { createOpenDataClient, OpenDataError } from './client';
 import { answerOpenData, BASE, json } from './client.test-support';
@@ -297,16 +296,23 @@ describe('failures', () => {
   });
 
   it('reports a rejected fetch as unreachable, keeping the cause', async () => {
-    answerOpenData(() => HttpResponse.error());
-    const client = createOpenDataClient({ baseUrl: BASE });
+    const transportCause = new TypeError('fetch failed');
+    // MSW creates its own network error. This case needs the exact transport object to
+    // prove that the client preserves it, so supply this one exceptional fetch directly.
+    const client = createOpenDataClient({
+      baseUrl: BASE,
+      fetch: async () => {
+        throw transportCause;
+      },
+    });
 
     const error = await rejection(client.discover(['x'], {}));
 
     expect(error).toBeInstanceOf(OpenDataError);
     expect((error as OpenDataError).kind).toBe('network');
     expect((error as Error).message).toBe('Couldn’t reach OpenData.');
-    // The cause is the TypeError Node's `fetch` rejects with for a failed connection.
     const cause = (error as Error).cause;
+    expect(cause).toBe(transportCause);
     expect(cause).toBeInstanceOf(TypeError);
     expect((cause as Error).message).toBe('fetch failed');
   });

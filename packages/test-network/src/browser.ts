@@ -4,7 +4,7 @@
  * worker: a worker sees neither a request's abort nor only the headers the app set, and it sits
  * between the page and every Vite module and local-server request. The page's own origin reaches
  * the real network, any other origin needs a handler, and handlers a test adds with
- * `network.use(...)` are dropped after it. Each project's `browser-setup.ts` runs `wireBrowserNetwork`, and its `test/network` module re-exports `network`. `site-browser-network` is not wired: its tests hold and fail requests through the page's DevTools session, which a second interceptor in the page would conflict with.
+ * `network.use(...)` are dropped after it. Each project's network setup runs `wireBrowserNetwork`, and its `test/network` module re-exports `network`. `site-browser-network` is not wired: its tests hold and fail requests through the page's DevTools session, which a second interceptor in the page would conflict with.
  */
 import { FetchInterceptor } from '@mswjs/interceptors/fetch';
 import { XMLHttpRequestInterceptor } from '@mswjs/interceptors/XMLHttpRequest';
