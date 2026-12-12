@@ -4,7 +4,7 @@
  * basename is used twice. Run with `bun test scripts/test-layout.test.ts`.
  */
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { checkTestLayout, mappedFolders, MAX_TEST_LINES } from './test-layout';
 
 const ROOT = new URL('..', import.meta.url).pathname;
@@ -90,9 +90,16 @@ describe('checkTestLayout', () => {
 
 test('the repo test tree matches docs/test-map.md, the size cap and unique names', () => {
   const map = readFileSync(`${ROOT}docs/test-map.md`, 'utf8');
-  const tracked = Bun.spawnSync(['git', 'ls-files', '-z'], { cwd: ROOT }).stdout.toString().split('\0');
+  // A remote checkout synced by rr leaves out `.claude/`. Folders and files under a top-level
+  // directory this checkout doesn't have are not checked here; CI's full checkout checks them.
+  const present = (path: string) => existsSync(`${ROOT}${path.split('/')[0]}`);
+  const tracked = Bun.spawnSync(['git', 'ls-files', '-z'], { cwd: ROOT })
+    .stdout.toString()
+    .split('\0')
+    .filter(present);
   const files = tracked
     .filter((path) => /\.(test|spec)\.tsx?$/.test(path))
     .map((path) => ({ path, lines: readFileSync(`${ROOT}${path}`, 'utf8').trimEnd().split('\n').length }));
-  expect(checkTestLayout({ files, mapped: mappedFolders(map), sources: new Set(tracked) })).toEqual([]);
+  const mapped = mappedFolders(map).filter(present);
+  expect(checkTestLayout({ files, mapped, sources: new Set(tracked) })).toEqual([]);
 });
