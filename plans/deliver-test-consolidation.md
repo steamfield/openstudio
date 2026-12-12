@@ -223,7 +223,7 @@ Scaffold: 468bbf36
 | a | M | apps/web/src/editor/, apps/web/src/steps/visualize/, apps/web/src/ui/ | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-4a | |
 | b | M | apps/web/src/assistant/, apps/web/src/steps/data/, apps/web/src/steps/publish/, apps/web/src/library/, apps/web/src/opendata/, apps/web/src/admin/ | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-4b | |
 | c | M | apps/api/tests/, apps/api/src/main.ts, apps/api/src/local-store.ts | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-4c | |
-| d | M | apps/site/src/components/landing/, apps/site/src/demo/, apps/site/src/docs-demos/ | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-4d | |
+| d | M | apps/site/src/components/landing/, apps/site/src/demo/, apps/site/src/docs-demos/ | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-4d | |
 
 Lanes edit test files only inside their folders.
 #### Lane 4/a brief (editor and visualize duplicates)
@@ -314,6 +314,7 @@ Lanes 5/a and 5/c add Vitest, node or `bun test` cases for moved Playwright case
 - Phase 2 review: no blocks; two follow-ups assigned to phase 4 (the Show-more grouped label to 4/a; the clock not reaching the attributed file store to 4/c).
 - Phase 2 gate (with phase 3): `rr vitest-ci` on prod all six shards green (12,019 tests), `rr gate` 10/10. The disk test fails on Linux with `bfree` in place of `bavail` and passes restored.
 - 4/c merged: API duplicates removed per the appendix (member-scope/charts whole file, one accounts route row, the 421 repeat, origin Host into guards, the 413 half, map-regressions and map.test repeats, server.test to health over a socket, presence guard probe); MCP map saving pinned by the existing memory-store tests, each seen failing with the strip removed from its path; openLocalStore moved to src/local-store.ts and takes the accounts clock (clock test over the real file store). Four map tests split by behavior. API test files outside the touched ones were not audited for oversized tests (none in the >8 s list; bun test files are fast).
+- 4/d merged after one fix round: per-landing full plays keep only what describeDemo lacks; four takeover analytics tests became case 6's `[play, takeover]` check; target identity checked in case 1 for every demo; pin, caption and 40rem repeats share helpers in landing-demo.ts; demo-pointer:2836 deleted, maps:148 trimmed; three oversized tests split (WalkthroughIsland seek/Play 11.9 s to 2.9 s). Fix round: a product bug, the data phone still drawn at 316 px so its title was 21 px against the live 20 px; now drawn at 301 px and the full 40rem check is back.
 
 ## Follow-ups
 - No test covers a Visualize consumer mounting with a mark already set (a Visualize change pressed from the Data step, which unmounts Visualize). The hand-editable second pass never reached that path, because Visualize tabs force-mount.

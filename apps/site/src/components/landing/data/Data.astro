@@ -10,11 +10,11 @@
  * so readers without JavaScript see what the script ends on. The frame enters as
  * `scale-in-media`.
  */
-import { DATA_PHONE_HEIGHT, DATA_STILLS, dataCopy } from '../../../landing/data';
+import { DATA_STILLS, dataCopy } from '../../../landing/data';
 import { staticSvg } from '../../../lib/studio-demo';
 import SectionHead from '../../shared/SectionHead.astro';
 import { endDataProject } from './data-state';
-import { DATA_PHONE_STILL, DataDemo } from './DataDemo';
+import { DATA_COMPACT_PHONE_STILL, DATA_PHONE_STILL, DataDemo } from './DataDemo';
 import '../../shared/chart-fonts';
 
 const project = endDataProject();
@@ -29,8 +29,8 @@ const phone = staticSvg(project, {
   idPrefix: 'data-phone',
 });
 const compactPhone = staticSvg(project, {
-  width: DATA_PHONE_STILL.width,
-  height: DATA_PHONE_HEIGHT,
+  width: DATA_COMPACT_PHONE_STILL.width,
+  height: DATA_COMPACT_PHONE_STILL.height,
   chromeLayout: 'subtract',
   idPrefix: 'data-compact-phone',
 });

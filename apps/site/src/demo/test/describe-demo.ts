@@ -4,6 +4,8 @@
  */
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
+import { initAnalytics } from '../../lib/analytics';
+import { fakeSdk } from '../../lib/analytics.test-support';
 import {
   COARSE_POINTER_QUERY,
   compileScript,
@@ -12,6 +14,7 @@ import {
   type DemoStep,
   type DemoTarget,
   type DemoTiming,
+  describeTarget,
   resolveTarget,
 } from '..';
 import {
@@ -96,6 +99,44 @@ export function readerControl(
   return control;
 }
 
+/** The element a reader's role query finds for `target`, scoped as the target is. */
+function readerQuery(root: Locator, target: DemoTarget): Locator {
+  const scope = target.within ? readerQuery(root, target.within) : root;
+  return scope.getByRole(target.role as Parameters<Locator['getByRole']>[0], {
+    name: target.name,
+    exact: true,
+  });
+}
+
+let demoSdk: ReturnType<typeof fakeSdk> | undefined;
+/**
+ * The page's analytics on a fake SDK, started once per test file (analytics starts once per page),
+ * with the calls recorded so far cleared. Every demo test in a file that reads captures uses it,
+ * so the order the tests run in can't leave one of them reading an SDK that never loaded.
+ */
+export async function recordDemoAnalytics(): Promise<ReturnType<typeof fakeSdk>> {
+  if (!demoSdk) {
+    const sdk = fakeSdk();
+    await initAnalytics({ key: 'phc_demo_contract', site: 'openstudio' }, sdk.load);
+    sdk.fireLoaded();
+    demoSdk = sdk;
+  }
+  demoSdk.calls.length = 0;
+  return demoSdk;
+}
+
+/** The `demo_interacted` captures for one demo id, as the SDK received them. */
+export function capturesFor(sdk: ReturnType<typeof fakeSdk>, id: string): unknown[][] {
+  return sdk.calls.filter(
+    (call) =>
+      call[1] === 'demo_interacted' &&
+      typeof call[2] === 'object' &&
+      call[2] !== null &&
+      'demo' in call[2] &&
+      call[2].demo === id,
+  );
+}
+
 /** Case 1's real reader walk, also used by the fixture's negative harness probes. */
 export async function walkDemoAsReader<State>(
   entry: DemoEntry,
@@ -108,10 +149,15 @@ export async function walkDemoAsReader<State>(
     expect(view.read(), 'Reset must leave the server end state.').not.toEqual(server);
   const walked: State[] = [view.read()];
   for (const { step } of compileScript(harness.script, FAST_TIMING).steps) {
-    if ('target' in step)
+    if ('target' in step) {
       await expect
         .poll(() => resolveTarget(htmlRoot(view), step.target))
         .toBeInstanceOf(HTMLElement);
+      expect(
+        resolveTarget(htmlRoot(view), step.target),
+        `The ${describeTarget(step.target)} target must be the control a reader's query finds`,
+      ).toBe(readerQuery(view.root, step.target).element());
+    }
     if (!(await harness.act?.(step, view.root))) {
       if (
         step.kind === 'paste' ||
@@ -347,6 +393,7 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
     for (const takeover of ['key', 'click'])
       it(`case 6: trusted ${takeover} takeover stops the script and reader edits keep real Undo labels`, async () => {
         holdClock({ script: harness.script, timing: entry.kind === 'landing' ? {} : FAST_TIMING });
+        const sdk = await recordDemoAnalytics();
         const view = await mount({ timing: slow });
         if (entry.kind === 'landing') await expect.element(control(view, 'Pause')).toBeVisible();
         else await press(view, 'Play');
@@ -377,6 +424,14 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         await expect.poll(view.read).toEqual(edited);
         await advancePastScript(slow);
         expect(view.read()).toEqual(edited);
+        // A landing reports its autoplay, a walkthrough the reader's Play, then the takeover once.
+        expect(capturesFor(sdk, entry.id)).toEqual(
+          ['play', 'takeover'].map((action) => [
+            'capture',
+            'demo_interacted',
+            { demo: entry.id, page: location.pathname, action },
+          ]),
+        );
       });
     it('case 7: play preserves focus, scroll and location and makes no download', async () => {
       holdClock({ script: harness.script, timing: entry.kind === 'landing' ? {} : FAST_TIMING });

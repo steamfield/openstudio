@@ -2832,55 +2832,6 @@ describe('controller rebuilds and analytics', () => {
     ]);
     expect(seen(region)).toEqual(view(FINAL));
   });
-
-  test('an identified demo captures actions and seek chapters without sending error text', async () => {
-    const sdk = await captureDemos();
-    const failure = new Error('Private measurement detail');
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const script = [
-      chapter(
-        'Capture actions',
-        [
-          drag(
-            { role: 'textbox', name: 'Title' },
-            () => {
-              throw failure;
-            },
-            20,
-          ),
-        ],
-        CHECKPOINTS[0],
-      ),
-    ];
-    await render(<Fixture label="Analytics" id="docs/fixture" script={script} autoplay={false} />);
-    const region = island('Analytics');
-    await motionReady(region);
-    await userEvent.click(region.getByRole('button', { name: 'Capture actions' }));
-    await status(region, 'ready');
-    await userEvent.click(control(region, 'Play demo'));
-    await status(region, 'done');
-    expect(sdk.calls).toEqual([
-      [
-        'capture',
-        'demo_interacted',
-        { demo: 'docs/fixture', page: location.pathname, action: 'seek', chapter: 0 },
-      ],
-      [
-        'capture',
-        'demo_interacted',
-        { demo: 'docs/fixture', page: location.pathname, action: 'play' },
-      ],
-      [
-        'capture',
-        'demo_interacted',
-        { demo: 'docs/fixture', page: location.pathname, action: 'error' },
-      ],
-    ]);
-    expect(logged.mock.calls).toEqual([
-      ['The Analytics demo stopped before its end, so it shows its end state.', failure],
-    ]);
-    expect(seen(region)).toEqual(view(END));
-  });
 });
 
 test('reader input during a checkpoint redraw takes over and drops its pending seek result', async () => {

@@ -17,16 +17,19 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { cdp, type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { demoEntry, LIVE_UNAVAILABLE_TEXT, resolveTarget } from '../../../demo';
+import { demoEntry, LIVE_UNAVAILABLE_TEXT } from '../../../demo';
 import { describeDemo } from '../../../demo/test/describe-demo';
 import {
   browserMatches,
+  drawingBox,
+  expectPhoneBoxAcross40rem,
   holdClock,
   playUntil,
   playUntilReady,
   preferReducedMotion,
-  recordBarCaptions,
+  recordDockedRun,
   region,
+  typedCaptions,
 } from '../../../demo/test/landing-demo';
 import { FAST_TIMING } from '../../../demo/test/timing';
 import {
@@ -41,14 +44,11 @@ import {
   DATA_SUBTITLE,
   DATA_TITLE,
 } from '../../../landing/data';
-import { initAnalytics } from '../../../lib/analytics';
-import { fakeSdk } from '../../../lib/analytics.test-support';
 import { staticSvg } from '../../../lib/studio-demo';
 import { chartSvg } from '../../../test/chart-svg';
-import { DATA_PHONE_STILL, DataDemo } from './DataDemo';
+import { DATA_COMPACT_PHONE_STILL, DATA_PHONE_STILL, DataDemo } from './DataDemo';
 import { endDataProject } from './data-state';
 
-const TARGETS = DATA_SCRIPT.flatMap((step) => ('target' in step ? [step.target] : []));
 const SAMPLE_SUGGESTIONS = [
   { name: 'Bar', reason: 'Compares seats by party, with room for long names' },
   { name: 'Column', reason: 'Compares seats by party in upright columns' },
@@ -192,7 +192,7 @@ function showServerRender(label: string): Locator {
         `<div data-still="${id}">${staticSvg(project, { width, height, idPrefix: `data-${id}` })}</div>`,
     ).join('') +
     `<div data-still="phone">${staticSvg(project, { width: DATA_PHONE_STILL.width, height: DATA_PHONE_STILL.height, chromeLayout: 'subtract', idPrefix: 'data-phone' })}</div>` +
-    `<div data-still="compact-phone">${staticSvg(project, { width: DATA_PHONE_STILL.width, height: DATA_PHONE_HEIGHT, chromeLayout: 'subtract', idPrefix: 'data-compact-phone' })}</div>`;
+    `<div data-still="compact-phone">${staticSvg(project, { ...DATA_COMPACT_PHONE_STILL, chromeLayout: 'subtract', idPrefix: 'data-compact-phone' })}</div>`;
   const slot = 'BUILD_TIME_SVG';
   const host = document.createElement('div');
   host.innerHTML = renderToString(
@@ -359,9 +359,7 @@ describe('the data demo', () => {
     const server = showServerRender('Phone still');
     const still = shownChart(server);
     if (!still) throw new Error('No phone still was drawn.');
-    const stillSvg = chartSvg(still);
-    const stillBox = stillSvg.getBoundingClientRect();
-    const intrinsicHeight = stillSvg.viewBox.baseVal.height;
+    const phone = drawingBox(chartSvg(still));
     server.element().remove();
     await render(
       <section aria-label="Phone live" style={{ paddingInline: 20 }}>
@@ -371,19 +369,7 @@ describe('the data demo', () => {
     const demo = region('Phone live');
     await expect.element(demo.getByRole('table')).toBeInTheDocument();
     await expect.element(chart(demo)).toBeVisible();
-    const measured = () => {
-      const svg = chartSvg(chart(demo).element());
-      const box = svg.getBoundingClientRect();
-      return { width: box.width, height: box.height, intrinsicHeight: svg.viewBox.baseVal.height };
-    };
-    await expect
-      .poll(measured)
-      .toEqual({ width: stillBox.width, height: stillBox.height, intrinsicHeight });
-    const phone = measured();
-    await page.viewport(768, 900);
-    await expect.poll(() => measured().height).toBeGreaterThan(phone.height);
-    await page.viewport(375, 667);
-    await expect.poll(measured).toEqual(phone);
+    await expectPhoneBoxAcross40rem(phone, () => chartSvg(chart(demo).element()), drawingBox);
   });
 
   test('fits the phone chart, bar and three title fields in one screen', async () => {
@@ -407,10 +393,11 @@ describe('the data demo', () => {
     }
   });
 
-  test('the end state equals the server render, drawn at the same size, and every script target resolves to the control a reader finds', async () => {
+  // The contract checks the played state against the server render (case 2) and each target
+  // against a reader's query (case 1); this adds the drawing itself, still by still.
+  test('the played chart draws the server still’s texts at each still’s size', async () => {
     const demo = await playedDemo('Live data');
     const server = showServerRender('Server data');
-    expect(seen(demo)).toEqual(seen(server));
     expect(drawnTexts(demo)).toEqual(drawnTexts(server));
     for (const still of DATA_STILLS) {
       await page.viewport(still.id === 'wide' ? 1280 : 390, 900);
@@ -428,12 +415,6 @@ describe('the data demo', () => {
         height: still.id === 'narrow' ? DATA_PHONE_HEIGHT : still.height,
       });
       expect(drawnTexts(demo)).toEqual(drawnTexts(server));
-    }
-
-    const root = demo.element();
-    for (const target of TARGETS) {
-      const byRole = demo.getByRole(target.role as 'button', { name: target.name, exact: true });
-      expect(resolveTarget(root, target)).toBe(byRole.element());
     }
   });
 
@@ -725,16 +706,6 @@ function islandHalfInViewport(island: Element): Promise<void> {
   });
 }
 
-/** A field's initial caption and each prefix of the script's typed text. */
-function fieldCaptions(label: string, text: string): string[] {
-  return [
-    `${label}`,
-    ...Array.from(text, (_, index) => `${label} ${text.slice(0, index + 1)}`).filter(
-      (value) => !value.endsWith(' '),
-    ),
-  ];
-}
-
 /** The rendered suggestions list's height, including its reserved room. */
 function suggestionsHeight(demo: Locator): number {
   return demo
@@ -902,30 +873,27 @@ describe('the stacked data demo', () => {
   test('shows every script caption in order and keeps the chart top fixed throughout a full docked run', async () => {
     const demo = await dockedDemo();
     const bar = demo.getByRole('group', { name: 'Demo controls' });
-    const recorder = recordBarCaptions(bar);
-    onTestFinished(recorder.stop);
-    const stage = stageOf(demo.getByRole('group', { name: 'Demo controls' }));
-    const offset = () =>
-      stage.getBoundingClientRect().top - demo.element().getBoundingClientRect().top;
-    const offsets = [offset()];
-    const observer = new MutationObserver(() => offsets.push(offset()));
-    observer.observe(bar.element(), { subtree: true, childList: true, characterData: true });
-    onTestFinished(() => observer.disconnect());
+    const stage = stageOf(bar);
+    const run = recordDockedRun(
+      bar,
+      () => stage.getBoundingClientRect().top - demo.element().getBoundingClientRect().top,
+    );
+    const origin = run.offsets();
     viewStage(demo);
     await playUntil(bar.getByRole('button', { name: 'Replay demo' }), { stepMs: 20 });
-    expect(recorder.captions()).toEqual([
+    expect(run.captions()).toEqual([
       '',
       'Use the sample table',
       'Bar',
-      ...DATA_EDITS.flatMap(({ party, seats }) => fieldCaptions(party, seats)),
+      ...DATA_EDITS.flatMap(({ party, seats }) => typedCaptions(party, seats)),
       'Column',
       DATA_PICK.name,
-      ...fieldCaptions('Title', DATA_TITLE),
-      ...fieldCaptions('Subtitle', DATA_SUBTITLE),
-      ...fieldCaptions('Source', DATA_SOURCE),
+      ...typedCaptions('Title', DATA_TITLE),
+      ...typedCaptions('Subtitle', DATA_SUBTITLE),
+      ...typedCaptions('Source', DATA_SOURCE),
       '',
     ]);
-    expect([...new Set(offsets)]).toEqual([offsets[0]]);
+    expect(run.offsets()).toEqual(origin);
     expect(seen(demo)).toEqual({
       tab: 'Paste a table',
       text: DATA_EDITED_CSV,
@@ -1228,33 +1196,4 @@ describeDemo(demoEntry('landing/data'), {
       unmount: rendered.unmount,
     };
   },
-});
-
-test('data demo reports the reader takeover with its registered analytics id', async () => {
-  const sdk = fakeSdk();
-  await initAnalytics({ key: 'phc_demo_test', site: 'openstudio' }, sdk.load);
-  sdk.fireLoaded();
-  sdk.calls.length = 0;
-  holdClock();
-  await render(
-    <section aria-label="Data analytics">
-      <DataDemo timing={FAST_TIMING} />
-    </section>,
-  );
-  const root = region('Data analytics');
-  await expect.element(root.getByRole('button', { name: 'Pause demo' })).toBeVisible();
-  await root.getByRole('textbox', { name: 'Paste a table', exact: true }).click();
-  await expect.element(root.getByRole('button', { name: 'Replay demo' })).toBeVisible();
-  expect(sdk.calls.filter((call) => call[1] === 'demo_interacted')).toEqual([
-    [
-      'capture',
-      'demo_interacted',
-      { demo: 'landing/data', action: 'play', page: location.pathname },
-    ],
-    [
-      'capture',
-      'demo_interacted',
-      { demo: 'landing/data', action: 'takeover', page: location.pathname },
-    ],
-  ]);
 });

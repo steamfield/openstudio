@@ -24,16 +24,21 @@ import {
   advanceDemoClock,
   browserMatches,
   currentCaption,
+  drawingBox,
+  expectPhoneBoxAcross40rem,
   finishDockedRun,
   holdClock,
+  pinnedChart,
+  pinnedDrawing,
   playUntil,
   preferReducedMotion,
-  recordBarCaptions,
+  recordDockedRun,
   region,
+  scrollTopTo,
   stageOffset,
+  typedCaptions,
   walkScript,
 } from '../../../demo/test/landing-demo';
-import { scriptTargets } from '../../../demo/test/script-targets';
 import {
   ANNOTATE_CHART_SIZES,
   ANNOTATE_PHONE_HEIGHT,
@@ -44,8 +49,6 @@ import {
   NOTE_FIRST_TEXT,
   NOTE_TEXT,
 } from '../../../landing/annotate';
-import { initAnalytics } from '../../../lib/analytics';
-import { fakeSdk } from '../../../lib/analytics.test-support';
 import { seriesNames } from '../../../lib/studio-data';
 import { specFor, staticSvg } from '../../../lib/studio-demo';
 import { pointAlongLine } from '../../../test/chart-points';
@@ -149,17 +152,19 @@ beforeEach(async () => {
 });
 
 describe('the annotate demo', () => {
-  it("resolves each of the script's targets when the script reaches it", async () => {
+  // The contract's case 1 already walks this script and checks each target is the control a
+  // reader's query finds and that the walk reaches the server's end state. This walk adds what
+  // only the annotate script has: the kinds of control it presses, the first one sitting on the
+  // chart, and where its drag leaves the note, which depends on the walk before it.
+  it("walks the script's controls on the chart and drops the note where a live end state draws it", async () => {
     preferReducedMotion();
     await render(<Island label="Annotate demo" />);
     const island = region('Annotate demo');
     await expect.element(undoButton(island)).toHaveTextContent(MOVE_LABEL);
     await expect.element(liveChart(island)).toBeVisible();
     await undoAll(island);
-    await expect.element(undoButton(island)).toHaveTextContent('Nothing to undo yet');
 
     const walked = await walkScript(island.element() as HTMLElement, ANNOTATE_SCRIPT);
-    expect(walked).toHaveLength(scriptTargets(ANNOTATE_SCRIPT).length);
     const first = walked[0];
     if (!first) throw new Error('The script reached no press target.');
     expect({
@@ -173,7 +178,6 @@ describe('the annotate demo', () => {
       'input',
       'button',
     ]);
-    await expect.element(undoButton(island)).toHaveTextContent(MOVE_LABEL);
     await render(<Island label="Walked drop reference" />);
     const reference = region('Walked drop reference');
     await expect
@@ -196,11 +200,11 @@ describe('the annotate demo', () => {
       .toEqual({ left: true, top: true });
   });
 
-  it('ends a full play in the state the server renders, with the drop as one Move step', async () => {
+  // The contract's case 2 checks a full play ends in the server's panel and chart; this play adds
+  // the Undo labels it passes through, the note's place against the static render, and that the
+  // drop's frames left one step, each read from the state the play before it left.
+  it('a full play passes through each note step, drops the note where the still draws it and records the drop as one Move', async () => {
     browserMatches(COARSE_POINTER_QUERY, true);
-    const serverIsland = document.createElement('div');
-    serverIsland.innerHTML = renderToString(<Island label="Server render" />);
-    document.body.append(serverIsland);
     await render(<Island label="Played" />);
     const played = region('Played');
     // The beats at the page's own pace: the note is added, written, then dragged and dropped.
@@ -212,10 +216,6 @@ describe('the annotate demo', () => {
       .toHaveTextContent(`Undo: Edit the note “${NOTE_FIRST_TEXT}”`);
     await expect.element(undoButton(played)).toHaveTextContent(MOVE_LABEL);
     await expect.element(played.getByRole('button', { name: 'Replay demo' })).toBeVisible();
-
-    const expected = { pressed: ['Amazon'], fields: [`Text: ${NOTE_TEXT}`], undo: MOVE_LABEL };
-    expect(panelOf(played)).toEqual(expected);
-    expect(panelOf(region('Server render'))).toEqual(expected);
 
     // The note sits where the server's end state draws it, at the same size. The
     // static renderer measures text by estimate, so the two agree to a few pixels;
@@ -249,7 +249,6 @@ describe('the annotate demo', () => {
     // Every step is one Undo: the drag's frames left no steps of their own.
     expect(await undoAll(played)).toEqual(END_STEPS);
     await expect.element(undoButton(played)).toHaveTextContent('Nothing to undo yet');
-    serverIsland.remove();
   });
 
   it("a reader's drag of the note records its own Move", async () => {
@@ -367,12 +366,8 @@ describe('the stacked annotate desk', () => {
       .elements()
       .find((image) => chartSvg(image).getBoundingClientRect().width > 0);
     if (!still) throw new Error('The server has no visible phone drawing.');
-    const box = chartSvg(still).getBoundingClientRect();
-    const intrinsicHeight = chartSvg(still).viewBox.baseVal.height;
-    expect(intrinsicHeight).toBe(ANNOTATE_PHONE_HEIGHT);
-    const stillType = [...chartSvg(still).querySelectorAll('text')].map(
-      (text) => getComputedStyle(text).fontSize,
-    );
+    const phone = drawingBox(chartSvg(still));
+    expect(phone.intrinsicHeight).toBe(ANNOTATE_PHONE_HEIGHT);
     server.remove();
     await render(
       <div style={{ paddingInline: 20 }}>
@@ -380,29 +375,10 @@ describe('the stacked annotate desk', () => {
       </div>,
     );
     const island = region('Live box');
-    const chart = island.getByRole('img', { name: /^Line chart showing/ });
+    const chart = liveChart(island);
     await expect.element(island.getByRole('table')).toBeInTheDocument();
     await expect.element(chart).toBeVisible();
-    const measured = () => {
-      const svg = chartSvg(chart.element());
-      const live = svg.getBoundingClientRect();
-      return {
-        width: live.width,
-        height: live.height,
-        intrinsicHeight: svg.viewBox.baseVal.height,
-      };
-    };
-    await expect.poll(measured).toEqual({ width: box.width, height: box.height, intrinsicHeight });
-    expect(
-      [...chartSvg(chart.element()).querySelectorAll('text')]
-        .map((text) => getComputedStyle(text).fontSize)
-        .sort(),
-    ).toEqual(stillType.sort());
-    const phone = measured();
-    await page.viewport(768, 900);
-    await expect.poll(() => measured().height).toBeGreaterThan(phone.height);
-    await page.viewport(375, 667);
-    await expect.poll(measured).toEqual(phone);
+    await expectPhoneBoxAcross40rem(phone, () => chartSvg(chart.element()), drawingBox);
   });
 
   it.each([
@@ -521,28 +497,18 @@ describe('the stacked annotate desk', () => {
     const bar = island.getByRole('group', { name: 'Demo controls' });
     await expect.element(bar).toBeVisible();
     await expect.element(island.getByRole('img', { name: /^Line chart showing/ })).toBeVisible();
-    const recorded = recordBarCaptions(bar);
-    const origin = stageOffset(island);
-    const offsets = new Set([origin]);
-    const observer = new MutationObserver(() => offsets.add(stageOffset(island)));
-    observer.observe(bar.element(), { childList: true, characterData: true, subtree: true });
-    onTestFinished(() => {
-      recorded.stop();
-      observer.disconnect();
-    });
+    const run = recordDockedRun(bar, () => stageOffset(island));
+    const origin = run.offsets();
     await finishDockedRun(island);
-    expect(recorded.captions()).toEqual([
+    expect(run.captions()).toEqual([
       '',
       'Highlight Amazon',
       'Add a note at Amazon’s 2024 value',
-      'Text',
-      ...Array.from(NOTE_TEXT, (_, index) => `Text ${NOTE_TEXT.slice(0, index + 1)}`).filter(
-        (value) => !value.endsWith(' '),
-      ),
+      ...typedCaptions('Text', NOTE_TEXT),
       'Drag the note to open space',
       '',
     ]);
-    expect([...offsets]).toEqual([origin]);
+    expect(run.offsets()).toEqual(origin);
     expect(panelOf(island)).toEqual({
       pressed: ['Amazon'],
       fields: [`Text: ${NOTE_TEXT}`],
@@ -837,23 +803,9 @@ describe('the stacked annotate desk', () => {
   });
 });
 
-/** The pin is an inert duplicate outside the island's accessibility tree. */
-function pinnedChart() {
-  return page.getByRole('region', { name: 'Pinned chart', includeHidden: true });
-}
-
-/** Reads only the duplicate's drawing, so the full chart cannot satisfy an assertion. */
-function pinnedDrawing() {
-  return pinnedChart().getByRole('img', { name: /^Line chart showing/, includeHidden: true });
-}
-
 /** Positions the fields at the pin boundary without focusing or moving a control. */
 function scrollPanel(island: Locator, top = 240) {
-  const panel = island.getByRole('region', { name: 'Annotate' });
-  window.scrollTo({
-    top: window.scrollY + panel.element().getBoundingClientRect().top - top,
-    behavior: 'instant',
-  });
+  scrollTopTo(island.getByRole('region', { name: 'Annotate' }), top);
 }
 
 /** A real phone island with enough surrounding page to scroll past both chart and fields. */
@@ -880,12 +832,11 @@ async function pinnedIsland() {
 }
 
 describe('the pinned annotate fields', () => {
-  it('previews note keystrokes and highlight changes in the pin and restores both with Undo', async () => {
+  it('previews each note keystroke in the pin and Undo restores the note', async () => {
     const island = await pinnedIsland();
     scrollPanel(island);
     await expect.element(pinnedChart()).toBeVisible();
     await expect.element(pinnedDrawing().getByText(NOTE_TEXT, { exact: true })).toBeVisible();
-    await expect.element(pinnedDrawing().getByText('Amazon', { exact: true })).toBeVisible();
     const field = island.getByRole('textbox', { name: 'Text', exact: true });
     await userEvent.fill(field, 'Revenue');
     await expect.element(pinnedDrawing().getByText('Revenue', { exact: true })).toBeVisible();
@@ -894,6 +845,18 @@ describe('the pinned annotate fields', () => {
     await userEvent.keyboard('{Enter}');
     await undoButton(island).click();
     await expect.element(pinnedDrawing().getByText(NOTE_TEXT, { exact: true })).toBeVisible();
+    expect(panelOf(island)).toEqual({
+      pressed: ['Amazon'],
+      fields: [`Text: ${NOTE_TEXT}`],
+      undo: MOVE_LABEL,
+    });
+  });
+
+  it('redraws a highlight change in the pin and Undo restores the highlight', async () => {
+    const island = await pinnedIsland();
+    scrollPanel(island);
+    await expect.element(pinnedChart()).toBeVisible();
+    await expect.element(pinnedDrawing().getByText('Amazon', { exact: true })).toBeVisible();
     await island
       .getByRole('radiogroup', { name: 'Highlight' })
       .getByText('Apple', { exact: true })
@@ -935,27 +898,27 @@ describe('the pinned annotate fields', () => {
     });
   });
 
-  it('keeps the edited note and highlighted line drawn at keyboard heights', async () => {
+  // How the pin follows a keyboard's height is the shared hook's, tested once in the desk landing;
+  // this keeps annotate's content in the pin at its smallest, DemoFrame's default 120px floor.
+  it('keeps the edited note and highlighted line drawn in a pin at the 120px keyboard floor', async () => {
     const island = await pinnedIsland();
     scrollPanel(island);
     await expect.element(pinnedChart()).toBeVisible();
-    for (const height of [400, 320]) {
-      await page.viewport(375, height);
-      scrollPanel(island, height - 350);
-      await expect.element(pinnedChart()).toBeVisible();
-      await expect
-        .poll(() => chartSvg(pinnedDrawing().element()).getBoundingClientRect().height)
-        .toBe(height - 200 < 120 ? 120 : height - 200);
-      const draft = `Revenue at ${height}`;
-      const field = island.getByRole('textbox', { name: 'Text', exact: true });
-      field.element().focus({ preventScroll: true });
-      await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}');
-      await userEvent.keyboard(draft);
-      await expect.element(pinnedDrawing().getByText(draft, { exact: true })).toBeVisible();
-      await expect
-        .element(pinnedDrawing().getByLabelText('Amazon: line with 6 data points', { exact: true }))
-        .toBeInTheDocument();
-    }
+    await page.viewport(375, 320);
+    scrollPanel(island, -30);
+    await expect.element(pinnedChart()).toBeVisible();
+    await expect
+      .poll(() => chartSvg(pinnedDrawing().element()).getBoundingClientRect().height)
+      .toBe(120);
+    const draft = 'Revenue at 320';
+    const field = island.getByRole('textbox', { name: 'Text', exact: true });
+    field.element().focus({ preventScroll: true });
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}');
+    await userEvent.keyboard(draft);
+    await expect.element(pinnedDrawing().getByText(draft, { exact: true })).toBeVisible();
+    await expect
+      .element(pinnedDrawing().getByLabelText('Amazon: line with 6 data points', { exact: true }))
+      .toBeInTheDocument();
   });
 });
 
@@ -1040,38 +1003,6 @@ describeDemo(demoEntry('landing/annotate'), {
       unmount: rendered.unmount,
     };
   },
-});
-
-it('reports reader takeover for landing/annotate', async () => {
-  const sdk = fakeSdk();
-  await initAnalytics({ key: 'phc_annotate_test', site: 'openstudio' }, sdk.load);
-  sdk.fireLoaded();
-  sdk.calls.length = 0;
-  holdClock();
-  await render(<Island label="Analytics" />);
-  const root = region('Analytics');
-  await expect.element(root.getByRole('button', { name: 'Pause demo' })).toBeVisible();
-  const target = root.getByRole('button', { name: 'Add a note at Amazon’s 2024 value' });
-  await expect.element(target).toBeInTheDocument();
-  target.element().focus();
-  await userEvent.keyboard('{Shift}');
-  await expect.element(root.getByRole('button', { name: 'Replay demo' })).toBeVisible();
-  expect(
-    sdk.calls.filter(
-      (call) =>
-        call[1] === 'demo_interacted' &&
-        typeof call[2] === 'object' &&
-        call[2] !== null &&
-        'action' in call[2] &&
-        call[2].action === 'takeover',
-    ),
-  ).toEqual([
-    [
-      'capture',
-      'demo_interacted',
-      { demo: 'landing/annotate', page: location.pathname, action: 'takeover' },
-    ],
-  ]);
 });
 
 function highlightOptions(island: Locator) {
