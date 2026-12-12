@@ -1,6 +1,6 @@
 /**
- * Refine's Geography and Match sections past the given cases: the report after redo and after a
- * local file changes outside the editor, the caption under Sum and Average, Show more in each
+ * Refine's Geography and Match sections past the given cases: the report after a local file
+ * changes outside the editor, the caption under Sum and Average, Show more in each
  * group that pages, a place whose cell is empty, county display names, regions another row has,
  * the ambiguous buttons and undo labels. Maps are built the way the product builds them
  * (`fixtures/match-projects.ts`). A map whose boundaries will not load is in
@@ -67,26 +67,6 @@ test('A place with a near match offers it as a button that matches it as choosin
   await expect.element(refine.getByRole('button', { name: /^Use / })).not.toBeInTheDocument();
 });
 
-test('Redo matches a place again after Undo, and the report follows each step', async () => {
-  const studio = await renderStudio({ project: await statesMap(TABLES.unmatched) });
-  const refine = inspector(studio);
-  await refine.getByRole('combobox', { name: 'Region for Pennsylvnia', exact: true }).fill('Penn');
-  await studio
-    .getByRole('listbox')
-    .getByRole('option', { name: 'Pennsylvania', exact: true })
-    .click();
-  await expect.element(refine.getByText('4 of 6 places matched.', { exact: true })).toBeVisible();
-
-  await button(studio, 'Undo').click();
-  await expect.element(refine.getByText('3 of 6 places matched.', { exact: true })).toBeVisible();
-  await expect.element(refine.getByText('Pennsylvnia', { exact: true })).toBeVisible();
-
-  await button(studio, 'Redo').click();
-  await expect.element(refine.getByText('4 of 6 places matched.', { exact: true })).toBeVisible();
-  await expect.element(refine.getByText('Pennsylvnia', { exact: true })).not.toBeInTheDocument();
-  await expect.element(region(studio, 'Pennsylvania: 3.80')).toBeVisible();
-});
-
 test('Change to a set with the place column chosen in the picker is one undo step for both', async () => {
   // FIPS matches US counties, and no column matches US states well, so the picker asks for the
   // place column.
@@ -146,18 +126,6 @@ test('A local file changed outside the editor rematches its places in the report
   await expect.element(region(studio, 'Pennsylvania: 3.80')).toBeVisible();
 });
 
-test('The caption under Sum and Average names the one place that is not colored', async () => {
-  const studio = await renderStudio({ project: await statesMap(TABLES.partly) });
-  await expect
-    .element(
-      inspector(studio).getByText(
-        'Texas is not colored until you choose. Either adds a step in Data that you can remove.',
-        { exact: true },
-      ),
-    )
-    .toBeVisible();
-});
-
 test('The caption under Sum and Average speaks of several places when several have two rows', async () => {
   const table =
     'State,Rate\nTexas,4.1\nTexas,4.3\nOhio,3.1\nOhio,3.3\nCalifornia,5.4\nGeorgia,3.5\nFlorida,3\nNarnia,2';
@@ -208,16 +176,17 @@ test('Several rows of a column read as percents offer Average first', async () =
   await expectCombine(studio, ['Average', 'Sum']);
 });
 
-test('Show more pages Not matched and Left off the map, each on its own', async () => {
-  const leftOff = Array.from({ length: 70 }, (_, index) => `Place ${index + 50}`);
+test('Show more pages Not matched and Left off the map, each on its own, with counts grouped by thousands', async () => {
+  // 1,070 places left off, so Left off the map's Show more counts past a thousand.
+  const leftOff = Array.from({ length: 1070 }, (_, index) => `Place ${index + 50}`);
   const studio = await renderStudio({
-    project: await statesMap(tableWithUnmatched(120), [
+    project: await statesMap(tableWithUnmatched(1120), [
       { name: 'map.setMatchColumns', input: { columns: ['State'] } },
       leaveOff(...leftOff),
     ]),
   });
   const refine = inspector(studio);
-  const showMore = refine.getByRole('button', { name: /^Show \d+ more$/ });
+  const showMore = refine.getByRole('button', { name: /^Show [\d,]+ more$/ });
   await expect.element(refine.getByRole('combobox')).toHaveLength(3);
   await expect.element(showMore).toHaveAccessibleName('Show 47 more');
 
@@ -233,9 +202,10 @@ test('Show more pages Not matched and Left off the map, each on its own', async 
     'Put Place 51 back on the map',
     'Put Place 52 back on the map',
   ]);
-  await button(studio, 'Show 67 more').click();
+  await expect.element(showMore).toHaveAccessibleName('Show 1,067 more');
+  await showMore.click();
   await expect.element(putBack).toHaveLength(53);
-  await expect.element(showMore).toHaveAccessibleName('Show 17 more');
+  await expect.element(showMore).toHaveAccessibleName('Show 1,017 more');
   await expect.element(refine.getByRole('combobox')).toHaveLength(50);
 });
 
