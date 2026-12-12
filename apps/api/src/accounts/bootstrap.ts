@@ -27,6 +27,7 @@ interface BootstrapOptions {
   passwords: PasswordHasher;
   env: Record<string, string | undefined>;
   fontDirectory: string;
+  now?: () => number;
 }
 
 /** Removes environment overrides that can re-enable Better Auth telemetry. */
@@ -70,6 +71,7 @@ export async function accountsDependencies({
   passwords,
   env,
   fontDirectory,
+  now = Date.now,
 }: BootstrapOptions): Promise<AccountsDeps> {
   clearAuthTelemetry(env);
   const auth = createAuth({
@@ -79,7 +81,7 @@ export async function accountsDependencies({
     secure: site.secure,
     passwords,
   });
-  const backoff = createBackoff(Date.now);
+  const backoff = createBackoff(now);
   return {
     db,
     auth,
@@ -90,9 +92,9 @@ export async function accountsDependencies({
       keyring: createKeyring(secret),
       connect: (provider, key) => createModelClient(provider, { key }),
     },
-    sessions: createSessions({ auth, db, backoff, secret, now: Date.now }),
+    sessions: createSessions({ auth, db, backoff, secret, now }),
     setupFile: setupCodeFile(folder),
-    clock: { now: Date.now, randomBytes: (length) => new Uint8Array(randomBytes(length)) },
+    clock: { now, randomBytes: (length) => new Uint8Array(randomBytes(length)) },
   };
 }
 

@@ -1,18 +1,15 @@
 import 'fake-indexeddb/auto';
-import { readFileSync } from 'node:fs';
 import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { createMemoryThemeStore } from '@openstudio/library/memory-theme-store';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { openThemeStore, THEMES_DB } from '../store/open-theme-store';
+import { fontBytes as bytes } from './theme-font.test-support';
 import { chartsByTheme, saveTheme, themeAssets } from './theme-library';
 
-const bytes = new Uint8Array(
-  readFileSync(new URL(import.meta.resolve('@openstudio/fonts/files/IBMPlexMono-Regular.woff2'))),
-);
 const other = new Uint8Array(bytes);
 other[other.length - 1] ^= 1;
 async function add(store: ThemeStore, id: string, data: Uint8Array, time: number) {
@@ -40,8 +37,10 @@ const fonts = (data: Uint8Array) => [
   { family: 'Herald Sans', weight: '400', style: 'normal', bytes: data },
   { family: 'Herald Sans', weight: '700', style: 'italic', bytes: data },
 ];
+// These snapshots deliberately have no theme reference, as on an imported plain spec.
+const line = chartProject('line', { refine: 0 }).spec;
 const project = () =>
-  newProject({ ...revenueSpec, theme: { fonts: { family: '"Herald Sans", Inter, sans-serif' } } });
+  newProject({ ...line, theme: { fonts: { family: '"Herald Sans", Inter, sans-serif' } } });
 it('resolves every face from the snapshot without a theme ref, preferring the latest stored theme', async () => {
   const store = createMemoryThemeStore();
   await add(store, 'old', bytes, 100);
@@ -58,10 +57,10 @@ it('prefers a referenced theme over a newer one without mixing faces', async () 
 it('lists only unresolved first families and ignores bundled fonts and mono', async () => {
   const store = createMemoryThemeStore();
   expect(
-    await themeAssets(store, newProject({ ...revenueSpec, theme: BUILT_IN_THEMES[0].config })),
+    await themeAssets(store, newProject({ ...line, theme: BUILT_IN_THEMES[0].config })),
   ).toEqual({ fonts: [], missingFamilies: [] });
   const chart = newProject({
-    ...revenueSpec,
+    ...line,
     theme: {
       fonts: { family: '"Gone Sans", Inter, sans-serif', mono: 'Missing Mono' },
       chrome: {

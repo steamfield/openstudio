@@ -3,6 +3,7 @@ import path from 'node:path';
 import { type ChartSpec, isChartSpec } from '@opendata-ai/openchart-core';
 import { compileChart, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
+import { dataTable } from '../../test/generate/tables-custom';
 import { CompositionError, RepeatedObservationsError } from '../composition';
 import revenue from '../evaluation/fixtures/revenue.studio.json';
 import { barBehaviors } from './bars';
@@ -11,12 +12,13 @@ import { chartTypeDef } from './registry';
 import { markOf } from './shape';
 import type { ColumnAssignment, GalleryTypeId } from './types';
 
+// The gallery would replace the authored transform or encoding under test.
 const input: ChartSpec = {
   mark: 'bar',
-  data: [
+  data: dataTable([
     { id: 'a', region: 'West', group: 'A', amount: 12, end: 18 },
     { id: 'b', region: 'East', group: 'B', amount: 8, end: 14 },
-  ],
+  ]).rows,
   fields: { id: { type: 'text', role: 'identity' } },
   chrome: { title: 'Regional totals' },
   theme: { colors: { background: '#ffffff' } },
@@ -62,12 +64,13 @@ const rows: [GalleryTypeId, ColumnAssignment, string, object][] = [
   ],
 ];
 
+// Inference needs the original channels before the gallery assigns fields.
 const inputFamily: ChartSpec = {
   mark: 'line',
-  data: [
+  data: dataTable([
     { region: 'West', start: 1, end: 3 },
     { region: 'East', start: 2, end: 4 },
-  ],
+  ]).rows,
   encoding: {
     x: { field: 'end', type: 'ordinal', axis: { title: 'End' } },
     y: { field: 'start', type: 'quantitative' },
@@ -156,10 +159,10 @@ describe('Bars', () => {
   it('a split can show repeated labels when the panels differ', () => {
     const split: ChartSpec = {
       ...input,
-      data: [
+      data: dataTable([
         { id: 'a', region: 'West', group: 'A', amount: 12 },
         { id: 'b', region: 'West', group: 'B', amount: 8 },
-      ],
+      ]).rows,
     };
     const result = chartTypeDef('split-bars')?.build(split, grouped);
     expect(result && deriveType(result)).toBe('split-bars');

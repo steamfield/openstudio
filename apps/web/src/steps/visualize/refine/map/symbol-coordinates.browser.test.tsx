@@ -12,7 +12,7 @@ import { expectUndo, pressChoice } from '../../../../test/refine-controls';
 import { renderStudio } from '../../../../test/studio';
 import { readDocument, type Studio, sectionHead } from '../../../../test/visualize-step';
 import { cityTable, EVERY_ROW, symbolMapFrom } from './fixtures/symbol-map-project';
-import { optionsOf, selectNamed } from './map-selects.test-support';
+import { choose, optionsOf, selectNamed } from './map-selects.test-support';
 
 const inspector = (studio: Studio) => studio.getByRole('tabpanel');
 const symbolsHead = (studio: Studio) => sectionHead(studio, /^Symbols/);
@@ -39,13 +39,6 @@ async function expectNotices(studio: Studio, texts: string[]) {
         .map((notice) => notice.textContent ?? ''),
     )
     .toEqual(texts);
-}
-
-async function choose(studio: Studio, label: string, option: string) {
-  await selectNamed(studio, label).click();
-  const list = studio.getByRole('listbox');
-  await list.getByRole('option', { name: option, exact: true }).click();
-  await expect.element(list).not.toBeInTheDocument();
 }
 
 /** The columns the saved map's symbols stand on: [latitude, longitude, feature]. */

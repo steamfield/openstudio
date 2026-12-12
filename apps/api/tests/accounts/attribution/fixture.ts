@@ -56,7 +56,6 @@ export async function fixture(fs?: FileStoreFs) {
       events: { signal: abort.signal },
       mcp: {
         origin: deps.site.origin,
-        now: () => clock.time,
         newId: () => 'agent-chart',
         render: null,
       },

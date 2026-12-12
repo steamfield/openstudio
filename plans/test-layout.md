@@ -22,10 +22,15 @@ api (`apps/api`), site (`apps/site`), core (`packages/core`), pkgs (other packag
 
 ## Follow-ups
 
-- Possible duplicate coverage the lanes saw and left, as the rules required: `map.setSymbols` cases in `symbol-map-symbols` and `symbol-map-edits`; overlapping `mapDataChecks` rows between `data-checks-blocking` and `data-checks-odd-cells`; near-identical abort and error cases across the three assistant adapters (a shared adapter contract test would replace them); a focus case in `map-kinds` close to `map-region-focus`; `render-write-report` and `render` in `apps/api/tests/mcp` define similar helpers.
-- `opendata/query-outline.test.ts` holds a bad-data-origin case that may belong in `project-format/data-origin.test.ts`.
-- `apps/web/src/test/test-names.test.ts` is now stricter than, and mostly covered by, `scripts/test-layout.test.ts`.
-- Some folded files keep describe titles such as "session review regressions", since titles were frozen in this change.
+Closeout on `deliver/test-closeout`, 2026-12-12.
+
+- Closed — `symbol-map-edits` covers edits to the data and saved map. The repeated `map.setSymbols` cases were in `symbol-map-symbols` itself. The square shape and invalid radius rows now have one owner each. The latter assert the whole refusal.
+- Closed — the `mapDataChecks` cases have distinct results. Blocking covers the recommended geography and text values. Odd cells covers the absence of a recommendation at zero and half matches, malformed cells and checks that still need to run. Breaking just one direction of the recommendation check confirmed the difference.
+- Closed — all three real assistant adapters run `describeAdapterErrors`. The shared contract keeps 44 concrete cases for HTTP and key refusals, malformed or truncated streams and aborts. Provider-specific failures, including the transport cause and errors after partial output, stay beside each adapter.
+- Closed — the click and arrow-key case in `map-region-focus` checks the exact next region and carries the focus and membership checks from `map-kinds`. MCP render and write-report expectations use `render.test-support.ts`.
+- Closed — the bad-origin refusal table moved from `opendata/query-outline` to `project-format/data-origin`. The parser's error type and full message are checked separately.
+- Closed — `scripts/test-layout.test.ts` now includes new files and preserves the editor's stricter basename rule even for tests beside matching modules. It replaces `apps/web/src/test/test-names.test.ts`.
+- Closed — the folded suites name the behavior covered by each describe block.
 
 ## Helpers, network and fixtures
 

@@ -1,9 +1,9 @@
-import 'fake-indexeddb/auto';
 import { serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { v1Fixture } from '@openstudio/core/test/fixtures/v1-fixtures';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
+import 'fake-indexeddb/auto';
 import { strToU8, type Zippable, zipSync } from 'fflate';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { openStore } from '../store/open-store';
@@ -164,6 +164,7 @@ describe('importProjectFiles', () => {
     const store = createMemoryStore();
     const result = await importProjectFiles(
       store,
+      // Historical raw OpenChart sample exercises the non-project JSON import format.
       [{ name: 'plain-line.json', bytes: strToU8(JSON.stringify(revenueSpec)) }],
       4_000,
       { kind: 'browser' },
@@ -367,7 +368,7 @@ it('a chart-store stop reports both zip entries and still returns the second zip
   expect(await store.list()).toEqual([]);
 });
 
-describe('importProjectFiles regressions', () => {
+describe('invalid file text, duplicate archive names and existing charts', () => {
   it('reports bytes that are not UTF-8 text and imports the file after it', async () => {
     const store = createMemoryStore();
 

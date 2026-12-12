@@ -5,18 +5,10 @@
 import '../../../styles/global.css';
 import '../../shared/chart-fonts';
 import { type Locator, page } from 'vitest/browser';
-import { demoStills, legendForEndLabels } from '../../../demo';
 import { scrollTopTo } from '../../../demo/test/landing-demo';
-import {
-  ANNOTATE_PHONE_HEIGHT,
-  ANNOTATE_STILL_SIZES,
-  NOTE_FIRST_TEXT,
-  NOTE_TEXT,
-} from '../../../landing/annotate';
-import { specFor, staticSvg } from '../../../lib/studio-demo';
+import { NOTE_FIRST_TEXT, NOTE_TEXT } from '../../../landing/annotate';
 import { AnnotateDemo } from './AnnotateDemo';
-import { annotateEnd } from './annotate-states';
-import { compactSpec } from './compact-spec';
+import { annotateStills } from './annotate-stills';
 
 export const MOVE_LABEL = `Undo: Move the note “${NOTE_TEXT}”`;
 
@@ -29,21 +21,7 @@ export const END_STEPS = [
 ];
 
 /** The build-time stills Annotate.astro inlines, from the same end state and sizes. */
-export const STILLS = demoStills(ANNOTATE_STILL_SIZES.drawn).map(({ id, width, height }) => {
-  const { project } = annotateEnd().history;
-  const phoneProject = {
-    ...project,
-    spec: legendForEndLabels(compactSpec(specFor(project), ANNOTATE_PHONE_HEIGHT, null, null)),
-  };
-  return {
-    id,
-    svg: staticSvg(id === 'narrow' ? phoneProject : project, {
-      width,
-      height: id === 'narrow' ? ANNOTATE_PHONE_HEIGHT : height,
-      idPrefix: `annotate-${id}`,
-    }),
-  };
-});
+export const STILLS = annotateStills();
 
 /** The island with its real still, inside a named region, as the page places it. */
 export function Island({ label }: { label: string }) {

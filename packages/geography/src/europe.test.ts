@@ -1,6 +1,5 @@
 /** The Europe set: its countries, projection and fit, and the topology cut down to the arcs it uses. */
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap, validateSpec } from '@opendata-ai/openchart-engine';
 import { featureIndex } from '@openstudio/core/geography/feature-index';
@@ -8,6 +7,7 @@ import type { LoadedGeography } from '@openstudio/core/geography/types';
 import { feature } from 'topojson-client';
 import type { Topology } from 'topojson-specification';
 import { describe, expect, it } from 'vitest';
+import { readAtlasTopology } from '../test/geography.test-support';
 import { GEOGRAPHIES } from './catalog';
 import { europeGeo } from './europe';
 import { loadGeography } from './load';
@@ -87,8 +87,6 @@ const RUSSIA_ID = '643';
 /** The frame the Europe window allows outside Russia: 25°W to 45°E and 34°N to 72°N. */
 const WINDOW = { west: -25, east: 45, south: 34, north: 72 };
 
-const require = createRequire(import.meta.url);
-
 interface Feature {
   id?: string | number;
   properties: { name?: string; codes?: string[]; aliases?: string[]; [key: string]: unknown };
@@ -96,11 +94,7 @@ interface Feature {
 }
 
 /** The world-atlas file as parsed from disk, apart from anything the loader imported. */
-function readWorldAtlas(): Topology {
-  return JSON.parse(
-    readFileSync(require.resolve('world-atlas/countries-50m.json'), 'utf8'),
-  ) as Topology;
-}
+const readWorldAtlas = () => readAtlasTopology('world-atlas/countries-50m.json');
 
 /** The features of the loaded set's drawn object. */
 function featuresOf(loaded: LoadedGeography, objectKey?: string): Feature[] {
@@ -140,6 +134,7 @@ function liesOutsideWindow(polygon: number[][][]): boolean {
 
 /** Compiles the set at `width` by `height` with one row per feature, as a choropleth would. */
 function compile(loaded: LoadedGeography, width: number, height: number) {
+  // Exact region-id encoding exercises the Europe projection and fit at the requested size.
   const spec: GeoMapSpec = {
     type: 'map',
     data: featuresOf(loaded).map((item) => ({ 'Region id': String(item.id), Value: 1 })),

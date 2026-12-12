@@ -1,4 +1,5 @@
 /** Switching kinds cleans up the old mount before returning to it. */
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import '../../styles/app.css';
 import type { ReaderSelection, TableSpec } from '@opendata-ai/openchart-core';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
@@ -18,15 +19,13 @@ test('switching from chart to table and back leaves only the requested visualiza
   await view.rerender(
     <Preview
       darkMode="off"
-      spec={{
-        type: 'table',
-        chrome: { title: 'Replacement' },
-        columns: [{ key: 'name' }, { key: 'value' }],
-        data: [
+      spec={tableSpec(
+        [
           { name: 'A', value: 10 },
           { name: 'B', value: 20 },
         ],
-      }}
+        { chrome: { title: 'Replacement' }, columns: [{ key: 'name' }, { key: 'value' }] },
+      )}
       replay={0}
       onInspect={() => {}}
     />,
@@ -47,14 +46,13 @@ test('switching from chart to table and back leaves only the requested visualiza
   await expect.element(view.getByRole('grid')).not.toBeInTheDocument();
 });
 
-const pinTable: TableSpec = {
-  type: 'table',
-  columns: [{ key: 'name' }, { key: 'value' }],
-  data: [
+const pinTable: TableSpec = tableSpec(
+  [
     { name: 'A', value: 10 },
     { name: 'B', value: 20 },
   ],
-};
+  { columns: [{ key: 'name' }, { key: 'value' }] },
+);
 
 function SelectableTable() {
   const [selectedColumn, setSelectedColumn] = useState<TableColumnSelection | null>(null);

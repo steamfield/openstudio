@@ -4,11 +4,12 @@
  * added once a summary exists.
  */
 
-import { importDelimited } from '@openstudio/core/document';
-import { tableProject } from '@openstudio/core/new-chart';
 import { prepareProject, type StudioProject } from '@openstudio/core/project';
 import type { RecipeStep } from '@openstudio/core/recipe/types';
-import { after, counter } from '@openstudio/core/test/fixtures/broken-recipe';
+import { after } from '@openstudio/core/test/fixtures/broken-recipe';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
+import { csvParse } from 'd3-dsv';
 import { expect, test } from 'vitest';
 import {
   choose,
@@ -83,7 +84,7 @@ function stackedCompanies(): StudioProject {
     value: 'revenue',
   };
   return after(
-    prepareProject(tableProject(importDelimited(wide, counter())), [stack]),
+    prepareProject(pastedProject(dataTable(csvParse(wide))), [stack]),
     'chartType.choose',
     { type: 'line', assignment: { labels: ['year'], values: ['revenue'], groupBy: ['company'] } },
   );

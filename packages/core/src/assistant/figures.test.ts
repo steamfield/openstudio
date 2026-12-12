@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { fixture, withRows } from '../../test/assistant-fixtures';
+import { dataTable } from '../../test/generate/tables-custom';
 import { checkDraftingCall, checkFigures, DRAFTING_OPERATIONS, type FigureCheck } from './figures';
 
 const revenue = fixture('revenue');
@@ -35,7 +36,14 @@ it('accepts a figure from a computation in the same reply', () => {
   expect(
     checkFigures('Total was 12345', {
       project: revenue,
-      computed: [{ columns: ['total'], rows: [{ total: 12345 }], totalRows: 1, truncated: false }],
+      computed: [
+        {
+          columns: ['total'],
+          rows: dataTable([{ total: 12345 }]).rows,
+          totalRows: 1,
+          truncated: false,
+        },
+      ],
     }),
   ).toEqual({ ok: true });
 });

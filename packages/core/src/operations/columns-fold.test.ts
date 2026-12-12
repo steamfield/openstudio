@@ -2,6 +2,7 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { run } from '../../test/fixtures/operation-assertions';
+import { dataTable } from '../../test/generate/tables-custom';
 import { profileColumns, readAssignment } from '../chart-types/assign';
 import { encodingRows } from '../composition';
 import { newProject, type StudioProject } from '../project';
@@ -17,6 +18,7 @@ const authored: NonNullable<ChartSpec['transform']> = [
 const fold = { fold: ['Sales', 'Margin'], as: ['Series 2', 'Value 2'] };
 
 function calculatedChart(repeats = false): StudioProject {
+  // The gallery would replace the authored transform or encoding under test.
   return newProject({
     mark: 'line',
     data: [
@@ -50,12 +52,13 @@ function expectFold(project: StudioProject, columns = fold.fold) {
 }
 
 function calculatedChartRenamed(): StudioProject {
+  // The gallery would replace the authored transform or encoding under test.
   return newProject({
     mark: 'line',
-    data: [
+    data: dataTable([
       { Region: 'West', Sales: 10, Profit: 2 },
       { Region: 'East', Sales: 20, Profit: 3 },
-    ],
+    ]).rows,
     transform: [
       { calculate: { op: '*', field: 'Sales', value: 0.2 }, as: 'Margin' },
       { calculate: { op: '*', field: 'Sales', value: 2 }, as: 'Series' },
@@ -298,6 +301,7 @@ it('renames source Values in a Columns fold and its preceding calculations', () 
 
 it('keeps source identity through folding, Data edits, small multiples and one Value', () => {
   const chart = chartOf(calculatedChartRenamed().spec)!;
+  // Keep the imported channels and metadata that this test reads.
   const keyed = newProject({
     ...chart,
     mark: 'line',

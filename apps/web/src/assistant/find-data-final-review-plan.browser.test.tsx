@@ -20,7 +20,7 @@ import { answerHosts, hostIn, modelText, stubFindDataModel } from '../test/netwo
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
 import { tokenColor } from '../test/token-color';
 import { USE_DATA_COPY } from './assistant-copy';
-import { network } from './find-data-final-review.test-support';
+import { openDataNetwork as network } from './find-data-panel.test-support';
 import { OPENROUTER_CALLBACK_KEY, OPENROUTER_SESSION_KEY } from './keys/openrouter-names';
 import { forgetKey } from './keys/vault';
 

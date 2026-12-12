@@ -4,12 +4,12 @@
  * as places. Each case asserts the whole list (every row's count and which one is selected), the
  * columns the intro names and the primary button.
  */
+
 import { describe, expect, test } from 'vitest';
 import { goToTab, importTable } from '../../../test/data-step';
 import { renderStudio } from '../../../test/studio';
-import type { Studio } from '../../../test/visualize-step';
+import { geographyPicker as picker, type Studio } from '../../../test/visualize-step';
 
-const PICKER_NAME = 'Choose a geography for the map';
 const SETS = ['World countries', 'US states', 'US counties', 'Europe countries'] as const;
 
 // Whole-number values: 3, 4, 5, 6, 8, 9, 11 and 12 are state FIPS codes, so Value matched US
@@ -48,10 +48,6 @@ const COMPANY_TABLE = [
   'Hooli,5,44',
 ].join('\n');
 const NUMBERS_TABLE = ['Score,Rate', '0.5,4.2', '0.7,3.1', '0.9,5.4'].join('\n');
-
-function picker(studio: Studio) {
-  return studio.getByRole('dialog', { name: PICKER_NAME, exact: true });
-}
 
 async function openPickerFor(studio: Studio, csv: string) {
   await importTable(studio, csv);

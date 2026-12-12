@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
 import { choroplethProject } from '../../test/fixtures/map-geographies';
-import { newChartFromText } from '../new-chart';
+import { pastedProject } from '../../test/generate/projects';
+import { dataTable } from '../../test/generate/tables-custom';
 import { newProject } from '../project';
 import { renderReport } from './report';
 import { reportSizes } from './sizes';
@@ -21,7 +22,7 @@ test('fills missing dimensions for a chart and table', () => {
     { id: 'chart', width: 768, height: 480 },
     { id: 'phone', width: 320, height: 400 },
   ]);
-  expect(reportSizes(newChartFromText('region,value\nNorth,12'))).toEqual([
+  expect(reportSizes(pastedProject(dataTable([{ region: 'North', value: '12' }])))).toEqual([
     { id: 'chart', width: 768, height: 480 },
     { id: 'phone', width: 320, height: 400 },
   ]);

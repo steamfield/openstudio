@@ -1,6 +1,7 @@
 /** Assistant context: chart and table settings, map geometry stripping, empty contexts and transcript reply targeting. */
 import { expect, it } from 'vitest';
 import { fixture } from '../../test/assistant-fixtures';
+import { dataTable } from '../../test/generate/tables-custom';
 import { prepareProject } from '../project';
 import { buildAssistantContext, renderContext } from './context';
 import { expected, mapSpec, SOURCE_HEADER, visitColumns } from './context.test-support';
@@ -23,6 +24,7 @@ it('builds a table context with all settings and prepared rows', () => {
     {
       ...base,
       chartType: 'table',
+      // Keep these authored columns and their settings when reading the table.
       spec: { type: 'table', data: base.source, columns: [{ key: 'Month' }, { key: 'Visits' }] },
     },
     [],
@@ -52,13 +54,14 @@ it('strips map geometry and point rows from settings', () => {
     {
       ...base,
       chartType: 'map',
+      // Preserve the imported map geometry and channels without gallery defaults.
       spec: {
         type: 'map',
         data: base.source,
         geo: { features: { type: 'FeatureCollection', features: [] } },
         encoding: { key: { field: 'Month', type: 'nominal' } },
         points: {
-          data: [{ lon: 1, lat: 2 }],
+          data: dataTable([{ lon: 1, lat: 2 }]).rows,
           longitude: { field: 'lon', type: 'quantitative' },
           latitude: { field: 'lat', type: 'quantitative' },
         },
@@ -89,6 +92,7 @@ it('names a bundled map’s set where its boundaries would be, for the placehold
         ...base,
         chartType: 'map',
         geography: { source: { kind: 'bundled', id: 'us-states' } },
+        // Preserve the imported map geometry and channels without gallery defaults.
         spec: {
           type: 'map',
           data: base.source,
@@ -130,6 +134,7 @@ it('builds an empty table with no columns and no rows block', () => {
       ...base,
       chartType: 'table',
       source: [],
+      // A real paste refuses empty data before this check runs.
       spec: { type: 'table', data: [], columns: [{ key: 'Month' }, { key: 'Visits' }] },
     },
     [],

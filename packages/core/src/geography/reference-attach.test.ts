@@ -1,6 +1,7 @@
 /** Attaching bundled boundaries to a project, editing an unattached map and attachGeography programming errors. */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { tableSpec } from '../../test/generate/tables-custom';
 import { ProjectFormatError } from '../errors';
 import { applyOperation } from '../operations/apply';
 import { newProject, prepareProject, type StudioProject } from '../project';
@@ -141,11 +142,7 @@ describe('attachGeography programming errors', () => {
   });
 
   it('throws a plain Error for a project that is not a map', () => {
-    const table = newProject({
-      type: 'table',
-      data: [{ State: 'Texas', Rate: 4.2 }],
-      columns: [{ key: 'State' }, { key: 'Rate' }],
-    });
+    const table = newProject(tableSpec([{ State: 'Texas', Rate: 4.2 }]));
 
     expect(thrownBy(() => attachGeography(table, LOADED_SAVED))).toEqual({
       plainError: true,

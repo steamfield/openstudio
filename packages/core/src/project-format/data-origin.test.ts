@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { revenueSpec } from '../../samples/patterns';
 import { v1Fixture } from '../../test/fixtures/v1-fixtures';
+import { chartProject } from '../../test/generate/charts';
 import { ProjectFormatError } from '../errors';
-import { newProject, serializeProject } from '../project';
+import { serializeProject } from '../project';
 import { ProjectUpgradeError } from './migrate-v1';
 import { parseEnvelope } from './parse';
 import type { DataOrigin } from './types';
 
 /** A saved project's `dataOrigin` is checked when the file is opened, whatever its format version. */
 
+// Literal provenance is the parser input, including malformed variants below.
 const validOrigin: DataOrigin = {
   kind: 'opendata',
   title: 'US GDP by year',
@@ -21,7 +22,7 @@ const validOrigin: DataOrigin = {
 
 /** A version 2 file as this build saves it, read back as JSON. */
 function savedFile(): Record<string, unknown> {
-  return JSON.parse(serializeProject(newProject(revenueSpec)));
+  return JSON.parse(serializeProject(chartProject('bar', { refine: 0 })));
 }
 
 /** The error `open` throws, or null when it opens. */
@@ -47,9 +48,7 @@ describe('opening a version 2 file with a data origin', () => {
   });
 
   it.each<[string, string, unknown]>([
-    ['a kind other than opendata', 'dataOrigin.kind', { ...validOrigin, kind: 'csv' }],
     ['a missing title', 'dataOrigin.title', { ...validOrigin, title: undefined }],
-    ['an empty datasets list', 'dataOrigin.datasets', { ...validOrigin, datasets: [] }],
     [
       'a non-text datasets item',
       'dataOrigin.datasets',
@@ -63,13 +62,7 @@ describe('opening a version 2 file with a data origin', () => {
       'dataOrigin.retrievedAt',
       { ...validOrigin, retrievedAt: 'yesterday' },
     ],
-    [
-      'a retrievedAt without a time',
-      'dataOrigin.retrievedAt',
-      { ...validOrigin, retrievedAt: '2026-12-02' },
-    ],
     ['a javascript: url', 'dataOrigin.url', { ...validOrigin, url: 'javascript:alert(1)' }],
-    ['an ftp url', 'dataOrigin.url', { ...validOrigin, url: 'ftp://x' }],
     ['a data origin that is a list', 'dataOrigin', [validOrigin]],
     ['a data origin that is null', 'dataOrigin', null],
   ])('refuses %s, naming the field', (_case, field, dataOrigin) => {
@@ -114,4 +107,39 @@ it.each([
   expect(() => parseEnvelope({ ...savedFile(), dataOrigin })).toThrow(
     new ProjectFormatError(`The project's ${message}`),
   );
+});
+
+describe('refusing a bad data origin', () => {
+  it.each<[string, Record<string, unknown>, string]>([
+    ['a kind other than opendata', { kind: 'csv' }, `"dataOrigin.kind" field must be 'opendata'.`],
+    ['an empty title', { title: '' }, `"dataOrigin.title" field must be non-empty text.`],
+    [
+      'an empty datasets list',
+      { datasets: [] },
+      `"dataOrigin.datasets" field must be a non-empty list of dataset names.`,
+    ],
+    ['an empty sql', { sql: '' }, `"dataOrigin.sql" field must be the query text.`],
+    ['a whitespace-only sql', { sql: ' \n\t' }, `"dataOrigin.sql" field must be the query text.`],
+    [
+      'a NaN param',
+      { params: [Number.NaN] },
+      `"dataOrigin.params" field must be a list of text, numbers, true, false or null.`,
+    ],
+    [
+      'an Infinity param',
+      { params: [1, Number.POSITIVE_INFINITY] },
+      `"dataOrigin.params" field must be a list of text, numbers, true, false or null.`,
+    ],
+    [
+      'a date without a time',
+      { retrievedAt: '2026-12-02' },
+      `"dataOrigin.retrievedAt" field must be a date and time such as 2026-12-02T09:30:00Z.`,
+    ],
+    ['an ftp url', { url: 'ftp://x' }, `"dataOrigin.url" field must be an http or https address.`],
+  ])('refuses %s, saying what the field must be', (_case, change, expected) => {
+    const open = () => parseEnvelope({ ...savedFile(), dataOrigin: { ...validOrigin, ...change } });
+    const error = refusalOf(open);
+    expect(error).toBeInstanceOf(ProjectFormatError);
+    expect(error?.message).toBe(`The project's ${expected}`);
+  });
 });

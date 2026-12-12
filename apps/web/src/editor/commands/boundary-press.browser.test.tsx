@@ -3,12 +3,11 @@
  * applies, and every other comes back dropped with its reason. The US states' module is held until
  * the last case releases it, so every press here waits for it.
  */
-import type { TableSpec } from '@opendata-ai/openchart-core';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject } from '@openstudio/core/project';
-import { expect, onTestFinished, test, vi } from 'vitest';
-import { commandDeps } from '../../test/command-deps';
-import { editorReducer, initialEditorState } from '../state/state';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
+import { expect, test, vi } from 'vitest';
+import { editorOver } from '../../charts/geography-editor.test-support';
 import { forgetWaitingPresses, runOperationWithBoundaries } from './run-operation';
 
 /** Releases the held US states module. */
@@ -24,35 +23,14 @@ vi.doMock('us-atlas/states-10m.json', async (importOriginal) => {
 
 /** A table of two states' rates, the chart both presses start on. */
 function ratesTable(): StudioProject {
-  const spec: TableSpec = {
-    type: 'table',
-    data: [
+  const spec = tableSpec(
+    [
       { State: 'Texas', Rate: 4.2 },
       { State: 'Ohio', Rate: 3.1 },
     ],
-    columns: [{ key: 'State' }, { key: 'Rate' }],
-    search: false,
-    chrome: { title: 'Rates' },
-  };
+    { search: false, chrome: { title: 'Rates' } },
+  );
   return newProject(spec);
-}
-
-/** Command deps over the real reducer, on a chart route, starting from `project`. */
-function editorOver(project: StudioProject) {
-  const route = location.hash;
-  location.hash = '#/chart/two-presses/data';
-  onTestFinished(() => {
-    location.hash = route;
-  });
-  let state = editorReducer(initialEditorState(), { type: 'chartOpened', project, revision: 1 });
-  const deps = commandDeps({
-    getState: () => state,
-    dispatch(action) {
-      state = editorReducer(state, action);
-    },
-    navigate() {},
-  });
-  return { deps, state: () => state };
 }
 
 const choose = (type: 'choropleth' | 'symbolMap'): OperationCall => ({
@@ -62,7 +40,7 @@ const choose = (type: 'choropleth' | 'symbolMap'): OperationCall => ({
 
 // The load is still held here, so the press waits until its signal aborts.
 test('A press whose signal aborts while it waits is dropped as cancelled and changes nothing', async () => {
-  const { deps, state } = editorOver(ratesTable());
+  const { deps, state } = editorOver(ratesTable(), 'two-presses');
   const controller = new AbortController();
   const pressed = runOperationWithBoundaries(deps, choose('choropleth'), {
     signal: controller.signal,
@@ -76,14 +54,14 @@ test('A press whose signal aborts while it waits is dropped as cancelled and cha
 
 // Still held: the press made before the chart closed waits on, and so does the one made after.
 test('Closing a chart forgets its waiting presses, so the same press on the reopened chart waits for the load', async () => {
-  const before = editorOver(ratesTable());
+  const before = editorOver(ratesTable(), 'two-presses');
   const closed = new AbortController();
   const onClosed = runOperationWithBoundaries(before.deps, choose('choropleth'), {
     signal: closed.signal,
   });
 
   forgetWaitingPresses('two-presses');
-  const reopened = editorOver(ratesTable());
+  const reopened = editorOver(ratesTable(), 'two-presses');
   const again = new AbortController();
   const onReopened = runOperationWithBoundaries(reopened.deps, choose('choropleth'), {
     signal: again.signal,
@@ -97,7 +75,7 @@ test('Closing a chart forgets its waiting presses, so the same press on the reop
 });
 
 test('Two different presses waiting on one load both resolve: the first applies, the second is dropped because the chart changed', async () => {
-  const { deps, state } = editorOver(ratesTable());
+  const { deps, state } = editorOver(ratesTable(), 'two-presses');
   const choropleth = runOperationWithBoundaries(deps, choose('choropleth'));
   const symbols = runOperationWithBoundaries(deps, choose('symbolMap'));
   expect(state().history.past).toEqual([]);

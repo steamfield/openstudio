@@ -64,12 +64,11 @@ export function mcpTestApp(options: McpTestOptions = {}) {
   const store = options.store ?? createMemoryStore();
   const mcp: AppOptions['mcp'] = {
     origin: 'http://127.0.0.1',
-    now: options.now ?? (() => 100),
     newId: options.newId ?? (() => `chart-${++nextId}`),
     render: options.render ?? null,
     logArgs: options.logArgs,
   };
-  const presence = createPresence(mcp.now);
+  const presence = createPresence(options.now ?? (() => 100));
   const geography = options.geography ?? createServerGeography(options.loadGeography);
   const app = createApp({
     mode: 'local',
@@ -79,13 +78,14 @@ export function mcpTestApp(options: McpTestOptions = {}) {
     assets: { dir: resolve(import.meta.dirname, '../fixtures/assets') },
     store,
     logger,
-    now: mcp.now,
+    now: options.now ?? (() => 100),
     presence,
     geography,
     mcp,
   });
   const context: ToolContext = {
     ...mcp,
+    now: options.now ?? (() => 100),
     store,
     logger,
     member: null,

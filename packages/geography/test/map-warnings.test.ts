@@ -7,12 +7,13 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap } from '@opendata-ai/openchart-engine';
 import type { BundledGeographyId, LoadedGeography } from '@openstudio/core/geography/types';
-import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
-import { parseProject, type StudioProject } from '@openstudio/core/project';
+import { newProject, type StudioProject } from '@openstudio/core/project';
 import { shownMapWarnings } from '@openstudio/core/render-report/map-warnings';
 import { renderReport } from '@openstudio/core/render-report/report';
 import { mapOf } from '@openstudio/core/spec-kind';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable, tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadGeography } from '../src/load';
 import { COUNTIES_BY_FIPS_AS_NUMBERS } from './fixtures/us-county-places';
@@ -43,16 +44,12 @@ function shownWarnings(project: StudioProject): string[] | undefined {
   return report.sizes[0]?.map?.warnings;
 }
 
-/** A pasted table from CSV `lines`, header first. */
-const pasted = (lines: string[]) => newChartFromText(lines.join('\n'));
-
-/** Every state and DC by name with a made-up rate. */
-const stateRates = pasted([
-  'State,Rate',
-  ...STATES_BY_NAME.filter(([, id]) => id !== '72').map(
-    ([name], position) => `${name},${position}`,
+/** Every state and DC by name with a pinned rate. */
+const stateRates = pastedProject(
+  dataTable(
+    STATES_BY_NAME.filter(([, id]) => id !== '72').map(([State], Rate) => ({ State, Rate })),
   ),
-]);
+);
 
 describe('regions the projection leaves out', () => {
   it('shows no warning for a US states choropleth, whose territories albersUsa leaves out', () => {
@@ -60,12 +57,13 @@ describe('regions the projection leaves out', () => {
   });
 
   it('shows only the counties without rows for a US counties choropleth, not the territories', () => {
-    const counties = pasted([
-      'FIPS,Rate',
-      ...COUNTIES_BY_FIPS_AS_NUMBERS.filter(([fips]) => fips !== 72113 && fips !== 99999).map(
-        ([fips], position) => `${fips},${position}`,
+    const counties = pastedProject(
+      dataTable(
+        COUNTIES_BY_FIPS_AS_NUMBERS.filter(([fips]) => fips !== 72113 && fips !== 99999).map(
+          ([FIPS], Rate) => ({ FIPS, Rate }),
+        ),
       ),
-    ]);
+    );
     expect(shownWarnings(chosen(counties, 'choropleth', 'us-counties'))).toEqual([
       '3187 geo feature(s) have no matching data and will use neutral fill.',
     ]);
@@ -115,7 +113,13 @@ describe('a region with two rows', () => {
     // Since OpenChart 9.15 (tryopendata/openchart#205) a duplicated key is reported only as a
     // duplicate, so Ohio is not among the features without data. The 54 are the 49 drawn states
     // and DC with no row and the 5 territories, as OpenChart counts them.
-    const ohioTwice = pasted(['State,Rate', 'California,9.1', 'Ohio,7.3', 'Ohio,6.1']);
+    const ohioTwice = pastedProject(
+      dataTable([
+        { State: 'California', Rate: 9.1 },
+        { State: 'Ohio', Rate: 7.3 },
+        { State: 'Ohio', Rate: 6.1 },
+      ]),
+    );
     expect(shownWarnings(chosen(ohioTwice, 'choropleth', 'us-states'))).toEqual([
       '1 duplicate map key(s) are ambiguous and will use neutral fill. Filter or aggregate to one observation per feature.',
       '54 geo feature(s) have no matching data and will use neutral fill.',
@@ -125,7 +129,14 @@ describe('a region with two rows', () => {
 
 describe('symbols on regions whose places match nothing', () => {
   it('names the places that are not drawn', () => {
-    const visits = pasted(['State,Visits', 'Texas,5', 'Ohio,4', 'Atlantis,3', 'Narnia,2']);
+    const visits = pastedProject(
+      dataTable([
+        { State: 'Texas', Visits: 5 },
+        { State: 'Ohio', Visits: 4 },
+        { State: 'Atlantis', Visits: 3 },
+        { State: 'Narnia', Visits: 2 },
+      ]),
+    );
     expect(shownWarnings(chosen(visits, 'symbolMap', 'us-states'))).toEqual([
       '2 places match no region and are not drawn: Atlantis, Narnia.',
     ]);
@@ -133,7 +144,9 @@ describe('symbols on regions whose places match nothing', () => {
 
   it('names the first five and counts the rest', () => {
     const made = ['Atlantis', 'Narnia', 'Oz', 'Gondor', 'Lilliput', 'Utopia', 'Erewhon'];
-    const visits = pasted(['State,Visits', 'Texas,9', ...made.map((place) => `${place},1`)]);
+    const visits = pastedProject(
+      dataTable([{ State: 'Texas', Visits: 9 }, ...made.map((State) => ({ State, Visits: 1 }))]),
+    );
     expect(shownWarnings(chosen(visits, 'symbolMap', 'us-states'))).toEqual([
       '7 places match no region and are not drawn: Atlantis, Narnia, Oz, Gondor, Lilliput and 2 more.',
     ]);
@@ -141,16 +154,12 @@ describe('symbols on regions whose places match nothing', () => {
 });
 
 it('keys a symbol map from a table with no row ids on generated ids and warns of nothing', () => {
-  const table = parseProject(
-    JSON.stringify({
-      type: 'table',
-      data: [
-        { City: 'Austin', Lat: 30.27, Lon: -97.74, V: 1 },
-        { City: 'Round Rock', Lat: 30.27, Lon: -97.68, V: 2 },
-        { City: 'Waco', Lat: 31.55, Lon: -97.15, V: 3 },
-      ],
-      columns: [{ key: 'City' }, { key: 'Lat' }, { key: 'Lon' }, { key: 'V' }],
-    }),
+  const table = newProject(
+    tableSpec([
+      { City: 'Austin', Lat: 30.27, Lon: -97.74, V: 1 },
+      { City: 'Round Rock', Lat: 30.27, Lon: -97.68, V: 2 },
+      { City: 'Waco', Lat: 31.55, Lon: -97.15, V: 3 },
+    ]),
   );
   const symbols = chosen(table, 'symbolMap', 'us-states');
   expect(symbols.sourceKey).toBe('_rowId');

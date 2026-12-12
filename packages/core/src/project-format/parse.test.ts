@@ -86,6 +86,7 @@ describe('project format: version 1 files', () => {
   });
 
   it('derives pie for a full arc without a hole', () => {
+    // This is the on-disk shape the reader must accept or refuse.
     const donut = {
       mark: 'arc',
       data: [

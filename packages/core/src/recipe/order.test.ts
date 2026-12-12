@@ -3,6 +3,7 @@
 import { expect, it } from 'vitest';
 import { counter } from '../../test/fixtures/broken-recipe';
 import { run } from '../../test/fixtures/operation-assertions';
+import { dataTable } from '../../test/generate/tables-custom';
 import { importDelimited } from '../document';
 import { ProjectFormatError } from '../errors';
 import { tableProject } from '../new-chart';
@@ -50,7 +51,13 @@ const summary: RecipeStep = {
 
 it('adds a Data stack after the filter and before the Columns stack and summary', () => {
   const table = tableProject(
-    importDelimited('Region,Sales,Profit,North,South\nWest,10,2,3,4\nEast,20,5,6,7', counter('r')),
+    importDelimited(
+      dataTable([
+        { Region: 'West', Sales: '10', Profit: '2', North: '3', South: '4' },
+        { Region: 'East', Sales: '20', Profit: '5', North: '6', South: '7' },
+      ]).csv,
+      counter('r'),
+    ),
   );
   const project = prepareProject(table, [filter, columnsStack, summary]);
   const result = run(project, 'recipe.stack', {

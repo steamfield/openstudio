@@ -5,29 +5,23 @@ import addMoveTypeRecording from '@openstudio/assistant/test/recordings/openai/s
 import setTitleRecording from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import twiceFailedRecording from '@openstudio/assistant/test/recordings/openai/session-twice-failed.json';
 import { sseResponse } from '@openstudio/assistant/test/sse';
-import { newProject, type StudioProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+import type { StudioProject } from '@openstudio/core/project';
 import { chartOf } from '@openstudio/core/spec-kind';
-import { deleteDB } from 'idb';
 import { describe, expect, it } from 'vitest';
-import { type AssistantSession, createAssistantSession } from './assistant-session';
+import { assistantChart } from '../test/assistant-projects';
+import type { AssistantSession } from './assistant-session';
 import {
   ANNOTATION_TEXT_REFUSAL,
   type CapturedRequest,
-  CUSTOM_BASE_URL,
   connectedSession,
   createHeldStreamResponse,
   expectTranscript,
   liveEditorDeps,
-  registerSessionCleanup,
   replayExchange,
   STOPPED_COPY,
   stubProviderFetch,
-  TEST_KEY,
-  TEST_MODEL,
   userText,
 } from './assistant-session.test-support';
-import { KEYS_DATABASE } from './keys/vault-names';
 
 function firstNoteId(project: StudioProject): string {
   const id = chartOf(project.spec)?.annotations?.[0]?.id;
@@ -37,8 +31,7 @@ function firstNoteId(project: StudioProject): string {
 
 describe('createAssistantSession', () => {
   it('applies three calls as one undo entry, closes the edit group, and undoes in one step', async () => {
-    await deleteDB(KEYS_DATABASE);
-    const initial = newProject(structuredClone(revenueSpec));
+    const initial = assistantChart();
     const harness = liveEditorDeps(initial);
     let chatTurn = 0;
 
@@ -52,21 +45,7 @@ describe('createAssistantSession', () => {
       return replayExchange(exchange, signal, replacements);
     });
 
-    const session = createAssistantSession({
-      commands: harness.deps,
-      record: null,
-      saveRecord: harness.saveRecord,
-      hostname: 'localhost',
-    });
-    registerSessionCleanup(session);
-
-    await session.connect({
-      provider: 'custom',
-      key: TEST_KEY,
-      baseUrl: CUSTOM_BASE_URL,
-      model: TEST_MODEL,
-      remember: false,
-    });
+    const session = await connectedSession(harness);
     session.send('Add a Peak note, move it down, and switch to stacked area');
 
     await expect.poll(() => session.view().running).toBe(false);
@@ -114,8 +93,7 @@ describe('createAssistantSession', () => {
   });
 
   it('refuses session.undo(replyId) and keeps the manual edit when a manual edit follows a settled reply', async () => {
-    await deleteDB(KEYS_DATABASE);
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     let chatTurn = 0;
 
     stubProviderFetch((request, signal) => {
@@ -126,21 +104,7 @@ describe('createAssistantSession', () => {
       return replayExchange(exchange, signal);
     });
 
-    const session = createAssistantSession({
-      commands: harness.deps,
-      record: null,
-      saveRecord: harness.saveRecord,
-      hostname: 'localhost',
-    });
-    registerSessionCleanup(session);
-
-    await session.connect({
-      provider: 'custom',
-      key: TEST_KEY,
-      baseUrl: CUSTOM_BASE_URL,
-      model: TEST_MODEL,
-      remember: false,
-    });
+    const session = await connectedSession(harness);
     session.send('Update the title');
 
     await expect.poll(() => session.view().running).toBe(false);
@@ -167,8 +131,7 @@ describe('createAssistantSession', () => {
   });
 
   it('stops a held reply on a manual edit and keeps earlier assistant changes as one entry', async () => {
-    await deleteDB(KEYS_DATABASE);
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     let chatTurn = 0;
     let held: ReturnType<typeof createHeldStreamResponse> | null = null;
 
@@ -181,21 +144,7 @@ describe('createAssistantSession', () => {
       return held.response;
     });
 
-    const session = createAssistantSession({
-      commands: harness.deps,
-      record: null,
-      saveRecord: harness.saveRecord,
-      hostname: 'localhost',
-    });
-    registerSessionCleanup(session);
-
-    await session.connect({
-      provider: 'custom',
-      key: TEST_KEY,
-      baseUrl: CUSTOM_BASE_URL,
-      model: TEST_MODEL,
-      remember: false,
-    });
+    const session = await connectedSession(harness);
     session.send('Add a Peak note and refine it');
 
     await expect.poll(() => held !== null).toBe(true);
@@ -231,8 +180,7 @@ describe('createAssistantSession', () => {
   });
 
   it('stops a held reply on stop() and keeps its changes as one undoable entry', async () => {
-    await deleteDB(KEYS_DATABASE);
-    const initial = newProject(structuredClone(revenueSpec));
+    const initial = assistantChart();
     const harness = liveEditorDeps(initial);
     let chatTurn = 0;
     let held: ReturnType<typeof createHeldStreamResponse> | null = null;
@@ -246,21 +194,7 @@ describe('createAssistantSession', () => {
       return held.response;
     });
 
-    const session = createAssistantSession({
-      commands: harness.deps,
-      record: null,
-      saveRecord: harness.saveRecord,
-      hostname: 'localhost',
-    });
-    registerSessionCleanup(session);
-
-    await session.connect({
-      provider: 'custom',
-      key: TEST_KEY,
-      baseUrl: CUSTOM_BASE_URL,
-      model: TEST_MODEL,
-      remember: false,
-    });
+    const session = await connectedSession(harness);
     session.send('Add a Peak note');
 
     await expect.poll(() => held !== null).toBe(true);
@@ -291,8 +225,7 @@ describe('createAssistantSession', () => {
   });
 
   it('keeps earlier changes, names the failing tool and tells the model when an operation repeats its refusal', async () => {
-    await deleteDB(KEYS_DATABASE);
-    const initial = newProject(structuredClone(revenueSpec));
+    const initial = assistantChart();
     const harness = liveEditorDeps(initial);
     let chatTurn = 0;
 
@@ -305,21 +238,7 @@ describe('createAssistantSession', () => {
       return replayExchange(exchange, signal);
     });
 
-    const session = createAssistantSession({
-      commands: harness.deps,
-      record: null,
-      saveRecord: harness.saveRecord,
-      hostname: 'localhost',
-    });
-    registerSessionCleanup(session);
-
-    await session.connect({
-      provider: 'custom',
-      key: TEST_KEY,
-      baseUrl: CUSTOM_BASE_URL,
-      model: TEST_MODEL,
-      remember: false,
-    });
+    const session = await connectedSession(harness);
     session.send('Set the title and add an empty note');
 
     await expect.poll(() => session.view().running).toBe(false);
@@ -376,7 +295,7 @@ describe('createAssistantSession', () => {
 
     /** Sends a request whose reply sets the title, then repeats one refusal, and waits for it. */
     async function failedReply() {
-      const initial = newProject(structuredClone(revenueSpec));
+      const initial = assistantChart();
       const harness = liveEditorDeps(initial);
       let chatTurn = 0;
       const { requests } = stubProviderFetch((request, signal) => {

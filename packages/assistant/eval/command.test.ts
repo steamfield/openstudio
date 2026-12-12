@@ -11,6 +11,7 @@ import { runEvaluationCommand } from './command';
 const fakeKey = 'fake-eval-key-never-output';
 const args = ['--provider', 'openai', '--model', 'chosen-model', '--shape', 'named'];
 const root = new URL('../../core/src/evaluation/', import.meta.url);
+// Historical model-case JSON is the CLI input; its exact names, project and request are checked below.
 const evaluation = parseModelCase(
   JSON.parse(readFileSync(new URL('model-cases/revenue-title.json', root), 'utf8')),
 );

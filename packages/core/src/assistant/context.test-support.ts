@@ -1,6 +1,7 @@
 /** Helpers and fixtures shared by the assistant context tests beside it. */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import type { withRows } from '../../test/assistant-fixtures';
+import { dataTable } from '../../test/generate/tables-custom';
 
 export function expected(project: ReturnType<typeof withRows>) {
   const { data: _data, ...settings } = project.spec;
@@ -51,6 +52,7 @@ export function mapTopology() {
 }
 
 export function mapSpec() {
+  // A real paste refuses empty data before this check runs.
   return {
     type: 'map',
     data: [],
@@ -74,7 +76,7 @@ export function mapSpec() {
       ],
     },
     points: {
-      data: [{ lon: 1, lat: 2, secret: 'Private', pointId: 'p1' }],
+      data: dataTable([{ lon: 1, lat: 2, secret: 'Private', pointId: 'p1' }]).rows,
       longitude: { field: 'lon', type: 'quantitative' },
       latitude: { field: 'lat', type: 'quantitative' },
       key: { field: 'pointId', type: 'nominal' },

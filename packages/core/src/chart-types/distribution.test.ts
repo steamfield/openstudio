@@ -5,12 +5,13 @@ import { CompositionError } from '../composition';
 import { chartOf } from '../spec-kind';
 import { deriveType } from './derive';
 
+// The gallery would replace the authored transform or encoding under test.
 const spec = {
   mark: 'line',
-  data: [
+  data: dataTable([
     { id: 'a', category: 'North', date: '2024-01-01', series: 'A', value: 12, other: 3, size: 5 },
     { id: 'b', category: 'South', date: '2024-02-01', series: 'B', value: 20, other: 7, size: 9 },
-  ],
+  ]).rows,
   fields: { id: { type: 'text', role: 'identity' } },
   encoding: {
     x: { field: 'date', type: 'temporal', format: '%Y', axis: { title: 'Date' } },
@@ -25,6 +26,7 @@ const spec = {
 } satisfies ChartSpec;
 const viewport = { width: 640, height: 480, onWarn: () => {} };
 
+import { dataTable } from '../../test/generate/tables-custom';
 import { distributionBehaviors } from './distribution';
 
 describe('Distribution', () => {

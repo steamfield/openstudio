@@ -3,29 +3,15 @@ import { parseProject, type StudioProject, serializeProject } from '@openstudio/
 import { expect, test, vi } from 'vitest';
 import { commands } from 'vitest/browser';
 import { requestLeave } from '../app/leave-guard';
-import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
 import { holdAutosave, saveStatus } from '../test/autosave';
-import { renameDocument } from '../test/document-menu';
+import { renameDocument, retitled } from '../test/document-menu';
 import { accountsServer } from '../test/local-server';
+import { openedChartId } from '../test/opened-chart-id';
 import { renderStudio } from '../test/studio';
 
 const SIGNED_OUT =
   'Signed outYour edits are kept in this tab. Sign in again in a new tab, and they save here.Sign in';
-
-/** Returns the open chart's id.
- * @throws Error when the editor has no chart route.
- */
-function chartId(): string {
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected an open chart.');
-  return route.id;
-}
-
-/** Produces the complete project expected after a document rename. */
-function titled(project: StudioProject, title: string): StudioProject {
-  return { ...project, spec: { ...project.spec, chrome: { ...project.spec.chrome, title } } };
-}
 
 /** Reads the entire persisted chart even while the browser session is ended.
  * @throws Command or project-format errors when the chart cannot be read.
@@ -63,11 +49,11 @@ test.each([
 ] as const)('a signed-out edit from %s stays in the tab and saves on reconnect with its Undo step', async (path) => {
   const server = await accountsServer();
   const studio = await renderStudio();
-  const id = chartId();
+  const id = openedChartId();
   const initial = await diskProject(server.key, id);
   await renameDocument(studio, 'Saved before sign-out');
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
-  const before = titled(initial, 'Saved before sign-out');
+  const before = retitled(initial, 'Saved before sign-out');
   expect(await diskProject(server.key, id)).toEqual(before);
 
   await server.signOut(server.accounts.admin.email);
@@ -93,7 +79,7 @@ test.each([
   const response = await server.request(`/charts/${id}`);
   expect(response.status).toBe(200);
   expect(parseProject((await response.json()).body)).toEqual(
-    titled(initial, 'Pending after sign-out'),
+    retitled(initial, 'Pending after sign-out'),
   );
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expect.element(undo).toHaveAccessibleDescription('Rename to “Pending after sign-out”');
@@ -105,14 +91,14 @@ test.each([
 test('a signed-out overwrite retries as an overwrite after sign-in and reconnect', async () => {
   const server = await accountsServer();
   const studio = await renderStudio();
-  const id = chartId();
+  const id = openedChartId();
   const initial = await diskProject(server.key, id);
   const { store } = await openStore();
   const record = await store.get(id);
   if (!record) throw new Error('Expected the chart in the server library.');
   holdAutosave();
   await renameDocument(studio, 'Keep my pending version');
-  const outside = titled(initial, 'Another author changed it');
+  const outside = retitled(initial, 'Another author changed it');
   await store.put(
     { ...record, body: serializeProject(outside) },
     {
@@ -138,7 +124,7 @@ test('a signed-out overwrite retries as an overwrite after sign-in and reconnect
   const response = await server.request(`/charts/${id}`);
   expect(response.status).toBe(200);
   expect(parseProject((await response.json()).body)).toEqual(
-    titled(initial, 'Keep my latest pending version'),
+    retitled(initial, 'Keep my latest pending version'),
   );
   await expect
     .element(studio.getByRole('button', { name: 'Undo', exact: true }))
@@ -148,7 +134,7 @@ test('a signed-out overwrite retries as an overwrite after sign-in and reconnect
 test('a stopped accounts server shows not answering without a sign-in link', async () => {
   const server = await accountsServer();
   const studio = await renderStudio();
-  const id = chartId();
+  const id = openedChartId();
   const before = await diskProject(server.key, id);
   await commands.localStop(server.key);
   await renameDocument(studio, 'Pending on the server');

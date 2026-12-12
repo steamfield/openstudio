@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Locator, page } from 'vitest/browser';
-import { render } from 'vitest-browser-react';
 import { demoEntry } from '../../../demo';
 import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describe-demo';
 import { preferReducedMotion } from '../../../demo/test/landing-demo';
 import { chartSvg } from '../../../test/chart-svg';
 import '../../../styles/global.css';
-import { read, server } from '../../../test/share-panel';
+import { read, server, shareView } from '../../../test/share-panel';
 import Component from './ExportAnImage';
 import { ID, SCRIPT, TITLE } from './export-an-image';
 
@@ -39,19 +38,12 @@ function editedState() {
 }
 
 async function mount({ autoplay = false, label = ID, timing, script }: DemoRenderOptions = {}) {
-  const group = `Walkthrough: ${TITLE}`;
-  const index = page.getByRole('group', { name: group, exact: true }).elements().length;
-  const wrapper = (auto: boolean) => (
-    <>
-      <Component autoplay={auto} label={label} timing={timing} script={script} />
-    </>
-  );
-  const rendered = await render(wrapper(autoplay));
-  const root = page.getByRole('group', { name: group, exact: true }).nth(index);
+  const view = await shareView(Component, TITLE, { autoplay, label, timing, script });
+  const { root } = view;
   return {
     root,
     read: () => read(root.element()),
-    unmount: rendered.unmount,
+    unmount: view.unmount,
     reset: () => reset(root),
     seek: (index: number) =>
       root.getByRole('button', { name: SCRIPT[index].caption, exact: true }).click(),
@@ -59,7 +51,7 @@ async function mount({ autoplay = false, label = ID, timing, script }: DemoRende
       await reset(root);
       await root.getByRole('link', { name: 'Publish', exact: true }).click();
     },
-    rebuild: () => rendered.rerender(wrapper(!autoplay)),
+    rebuild: view.rebuild,
   };
 }
 describeDemo(demoEntry(ID), {

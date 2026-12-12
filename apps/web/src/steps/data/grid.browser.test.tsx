@@ -1,6 +1,7 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
-import { importDelimited } from '@openstudio/core/document';
-import { tableProject } from '@openstudio/core/new-chart';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
+import { csvParse } from 'd3-dsv';
 import { describe, expect, test } from 'vitest';
 import { openStore } from '../../store/open-store';
 import { copy, paste } from '../../test/clipboard';
@@ -18,6 +19,7 @@ import { SAMPLE_TITLE } from '../../test/document-menu';
 import { cell, editCell, expectCell } from '../../test/grid';
 import { holdChartWrites } from '../../test/storage';
 import { renderStudio } from '../../test/studio';
+import { openPlaces } from './data.test-support';
 
 const OBSERVATIONS = 'country,value,code\nJapan,84.7,001\nBrazil,75.8,002';
 
@@ -116,12 +118,6 @@ const PLACES: Value[][] = [
 ];
 const PLACE_DATA = [COLUMNS.join(','), ...PLACES.map((row) => row.join(','))].join('\n');
 
-async function openPlaces() {
-  const studio = await renderStudio({ hash: '#/data' });
-  await importData(studio, PLACE_DATA);
-  return studio;
-}
-
 /** The source rows of the open document, as its downloaded project holds them. */
 async function sourceRows(studio: Studio): Promise<SourceRow[]> {
   return (await downloadProject(studio)).source;
@@ -178,7 +174,7 @@ async function pasteAt(studio: Studio, column: string, row: number, text: string
 
 test('the grid is one Data editor with a header per column, a name on each cell and only the rows near the viewport', async () => {
   const lines = Array.from({ length: 20_000 }, (_, i) => `P${i + 1},${i + 1},n${i + 1}`);
-  const project = tableProject(importDelimited(['Place,Rate,Note', ...lines].join('\n')));
+  const project = pastedProject(dataTable(csvParse(['Place,Rate,Note', ...lines].join('\n'))));
   const studio = await renderStudio({ hash: '#/data', project });
   const editor = studio.getByRole('grid', { name: 'Data editor', exact: true });
   await expectCell(studio, 'Place', 1, 'P1');
@@ -194,7 +190,7 @@ test('the grid is one Data editor with a header per column, a name on each cell 
 });
 
 test('click then Shift+click selects the block between the cells, the clicked cell keeps focus and a plain click collapses it', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   await selectRange(studio, ['Place', 2], ['Rate', 4]);
   await expect
     .poll(() => selectedNames(studio))
@@ -214,7 +210,7 @@ test('click then Shift+click selects the block between the cells, the clicked ce
 });
 
 test('Shift+arrow keys extend the selection from the cell and an arrow key moves focus and collapses it', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   await cell(studio, 'Rate', 2).click();
   await studio.userEvent.keyboard('{Shift>}{ArrowDown}{ArrowDown}{ArrowRight}{/Shift}');
   await expect
@@ -259,7 +255,7 @@ test('copying one cell puts its text alone on the clipboard', async () => {
 });
 
 test('a hidden column stays in the grid and in a copy of the range across it', async () => {
-  const shown = tableProject(importDelimited(AMOUNTS));
+  const shown = pastedProject(dataTable(csvParse(AMOUNTS)));
   // A column the table shows cannot be hidden, so the table leaves Note out, as it would first.
   const spec = shown.spec as TableSpec;
   const project = {
@@ -274,7 +270,7 @@ test('a hidden column stays in the grid and in a copy of the range across it', a
 });
 
 test('pasting a 3 by 4 block writes all 12 cells as one undo step', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   const before = await sourceRows(studio);
   const block: Value[][] = [
     ['P1', 1.5, 'n1', 11],
@@ -292,7 +288,7 @@ test('pasting a 3 by 4 block writes all 12 cells as one undo step', async () => 
 });
 
 test('a block pasted past the last row adds rows with new identities', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   const before = await sourceRows(studio);
   const block: Value[][] = [
     ['X1', 1],
@@ -309,7 +305,7 @@ test('a block pasted past the last row adds rows with new identities', async () 
 });
 
 test('a block pasted past the last column adds a "Column 5" column holding it', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   const before = await sourceRows(studio);
   await pasteAt(studio, 'Count', 2, '1\tx\n2\ty');
   await expect.element(columnButton(studio, 'Column 5')).toBeVisible();
@@ -324,7 +320,7 @@ test('a block pasted past the last column adds a "Column 5" column holding it', 
 });
 
 test('a block with one unreadable value is refused whole with the cell sentence', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   const before = await sourceRows(studio);
   await pasteAt(studio, 'Rate', 2, '6.1\tz9\n7.x\tz8');
   const warning = grid(studio).getByRole('status');
@@ -341,7 +337,7 @@ test('a block with one unreadable value is refused whole with the cell sentence'
 });
 
 test('a paste that would take the data past 20,000 rows is refused and changes nothing', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   const before = await sourceRows(studio);
   await pasteAt(studio, 'Place', 1, Array.from({ length: 20_001 }, (_, i) => `r${i}`).join('\n'));
   await expect
@@ -355,7 +351,7 @@ test('a paste that would take the data past 20,000 rows is refused and changes n
 });
 
 test('text copied from Excel, with \\r\\n lines and a trailing newline, pastes the same block and no extra row', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   await pasteAt(studio, 'Place', 3, 'S1\t1.1\r\nS2\t2.2\r\n');
   await expect.element(undoButton(studio)).toHaveAccessibleDescription('Paste 4 cells');
   expect(table(await sourceRows(studio))).toEqual(
@@ -367,7 +363,7 @@ test('text copied from Excel, with \\r\\n lines and a trailing newline, pastes t
 });
 
 test('Enter opens a cell editor with the cell text, and Enter commits it as "Edit Rate, row 6"', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   await cell(studio, 'Rate', 6).click();
   await studio.userEvent.keyboard('{Enter}');
   const editor = studio.getByRole('textbox', { name: 'Rate, row 6', exact: true });
@@ -382,7 +378,7 @@ test('Enter opens a cell editor with the cell text, and Enter commits it as "Edi
 });
 
 test('typing on a selected cell opens its editor starting with what was typed', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   await cell(studio, 'Rate', 2).click();
   await studio.userEvent.keyboard('7');
   await expect
@@ -391,7 +387,7 @@ test('typing on a selected cell opens its editor starting with what was typed', 
 });
 
 test('Escape closes the editor and restores the cell', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   const before = await sourceRows(studio);
   await cell(studio, 'Rate', 6).click();
   await studio.userEvent.keyboard('{Enter}');
@@ -405,14 +401,14 @@ test('Escape closes the editor and restores the cell', async () => {
 });
 
 test('Tab moves focus to the cell on the right', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   await cell(studio, 'Rate', 3).click();
   await studio.userEvent.keyboard('{Tab}');
   await expect.element(cell(studio, 'Note', 3)).toHaveFocus();
 });
 
 test('Delete on a range clears it as "Clear 4 cells" and leaves the cells around it', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   const before = await sourceRows(studio);
   await selectRange(studio, ['Rate', 2], ['Note', 3]);
   await studio.userEvent.keyboard('{Delete}');
@@ -429,7 +425,7 @@ test('Delete on a range clears it as "Clear 4 cells" and leaves the cells around
 });
 
 test('deleting a selected range of rows from the row menu removes them as "Delete 3 rows"', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   const before = await sourceRows(studio);
   await selectRange(studio, ['Rate', 2], ['Rate', 4]);
   await studio
@@ -453,7 +449,7 @@ describe('edits made on the Data step while the canvas is hidden', () => {
   }
 
   test('a chart opened on the Data step shows each edit made there once Visualize is shown', async () => {
-    const project = tableProject(importDelimited(OBSERVATIONS));
+    const project = pastedProject(dataTable(csvParse(OBSERVATIONS)));
     const studio = await renderStudio({ hash: '#/data', project });
     await editCell(studio, 'value', 1, '90.5');
     await goToStep(studio, 'Visualize');

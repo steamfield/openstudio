@@ -3,6 +3,8 @@
 import type { OperationCall } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { rates } from '@openstudio/core/test/fixtures/phase-3-projects';
+import { chartProject } from '@openstudio/core/test/generate/charts';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, expect, test } from 'vitest';
 import { connectEndpoint, recordedReply } from '../test/assistant';
 import { annotatedProject } from '../test/fixtures/annotate-projects';
@@ -41,6 +43,35 @@ async function sendChange(studio: Studio) {
   await expect.element(change).toBeVisible();
   return change;
 }
+
+test('a change pressed from Data opens the normally collapsed Tooltips section with its mark', async () => {
+  const project = chartProject('line', { measure: 'unemployment', series: 1, rows: 4, refine: 0 });
+  const studio = await connected(project, {
+    name: 'tooltip.set',
+    input: { fields: [{ field: 'Unemployment rate', title: 'Jobless', format: '.1f' }] },
+  });
+  const change = await sendChange(studio);
+  await studio.getByRole('link', { name: 'Data', exact: true }).click();
+  await expect.element(studio.getByRole('grid', { name: 'Data editor' })).toBeVisible();
+  const annotate = studio.getByRole('tab', { name: 'Annotate', exact: true });
+  await expect.element(annotate).not.toBeInTheDocument();
+
+  await change.click();
+  await expect.element(annotate).toHaveAttribute('aria-selected', 'true');
+  await expect.element(change).toHaveAttribute('aria-current', 'true');
+  const heading = studio.getByRole('heading', { name: 'Tooltips Clear the mark', exact: true });
+  await expect.element(heading.getByRole('button', { name: 'Clear the mark' })).toBeVisible();
+  await expect
+    .element(heading.getByRole('button', { name: 'Tooltips' }))
+    .toHaveAttribute('aria-expanded', 'true');
+  const panel = studio.getByRole('group', { name: 'Tooltips', exact: true });
+  const label = panel.getByRole('textbox', { name: 'Unemployment rate label in the tooltip' });
+  await expect.element(label).toBeVisible();
+  await expect.element(label).toHaveValue('Jobless');
+  await expect
+    .element(panel.getByRole('textbox', { name: 'Unemployment rate format in the tooltip' }))
+    .toHaveValue('.1f');
+});
 
 test('a marked note replaces a manual selection and reopens the collapsed annotations', async () => {
   const studio = await connected(annotatedProject(), {
@@ -83,17 +114,10 @@ test('a marked note replaces a manual selection and reopens the collapsed annota
 });
 
 test('a marked column replaces the open column and manual selection and close still work', async () => {
-  const studio = await connected(
-    newProject({
-      type: 'table',
-      data: [{ Year: '2024', Rate: 10 }],
-      columns: [{ key: 'Year' }, { key: 'Rate' }],
-    }),
-    {
-      name: 'tableColumn.setWidth',
-      input: { ref: 'column:Rate', width: 160 },
-    },
-  );
+  const studio = await connected(newProject(tableSpec([{ Year: '2024', Rate: 10 }])), {
+    name: 'tableColumn.setWidth',
+    input: { ref: 'column:Rate', width: 160 },
+  });
   const columns = studio.getByRole('grid', { name: 'Columns', exact: true });
   await columns.getByRole('button', { name: 'Year', exact: true }).click();
   await expect

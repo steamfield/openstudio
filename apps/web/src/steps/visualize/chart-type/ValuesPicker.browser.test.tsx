@@ -6,18 +6,10 @@ import { describe, expect, test } from 'vitest';
 import { choose, goToStep, goToTab, importData } from '../../../test/data-step';
 import { recipeSteps } from '../../../test/recipe-controls';
 import { renderStudio } from '../../../test/studio';
+import { companies, values, wide } from '../../../test/values-picker';
 import { preview, readDocument, type Studio } from '../../../test/visualize-step';
 
-const companies = ['Apple', 'Microsoft', 'Alphabet', 'Amazon', 'Meta'];
-const wide =
-  'year,Apple,Microsoft,Alphabet,Amazon,Meta\n2023-01-01,383,212,307,575,135\n2024-01-01,391,245,350,638,164';
 const help = 'Choose several columns to draw one series for each.';
-
-function values(studio: Studio) {
-  return studio
-    .getByRole('tabpanel')
-    .getByRole('button', { name: /(^|\s)Values(?:, \d+ columns?)?$/ });
-}
 
 async function openLine() {
   const studio = await renderStudio({ hash: '#/data' });

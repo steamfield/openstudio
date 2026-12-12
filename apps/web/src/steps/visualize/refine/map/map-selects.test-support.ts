@@ -18,3 +18,16 @@ export async function optionsOf(studio: Studio, label: string): Promise<string[]
   await expect.element(list).not.toBeInTheDocument();
   return names;
 }
+
+export async function choose(studio: Studio, label: string, option: string) {
+  await selectNamed(studio, label).click();
+  const list = studio.getByRole('listbox');
+  await list.getByRole('option', { name: option, exact: true }).click();
+  await expect.element(list).not.toBeInTheDocument();
+}
+
+/** The accessible name of a stepped map, with its complete class list. */
+export const rangesOf = (count: number) =>
+  new RegExp(
+    `^Map showing \\d+ regions with quantitative data\\. Color ranges: ([^;]+; ){${count - 1}}[^;]+\\.$`,
+  );

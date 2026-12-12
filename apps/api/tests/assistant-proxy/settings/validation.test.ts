@@ -1,5 +1,7 @@
 /** Covers strict schemas and invalid administrator inputs at the HTTP boundary. */
+
 import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { wireUpstreams } from '../../helpers/upstream.test-support';
 import { DEFAULTS, type Fixture, fixture, MODELS, POLICY, refusal, success } from './fixture';
 
 let f: Fixture;
@@ -176,3 +178,5 @@ test('unknown query keys are rejected on member and admin reads', async () => {
     });
   }
 });
+
+wireUpstreams();

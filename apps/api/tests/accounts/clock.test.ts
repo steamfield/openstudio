@@ -2,8 +2,12 @@
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { serializeProject } from '@openstudio/core/project';
+import { chartFixture as generatedChart } from '@openstudio/core/test/generate/charts';
+import { recordFor } from '@openstudio/library/chart-record';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
+import { createAgentToken } from '../../src/accounts/agent-tokens';
 import { ClockConflictError, createApp } from '../../src/app';
 import { openAccountsThemeStore, openLocalStore } from '../../src/local-store';
 import { createLogger } from '../../src/logging';
@@ -15,12 +19,12 @@ import {
   setUp,
   signIn,
 } from '../helpers/accounts';
+import { ENVELOPE } from '../helpers/mcp-client';
 import { tempFolder } from '../helpers/temp-folder';
 import { record } from '../theme-store/fixtures';
 
-// A minute behind the real time: realistic for Better Auth, which reads Date.now for its own
-// session dates, and far enough from it that a write on the real clock shows.
-const FIXED = Date.now() - 60_000;
+// Fixed independently of Better Auth's own system-clock member and session dates.
+const FIXED = Date.parse('2026-01-02T03:04:05Z');
 const FIXED_ISO = new Date(FIXED).toISOString();
 
 const deps = accountsDeps({ now: () => FIXED });
@@ -116,7 +120,7 @@ test("a chart write to the folder store stamps the accounts clock's time", async
   const folder = tempFolder('openstudio-clock-');
   const store = await openLocalStore(folder, {
     logger: createLogger('silent'),
-    accounts: () => deps,
+    now: deps.clock.now,
     db: deps.db,
   });
   onTestFinished(async () => {
@@ -165,4 +169,77 @@ test("a theme write to the folder's theme store stamps the accounts clock's time
 
 test('refuses a second clock in accounts mode', () => {
   expect(() => createApp({ ...appOptions, now: () => FIXED })).toThrow(ClockConflictError);
+});
+
+test.each([
+  'create_chart',
+  'change_chart',
+  'replace_data',
+] as const)('%s writes with the accounts clock through the app MCP endpoint', async (name) => {
+  const generated = generatedChart('column', { title: 'Clock chart', rows: 3, refine: 0 });
+  const store = createMemoryStore();
+  if (name !== 'create_chart')
+    await store.put({
+      meta: { ...recordFor(generated.project, null, 100), id: 'chart-clock' },
+      body: serializeProject(generated.project),
+    });
+  const target = createApp({
+    ...appOptions,
+    store,
+    mcp: {
+      origin: deps.site.origin,
+      newId: () => 'chart-clock',
+      render: null,
+    },
+  });
+  const { token } = createAgentToken(
+    deps.db,
+    {
+      userId: ada.member.id,
+      name: 'Clock agent',
+      expiresAt: null,
+    },
+    deps.clock,
+  );
+  const args = {
+    create_chart: { csv: generated.table.csv, image: false },
+    replace_data: { id: 'chart-clock', csv: generated.table.csv, image: false },
+    change_chart: {
+      id: 'chart-clock',
+      operations: [{ name: 'document.rename', input: { title: 'Clock edited' } }],
+      image: false,
+    },
+  }[name];
+  const response = await target.request(`${deps.site.origin}/mcp`, {
+    method: 'POST',
+    headers: {
+      host: deps.site.host,
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      'Mcp-Method': 'tools/call',
+      'Mcp-Name': name,
+      'Mcp-Protocol-Version': '2026-07-28',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name, arguments: args, _meta: ENVELOPE },
+    }),
+  });
+  const saved = await store.getMeta('chart-clock');
+  expect({
+    status: response.status,
+    result: (await response.json()).result.isError,
+    createdAt: saved?.createdAt,
+    updatedAt: saved?.updatedAt,
+    revision: saved?.revision,
+  }).toEqual({
+    status: 200,
+    result: undefined,
+    createdAt: name === 'create_chart' ? FIXED : 100,
+    updatedAt: FIXED,
+    revision: name === 'create_chart' ? 1 : 2,
+  });
 });

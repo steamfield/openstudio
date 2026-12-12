@@ -1,5 +1,5 @@
-import type { TableSpec } from '@opendata-ai/openchart-core';
 import { newProject, type StudioProject } from '@openstudio/core/project';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { onTestFinished } from 'vitest';
 import { type EditorAction, editorReducer, initialEditorState } from '../editor/state/state';
 import { commandDeps } from '../test/command-deps';
@@ -11,13 +11,7 @@ export const CHART_ID = 'chart-under-test';
 
 /** A table project over `rows`, titled `title`, with a column per key of the first row. */
 export function table(rows: Row[], title: string): StudioProject {
-  const spec: TableSpec = {
-    type: 'table',
-    data: rows,
-    columns: Object.keys(rows[0] ?? {}).map((key) => ({ key })),
-    search: false,
-    chrome: { title },
-  };
+  const spec = tableSpec(rows, { search: false, chrome: { title } });
   return newProject(spec);
 }
 
@@ -25,9 +19,9 @@ export function table(rows: Row[], title: string): StudioProject {
  * Command deps over a real editor reducer opened on `project` at the chart's data route. Returns
  * the dispatched actions and the current state; restores the hash when the test finishes.
  */
-export function editorOver(project: StudioProject) {
+export function editorOver(project: StudioProject, chartId = CHART_ID) {
   const route = location.hash;
-  location.hash = `#/chart/${CHART_ID}/data`;
+  location.hash = `#/chart/${chartId}/data`;
   onTestFinished(() => {
     location.hash = route;
   });

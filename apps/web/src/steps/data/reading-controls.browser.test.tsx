@@ -4,10 +4,11 @@
  * with a notice, and one undo restores the headings, the fields and the chart together.
  */
 
-import { importDelimited } from '@openstudio/core/document';
-import { tableProject } from '@openstudio/core/new-chart';
 import type { StudioProject } from '@openstudio/core/project';
-import { after, counter } from '@openstudio/core/test/fixtures/broken-recipe';
+import { after } from '@openstudio/core/test/fixtures/broken-recipe';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
+import { csvParse } from 'd3-dsv';
 import { expect, test } from 'vitest';
 import { downloadProject, goToStep, type Studio } from '../../test/data-step';
 import {
@@ -22,7 +23,7 @@ const NOTICE = "The chart's fields were chosen again for the new headings.";
 
 /** A pasted table, drawn as the table chart it starts as. */
 function pasted(text: string): StudioProject {
-  return tableProject(importDelimited(text, counter('r')));
+  return pastedProject(dataTable(csvParse(text)));
 }
 
 /** `pasted(text)` drawn as Lines of `y` by `x`. */

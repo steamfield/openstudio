@@ -98,7 +98,8 @@ export default function AssistantPanel({
     appliedRequestKey.current = key;
     setChecks(request?.checks);
     if (request) {
-      setDraft(request.text);
+      // Empty requests open and focus the panel. Leaving Find data clears its draft below.
+      if (request.text) setDraft(request.text);
       setRequestFocusKey(request.key);
     }
   }, [request]);

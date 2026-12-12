@@ -5,7 +5,6 @@
 
 import '../../../styles/global.css';
 import '../../shared/chart-fonts';
-import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
@@ -18,17 +17,14 @@ import {
   walkScript,
 } from '../../../demo/test/landing-demo';
 import {
-  ANNOTATE_CHART_SIZES,
   ANNOTATE_SCRIPT,
   annotateTargetName,
   NOTE_FIRST_TEXT,
   NOTE_TEXT,
 } from '../../../landing/annotate';
-import { staticSvg } from '../../../lib/studio-demo';
 import { pointAlongLine } from '../../../test/chart-points';
 import { chartSvg } from '../../../test/chart-svg';
-import { contractRead } from '../pinned-island.test-support';
-import { AnnotateDemo } from './AnnotateDemo';
+import { contractRead, contractServer } from '../pinned-island.test-support';
 import {
   END_STEPS,
   Island,
@@ -36,10 +32,10 @@ import {
   MOVE_LABEL,
   notePlace,
   panelOf,
+  STILLS,
   undoAll,
   undoButton,
 } from './annotate.test-support';
-import { annotateEnd } from './annotate-states';
 
 beforeEach(async () => {
   await page.viewport(1280, 900);
@@ -99,7 +95,13 @@ describe('the annotate demo', () => {
   // drop's frames left one step, each read from the state the play before it left.
   it('a full play passes through each note step, drops the note where the still draws it and records the drop as one Move', async () => {
     browserMatches(COARSE_POINTER_QUERY, true);
-    await render(<Island label="Played" />);
+    // Eight of twelve desk columns, less the 112px panel gap, leave the page's 880px still width.
+    await page.viewport(1528, 900);
+    await render(
+      <div style={{ width: 1488 }}>
+        <Island label="Played" />
+      </div>,
+    );
     const played = region('Played');
     // The beats at the page's own pace: the note is added, written, then dragged and dropped.
     await expect
@@ -117,20 +119,22 @@ describe('the annotate demo', () => {
     const chart = liveChart(played);
     await expect.element(chart).toBeVisible();
     const svg = chartSvg(chart.element());
-    const { width, height } = svg.getBoundingClientRect();
+    const { width } = svg.getBoundingClientRect();
     const still = document.createElement('div');
     still.style.width = `${width}px`;
-    still.innerHTML = staticSvg(annotateEnd().history.project, {
-      width: Math.round(width),
-      height: Math.round(height),
-      idPrefix: 'annotate-check',
-    });
+    still.innerHTML = STILLS.find(({ id }) => id === 'wide')?.svg ?? '';
     document.body.append(still);
+    const serverSvg = chartSvg(page.elementLocator(still).getByRole('img').element());
+    const dimensions = (drawing: SVGSVGElement) => ({
+      width: Math.round(drawing.viewBox.baseVal.width),
+      height: Math.round(drawing.viewBox.baseVal.height),
+    });
+    expect({ live: dimensions(svg), still: dimensions(serverSvg) }).toEqual({
+      live: { width: 880, height: 582 },
+      still: { width: 880, height: 582 },
+    });
     const live = notePlace(svg, NOTE_TEXT);
-    const server = notePlace(
-      chartSvg(page.elementLocator(still).getByRole('img').element()),
-      NOTE_TEXT,
-    );
+    const server = notePlace(serverSvg, NOTE_TEXT);
     expect({
       dx: Math.abs(live.left - server.left) <= 4,
       dy: Math.abs(live.top - server.top) <= 4,
@@ -246,34 +250,9 @@ describe('the annotate demo', () => {
   });
 });
 
-function contractServer() {
-  const container = document.createElement('div');
-  container.innerHTML = renderToString(
-    <section aria-label="Contract server">
-      <AnnotateDemo>
-        <div
-          dangerouslySetInnerHTML={{
-            __html: staticSvg(annotateEnd().history.project, {
-              width: 880,
-              height: ANNOTATE_CHART_SIZES.drawn.wide,
-              idPrefix: 'contract-annotate',
-            }),
-          }}
-        />
-      </AnnotateDemo>
-    </section>,
-  );
-  document.body.append(container);
-  try {
-    return contractRead(region('Contract server'), panelOf);
-  } finally {
-    container.remove();
-  }
-}
-
 describeDemo(demoEntry('landing/annotate'), {
   script: ANNOTATE_SCRIPT,
-  server: contractServer,
+  server: () => contractServer(Island, panelOf),
   edited: (before) => ({
     ...before,
     panel: { ...before.panel, pressed: ['Apple'], undo: 'Undo: Highlight Apple' },
@@ -285,23 +264,12 @@ describeDemo(demoEntry('landing/annotate'), {
     return true;
   },
   render: async () => {
-    const rendered = await render(
-      <section aria-label="Contract">
-        <AnnotateDemo>
-          <div
-            dangerouslySetInnerHTML={{
-              __html: staticSvg(annotateEnd().history.project, {
-                width: 880,
-                height: ANNOTATE_CHART_SIZES.drawn.wide,
-                idPrefix: 'contract-annotate-live',
-              }),
-            }}
-          />
-        </AnnotateDemo>
-      </section>,
-    );
+    const rendered = await render(<Island label="Contract" />);
     const root = region('Contract');
     await expect.element(root.getByRole('img', { name: /^Line chart showing/ })).toBeVisible();
+    await expect
+      .element(root.getByRole('group', { name: 'Parts of the chart' }))
+      .toBeInTheDocument();
     return {
       root,
       read: () => contractRead(root, panelOf),

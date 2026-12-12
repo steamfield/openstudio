@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { revenueSpec } from '../samples/patterns';
+import { chartProject } from '../test/generate/charts';
 import {
   closeGroup,
   type NamedHistory,
@@ -9,12 +9,12 @@ import {
   undoHistory,
   undoLabel,
 } from './history';
-import { newProject, type StudioProject } from './project';
+import type { StudioProject } from './project';
 
 /** Named undo history: each step carries the label of the change that made it. */
 
 function titled(title: string): StudioProject {
-  return newProject({ ...revenueSpec, chrome: { ...revenueSpec.chrome, title } });
+  return chartProject('line', { title, refine: 0 });
 }
 
 const start: NamedHistory = { past: [], present: titled('Start'), future: [] };

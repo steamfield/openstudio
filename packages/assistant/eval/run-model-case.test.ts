@@ -1,19 +1,16 @@
 /** Exercises headless model replies with scripted streams and real core operations and compilers. */
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import type { ModelEvaluationCase } from '@openstudio/core/evaluation/model-case';
 import { parseProject } from '@openstudio/core/project';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { TurnEvent } from '../src/model-client';
+import { historicalProjectText } from '../test/project-fixtures';
 import { scriptedClient } from '../test/scripted-client';
 import { runModelCase } from './run-model-case';
 import type { ToolShape } from './tool-shapes';
 
-const fixtures = new URL('../../core/src/evaluation/fixtures/', import.meta.url);
-
-const load = (file: string) => readFileSync(fileURLToPath(new URL(file, fixtures)), 'utf8');
+const load = historicalProjectText;
 
 const evaluation: ModelEvaluationCase = {
   name: 'Visits title',
@@ -44,10 +41,7 @@ const calls: Record<ToolShape, { name: string; input: unknown }> = {
   },
 };
 
-const fixture = readFileSync(
-  new URL('../../core/src/evaluation/fixtures/visits.studio.json', import.meta.url),
-  'utf8',
-);
+const fixture = historicalProjectText('visits.studio.json');
 
 const keepChartEvaluation: ModelEvaluationCase = {
   name: 'Keep chart',
@@ -161,6 +155,7 @@ it('keeps deterministic ids across calls and supplies the current project to the
 
 it('reports a validated map whose missing geography object fails the real compiler as broken', async () => {
   vi.useFakeTimers({ toFake: ['performance'] });
+  // Deliberately authored missing object tests compiler failure after spec validation succeeds.
   const spec = {
     type: 'map',
     geo: {

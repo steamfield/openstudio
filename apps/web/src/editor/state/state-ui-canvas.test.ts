@@ -1,7 +1,10 @@
 /** Tests editor state for the canvas, dialogs, notices, selected chart parts and the assistant setup action. */
 
+// Historical initial sample keeps the one-property watermark/no-data transitions comparable to initialEditorState().
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { deepFreeze } from '@openstudio/core/test/fixtures/thrown-and-frozen';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { describe, expect, it } from 'vitest';
 import {
   diagnostic,
@@ -12,14 +15,6 @@ import {
 } from '../../test/fixtures/editor-state-fixtures';
 import { selectActionVariant, selectPrimaryAction } from './selectors';
 import { type EditorAction, type EditorState, editorReducer, initialEditorState } from './state';
-
-function deepFreeze<T>(value: T): T {
-  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    for (const child of Object.values(value)) deepFreeze(child);
-  }
-  return value;
-}
 
 describe('editor state: canvas, dialogs, saving and notices', () => {
   it('entering Annotate clears the preview year', () => {
@@ -320,7 +315,7 @@ describe('selected chart parts', () => {
   it('clears parts and placement when a chart is opened or imported', () => {
     const start = { ...initialEditorState(), selectedPart: part, unplaced: ['n1'] };
     for (const action of [
-      { type: 'chartOpened', project: newProject(revenueSpec), revision: 1 },
+      { type: 'chartOpened', project: chartProject('line', { refine: 0 }), revision: 1 },
       { type: 'imported' },
     ] as const) {
       expect(run(start, action)).toMatchObject({ selectedPart: null, unplaced: [] });

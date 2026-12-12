@@ -2,6 +2,7 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { describeStepKind } from '../../../test/describe-step-kind';
+import { dataTable } from '../../../test/generate/tables-custom';
 import { ProjectFormatError } from '../../errors';
 import { checkNewFilter } from '../../operations/recipe-filter-check';
 import { prepareSpec } from '../../prepare-spec';
@@ -81,7 +82,12 @@ const sourceShape = {
   },
 };
 
-const source = [{ _rowId: 'r1', Region: 'West', Apple: 4, Meta: 7 }];
+const source = dataTable([{ _rowId: 'r1', Region: 'West', Apple: 4, Meta: 7 }]).rows.map((row) => {
+  // The expected calculation needs numeric readings.
+  if (typeof row.Apple !== 'number' || typeof row.Meta !== 'number')
+    throw new Error('Expected numeric fixture readings.');
+  return { ...row, Apple: row.Apple, Meta: row.Meta };
+});
 
 const stack: StepOf<'stack'> = {
   id: 'stack',
@@ -310,17 +316,23 @@ describe('registry callers', () => {
   });
 
   it('refreshes identity-filtered rows when an existing recipe prepares again', () => {
-    const project = newProject({ type: 'table', data: [{ Apple: 4, Meta: 7 }], columns: [] });
+    // Keep these authored columns and their settings when reading the table.
+    const project = newProject({
+      type: 'table',
+      data: dataTable([{ Apple: 4, Meta: 7 }]).rows,
+      columns: [],
+    });
     const recipe: RecipeStep[] = [
       stack,
       { ...filter, conditions: [{ column: '_studioStack', op: 'isNotEmpty' }] },
     ];
+    // Keep these authored columns and their settings when reading the table.
     const expected = {
       type: 'table',
-      data: [
+      data: dataTable([
         { company: 'Apple', revenue: 4, _studioStack: '[0,"Apple"]' },
         { company: 'Meta', revenue: 7, _studioStack: '[0,"Meta"]' },
-      ],
+      ]).rows,
       rowKey: '_studioStack',
       columns: [
         { key: 'company', label: 'company', sortable: true },
@@ -335,7 +347,10 @@ describe('registry callers', () => {
     const prepared = prepareSpec(project, recipe);
     expect(prepared).toEqual(expected);
     expect(
-      prepareSpec({ ...project, spec: prepared, recipe, source: [{ Apple: 4, Meta: 14 }] }, recipe),
+      prepareSpec(
+        { ...project, spec: prepared, recipe, source: dataTable([{ Apple: 4, Meta: 14 }]).rows },
+        recipe,
+      ),
     ).toEqual({
       ...expected,
       data: [expected.data[0], { ...expected.data[1], revenue: 14 }],
@@ -345,6 +360,7 @@ describe('registry callers', () => {
   it('prepares typed stacked cells without converting their contents to text', () => {
     const cell = [{ toString: 0 }];
     const rows = [{ Apple: cell, Meta: 'seven' }];
+    // Keep these authored columns and their settings when reading the table.
     const project = newProject({
       type: 'table',
       data: rows,

@@ -1,11 +1,9 @@
 /** Shared workspace, loader doubles and map fixtures for the MCP map tests. */
+
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { StaticFont } from '@opendata-ai/openchart-vanilla/static-png';
-import { GeographyLoadError } from '@openstudio/core/errors';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import {
-  BUNDLED_GEOGRAPHY_NAMES,
   type BundledGeographyId,
   type LoadedGeography,
   UNATTACHED_TOPOLOGY,
@@ -14,22 +12,17 @@ import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import type { StudioProject } from '@openstudio/core/project';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
-import { FONT_FILES } from '@openstudio/fonts';
 import { loadGeography } from '@openstudio/geography/load';
 import { createFileStore, type FileStore } from '../../src/file-store/file-store';
 import { saveChart } from '../../src/mcp/chart-target';
-import { createRenderDeps } from '../../src/mcp/render';
+import { unreachable } from '../helpers/geography';
 import { mcpClient } from '../helpers/mcp-client';
 import { tempFolder } from '../helpers/temp-folder';
+import { render } from './render.test-support';
 
-export const fonts: StaticFont[] = await Promise.all(
-  FONT_FILES.map(async (face) => ({
-    ...face,
-    data: await readFile(new URL(import.meta.resolve(`@openstudio/fonts/files/${face.file}`))),
-  })),
-);
-
-export const render = createRenderDeps(fonts);
+export { unreachable } from '../helpers/geography';
+export { textOf } from '../helpers/mcp-results';
+export { fonts, render } from './render.test-support';
 
 export const STATES_CSV = 'State,Rate\nTexas,12.5\nCalifornia,9.1\nOhio,7.3\nAtlantis,3';
 
@@ -61,20 +54,6 @@ export const chartPath = (folder: string, id: string) =>
   join(folder, 'charts', `${id}.studio.json`);
 
 export const stored = (folder: string, id: string) => readFile(chartPath(folder, id), 'utf8');
-
-/** The text of a tool result's blocks of one kind. */
-export function textOf(result: { content: unknown }): string {
-  const blocks = result.content as { type: string; text?: string }[];
-  return blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n');
-}
-
-/** Rejects as `loadGeography` does when a set's atlas chunk cannot be fetched. */
-export const unreachable = (id: BundledGeographyId): Promise<LoadedGeography> =>
-  Promise.reject(
-    new GeographyLoadError(BUNDLED_GEOGRAPHY_NAMES[id], {
-      cause: new TypeError('Failed to fetch'),
-    }),
-  );
 
 /** A loader whose first call fails in transit and whose later calls load the real set. */
 export function failingOnce() {

@@ -2,7 +2,6 @@
 import { parseProject, serializeProject } from '@openstudio/core/project';
 import { titledChart } from '@openstudio/library/test/chart-fixtures';
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
 import { saveStatus } from '../test/autosave';
 import { renameDocument } from '../test/document-menu';
@@ -13,18 +12,13 @@ import {
   localRoute,
   requestPath,
 } from '../test/network/studio-server';
+import { openedChartId } from '../test/opened-chart-id';
 import { renderStudio } from '../test/studio';
 import { createChartSession, openChart } from './chart-session';
 import { LIBRARY_CHANNEL, onLibraryChange, onStoreReconnect } from './library-events';
 
 function wholeText(text: string): RegExp {
   return new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
-}
-
-function chartId() {
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected an open chart.');
-  return route.id;
 }
 
 function observeFailure(method: string) {
@@ -87,7 +81,7 @@ test('a failed save keeps the edited canvas and shows a next step without server
   const failures = observeFailure('PUT');
   const studio = await renderStudio({ store: 'local', project: titledChart('Before failure') });
   if (!studio.local) throw new Error('Expected a local server.');
-  const path = `charts/${chartId()}.studio.json`;
+  const path = `charts/${openedChartId()}.studio.json`;
   const before = await studio.local.readFile(path);
   await studio.local.blockWrites();
   const log = vi.spyOn(console, 'error');
@@ -212,7 +206,7 @@ test('a token refresh by the stream supplies the next save with one page fetch',
   const connection = refreshConnection();
   const studio = await renderStudio({ store: 'local', project: titledChart('Before refresh') });
   if (!studio.local) throw new Error('Expected a local server.');
-  const id = chartId();
+  const id = openedChartId();
   const foreign = new BroadcastChannel(LIBRARY_CHANNEL);
   onTestFinished(() => foreign.close());
   const barrier = Promise.withResolvers<void>();
@@ -249,7 +243,7 @@ test('a stream folder switch stops reconnecting and surfaces the same reload ste
     project: titledChart('Original folder chart'),
   });
   if (!studio.local) throw new Error('Expected a local server.');
-  const path = `charts/${chartId()}.studio.json`;
+  const path = `charts/${openedChartId()}.studio.json`;
   const before = await studio.local.readFile(path);
   connection.release();
   const sentence = 'OpenStudio is now serving another folder. Reload the page.';
@@ -325,7 +319,7 @@ test('a folder switch discovered by a save stops the active stream and keeps the
     project: titledChart('Before folder switch'),
   });
   if (!studio.local) throw new Error('Expected a local server.');
-  const id = chartId();
+  const id = openedChartId();
   const before = await studio.local.readFile(`charts/${id}.studio.json`);
   await connection.reconnected;
   connection.release();
@@ -363,7 +357,7 @@ test.each([
   });
   if (!studio.local) throw new Error('Expected a local server.');
   const hash = location.hash;
-  const before = await studio.local.readFile(`charts/${chartId()}.studio.json`);
+  const before = await studio.local.readFile(`charts/${openedChartId()}.studio.json`);
   if (failure === 'failed') await studio.local.blockWrites();
   else await studio.local.stop();
   await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
@@ -375,5 +369,5 @@ test.each([
     .element(studio.getByRole('region', { name: 'Notification', exact: true }).getByRole('alert'))
     .toMatchTextContent(wholeText(`The chart was not created. ${detail}`));
   expect(location.hash).toBe(hash);
-  expect(await studio.local.readFile(`charts/${chartId()}.studio.json`)).toBe(before);
+  expect(await studio.local.readFile(`charts/${openedChartId()}.studio.json`)).toBe(before);
 });

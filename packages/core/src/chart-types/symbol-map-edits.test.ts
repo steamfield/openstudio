@@ -8,12 +8,13 @@ import {
   run,
   symbolMapOf,
 } from '../../test/fixtures/symbol-map-tables';
+import { dataTable } from '../../test/generate/tables-custom';
 import { attachGeography } from '../geography/attach';
 import { REGION_KEY_FIELD } from '../geography/types';
 import { parseProject, serializeProject } from '../project';
 import { shippedData } from '../shipped-data';
 import { mapOf } from '../spec-kind';
-import { coordinateMap, pointsOfEdit, refused, regionMap } from './symbol-map.test-support';
+import { coordinateMap, pointsOf, refused, regionMap } from './symbol-map.test-support';
 
 describe('the other map operations on a symbol map', () => {
   it('moves a coordinate symbol map to another set without matching any places', () => {
@@ -21,7 +22,7 @@ describe('the other map operations on a symbol map', () => {
     expect(world.project.geography).toEqual({
       source: { kind: 'bundled', id: 'world-countries' },
     });
-    expect(pointsOfEdit(world.project)).toEqual(pointsOfEdit(coordinateMap()));
+    expect(pointsOf(world.project)).toEqual(pointsOf(coordinateMap()));
   });
 
   it('refuses match columns on a map placed by coordinates, saying how to place on regions', () => {
@@ -55,10 +56,8 @@ describe('the data edits a symbol map follows', () => {
     const renamed = applied(
       run(coordinateMap(), 'data.renameColumn', { column: 'Lat', name: 'Latitude' }),
     ).project;
-    expect(pointsOfEdit(renamed).latitude).toEqual({ field: 'Latitude', type: 'quantitative' });
-    expect(pointsOfEdit(renamed).data.map((row) => row.Latitude)).toEqual([
-      30.27, 39.96, 33.75, 37.8,
-    ]);
+    expect(pointsOf(renamed).latitude).toEqual({ field: 'Latitude', type: 'quantitative' });
+    expect(pointsOf(renamed).data.map((row) => row.Latitude)).toEqual([30.27, 39.96, 33.75, 37.8]);
   });
 
   it('refuses to delete or hide a column the symbols stand on or are sized by', () => {
@@ -107,10 +106,10 @@ describe('saving a symbol map', () => {
   it('keeps the rows of points drawn from another table', () => {
     const map = mapOf(coordinateMap().spec);
     if (!map?.points) throw new Error('Expected a points layer');
-    const otherRows = [
+    const otherRows = dataTable([
       { _rowId: 'p1', Lat: 40.7, Lon: -74 },
       { _rowId: 'p2', Lat: 34.05, Lon: -118.24 },
-    ];
+    ]).rows;
     const ownPoints = {
       ...coordinateMap(),
       spec: { ...map, points: { ...map.points, data: otherRows } },

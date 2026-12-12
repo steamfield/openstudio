@@ -1,8 +1,9 @@
 /** Exercises the key vault against browser IndexedDB and WebCrypto. */
 
 import { PROVIDER_IDS } from '@openstudio/assistant/provider-id';
-import { deleteDB, type IDBPDatabase, openDB } from 'idb';
+import { deleteDB } from 'idb';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { inspectDatabase, reloadVault } from './vault.test-support';
 
 const databaseName = 'openstudio-keys';
 const openrouterKey = 'sk-or-v1-abc3f9a';
@@ -19,22 +20,6 @@ afterEach(async () => {
   vi.restoreAllMocks();
   await deleteDB(databaseName);
 });
-
-let reload = 0;
-async function reloadVault(): Promise<typeof import('./vault')> {
-  vi.resetModules();
-  // Browser ESM retains its native cache after resetModules, so use a fresh URL too.
-  return import(/* @vite-ignore */ `./vault.ts?reload=${++reload}`);
-}
-
-async function inspectDatabase<T>(inspect: (db: IDBPDatabase) => Promise<T>): Promise<T> {
-  const db = await openDB(databaseName);
-  try {
-    return await inspect(db);
-  } finally {
-    db.close();
-  }
-}
 
 test('masks key labels and disables remembering on shared GitHub Pages hosts', async () => {
   const { keyLabel, rememberAllowed } = await reloadVault();

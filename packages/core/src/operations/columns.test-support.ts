@@ -1,5 +1,6 @@
 /** Helpers and fixtures shared by the Columns operations tests beside it. */
 import { run } from '../../test/fixtures/operation-assertions';
+import { dataTable } from '../../test/generate/tables-custom';
 import { newChartFromText } from '../new-chart';
 import type { StudioProject } from '../project';
 import { chartOf } from '../spec-kind';
@@ -8,8 +9,26 @@ export const line = { labels: ['Year'], values: ['Rate'], groupBy: ['Company'] }
 
 export const companies = ['Apple', 'Microsoft', 'Alphabet', 'Amazon', 'Meta'];
 
-export const wideCsv =
-  'Year,Apple,Microsoft,Alphabet,Amazon,Meta,Region\n2023,1,2,3,4,5,West\n2024,2,3,4,5,6,East';
+export const wideCsv = dataTable([
+  {
+    Year: '2023',
+    Apple: '1',
+    Microsoft: '2',
+    Alphabet: '3',
+    Amazon: '4',
+    Meta: '5',
+    Region: 'West',
+  },
+  {
+    Year: '2024',
+    Apple: '2',
+    Microsoft: '3',
+    Alphabet: '4',
+    Amazon: '5',
+    Meta: '6',
+    Region: 'East',
+  },
+]).csv;
 
 export function wideLine(csv = wideCsv): StudioProject {
   const table = newChartFromText(csv);

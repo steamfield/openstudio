@@ -1,6 +1,7 @@
-import type { ChartSpec, GeoMapSpec } from '@opendata-ai/openchart-core';
+import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { revenueSpec } from '../../samples/patterns';
+import { chartProject } from '../../test/generate/charts';
+import { tableSpec } from '../../test/generate/tables-custom';
 import { newProject, updateSpec } from '../project';
 import { applyOperation } from './apply';
 import { operations } from './registry';
@@ -9,7 +10,8 @@ import { type OperationContext, OperationInputError, OperationRefusedError } fro
 /** The Layout tab's operations give today's spec, with labels that say what changed. */
 
 const context: OperationContext = { now: () => 0, newId: () => 'id-1' };
-const project = newProject(revenueSpec);
+const project = chartProject('line', { refine: 0, measure: 'unemployment' });
+const revenueSpec = project.spec;
 
 describe('layout.setMotion', () => {
   it.each<[string, ChartSpec['animation'], string]>([
@@ -144,13 +146,14 @@ describe('layout.setHeight', () => {
   });
 
   it('asks small multiples for at least 320 pixels', () => {
+    // The authored facet channel triggers the higher minimum for small multiples.
     const faceted = updateSpec(project, {
       ...revenueSpec,
       mark: 'line',
       encoding: {
-        x: { field: 'year', type: 'temporal' },
-        y: { field: 'revenue', type: 'quantitative' },
-        facet: { field: 'id', type: 'nominal' },
+        x: { field: 'Year', type: 'temporal' },
+        y: { field: 'Unemployment rate', type: 'quantitative' },
+        facet: { field: 'State', type: 'nominal' },
       },
     });
     expect(run(faceted, 300)).toEqual({
@@ -162,23 +165,14 @@ describe('layout.setHeight', () => {
   });
 
   it('saves a height on a map', () => {
-    const spec: GeoMapSpec = {
-      type: 'map',
-      data: [{ id: 'A', rate: 2 }],
-      geo: { features: { type: 'FeatureCollection', features: [] } },
-      encoding: {
-        key: { field: 'id', type: 'nominal' },
-        color: { field: 'rate', type: 'quantitative' },
-      },
-    };
-    const map = newProject(spec);
+    const map = chartProject('choropleth', { refine: 0 });
     const result = run(map, 900);
     expect(result).toMatchObject({ ok: true, label: 'Set chart height' });
     expect(result.ok && result.project.spec).toMatchObject({ type: 'map', height: 900 });
   });
 
   it('refuses a table', () => {
-    const table = newProject({ type: 'table', data: [{ a: 1 }], columns: [{ key: 'a' }] });
+    const table = newProject(tableSpec([{ a: 1 }]));
     expect(run(table, 600)).toEqual({
       ok: false,
       reason: 'refused',

@@ -1,11 +1,10 @@
 /** Exercises how the assistant reads workspace settings: stale tokens, failed notices, signed-out refresh, stored model choice and usage refresh. */
 
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { HttpResponse, http, passthrough } from 'msw';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { openStore } from '../store/open-store';
 import { openProviderMenu, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
+import { assistantChart } from '../test/assistant-projects';
 import { accountsServer } from '../test/local-server';
 import { network } from '../test/network/browser';
 import { refuseRequests, STUDIO_V1 } from '../test/network/studio-server';
@@ -170,7 +169,7 @@ it.each([
 it('drops a pending settings read after switching charts', async () => {
   const server = await accountsServer({ as: 'member', provider: true });
   await enableAssistant(server);
-  const second = newProject({ ...structuredClone(revenueSpec), chrome: { title: 'Second chart' } });
+  const second = assistantChart({ title: 'Second chart' });
   const studio = await renderStudio({ charts: [second] });
   const pending = Promise.withResolvers<Response>();
   let heldSignal: AbortSignal | undefined;

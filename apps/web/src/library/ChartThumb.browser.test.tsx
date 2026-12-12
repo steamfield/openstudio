@@ -4,24 +4,13 @@ import { CHART_TYPE_LABELS, type ChartTypeId } from '@openstudio/core/chart-type
 import { newProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { isSupported } from '@openstudio/core/spec-kind';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { expect, test } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
 import { ChartThumbnail, type ThumbnailKind } from '../shared/ChartThumbnail';
 import { openStore } from '../store/open-store';
 import { renameDocument } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
-
-function patternProject(id: string) {
-  const pattern = referencePatterns.find((item) => item.id === id);
-  if (!pattern || !isSupported(pattern.spec)) {
-    throw new Error(`Expected a supported ${id} pattern.`);
-  }
-  return newProject(structuredClone(pattern.spec));
-}
-
-function tableProject() {
-  return patternProject('table');
-}
 
 function decodeSvgDataUrl(src: string): string {
   const prefix = 'data:image/svg+xml';
@@ -36,7 +25,9 @@ function decodeSvgDataUrl(src: string): string {
 test('a saved chart row shows an empty-alt image with the stored thumbnail and a table row shows the type drawing', async () => {
   const tableTitle = 'A closer look at company performance';
   const savedTitle = 'Saved with generated thumbnail';
-  const studio = await renderStudio({ charts: [tableProject()] });
+  const studio = await renderStudio({
+    charts: [chartProject('table', { title: tableTitle, refine: 0 })],
+  });
 
   await renameDocument(studio, savedTitle);
   const status = studio.getByRole('banner').getByRole('status');
@@ -69,7 +60,10 @@ test('a saved chart row shows an empty-alt image with the stored thumbnail and a
 
 test('a saved map row shows the map drawing instead of a stored thumbnail', async () => {
   const mapTitle = 'Saved map without a thumbnail';
-  const studio = await renderStudio({ project: patternProject('map') });
+  // The legacy sample reports “Map”. Gallery maps report “Choropleth map” or “Symbol map”.
+  const map = referencePatterns.find(({ id }) => id === 'map');
+  if (!map || !isSupported(map.spec)) throw new Error('Missing map sample.');
+  const studio = await renderStudio({ project: newProject(structuredClone(map.spec)) });
 
   await renameDocument(studio, mapTitle);
   const status = studio.getByRole('banner').getByRole('status');

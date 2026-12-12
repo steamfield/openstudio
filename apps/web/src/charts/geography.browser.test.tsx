@@ -2,16 +2,15 @@
  * A saved bundled map opens with its boundaries attached, saves without its geometry,
  * and takes the set along when an operation names one.
  */
-import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { attachGeography } from '@openstudio/core/geography/attach';
 import {
   BUNDLED_GEOGRAPHY_IDS,
   type BundledGeographyId,
-  REGION_KEY_FIELD,
   UNATTACHED_TOPOLOGY,
 } from '@openstudio/core/geography/types';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject, serializeProject } from '@openstudio/core/project';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { loadGeography } from '@openstudio/geography/load';
 import { afterEach, beforeAll, expect, test } from 'vitest';
 import { forgetKey } from '../assistant/keys/vault';
@@ -23,7 +22,9 @@ import {
   warmAssistantPanel,
 } from '../test/assistant';
 import { saveStatus } from '../test/autosave';
-import { renameDocument } from '../test/document-menu';
+import { undoButton } from '../test/canvas-step';
+import { documentMenu, renameDocument, retitled } from '../test/document-menu';
+import { unattachedMap } from '../test/fixtures/editor-map-projects';
 import { stubCustomModel } from '../test/network/models';
 import { openedChartId } from '../test/opened-chart-id';
 import { renderStudio } from '../test/studio';
@@ -56,39 +57,12 @@ afterEach(async () => {
   await forgetKey('custom');
 });
 
-/** The choropleth spec the editor keeps: source rows only, the placeholder topology, keyed on Region id. */
-function mapSpec(rows: Row[], title: string): GeoMapSpec {
-  return {
-    type: 'map',
-    data: rows,
-    geo: { features: structuredClone(UNATTACHED_TOPOLOGY) },
-    encoding: {
-      key: { field: REGION_KEY_FIELD, type: 'nominal' },
-      color: { field: 'Rate', type: 'quantitative' },
-    },
-    chrome: { title },
-  };
-}
-
-/** A bundled map project before its boundaries are attached, matched on `column`. */
-function bundledMap(id: BundledGeographyId, column: string, rows: Row[], title: string) {
-  return {
-    ...newProject(mapSpec(rows, title)),
-    geography: { source: { kind: 'bundled' as const, id }, match: { columns: [column] } },
-  };
-}
-
 /** A US states map as the editor holds it once opened: the real set loaded and attached. */
 async function attachedStates(title: string, rows = STATE_ROWS): Promise<StudioProject> {
   return attachGeography(
-    bundledMap('us-states', 'State', rows, title),
+    unattachedMap('us-states', 'State', rows, title),
     await loadGeography('us-states'),
   );
-}
-
-/** `project` with its chart title replaced, the one change the rename makes. */
-function retitled(project: StudioProject, title: string): StudioProject {
-  return { ...project, spec: { ...project.spec, chrome: { ...project.spec.chrome, title } } };
 }
 
 /** The map's regions by the names OpenChart gives them. */
@@ -96,25 +70,9 @@ function region(studio: Studio, name: string) {
   return preview(studio).getByRole('listitem', { name, exact: true });
 }
 
-function chartTitle(studio: Studio, title: string) {
-  return studio.getByRole('button', { name: `${title}, document menu`, exact: true });
-}
-
-function undoButton(studio: Studio) {
-  return studio
-    .getByRole('main', { name: 'Canvas' })
-    .getByRole('button', { name: 'Undo', exact: true });
-}
-
 /** A table project, the starting point for choosing a map. */
 function countyTable(): StudioProject {
-  const table: TableSpec = {
-    type: 'table',
-    data: COUNTY_ROWS,
-    columns: [{ key: 'FIPS' }, { key: 'Rate' }],
-    search: false,
-    chrome: { title: 'Rates by county' },
-  };
+  const table = tableSpec(COUNTY_ROWS, { search: false, chrome: { title: 'Rates by county' } });
   return newProject(table);
 }
 
@@ -151,7 +109,7 @@ test('Importing a saved project with a bundled geography attaches its boundaries
   const studio = await renderStudio({ hash: '#/new' });
   await studio.getByRole('textbox', { name: 'Your data' }).fill(text);
   await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
-  await expect.element(chartTitle(studio, 'Imported rates')).toBeVisible();
+  await expect.element(documentMenu(studio, 'Imported rates')).toBeVisible();
   await goToStep(studio, 'Visualize');
   await expect.element(region(studio, 'Texas: 4.20')).toBeVisible();
   await expect.element(region(studio, 'Alabama: no data')).toBeVisible();
@@ -169,7 +127,7 @@ test('Importing a saved project with an unknown geography id is refused with its
   await expect
     .element(studio.getByRole('alert').getByText(UNKNOWN_GEOGRAPHY, { exact: true }))
     .toBeVisible();
-  await expect.element(chartTitle(studio, 'Imported rates')).not.toBeInTheDocument();
+  await expect.element(documentMenu(studio, 'Imported rates')).not.toBeInTheDocument();
 });
 
 test('Autosave of an attached bundled map writes the placeholder topology, not the boundaries', async () => {
@@ -201,7 +159,7 @@ test('A local file changed outside the editor attaches before it replaces the ma
     { State: 'Ohio', Rate: 3.1 },
   ]);
   await studio.local.writeFile(`charts/${openedChartId()}.studio.json`, serializeProject(outside));
-  await expect.element(chartTitle(studio, 'Outside rates')).toBeVisible();
+  await expect.element(documentMenu(studio, 'Outside rates')).toBeVisible();
   await expect.element(region(studio, 'Texas: 9')).toBeVisible();
   await expect.element(region(studio, 'California: no data')).toBeVisible();
   await expect
@@ -212,7 +170,7 @@ test('A local file changed outside the editor attaches before it replaces the ma
     .toHaveAccessibleDescription('change made outside the editor');
 
   await undoButton(studio).click();
-  await expect.element(chartTitle(studio, 'Rates by state')).toBeVisible();
+  await expect.element(documentMenu(studio, 'Rates by state')).toBeVisible();
   await expect.element(region(studio, 'Texas: 4.20')).toBeVisible();
   await expect.element(region(studio, 'California: 5.40')).toBeVisible();
   await expect.element(undoButton(studio)).toBeDisabled();

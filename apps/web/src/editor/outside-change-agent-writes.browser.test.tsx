@@ -1,7 +1,7 @@
 /** Exercises an agent write to the open chart: reload, undo labels, reveal, focus, Data staying put and the tab's presence reports. */
-
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { chartTitle } from '@openstudio/library/chart-record';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
@@ -69,7 +69,7 @@ function presenceReports() {
 }
 
 test('an agent write reloads, labels Undo, reveals the section and Undo restores the title', async () => {
-  const project = newProject(structuredClone(revenueSpec));
+  const project = chartProject('line', { title: 'Original chart', refine: 0 });
   const original = chartTitle(project.spec);
   const studio = await renderStudio({ store: 'local', project });
   await expect.element(title(studio, original)).toBeVisible();
@@ -97,6 +97,7 @@ test('an agent write reloads, labels Undo, reveals the section and Undo restores
 test('two agent writes create independently labelled Undo steps', async () => {
   const studio = await renderStudio({ store: 'local' });
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+  // Historical initial title and Revenue axis caption are restored by Undo below.
   const original = chartTitle(newProject(structuredClone(revenueSpec)).spec);
   await change(studio, [titleChange('First agent title')]);
   // An agent's next call follows the editor's reload of the last one; a reload that lags
@@ -121,7 +122,7 @@ test('two agent writes create independently labelled Undo steps', async () => {
 });
 
 test('a file edit after an agent write uses the outside-edit label', async () => {
-  const project = newProject(structuredClone(revenueSpec));
+  const project = chartProject('line', { title: 'Original chart', refine: 0 });
   const studio = await renderStudio({ store: 'local', project });
   if (!studio.local) throw new Error('Expected local server');
   await change(studio, [titleChange('Agent title')]);

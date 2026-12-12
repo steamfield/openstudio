@@ -1,4 +1,5 @@
 /** Exercises cancellation, heartbeat timing and usage-event durability through streamed HTTP. */
+
 import { afterAll, beforeAll, beforeEach, expect, jest, test } from 'bun:test';
 import { readTurnFrames } from '@openstudio/assistant/proxy-wire';
 import anthropic from '@openstudio/assistant/test/recordings/anthropic/tool-call-thinking.json';
@@ -10,6 +11,7 @@ import { startServer } from '../../../src/server';
 import { accountsDeps, addMember, type Browser, setUp, signIn } from '../../helpers/accounts';
 import { connectTo, fakeProvider } from '../../helpers/fake-provider';
 import { until } from '../../helpers/until';
+import { wireUpstreams } from '../../helpers/upstream.test-support';
 
 const now = Date.UTC(2026, 11, 9);
 const fake = fakeProvider();
@@ -48,7 +50,7 @@ beforeEach(async () => {
   deps.db
     .prepare("INSERT INTO provider_key VALUES ('openrouter', 'Org', ?, ?, ?, NULL)")
     .run(key.nonce, key.ciphertext, now);
-  fake.requests.length = 0;
+  fake.reset();
   logs.length = 0;
 });
 afterAll(async () => {
@@ -409,3 +411,5 @@ test('provider text resets the stall deadline while heartbeat comments do not', 
     jest.useRealTimers();
   }
 });
+
+wireUpstreams();

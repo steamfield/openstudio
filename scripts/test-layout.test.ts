@@ -78,6 +78,19 @@ describe('checkTestLayout', () => {
     expect(checkTestLayout({ files, mapped, sources: bothBeside })).toEqual([]);
   });
 
+  test('keeps editor test names unique even beside matching modules', () => {
+    const paths = ['apps/web/src/editor/undo.browser.test.tsx', 'apps/web/src/ui/undo.browser.test.tsx'];
+    expect(
+      checkTestLayout({
+        files: paths.map((path) => ({ path, lines: 120 })),
+        mapped: ['apps/web/src/editor', 'apps/web/src/ui'],
+        sources: new Set(['apps/web/src/editor/undo.ts', 'apps/web/src/ui/undo.tsx']),
+      }),
+    ).toEqual([
+      'undo.browser.test.tsx is used by apps/web/src/editor/undo.browser.test.tsx and apps/web/src/ui/undo.browser.test.tsx',
+    ]);
+  });
+
   test('lets two packages use the same basename', () => {
     expect(
       checkTestLayout({
@@ -93,13 +106,18 @@ test('the repo test tree matches docs/test-map.md, the size cap and unique names
   // A remote checkout synced by rr leaves out `.claude/`. Folders and files under a top-level
   // directory this checkout doesn't have are not checked here; CI's full checkout checks them.
   const present = (path: string) => existsSync(`${ROOT}${path.split('/')[0]}`);
-  const tracked = Bun.spawnSync(['git', 'ls-files', '-z'], { cwd: ROOT })
-    .stdout.toString()
+  // Include new tests before git add, just as the editor's filesystem check did.
+  const listing = Bun.spawnSync(
+    ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+    { cwd: ROOT },
+  );
+  if (!listing.success) throw new Error(listing.stderr.toString());
+  const paths = listing.stdout.toString()
     .split('\0')
-    .filter(present);
-  const files = tracked
+    .filter((path) => path && existsSync(ROOT + path));
+  const files = paths
     .filter((path) => /\.(test|spec)\.tsx?$/.test(path))
     .map((path) => ({ path, lines: readFileSync(`${ROOT}${path}`, 'utf8').trimEnd().split('\n').length }));
   const mapped = mappedFolders(map).filter(present);
-  expect(checkTestLayout({ files, mapped, sources: new Set(tracked) })).toEqual([]);
+  expect(checkTestLayout({ files, mapped, sources: new Set(paths) })).toEqual([]);
 });

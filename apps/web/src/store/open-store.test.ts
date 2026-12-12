@@ -376,6 +376,7 @@ describe('library startup races and storage failure recovery', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.stubGlobal('indexedDB', undefined);
     const { store } = await bootstrapLibrary({ now: () => NOW });
+    // The fallback must seed the exact built-in revenue sample, including its saved body.
     const project = newProject(revenueSpec);
     const meta = {
       ...recordFor(project, null, NOW),

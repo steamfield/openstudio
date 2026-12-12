@@ -1,21 +1,11 @@
 /** Host tool, project and scripted-client setup shared by the find-data reply loop tests. */
-import { readFileSync } from 'node:fs';
 import { assistantTools } from '@openstudio/core/assistant/tools';
-import { parseProject } from '@openstudio/core/project';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { scriptedClient } from '../test/scripted-client';
 import type { HostTool, HostToolOutcome, ReplyOptions } from './loop';
 import type { NativeMessage, TurnEvent } from './model-client';
 
-export const native = (turn: number): NativeMessage => ({
-  provider: 'openai',
-  message: { role: 'assistant', turn },
-});
-
-export const done = (turn: number, stop: 'end' | 'toolCalls' = 'end'): TurnEvent => ({
-  type: 'done',
-  stop,
-  native: native(turn),
-});
+export { done, native } from './loop.test-support';
 
 export const call = (id: string, name: string, input: unknown = { query: 'rent' }): TurnEvent => ({
   type: 'toolCall',
@@ -24,12 +14,7 @@ export const call = (id: string, name: string, input: unknown = { query: 'rent' 
   input,
 });
 
-export const project = parseProject(
-  readFileSync(
-    new URL('../../core/src/evaluation/fixtures/revenue.studio.json', import.meta.url),
-    'utf8',
-  ),
-);
+export const project = chartProject('line', { refine: 0 });
 
 /** A host tool whose `run` is `behavior`, recording each input and the signal it was given. */
 export function hostTool(

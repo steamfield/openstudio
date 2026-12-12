@@ -10,6 +10,8 @@ import { runBackupCommand } from '../../src/backup-command';
 import { readManifest } from '../../src/backup-format';
 import { MIGRATIONS } from '../../src/db/migrations';
 import { takeFolderLock } from '../../src/file-store/folder-lock';
+import { upstream } from '../helpers/upstream';
+import { wireUpstreams } from '../helpers/upstream.test-support';
 import { chart, diskAccounts, files, fixture, NOW, temp } from './backup.test-support';
 
 const STAMP = '2026-12-08T14-03-22Z';
@@ -150,10 +152,10 @@ test.each([
     hostname: hostname(),
     isRunning: () => true,
   });
-  const listener = Bun.serve({
-    port: 0,
-    hostname: '127.0.0.1',
-    fetch: () =>
+  const listener = upstream({
+    method: 'POST',
+    url: '/_studio/v1/backups',
+    respond: () =>
       Response.json(
         {
           error: {
@@ -164,7 +166,7 @@ test.each([
         },
         { status: 409 },
       ),
-  });
+  }).listen();
   const url = listener.url.origin;
   try {
     await fs.writeFile(
@@ -282,3 +284,5 @@ test('backup refuses a file as the chart folder without changing it', async () =
   });
   expect(await fs.readFile(folder, 'utf8')).toBe('keep');
 });
+
+wireUpstreams();

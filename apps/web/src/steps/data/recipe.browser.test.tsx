@@ -1,4 +1,5 @@
 import { newProject, prepareProject } from '@openstudio/core/project';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import {
   applyButton,
@@ -25,17 +26,20 @@ import { recipeSteps } from '../../test/recipe-controls';
 import { renderStudio } from '../../test/studio';
 
 const REGIONS = 'region,year,value\nNorth,2024,10\nNorth,2025,30\nSouth,2024,20';
-const SPARSE_TABLE = JSON.stringify({
-  type: 'table',
-  data: [
-    { name: 'A', value: 0.2 },
-    { value: 0.3, name: 'A', note: 'estimate' },
-    { name: 'B', note: 'missing' },
-  ],
-  fields: { value: { type: 'number', unit: '%', representation: 'proportion' } },
-  columns: [{ key: 'name' }, { key: 'value', format: '.1%' }],
-  pagination: true,
-});
+const SPARSE_TABLE = JSON.stringify(
+  tableSpec(
+    [
+      { name: 'A', value: 0.2 },
+      { value: 0.3, name: 'A', note: 'estimate' },
+      { name: 'B', note: 'missing' },
+    ],
+    {
+      fields: { value: { type: 'number', unit: '%', representation: 'proportion' } },
+      columns: [{ key: 'name' }, { key: 'value', format: '.1%' }],
+      pagination: true,
+    },
+  ),
+);
 
 async function expectPrepared(studio: Studio, ...rows: string[]) {
   await expect
@@ -226,14 +230,12 @@ test('starting a new document clears its unfinished recipe choices', async () =>
 });
 
 test('a draft summary that drops a derive input blocks apply', async () => {
-  const base = newProject({
-    type: 'table',
-    columns: [{ key: 'region' }, { key: 'value' }],
-    data: [
+  const base = newProject(
+    tableSpec([
       { region: 'North', value: 2 },
       { region: 'North', value: 3 },
-    ],
-  });
+    ]),
+  );
   const project = prepareProject(base, [
     {
       id: 'derive',

@@ -1,5 +1,7 @@
 /** Pointer and keyboard sizing through the real paper edges. */
+
 import { newProject } from '@openstudio/core/project';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import type { Locator } from 'vitest/browser';
 import { parseAppRoute } from '../../app/routes';
@@ -7,14 +9,15 @@ import { expectUndo, typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
 import { goToStep, preview, readDocument, type Studio } from '../../test/visualize-step';
 
+// Keep both versions of this imported spec identical except for the category that chartType.choose refuses.
 function project(repeats = false) {
   return newProject({
     mark: 'bar',
     animation: false,
-    data: [
+    data: dataTable([
       { Region: 'North', Value: 10 },
       { Region: repeats ? 'North' : 'South', Value: 20 },
-    ],
+    ]).rows,
     encoding: {
       x: { field: 'Region', type: 'nominal' },
       y: { field: 'Value', type: 'quantitative' },

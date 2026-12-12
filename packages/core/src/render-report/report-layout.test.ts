@@ -8,6 +8,7 @@ import {
 } from '@opendata-ai/openchart-engine';
 import { expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
+import { dataTable } from '../../test/generate/tables-custom';
 import { newProject } from '../project';
 import { overflowsPhone } from '../table/phone-fit';
 import { paletteFlags } from '../theme/checks';
@@ -185,10 +186,11 @@ it('reports table columns, displayed rows and phone overflow at both sizes', () 
 });
 
 it('reports the complete layout summary for a small table', () => {
+  // Keep these authored columns and their settings when reading the table.
   const spec: TableSpec = {
     type: 'table',
     watermark: false,
-    data: [{ region: 'North', value: 12 }],
+    data: dataTable([{ region: 'North', value: 12 }]).rows,
     columns: [
       { key: 'region', label: 'Region' },
       { key: 'value', label: 'Value' },

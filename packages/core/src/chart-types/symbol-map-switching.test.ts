@@ -17,10 +17,11 @@ import {
   SYMBOL_MAP,
   symbolMapOf,
 } from '../../test/fixtures/symbol-map-tables';
+import { pastedProject } from '../../test/generate/projects';
+import { dataTable } from '../../test/generate/tables-custom';
 import { mapDataChecks } from '../geography/data-checks';
 import { featureIndex } from '../geography/feature-index';
 import { REGION_KEY_FIELD } from '../geography/types';
-import { newChartFromText } from '../new-chart';
 import { chartOf } from '../spec-kind';
 import { coordinateMap, regionMap } from './symbol-map.test-support';
 
@@ -62,8 +63,12 @@ describe('switching between map types and chart types', () => {
   });
 
   it('keeps what a real imported table carries through a symbol map and on to bars', () => {
-    const pasted = newChartFromText(
-      'City,Lat,Lon,Visits\nAustin,30.27,-97.74,120\nColumbus,39.96,-83,80\nAtlanta,33.75,-84.39,95',
+    const pasted = pastedProject(
+      dataTable([
+        { City: 'Austin', Lat: '30.27', Lon: '-97.74', Visits: '120' },
+        { City: 'Columbus', Lat: '39.96', Lon: '-83', Visits: '80' },
+        { City: 'Atlanta', Lat: '33.75', Lon: '-84.39', Visits: '95' },
+      ]),
     );
     const fields = pastedFields(CITY_VISIT_TYPES);
     expect(pasted.sourceFields).toEqual(fields);

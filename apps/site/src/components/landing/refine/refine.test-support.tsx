@@ -5,17 +5,10 @@
 import '../../../styles/global.css';
 import '../../shared/chart-fonts';
 import type { Locator } from 'vitest/browser';
-import { demoStills, legendForEndLabels } from '../../../demo';
 import { scrollTopTo } from '../../../demo/test/landing-demo';
-import {
-  REFINE_AXIS_TITLE,
-  REFINE_CHART_SIZES,
-  REFINE_PHONE_HEIGHT,
-} from '../../../landing/refine';
-import { specFor, staticSvg } from '../../../lib/studio-demo';
-import { compactSpec } from './compact-spec';
+import { REFINE_AXIS_TITLE } from '../../../landing/refine';
 import { RefineDemo } from './RefineDemo';
-import { refineEnd } from './refine-states';
+import { refineStills } from './refine-stills';
 
 export const SAMPLE_TITLE = 'Fossil fuels still dominate the mix';
 
@@ -30,21 +23,7 @@ export const END_PANEL = {
 };
 
 /** The build-time still Refine.astro inlines, from the same end state and sizes. */
-export const STILLS = demoStills(REFINE_CHART_SIZES.drawn).map(({ id, width, height }) => {
-  const { project } = refineEnd().history;
-  const phoneProject = {
-    ...project,
-    spec: legendForEndLabels(compactSpec(specFor(project), REFINE_PHONE_HEIGHT)),
-  };
-  return {
-    id,
-    svg: staticSvg(id === 'narrow' ? phoneProject : project, {
-      width,
-      height: id === 'narrow' ? REFINE_PHONE_HEIGHT : height,
-      idPrefix: `refine-${id}`,
-    }),
-  };
-});
+export const STILLS = refineStills();
 
 /** The island with its real still, inside a named region, as the page places it. */
 export function Island({ label }: { label: string }) {

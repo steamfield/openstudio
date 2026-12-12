@@ -5,12 +5,7 @@ import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { writeResult } from '../../src/mcp/results';
 
-export function clean(result: { content: unknown; isError?: boolean }) {
-  return {
-    content: result.content,
-    ...(result.isError === undefined ? {} : { isError: result.isError }),
-  };
-}
+export { clean } from '../helpers/mcp-results';
 
 export async function createdResult(
   context: Parameters<typeof writeResult>[0],

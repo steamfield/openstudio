@@ -1,6 +1,7 @@
 /** Matching on prepared rows: two columns, match reports, region keys through filters and steps, and object cells. */
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { dataTable } from '../../test/generate/tables-custom';
 import { profileColumns } from '../chart-types/assign';
 import { ProjectFormatError } from '../errors';
 import { prepareSpec } from '../prepare-spec';
@@ -12,11 +13,11 @@ import { matchRegions } from './match';
 import { counties, countyPlaces, geoOf, objectCell, statesGeo, world } from './match.test-support';
 import { type GeographyMatch, REGION_KEY_FIELD } from './types';
 
-const sourceRows: DataRow[] = [
+const sourceRows: DataRow[] = dataTable([
   { State: 'California', Rate: 9, Note: 'keep' },
   { State: 'Texsa', Rate: 5, Note: 'keep' },
   { State: 'Texas', Rate: 3, Note: 'drop' },
-];
+]).rows;
 
 const keepNoted: RecipeStep = {
   id: 'keep-noted',
@@ -35,6 +36,7 @@ function preparedMap(
   recipe: RecipeStep[],
   key = REGION_KEY_FIELD,
 ): StudioProject {
+  // Preserve the imported map geometry and channels without gallery defaults.
   const project = newProject({
     type: 'map',
     geo: statesGeo,
@@ -242,6 +244,7 @@ it('matches rows around an object cell, which is the unmatched empty place', () 
 });
 
 it('keys the other rows of a matched map when one place cell is an object', () => {
+  // Preserve the imported map geometry and channels without gallery defaults.
   const project = newProject({
     type: 'map',
     geo: statesGeo,

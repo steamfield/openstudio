@@ -57,16 +57,17 @@ const SETUP_LABELS = [
 const TOOL_LIMIT_COPY = 'Stopped at the 40-edit limitChanges so far are one undo step.';
 
 async function limitedReply(after: (() => Response)[] = []) {
-  const studio = await panel([
-    editRound([
-      ...SETUP_TITLES.map((text) => ({ key: 'title', text })),
-      { key: 'subtitle', text: 'Setup description' },
-      { key: 'title', text: 'Over the limit' },
-    ]),
-    ...after,
+  // Send must finish before processing 40 edits can block the browser’s click acknowledgement.
+  const sent = Promise.withResolvers<void>();
+  const edits = editRound([
+    ...SETUP_TITLES.map((text) => ({ key: 'title', text })),
+    { key: 'subtitle', text: 'Setup description' },
+    { key: 'title', text: 'Over the limit' },
   ]);
+  const studio = await panel([() => sent.promise.then(edits), ...after]);
   await studio.request.fill('Set up this chart');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  sent.resolve();
   const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
   await expect
     .element(reply)

@@ -5,17 +5,14 @@
 import { type UploadFileName, uploadFile } from '@openstudio/geography/test/upload-files';
 import { expect, vi } from 'vitest';
 import { goToTab, importTable } from './data-step';
-import type { Studio } from './visualize-step';
+import { geographyPicker, type Studio } from './visualize-step';
 
 /** The upload dialog. */
 export function uploadDialog(studio: Studio) {
   return studio.getByRole('dialog', { name: 'Upload boundaries', exact: true });
 }
 
-/** The geography picker for a choropleth. */
-export function geographyPicker(studio: Studio) {
-  return studio.getByRole('dialog', { name: 'Choose a geography for the map', exact: true });
-}
+export { geographyPicker };
 
 /** Opens the upload dialog from the map tile named `tile` through its geography picker. */
 export async function openUpload(studio: Studio, tile = 'Choropleth map') {

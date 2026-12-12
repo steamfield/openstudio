@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 import { downloadProject, importData, type Studio } from '../../test/data-step';
 import { cell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
+import { openPlaces } from './data.test-support';
 
 const PLACES = [
   ['Alder', 5.3],
@@ -67,14 +68,8 @@ async function chooseRowAction(studio: Studio, row: number, item: string) {
   await studio.getByRole('menu').getByRole('menuitem', { name: item, exact: true }).click();
 }
 
-async function openPlaces() {
-  const studio = await renderStudio({ hash: '#/data' });
-  await importData(studio, PLACE_DATA);
-  return studio;
-}
-
 test('Insert row above adds an empty row in that place and shifts the rest down, as one undo step', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   const before = await sourceRows(studio);
   await chooseRowAction(studio, 3, 'Insert row above');
   await expect.element(undoButton(studio)).toHaveAccessibleDescription('Add a row');
@@ -88,7 +83,7 @@ test('Insert row above adds an empty row in that place and shifts the rest down,
 });
 
 test('Insert row below adds an empty row after that row', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   await chooseRowAction(studio, 3, 'Insert row below');
   await expect.element(undoButton(studio)).toHaveAccessibleDescription('Add a row');
   expect(table(await sourceRows(studio))).toEqual([
@@ -99,7 +94,7 @@ test('Insert row below adds an empty row after that row', async () => {
 });
 
 test('an inserted row gets an identity no other row has, and the rows around it keep theirs', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   const ids = (await sourceRows(studio)).map((row) => row._rowId);
   await chooseRowAction(studio, 3, 'Insert row above');
   await expect.element(undoButton(studio)).toHaveAccessibleDescription('Add a row');
@@ -111,7 +106,7 @@ test('an inserted row gets an identity no other row has, and the rows around it 
 });
 
 test('Delete row removes that row, and undo brings it back with its old identity', async () => {
-  const studio = await openPlaces();
+  const studio = await openPlaces(PLACE_DATA);
   const before = await sourceRows(studio);
   await chooseRowAction(studio, 3, 'Delete row');
   await expect.element(undoButton(studio)).toHaveAccessibleDescription('Delete row 3');

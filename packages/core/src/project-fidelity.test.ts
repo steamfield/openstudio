@@ -68,6 +68,7 @@ describe('project fidelity at authoring boundaries', () => {
     ).toThrow('1 category repeats. Sum them, average them, or show a table.');
   });
   it('offers transform outputs for chart composition while table conversion keeps source rows', () => {
+    // This is the on-disk shape the reader must accept or refuse.
     const source: ChartSpec = {
       mark: 'bar',
       data: table.data,
@@ -91,6 +92,7 @@ describe('project fidelity at authoring boundaries', () => {
     expect(asTable.columns.map((column) => column.key)).not.toContain('average');
   });
   it('restores authored column styles and never adds intentionally hidden source fields', () => {
+    // This is the on-disk shape the reader must accept or refuse.
     const spec: TableSpec = {
       type: 'table',
       data: [{ name: 'A', value: 2, extra: 3, secret: 4 }],
@@ -118,6 +120,7 @@ describe('project fidelity at authoring boundaries', () => {
     );
   });
   it('saves authored metadata and key edits without silently reverting them', () => {
+    // This is the on-disk shape the reader must accept or refuse.
     const spec: ChartSpec = {
       mark: 'bar',
       data: [{ name: 'A', id: 'a', alt: 'b', value: 10 }],
@@ -179,6 +182,7 @@ describe('project fidelity at authoring boundaries', () => {
     expect(prepareProject(refreshed, stepsFromPreparation({})).spec.fields).toEqual(table.fields);
   });
   it('keeps a grouping column named _studioGroup and gives counts clean measure semantics', () => {
+    // This is the on-disk shape the reader must accept or refuse.
     const spec: TableSpec = {
       type: 'table',
       data: [
@@ -211,12 +215,14 @@ describe('project fidelity at authoring boundaries', () => {
   });
   it('round trips an accepted source whose envelope exceeds the plain-spec import limit', () => {
     const imported = importDelimited(`name,value\n${'A'.repeat(2_600_000)},10`);
+    // This is the on-disk shape the reader must accept or refuse.
     const project = newProject({ type: 'table', data: imported.rows, columns: [{ key: 'value' }] });
     const backup = JSON.stringify(project);
     expect(backup.length).toBeGreaterThan(5_000_000);
     expect(parseProject(backup).source[0].name).toHaveLength(2_600_000);
   });
   it('prepares the supported 20,000 unique-group workload without scanning source for every output', () => {
+    // This is the on-disk shape the reader must accept or refuse.
     const project = newProject({
       type: 'table',
       data: Array.from({ length: 20_000 }, (_, id) => ({ id, value: id })),
@@ -300,6 +306,7 @@ describe('project fidelity at authoring boundaries', () => {
     const legacyProject = {
       format: 'openchart-studio',
       version: 1,
+      // This is the on-disk shape the reader must accept or refuse.
       spec: {
         mark: 'line',
         data: [

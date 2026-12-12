@@ -10,22 +10,11 @@ import { EXAMPLE_SEARCHES } from '../opendata/copy';
 import { openStore } from '../store/open-store';
 import { paste } from '../test/clipboard';
 import { downloadProject } from '../test/data-step';
-import { drag, fileTransfer } from '../test/drag';
+import { dropImport } from '../test/drag';
 import { expectCell } from '../test/grid';
 import { discoverResponse, stubOpenData } from '../test/opendata';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
-
-type Studio = Awaited<ReturnType<typeof renderStudio>>;
-
-/** Drops a real browser file on the box's chooser. */
-async function dropImport(studio: Studio, file: File) {
-  await drag(
-    studio.getByRole('button', { name: 'Choose a file', exact: true }),
-    'drop',
-    fileTransfer(file),
-  );
-}
 
 test('New chart opens the new-chart screen', async () => {
   const studio = await renderStudio({ hash: '#/' });
@@ -304,6 +293,7 @@ test.each(
   const saved = await store.get(route.id);
   if (!saved) throw new Error('Expected the saved sample.');
   const project = parseProject(saved.body);
+  // Compare the saved body with the exact sample the author selected.
   const expected = withTheme(newProject(spec), theme);
   expect({ spec: project.spec, theme: project.theme }).toEqual({
     spec: expected.spec,

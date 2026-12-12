@@ -1,3 +1,4 @@
+import { expectUndo as expectUndoStep } from '../../../test/refine-controls';
 /** Column alignment and width, and the table's default sort, sticky first column and totals row, in the rendered editor. */
 
 import { resolveNumberFormatter } from '@opendata-ai/openchart-core';
@@ -84,12 +85,6 @@ async function chooseSegment(studio: Studio, group: string, option: string) {
   (await radio.findElement()).focus();
   await studio.userEvent.keyboard(' ');
   await expect.element(radio).toBeChecked();
-}
-
-async function expectUndoStep(studio: Studio, label: string) {
-  await expect
-    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
-    .toHaveAccessibleDescription(label);
 }
 
 async function openSample() {

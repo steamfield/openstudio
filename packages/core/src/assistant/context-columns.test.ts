@@ -1,6 +1,7 @@
 /** Assistant context: source columns, folded fields, hidden identities, date bounds and recipe order. */
 import { expect, it } from 'vitest';
 import { fixture } from '../../test/assistant-fixtures';
+import { dataTable, tableSpec } from '../../test/generate/tables-custom';
 import { importDelimited } from '../document';
 import { newProject, prepareProject } from '../project';
 import { buildAssistantContext } from './context';
@@ -12,6 +13,7 @@ it('includes source columns and the new output of a summarized table', () => {
     {
       ...base,
       chartType: 'table',
+      // Keep these authored columns and their settings when reading the table.
       spec: { type: 'table', data: base.source, columns: [{ key: 'Month' }, { key: 'Visits' }] },
     },
     [
@@ -53,6 +55,7 @@ it('describes Columns-folded fields and their original value roles', () => {
     {
       ...base,
       source,
+      // Keep the imported channels and metadata that this test reads.
       spec: {
         mark: 'line',
         data: source,
@@ -128,15 +131,29 @@ it('describes Columns-folded fields and their original value roles', () => {
 
 it('omits imported and summary identities from columns and sent rows', () => {
   let rowId = 0;
-  const imported = importDelimited('Place,Amount\nWest,10\nEast,20', () => `row-${++rowId}`);
+  const imported = importDelimited(
+    dataTable([
+      {
+        Place: 'West',
+        Amount: '10',
+      },
+      {
+        Place: 'East',
+        Amount: '20',
+      },
+    ]).csv,
+    () => `row-${++rowId}`,
+  );
   const project = prepareProject(
-    newProject({
-      type: 'table',
-      data: imported.rows,
-      rowKey: imported.key,
-      fields: { [imported.key]: { type: 'text', role: 'identity' } },
-      columns: [{ key: 'Place' }, { key: 'Amount' }],
-    }),
+    newProject(
+      /* Keep these authored columns and their settings when reading the table. */ {
+        type: 'table',
+        data: imported.rows,
+        rowKey: imported.key,
+        fields: { [imported.key]: { type: 'text', role: 'identity' } },
+        columns: [{ key: 'Place' }, { key: 'Amount' }],
+      },
+    ),
     [
       {
         id: 'sum',
@@ -177,18 +194,14 @@ it('omits imported and summary identities from columns and sent rows', () => {
 });
 
 it('reports chronological date bounds and metadata alone for hidden fields', () => {
+  // Pasting these cells would change their types or values.
   const source = [
     { Date: '2023-12-31T23:00:00Z', Secret: '2020-01-01' },
     { Date: '2024-01-01T00:30:00+02:00', Secret: '2030-01-01' },
     { Date: '2025-01-01', Secret: null },
   ];
   const project = prepareProject(
-    newProject({
-      type: 'table',
-      data: source,
-      columns: [{ key: 'Date' }, { key: 'Secret' }],
-      fields: { Date: { type: 'date' }, Secret: { type: 'date' } },
-    }),
+    newProject(tableSpec(source, { fields: { Date: { type: 'date' }, Secret: { type: 'date' } } })),
     [],
   );
   const hidden = prepareProject({ ...project, columns: { Secret: { hidden: true } } }, []);

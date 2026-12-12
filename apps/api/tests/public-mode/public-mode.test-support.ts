@@ -76,7 +76,6 @@ export async function publicApp(site: Site | null = SECURE) {
     // A loopback origin on purpose: in public mode the site's origin wins.
     mcp: {
       origin: 'http://127.0.0.1:6170',
-      now: () => clock,
       newId: () => 'new-chart',
       render: null,
     },
@@ -165,7 +164,6 @@ export function fixture() {
     mcp: {
       origin: 'http://internal:6170',
       render: null,
-      now: () => clock,
       newId: () => 'new-chart',
     },
   });

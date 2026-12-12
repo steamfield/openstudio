@@ -3,11 +3,9 @@
  * a choropleth by the real `chartType.choose` over the real loaded set, then any further steps
  * the case needs applied as the same operations the controls run.
  */
-import { newChartFromText } from '@openstudio/core/new-chart';
-import { applyOperation } from '@openstudio/core/operations/apply';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
-import { loadGeography } from '@openstudio/geography/load';
+import { mapProjectFrom } from './match-projects';
 
 /** The fifty states, alphabetical; Washington DC is left out so the quantiles fall between values. */
 const STATES = [
@@ -88,20 +86,8 @@ export type Step = OperationCall;
  * history would leave it. Its undo history is empty, so the first Undo in a test is the test's.
  * @throws {Error} When the choose or a step is refused, which means the fixture is wrong.
  */
-export async function choroplethFrom(table: string, ...steps: Step[]): Promise<StudioProject> {
-  const states = await loadGeography('us-states');
-  const context = { now: Date.now, newId: () => crypto.randomUUID(), geography: () => states };
-  let project = newChartFromText(table);
-  const calls: Step[] = [
-    { name: 'chartType.choose', input: { type: 'choropleth', geography: 'us-states' } },
-    ...steps,
-  ];
-  for (const call of calls) {
-    const applied = applyOperation(project, call, context);
-    if (!applied.ok) throw new Error(`${call.name} was refused: ${applied.message}`);
-    project = applied.project;
-  }
-  return project;
+export function choroplethFrom(table: string, ...steps: Step[]): Promise<StudioProject> {
+  return mapProjectFrom(table, 'us-states', 'choropleth', steps);
 }
 
 /** {@link choroplethFrom} the fifty-state table above. */

@@ -5,16 +5,24 @@
  * test can tell which view is on screen.
  */
 import type { VizSpec } from '@opendata-ai/openchart-core';
+import { timeSeriesTable } from '@openstudio/core/test/generate/tables-series';
 
-const years = ['2019', '2020', '2021', '2022', '2023', '2024'];
+// Keep names, years and the table's asserted final values pinned; the other values are generated.
 const companies = ['Amazon', 'Apple', 'Alphabet', 'Microsoft', 'Meta', 'Netflix'];
-const rows = companies.flatMap((company, index) =>
-  years.map((year, step) => ({
-    company,
-    year,
-    revenue: 40 + index * 12 + step * (8 + index * 3),
-  })),
-);
+const finalValues = [80, 107, 134, 161, 188, 215];
+const rows = timeSeriesTable({
+  entityNames: companies,
+  yearCount: 6,
+  lastYear: 2024,
+  measure: 'income',
+}).rows.map((row) => ({
+  company: String(row.State),
+  year: String(row.Year),
+  revenue:
+    row.Year === '2024'
+      ? finalValues[companies.indexOf(String(row.State))]
+      : Number(row['Median household income']) / 1000,
+}));
 
 export const LINE_TITLE = 'Six companies kept growing, and each of them did it in its own way';
 export const BAR_TITLE = 'The same companies in 2024';
@@ -30,7 +38,7 @@ export const lineSpec = {
     color: { field: 'company', type: 'nominal' },
   },
   chrome: { title: LINE_TITLE, subtitle: 'Annual revenue, $ billions', source: 'Made up' },
-} as VizSpec;
+} satisfies VizSpec;
 
 /** Each company's 2024 revenue. */
 export const barSpec = {
@@ -41,7 +49,7 @@ export const barSpec = {
     y: { field: 'company', type: 'nominal', sort: '-x' },
   },
   chrome: { title: BAR_TITLE, source: 'Made up' },
-} as VizSpec;
+} satisfies VizSpec;
 
 /** The 2024 rows as a table. */
 export const tableSpec = {
@@ -52,7 +60,7 @@ export const tableSpec = {
     { key: 'revenue', label: 'Revenue', format: '$,.0f', sortable: true },
   ],
   chrome: { title: TABLE_TITLE },
-} as VizSpec;
+} satisfies VizSpec;
 
 export const COLUMN_TITLE = 'Revenue in 2024, a column for each company';
 
@@ -66,11 +74,11 @@ export const columnSpec = {
     color: { field: 'company', type: 'nominal' },
   },
   chrome: { title: COLUMN_TITLE, source: 'Made up' },
-} as VizSpec;
+} satisfies VizSpec;
 
 /** The bar chart with a `height` of its own, as a post sets for a chart with many rows. */
 export const TALL_HEIGHT = 1000;
-export const tallBarSpec = { ...barSpec, height: TALL_HEIGHT } as VizSpec;
+export const tallBarSpec = { ...barSpec, height: TALL_HEIGHT } satisfies VizSpec;
 
 export const EMBED_FOOTER =
   'Revenue is as reported, in nominal dollars, for each company’s own fiscal year, and is not adjusted for inflation.';
@@ -87,7 +95,7 @@ export const embedSpec = {
     source: 'Made up',
     footer: EMBED_FOOTER,
   },
-} as VizSpec;
+} satisfies VizSpec;
 
 export const RANGE_COLORS = ['#d62728', '#ff7f0e', '#1f77b4', '#2ca02c', '#9467bd', '#8c564b'];
 
@@ -95,11 +103,11 @@ export const RANGE_COLORS = ['#d62728', '#ff7f0e', '#1f77b4', '#2ca02c', '#9467b
 export const rangeColumnSpec = {
   ...columnSpec,
   encoding: {
-    ...(columnSpec as { encoding: object }).encoding,
+    ...columnSpec.encoding,
     color: {
       field: 'company',
       type: 'nominal',
       scale: { domain: companies, range: RANGE_COLORS },
     },
   },
-} as VizSpec;
+} satisfies VizSpec;

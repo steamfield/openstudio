@@ -3,6 +3,8 @@ import { importDelimited } from '@openstudio/core/document';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
 
+export { clean } from '../helpers/mcp-results';
+
 export const calls = [
   { name: 'document.rename', input: { title: 'First' } },
   { name: 'axis.setTitle', input: { axis: 'y', title: 'Revenue' } },
@@ -24,13 +26,6 @@ export function normalize(project: StudioProject): StudioProject {
     source: persisted.source.map((row) => ({ ...row, [key]: ids.get(row[key]) })),
     spec: references(persisted.spec),
     ...(persisted.recipe ? { recipe: references(persisted.recipe) } : {}),
-  };
-}
-
-export function clean(result: { content: unknown; isError?: boolean }) {
-  return {
-    content: result.content,
-    ...(result.isError === undefined ? {} : { isError: result.isError }),
   };
 }
 

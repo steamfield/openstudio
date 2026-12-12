@@ -3,9 +3,8 @@
 import lengthRecording from '@openstudio/assistant/test/recordings/openai/length.json';
 import setTitleRecording from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import type { RecordedExchange } from '@openstudio/assistant/test/sse';
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { describe, expect, it } from 'vitest';
+import { assistantChart } from '../test/assistant-projects';
 import {
   applied,
   CANDIDATES,
@@ -60,7 +59,7 @@ function toolTurn(calls: [id: string, name: string, args: unknown][]): RecordedE
 }
 
 it('An aborted candidate builder ignores late opens and pending edits', async () => {
-  const initial = newProject(structuredClone(revenueSpec));
+  const initial = assistantChart();
   const controller = new AbortController();
   const builder = createCandidateBuilder(initial, () => {}, controller.signal);
   builder.open(CANDIDATES[0].title, CANDIDATES[0].caption);
@@ -93,7 +92,7 @@ describe('assistant candidates', () => {
       setTitleRecording.exchanges[0],
       'hold',
     ]);
-    const initial = newProject(structuredClone(revenueSpec));
+    const initial = assistantChart();
     const harness = editorHarness(initial);
     const session = await connectedSession(harness);
 
@@ -153,7 +152,7 @@ describe('assistant candidates', () => {
         ['c2', 'start_candidate', { title: 'Revenue by firm', caption: 'Names each firm' }],
       ]),
     ]);
-    const initial = newProject(structuredClone(revenueSpec));
+    const initial = assistantChart();
     const session = await connectedSession(editorHarness(initial));
 
     session.suggestCharts(REQUEST);
@@ -182,7 +181,7 @@ describe('assistant candidates', () => {
       ]),
       TURN_3,
     ]);
-    const initial = newProject(structuredClone(revenueSpec));
+    const initial = assistantChart();
     const session = await connectedSession(editorHarness(initial));
     await suggested(session);
     expect(session.view().candidates).toEqual({
@@ -194,7 +193,7 @@ describe('assistant candidates', () => {
 
   it('forgets the candidates when the chart record is replaced', async () => {
     stubProvider([TURN_1, TURN_2, TURN_3]);
-    const session = await connectedSession(editorHarness(newProject(structuredClone(revenueSpec))));
+    const session = await connectedSession(editorHarness(assistantChart()));
     await suggested(session);
     expect(session.view().candidates?.items).toHaveLength(3);
     session.replaceRecord(null);
@@ -247,7 +246,7 @@ describe('assistant candidates', () => {
     ],
   ] as const)('ends a suggestion on %s with its own copy and no candidates', async (_name, steps, error) => {
     stubProvider(steps);
-    const session = await connectedSession(editorHarness(newProject(structuredClone(revenueSpec))));
+    const session = await connectedSession(editorHarness(assistantChart()));
     await suggested(session);
     expect(session.view().candidates).toEqual({
       request: REQUEST,

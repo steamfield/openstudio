@@ -1,19 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { revenueSpec } from '../../samples/patterns';
 import { choroplethProject } from '../../test/fixtures/map-geographies';
 import { run } from '../../test/fixtures/operation-assertions';
+import { chartProject } from '../../test/generate/charts';
 import { ImportRefusedError } from '../errors';
 import { UNATTACHED_TOPOLOGY } from '../geography/types';
-import {
-  newProject,
-  parseProject,
-  projectFileText,
-  type StudioProject,
-  serializeProject,
-} from '../project';
+import { parseProject, projectFileText, type StudioProject, serializeProject } from '../project';
 import { APP_VERSION } from './version';
 
-const bar = newProject({ ...revenueSpec, mark: 'bar' } as typeof revenueSpec);
+const bar = chartProject('bar', { refine: 0 });
 
 /** A choropleth on uploaded square wards, `shapes` of them with `points` positions each. */
 function uploadedMap(shapes: number, points = 5): StudioProject {

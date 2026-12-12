@@ -5,7 +5,14 @@ import { rates } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { rankingTable } from '@openstudio/core/test/generate/tables-series';
 import { describe, expect, test } from 'vitest';
 import { addTypedNote } from '../../../test/annotate-step';
-import { choose, goToTab, importData, select } from '../../../test/data-step';
+import {
+  choose,
+  goToTab,
+  importCsvFile,
+  importData,
+  openImport,
+  select,
+} from '../../../test/data-step';
 import { renderStudio } from '../../../test/studio';
 import { preview, readDocument, type Studio } from '../../../test/visualize-step';
 
@@ -393,7 +400,7 @@ test('importing 1200 categories keeps a table and suggests Table while Bar remai
     entityNames: Array.from({ length: 1200 }, (_, index) => `District ${index + 1}`),
   });
   const studio = await renderStudio({ hash: '#/data' });
-  await importData(studio, table.csv);
+  await importCsvFile(await openImport(studio), table.csv, 'districts.csv');
   await goToTab(studio, 'Chart type');
   await expect
     .element(tile(studio, 'Tables and maps', 'Table'))

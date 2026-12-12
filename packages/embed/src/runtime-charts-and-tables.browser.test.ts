@@ -1,4 +1,5 @@
 /** Reader behavior of the embed runtime for charts and tables: first draw, malformed documents, fallback height and failures after drawing. */
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import '@opendata-ai/openchart-vanilla/styles.css';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, onTestFinished, test, vi } from 'vitest';
@@ -53,19 +54,22 @@ test('draws the authored chart, replaces the fallback, resizes and shows only th
 });
 
 test('draws the complete first table page from the inline document', async () => {
-  const { host, fallback } = inline({
-    type: 'table',
-    columns: [
-      { key: 'company', label: 'Company' },
-      { key: 'rate', label: 'Rate' },
-    ],
-    data: [
-      { company: 'Alpha', rate: 2 },
-      { company: 'Beta', rate: 4 },
-      { company: 'Gamma', rate: 6 },
-    ],
-    pagination: { pageSize: 2 },
-  });
+  const { host, fallback } = inline(
+    tableSpec(
+      [
+        { company: 'Alpha', rate: 2 },
+        { company: 'Beta', rate: 4 },
+        { company: 'Gamma', rate: 6 },
+      ],
+      {
+        columns: [
+          { key: 'company', label: 'Company' },
+          { key: 'rate', label: 'Rate' },
+        ],
+        pagination: { pageSize: 2 },
+      },
+    ),
+  );
   const messages = heights();
   await boot();
   expect(fallback.isConnected).toBe(false);

@@ -2,21 +2,23 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { expect } from 'vitest';
 import { run } from '../../test/fixtures/operation-assertions';
+import { dataTable, tableSpec } from '../../test/generate/tables-custom';
 import { recordOperation, undoHistory, undoLabel } from '../history';
 import { newProject, prepareProject, type StudioProject } from '../project';
 import type { DeriveTransform, RecipeStep } from '../recipe/types';
 
-export const rows = [
+export const rows = dataTable([
   { Date: '2024-01-01', Region: 'West', Rate: 10, Cost: 2 },
   { Date: '2024-02-01', Region: 'West', Rate: 30, Cost: 6 },
   { Date: '2024-03-01', Region: 'East', Rate: 20, Cost: 4 },
-];
-
-export const table = newProject({
-  type: 'table',
-  data: rows,
-  columns: Object.keys(rows[0]).map((key) => ({ key })),
+]).rows.map((row) => {
+  // The expected calculation needs numeric readings.
+  if (typeof row.Rate !== 'number' || typeof row.Cost !== 'number')
+    throw new Error('Expected numeric fixture readings.');
+  return { ...row, Rate: row.Rate, Cost: row.Cost };
 });
+
+export const table = newProject(tableSpec(rows));
 
 export const calculation: DeriveTransform = {
   calculate: { op: '-', field: 'Rate', field2: 'Cost' },

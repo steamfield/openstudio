@@ -1,27 +1,26 @@
-import { commandDeps } from '../../test/command-deps';
 /** Repeat recovery through the editor as one undoable change. */
-
 import { readAssignment } from '@openstudio/core/chart-types/assign';
 import { RepeatedObservationsError } from '@openstudio/core/composition';
-import { newChartFromText } from '@openstudio/core/new-chart';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { repeatFixes } from '@openstudio/core/operations/repeat-fixes';
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { chartOf } from '@openstudio/core/spec-kind';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { expect, it } from 'vitest';
-import { type EditorState, editorReducer, initialEditorState } from '../state/state';
+import { commandDeps } from '../../test/command-deps';
+import { editorState } from '../../test/fixtures/editor-state-fixtures';
+import { editorReducer } from '../state/state';
 import { createCommands } from './commands';
 
 it.each([
   ['Sum', 'sum', 'Sum repeated categories', [915, 1103, 1408, 1505, 1631, 1810]],
   ['Average', 'mean', 'Average repeated categories', [183, 220.6, 281.6, 301, 326.2, 362]],
 ] as const)('%s recovers a refused revenue Bar as one undo step', (label, op, undoLabel, values) => {
+  // Historical sample values pin the six exact sums/means and the inferred year/revenue assignment.
   const original = newProject(revenueSpec);
-  let state: EditorState = {
-    ...initialEditorState(),
-    history: { past: [], present: original, future: [] },
-  };
+  let state = editorState(original);
   const commands = createCommands(
     commandDeps({
       getState: () => state,
@@ -62,11 +61,13 @@ it.each([
 });
 
 it('Sum after a refused data edit applies both changes in one undo step', () => {
-  const table = newChartFromText('region,value\nWest,10\nEast,20');
-  let state: EditorState = {
-    ...initialEditorState(),
-    history: { past: [], present: table, future: [] },
-  };
+  const table = pastedProject(
+    dataTable([
+      { region: 'West', value: 10 },
+      { region: 'East', value: 20 },
+    ]),
+  );
+  let state = editorState(table);
   const commands = createCommands(
     commandDeps({
       getState: () => state,
@@ -100,11 +101,13 @@ it('Sum after a refused data edit applies both changes in one undo step', () => 
 });
 
 it('Undo of a switch restores every dropped note', () => {
-  const table = newChartFromText('date,company,value\n2019-01-01,A,100\n2020-01-01,B,200');
-  let state: EditorState = {
-    ...initialEditorState(),
-    history: { past: [], present: table, future: [] },
-  };
+  const table = pastedProject(
+    dataTable([
+      { date: '2019-01-01', company: 'A', value: 100 },
+      { date: '2020-01-01', company: 'B', value: 200 },
+    ]),
+  );
+  let state = editorState(table);
   const commands = createCommands(
     commandDeps({
       getState: () => state,

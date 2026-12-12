@@ -1,8 +1,8 @@
 /** Tests editor state for assistant requests, change marks and reveals. */
-
 import { newProject } from '@openstudio/core/project';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { titled, withHistory } from '../../test/fixtures/editor-state-fixtures';
+import { editorState, titled, withHistory } from '../../test/fixtures/editor-state-fixtures';
 import { type EditorAction, editorReducer, initialEditorState } from './state';
 
 describe('assistant requests are per-chart view state', () => {
@@ -68,19 +68,10 @@ describe('assistant change marks', () => {
     });
   });
   it('keeps the open column when a marked column is no longer shown', () => {
-    const state = {
-      ...initialEditorState(),
-      history: {
-        past: [],
-        future: [],
-        present: newProject({
-          type: 'table',
-          data: [{ Year: '2024', Rate: 10 }],
-          columns: [{ key: 'Year' }],
-        }),
-      },
-      tableColumn: { field: 'Year', index: 0 },
-    };
+    const state = editorState(
+      newProject(tableSpec([{ Year: '2024', Rate: 10 }], { columns: [{ key: 'Year' }] })),
+      { tableColumn: { field: 'Year', index: 0 } },
+    );
     const missing = { ...change, operation: 'tableColumn.setWidth' as const, ref: 'column:Rate' };
     expect(editorReducer(state, { type: 'changeMarked', change: missing })).toEqual({
       ...state,
@@ -140,19 +131,9 @@ describe('assistant change reveals', () => {
     });
   });
   it('opens the table column a column change targeted', () => {
-    const state = {
-      ...initialEditorState(),
-      history: {
-        past: [],
-        future: [],
-        present: newProject({
-          type: 'table',
-          data: [{ Year: '2024', Rate: 10 }],
-          columns: [{ key: 'Year' }, { key: 'Rate' }],
-        }),
-      },
+    const state = editorState(newProject(tableSpec([{ Year: '2024', Rate: 10 }])), {
       tableColumn: { field: 'Year', index: 0 },
-    };
+    });
     const column = { ...reveal, operation: 'tableColumn.setWidth' as const, ref: 'column:Rate' };
     expect(editorReducer(state, { type: 'changeRevealed', reveal: column })).toEqual({
       ...state,

@@ -1,17 +1,19 @@
 import { type ChartSpec, clarity } from '@opendata-ai/openchart-core';
 import { compileChart, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
+import { dataTable } from '../../test/generate/tables-custom';
 import { CompositionError, RepeatedObservationsError } from '../composition';
 import { chartOf } from '../spec-kind';
 import { deriveType } from './derive';
 import { lineBehaviors } from './lines';
 
+// The gallery would replace the authored transform or encoding under test.
 const spec = {
   mark: 'line',
-  data: [
+  data: dataTable([
     { id: 'a', category: 'North', date: '2024-01-01', series: 'A', value: 12, other: 3, size: 5 },
     { id: 'b', category: 'South', date: '2024-02-01', series: 'B', value: 20, other: 7, size: 9 },
-  ],
+  ]).rows,
   fields: { id: { type: 'text', role: 'identity' } },
   encoding: {
     x: { field: 'date', type: 'temporal', format: '%Y', axis: { title: 'Date' } },
@@ -170,9 +172,10 @@ describe('switching from stacked area', () => {
     'line',
     'area',
   ] as const)('%s clears stacking while keeping the measure format', (id) => {
+    // Inference needs the original channels before the gallery assigns fields.
     const stacked: ChartSpec = {
       mark: 'area',
-      data: [{ year: '2024', series: 'A', value: 12 }],
+      data: dataTable([{ year: '2024', series: 'A', value: 12 }]).rows,
       encoding: {
         x: { field: 'year', type: 'ordinal' },
         y: { field: 'value', type: 'quantitative', stack: 'zero', format: ',.0f' },

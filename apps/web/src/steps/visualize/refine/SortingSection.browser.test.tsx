@@ -254,6 +254,7 @@ describe('sorting lists only categories the chart can draw', () => {
   });
 
   test('missing categories do not add a blank row or prevent a manual order', async () => {
+    // Missing and absent category keys are authored input under test; the chooser refuses repeated missing labels.
     const studio = await renderStudio({
       project: newProject({
         mark: 'bar',

@@ -1,8 +1,10 @@
 /** Exercises an agent's request to open a chart: saving first, held saves, navigation, Back and pageshow. */
 
+// Historical initial sample title is checked when an open request is ignored/cancelled.
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { newProject, parseProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { chartTitle } from '@openstudio/library/chart-record';
 import { FOLDER_CHANGED_MESSAGE } from '@openstudio/library/errors';
 import { expect, onTestFinished, test } from 'vitest';
@@ -191,10 +193,7 @@ test('Back leaves during a held save and the unmount save still lands', async ()
       },
     ),
   );
-  const project = newProject({
-    ...structuredClone(revenueSpec),
-    chrome: { title: 'Back save chart' },
-  });
+  const project = chartProject('line', { title: 'Back save chart', refine: 0 });
   const studio = await renderStudio({ store: 'local', hash: '#/', project });
   if (!studio.local) throw new Error('Expected local server');
   await studio.getByRole('link', { name: 'Back save chart', exact: true }).click();

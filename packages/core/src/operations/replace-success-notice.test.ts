@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { counter } from '../../test/fixtures/broken-recipe';
 import { run } from '../../test/fixtures/operation-assertions';
+import { dataTable } from '../../test/generate/tables-custom';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
 import type { StudioProject } from '../project';
@@ -12,7 +13,15 @@ import type { StudioProject } from '../project';
 
 /** A pasted table charted as Lines of value by year, so Note is read by nothing. */
 function lineOfValues(): StudioProject {
-  const table = tableProject(importDelimited('year,value,Note\n2019,1,a\n2020,2,b', counter()));
+  const table = tableProject(
+    importDelimited(
+      dataTable([
+        { year: '2019', value: '1', Note: 'a' },
+        { year: '2020', value: '2', Note: 'b' },
+      ]).csv,
+      counter(),
+    ),
+  );
   const assignment = { labels: ['year'], values: ['value'] };
   const charted = run(table, 'chartType.choose', { type: 'line', assignment });
   if (!charted.ok) throw new Error(charted.message);
@@ -21,7 +30,13 @@ function lineOfValues(): StudioProject {
 
 describe('the notice on a successful operation', () => {
   it('names a column a replace dropped because nothing used it', () => {
-    const imported = importDelimited('year,value\n2021,3\n2022,4', counter());
+    const imported = importDelimited(
+      dataTable([
+        { year: '2021', value: '3' },
+        { year: '2022', value: '4' },
+      ]).csv,
+      counter(),
+    );
     const replaced = run(lineOfValues(), 'data.replaceData', { imported, mapping: {} });
     if (!replaced.ok) throw new Error(replaced.message);
     expect(replaced.label).toBe('Replace data');
@@ -33,7 +48,13 @@ describe('the notice on a successful operation', () => {
   });
 
   it('keeps the dropped column’s settings but removes it from the source fields and columns', () => {
-    const imported = importDelimited('year,value\n2021,3\n2022,4', counter());
+    const imported = importDelimited(
+      dataTable([
+        { year: '2021', value: '3' },
+        { year: '2022', value: '4' },
+      ]).csv,
+      counter(),
+    );
     const before = lineOfValues();
     const replaced = run(before, 'data.replaceData', { imported, mapping: {} });
     if (!replaced.ok) throw new Error(replaced.message);
@@ -48,7 +69,10 @@ describe('the notice on a successful operation', () => {
   });
 
   it('gives no notice for a replace whose headers all match', () => {
-    const imported = importDelimited('year,value,Note\n2021,3,c', counter());
+    const imported = importDelimited(
+      dataTable([{ year: '2021', value: '3', Note: 'c' }]).csv,
+      counter(),
+    );
     const replaced = run(lineOfValues(), 'data.replaceData', { imported, mapping: {} });
     expect(replaced).toMatchObject({ ok: true, label: 'Replace data' });
     expect(replaced.ok && replaced.notice).toBeUndefined();

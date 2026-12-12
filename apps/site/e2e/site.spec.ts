@@ -4,6 +4,7 @@ import { LANDING_SECTION_IDS, landingCopy } from '../src/landing/copy';
 import { pageViolations } from './axe';
 import { sidewaysOverflow } from './layout';
 import { samplePostPages } from './posts';
+import { collectErrors } from './support/browser-errors';
 import { test } from './test';
 
 const INTRO = '/docs/get-started/what-openstudio-is/';
@@ -21,15 +22,6 @@ const PAGES = [
   ...(POST ? [POST] : []),
   ...(TAG ? [TAG] : []),
 ];
-
-function collectErrors(page: Page) {
-  const errors: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
-  page.on('pageerror', (error) => errors.push(error.message));
-  return errors;
-}
 
 /**
  * The landing page's sections in page order: the hero (`#top`) and one per id in

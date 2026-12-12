@@ -24,7 +24,6 @@ import {
   REFINE_SCRIPT,
   REFINE_TITLE,
 } from '../../../landing/refine';
-import { staticSvg } from '../../../lib/studio-demo';
 import { pointAlongLine } from '../../../test/chart-points';
 import { chartSvg } from '../../../test/chart-svg';
 import {
@@ -35,8 +34,8 @@ import {
   lineChartName,
   panelOf,
   SAMPLE_TITLE,
+  STILLS,
 } from './refine.test-support';
-import { refineEnd } from './refine-states';
 
 const TITLE_LABEL = `Undo: Set the title to “${REFINE_TITLE}”`;
 
@@ -360,57 +359,50 @@ describe('the refine demo', () => {
     expect(panelOf(island)).toEqual(END_PANEL);
   });
 
-  it('keeps drawing when title and axis title drafts are empty, and restores both with Undo', async () => {
-    preferReducedMotion();
-    await render(<Island label="Empty drafts" />);
-    const island = region('Empty drafts');
-    await expect.element(chartTitled(island, REFINE_TITLE)).toBeVisible();
-    (island.getByRole('button', { name: 'Select the title' }).element() as HTMLElement).focus();
-    await userEvent.keyboard('{Enter}');
-    const title = island.getByRole('textbox', { name: 'Title' });
-    await expect
-      .element(island.getByRole('img').getByText(REFINE_TITLE, { exact: true }))
-      .toBeVisible();
-    await userEvent.fill(title, '');
-    await expect.element(island.getByRole('img')).toBeVisible();
-    await expect
-      .element(island.getByRole('img').getByText(REFINE_TITLE, { exact: true }))
-      .not.toBeInTheDocument();
-    await userEvent.keyboard('{Enter}');
-    expect(panelOf(island)).toEqual({
+  it.each([
+    {
+      name: 'Title',
+      target: 'Select the title',
+      field: 'Title',
+      text: REFINE_TITLE,
       heading: 'Title',
-      fields: ['Title: '],
-      pressed: [],
       undo: 'Undo: Clear the title',
-    });
-    (
-      island.getByRole('button', { name: 'Select the vertical axis' }).element() as HTMLElement
-    ).focus();
-    await userEvent.keyboard('{Enter}');
-    const axis = island.getByRole('textbox', { name: 'Y axis title' });
-    await expect
-      .element(island.getByRole('img').getByText(REFINE_AXIS_TITLE, { exact: true }))
-      .toBeVisible();
-    await userEvent.fill(axis, '');
-    await expect.element(island.getByRole('img')).toBeVisible();
-    await expect
-      .element(island.getByRole('img').getByText(REFINE_AXIS_TITLE, { exact: true }))
-      .not.toBeInTheDocument();
-    await userEvent.keyboard('{Enter}');
-    expect(panelOf(island)).toEqual({
+    },
+    {
+      name: 'Y axis title',
+      target: 'Select the vertical axis',
+      field: 'Y axis title',
+      text: REFINE_AXIS_TITLE,
       heading: 'Vertical axis',
-      fields: ['Y axis title: '],
-      pressed: [],
       undo: 'Undo: Clear the vertical axis title',
-    });
-    const undo = island.getByRole('button', { name: /^Undo:/ });
-    await undo.click();
-    await expect
-      .element(island.getByRole('img').getByText(REFINE_AXIS_TITLE, { exact: true }))
-      .toBeVisible();
-    await undo.click();
+    },
+  ])('keeps drawing when the $name draft is empty and restores it with Undo', async ({
+    target,
+    field,
+    text,
+    heading,
+    undo,
+  }) => {
+    preferReducedMotion();
+    await render(<Island label="Empty draft" />);
+    const island = region('Empty draft');
     await expect.element(chartTitled(island, REFINE_TITLE)).toBeVisible();
-    expect(panelOf(island)).toEqual(END_PANEL);
+    const selected = island.getByRole('button', { name: target, exact: true });
+    await expect.element(selected).toBeVisible();
+    selected.element().focus();
+    await userEvent.keyboard('{Enter}');
+    const input = island.getByRole('textbox', { name: field, exact: true });
+    const drawing = island.getByRole('img');
+    await expect.element(drawing.getByText(text, { exact: true })).toBeVisible();
+    await userEvent.fill(input, '');
+    await expect.element(drawing).toBeVisible();
+    await expect.element(drawing.getByText(text, { exact: true })).not.toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    expect(panelOf(island)).toEqual({ heading, fields: [`${field}: `], pressed: [], undo });
+    await island.getByRole('button', { name: undo, exact: true }).click();
+    await expect.element(drawing.getByText(text, { exact: true })).toBeVisible();
+    await expect.element(chartTitled(island, REFINE_TITLE)).toBeVisible();
+    expect(panelOf(island)).toEqual({ ...END_PANEL, heading, fields: [`${field}: ${text}`] });
   });
 
   it('keeps the wide still and live chart equally tall', async () => {
@@ -422,7 +414,7 @@ describe('the refine demo', () => {
     const chart = chartTitled(region('Height'), REFINE_TITLE);
     await expect.element(chart).toBeVisible();
     const still = new DOMParser().parseFromString(
-      staticSvg(refineEnd().history.project, { width, height }),
+      STILLS.find(({ id }) => id === 'wide')?.svg ?? '',
       'image/svg+xml',
     ).documentElement;
     await expect

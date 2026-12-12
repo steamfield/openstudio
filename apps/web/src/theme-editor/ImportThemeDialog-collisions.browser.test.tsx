@@ -1,9 +1,7 @@
 /** Exercises importing a theme into Layout: missing themes, collisions, replacing, copying and the charts a replacement affects. */
 
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
-import { withTheme } from '@openstudio/core/theme/chart-theme';
 import { expect, test } from 'vitest';
 import { openThemeStore } from '../store/open-theme-store';
 import { renderStudio } from '../test/studio';
@@ -14,7 +12,7 @@ test('a missing theme can be imported into Layout', async () => {
   const herald = { ...BUILT_IN_THEMES[0], id: 'herald', name: 'Herald' };
   const studio = await renderStudio({
     hash: '#/visualize/layout',
-    project: withTheme(newProject(revenueSpec), herald),
+    project: chartProject('line', { theme: herald, refine: 0 }),
   });
   const section = studio.getByRole('group', { name: 'Theme', exact: true });
   await expect
@@ -250,11 +248,11 @@ test('importing a changed file replaces the missing notice with an update', asyn
 
 test('collision explains the number of charts affected by replacement', async () => {
   const missing = { ...herald, id: 'missing', name: 'Missing' };
-  const chart = withTheme(newProject(revenueSpec), herald);
+  const chart = chartProject('line', { theme: herald, refine: 0 });
   const studio = await renderStudio({
     hash: '#/visualize/layout',
-    project: withTheme(newProject(revenueSpec), missing),
-    charts: [chart, withTheme(newProject(revenueSpec), herald)],
+    project: chartProject('line', { theme: missing, refine: 0 }),
+    charts: [chart, chartProject('line', { theme: herald, refine: 0 })],
     themes: { stored: [herald] },
   });
   await studio.getByRole('button', { name: 'Import theme', exact: true }).click();
@@ -293,8 +291,8 @@ test('a collision explains replacement for one chart', async () => {
   const missing = { ...herald, id: 'missing', name: 'Missing' };
   const studio = await renderStudio({
     hash: '#/visualize/layout',
-    project: withTheme(newProject(revenueSpec), missing),
-    charts: [withTheme(newProject(revenueSpec), herald)],
+    project: chartProject('line', { theme: missing, refine: 0 }),
+    charts: [chartProject('line', { theme: herald, refine: 0 })],
     themes: { stored: [herald] },
   });
   await studio.getByRole('button', { name: 'Import theme', exact: true }).click();

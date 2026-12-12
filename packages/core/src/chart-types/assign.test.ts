@@ -1,11 +1,12 @@
 /** Edge cases for assignment preservation, string keys and refusal precedence. */
 import { type ChartSpec, type Encoding, isChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { dataTable, tableSpec } from '../../test/generate/tables-custom';
 import { encodingRows } from '../composition';
 import revenue from '../evaluation/fixtures/revenue.studio.json';
 import type { SupportedSpec } from '../spec-kind';
 import { autoAssign, checkAssignment, profileColumns, readAssignment } from './assign';
-import { ASSIGNMENT_FIXTURES } from './fixtures';
+import { ASSIGNMENT_FIXTURES } from './fixtures.test-support';
 import { chartTypeDef } from './registry';
 import { suggestChartTypes } from './suggest';
 import type { GalleryTypeId, RoleId } from './types';
@@ -29,7 +30,12 @@ const horizontal: Encoding = { x: values, y: labels };
 const vertical: Encoding = { x: labels, y: values };
 
 function chart(mark: ChartSpec['mark'], encoding: Encoding): ChartSpec {
-  const spec = { mark, encoding, data: [{ region: 'West', amount: 4, end: 8, series: 'A' }] };
+  // Inference needs the original channels before the gallery assigns fields.
+  const spec = {
+    mark,
+    encoding,
+    data: dataTable([{ region: 'West', amount: 4, end: 8, series: 'A' }]).rows,
+  };
   if (!isChartSpec(spec)) throw new Error('Invalid chart fixture');
   return spec;
 }
@@ -40,25 +46,28 @@ function definitionEdge(id: GalleryTypeId) {
   return def;
 }
 
+// Inference needs the original channels before the gallery assigns fields.
 const spec: ChartSpec = {
   mark: 'line',
   encoding: {
     x: { field: 'label', type: 'nominal' },
     y: { field: 'amount', type: 'quantitative' },
   },
-  data: [
+  data: dataTable([
     { label: 'West', series: 'A', amount: 1, other: 2 },
     { label: 'East', series: 'B', amount: 3, other: 4 },
-  ],
+  ]).rows,
 };
 
 describe('Assignment', () => {
   it('profiles visible columns in data order, excluding identity and row key', () => {
+    // Keep these authored columns and their settings when reading the table.
     const spec: SupportedSpec = {
       type: 'table',
       rowKey: 'key',
       fields: { id: { type: 'text', role: 'identity' }, code: { type: 'text' } },
       columns: [{ key: 'place' }],
+      // Pasting these cells would change their types or values.
       data: [{ key: 'k', id: 'a', place: 'West', amount: '12', code: '42', day: '2024-01-01' }],
     };
     expect(profileColumns(spec)).toEqual({
@@ -166,6 +175,7 @@ describe('Assignment', () => {
     });
   });
   it('compares repeated labels as strings before assigning Group by', () => {
+    // Pasting these cells would change their types or values.
     const rows = [
       { label: 1, series: 'A', amount: 2 },
       { label: '1', series: 'B', amount: 3 },
@@ -185,16 +195,17 @@ describe('Assignment', () => {
     ).toEqual({ labels: ['label'], values: ['amount'], groupBy: ['series'] });
   });
   it('fills optional Group by only when its first available text field makes pairs unique', () => {
+    // Inference needs the original channels before the gallery assigns fields.
     const spec: ChartSpec = {
       mark: 'line',
       encoding: {
         x: { field: 'date', type: 'temporal' },
         y: { field: 'value', type: 'quantitative' },
       },
-      data: [
+      data: dataTable([
         { date: '2024-01-01', bad: 'A', good: 'X', value: 1 },
         { date: '2024-01-01', bad: 'A', good: 'Y', value: 2 },
-      ],
+      ]).rows,
     };
     expect(autoAssign(definition('line'), profileColumns(spec), spec.data)).toEqual({
       labels: ['date'],
@@ -311,14 +322,16 @@ describe('Correlation', () => {
 
 describe('Tables and maps', () => {
   it('returns no roles for a table, map or custom chart', () => {
-    expect(readAssignment({ type: 'table', data: [], columns: [] })).toEqual({});
+    expect(readAssignment(tableSpec([]))).toEqual({});
     expect(
-      readAssignment({
-        type: 'map',
-        data: [],
-        geo: { features: { type: 'FeatureCollection', features: [] } },
-        encoding: {},
-      }),
+      readAssignment(
+        /* A real paste refuses empty data before this check runs. */ {
+          type: 'map',
+          data: [],
+          geo: { features: { type: 'FeatureCollection', features: [] } },
+          encoding: {},
+        },
+      ),
     ).toEqual({});
     expect(readAssignment(chart('rect', horizontal))).toEqual({});
   });
@@ -395,6 +408,7 @@ describe('Assignment edge cases', () => {
       profileColumns({
         ...spec,
         encoding: { ...spec.encoding, key: { field: 'key', type: 'nominal' } },
+        // Pasting these cells would change their types or values.
         data: [
           { key: 'a', label: 'West' },
           { key: 'b', amount: '5' },
@@ -428,6 +442,7 @@ describe('Assignment edge cases', () => {
   });
 
   it('compares Group by values as strings when testing unique pairs', () => {
+    // Pasting these cells would change their types or values.
     const rows = [
       { label: 'West', series: 1, amount: 2 },
       { label: 'West', series: '1', amount: 3 },
@@ -440,11 +455,11 @@ describe('Assignment edge cases', () => {
   });
 
   it('distinguishes pairs even when their values contain separators', () => {
-    const rows = [
+    const rows = dataTable([
       { label: 'a|b', series: 'c', amount: 1 },
       { label: 'a', series: 'b|c', amount: 2 },
       { label: 'a', series: 'd', amount: 3 },
-    ];
+    ]).rows;
     expect(
       autoAssign(definitionEdge('line'), profileColumns({ ...spec, data: rows }), rows),
     ).toEqual({

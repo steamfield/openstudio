@@ -3,9 +3,10 @@
  * scrolled past, the area row's jumps, and no sideways scroll at phone widths.
  * The build test (tests/build/) checks its links and headings.
  */
-import { expect, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { pageViolations } from './axe';
 import { sidewaysOverflow } from './layout';
+import { collectErrors } from './support/browser-errors';
 import { test } from './test';
 
 const HOME = '/docs/';
@@ -14,15 +15,6 @@ const AREAS = [
   { id: 'run', name: 'Run OpenStudio' },
   { id: 'reference', name: 'Reference' },
 ];
-
-function collectErrors(page: Page) {
-  const errors: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
-  page.on('pageerror', (error) => errors.push(error.message));
-  return errors;
-}
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`the docs home in ${scheme} passes axe after a full scroll, with no console errors`, async ({

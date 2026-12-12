@@ -10,17 +10,12 @@ import {
 import { compileChart, diagnoseChart, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
+import { requiredTheme } from '../../test/fixtures/built-in-theme';
 import { newProject } from '../project';
 import { BUILT_IN_THEMES, builtInTheme, CLARITY_SNAPSHOT } from './built-in';
 import { themeIsCurrent } from './chart-theme';
 import { parseTheme } from './parse';
 import { BUILT_IN_IDS } from './types';
-
-function requiredTheme(id: string) {
-  const theme = builtInTheme(id);
-  if (!theme) throw new Error(`Missing built-in ${id}`);
-  return theme;
-}
 
 function appearance(theme: ReturnType<typeof resolveTheme>) {
   const { colors, fonts, spacing, chrome, rule, borderRadius, isDark, seriesStrategy } = theme;

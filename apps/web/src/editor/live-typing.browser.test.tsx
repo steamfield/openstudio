@@ -1,5 +1,4 @@
 /** Live rail edits update the real chart and retain complete undo boundaries. */
-
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, test } from 'vitest';
@@ -186,6 +185,7 @@ test('axis title updates the chart before blur', async () => {
 });
 
 test('an imported tooltip format refusal stays quiet until blur and keeps the label draft', async () => {
+  // Authored invalid tooltip format must survive import until the field commits on blur.
   const chart = structuredClone(revenueSpec);
   chart.encoding.tooltip = [
     { field: 'revenue', type: 'quantitative', title: 'Sales', format: 'lots' },

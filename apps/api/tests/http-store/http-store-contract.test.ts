@@ -6,24 +6,16 @@ import {
   StoreStoppedError,
   StoreUnavailableError,
 } from '@openstudio/library/errors';
-import { createHttpStore, type StoreToken } from '@openstudio/library/http-store';
+import { createHttpStore } from '@openstudio/library/http-store';
 import { readServerTag } from '@openstudio/library/location';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { describeChartStore } from '@openstudio/library/test/describe-chart-store';
+import { tokenHolder } from '@openstudio/library/test/store-token';
 import { type RunningServer, startServer } from '../../src/server';
 import { testApp } from '../helpers/app';
-
-function tokenHolder(value: string, reload: () => Promise<string | null>): StoreToken {
-  return {
-    currentToken: () => value,
-    async refreshToken() {
-      const next = await reload();
-      if (next !== null) value = next;
-      return next;
-    },
-  };
-}
+import { upstream } from '../helpers/upstream';
+import { wireUpstreams } from '../helpers/upstream.test-support';
 
 const servers: RunningServer[] = [];
 afterEach(async () => {
@@ -191,16 +183,17 @@ it.each([
   // The transport is outside the application: a proxy may return a non-API failure body.
   const store = createHttpStore('http://127.0.0.1', {
     token: tokenHolder('token', async () => null),
-    fetch: Object.assign(
-      async () =>
+    fetch: upstream({
+      method: 'GET',
+      url: 'http://127.0.0.1/_studio/v1/charts',
+      respond: () =>
         new Response(
           failure === 'html'
             ? '<html>proxy failure</html>'
             : '{"error":{"code":"unknown","message":"failure"}}',
           { status: 502 },
         ),
-      { preconnect: fetch.preconnect },
-    ),
+    }).fetch,
   });
   const result = store.list();
   await expect(result).rejects.toHaveProperty('constructor', StoreUnavailableError);
@@ -233,19 +226,30 @@ it.each([
   const cause = new Error('Response stream interrupted.');
   const store = createHttpStore('http://127.0.0.1', {
     token: tokenHolder('token', async () => null),
-    fetch: Object.assign(
-      async () =>
-        new Response(
-          failure === 'stream'
-            ? new ReadableStream({
-                start(controller) {
-                  controller.error(cause);
-                },
-              })
-            : 'not JSON',
-        ),
-      { preconnect: fetch.preconnect },
-    ),
+    // A broken Response stream must reach the adapter intact: serving it over HTTP would
+    // turn this into a failed connection and lose the exact cause object being asserted.
+    fetch: upstream(
+      ...[
+        ['GET', '/charts'],
+        ['GET', '/charts/chart-1'],
+        ['GET', '/charts/chart-1/meta'],
+        ['PUT', '/charts/chart-1'],
+        ['POST', '/purge'],
+      ].map(([method, path]) => ({
+        method,
+        url: `http://127.0.0.1/_studio/v1${path}`,
+        respond: () =>
+          new Response(
+            failure === 'stream'
+              ? new ReadableStream({
+                  start(controller) {
+                    controller.error(cause);
+                  },
+                })
+              : 'not JSON',
+          ),
+      })),
+    ).fetch,
   });
   for (const operation of [
     () => store.list(),
@@ -277,7 +281,11 @@ it.each([
 ])('an invalid list shape %j is unavailable', async (page) => {
   const store = createHttpStore('http://127.0.0.1', {
     token: tokenHolder('token', async () => null),
-    fetch: Object.assign(async () => Response.json(page), { preconnect: fetch.preconnect }),
+    fetch: upstream({
+      method: 'GET',
+      url: 'http://127.0.0.1/_studio/v1/charts',
+      respond: () => Response.json(page),
+    }).fetch,
   });
   const result = store.list();
   await expect(result).rejects.toHaveProperty('constructor', StoreUnavailableError);
@@ -293,14 +301,15 @@ it.each([
 ])('a running server HTTP %d failure is unavailable without being stopped', async (status) => {
   const store = createHttpStore('http://127.0.0.1', {
     token: tokenHolder('token', async () => null),
-    fetch: Object.assign(
-      async () =>
+    fetch: upstream({
+      method: 'GET',
+      url: 'http://127.0.0.1/_studio/v1/charts',
+      respond: () =>
         Response.json(
           { error: { code: 'internal_error', message: 'Request failed.' } },
           { status },
         ),
-      { preconnect: fetch.preconnect },
-    ),
+    }).fetch,
   });
   const result = store.list();
   await expect(result).rejects.toHaveProperty('constructor', StoreUnavailableError);
@@ -309,3 +318,5 @@ it.each([
     'OpenStudio could not complete the request. Try again, or reload the page.',
   );
 });
+
+wireUpstreams();

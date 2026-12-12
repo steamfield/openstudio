@@ -34,6 +34,7 @@ export function uploadedChoropleth(
   rows: { Ward: string; Rate: number }[],
 ): StudioProject {
   const { features, objectKey, idField } = shapes;
+  // Authored uploaded geo fields pin saved shape identity and matching independently of map creation.
   const spec: GeoMapSpec = {
     type: 'map',
     data: rows,

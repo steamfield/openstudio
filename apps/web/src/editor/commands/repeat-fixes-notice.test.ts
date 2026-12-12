@@ -1,19 +1,23 @@
-import { commandDeps } from '../../test/command-deps';
 /** Repeat recovery notices distinguish retryable edits from Refine refusals. */
-
 import { RepeatedObservationsError } from '@openstudio/core/composition';
-import { newChartFromText } from '@openstudio/core/new-chart';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { expect, it } from 'vitest';
-import { type EditorState, editorReducer, initialEditorState } from '../state/state';
+import { commandDeps } from '../../test/command-deps';
+import { editorState } from '../../test/fixtures/editor-state-fixtures';
+import { editorReducer } from '../state/state';
 import { createCommands } from './commands';
 
 it('keeps Refine refusals plain while Data refusals carry the edit to retry', () => {
-  const table = newChartFromText('region,product,sales\nWest,A,2\nEast,A,3\nNorth,B,4');
-  let state: EditorState = {
-    ...initialEditorState(),
-    history: { past: [], present: table, future: [] },
-  };
+  const table = pastedProject(
+    dataTable([
+      { region: 'West', product: 'A', sales: 2 },
+      { region: 'East', product: 'A', sales: 3 },
+      { region: 'North', product: 'B', sales: 4 },
+    ]),
+  );
+  let state = editorState(table);
   const commands = createCommands(
     commandDeps({
       getState: () => state,

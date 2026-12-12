@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
 import { applyOk } from '../../test/fixtures/operation-assertions';
 import { refineProject } from '../../test/fixtures/refine-projects';
-import { newChartFromText } from '../new-chart';
+import { pastedProject } from '../../test/generate/projects';
+import { dataTable } from '../../test/generate/tables-custom';
 import { applyOperation } from '../operations/apply';
 import type { OperationCall } from '../operations/types';
 import {
@@ -44,8 +45,12 @@ function chart(project: StudioProject) {
 }
 
 function line(): StudioProject {
-  const table = newChartFromText(
-    'date,company,alternate,value\n2019-01-01,A,A,100\n2020-01-01,B,B,200\n2021-01-01,C,D,300',
+  const table = pastedProject(
+    dataTable([
+      { date: '2019-01-01', company: 'A', alternate: 'A', value: '100' },
+      { date: '2020-01-01', company: 'B', alternate: 'B', value: '200' },
+      { date: '2021-01-01', company: 'C', alternate: 'D', value: '300' },
+    ]),
   );
   return apply(table, {
     name: 'chartType.choose',
@@ -56,12 +61,13 @@ function line(): StudioProject {
   });
 }
 
+// Inference needs the original channels before the gallery assigns fields.
 const previous: ChartSpec = {
   mark: 'line',
-  data: [
+  data: dataTable([
     { label: 1, value: 10, series: 'A' },
     { label: 2, value: 20, series: 'B' },
-  ],
+  ]).rows,
   encoding: {
     x: { field: 'label', type: 'ordinal' },
     y: { field: 'value', type: 'quantitative' },
@@ -163,7 +169,12 @@ describe('safe switching', () => {
 
 describe('categorical anchors', () => {
   it('drops a note on a category that Bar Labels lack while keeping one on a present category', () => {
-    const table = newChartFromText('region,area,value\nWest,West,100\nEast,North,200');
+    const table = pastedProject(
+      dataTable([
+        { region: 'West', area: 'West', value: '100' },
+        { region: 'East', area: 'North', value: '200' },
+      ]),
+    );
     let project = apply(table, {
       name: 'chartType.choose',
       input: { type: 'lollipop', assignment: { labels: ['region'], values: ['value'] } },
@@ -325,8 +336,11 @@ describe('document settings follow what the new type offers', () => {
   });
 
   it('Line to Line with a new Group by keeps styles only for series still drawn', () => {
-    const table = newChartFromText(
-      'date,company,alternate,value\n2019-01-01,A,A,100\n2020-01-01,B,D,200',
+    const table = pastedProject(
+      dataTable([
+        { date: '2019-01-01', company: 'A', alternate: 'A', value: '100' },
+        { date: '2020-01-01', company: 'B', alternate: 'D', value: '200' },
+      ]),
     );
     const project = apply(table, {
       name: 'chartType.choose',
@@ -374,6 +388,7 @@ it('fits anchors and color pairs to transformed rows without changing either inp
 });
 
 it('keeps only anchors on an axis the destination has', () => {
+  // Inference needs the original channels before the gallery assigns fields.
   const next: ChartSpec = {
     mark: 'histogram',
     data: previous.data,
@@ -413,6 +428,7 @@ it('uses numeric strings in the observed extent without treating missing values 
 it('ignores non-stringifiable category cells while retaining notes on present categories', () => {
   const next: ChartSpec = {
     ...previous,
+    // CSV would turn these cell values into strings.
     data: [
       { label: { toString: 'West' }, value: 10 },
       { label: 'West', value: 20 },
@@ -430,6 +446,7 @@ it('ignores non-stringifiable category cells while retaining notes on present ca
 it('ignores non-stringifiable color cells while copying matching scale pairs', () => {
   const next: ChartSpec = {
     ...previous,
+    // CSV would turn these cell values into strings.
     data: [
       { label: 1, value: 10, series: { toString: 'A' } },
       { label: 2, value: 20, series: 'A' },

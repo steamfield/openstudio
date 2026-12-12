@@ -22,6 +22,7 @@ import {
   ThemeAssetMissingError,
   ThemeNotAllowedError,
 } from '@openstudio/library/theme-errors';
+import { allowWrite } from '@openstudio/library/theme-record';
 import type { ThemeMeta, ThemeStore } from '@openstudio/library/theme-types';
 import type { ChartMeta } from '@openstudio/library/types';
 import { BUNDLED_CHART_FAMILIES, RESERVED_UPLOAD_FAMILIES } from './fonts';
@@ -332,12 +333,17 @@ export async function importTheme(
   plan: Exclude<ThemeImportPlan, { kind: 'same' }>,
   choice: 'add' | 'replace' | 'copy',
 ): Promise<{ theme: StudioTheme; meta: ThemeMeta }> {
+  const valid = parseTheme(plan.theme);
+  // Only the store defines reserved ids. Consult it before any upload or HTTP write.
+  if (choice !== 'copy') allowWrite(valid.id);
+  let revision: number | null = null;
   if (choice === 'replace') {
     if (plan.kind !== 'collision')
       throw new Error('importTheme: replace requires a collision plan.');
-    if (!plan.canReplace || !plan.existing) throw new ThemeNotAllowedError();
+    // A missing replacement target must never turn a replace into a create.
+    if (!plan.existing || !plan.canReplace) throw new ThemeNotAllowedError();
+    revision = plan.existing.revision;
   }
-  const valid = parseTheme(plan.theme);
   // Validate all embedded files before the first asset write.
   const files = valid.fonts.map((font, index) => {
     if (font.data === undefined)
@@ -354,8 +360,6 @@ export async function importTheme(
   );
   const theme = withoutFontData({ ...valid, fonts });
   if (choice === 'copy') return duplicateTheme(store, theme);
-  const revision =
-    choice === 'replace' && plan.kind === 'collision' ? (plan.existing?.revision ?? null) : null;
   return { theme, meta: await saveTheme(store, theme, revision) };
 }
 /** `<id>.theme.json` with every font's data filled. @throws ThemeAssetMissingError, StoreUnavailableError */
@@ -363,17 +367,21 @@ export async function exportThemeFile(
   store: ThemeStore,
   theme: StudioTheme,
 ): Promise<{ name: string; bytes: Uint8Array }> {
-  const files = await Promise.all(theme.fonts.map((font) => store.getAsset(font.assetId)));
-  const missing = theme.fonts
-    .filter((_font, index) => files[index] === null)
-    .map(({ assetId }) => assetId);
-  if (missing.length) throw new ThemeAssetMissingError([...new Set(missing)]);
+  const assets = await Promise.all(
+    theme.fonts.map(async (font) => ({ font, file: await store.getAsset(font.assetId) })),
+  );
+  const missing = new Set<string>();
+  const available: { font: StudioTheme['fonts'][number]; file: Blob }[] = [];
+  for (const { font, file } of assets) {
+    if (file === null) missing.add(font.assetId);
+    else available.push({ font, file });
+  }
+  if (missing.size) throw new ThemeAssetMissingError([...missing]);
   const fonts = await Promise.all(
-    theme.fonts.map(async (font, index) => {
-      const file = files[index];
-      if (!file) throw new ThemeAssetMissingError([font.assetId]);
-      return { ...font, data: encodeFontData(new Uint8Array(await file.arrayBuffer())) };
-    }),
+    available.map(async ({ font, file }) => ({
+      ...font,
+      data: encodeFontData(new Uint8Array(await file.arrayBuffer())),
+    })),
   );
   return {
     name: `${theme.id}.theme.json`,

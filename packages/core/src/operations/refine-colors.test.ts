@@ -3,8 +3,9 @@ import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { refineProject } from '../../test/fixtures/refine-projects';
+import { pastedProject } from '../../test/generate/projects';
+import { dataTable } from '../../test/generate/tables-custom';
 import { deriveChartType } from '../chart-type';
-import { newChartFromText } from '../new-chart';
 import { type StudioProject, updateSpec } from '../project';
 import { COLOR_CONTROLS, colorModeOf, highlightOf, paletteOf } from '../refine/color-controls';
 import { LEGEND_LABEL_CONTROLS } from '../refine/legend-label-controls';
@@ -44,7 +45,12 @@ function refusal(
 
 function temporalColumn() {
   const result = run(
-    newChartFromText('date,value\n2023-01-01,20\n2024-01-01,30'),
+    pastedProject(
+      dataTable([
+        { date: '2023-01-01', value: '20' },
+        { date: '2024-01-01', value: '30' },
+      ]),
+    ),
     'chartType.choose',
     {
       type: 'column',

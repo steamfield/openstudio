@@ -11,7 +11,7 @@ export default defineConfig({
     include: ['src/**/*.browser.test.ts'],
     browser: {
       enabled: true,
-      provider: playwright(),
+      provider: playwright({ actionTimeout: 5_000 }),
       instances: [{ browser: 'chromium' }],
       headless: true,
       commands: {

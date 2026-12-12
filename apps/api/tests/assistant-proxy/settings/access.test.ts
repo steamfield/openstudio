@@ -1,5 +1,7 @@
 /** Covers administrator authorization and the accounts CSRF guard. */
+
 import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { wireUpstreams } from '../../helpers/upstream.test-support';
 import { DEFAULTS, type Fixture, fixture, MODELS, POLICY, refusal, success } from './fixture';
 
 let f: Fixture;
@@ -52,3 +54,5 @@ test('a write without CSRF is refused by the accounts guard', async () => {
   await refusal(response, 403, 'csrf', 'This page is out of date. Reload it and try again.');
   await success(await f.request('/admin/assistant'), DEFAULTS);
 });
+
+wireUpstreams();

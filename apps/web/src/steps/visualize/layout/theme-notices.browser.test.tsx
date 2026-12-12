@@ -1,5 +1,6 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { newProject } from '@openstudio/core/project';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { withTheme } from '@openstudio/core/theme/chart-theme';
 import type { StudioTheme } from '@openstudio/core/theme/types';
@@ -9,20 +10,20 @@ import { seedRawThemes } from '../../../test/storage';
 import { renderStudio } from '../../../test/studio';
 import { expectTooltip } from '../../../test/tooltip';
 import { goToStep, preview } from '../../../test/visualize-step';
+import { generatedChart } from '../../steps.test-support';
 
-const paletteSpec: ChartSpec = {
-  mark: 'line',
-  chrome: { title: 'Theme series' },
-  data: ['Alpha', 'Beta', 'Gamma'].flatMap((company, index) => [
-    { company, year: '2023', value: index + 1 },
-    { company, year: '2024', value: index + 2 },
-  ]),
-  encoding: {
-    x: { field: 'year', type: 'temporal' },
-    y: { field: 'value', type: 'quantitative' },
-    color: { field: 'company', type: 'nominal' },
-  },
-};
+const paletteSpec: ChartSpec = generatedChart('line', {
+  table: dataTable(
+    ['Alpha', 'Beta', 'Gamma'].flatMap((company, index) => [
+      { company, year: '2023', value: index + 1 },
+      { company, year: '2024', value: index + 2 },
+    ]),
+    { roles: { labels: ['year'], values: ['value'], groupBy: ['company'] } },
+  ),
+  refine: 0,
+  title: 'Theme series',
+  edits: [],
+});
 
 const herald: StudioTheme = {
   ...BUILT_IN_THEMES[0],

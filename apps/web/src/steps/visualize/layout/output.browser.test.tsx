@@ -1,5 +1,6 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { newProject, serializeProject } from '@openstudio/core/project';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { expect, onTestFinished, test } from 'vitest';
@@ -7,23 +8,23 @@ import { RENDERED_DOWNLOAD } from '../../../test/document-menu';
 import { renderStudio } from '../../../test/studio';
 import { expectTooltip } from '../../../test/tooltip';
 import { preview, type Studio, select } from '../../../test/visualize-step';
+import { generatedChart } from '../../steps.test-support';
 
 // Imported chart with a thousands-scale axis, rather than the sample's values below 1,000.
-const thousands: ChartSpec = {
-  mark: 'bar',
-  data: [
-    { name: 'Alpha', value: 1000 },
-    { name: 'Beta', value: 3000 },
+const thousands: ChartSpec = generatedChart('column', {
+  table: dataTable(
+    [
+      { name: 'Alpha', value: 1000 },
+      { name: 'Beta', value: 3000 },
+    ],
+    { roles: { labels: ['name'], values: ['value'] } },
+  ),
+  refine: 0,
+  edits: [
+    { name: 'axis.setFormat', input: { axis: 'y', format: ',.0f' } },
+    { name: 'axis.setTickStep', input: { axis: 'y', step: 1000 } },
   ],
-  encoding: {
-    x: { field: 'name', type: 'nominal' },
-    y: {
-      field: 'value',
-      type: 'quantitative',
-      axis: { format: ',.0f', values: [0, 1000, 2000, 3000] },
-    },
-  },
-};
+});
 const logoSource =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 const herald: StudioTheme = {

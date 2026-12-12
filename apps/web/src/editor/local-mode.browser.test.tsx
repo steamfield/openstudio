@@ -1,28 +1,22 @@
 /** The editor over real chart files, including outside edits and a stopped server. */
-import { newProject, serializeProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { serializeProject } from '@openstudio/core/project';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { parseAppRoute } from '../app/routes';
 import { bootstrapLibrary } from '../charts/bootstrap';
 import { DRAFT_KEY, LIBRARY_MARKER_KEY } from '../charts/legacy-migration';
 import { openStore } from '../store/open-store';
 import { holdAutosave, saveStatus } from '../test/autosave';
 import { renameDocument } from '../test/document-menu';
 import { localServer } from '../test/local-server';
+import { openedChartId } from '../test/opened-chart-id';
 import { renderStudio } from '../test/studio';
 
 function pretty(project: unknown) {
   return JSON.stringify(project, null, 2);
 }
 
-function chartId() {
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected an open chart.');
-  return route.id;
-}
-
 function project() {
-  return newProject(structuredClone(revenueSpec));
+  return chartProject('line', { title: 'Original chart', refine: 0, subtitle: '' });
 }
 
 test('the server tag opens the HTTP library at the folder location', async () => {
@@ -92,7 +86,7 @@ test('pagehide saves the edited project as the complete pretty-printed chart fil
   const initial = project();
   const studio = await renderStudio({ store: 'local', project: initial });
   if (!studio.local) throw new Error('Expected a local server.');
-  const path = `charts/${chartId()}.studio.json`;
+  const path = `charts/${openedChartId()}.studio.json`;
   expect(await studio.local.readFile(path)).toBe(pretty(initial));
   holdAutosave();
   await renameDocument(studio, 'A chart on disk');
@@ -116,7 +110,7 @@ test.each([
   const initial = project();
   const studio = await renderStudio({ store: 'local', project: initial });
   if (!studio.local) throw new Error('Expected a local server.');
-  const path = `charts/${chartId()}.studio.json`;
+  const path = `charts/${openedChartId()}.studio.json`;
   const outside = {
     ...initial,
     spec: { ...initial.spec, chrome: { ...initial.spec.chrome, title: 'Changed in the file' } },
@@ -172,7 +166,7 @@ test('a stopped server keeps the canvas edit and the next edit saves both after 
   const initial = project();
   const studio = await renderStudio({ store: 'local', project: initial });
   if (!studio.local) throw new Error('Expected a local server.');
-  const path = `charts/${chartId()}.studio.json`;
+  const path = `charts/${openedChartId()}.studio.json`;
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   const proceed = studio.getByRole('button', { name: 'Proceed', exact: true });
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
@@ -259,7 +253,7 @@ test('a server restarted with a new token saves the next edit and follows outsid
   const initial = project();
   const studio = await renderStudio({ store: 'local', project: initial });
   if (!studio.local) throw new Error('Expected a local server.');
-  const path = `charts/${chartId()}.studio.json`;
+  const path = `charts/${openedChartId()}.studio.json`;
   const titled = (title: string) =>
     pretty({ ...initial, spec: { ...initial.spec, chrome: { ...initial.spec.chrome, title } } });
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');

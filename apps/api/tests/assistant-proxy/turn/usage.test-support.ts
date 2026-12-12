@@ -148,7 +148,7 @@ export async function seedUsage(at: number) {
   deps.db
     .prepare("INSERT INTO provider_key VALUES ('openrouter', 'Org', ?, ?, ?, NULL)")
     .run(key.nonce, key.ciphertext, at);
-  fake.requests.length = 0;
+  fake.reset();
 }
 
 /** Closes the fake provider and the workspace database after a test file. */

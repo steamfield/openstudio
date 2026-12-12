@@ -2,10 +2,9 @@
 
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import { sseResponse } from '@openstudio/assistant/test/sse';
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { afterEach, expect, it, vi } from 'vitest';
 import { openStore } from '../store/open-store';
+import { assistantChart } from '../test/assistant-projects';
 import { buildFindDataChart, findDataKeys, QUESTION, sendFindData } from '../test/find-data';
 import { modelText, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
@@ -123,12 +122,11 @@ it('names what the reply is doing between turns, from a data query to a retry', 
 });
 
 it('fades in entries added during the session and shows a chart’s restored entries at once', async () => {
-  const earlier = structuredClone(revenueSpec);
-  earlier.chrome = { ...earlier.chrome, title: 'Earlier chart' };
+  const earlier = assistantChart({ title: 'Earlier chart' });
   const studio = await connected(
     [() => sseResponse(title.exchanges[0].events.map(({ frame }) => frame))],
     undefined,
-    [newProject(earlier)],
+    [earlier],
   );
   await studio.request.fill('Set a title');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();

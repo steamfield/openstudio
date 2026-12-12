@@ -2,19 +2,11 @@
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { referencePatterns } from '../../samples/patterns';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { ratesTable } from '../../test/fixtures/phase-3-projects';
+import { stockTable } from '../../test/fixtures/stock-table';
 import { newProject, type StudioProject, updateSpec } from '../project';
 import type { ColumnFormat } from '../reading/types';
-
-/** The stock sample: Ticker, Company, Price, YTD change (%), Sector and Recent trend. */
-function stockTable(): TableSpec {
-  const spec = referencePatterns.find(({ id }) => id === 'table')?.spec;
-  if (!spec || !('type' in spec) || spec.type !== 'table')
-    throw new Error('The stock table sample is missing from the reference patterns.');
-  return spec;
-}
 
 const stock = stockTable();
 const byKey = Object.fromEntries(stock.columns.map((column) => [column.key, column]));

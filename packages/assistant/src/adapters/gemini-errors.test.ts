@@ -1,8 +1,10 @@
 /** Gemini adapter mapping HTTP, stream and transport failures to `ProviderError`s. */
+
 import { HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { ProviderError, type TurnEvent } from '../model-client';
 import { PROVIDERS } from '../providers';
+import { describeAdapterErrors } from './adapter-errors.test-support';
 import { createGeminiClient } from './gemini';
 import {
   answerFrames,
@@ -16,104 +18,15 @@ import {
   streamRequest,
 } from './gemini.test-support';
 
-describe('gemini adapter', () => {
-  it.each<[number, 'auth' | 'credit' | 'rateLimit' | 'contextLength' | 'overloaded']>([
-    [401, 'auth'],
-    [402, 'credit'],
-    [429, 'rateLimit'],
-    [413, 'contextLength'],
-    [500, 'overloaded'],
-    [529, 'overloaded'],
-  ])('maps HTTP %i to %s with the provider message', async (status, kind) => {
-    fixture(`gemini/acceptance-http-${status}.json`);
-    const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
-    const turn = collect(client, signal());
-    await expect(turn).rejects.toBeInstanceOf(ProviderError);
-    await expect(turn).rejects.toMatchObject({
-      kind,
-      provider: 'gemini',
-      message: 'Provider refused this request',
-      status,
-    });
-  });
-
-  it('rethrows the abort reason before streaming', async () => {
-    const sent = answerGemini(() => HttpResponse.error());
-    const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
-    const controller = new AbortController();
-    const reason = new DOMException('Stopped', 'AbortError');
-    controller.abort(reason);
-    await expect(collect(client, controller.signal)).rejects.toBe(reason);
-    expect(await sent.sent()).toEqual([]);
-  });
-
-  it('reports a fetch TypeError as a network error', async () => {
-    answerGemini(() => HttpResponse.error());
-    const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
-    const turn = collect(client, signal());
-    await expect(turn).rejects.toBeInstanceOf(ProviderError);
-    await expect(turn).rejects.toMatchObject({
-      kind: 'network',
-      provider: 'gemini',
-      message: expect.stringMatching(/\S/),
-    });
-  });
-});
-
-describe('gemini network and credential boundaries', () => {
-  it('maps an unparseable SSE data payload to a network ProviderError', async () => {
-    fixture('gemini/acceptance-invalid-payload.json');
-    const turn = collect(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' }), signal());
-    await expect(turn).rejects.toBeInstanceOf(ProviderError);
-    await expect(turn).rejects.toMatchObject({
-      kind: 'network',
-      provider: 'gemini',
-      message: expect.stringMatching(/\S/),
-    });
-  });
-
-  it.each<['context' | 'bad', 'contextLength' | 'badRequest', string]>([
-    ['context', 'contextLength', 'The input is too long for the model.'],
-    ['bad', 'badRequest', 'The request is invalid.'],
-  ])('maps 400 %s to %s', async (name, kind, message) => {
-    fixture(`gemini/acceptance-400-${name}.json`);
-    const turn = collect(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' }), signal());
-    await expect(turn).rejects.toBeInstanceOf(ProviderError);
-    await expect(turn).rejects.toMatchObject({ kind, provider: 'gemini', status: 400, message });
-  });
-
-  it('classifies a stream without its terminal event as network', async () => {
-    fixture('gemini/acceptance-truncated.json');
-    const turn = collect(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' }), signal());
-    await expect(turn).rejects.toBeInstanceOf(ProviderError);
-    await expect(turn).rejects.toMatchObject({ kind: 'network', provider: 'gemini' });
-  });
-
-  it('rethrows an abort between stream events', async () => {
-    fixture('gemini/text.json');
-    const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
-    const controller = new AbortController();
-    const reason = new DOMException('Stopped', 'AbortError');
-    const turn = (async () => {
-      for await (const event of client.streamTurn(request(), controller.signal)) {
-        if (event.type === 'text') controller.abort(reason);
-      }
-    })();
-    await expect(turn).rejects.toBe(reason);
-  });
-
-  it.each([401, 403])('checkKey maps HTTP %i to auth', async (status) => {
-    fixture(`gemini/acceptance-key-${status}.json`);
-    const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
-    const check = client.checkKey(signal());
-    await expect(check).rejects.toBeInstanceOf(ProviderError);
-    await expect(check).rejects.toMatchObject({
-      kind: 'auth',
-      provider: 'gemini',
-      message: 'Provider refused this request',
-      status,
-    });
-  });
+describeAdapterErrors({
+  provider: 'gemini',
+  client: () => createGeminiClient(PROVIDERS.gemini, { key: 'test-key' }),
+  fixture,
+  answer: answerGemini,
+  collect,
+  request,
+  abortRecording: 'gemini/text.json',
+  contextMessage: 'The input is too long for the model.',
 });
 
 it('maps Gemini 503 UNAVAILABLE to overloaded', async () => {

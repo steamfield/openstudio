@@ -2,11 +2,18 @@
 import { clarity, type DataRow, type GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { US_STATES, WORLD_COUNTRIES } from '../../test/fixtures/map-geographies';
-import { applied, CHOROPLETH, pastedTable, run } from '../../test/fixtures/symbol-map-tables';
+import {
+  applied,
+  CHOROPLETH,
+  mapWithoutFeatures,
+  pastedTable,
+  run,
+} from '../../test/fixtures/symbol-map-tables';
+import { pastedProject } from '../../test/generate/projects';
+import { dataTable } from '../../test/generate/tables-custom';
 import { deriveChartType } from '../chart-type';
 import { CompositionError } from '../composition';
 import { REGION_KEY_FIELD, UNATTACHED_TOPOLOGY } from '../geography/types';
-import { newChartFromText } from '../new-chart';
 import { columnInputSpec } from '../operations/columns';
 import { newProject, type StudioProject } from '../project';
 import { chartOf, mapOf } from '../spec-kind';
@@ -27,19 +34,12 @@ function keyedRows(project: StudioProject, keys: (string | null)[]): DataRow[] {
   return project.source.map((row, index) => ({ ...row, [REGION_KEY_FIELD]: keys[index] }));
 }
 
-/** A project's spec as a map, with the boundaries left out of the comparison. */
-function mapWithoutFeatures(project: StudioProject) {
-  const map = mapOf(project.spec);
-  if (!map) throw new Error(`Expected a map, got ${deriveChartType(project.spec)}`);
-  return { ...map, geo: { ...map.geo, features: undefined } };
-}
-
-const STATE_RATES: DataRow[] = [
+const STATE_RATES: DataRow[] = dataTable([
   { State: 'Texas', Rate: 4.2 },
   { State: 'Ohio', Rate: 4.6 },
   { State: 'California', Rate: 5.4 },
   { State: 'Georgia', Rate: 3.5 },
-];
+]).rows;
 
 const KEYED_STATE_RATES = STATE_RATES.map((row, index) => ({
   ...row,
@@ -119,11 +119,11 @@ describe('chartType.choose with a map type', () => {
   });
 
   it('still builds when no column matches the set, with the first text column and null keys', () => {
-    const rows = [
+    const rows = dataTable([
       { Name: 'Alpha', Score: 7 },
       { Name: 'Beta', Score: 9 },
       { Name: 'Gamma', Score: 3 },
-    ];
+    ]).rows;
     const table = pastedTable(rows);
     const { project } = applied(run(table, 'chartType.choose', CHOOSE_US_STATES));
     expect(project.geography).toEqual({
@@ -177,6 +177,7 @@ describe('chartType.choose with a map type', () => {
       { field: 'State', type: 'nominal' as const },
       { field: 'Rate', type: 'quantitative' as const },
     ];
+    // Inference needs the original channels before the gallery assigns fields.
     const bars = newProject({
       mark: 'bar',
       data: STATE_RATES,
@@ -266,6 +267,7 @@ describe('chartType.choose with a map type', () => {
   });
 
   it('refuses a map type chosen on a project with columns and no rows, saying it has no rows', () => {
+    // A real paste refuses empty data before this check runs.
     const noRows = newProject({
       type: 'table',
       data: [],
@@ -295,7 +297,13 @@ describe('chartType.choose with a map type', () => {
   });
 
   it('keeps the column types the author set through a choropleth and back to bars or a table', () => {
-    const pasted = newChartFromText('State,Code,Rate\nTexas,48,4.2\nOhio,39,4.6\nCalifornia,6,5.4');
+    const pasted = pastedProject(
+      dataTable([
+        { State: 'Texas', Code: '48', Rate: '4.2' },
+        { State: 'Ohio', Code: '39', Rate: '4.6' },
+        { State: 'California', Code: '6', Rate: '5.4' },
+      ]),
+    );
     const typed = applied(
       run(pasted, 'data.setColumnType', { column: 'Code', type: 'text' }),
     ).project;
@@ -367,6 +375,7 @@ describe('deriveChartType for maps', () => {
   const data = [{ State: 'Texas', Rate: 4.2, [REGION_KEY_FIELD]: '48' }];
 
   it('names a map keyed on Region id with no points choropleth', () => {
+    // Preserve the imported map geometry and channels without gallery defaults.
     const spec: GeoMapSpec = {
       type: 'map',
       data,
@@ -380,8 +389,10 @@ describe('deriveChartType for maps', () => {
   });
 
   it('names a map keyed on anything else a plain map, however its rows look', () => {
+    // Preserve the imported map geometry and channels without gallery defaults.
     const spec: GeoMapSpec = {
       type: 'map',
+      // Pasting these cells would change their types or values.
       data: [{ id: '48', Rate: 4.2 }],
       geo,
       encoding: {
@@ -394,6 +405,7 @@ describe('deriveChartType for maps', () => {
   });
 
   it('does not call a map with a points layer on Region id a choropleth', () => {
+    // Preserve the imported map geometry and channels without gallery defaults.
     const spec: GeoMapSpec = {
       type: 'map',
       data,

@@ -10,6 +10,7 @@ import { deriveMeta } from '@openstudio/library/derive-meta';
 import { readServerTag } from '@openstudio/library/location';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { serverTagHtml } from '../../src/assets';
+import { dockerHarness } from '../helpers/docker';
 import { processHarness } from '../helpers/process';
 
 const root = resolve(import.meta.dirname, '../../../..');
@@ -20,14 +21,7 @@ let built = false;
 const platform =
   process.env.OPENSTUDIO_DOCKER_PLATFORM ?? `linux/${process.arch === 'arm64' ? 'arm64' : 'amd64'}`;
 
-async function docker(...args: string[]) {
-  const result = await harness.command(['docker', ...args], root);
-  if (result.status !== 0)
-    throw new Error(
-      `docker ${args[0]} failed (${result.status}): ${result.stderr}\n${result.stdout}`,
-    );
-  return result.stdout;
-}
+const { docker } = dockerHarness(harness);
 
 afterEach(async () => {
   const failures: unknown[] = [];

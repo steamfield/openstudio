@@ -1,6 +1,7 @@
 /** The accepted plan is one replacement edit, with its provenance and agency credit. */
 import { expect, it } from 'vitest';
 import { expectEdit, run } from '../../test/fixtures/operation-assertions';
+import { dataTable } from '../../test/generate/tables-custom';
 import { assistantTools, WONT_EXPOSE } from '../assistant/tools';
 import { importDelimited } from '../document';
 import { pendingTableProject, tableProject } from '../new-chart';
@@ -13,7 +14,10 @@ import { replacedData } from './import-open-data';
 import { operations } from './registry';
 
 const imported = importDelimited(
-  'State,Rent\nIllinois,1200\nIowa,900',
+  dataTable([
+    { State: 'Illinois', Rent: '1200' },
+    { State: 'Iowa', Rent: '900' },
+  ]).csv,
   (() => {
     let next = 0;
     return () => `rent-${++next}`;
@@ -55,7 +59,7 @@ it('replaces the complete pending table and sets provenance and linked credit in
 });
 
 it('matches data.replaceData on an existing table with the same mapping and input', () => {
-  const before = tableProject(importDelimited('Place,Amount\nOld,1'));
+  const before = tableProject(importDelimited(dataTable([{ Place: 'Old', Amount: '1' }]).csv));
   const mapped = { Place: 'State', Amount: 'Rent' };
   const replaced = run(before, 'data.replaceData', { imported, mapping: mapped });
   if (!replaced.ok) throw new Error(replaced.message);
@@ -208,29 +212,33 @@ it('keeps authored content, publishing and layout when filling a pending table',
 it.each([
   [
     'a chart',
-    newProject({
-      mark: 'point',
-      data: [{ id: 'old' }],
-      fields: { id: { type: 'text', role: 'identity' } },
-      encoding: {
-        key: { field: 'id', type: 'nominal' },
-        x: { field: 'id', type: 'nominal' },
-        y: { field: 'id', type: 'nominal' },
+    newProject(
+      /* Keep the imported channels and metadata that this test reads. */ {
+        mark: 'point',
+        data: [{ id: 'old' }],
+        fields: { id: { type: 'text', role: 'identity' } },
+        encoding: {
+          key: { field: 'id', type: 'nominal' },
+          x: { field: 'id', type: 'nominal' },
+          y: { field: 'id', type: 'nominal' },
+        },
       },
-    }),
+    ),
   ],
   [
     'a map',
-    newProject({
-      type: 'map',
-      data: [{ id: 'old' }],
-      fields: { id: { type: 'text', role: 'identity' } },
-      geo: { features: { type: 'FeatureCollection', features: [] } },
-      encoding: {
-        key: { field: 'id', type: 'nominal' },
-        color: { field: 'id', type: 'nominal' },
+    newProject(
+      /* Preserve the imported map geometry and channels without gallery defaults. */ {
+        type: 'map',
+        data: [{ id: 'old' }],
+        fields: { id: { type: 'text', role: 'identity' } },
+        geo: { features: { type: 'FeatureCollection', features: [] } },
+        encoding: {
+          key: { field: 'id', type: 'nominal' },
+          color: { field: 'id', type: 'nominal' },
+        },
       },
-    }),
+    ),
   ],
 ] as const)('keeps %s with only an identity column in both replacement operations', (_name, before) => {
   const snapshot = structuredClone(before);

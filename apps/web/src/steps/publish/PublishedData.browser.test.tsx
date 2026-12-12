@@ -6,6 +6,7 @@ import { parseProject, prepareProject } from '@openstudio/core/project';
 import { populationByCountry } from '@openstudio/core/samples/data/index';
 import { shippedData } from '@openstudio/core/shipped-data';
 import { filteredPublication } from '@openstudio/core/test/fixtures/phase-3-projects';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { csvParseRows } from 'd3-dsv';
 import { expect, test } from 'vitest';
 import { captureProjectDownload } from '../../test/document-menu';
@@ -26,6 +27,7 @@ const labeledData = [
   { Year: '2023', Rate: 0.2, Company: 'Acme', Label: 20 },
   { Year: '2024', Rate: 0.3, Company: 'Beta', Label: 30 },
 ];
+// Authored encodings and transforms are the dependency-discovery inputs under test.
 const line = {
   mark: 'line',
   data: labeledData,
@@ -77,15 +79,16 @@ test.each([
   },
   {
     name: 'table cells and sort read fields beyond the displayed columns',
-    spec: {
-      type: 'table',
-      data: labeledData.map((row) => ({ ...row, History: [1, 2], Order: 1, Notes: 'draft' })),
-      columns: [
-        { key: 'Company', heatmap: { palette: 'blues', colorByField: 'Rate' } },
-        { key: 'Year', sparkline: { valuesField: 'History' } },
-      ],
-      sort: { column: 'Order', direction: 'desc' },
-    },
+    spec: tableSpec(
+      labeledData.map((row) => ({ ...row, History: [1, 2], Order: 1, Notes: 'draft' })),
+      {
+        columns: [
+          { key: 'Company', heatmap: { palette: 'blues', colorByField: 'Rate' } },
+          { key: 'Year', sparkline: { valuesField: 'History' } },
+        ],
+        sort: { column: 'Order', direction: 'desc' },
+      },
+    ),
     expected:
       'the Year, Rate, Company, History and Order columns, 2 rows. The Label and Notes columns stay in this project.',
   },
@@ -192,6 +195,7 @@ test.each([
     csv: publicCsv,
   },
   {
+    // Leave the axis type implicit to exercise dependency discovery on an inferred channel.
     name: 'OpenChart infers a categorical axis with a secondary label',
     spec: {
       mark: 'bar',

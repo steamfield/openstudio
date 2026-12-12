@@ -1,10 +1,12 @@
 /** OpenAI chat adapter mapping HTTP, stream and transport failures to `ProviderError`s. */
+
 import { OPENROUTER_BASE } from '@openstudio/test-network/openai';
-import { HttpResponse } from 'msw';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import type { Recording } from '../../test/sse';
 import { ProviderError, type TurnEvent } from '../model-client';
 import { createModelClient, PROVIDERS } from '../providers';
+import { droppedStream } from './adapter.test-support';
+import { describeAdapterErrors } from './adapter-errors.test-support';
 import { createOpenAIChatClient } from './openai-chat';
 import {
   answerFrames,
@@ -51,103 +53,15 @@ const moderationRecording: Recording = {
   ],
 };
 
-describe('openai adapter', () => {
-  it.each<[number, 'auth' | 'credit' | 'rateLimit' | 'contextLength' | 'overloaded']>([
-    [401, 'auth'],
-    [429, 'rateLimit'],
-    [413, 'contextLength'],
-    [500, 'overloaded'],
-    [529, 'overloaded'],
-  ])('maps HTTP %i to %s with the provider message', async (status, kind) => {
-    fixture(`openai/acceptance-http-${status}.json`);
-    const client = createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' });
-    const turn = collect(client, signal());
-    await expect(turn).rejects.toBeInstanceOf(ProviderError);
-    await expect(turn).rejects.toMatchObject({
-      kind,
-      provider: 'openai',
-      message: 'Provider refused this request',
-      status,
-    });
-  });
-
-  it('rethrows the abort reason before streaming', async () => {
-    const sent = answerOpenAi(() => HttpResponse.error());
-    const client = createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' });
-    const controller = new AbortController();
-    const reason = new DOMException('Stopped', 'AbortError');
-    controller.abort(reason);
-    await expect(collect(client, controller.signal)).rejects.toBe(reason);
-    expect(await sent.sent()).toEqual([]);
-  });
-
-  it('reports a fetch TypeError as a network error', async () => {
-    answerOpenAi(() => HttpResponse.error());
-    const client = createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' });
-    const turn = collect(client, signal());
-    await expect(turn).rejects.toBeInstanceOf(ProviderError);
-    await expect(turn).rejects.toMatchObject({
-      kind: 'network',
-      provider: 'openai',
-      message: expect.stringMatching(/\S/),
-    });
-  });
-});
-
-describe('openai network and credential boundaries', () => {
-  it('maps an unparseable SSE data payload to a network ProviderError', async () => {
-    fixture('openai/acceptance-invalid-payload.json');
-    const turn = collect(createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' }), signal());
-    await expect(turn).rejects.toBeInstanceOf(ProviderError);
-    await expect(turn).rejects.toMatchObject({
-      kind: 'network',
-      provider: 'openai',
-      message: expect.stringMatching(/\S/),
-    });
-  });
-
-  it.each<['context' | 'bad', 'contextLength' | 'badRequest', string]>([
-    ['context', 'contextLength', 'The input exceeds the model context length.'],
-    ['bad', 'badRequest', 'The request is invalid.'],
-  ])('maps 400 %s to %s', async (name, kind, message) => {
-    fixture(`openai/acceptance-400-${name}.json`);
-    const turn = collect(createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' }), signal());
-    await expect(turn).rejects.toBeInstanceOf(ProviderError);
-    await expect(turn).rejects.toMatchObject({ kind, provider: 'openai', status: 400, message });
-  });
-
-  it('classifies a stream without its terminal event as network', async () => {
-    fixture('openai/acceptance-truncated.json');
-    const turn = collect(createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' }), signal());
-    await expect(turn).rejects.toBeInstanceOf(ProviderError);
-    await expect(turn).rejects.toMatchObject({ kind: 'network', provider: 'openai' });
-  });
-
-  it('rethrows an abort between stream events', async () => {
-    fixture('openai/length.json');
-    const client = createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' });
-    const controller = new AbortController();
-    const reason = new DOMException('Stopped', 'AbortError');
-    const turn = (async () => {
-      for await (const event of client.streamTurn(request(), controller.signal)) {
-        if (event.type === 'text') controller.abort(reason);
-      }
-    })();
-    await expect(turn).rejects.toBe(reason);
-  });
-
-  it.each([401, 403])('checkKey maps HTTP %i to auth', async (status) => {
-    fixture(`openai/acceptance-key-${status}.json`);
-    const client = createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' });
-    const check = client.checkKey(signal());
-    await expect(check).rejects.toBeInstanceOf(ProviderError);
-    await expect(check).rejects.toMatchObject({
-      kind: 'auth',
-      provider: 'openai',
-      message: 'Provider refused this request',
-      status,
-    });
-  });
+describeAdapterErrors({
+  provider: 'openai',
+  client: () => createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' }),
+  fixture,
+  answer: answerOpenAi,
+  collect,
+  request,
+  abortRecording: 'openai/length.json',
+  contextMessage: 'The input exceeds the model context length.',
 });
 
 it.each([
@@ -239,12 +153,10 @@ it('retains the original transport cause through the SDK network error', async (
   // Allowed exception to faking the network with MSW: this proves the adapter passes on the very
   // TypeError the transport threw, and MSW's `HttpResponse.error()` builds its own error instead.
   const cause = new TypeError('Connection lost');
-  vi.stubGlobal('fetch', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
     throw cause;
   });
-  onTestFinished(() => {
-    vi.unstubAllGlobals();
-  });
+  onTestFinished(() => fetch.mockRestore());
   const client = await createModelClient('openai', { key: 'test-key' });
   const turn = (async () => {
     const events: TurnEvent[] = [];
@@ -374,27 +286,13 @@ it('reports malformed SSE with a fixed message rather than its payload', async (
 
 it('maps a mid-body TypeError to network while preserving the transport cause', async () => {
   const cause = new TypeError('Body reader lost the connection');
-  let reads = 0;
   // Allowed exception to faking the network with MSW: the adapter tells a dropped stream from a
   // failed request by the TypeError the response body reader throws, as a browser's fetch does.
   // MSW's Node interception turns a body that errors into a socket failure and cannot produce it.
-  vi.stubGlobal(
-    'fetch',
-    async () =>
-      new Response(
-        new ReadableStream({
-          pull(controller) {
-            if (reads++ === 0)
-              controller.enqueue(new TextEncoder().encode(frame({ content: 'Partial.' })));
-            else controller.error(cause);
-          },
-        }),
-        { headers: { 'content-type': 'text/event-stream' } },
-      ),
-  );
-  onTestFinished(() => {
-    vi.unstubAllGlobals();
-  });
+  const fetch = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async () => droppedStream(frame({ content: 'Partial.' }), cause));
+  onTestFinished(() => fetch.mockRestore());
   const client = await createModelClient('openai', { key: 'test-key' });
   const events: TurnEvent[] = [];
   let failure: unknown;

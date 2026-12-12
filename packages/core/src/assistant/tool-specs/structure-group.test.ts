@@ -276,7 +276,7 @@ describe('structure tool specs', () => {
   describeToolAgreement('structure group agreement', STRUCTURE_GROUP);
 });
 
-describe('structure schema regressions', () => {
+describe('structure schema input boundaries', () => {
   for (const definition of Object.values(operations)) {
     const spec = STRUCTURE_GROUP[definition.name];
     if (spec === undefined) continue;

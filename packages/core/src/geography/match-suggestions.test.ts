@@ -2,6 +2,7 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { LOADED_SETS, US_STATES, WORLD_COUNTRIES } from '../../test/fixtures/map-geographies';
+import { dataTable } from '../../test/generate/tables-custom';
 import { newChartFromText } from '../new-chart';
 import { applyOperation } from '../operations/apply';
 import { mapOf } from '../spec-kind';
@@ -43,12 +44,12 @@ function suggestedFor(csv: string, geo: GeoMapSpec['geo']): string[] {
 
 describe('suggestMatchColumns', () => {
   it('picks the column with the most matches', () => {
-    const rows = [
+    const rows = dataTable([
       { Label: 'Texas', Short: 'TX', Note: 'x', Rate: 1 },
       { Label: 'California', Short: 'CA', Note: 'y', Rate: 2 },
       { Label: 'Georgia', Short: 'GA', Note: 'z', Rate: 3 },
       { Label: 'Atlantis', Short: 'NY', Note: 'w', Rate: 4 },
-    ];
+    ]).rows;
     expect(suggestMatchColumns(rows, ['Note', 'Rate', 'Short', 'Label'], states())).toEqual([
       'Short',
     ]);
@@ -56,21 +57,21 @@ describe('suggestMatchColumns', () => {
   });
 
   it('prefers a text column over a number column on a tie', () => {
-    const rows = [
+    const rows = dataTable([
       { Number: 6, Letters: 'CA' },
       { Number: 48, Letters: 'TX' },
       { Number: 13, Letters: 'GA' },
-    ];
+    ]).rows;
     expect(suggestMatchColumns(rows, ['Number', 'Letters'], states())).toEqual(['Letters']);
   });
 
   it('returns no column when none matches more than half its rows', () => {
-    const rows = [
+    const rows = dataTable([
       { Place: 'Texas', Other: 'Nowhere' },
       { Place: 'California', Other: 'Nothing' },
       { Place: 'Atlantis', Other: 'Narnia' },
       { Place: 'Narnia', Other: 'Texas' },
-    ];
+    ]).rows;
     expect(suggestMatchColumns(rows, ['Place', 'Other'], states())).toEqual([]);
   });
 });
@@ -87,86 +88,90 @@ it('suggests the place column past a column of object cells', () => {
 
 describe('suggested place column among columns that could all be places', () => {
   it('keeps a numeric FIPS column that matches every row over county names that match one', () => {
-    const csv = [
-      'FIPS,County,Population',
-      '1001,Autauga County,58000',
-      '1003,Baldwin Co.,231000',
-      '48201,Harris Co.,4700000',
-      '13303,Washington County,20000',
-      '41067,Washington County,600000',
-    ].join('\n');
+    const csv = dataTable([
+      { FIPS: '1001', County: 'Autauga County', Population: '58000' },
+      { FIPS: '1003', County: 'Baldwin Co.', Population: '231000' },
+      { FIPS: '48201', County: 'Harris Co.', Population: '4700000' },
+      { FIPS: '13303', County: 'Washington County', Population: '20000' },
+      { FIPS: '41067', County: 'Washington County', Population: '600000' },
+    ]).csv;
     expect(suggestedFor(csv, someCounties)).toEqual(['FIPS']);
   });
 
   it('keeps FIPS over a Year column whose one value reads as a county code', () => {
-    const csv = [
-      'Year,FIPS,Population',
-      '2020,1001,58000',
-      '2020,1003,231000',
-      '2020,48201,4700000',
-      '2020,13303,20000',
-      '2020,41067,600000',
-    ].join('\n');
+    const csv = dataTable([
+      { Year: '2020', FIPS: '1001', Population: '58000' },
+      { Year: '2020', FIPS: '1003', Population: '231000' },
+      { Year: '2020', FIPS: '48201', Population: '4700000' },
+      { Year: '2020', FIPS: '13303', Population: '20000' },
+      { Year: '2020', FIPS: '41067', Population: '600000' },
+    ]).csv;
     expect(suggestedFor(csv, someCounties)).toEqual(['FIPS']);
   });
 
   it('matches on State, not on a ZIP code column beside it', () => {
-    const csv = 'ZIP,State,Rate\n35004,Alabama,2.9\n90001,California,5.4\n30301,Georgia,3.5';
+    const csv = dataTable([
+      { ZIP: '35004', State: 'Alabama', Rate: '2.9' },
+      { ZIP: '90001', State: 'California', Rate: '5.4' },
+      { ZIP: '30301', State: 'Georgia', Rate: '3.5' },
+    ]).csv;
     expect(suggestedFor(csv, US_STATES.geo)).toEqual(['State']);
   });
 
   it('matches on Country names over numeric ISO codes that match the same rows', () => {
-    const csv = [
-      'ISO,Country,GDP',
-      '76,Brazil,1.9',
-      '124,Canada,2.1',
-      '250,France,2.8',
-      '276,Germany,4.1',
-    ].join('\n');
+    const csv = dataTable([
+      { ISO: '76', Country: 'Brazil', GDP: '1.9' },
+      { ISO: '124', Country: 'Canada', GDP: '2.1' },
+      { ISO: '250', Country: 'France', GDP: '2.8' },
+      { ISO: '276', Country: 'Germany', GDP: '4.1' },
+    ]).csv;
     expect(suggestedFor(csv, WORLD_COUNTRIES.geo)).toEqual(['Country']);
   });
 });
 
 describe('suggested place column beside a numeric measure', () => {
   it('matches on State, not on whole-number rates that happen to be state codes', () => {
-    const csv = [
-      'State,Rate',
-      'Alabama,6',
-      'California,1',
-      'Georgia,6',
-      'Ohio,1',
-      'Texas,1',
-      'Puerto Rico,6',
-      'Guam,6',
-      'Narnia,0',
-    ].join('\n');
+    const csv = dataTable([
+      { State: 'Alabama', Rate: '6' },
+      { State: 'California', Rate: '1' },
+      { State: 'Georgia', Rate: '6' },
+      { State: 'Ohio', Rate: '1' },
+      { State: 'Texas', Rate: '1' },
+      { State: 'Puerto Rico', Rate: '6' },
+      { State: 'Guam', Rate: '6' },
+      { State: 'Narnia', Rate: '0' },
+    ]).csv;
     expect(chosenColumns(csv, 'us-states')).toEqual({ place: ['State'], value: 'Rate' });
   });
 
   it('matches on a FIPS column written as numbers and colors by the rate', () => {
-    const csv = 'FIPS,Rate\n1,2.9\n6,5.4\n13,3.5\n48,4.2\n39,3.9';
+    const csv = dataTable([
+      { FIPS: '1', Rate: '2.9' },
+      { FIPS: '6', Rate: '5.4' },
+      { FIPS: '13', Rate: '3.5' },
+      { FIPS: '48', Rate: '4.2' },
+      { FIPS: '39', Rate: '3.9' },
+    ]).csv;
     expect(chosenColumns(csv, 'us-states')).toEqual({ place: ['FIPS'], value: 'Rate' });
   });
 
   it('keeps the FIPS column when a few whole-number rates also look like codes', () => {
-    const csv = [
-      'Region,FIPS,Rate',
-      'South,1,1',
-      'West,6,6',
-      'South,13,0',
-      'South,48,7',
-      'Midwest,39,2',
-    ].join('\n');
+    const csv = dataTable([
+      { Region: 'South', FIPS: '1', Rate: '1' },
+      { Region: 'West', FIPS: '6', Rate: '6' },
+      { Region: 'South', FIPS: '13', Rate: '0' },
+      { Region: 'South', FIPS: '48', Rate: '7' },
+      { Region: 'Midwest', FIPS: '39', Rate: '2' },
+    ]).csv;
     expect(chosenColumns(csv, 'us-states')).toEqual({ place: ['FIPS'], value: 'Rate' });
   });
 
   it('matches counties on the County and State columns, never on the rate', () => {
-    const csv = [
-      'County,State,Rate',
-      'Washington County,Oregon,1',
-      'Multnomah County,Oregon,2',
-      'Washington County,Georgia,3',
-    ].join('\n');
+    const csv = dataTable([
+      { County: 'Washington County', State: 'Oregon', Rate: '1' },
+      { County: 'Multnomah County', State: 'Oregon', Rate: '2' },
+      { County: 'Washington County', State: 'Georgia', Rate: '3' },
+    ]).csv;
     // The two Washington Counties match only under their state, so the pair beats County alone.
     expect(chosenColumns(csv, 'us-counties')).toEqual({
       place: ['County', 'State'],
@@ -175,7 +180,11 @@ describe('suggested place column beside a numeric measure', () => {
   });
 
   it('matches on the only numeric column when it is the only column that matches', () => {
-    const csv = 'Note,FIPS\nfirst,1\nsecond,6\nthird,48';
+    const csv = dataTable([
+      { Note: 'first', FIPS: '1' },
+      { Note: 'second', FIPS: '6' },
+      { Note: 'third', FIPS: '48' },
+    ]).csv;
     expect(chosenColumns(csv, 'us-states')).toEqual({ place: ['FIPS'], value: 'Note' });
   });
 });

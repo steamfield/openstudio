@@ -71,12 +71,7 @@ export function logCustomModel(events: RequestEvents): RequestLog {
   return logRequests(events, (url) => url.origin === MODEL_ORIGIN);
 }
 
-/** The error an aborted request's stream ends with: the signal's own reason, else an AbortError. */
-export function abortError(signal: AbortSignal): Error {
-  return signal.reason instanceof Error
-    ? signal.reason
-    : new DOMException('The operation was aborted.', 'AbortError');
-}
+export { abortError } from '@openstudio/assistant/test/abort.test-support';
 
 /** An OpenAI-compatible SSE turn, with the same public wire format as the recordings. */
 export function modelTools(calls: { name: string; input: unknown }[]): Response {

@@ -1,4 +1,5 @@
 /** Pins admission order, strict inputs and complete refusal envelopes without provider requests. */
+
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { createApp } from '../../../src/app';
@@ -7,6 +8,7 @@ import { createLogger } from '../../../src/logging';
 import type { TurnBody } from '../../../src/schemas/assistant';
 import { accountsDeps, addMember, type Browser, setUp, signIn } from '../../helpers/accounts';
 import { connectTo, fakeProvider } from '../../helpers/fake-provider';
+import { wireUpstreams } from '../../helpers/upstream.test-support';
 
 const fake = fakeProvider();
 const now = Date.UTC(2026, 11, 9);
@@ -38,7 +40,7 @@ beforeEach(async () => {
   deps.db
     .prepare("INSERT INTO provider_key VALUES ('openrouter', 'Org', ?, ?, ?, NULL)")
     .run(key.nonce, key.ciphertext, now);
-  fake.requests.length = 0;
+  fake.reset();
 });
 afterAll(async () => {
   await fake.close();
@@ -300,3 +302,5 @@ test('turn refuses unknown query keys', async () => {
     issues: [{ path: 'query', message: 'Unrecognized key: "extra"' }],
   });
 });
+
+wireUpstreams();

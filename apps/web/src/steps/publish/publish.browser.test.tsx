@@ -2,6 +2,7 @@ import { stockPerformance } from '@openstudio/core/samples/data/index';
 import { csvParseRows } from 'd3-dsv';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { choose, goToTab, importData, select } from '../../test/data-step';
+import { stepLink as step } from '../../test/fixtures/editor-controls';
 import { editCell } from '../../test/grid';
 import { typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
@@ -26,10 +27,6 @@ test.each([500, 700])('Publish reports only points outside range maximum %i', as
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
 const TABLE_COLUMNS = ['ticker', 'name', 'sector', 'price', 'ytdChange', 'trend'] as const;
-
-function step(studio: Studio, name: string | RegExp) {
-  return studio.getByRole('navigation', { name: 'Steps' }).getByRole('link', { name, exact: true });
-}
 
 function checks(studio: Studio) {
   return studio.getByRole('region', { name: 'Checks', exact: true });

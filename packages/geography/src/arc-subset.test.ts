@@ -1,18 +1,11 @@
 /** `subsetArcs` keeping only the arcs a topology object uses. */
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+
 import { feature } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import { describe, expect, it } from 'vitest';
+import { readAtlasTopology } from '../test/geography.test-support';
 import { subsetArcs } from './arc-subset';
 import { referencedArcs } from './referenced-arcs.test-support';
-
-const require = createRequire(import.meta.url);
-
-/** An atlas file as parsed from disk, apart from anything the loader imported. */
-function readAtlasTopology(specifier: string): Topology {
-  return JSON.parse(readFileSync(require.resolve(specifier), 'utf8')) as Topology;
-}
 
 /** Sample world countries: Italy and Norway are multi-polygons, the rest share borders. */
 const SAMPLE_COUNTRY_IDS = ['380', '578', '756', '040', '276', '250'];

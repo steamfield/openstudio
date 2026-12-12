@@ -1,36 +1,24 @@
 /** `loadNamesIndex`: every name, code and alias of each set, and its imports staying off the atlas files. */
+
 import { existsSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { featureIndex } from '@openstudio/core/geography/feature-index';
 import {
   BUNDLED_GEOGRAPHY_IDS,
   type BundledGeographyId,
   type FeatureIndex,
-  type LoadedGeography,
 } from '@openstudio/core/geography/types';
-import { feature } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import { describe, expect, it } from 'vitest';
+import { type Feature, featuresOf, readAtlasTopology } from '../test/geography.test-support';
 import { loadGeography } from './load';
 import { US_STATES_ATLAS_ORDER, WORLD_ATLAS_ORDER } from './names/atlas-order';
 import { US_COUNTY_ROWS } from './names/us-counties';
 import { loadNamesIndex } from './names-index';
 
-interface Feature {
-  id?: string | number;
-  properties: { name?: string; codes?: string[]; aliases?: string[]; parent?: string };
-}
-
 const ATLAS_PACKAGES = ['us-atlas', 'world-atlas'];
 
 const SOURCE = join(import.meta.dirname, 'names-index.ts');
-
-function featuresOf(loaded: LoadedGeography): Feature[] {
-  const topology = loaded.geo.features as Topology;
-  const object = topology.objects[loaded.geo.objectKey as string];
-  return (feature(topology, object) as unknown as { features: Feature[] }).features;
-}
 
 /**
  * Every place the two indexes answer differently, as "term (parent): lookup, lookup", over each
@@ -84,13 +72,6 @@ function importGraph(entry: string): { files: string[]; specifiers: string[] } {
     }
   }
   return { files, specifiers };
-}
-
-const require = createRequire(import.meta.url);
-
-/** An atlas file as parsed from disk, apart from anything the loader imported. */
-function readAtlasTopology(specifier: string): Topology {
-  return JSON.parse(readFileSync(require.resolve(specifier), 'utf8')) as Topology;
 }
 
 /** Each geometry's id (or undefined) and atlas name, in file order. */

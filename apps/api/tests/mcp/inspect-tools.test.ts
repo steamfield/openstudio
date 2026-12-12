@@ -8,13 +8,7 @@ import { fixture } from '@openstudio/core/test/assistant-fixtures';
 import { saveChart } from '../../src/mcp/chart-target';
 import { textResult } from '../../src/mcp/results';
 import { mcpClient } from '../helpers/mcp-client';
-
-function clean(result: { content: unknown; isError?: boolean }) {
-  return {
-    content: result.content,
-    ...(result.isError === undefined ? {} : { isError: result.isError }),
-  };
-}
+import { clean } from '../helpers/mcp-results';
 
 test.each(['modern', 'legacy'] as const)('%s checks the complete revenue report', async (era) => {
   const { client, context } = await mcpClient({ era });

@@ -1,6 +1,8 @@
 /** Covers weekly spend limits for assistant turns: admission, member overrides, UTC week boundaries and concurrent turns. */
+
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import kimi from '@openstudio/assistant/test/recordings/openrouter/sdk-kimi-k3.1-pro-reasoning.json';
+import { wireUpstreams } from '../../helpers/upstream.test-support';
 import {
   bea,
   completed,
@@ -153,3 +155,5 @@ test('two concurrent turns just under the limit both run and both add usage', as
     },
   ]);
 });
+
+wireUpstreams();

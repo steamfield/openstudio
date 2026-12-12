@@ -3,22 +3,11 @@
  * Unattached maps refuse exports with their sentence, and the canvas distinguishes unavailable
  * boundaries from sets that loaded but could not attach.
  */
-import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { geographyLoadMessage, ProjectFormatError } from '@openstudio/core/errors';
 import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
 import { attachGeography } from '@openstudio/core/geography/attach';
-import {
-  type BundledGeographyId,
-  REGION_KEY_FIELD,
-  UNATTACHED_TOPOLOGY,
-} from '@openstudio/core/geography/types';
 import type { OperationCall } from '@openstudio/core/operations/types';
-import {
-  newProject,
-  parseProject,
-  type StudioProject,
-  serializeProject,
-} from '@openstudio/core/project';
+import { parseProject, serializeProject } from '@openstudio/core/project';
 import { mapOf } from '@openstudio/core/spec-kind';
 import { loadGeography } from '@openstudio/geography/load';
 import { createMemoryThemeStore } from '@openstudio/library/memory-theme-store';
@@ -28,6 +17,7 @@ import { downloadCurrentEmbed } from '../editor/commands/downloads';
 import { downloadImageFile } from '../editor/commands/image-export';
 import { runOperation, runOperationWithBoundaries } from '../editor/commands/run-operation';
 import { captureProjectDownload, captureProjectDownloadBytes } from '../test/document-menu';
+import { unattachedMap } from '../test/fixtures/editor-map-projects';
 import { renderStudio } from '../test/studio';
 import { preview } from '../test/visualize-step';
 import { boundaryNotice, loadedGeography, loadStillApplies, recordAttach } from './geography';
@@ -46,24 +36,6 @@ afterEach(async () => {
   await forgetKey('custom');
   vi.restoreAllMocks();
 });
-
-/** A bundled map before its boundaries are attached, as a saved file holds it. */
-function bundledMap(id: BundledGeographyId, column: string, rows: Row[]): StudioProject {
-  const spec: GeoMapSpec = {
-    type: 'map',
-    data: rows,
-    geo: { features: structuredClone(UNATTACHED_TOPOLOGY) },
-    encoding: {
-      key: { field: REGION_KEY_FIELD, type: 'nominal' },
-      color: { field: 'Rate', type: 'quantitative' },
-    },
-    chrome: { title: 'Rates' },
-  };
-  return {
-    ...newProject(spec),
-    geography: { source: { kind: 'bundled', id }, match: { columns: [column] } },
-  };
-}
 
 test('A press that names a set not yet loaded waits for it, applies as one undo step, and ignores a second press', async () => {
   const { deps, state } = editorOver(table([{ FIPS: '48453', Rate: 4.2 }], 'Rates by county'));
@@ -108,7 +80,7 @@ test('A press whose chart is edited while it waits is dropped', async () => {
 
 test('A load applies only to the chart it started on, holding the same document', async () => {
   const attached = attachGeography(
-    bundledMap('us-states', 'State', STATE_ROWS),
+    unattachedMap('us-states', 'State', STATE_ROWS),
     await loadGeography('us-states'),
   );
   const waiting = parseProject(serializeProject(attached));
@@ -167,7 +139,7 @@ test('The canvas says the connection while a set has not loaded, and that the ma
 
 test('Image export of an unattached map refuses with its sentence and downloads nothing', async () => {
   const files = captureProjectDownload();
-  const project = bundledMap('us-states', 'State', STATE_ROWS);
+  const project = unattachedMap('us-states', 'State', STATE_ROWS);
   await expect(
     downloadImageFile(
       project,
@@ -184,7 +156,7 @@ test('Image export of an unattached map refuses with its sentence and downloads 
 test('Download embed of an unattached map returns its sentence, logs nothing and downloads nothing', async () => {
   const files = captureProjectDownloadBytes();
   const log = vi.spyOn(console, 'error');
-  const { deps, actions, state } = editorOver(bundledMap('us-states', 'State', STATE_ROWS));
+  const { deps, actions, state } = editorOver(unattachedMap('us-states', 'State', STATE_ROWS));
   await expect(downloadCurrentEmbed(deps)).resolves.toEqual({
     tone: 'warning',
     message: EXPORT_REFUSED,

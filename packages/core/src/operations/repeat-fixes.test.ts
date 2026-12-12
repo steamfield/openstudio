@@ -2,6 +2,7 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
+import { dataTable } from '../../test/generate/tables-custom';
 import { readAssignment } from '../chart-types/assign';
 import { RepeatedObservationsError, repeatedObservations } from '../composition';
 import { newChartFromText } from '../new-chart';
@@ -86,12 +87,14 @@ it('shows a table after a refused Columns assignment without replaying it on the
 });
 
 it('propagates an authored transform failure instead of reporting no repeats', () => {
+  // The gallery would replace the authored transform or encoding under test.
   const spec: ChartSpec = {
     mark: 'line',
     encoding: {
       x: { field: 'year', type: 'ordinal' },
       y: { field: 'value', type: 'quantitative' },
     },
+    // CSV would turn these cell values into strings.
     data: [{ year: '2024', raw: { toString: 0 } }],
     transform: [{ calculate: { field: 'raw', op: 'abs' }, as: 'value' }],
   };
@@ -101,12 +104,20 @@ it('propagates an authored transform failure instead of reporting no repeats', (
 it.each([
   {
     name: 'Range with a required End column',
-    csv: 'region,low,high\nWest,1,5\nWest,2,6\nEast,3,7',
+    csv: dataTable([
+      { region: 'West', low: '1', high: '5' },
+      { region: 'West', low: '2', high: '6' },
+      { region: 'East', low: '3', high: '7' },
+    ]).csv,
     input: { type: 'range', assignment: { labels: ['region'], values: ['low'], end: ['high'] } },
   },
   {
     name: 'Line with stacked Values and repeated years',
-    csv: 'year,region,Apple,Microsoft\n2023,West,1,5\n2023,East,2,6\n2024,North,3,7',
+    csv: dataTable([
+      { year: '2023', region: 'West', Apple: '1', Microsoft: '5' },
+      { year: '2023', region: 'East', Apple: '2', Microsoft: '6' },
+      { year: '2024', region: 'North', Apple: '3', Microsoft: '7' },
+    ]).csv,
     input: { type: 'line', assignment: { labels: ['year'], values: ['Apple', 'Microsoft'] } },
   },
 ] satisfies {

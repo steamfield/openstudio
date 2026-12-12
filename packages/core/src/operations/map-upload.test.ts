@@ -5,15 +5,15 @@
  * the region names field can change. The boundaries are written as `readUploadedBoundaries`
  * returns them for the fixture files in `packages/geography/test/fixtures/uploads/`.
  */
-import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import { okResult } from '../../test/fixtures/operation-assertions';
+import { mapIn, regionKeysOf } from '../../test/fixtures/symbol-map-tables';
+import { dataTable } from '../../test/generate/tables-custom';
 import { assistantTools } from '../assistant/tools';
 import { embedDocument } from '../embed-document';
 import { newChartFromText } from '../new-chart';
 import { newProject, parseProject, type StudioProject, serializeProject } from '../project';
-import { mapOf } from '../spec-kind';
 import { applyOperation } from './apply';
 import type { OperationName, OperationResult } from './types';
 
@@ -74,14 +74,13 @@ function wardsTopology() {
   };
 }
 
-const WARD_TABLE = [
-  'Ward,Rate',
-  'Riverside,4.1',
-  'northgate,5.2',
-  'Old  Town,3.3',
-  'EASTFIELD,6.4',
-  'Harbour,2.5',
-].join('\n');
+const WARD_TABLE = dataTable([
+  { Ward: 'Riverside', Rate: '4.1' },
+  { Ward: 'northgate', Rate: '5.2' },
+  { Ward: 'Old Town', Rate: '3.3' },
+  { Ward: 'EASTFIELD', Rate: '6.4' },
+  { Ward: 'Harbour', Rate: '2.5' },
+]).csv;
 
 function run(project: StudioProject, name: OperationName, input: unknown): OperationResult {
   return applyOperation(project, { name, input }, { now: () => 0, newId: () => 'id' });
@@ -92,19 +91,9 @@ function applied(project: StudioProject, name: OperationName, input: unknown) {
   return okResult(run(project, name, input), name);
 }
 
-function mapSpec(project: StudioProject): GeoMapSpec {
-  const map = mapOf(project.spec);
-  if (!map) throw new Error('Expected a map');
-  return map;
-}
-
-function keysOf(project: StudioProject): unknown[] {
-  return (mapSpec(project).data as DataRow[]).map((row) => row['Region id']);
-}
-
 /** Each drawn region's id and fill, in the order OpenChart lays them out. */
 function drawnFills(project: StudioProject): [string, string][] {
-  const layout = compileGeoMap(mapSpec(project), { width: 640, height: 360 });
+  const layout = compileGeoMap(mapIn(project), { width: 640, height: 360 });
   return layout.features.map((feature) => [String(feature.id), String(feature.fill)]);
 }
 
@@ -123,7 +112,7 @@ describe('map.uploadGeography on a table', () => {
   it('makes a choropleth on the shapes in one step, keeping only the region names from the file', () => {
     const { project, label } = uploadedWards();
     expect(label).toBe('Change chart type to Choropleth map');
-    expect(mapSpec(project).geo).toEqual({
+    expect(mapIn(project).geo).toEqual({
       features: {
         type: 'FeatureCollection',
         features: WARDS.map((name, i) => ({
@@ -141,14 +130,14 @@ describe('map.uploadGeography on a table', () => {
       match: { columns: ['Ward'] },
     });
     // Rows match on ward_id alone, so names in Ward match nothing until the names field is chosen.
-    expect(keysOf(project)).toEqual([null, null, null, null, null]);
+    expect(regionKeysOf(project)).toEqual([null, null, null, null, null]);
   });
 
   it('saves the shapes in the project and no region ids, and reopens to the same map', () => {
     const { project } = uploadedWards();
     const text = serializeProject(project);
     const saved = JSON.parse(text);
-    expect(saved.spec.geo).toEqual(mapSpec(project).geo);
+    expect(saved.spec.geo).toEqual(mapIn(project).geo);
     expect(saved.spec.data.flatMap(Object.keys)).not.toContain('Region id');
     const reopened = parseProject(text);
     expect(reopened.spec).toEqual(project.spec);
@@ -173,7 +162,7 @@ describe('map.uploadGeography on a table', () => {
     const fills = drawnFills(project);
     expect(new Set(fills.slice(0, 4).map(([, fill]) => fill)).size).toBe(4);
     expect(fills.map(([id]) => id)).toEqual(WARDS);
-    expect(Object.keys((mapSpec(project).geo.features as { objects: object }).objects)).toEqual([
+    expect(Object.keys((mapIn(project).geo.features as { objects: object }).objects)).toEqual([
       'wards',
     ]);
   });
@@ -186,7 +175,7 @@ describe('map.uploadGeography on a table', () => {
       idField: 'name',
     });
     expect(result.label).toBe('Change chart type to Symbol map');
-    expect(mapSpec(result.project).points?.feature).toEqual({
+    expect(mapIn(result.project).points?.feature).toEqual({
       field: 'Region id',
       type: 'nominal',
     });
@@ -225,6 +214,7 @@ describe('map.uploadGeography on a table', () => {
 
   it('refuses at the change an upload that would take the project over 20 MB', () => {
     const rows = WARDS.map((Ward, Rate) => ({ Ward, Rate, Note: 'x'.repeat(1_500_000) }));
+    // Keep the imported channels and metadata that this test reads.
     const big = newProject({
       mark: 'bar',
       data: rows,
@@ -283,7 +273,7 @@ describe('map.uploadGeography on a map already on uploaded shapes', () => {
       match: { columns: ['Ward'], assign: { Riverside: 'W01' }, ignore: ['EASTFIELD'] },
     });
     // Only the hand match places a row: Ward's names do not match ward_id.
-    expect(keysOf(result.project)).toEqual(['W01', null, null, null, null]);
+    expect(regionKeysOf(result.project)).toEqual(['W01', null, null, null, null]);
   });
 });
 
@@ -293,7 +283,7 @@ describe('map.setRegionNames', () => {
     project = applied(project, 'map.assignRegion', { place: 'Harbour', featureId: 'W05' }).project;
     const result = applied(project, 'map.setRegionNames', { field: 'name' });
     expect(result.label).toBe('Match regions by their name field');
-    const geo = mapSpec(result.project).geo;
+    const geo = mapIn(result.project).geo;
     expect(geo.idField).toBe('name');
     expect((geo.features as { features: { id: string }[] }).features.map(({ id }) => id)).toEqual(
       WARDS,
@@ -302,7 +292,7 @@ describe('map.setRegionNames', () => {
       columns: ['Ward'],
       assign: { Harbour: 'Harbor' },
     });
-    expect(keysOf(result.project)).toEqual(WARDS);
+    expect(regionKeysOf(result.project)).toEqual(WARDS);
   });
 
   it('refuses a field the stored shapes do not keep, and a map on a bundled set', () => {

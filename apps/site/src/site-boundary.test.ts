@@ -59,6 +59,14 @@ function crossings(file: string, text: string): string[] {
       (file === 'src/test/network.ts' || /\.(?:test|test-support)\.tsx?$/.test(file))
     )
       return [];
+    // Test data comes from core's generator; production imports still go through the seam.
+    if (
+      specifier.startsWith('@openstudio/core/test/generate/') &&
+      (/\.(?:browser\.)?test(?:-support)?\.tsx?$/.test(file) ||
+        file.startsWith('src/test/') ||
+        file.startsWith('src/demo/test/'))
+    )
+      return [];
     if (specifier.startsWith('@openstudio/')) {
       if (!/^@openstudio\/(?:core|mount)(?:\/|$)/.test(specifier))
         return [`${file}: imports ${specifier}, which the site never uses`];
@@ -238,6 +246,19 @@ describe('site boundary', () => {
     ]);
     expect(crossings('src/lib/studio-demo.ts', network)).toEqual([
       'src/lib/studio-demo.ts: imports @openstudio/test-network/browser, which the site never uses',
+    ]);
+  });
+
+  it('allows the core generator only in tests and their support files', () => {
+    const text = "import { chartProject } from '@openstudio/core/test/generate/charts';";
+    expect([
+      ...crossings('src/components/Desk.browser.test.tsx', text),
+      ...crossings('src/components/Desk.test-support.tsx', text),
+      ...crossings('src/test/fixtures.ts', text),
+      ...crossings('src/demo/test/fixture/state.ts', text),
+      ...crossings('src/components/Desk.tsx', text),
+    ]).toEqual([
+      'src/components/Desk.tsx: imports @openstudio/core/test/generate/charts outside src/lib/studio-*.ts',
     ]);
   });
 

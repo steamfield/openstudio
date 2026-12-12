@@ -7,6 +7,7 @@ import {
   US_STATES,
   WORLD_COUNTRIES,
 } from '../../test/fixtures/map-geographies';
+import { dataTable } from '../../test/generate/tables-custom';
 import { attachGeography } from '../geography/attach';
 import { readColorScale } from '../geography/color-scale';
 import { newProject, parseProject, type StudioProject, serializeProject } from '../project';
@@ -127,7 +128,9 @@ describe('map operation labels', () => {
   });
 
   it('names both columns of a two-column match', () => {
-    const rows: DataRow[] = [{ County: 'Washington County', State: 'Oregon', Rate: 3.1 }];
+    const rows: DataRow[] = dataTable([
+      { County: 'Washington County', State: 'Oregon', Rate: 3.1 },
+    ]).rows;
     const counties = choroplethProject({ set: US_COUNTIES, rows, match: { columns: ['County'] } });
     expect(
       appliedRefusal(counties, 'map.setMatchColumns', { columns: ['County', 'State'] }).label,
@@ -201,7 +204,9 @@ describe('map operations found while building', () => {
   });
 
   it('takes two match columns on an unloaded set, since its key parts are not known yet', () => {
-    const rows: DataRow[] = [{ County: 'Washington County', State: 'Oregon', Rate: 3.1 }];
+    const rows: DataRow[] = dataTable([
+      { County: 'Washington County', State: 'Oregon', Rate: 3.1 },
+    ]).rows;
     const saved = serializeProject(
       choroplethProject({ set: US_COUNTIES, rows, match: { columns: ['County'] } }),
     );

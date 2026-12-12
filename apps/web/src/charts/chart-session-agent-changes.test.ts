@@ -1,7 +1,7 @@
 /** Verifies how a session follows assistant edits announced through the library. */
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
-import { newProject, serializeProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { serializeProject } from '@openstudio/core/project';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { recordFor } from '@openstudio/library/chart-record';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
@@ -136,7 +136,7 @@ describe('outside changes announced while a session follows the library', () => 
   const batch: AgentChange = { by: 'Regression client', changes: [titleChange, axisChange] };
 
   async function sessionFixture() {
-    const project = newProject(structuredClone(revenueSpec));
+    const project = chartProject('line', { title: 'Original chart', refine: 0, subtitle: '' });
     const store = createMemoryStore();
     const meta = recordFor(project, null, 100);
     const saved = await store.put({ meta, body: serializeProject(project) });
@@ -174,7 +174,7 @@ describe('outside changes announced while a session follows the library', () => 
   });
 
   it('contiguous agent batches received during a held save become one reload', async () => {
-    const project = newProject(structuredClone(revenueSpec));
+    const project = chartProject('line', { title: 'Original chart', refine: 0, subtitle: '' });
     const store = createMemoryStore();
     const meta = recordFor(project, null, 100);
     const initial = await store.put({ meta, body: serializeProject(project) });
@@ -231,7 +231,7 @@ describe('outside changes announced while a session follows the library', () => 
       expected: undefined,
     },
   ])('a reload that skips past two batches from $name', async ({ second, expected }) => {
-    const project = newProject(structuredClone(revenueSpec));
+    const project = chartProject('line', { title: 'Original chart', refine: 0, subtitle: '' });
     const store = createMemoryStore();
     const meta = recordFor(project, null, 100);
     const initial = await store.put({ meta, body: serializeProject(project) });

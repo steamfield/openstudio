@@ -3,9 +3,8 @@
 import { CANDIDATES_PROMPT, SYSTEM_PROMPT } from '@openstudio/assistant/loop';
 import setTitleRecording from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import { editorAssistantTools } from '@openstudio/core/assistant/tools';
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { describe, expect, it } from 'vitest';
+import { assistantChart } from '../test/assistant-projects';
 import {
   applied,
   connectedSession,
@@ -26,7 +25,7 @@ const VIEWER_REFUSAL = 'This chart is open in another tab. Take over to edit her
 describe('assistant candidates', () => {
   it('builds three candidates on copies of the request-time chart without touching history or the conversation', async () => {
     const provider = stubProvider([TURN_1, TURN_2, TURN_3, ...setTitleRecording.exchanges]);
-    const initial = newProject(structuredClone(revenueSpec));
+    const initial = assistantChart();
     const harness = editorHarness(initial);
     const session = await connectedSession(harness);
     const historyBefore = harness.state().history;
@@ -67,7 +66,7 @@ describe('assistant candidates', () => {
 
   it('applies a picked candidate as one undo step, then has nothing left to pick', async () => {
     stubProvider([TURN_1, TURN_2, TURN_3]);
-    const initial = newProject(structuredClone(revenueSpec));
+    const initial = assistantChart();
     const harness = editorHarness(initial);
     const session = await connectedSession(harness);
     await suggested(session);
@@ -86,7 +85,7 @@ describe('assistant candidates', () => {
 
   it('shows the refusal and changes nothing when the present chart refuses a candidate', async () => {
     stubProvider([TURN_1, TURN_2, TURN_3]);
-    const harness = editorHarness(newProject(structuredClone(revenueSpec)));
+    const harness = editorHarness(assistantChart());
     const session = await connectedSession(harness);
     await suggested(session);
     expect(
@@ -110,7 +109,7 @@ describe('assistant candidates', () => {
   it('applies a stale but compatible pick on top of the edited chart, after a manual edit that did not interrupt the suggestion', async () => {
     const gate = Promise.withResolvers<void>();
     const provider = stubProvider([TURN_1, { after: gate.promise, exchange: TURN_2 }, TURN_3]);
-    const initial = newProject(structuredClone(revenueSpec));
+    const initial = assistantChart();
     const harness = editorHarness(initial);
     const session = await connectedSession(harness);
 
@@ -142,7 +141,7 @@ describe('assistant candidates', () => {
 
   it('neither suggests nor picks in a viewer tab', async () => {
     const provider = stubProvider([TURN_1, TURN_2, TURN_3]);
-    const harness = editorHarness(newProject(structuredClone(revenueSpec)));
+    const harness = editorHarness(assistantChart());
     const session = await connectedSession(harness);
     harness.dispatch({ type: 'chartLockLost' });
     session.editorChanged();
@@ -165,7 +164,7 @@ describe('assistant candidates', () => {
 
   it('stops a suggestion when the chart lock is lost and refuses to pick what it kept', async () => {
     const provider = stubProvider([TURN_1]);
-    const initial = newProject(structuredClone(revenueSpec));
+    const initial = assistantChart();
     const harness = editorHarness(initial);
     const session = await connectedSession(harness);
 

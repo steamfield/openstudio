@@ -2,14 +2,16 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
+import { dataTable } from '../../test/generate/tables-custom';
 import { newProject, type StudioProject, updateSpec } from '../project';
 
+// Keep these authored columns and their settings when reading the table.
 const table: TableSpec = {
   type: 'table',
-  data: [
+  data: dataTable([
     { ticker: 'AAPL', price: 189.84 },
     { ticker: 'MSFT', price: 378.91 },
-  ],
+  ]).rows,
   columns: [
     { key: 'ticker', label: 'Ticker' },
     { key: 'price', label: 'Price' },
@@ -27,12 +29,13 @@ function projectWith(extra: Partial<TableSpec>): StudioProject {
   return newProject({ ...table, ...extra });
 }
 
+// Keep these authored columns and their settings when reading the table.
 const twoPriceColumns: TableSpec = {
   type: 'table',
-  data: [
+  data: dataTable([
     { ticker: 'AAPL', price: 189.84 },
     { ticker: 'MSFT', price: 378.91 },
-  ],
+  ]).rows,
   columns: [
     { key: 'ticker', label: 'Ticker' },
     { key: 'price', label: 'Price' },

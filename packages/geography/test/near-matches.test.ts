@@ -24,7 +24,7 @@ async function setAndOthers(id: BundledGeographyId) {
   return { index, others };
 }
 
-/** The names of the near matches each place gets on the set `id`, in the order offered. */
+/** Literal spellings are matcher inputs under test; CSV inference must not change their types. */
 async function nearNames(id: BundledGeographyId, places: string[]) {
   const { index, others } = await setAndOthers(id);
   const names = new Map(index.features.map((feature) => [feature.id, feature.name]));

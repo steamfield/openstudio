@@ -1,15 +1,22 @@
 /** Helpers and fixtures shared by the project tests beside it. */
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { dataTable } from '../test/generate/tables-custom';
 import { importDelimited } from './document';
 
 export const rows = importDelimited(
-  'place,year,value,upper\nA,2024,10,15\nA,2025,,18\nB,2024,30,32\nB,2025,50,53',
+  dataTable([
+    { place: 'A', year: '2024', value: '10', upper: '15' },
+    { place: 'A', year: '2025', value: '', upper: '18' },
+    { place: 'B', year: '2024', value: '30', upper: '32' },
+    { place: 'B', year: '2025', value: '50', upper: '53' },
+  ]).csv,
   (() => {
     let id = 0;
     return () => String(++id);
   })(),
 );
 
+// Keep these authored columns and their settings when reading the table.
 export const table: TableSpec = {
   type: 'table',
   data: rows.rows,

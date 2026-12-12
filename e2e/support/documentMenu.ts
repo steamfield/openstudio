@@ -4,14 +4,14 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { downloadOf, textOf } from './fixtures';
 
 /** The document menu's open panel: the dialog that holds the "Name" field. */
-function documentMenu(page: Page): Locator {
+export function documentMenu(page: Page): Locator {
   return page
     .getByRole('dialog')
     .filter({ has: page.getByRole('textbox', { name: 'Name', exact: true }) });
 }
 
 /** The document menu's trigger in the top bar, named "<title>, document menu". */
-function documentMenuTrigger(page: Page): Locator {
+export function documentMenuTrigger(page: Page): Locator {
   return page.getByRole('banner').getByRole('button', { name: /, document menu$/ });
 }
 

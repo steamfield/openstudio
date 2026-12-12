@@ -7,8 +7,7 @@ import {
   WARM_ASSISTANT_TIMEOUT,
   warmAssistantPanel,
 } from '../test/assistant';
-import { downloadProject, goToStep, openImport } from '../test/data-step';
-import { drag, fileTransfer } from '../test/drag';
+import { downloadProject, goToStep, importCsvFile, openImport } from '../test/data-step';
 import { stubCustomModel } from '../test/network/models';
 import { recipeStep, removeStep } from '../test/recipe-controls';
 import { renderStudio } from '../test/studio';
@@ -43,14 +42,7 @@ function stubModel(): void {
 test('the assistant thins an imported series and removing the step restores its rows', async () => {
   stubModel();
   const studio = await renderStudio();
-  const dialog = await openImport(studio);
-  await drag(
-    dialog.getByRole('button', { name: 'Choose a local file', exact: true }),
-    'drop',
-    fileTransfer(new File([csv], 'monthly.csv', { type: 'text/csv' })),
-  );
-  await dialog.getByRole('button', { name: 'Preview your data' }).click();
-  await expect.element(dialog).not.toBeInTheDocument();
+  await importCsvFile(await openImport(studio), csv, 'monthly.csv');
   const imported = await downloadProject(studio);
   expect(imported.spec.data).toEqual(
     csv

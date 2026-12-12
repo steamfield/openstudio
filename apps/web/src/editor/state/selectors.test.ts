@@ -1,8 +1,11 @@
+// Historical revenue rows pin the sorted years, filtered rows and preview subtitle below.
 import type { ChartSpec, DesignDiagnostic } from '@opendata-ai/openchart-core';
 import { newProject } from '@openstudio/core/project';
-import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { describe, expect, it } from 'vitest';
 import { type EditorRoute, stepFooter } from '../../app/routes';
+import { editorState } from '../../test/fixtures/editor-state-fixtures';
 import type { SupportedSpec } from '../canvas/Preview';
 import {
   canvasInteraction,
@@ -24,20 +27,10 @@ import {
   selectTitle,
   selectYears,
 } from './selectors';
-import { type EditorState, editorReducer, initialEditorState, type SaveStatus } from './state';
-
-function pattern(id: string): SupportedSpec {
-  const found = referencePatterns.find((item) => item.id === id);
-  if (!found) throw new Error(`No sample ${id}`);
-  return newProject(found.spec).spec;
-}
+import { type EditorState, editorReducer, type SaveStatus } from './state';
 
 function stateOf(spec: SupportedSpec, overrides: Partial<EditorState> = {}): EditorState {
-  return {
-    ...initialEditorState(),
-    history: { past: [], present: newProject(spec), future: [] },
-    ...overrides,
-  };
+  return editorState(newProject(spec), overrides);
 }
 
 function check(status: DesignDiagnostic['status']): DesignDiagnostic {
@@ -64,7 +57,7 @@ describe('editor selectors', () => {
   });
 
   it('tells a table from a chart', () => {
-    expect(selectIsTable(pattern('table'))).toBe(true);
+    expect(selectIsTable(chartProject('table').spec)).toBe(true);
     expect(selectIsTable(revenueSpec)).toBe(false);
   });
 
@@ -75,8 +68,8 @@ describe('editor selectors', () => {
       encoding: { ...revenueSpec.encoding, x: { field: 'year', type: 'ordinal' } },
     } as ChartSpec;
     expect(selectYears(ordinal)).toEqual([]);
-    expect(selectYears(pattern('table'))).toEqual([]);
-    expect(selectYears(pattern('map'))).toEqual([]);
+    expect(selectYears(chartProject('table').spec)).toEqual([]);
+    expect(selectYears(chartProject('choropleth').spec)).toEqual([]);
   });
 
   it('falls back to the last year when the preview year is not one of the years', () => {
@@ -131,8 +124,8 @@ describe('editor selectors', () => {
 
   it('tells a chart from a map or a table', () => {
     expect(selectIsChart(revenueSpec)).toBe(true);
-    expect(selectIsChart(pattern('map'))).toBe(false);
-    expect(selectIsChart(pattern('table'))).toBe(false);
+    expect(selectIsChart(chartProject('choropleth').spec)).toBe(false);
+    expect(selectIsChart(chartProject('table').spec)).toBe(false);
   });
 
   it('counts failed checks in words', () => {
@@ -142,7 +135,7 @@ describe('editor selectors', () => {
 
   it('has data unless the spec has no rows', () => {
     expect(selectHasData(revenueSpec)).toBe(true);
-    expect(selectHasData(pattern('table'))).toBe(true);
+    expect(selectHasData(chartProject('table').spec)).toBe(true);
     expect(selectHasData({ ...revenueSpec, data: [] })).toBe(false);
   });
 
@@ -325,7 +318,7 @@ describe('Annotate canvas selectors', () => {
     expect(canvasInteraction(route, { ...revenueSpec }, revenueSpec)).toBe('read');
   });
   it('keeps tables in read mode', () => {
-    const table = pattern('table');
+    const table = chartProject('table').spec;
     expect(canvasInteraction({ name: 'visualize', tab: 'refine' }, table, table)).toBe('read');
   });
   it('names the action available on each route', () => {

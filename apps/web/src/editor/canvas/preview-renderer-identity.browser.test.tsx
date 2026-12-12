@@ -1,6 +1,7 @@
 /** Renderer identity and table disclosures survive asynchronous layout work. */
 
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { createRef } from 'react';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
@@ -60,7 +61,7 @@ test('a table never reports a chart layout when its authored source is a chart',
   const view = await render(
     <Preview
       darkMode="off"
-      spec={{ type: 'table', data: [{ name: 'A' }], columns: [{ key: 'name' }] }}
+      spec={tableSpec([{ name: 'A' }], { columns: [{ key: 'name' }] })}
       editSource={revenueSpec}
       replay={0}
       onInspect={() => {}}

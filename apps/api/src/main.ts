@@ -129,7 +129,6 @@ function processLogger(logs: Awaited<ReturnType<typeof openLogFiles>>, secrets: 
 async function localMcp(args: LocalArgs): Promise<AppOptions['mcp']> {
   if (process.env.OPENSTUDIO_DOCKER === '1' && !args.token && !args.accounts) return undefined;
   return {
-    now: Date.now,
     newId: randomUUID,
     origin: mcpOrigin(args),
     render: createRenderDeps(
@@ -144,14 +143,24 @@ async function localMcp(args: LocalArgs): Promise<AppOptions['mcp']> {
   };
 }
 
+interface ServerRuntime {
+  now: () => number;
+  setInterval(callback: () => void, delay: number): ReturnType<typeof setInterval>;
+}
+
 /** Starts the selected server mode and closes its resources on startup failure or shutdown.
  * @throws {UsageError} When configuration, assets, folder access or the listening port is invalid.
  * @throws {FolderLockedError} When another process owns the folder.
  * @throws {NewerDatabaseError} When a newer install wrote the accounts database.
  * @throws Database, filesystem and server errors when startup cannot complete.
  */
-async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Promise<void> {
+async function main(
+  embedded: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined,
+  runtime: ServerRuntime,
+): Promise<void> {
   const args = parseLocalArgs(process.argv.slice(2), process.env);
+  let accounts: AccountsDeps | undefined;
+  const now = () => accounts?.clock.now() ?? runtime.now();
 
   const lock = await takeFolderLock(args.folder, {
     pid: process.pid,
@@ -175,11 +184,10 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
     failureLogger = logger;
 
     db = openAccountsDatabase(folder, args.accounts, Database);
-    let accounts: AccountsDeps | undefined;
-    store = await openLocalStore(folder, { logger, accounts: () => accounts, db }).catch(
-      (error: unknown) => folderFailure(args.folder, error),
+    store = await openLocalStore(folder, { logger, now, db }).catch((error: unknown) =>
+      folderFailure(args.folder, error),
     );
-    await store.purge(Date.now() - RETENTION_MS);
+    await store.purge(now() - RETENTION_MS);
     await warnDiskSpace(folder, logger);
     const token = await localToken(args, folder);
     if (token) secrets.push(token);
@@ -202,6 +210,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
         },
         env: process.env,
         fontDirectory: import.meta.dirname,
+        now: runtime.now,
       });
       accounts.backupKey = randomBytes(32).toString('hex');
       secrets.push(accounts.backupKey);
@@ -214,10 +223,9 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       args.devProxy === undefined ? localAssets(embedded) : { devProxy: args.devProxy };
     if ('dir' in assets) await checkAssets(assets.dir);
     const app = createApp({
-      mode: accounts ? 'accounts' : 'local',
-      accounts,
+      ...(accounts ? { mode: 'accounts', accounts } : { mode: 'local', now }),
       themes,
-      operations: operationsDependencies(args, { folder, db, store, themes, logger }),
+      operations: operationsDependencies(args, { folder, db, store, themes, logger, now }),
       folder,
       folderLabel: process.env.OPENSTUDIO_FOLDER_LABEL,
       token,
@@ -262,10 +270,10 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
     const activeServer = server;
     const activeThemes = themes;
     await writeBackupKey(accounts, args.folder, server.port);
-    const dailyPurge = setInterval(() => {
+    const dailyPurge = runtime.setInterval(() => {
       purgeExpiredCharts(
         activeStore,
-        Date.now() - RETENTION_MS,
+        now() - RETENTION_MS,
         accounts ? createAttribution(accounts.db, { logger }) : undefined,
       ).catch((error: unknown) => logFailure(error, 'purge failed'));
       activeThemes?.sweep().catch((error: unknown) => logFailure(error, 'theme sweep failed'));
@@ -375,12 +383,14 @@ function operationsDependencies(
     store,
     themes,
     logger,
+    now,
   }: {
     folder: string;
     db: Database | undefined;
     store: FileStore;
     themes: FileThemeStore | undefined;
     logger: Logger;
+    now: () => number;
   },
 ): OperationsDeps | undefined {
   if (!args.accounts) return undefined;
@@ -401,7 +411,7 @@ function operationsDependencies(
           db: db ?? null,
           store,
           themes,
-          now: Date.now,
+          now,
           version: APP_VERSION,
           logger,
         });
@@ -490,7 +500,10 @@ function localAssets(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): A
 /** Dispatches process arguments to the selected command.
  * @throws Command or startup errors for run to report.
  */
-function runCommand(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Promise<void> {
+function runCommand(
+  embedded: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined,
+  runtime: ServerRuntime,
+): Promise<void> {
   const argv = process.argv.slice(2);
   return argv[0] === 'backup' || argv[0] === 'restore'
     ? runBackupCommand(argv, process.env, {
@@ -505,23 +518,26 @@ function runCommand(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
         pid: process.pid,
         isRunning,
         fetch,
-        now: Date.now,
+        now: runtime.now,
       }).then((code) => {
         process.exitCode = code;
       })
-    : main(embedded);
+    : main(embedded, runtime);
 }
 
 /**
  * Runs the command and reports startup refusals on stderr with exit status 1.
  * @throws Errors from writing process output.
  */
-export async function run(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Promise<void> {
+export async function run(
+  embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
+  runtime: ServerRuntime = { now: Date.now, setInterval },
+): Promise<void> {
   if (process.argv.length === 3 && ['--version', '-v'].includes(process.argv[2])) {
     process.stdout.write(`${APP_VERSION}\n`);
     return;
   }
-  await runCommand(embedded)
+  await runCommand(embedded, runtime)
     .catch((error: unknown) => {
       if (
         error instanceof UsageError ||

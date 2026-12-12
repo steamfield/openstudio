@@ -154,6 +154,7 @@ test('a dark mode draw failure is reported and the next update mounts in the new
     height: 240,
     mark: 'point',
     animation: false,
+    // Exactly 1,001 points force the canvas path whose detached SVG must report a draw failure.
     data: Array.from({ length: 1001 }, (_, x) => ({ x, y: x % 11 })),
     encoding: { x: { field: 'x', type: 'quantitative' }, y: { field: 'y', type: 'quantitative' } },
     theme: pairedTheme,

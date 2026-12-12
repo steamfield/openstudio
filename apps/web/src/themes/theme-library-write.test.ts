@@ -1,11 +1,12 @@
 import 'fake-indexeddb/auto';
-import { readFileSync } from 'node:fs';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { encodeFontData, FontFileError, MAX_FONT_BYTES } from '@openstudio/core/theme/files';
 import { ThemeFormatError } from '@openstudio/core/theme/parse';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { StoreFullError } from '@openstudio/library/errors';
+import { createHttpThemeStore } from '@openstudio/library/http-theme-store';
 import { createMemoryThemeStore } from '@openstudio/library/memory-theme-store';
+import { tokenHolder } from '@openstudio/library/test/store-token';
 import {
   StaleThemeError,
   ThemeAssetMissingError,
@@ -13,11 +14,14 @@ import {
   ThemeNotFoundError,
 } from '@openstudio/library/theme-errors';
 import type { ThemeStore } from '@openstudio/library/theme-types';
+import { network } from '@openstudio/test-network/node';
+import { logRequests } from '@openstudio/test-network/request-log';
 import { wrap } from 'idb';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { openThemeStore, THEMES_DB } from '../store/open-theme-store';
 import { failThemeWrites, seedRawThemes } from '../test/storage';
 import { onThemeChange, type ThemeEvent } from './theme-events';
+import { fontBytes as bytes } from './theme-font.test-support';
 import {
   deleteTheme,
   duplicateTheme,
@@ -33,9 +37,6 @@ import {
   uploadFont,
 } from './theme-library';
 
-const bytes = new Uint8Array(
-  readFileSync(new URL(import.meta.resolve('@openstudio/fonts/files/IBMPlexMono-Regular.woff2'))),
-);
 function custom(): StudioTheme {
   return {
     format: 'openstudio-theme',
@@ -333,9 +334,41 @@ for (const kind of ['memory', 'indexeddb'] as const)
         new ThemeAssetMissingError(['absent']),
       );
     });
-    it('importing over a built-in is refused', async () => {
+    it('export reports every missing asset once in font order', async () => {
       const { store } = await setup();
-      const reserved = { ...BUILT_IN_THEMES[0], name: 'Modified' };
+      const {
+        fonts: [font],
+      } = await heraldFile();
+      const fonts = ['second', 'first', 'second'].map((assetId, index) => ({
+        ...font,
+        weight: String((index + 1) * 100),
+        assetId,
+      }));
+      const result = exportThemeFile(store, { ...custom(), fonts });
+      await expect(result).rejects.toBeInstanceOf(ThemeAssetMissingError);
+      await expect(result).rejects.toMatchObject({ assetIds: ['second', 'first'] });
+    });
+    it('a replacement without an existing record cannot create a custom theme', async () => {
+      const { store, events } = await setup();
+      const theme = await heraldFile();
+      await expect(
+        importTheme(
+          store,
+          { kind: 'collision', theme, existing: null, canReplace: false },
+          'replace',
+        ),
+      ).rejects.toBeInstanceOf(ThemeNotAllowedError);
+      expect(await store.list()).toEqual([]);
+      expect(await store.getAsset(theme.fonts[0].assetId)).toBeNull();
+      expect(events).toEqual([]);
+    });
+    it.each([
+      false,
+      true,
+    ])('importing over a built-in is refused (embedded fonts: %s)', async (embedded) => {
+      const { store } = await setup();
+      const { fonts } = await heraldFile();
+      const reserved = { ...BUILT_IN_THEMES[0], name: 'Modified', ...(embedded ? { fonts } : {}) };
       await expect(
         importTheme(
           store,
@@ -343,8 +376,23 @@ for (const kind of ['memory', 'indexeddb'] as const)
           'replace',
         ),
       ).rejects.toBeInstanceOf(ThemeNotAllowedError);
+      expect(await store.getAsset(fonts[0].assetId)).toBeNull();
+      expect(await store.list()).toEqual([]);
     });
   });
+
+it('refuses a reserved import without fonts before sending a theme write', async () => {
+  const origin = 'https://studio.example.org';
+  const requests = logRequests(network, (url) => url.origin === origin);
+  const store = createHttpThemeStore(`${origin}/_studio/v1`, {
+    fetch,
+    token: tokenHolder('csrf', async () => null),
+  });
+  await expect(
+    importTheme(store, { kind: 'add', theme: BUILT_IN_THEMES[0] }, 'add'),
+  ).rejects.toBeInstanceOf(ThemeNotAllowedError);
+  expect(await requests.sent()).toEqual([]);
+});
 
 it('makes bounded slugs and resolves collisions including built-ins', () => {
   expect([

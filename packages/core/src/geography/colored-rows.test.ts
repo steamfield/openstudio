@@ -2,32 +2,32 @@
  * Rows with no region (ignored, or matching nothing) take no part in a map's color scale or in
  * symbols on regions, while the published data keeps every row the author pasted.
  */
-import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import {
   applied,
   CHOOSE_SYMBOLS_ON_STATES,
   CHOROPLETH,
+  mapIn as mapSpec,
   pastedTable,
   run,
 } from '../../test/fixtures/symbol-map-tables';
+import { dataTable } from '../../test/generate/tables-custom';
 import type { StudioProject } from '../project';
 import { formatReport } from '../render-report/format';
 import { renderReport } from '../render-report/report';
 import { shippedData } from '../shipped-data';
-import { mapOf } from '../spec-kind';
 import { colorMeasureValues } from './colored-rows';
 
 /** State populations with the national total under them, as a census table is often pasted. */
-const POPULATION = [
+const POPULATION = dataTable([
   { State: 'Alabama', Population: 5108468 },
   { State: 'California', Population: 38965193 },
   { State: 'Georgia', Population: 11029227 },
   { State: 'Ohio', Population: 11785935 },
   { State: 'Texas', Population: 30503301 },
   { State: 'United States', Population: 334914895 },
-];
+]).rows;
 
 /** The five states' populations, the values the map colors, lowest first. */
 const STATE_POPULATIONS = [5108468, 11029227, 11785935, 30503301, 38965193];
@@ -44,12 +44,6 @@ function step(project: StudioProject, name: Parameters<typeof run>[1], input: un
 
 function ignored(project: StudioProject, place: string, isIgnored = true) {
   return step(project, 'map.ignorePlace', { places: [place], ignored: isIgnored });
-}
-
-function mapSpec(project: StudioProject): GeoMapSpec {
-  const map = mapOf(project.spec);
-  if (!map) throw new Error('Expected a map.');
-  return map;
 }
 
 function colorScale(project: StudioProject) {

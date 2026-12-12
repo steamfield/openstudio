@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { revenueSpec } from '../../samples/patterns';
 import { run } from '../../test/fixtures/operation-assertions';
-import { newProject } from '../project';
+import { chartProject } from '../../test/generate/charts';
 import type { OperationName } from './types';
 
 /**
@@ -10,7 +9,7 @@ import type { OperationName } from './types';
  * its full path.
  */
 
-const project = newProject(revenueSpec);
+const project = chartProject('line', { refine: 0 });
 const imported = { rows: [], key: 'id', fields: { Year: 'currency' } };
 
 class Assignment {
@@ -114,7 +113,7 @@ describe('operation input', () => {
     ],
     ['an absent map palette', 'map.setPalette', {}],
   ])('reads %s as not given', (_name, name, input) => {
-    // The revenue chart is neither a table nor a map, so a parsed input reaches the area's own refusal.
+    // The line chart is neither a table nor a map, so a parsed input reaches the area's own refusal.
     expect(run(project, name, input)).toMatchObject({ ok: false, reason: 'refused' });
   });
 });

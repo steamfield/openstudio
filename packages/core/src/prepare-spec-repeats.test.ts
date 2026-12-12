@@ -1,16 +1,18 @@
 /** Authored transforms still enforce unique plotted observations after Data edits. */
 
 import { expect, it } from 'vitest';
+import { dataTable } from '../test/generate/tables-custom';
 import { RepeatedObservationsError } from './composition';
 import { applyOperation } from './operations/apply';
 import { newProject } from './project';
 
+// The gallery would replace the authored transform or encoding under test.
 const project = newProject({
   mark: 'bar',
-  data: [
+  data: dataTable([
     { Region: 'North', Base: 10 },
     { Region: 'East', Base: 20 },
-  ],
+  ]).rows,
   transform: [{ calculate: { op: '*', field: 'Base', value: 2 }, as: 'Value' }],
   encoding: {
     x: { field: 'Region', type: 'nominal' },

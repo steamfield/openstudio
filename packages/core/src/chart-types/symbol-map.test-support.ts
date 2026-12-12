@@ -19,7 +19,6 @@ import {
   symbolMapOf,
 } from '../../test/fixtures/symbol-map-tables';
 import { REGION_KEY_FIELD } from '../geography/types';
-import { mapOf } from '../spec-kind';
 
 /** The rows of `rows` with each row's matched region id, in order. */
 export function keyed(rows: DataRow[], keys: (string | null)[]): DataRow[] {
@@ -42,10 +41,3 @@ export const regionMap = lazy(
 );
 
 export const refused = (message: string) => ({ ok: false, reason: 'refused', message });
-
-/** The points layer of a project's map. */
-export function pointsOfEdit(project: ReturnType<typeof coordinateMap>) {
-  const points = mapOf(project.spec)?.points;
-  if (!points) throw new Error('Expected a points layer');
-  return points;
-}

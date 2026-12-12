@@ -2,6 +2,7 @@
 
 import { newProject, prepareProject } from '@openstudio/core/project';
 import type { RecipeStep } from '@openstudio/core/recipe/types';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import {
   applyButton,
@@ -13,23 +14,23 @@ import {
   importTable,
   preparedRows,
   recipe,
-  type Studio,
   showData,
 } from '../../test/data-step';
 import { captureProjectDownload, RENDERED_DOWNLOAD } from '../../test/document-menu';
 import { cell, editCell, expectCell } from '../../test/grid';
 import { pressChoice } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
+import { sourceValues } from './data.test-support';
 
-const regionalData = newProject({
-  type: 'table',
-  columns: [{ key: 'region' }, { key: 'value' }],
-  data: [
-    { region: 'North', value: 10 },
-    { region: 'South', value: 20 },
-  ],
-  chrome: { title: 'Regional data' },
-});
+const regionalData = newProject(
+  tableSpec(
+    [
+      { region: 'North', value: 10 },
+      { region: 'South', value: 20 },
+    ],
+    { chrome: { title: 'Regional data' } },
+  ),
+);
 const northFilter = {
   id: 'north',
   owner: 'data',
@@ -130,11 +131,6 @@ test('applying All rows removes only the visible filter until the author restore
     .poll(() => preparedRows(studio))
     .toEqual(['North 10 verified', 'North 20 verified', 'South 10 verified']);
 });
-
-async function sourceValues(studio: Studio, column: string): Promise<unknown[]> {
-  const project = await downloadProject(studio);
-  return project.source.map((row: Record<string, unknown>) => row[column]);
-}
 
 test('a value typed in a decimal-comma column is read in that format and shown as written', async () => {
   const studio = await renderStudio({ hash: '#/data' });

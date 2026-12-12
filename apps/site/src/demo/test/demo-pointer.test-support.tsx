@@ -360,16 +360,7 @@ export function control(
   return region.getByRole('button', { name });
 }
 
-/** Answers `matchMedia` for `query` as if the browser matched it. */
-export function browserMatches(query: string, matches: boolean) {
-  const original = window.matchMedia.bind(window);
-  const spy = vi
-    .spyOn(window, 'matchMedia')
-    .mockImplementation((asked) =>
-      original(asked === query ? (matches ? 'all' : 'not all') : asked),
-    );
-  onTestFinished(() => spy.mockRestore());
-}
+export { browserMatches } from './landing-demo';
 
 /** A pointer the test can switch from fine to coarse, as when a tablet's keyboard is detached. */
 export function switchablePointer(initialCoarse = false) {

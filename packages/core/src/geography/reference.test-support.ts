@@ -1,5 +1,7 @@
 /** Helpers and fixtures shared by the bundled-geography reference tests beside it. */
-import type { ChartSpec, GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import { chartProject as generatedChartProject } from '../../test/generate/charts';
+import { regionMapSpec } from '../../test/generate/maps';
 import {
   newProject,
   parseProject,
@@ -89,16 +91,7 @@ export const KEYED_ROWS = STATES.map(({ id, name, rate }) => ({
 
 /** A choropleth keyed on `Region id` over `data`. */
 export function mapSpec(geo: GeoMapSpec['geo'], data: GeoMapSpec['data']): GeoMapSpec {
-  return {
-    type: 'map',
-    data,
-    geo,
-    encoding: {
-      key: { field: REGION_KEY_FIELD, type: 'nominal' },
-      color: { field: 'Rate', type: 'quantitative' },
-    },
-    chrome: { title: 'Rate by state' },
-  };
+  return regionMapSpec(data, { geo, chrome: { title: 'Rate by state' } });
 }
 
 /**
@@ -120,23 +113,9 @@ export function unattachedProject(): StudioProject {
   return parseProject(serializeProject(attachedProject()));
 }
 
-export const chartProject = newProject({
-  mark: 'bar',
-  data: [
-    { Region: 'North', Base: 10 },
-    { Region: 'East', Base: 20 },
-  ],
-  encoding: {
-    x: { field: 'Region', type: 'nominal' },
-    y: { field: 'Base', type: 'quantitative' },
-  },
-} satisfies ChartSpec);
+export const chartProject = generatedChartProject('bar', { refine: 0 });
 
-export const tableProject = newProject({
-  type: 'table',
-  data: [{ State: 'Alabama', Rate: 2.9 }],
-  columns: [{ key: 'State' }, { key: 'Rate' }],
-} satisfies TableSpec);
+export const tableProject = generatedChartProject('table', { refine: 0 });
 
 /** Saved-form cases the other reference tests do not reach: maps naming no geography, and the extra refusals. */
 
@@ -177,17 +156,14 @@ export const LOADED_SAVED: LoadedGeography = {
 
 /** A map project over `TOPOLOGY`, naming `geography` when one is given. */
 export function mapProject(geography?: GeographyRef): StudioProject {
-  const project = newProject({
-    type: 'map',
-    data: [
-      { State: 'California', Rate: 5.4, 'Region id': '06' },
-      { State: 'Texas', Rate: 4.2, 'Region id': '48' },
-    ],
-    geo: LOADED_SAVED.geo,
-    encoding: {
-      key: { field: 'Region id', type: 'nominal' },
-      color: { field: 'Rate', type: 'quantitative' },
-    },
-  } satisfies GeoMapSpec);
+  const project = newProject(
+    regionMapSpec(
+      [
+        { State: 'California', Rate: 5.4, 'Region id': '06' },
+        { State: 'Texas', Rate: 4.2, 'Region id': '48' },
+      ],
+      { geo: LOADED_SAVED.geo },
+    ),
+  );
   return geography ? { ...project, geography } : project;
 }

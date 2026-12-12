@@ -5,14 +5,8 @@
  * The World countries atlas module stays failed for the whole file, isolating these cases from
  * successful boundary loads.
  */
-import type { GeoMapSpec } from '@opendata-ai/openchart-core';
-import {
-  type BundledGeographyId,
-  REGION_KEY_FIELD,
-  UNATTACHED_TOPOLOGY,
-} from '@openstudio/core/geography/types';
 import type { OperationCall } from '@openstudio/core/operations/types';
-import { newProject, type StudioProject, serializeProject } from '@openstudio/core/project';
+import { serializeProject } from '@openstudio/core/project';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { forgetKey } from '../assistant/keys/vault';
 import { runOperationWithBoundaries } from '../editor/commands/run-operation';
@@ -24,16 +18,19 @@ import {
   warmAssistantPanel,
 } from '../test/assistant';
 import { saveStatus } from '../test/autosave';
+import { undoButton } from '../test/canvas-step';
 import {
   captureProjectDownload,
   captureProjectDownloadBytes,
+  documentMenu,
   renameDocument,
 } from '../test/document-menu';
+import { unattachedMap } from '../test/fixtures/editor-map-projects';
 import { stubCustomModel } from '../test/network/models';
 import { openedChartId } from '../test/opened-chart-id';
 import { renderStudio } from '../test/studio';
 import { attachOpened } from './geography';
-import { editorOver, type Row, table } from './geography-editor.test-support';
+import { editorOver, table } from './geography-editor.test-support';
 
 const NOT_LOADED =
   'The World countries boundaries could not be loaded. Check the connection and try again.';
@@ -44,39 +41,6 @@ afterEach(async () => {
   await forgetKey('custom');
   vi.restoreAllMocks();
 });
-
-/** A bundled map before its boundaries are attached, as a saved file holds it. */
-function bundledMap(
-  id: BundledGeographyId,
-  column: string,
-  rows: Row[],
-  title = 'Rates',
-): StudioProject {
-  const spec: GeoMapSpec = {
-    type: 'map',
-    data: rows,
-    geo: { features: structuredClone(UNATTACHED_TOPOLOGY) },
-    encoding: {
-      key: { field: REGION_KEY_FIELD, type: 'nominal' },
-      color: { field: 'Rate', type: 'quantitative' },
-    },
-    chrome: { title },
-  };
-  return {
-    ...newProject(spec),
-    geography: { source: { kind: 'bundled', id }, match: { columns: [column] } },
-  };
-}
-
-function undoButton(studio: Awaited<ReturnType<typeof renderStudio>>) {
-  return studio
-    .getByRole('main', { name: 'Canvas' })
-    .getByRole('button', { name: 'Undo', exact: true });
-}
-
-function documentMenu(studio: Awaited<ReturnType<typeof renderStudio>>, title: string) {
-  return studio.getByRole('button', { name: `${title}, document menu`, exact: true });
-}
 
 /** Answers the assistant endpoint with `call` once. */
 function replyWith(call: OperationCall) {
@@ -89,7 +53,7 @@ vi.doMock('world-atlas/countries-50m.json', () => {
 });
 
 test('When the set will not load the chart opens with a notice and Try again, and a title edit still saves', async () => {
-  const project = bundledMap(
+  const project = unattachedMap(
     'world-countries',
     'Country',
     [
@@ -138,7 +102,7 @@ test('A press whose set will not load says so with the canvas sentence, logs onc
 
 test('Publish for an unattached map says the export refusal once, in Embed, with no notice or log until a press', async () => {
   const log = vi.spyOn(console, 'error');
-  const project = bundledMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]);
+  const project = unattachedMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]);
   const studio = await renderStudio({ project, hash: '#/publish' });
   const embed = studio.getByRole('group', { name: 'Embed', exact: true });
   const download = embed.getByRole('button', { name: 'Download embed', exact: true });
@@ -178,7 +142,7 @@ test('Publish for an unattached map says the export refusal once, in Embed, with
 
 test('Try again while the set still fails loads it again and keeps the notice and the chart', async () => {
   const warn = vi.spyOn(console, 'warn');
-  const project = bundledMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]);
+  const project = unattachedMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]);
   const studio = await renderStudio({ project });
   const notice = studio.getByText(NOT_LOADED, { exact: true });
   await expect.element(notice).toBeVisible();
@@ -200,7 +164,7 @@ test('Try again while the set still fails loads it again and keeps the notice an
 });
 
 test('On a map whose set will not load, a press that does not need the set applies and one that reads its regions says so', async () => {
-  const project = bundledMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]);
+  const project = unattachedMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]);
   // This press starts on an opened map whose load already failed, even when run alone.
   await expect(attachOpened(project)).resolves.toEqual(project);
   const warn = vi.spyOn(console, 'warn');
@@ -227,7 +191,7 @@ test('On a map whose set will not load, a press that does not need the set appli
 
 test('On a map whose set will not load, the assistant sets the title as one undo step and the notice stays', async () => {
   replyWith({ name: 'text.set', input: { key: 'title', text: 'Assistant title' } });
-  const project = bundledMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]);
+  const project = unattachedMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]);
   const studio = await renderStudio({ project });
   const notice = studio.getByText(NOT_LOADED, { exact: true });
   await expect.element(notice).toBeVisible();
@@ -250,7 +214,7 @@ test('On a map whose set will not load, the assistant sets the title as one undo
 });
 
 test('A local file changed outside the editor while its set will not load replaces the map as one undo step and keeps the notice', async () => {
-  const project = bundledMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]);
+  const project = unattachedMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]);
   const studio = await renderStudio({ store: 'local', project });
   if (!studio.local) throw new Error('Expected a local server.');
   const notice = studio.getByText(NOT_LOADED, { exact: true });

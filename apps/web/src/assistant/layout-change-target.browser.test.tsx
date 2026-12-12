@@ -1,6 +1,7 @@
 /** Reveals saved change destinations, including stale refs and tools no longer exposed. */
 import { newProject } from '@openstudio/core/project';
-import { rates } from '@openstudio/core/test/fixtures/phase-3-projects';
+import { chartProject } from '@openstudio/core/test/generate/charts';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import { openStore } from '../store/open-store';
 import { renderStudio } from '../test/studio';
@@ -14,7 +15,7 @@ test.each([
   section,
 }) => {
   const studio = await renderStudio({
-    project: newProject(rates),
+    project: chartProject('line'),
     hash: '#/',
     viewport: { width: 1440, height: 900 },
   });
@@ -63,11 +64,7 @@ test.each([
 
 test('a saved change for a missing column preserves the open settings without marking them', async () => {
   const studio = await renderStudio({
-    project: newProject({
-      type: 'table',
-      data: [{ Year: '2024', Rate: 10 }],
-      columns: [{ key: 'Year' }],
-    }),
+    project: newProject(tableSpec([{ Year: '2024', Rate: 10 }], { columns: [{ key: 'Year' }] })),
     hash: '#/',
     viewport: { width: 1440, height: 900 },
   });

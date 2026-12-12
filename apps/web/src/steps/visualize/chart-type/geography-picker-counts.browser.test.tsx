@@ -5,41 +5,21 @@
  */
 import { loadNamesIndex } from '@openstudio/geography/names-index';
 import { expect, test } from 'vitest';
-import { goToTab, importData, openImport } from '../../../test/data-step';
-import { drag, fileTransfer } from '../../../test/drag';
+import { goToTab, importCsvFile, importData, openImport } from '../../../test/data-step';
 import { renderStudio } from '../../../test/studio';
-import type { Studio } from '../../../test/visualize-step';
+import { geographyPicker, type Studio } from '../../../test/visualize-step';
+import { mapTile, setRow } from './geography-picker.test-support';
 
 /** Presses the Choropleth map tile on the Chart type tab and returns the picker. */
 async function openPicker(studio: Studio) {
   await goToTab(studio, 'Chart type');
-  await studio
-    .getByRole('tabpanel')
-    .getByRole('grid', { name: 'Tables and maps', exact: true })
-    .getByRole('row', { name: 'Choropleth map', exact: true })
-    .click();
-  return studio.getByRole('dialog', { name: 'Choose a geography for the map' });
+  await mapTile(studio).click();
+  return geographyPicker(studio);
 }
 
-/**
- * Drops `csv` as a file on the import dialog, imports it, explicitly chooses Bar and undoes that
- * choice, leaving the table. A large categorical import now starts on Table. The drop sets the text
- * in one input, where Playwright's
- * `fill` of 1,200 lines spends about a second in the browser's editing (the app's parse takes
- * 17 ms), and a 1,200-bar chart costs about a second of rendering when the picker
- * opens over it. Under CI load the two ran the test past its 30 s budget.
- */
+/** The large table starts on Table. Choosing Bar then undoing leaves the imported rows intact. */
 async function importCsvTable(studio: Studio, csv: string) {
-  const dialog = await openImport(studio);
-  await drag(
-    dialog.getByRole('button', { name: 'Choose a local file', exact: true }),
-    'drop',
-    fileTransfer(new File([csv], 'counties.csv', { type: 'text/csv' })),
-  );
-  const submit = dialog.getByRole('button', { name: 'Preview your data' });
-  await expect.element(submit).toBeEnabled();
-  await submit.click();
-  await expect.element(dialog).not.toBeInTheDocument();
+  await importCsvFile(await openImport(studio), csv, 'counties.csv');
   await goToTab(studio, 'Chart type');
   await studio
     .getByRole('grid', { name: 'Bars', exact: true })
@@ -51,20 +31,15 @@ async function importCsvTable(studio: Studio, csv: string) {
   await expect.element(undo).toBeDisabled();
 }
 
-const setRow = (picker: ReturnType<Studio['getByRole']>, name: string) =>
-  picker
-    .getByRole('listbox', { name: 'Geographies', exact: true })
-    .getByRole('option', { name: new RegExp(`^${name}`) });
-
 test('the picker counts a long table’s matched places with grouped digits', async () => {
   // 1,200 counties by their five-digit Census codes, one row each.
   const counties = (await loadNamesIndex('us-counties')).features.slice(0, 1200);
   const table = ['FIPS,Rate', ...counties.map(({ id }, row) => `${id},${row % 10}`)].join('\n');
   const studio = await renderStudio({ hash: '#/data' });
   await importCsvTable(studio, table);
-  const picker = await openPicker(studio);
+  await openPicker(studio);
   await expect
-    .element(setRow(picker, 'US counties'))
+    .element(setRow(studio, 'US counties'))
     .toHaveAccessibleName(/^US counties\s*1,200 of 1,200 match\s/);
 });
 
@@ -85,7 +60,7 @@ test('the picker and Match count a repeated state once and agree on 50 of 53 pla
   await importData(studio, table);
   const picker = await openPicker(studio);
   await expect
-    .element(setRow(picker, 'US states'))
+    .element(setRow(studio, 'US states'))
     .toHaveAccessibleName(/^US states\s*50 of 53 match\s/);
   await picker.getByRole('button', { name: 'Use US states', exact: true }).click();
   await expect.element(picker).not.toBeInTheDocument();

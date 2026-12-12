@@ -86,7 +86,6 @@ async function main(): Promise<void> {
     assets: { dir: join(api, 'tests/fixtures/assets') },
     logger: createLogger('silent'),
     mcp: {
-      now: Date.now,
       newId: randomUUID,
       origin: 'http://127.0.0.1',
       render: null,

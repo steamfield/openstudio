@@ -1,7 +1,7 @@
 /** Repeat recovery availability and cleanup on each refusal surface. */
-
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { newProject } from '@openstudio/core/project';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import { downloadProject, goToTab, importData } from '../test/data-step';
 import { editCell } from '../test/grid';
@@ -9,6 +9,7 @@ import { renderStudio } from '../test/studio';
 
 const repeats = '1 category repeats. Sum them, average them, or show a table.';
 
+// Authored inline calculate transform makes Value absent from source, the refusal branch under test.
 function calculatedChart(mark: 'bar' | 'line', repeated = true): ChartSpec {
   const base = {
     data: [
@@ -209,14 +210,12 @@ test('Show a table clears the refused tab pick when the chart is already a table
   const studio = await renderStudio({ hash: '#/data' });
   await importData(
     studio,
-    JSON.stringify({
-      type: 'table',
-      columns: [{ key: 'Region' }, { key: 'Value' }],
-      data: [
+    JSON.stringify(
+      tableSpec([
         { Region: 'North', Value: 10 },
         { Region: 'North', Value: 20 },
-      ],
-    }),
+      ]),
+    ),
   );
   await goToTab(studio, 'Chart type');
   const before = await downloadProject(studio);

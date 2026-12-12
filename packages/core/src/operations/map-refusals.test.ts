@@ -2,6 +2,7 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { choroplethProject } from '../../test/fixtures/map-geographies';
+import { dataTable } from '../../test/generate/tables-custom';
 import { needsGeography } from '../geography/reference';
 import { newProject, type StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
@@ -21,9 +22,10 @@ function badInput(message: string) {
   return { ok: false, reason: 'input', message };
 }
 
+// Keep the imported channels and metadata that this test reads.
 const bars = newProject({
   mark: 'bar',
-  data: [{ Place: 'a', Value: 1 }],
+  data: dataTable([{ Place: 'a', Value: 1 }]).rows,
   encoding: {
     x: { field: 'Place', type: 'nominal' },
     y: { field: 'Value', type: 'quantitative' },
@@ -63,9 +65,10 @@ describe('map operations on a map whose boundaries are not loaded', () => {
 });
 
 describe('map operations on a chart', () => {
+  // Keep the imported channels and metadata that this test reads.
   const chart = newProject({
     mark: 'bar',
-    data: [{ Place: 'a', Value: 1 }],
+    data: dataTable([{ Place: 'a', Value: 1 }]).rows,
     encoding: {
       x: { field: 'Place', type: 'nominal' },
       y: { field: 'Value', type: 'quantitative' },

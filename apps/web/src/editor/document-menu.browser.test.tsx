@@ -1,5 +1,4 @@
 /** The chart menu's name editing, navigation and project download. */
-
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, test } from 'vitest';
@@ -91,6 +90,7 @@ test('Download project includes the name typed in the open menu', async () => {
 });
 
 test('using the menu on an untitled chart leaves its title empty', async () => {
+  // Authored absent chrome tests the untitled filename fallback.
   const studio = await renderStudio({ project: newProject({ ...revenueSpec, chrome: {} }) });
   const files = captureProjectDownload();
   await documentTrigger(studio).click();

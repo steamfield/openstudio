@@ -1,29 +1,17 @@
 import { expect, test } from 'bun:test';
-import { readFile } from 'node:fs/promises';
-import type { CallToolResult } from '@modelcontextprotocol/server';
 import { resolveTheme } from '@opendata-ai/openchart-core';
-import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
-import { renderStaticPNG } from '@opendata-ai/openchart-vanilla/static-png';
-import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import { newProject, parseProject } from '@openstudio/core/project';
 import { formatReport } from '@openstudio/core/render-report/format';
 import { renderReport } from '@openstudio/core/render-report/report';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
-import { FONT_FILES } from '@openstudio/fonts';
 import { saveChart } from '../../src/mcp/chart-target';
 import { createRenderDeps } from '../../src/mcp/render';
 import { writeResult } from '../../src/mcp/results';
 import { mcpClient } from '../helpers/mcp-client';
+import { expectedPNG, fonts, render } from './render.test-support';
 
-const fonts = await Promise.all(
-  FONT_FILES.map(async (face) => ({
-    ...face,
-    data: await readFile(new URL(import.meta.resolve(`@openstudio/fonts/files/${face.file}`))),
-  })),
-);
-const render = createRenderDeps(fonts);
 const project = newProject({
   ...structuredClone(revenueSpec),
   width: 500,
@@ -49,26 +37,8 @@ function reportText(project: Parameters<typeof renderReport>[0], measured: boole
   );
 }
 
-async function image(
-  project: Parameters<typeof renderReport>[0],
-): Promise<Extract<CallToolResult['content'][number], { type: 'image' }>> {
-  const size = reportSizes(project)[0];
-  const spec = imageSpec({ ...project.spec, ...size }, DEFAULT_IMAGE_OPTIONS);
-  const svg = renderStaticSVG(spec, {
-    ...size,
-    darkMode: 'off',
-    measureText: (text, size, weight, family) =>
-      render.measure(text, size, weight, family ?? resolveTheme(spec.theme).fonts.family),
-  });
-  const height = Number(/viewBox="0 0 [^ ]+ ([^"]+)"/.exec(svg)?.[1]);
-  const bytes = await renderStaticPNG(spec, {
-    width: size.width,
-    height,
-    scale: Math.min(2, 1568 / Math.max(size.width, height)),
-    darkMode: 'off',
-    fonts,
-  });
-  return { type: 'image', mimeType: 'image/png', data: Buffer.from(bytes).toString('base64') };
+async function image(project: Parameters<typeof renderReport>[0]) {
+  return (await expectedPNG(project, reportSizes(project)[0])).image;
 }
 
 test('write feedback preserves labels and notes before the measured report and exactly one PNG', async () => {

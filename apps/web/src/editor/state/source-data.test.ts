@@ -1,4 +1,6 @@
-import { newChartFromText, pendingTableProject } from '@openstudio/core/new-chart';
+import { pendingTableProject } from '@openstudio/core/new-chart';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import type { FindDataRequest } from '../../opendata/request';
 import { type EditorAction, type EditorState, editorReducer, initialEditorState } from './state';
@@ -37,7 +39,12 @@ function waitingState(): EditorState {
 it('an operation supplying source columns retires the data request', () => {
   const start = waitingState();
   expect(start.findDataRequest).toEqual(request);
-  const project = newChartFromText('State,Rent\nIllinois,1200\nIowa,900');
+  const project = pastedProject(
+    dataTable([
+      { State: 'Illinois', Rent: 1200 },
+      { State: 'Iowa', Rent: 900 },
+    ]),
+  );
   expect(
     editorReducer(start, { type: 'operationApplied', project, label: 'Replace data' }),
   ).toEqual({
@@ -78,7 +85,12 @@ it('a data request on an already populated chart is cleared in the same reductio
 
 it('undo back to the waiting project never restores the retired data request', () => {
   const start = waitingState();
-  const project = newChartFromText('State,Rent\nIllinois,1200\nIowa,900');
+  const project = pastedProject(
+    dataTable([
+      { State: 'Illinois', Rent: 1200 },
+      { State: 'Iowa', Rent: 900 },
+    ]),
+  );
   const populated = editorReducer(start, {
     type: 'operationApplied',
     project,
@@ -106,7 +118,12 @@ it.each([
 
 it('a viewer reopening a populated chart retires its pending request', () => {
   const start = editorReducer(waitingState(), { type: 'chartLockLost' });
-  const project = newChartFromText('State,Rent\nIllinois,1200\nIowa,900');
+  const project = pastedProject(
+    dataTable([
+      { State: 'Illinois', Rent: 1200 },
+      { State: 'Iowa', Rent: 900 },
+    ]),
+  );
   const action: EditorAction = { type: 'chartOpened', project, revision: 2 };
   expect(editorReducer(start, action)).toEqual(
     editorReducer({ ...start, findDataRequest: null }, action),
@@ -129,7 +146,12 @@ it.each<EditorState['access']>([
   'viewer',
 ])('an outside chart change supplying columns retires the request for an %s', (access) => {
   const start = { ...waitingState(), access };
-  const project = newChartFromText('State,Rent\nIllinois,1200\nIowa,900');
+  const project = pastedProject(
+    dataTable([
+      { State: 'Illinois', Rent: 1200 },
+      { State: 'Iowa', Rent: 900 },
+    ]),
+  );
   const action: EditorAction = {
     type: 'outsideChartChanged',
     base: start.history.present,
@@ -142,7 +164,12 @@ it.each<EditorState['access']>([
 
 it('redo supplying columns retires a request made on the empty project', () => {
   const start = waitingState();
-  const project = newChartFromText('State,Rent\nIllinois,1200\nIowa,900');
+  const project = pastedProject(
+    dataTable([
+      { State: 'Illinois', Rent: 1200 },
+      { State: 'Iowa', Rent: 900 },
+    ]),
+  );
   const withRedo = {
     ...start,
     history: { ...start.history, future: [{ project, label: 'Replace data' }] },

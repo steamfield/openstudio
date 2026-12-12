@@ -3,13 +3,14 @@
 import candidates from '@openstudio/assistant/test/recordings/openai/session-candidates.json';
 import { applyOperations } from '@openstudio/core/operations/apply';
 import type { OperationCall } from '@openstudio/core/operations/types';
-import { newProject } from '@openstudio/core/project';
-import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
+import { referencePatterns } from '@openstudio/core/samples/patterns';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
 import { afterEach, expect, it, vi } from 'vitest';
 import { svgDataUrl } from '../shared/svg-data-url';
 import { openStore } from '../store/open-store';
 import { forgetProvider, openSentOptions } from '../test/assistant';
+import { assistantChart, assistantTable } from '../test/assistant-projects';
 import { holdChartLock } from '../test/chart-lock';
 import { renderStudio } from '../test/studio';
 import { readDocument } from '../test/visualize-step';
@@ -108,6 +109,7 @@ it('removes the entry after importing a points-only map with no rows', async () 
   await expect.element(entry).toBeVisible();
   const mapSpec = referencePatterns.find(({ id }) => id === 'map')?.spec;
   if (!mapSpec || !('type' in mapSpec) || mapSpec.type !== 'map') throw new Error('Missing map.');
+  // A specifically authored points-only map tests importing a document with no source rows.
   const spec = {
     ...mapSpec,
     data: [],
@@ -144,15 +146,7 @@ it.each([
   'table',
 ])('draws each candidate from a %s, picks into Visualize and restores the whole chart with one named Undo', async (kind) => {
   provider();
-  const project = newProject(
-    kind === 'chart'
-      ? structuredClone(revenueSpec)
-      : {
-          type: 'table',
-          data: structuredClone(revenueSpec.data),
-          columns: [{ key: 'year' }, { key: 'revenue' }, { key: 'company' }],
-        },
-  );
+  const project = kind === 'chart' ? assistantChart() : pastedProject(assistantTable);
   const studio = await renderStudio({ hash: '#/data', project });
   const before = await readDocument(studio);
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
@@ -208,7 +202,7 @@ it.each([
 
 it('Picks a finished suggestion while the next is still building', async () => {
   const network = provider(candidates.exchanges, 1);
-  const project = newProject(structuredClone(revenueSpec));
+  const project = assistantChart();
   const studio = await renderStudio({ hash: '#/data', project });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio);

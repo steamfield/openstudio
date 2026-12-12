@@ -1,3 +1,4 @@
+import { checkTitleFrames, titlePosition } from './desk.test-support';
 /**
  * The pinned hero chart in Chromium, part two: Title field sizing and focus, redraws as the title is typed, chart type and
  * highlight presses, and the inspector-edge pin.
@@ -242,19 +243,8 @@ describe('the pinned hero chart', () => {
     await expect.element(field).toHaveFocus();
     const viewport = window.visualViewport;
     if (!viewport) throw new Error('Chromium did not expose its visual viewport.');
-    const position = () => ({
-      scrollY: window.scrollY,
-      title: field.element().getBoundingClientRect().top,
-    });
-    const checkFrames = async () => {
-      const before = position();
-      await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS + 1);
-      expect(position()).toEqual(before);
-      for (let frame = 0; frame < 3; frame++) {
-        await new Promise(requestAnimationFrame);
-        expect(position()).toEqual(before);
-      }
-    };
+    const position = () => titlePosition(field);
+    const checkFrames = () => checkTitleFrames(field);
     await checkFrames();
     window.scrollBy({ top: 60, behavior: 'instant' });
     const manual = position();

@@ -1,5 +1,6 @@
 /** `mapDataChecks`: the blocking checks, one case per row of the RFC table. */
 import { describe, expect, it } from 'vitest';
+import { dataTable } from '../../test/generate/tables-custom';
 import { mapDataChecks } from './data-checks';
 import {
   geoOf,
@@ -30,7 +31,7 @@ describe('mapDataChecks', () => {
   describe('one case per row of the RFC table', () => {
     it('too-few-columns blocks a table with one column', () => {
       const issues = mapDataChecks({
-        rows: [{ State: 'Texas' }, { State: 'Ohio' }],
+        rows: dataTable([{ State: 'Texas' }, { State: 'Ohio' }]).rows,
         fields: { State: 'text' },
         kind: 'choropleth',
       });
@@ -47,14 +48,14 @@ describe('mapDataChecks', () => {
 
     it('no-place-column names the closest column and offers choose-columns then change-geography', () => {
       const issues = mapDataChecks({
-        rows: [
+        rows: dataTable([
           { Name: 'California', Rate: 1 },
           { Name: 'Texas', Rate: 2 },
           { Name: 'Narnia', Rate: 3 },
           { Name: 'Gotham', Rate: 4 },
           { Name: 'Atlantis', Rate: 5 },
           { Name: 'Mordor', Rate: 6 },
-        ],
+        ]).rows,
         fields: { Name: 'text', Rate: 'number' },
         kind: 'choropleth',
         geography: usStates,
@@ -100,10 +101,10 @@ describe('mapDataChecks', () => {
 
     it('places-in-headers blocks when three column names are places', () => {
       const issues = mapDataChecks({
-        rows: [
+        rows: dataTable([
           { Year: '2020', Texas: 1, Ohio: 2, Utah: 3 },
           { Year: '2021', Texas: 4, Ohio: 5, Utah: 6 },
-        ],
+        ]).rows,
         fields: { Year: 'text', Texas: 'number', Ohio: 'number', Utah: 'number' },
         kind: 'choropleth',
         geography: usStates,
@@ -122,6 +123,7 @@ describe('mapDataChecks', () => {
 
     it('several-rows-per-place names Year and offers keep-one-value, Sum and Average', () => {
       const issues = mapDataChecks({
+        // Pasting these cells would change their types or values.
         rows: [
           { State: 'California', Year: 2020, Rate: 1 },
           { State: 'California', Year: 2021, Rate: 2 },
@@ -152,13 +154,13 @@ describe('mapDataChecks', () => {
 
     it('county-needs-state blocks county names that repeat across states', () => {
       const issues = mapDataChecks({
-        rows: [
+        rows: dataTable([
           { County: 'Lane County', Rate: 1 },
           { County: 'Benton County', Rate: 2 },
           { County: 'Salt Lake County', Rate: 3 },
           { County: 'Wasatch County', Rate: 4 },
           { County: 'Washington County', Rate: 5 },
-        ],
+        ]).rows,
         fields: { County: 'text', Rate: 'number' },
         kind: 'choropleth',
         geography: usCounties,
@@ -185,10 +187,10 @@ describe('mapDataChecks', () => {
         ]),
       );
       const issues = mapDataChecks({
-        rows: [
+        rows: dataTable([
           { County: 'Baltimore', Rate: 1 },
           { County: 'Anne Arundel', Rate: 2 },
-        ],
+        ]).rows,
         fields: { County: 'text', Rate: 'number' },
         kind: 'choropleth',
         geography: { name: 'US counties', index: baltimore, keyParts: 2 },
@@ -207,11 +209,11 @@ describe('mapDataChecks', () => {
 
     it('value-is-text on a symbol map says to read the size column as a number to size by it', () => {
       const issues = mapDataChecks({
-        rows: [
+        rows: dataTable([
           { City: 'Austin', Lat: 30.3, Lon: -97.7, Visits: '1,204' },
           { City: 'Dayton', Lat: 39.8, Lon: -84.2, Visits: '880' },
           { City: 'Provo', Lat: 40.2, Lon: -111.7, Visits: '312*' },
-        ],
+        ]).rows,
         fields: { City: 'text', Lat: 'number', Lon: 'number', Visits: 'text' },
         kind: 'symbolMap',
         geography: usStates,
@@ -231,12 +233,12 @@ describe('mapDataChecks', () => {
 
     it('value-is-text blocks a value column of "4.2%" and "1,204" cells', () => {
       const issues = mapDataChecks({
-        rows: [
+        rows: dataTable([
           { State: 'California', Rate: '4.2%' },
           { State: 'Texas', Rate: '1,204' },
           { State: 'Ohio', Rate: '3.3%' },
           { State: 'Utah', Rate: 'n/a' },
-        ],
+        ]).rows,
         fields: { State: 'text', Rate: 'text' },
         kind: 'choropleth',
         geography: usStates,
@@ -256,11 +258,11 @@ describe('mapDataChecks', () => {
 
     it('no-value-column blocks a table whose only other column is a date', () => {
       const issues = mapDataChecks({
-        rows: [
+        rows: dataTable([
           { State: 'California', Day: '2020-01-01' },
           { State: 'Texas', Day: '2020-01-02' },
           { State: 'Ohio', Day: '2020-01-03' },
-        ],
+        ]).rows,
         fields: { State: 'text', Day: 'date' },
         kind: 'choropleth',
         geography: usStates,
@@ -278,10 +280,10 @@ describe('mapDataChecks', () => {
 
     it('no-coordinates blocks a symbol map with no latitude and longitude columns', () => {
       const issues = mapDataChecks({
-        rows: [
+        rows: dataTable([
           { Name: 'Springfield', Count: 3 },
           { Name: 'Shelbyville', Count: 5 },
-        ],
+        ]).rows,
         fields: { Name: 'text', Count: 'number' },
         kind: 'symbolMap',
       });

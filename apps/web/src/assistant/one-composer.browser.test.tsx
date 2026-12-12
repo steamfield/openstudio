@@ -1,7 +1,5 @@
 /** Exercises the single request field through the real panel, editor and session. */
 import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { beforeAll, expect, it } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import {
@@ -13,6 +11,7 @@ import {
   WARM_ASSISTANT_TIMEOUT,
   warmAssistantPanel,
 } from '../test/assistant';
+import { assistantChart } from '../test/assistant-projects';
 import { holdChartLock } from '../test/chart-lock';
 import { buildFindDataChart, findDataKeys, proposalAnswers, sendFindData } from '../test/find-data';
 import { modelText, stubFindDataModel } from '../test/network/models';
@@ -129,7 +128,7 @@ it('Suggest charts clears the shared draft and adds candidates above it without 
     ...candidates(),
     () => modelText('Revenue differs across companies.'),
   ]);
-  const project = newProject(structuredClone(revenueSpec));
+  const project = assistantChart();
   const studio = await renderStudio({ hash: '#/data', project });
   await connectEndpoint(studio);
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
@@ -176,7 +175,7 @@ it('Suggest charts clears the shared draft and adds candidates above it without 
 it('rows and request preview stay with both composer actions', async () => {
   await findDataKeys({ model: false });
   const model = stubFindDataModel([...candidates(), () => modelText('Rows received.')]);
-  const project = newProject(structuredClone(revenueSpec));
+  const project = assistantChart();
   const studio = await renderStudio({ hash: '#/data', project });
   await connectEndpoint(studio);
   const composer = studio.getByRole('region', { name: 'Assistant request' });

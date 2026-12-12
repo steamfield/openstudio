@@ -1,6 +1,7 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import { newProject } from '@openstudio/core/project';
 import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { openDB } from 'idb';
@@ -102,11 +103,7 @@ test('Broadsheet redraws the title and one Undo and Redo restore the project sel
 
 const map = referencePatterns.find(({ id }) => id === 'map')?.spec;
 if (!map) throw new Error('Missing map sample');
-const table: TableSpec = {
-  type: 'table',
-  data: [{ Name: 'Alpha', Value: 10 }],
-  columns: [{ key: 'Name' }, { key: 'Value' }],
-};
+const table: TableSpec = tableSpec([{ Name: 'Alpha', Value: 10 }]);
 
 test.each([
   ['table', table],

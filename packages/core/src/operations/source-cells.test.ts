@@ -2,13 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';
 import { counter } from '../../test/fixtures/broken-recipe';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
+import { dataTable } from '../../test/generate/tables-custom';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
 import { newProject, prepareProject, type StudioProject } from '../project';
 import { applyOperation } from './apply';
 import type { OperationContext } from './types';
 
-const original = tableProject(importDelimited('country,value\nJapan,84.7\nBrazil,75.8', counter()));
+const original = tableProject(
+  importDelimited(
+    dataTable([
+      { country: 'Japan', value: '84.7' },
+      { country: 'Brazil', value: '75.8' },
+    ]).csv,
+    counter(),
+  ),
+);
 
 describe('data.setCells for one cell', () => {
   it('writes the value read in the column’s format and names the cell', () => {
@@ -76,7 +85,15 @@ function setCells(
 }
 
 const people = tableProject(
-  importDelimited('name,age,city\nAda,36,Lyon\nBo,41,Oslo\nCy,29,Rome\nDi,52,Kyiv', counter()),
+  importDelimited(
+    dataTable([
+      { name: 'Ada', age: '36', city: 'Lyon' },
+      { name: 'Bo', age: '41', city: 'Oslo' },
+      { name: 'Cy', age: '29', city: 'Rome' },
+      { name: 'Di', age: '52', city: 'Kyiv' },
+    ]).csv,
+    counter(),
+  ),
 );
 
 describe('data.setCells for a block', () => {

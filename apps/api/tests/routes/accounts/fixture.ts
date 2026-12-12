@@ -52,14 +52,7 @@ export async function fixture() {
 /** A fixture with the same service and request interfaces as a mounted account server. */
 export type Fixture = Awaited<ReturnType<typeof fixture>>;
 
-/** Asserts an entire success response, including an empty 204 body.
- * @throws Assertion errors when status or body differs.
- */
-export async function success(response: Response, status: number, body: unknown) {
-  expect([response.status, status === 204 ? await response.text() : await response.json()]).toEqual(
-    [status, body],
-  );
-}
+export { expectResponse as success } from '../../helpers/response';
 
 /** Asserts the complete refusal envelope with exact safe copy.
  * @throws Assertion errors when status or envelope differs.

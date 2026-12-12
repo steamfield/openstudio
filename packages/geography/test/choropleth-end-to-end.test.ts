@@ -73,6 +73,7 @@ const STATES: readonly [state: string, fips: string, rate: number][] = [
 ];
 
 it('attaches US states to a State, Rate choropleth, draws every state and reopens to the same map', async () => {
+  // Authored unattached map is the attach/save/reopen contract, including its exact state rates.
   const spec: GeoMapSpec = {
     type: 'map',
     data: STATES.map(([State, , Rate]) => ({ State, Rate })),

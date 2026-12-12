@@ -1,6 +1,7 @@
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 /** Canvas tools arm, place one note, and disarm on Escape or navigation. */
 
-import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { goToStep, goToTab } from '../../../test/data-step';
 import { expectUndo, readChartDocument } from '../../../test/refine-controls';
@@ -141,7 +142,7 @@ test('Text places one note and pressing the armed tool again adds nothing', asyn
 test('a non-temporal chart uses chart in its Range hint', async () => {
   const studio = await renderStudio({
     hash: '#/visualize/annotate',
-    project: refineProject('bar'),
+    project: chartProject('bar', { refine: 0 }),
   });
   await expect.element(tools(studio)).toBeVisible();
   await tools(studio).getByRole('button', { name: 'Range', exact: true }).click();
@@ -156,7 +157,7 @@ test('a non-temporal chart uses chart in its Range hint', async () => {
 test('donuts disable all tools while typed values stay available', async () => {
   const studio = await renderStudio({
     hash: '#/visualize/annotate',
-    project: refineProject('donut'),
+    project: chartProject('donut', { refine: 0 }),
   });
   await expect.element(tools(studio)).toBeVisible();
   for (const name of ['Text', 'Range', 'Line'])
@@ -195,7 +196,17 @@ test('coarse pointers explain how to disarm without Escape', async () => {
 test('Range and Line use the vertical numeric axis when categories occupy x', async () => {
   const studio = await renderStudio({
     hash: '#/visualize/annotate',
-    project: refineProject('column'),
+    project: chartProject('column', {
+      table: dataTable(
+        [
+          { company: 'Acme', revenue: 20 },
+          { company: 'Beta', revenue: 30 },
+          { company: 'Core', revenue: 40 },
+        ],
+        { roles: { labels: ['company'], values: ['revenue'] } },
+      ),
+      refine: 0,
+    }),
   });
   const range = tools(studio).getByRole('button', { name: 'Range', exact: true });
   await range.click();

@@ -1,5 +1,4 @@
 import 'fake-indexeddb/auto';
-import { readFileSync } from 'node:fs';
 import { encodeFontData } from '@openstudio/core/theme/files';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { createMemoryThemeStore } from '@openstudio/library/memory-theme-store';
@@ -9,11 +8,9 @@ import { expect, test } from 'vitest';
 import { openThemeStore, THEMES_DB } from '../store/open-theme-store';
 import { seedRawThemes } from '../test/storage';
 import { restoreThemeEntries, themeBackupEntries } from './theme-backup';
+import { fontBytes as bytes } from './theme-font.test-support';
 import { readThemeFile, saveTheme } from './theme-library';
 
-const bytes = new Uint8Array(
-  readFileSync(new URL(import.meta.resolve('@openstudio/fonts/files/IBMPlexMono-Regular.woff2'))),
-);
 function themeFor(assetId: string): StudioTheme {
   return {
     format: 'openstudio-theme',

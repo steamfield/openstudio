@@ -1,56 +1,14 @@
 /** Covers signed cookies, per-session CSRF and immediate access changes through real Better Auth. */
-import { Database } from 'bun:sqlite';
+
 import { afterEach, expect, setSystemTime, spyOn, test } from 'bun:test';
 import { createHmac } from 'node:crypto';
-import { createAuth, SESSION_CACHE_SECONDS, sessionCookieName } from '../../../src/accounts/auth';
-import { createBackoff } from '../../../src/accounts/backoff';
+import { SESSION_CACHE_SECONDS, sessionCookieName } from '../../../src/accounts/auth';
 import { createSessions, type SignInResult } from '../../../src/accounts/sessions';
 import { changeRole, createMember, removeMember, setPassword } from '../../../src/accounts/users';
-import { migrate } from '../../../src/db/migrate';
-import { MIGRATIONS } from '../../../src/db/migrations';
+import { identityFixture, password, secret } from './identity.test-support';
 
-const handles: Database[] = [];
-afterEach(() => {
-  for (const db of handles.splice(0)) db.close();
-  setSystemTime();
-});
-
-/** A valid password used by the real Argon2id hasher. */
-const password = 'twelve words are enough';
-/** The server secret used to check the complete CSRF derivation. */
-const secret = 'identity-tests-secret-at-least-32-characters';
-
-/** Opens an isolated migrated database and the services a server shares.
- * @throws Database errors when the fixture cannot be initialized.
- */
-function fixture(secure = false) {
-  const db = new Database(':memory:', { strict: true });
-  handles.push(db);
-  db.run('PRAGMA foreign_keys = ON');
-  migrate(db, MIGRATIONS);
-  const auth = createAuth({
-    database: db,
-    secret,
-    secure,
-    origin: secure ? 'https://studio.example.org' : 'http://localhost:6170',
-    passwords: {
-      hash: (value) => Bun.password.hash(value, { algorithm: 'argon2id' }),
-      verify: (value, hash) => Bun.password.verify(value, hash),
-    },
-  });
-  const backoff = createBackoff(() => Date.now());
-  const sessions = createSessions({ auth, db, backoff, secret, now: () => Date.now() });
-  return {
-    db,
-    auth,
-    backoff,
-    sessions,
-    now: () => Date.now(),
-    advance: (ms: number) => {
-      setSystemTime(Date.now() + ms);
-    },
-  };
-}
+afterEach(() => setSystemTime());
+const fixture = (secure = false) => identityFixture(secure, true);
 
 /** Builds request cookies from every Set-Cookie header returned by Better Auth. */
 function cookieHeaders(headers: Headers): Headers {

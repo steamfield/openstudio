@@ -1,4 +1,5 @@
 /** The real CLI creates accounts files, protects setup and releases resources on SIGTERM. */
+
 import { Database } from 'bun:sqlite';
 import { afterEach, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
@@ -9,6 +10,8 @@ import { readServerTag } from '@openstudio/library/location';
 import { MIGRATIONS } from '../../../src/db/migrations';
 import { PASSWORD } from '../../helpers/accounts';
 import { processHarness } from '../../helpers/process';
+import { upstream } from '../../helpers/upstream';
+import { wireUpstreams } from '../../helpers/upstream.test-support';
 
 const harness = processHarness();
 const listeners: ReturnType<typeof Bun.serve>[] = [];
@@ -51,22 +54,12 @@ async function fixture() {
 }
 
 test.each([
-  false,
-  true,
-])('accounts startup and shutdown preserve token files in Docker=%s', async (docker) => {
-  const telemetryRequests: { method: string; url: string; body: string }[] = [];
-  const telemetry = Bun.serve({
-    hostname: '127.0.0.1',
-    port: 0,
-    async fetch(request) {
-      telemetryRequests.push({
-        method: request.method,
-        url: request.url,
-        body: await request.text(),
-      });
-      return Response.json({ ok: true });
-    },
-  });
+  'false',
+  'true',
+])('accounts startup and shutdown preserve token files in Docker=%s', async (mode) => {
+  const docker = mode === 'true';
+  const network = upstream();
+  const telemetry = network.listen();
   listeners.push(telemetry);
   const { folder, assets } = await fixture();
   const privateDir = join(folder, '.openstudio');
@@ -127,7 +120,7 @@ test.each([
   });
   running.child.kill('SIGTERM');
   expect(await running.exited).toBe(0);
-  expect(telemetryRequests).toEqual([]);
+  expect(await network.sent()).toEqual([]);
   expect(existsSync(join(privateDir, 'lock'))).toBe(false);
   const records: { route?: string; requestId?: string }[] = (
     await readFile(join(privateDir, 'logs/server.log'), 'utf8')
@@ -285,3 +278,5 @@ async function connectAgent(origin: string, code: string) {
   ]);
   return { cookie, tag };
 }
+
+wireUpstreams();

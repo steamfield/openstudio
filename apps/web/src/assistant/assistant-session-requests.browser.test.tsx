@@ -6,12 +6,11 @@ import modelsRecording from '@openstudio/assistant/test/recordings/openai/accept
 import suggestTitleRecording from '@openstudio/assistant/test/recordings/openai/session-suggest-title.json';
 import twiceFailedRecording from '@openstudio/assistant/test/recordings/openai/session-twice-failed.json';
 import twoParallelCallsRecording from '@openstudio/assistant/test/recordings/openai/two-parallel-calls.json';
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { deleteDB } from 'idb';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { editorReducer, initialEditorState } from '../editor/state/state';
+import { assistantChart } from '../test/assistant-projects';
 import { UNEXPECTED_STOP_COPY } from './assistant-copy';
 import { createAssistantSession } from './assistant-session';
 import {
@@ -46,7 +45,7 @@ function crashingStream(): Response {
 describe('createAssistantSession', () => {
   it('builds preview matching the exact request body sent to fetch without the key', async () => {
     await deleteDB(KEYS_DATABASE);
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     const { requests } = stubProviderFetch((request, signal) => {
       if (request.url.endsWith('/models'))
         return replayExchange(modelsRecording.exchanges[0], signal);
@@ -91,7 +90,7 @@ describe('createAssistantSession', () => {
   });
 
   it('ignores a request of only whitespace without sending anything', async () => {
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     const { requests } = stubProviderFetch((request, signal) => {
       if (request.url.endsWith('/models'))
         return replayExchange(modelsRecording.exchanges[0], signal);
@@ -107,7 +106,7 @@ describe('createAssistantSession', () => {
   });
 
   it('applying a suggested title sets it and clears the suggestions', async () => {
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     let chatTurn = 0;
     stubProviderFetch((request, signal) => {
       if (request.url.endsWith('/models'))
@@ -128,7 +127,7 @@ describe('createAssistantSession', () => {
   });
 
   it('aborts a held reply when the chart lock is lost', async () => {
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     let held: ReturnType<typeof createHeldStreamResponse> | undefined;
     stubProviderFetch((request, signal) => {
       if (request.url.endsWith('/models'))
@@ -149,11 +148,8 @@ describe('createAssistantSession', () => {
   });
 
   it('resets editor assistant state on chartOpened and imported while keeping it on outsideChartChanged', () => {
-    const first = newProject(structuredClone(revenueSpec));
-    const outside = newProject({
-      ...structuredClone(revenueSpec),
-      chrome: { ...revenueSpec.chrome, title: 'Updated outside' },
-    });
+    const first = assistantChart();
+    const outside = assistantChart({ title: 'Updated outside' });
     const record: AssistantRecord = {
       sendRows: true,
       transcript: { entries: [{ role: 'you', id: 'u1', text: 'Keep me' }] },
@@ -197,9 +193,9 @@ describe('createAssistantSession', () => {
   });
 });
 
-describe('fix-review regressions', () => {
+describe('reply failures and requests across provider connections', () => {
   it('keeps the failed copy when an operation repeats its refusal before any change', async () => {
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     const initialHistory = harness.state().history;
     stubProviderFetch((request, signal) => {
       if (request.url.endsWith('/models'))
@@ -228,7 +224,7 @@ describe('fix-review regressions', () => {
   it('keeps the unexpected copy when a reply crashes before any change', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     onTestFinished(() => errors.mockRestore());
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     const initialHistory = harness.state().history;
     stubProviderFetch((request, signal) =>
       request.url.endsWith('/models')
@@ -269,7 +265,7 @@ describe('fix-review regressions', () => {
       }
       return replayExchange(twoParallelCallsRecording.exchanges[1], signal);
     });
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     const session = await connectedSession(harness);
     session.send('Before expiry');
     await expect.poll(() => session.view().running).toBe(false);
@@ -321,7 +317,7 @@ describe('fix-review regressions', () => {
 
   it('leaves the body out of a preview made before connecting, then matches the first send', async () => {
     await deleteDB(KEYS_DATABASE);
-    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const harness = liveEditorDeps(assistantChart());
     const { requests } = stubProviderFetch((request, signal) =>
       replayExchange(
         request.url.endsWith('/models')

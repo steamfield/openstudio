@@ -37,7 +37,6 @@ test.each(modes)('%s writes link to the public editor', async (mode) => {
     logger: createLogger('silent'),
     mcp: {
       origin: mcpOrigin(args),
-      now: deps.clock.now,
       newId: () => 'public-chart',
       render: null,
     },

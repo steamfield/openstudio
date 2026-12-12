@@ -3,24 +3,15 @@
  * history that waits for it, without an undo step, without arming autosave and without touching
  * the rest of the editor state.
  */
-import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { attachGeography } from '@openstudio/core/geography/attach';
 import { needsGeography } from '@openstudio/core/geography/reference';
-import {
-  type BundledGeographyId,
-  REGION_KEY_FIELD,
-  UNATTACHED_TOPOLOGY,
-} from '@openstudio/core/geography/types';
+import type { BundledGeographyId } from '@openstudio/core/geography/types';
 import { applyOperation } from '@openstudio/core/operations/apply';
-import {
-  newProject,
-  parseProject,
-  type StudioProject,
-  serializeProject,
-} from '@openstudio/core/project';
+import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
 import { mapOf } from '@openstudio/core/spec-kind';
 import { loadGeography } from '@openstudio/geography/load';
 import { describe, expect, it } from 'vitest';
+import { unattachedMap } from '../../test/fixtures/editor-map-projects';
 import { run, titled } from '../../test/fixtures/editor-state-fixtures';
 import { type EditorState, editorReducer, initialEditorState } from './state';
 
@@ -28,23 +19,10 @@ const CONTEXT = { now: () => 0, newId: () => 'id-1' };
 
 /** A bundled map as a saved file holds it: boundaries not attached. */
 function waitingMap(id: BundledGeographyId): StudioProject {
-  const spec: GeoMapSpec = {
-    type: 'map',
-    data: [
-      { State: 'Texas', Rate: 4.2 },
-      { State: 'Ohio', Rate: 3.1 },
-    ],
-    geo: { features: structuredClone(UNATTACHED_TOPOLOGY) },
-    encoding: {
-      key: { field: REGION_KEY_FIELD, type: 'nominal' },
-      color: { field: 'Rate', type: 'quantitative' },
-    },
-    chrome: { title: 'Rates' },
-  };
-  return {
-    ...newProject(spec),
-    geography: { source: { kind: 'bundled', id }, match: { columns: ['State'] } },
-  };
+  return unattachedMap(id, 'State', [
+    { State: 'Texas', Rate: 4.2 },
+    { State: 'Ohio', Rate: 3.1 },
+  ]);
 }
 
 /** A US states map as the library stores it: saved once attached, read back without boundaries. */

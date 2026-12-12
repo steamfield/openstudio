@@ -2,18 +2,10 @@
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { referencePatterns } from '../../samples/patterns';
 import { ratesTable } from '../../test/fixtures/phase-3-projects';
+import { stockTable } from '../../test/fixtures/stock-table';
 import type { ColumnMeta, StoredTableColumn } from '../project-format/types';
 import { moveColumn, tableFields, withColumnHidden, withColumnShown } from './columns';
-
-/** The stock sample: six columns over data that also holds a `flows` field no column shows. */
-function stockTable(): TableSpec {
-  const spec = referencePatterns.find(({ id }) => id === 'table')?.spec;
-  if (!spec || !('type' in spec) || spec.type !== 'table')
-    throw new Error('The stock table sample is missing from the reference patterns.');
-  return spec;
-}
 
 const stock = stockTable();
 const byKey = Object.fromEntries(stock.columns.map((column) => [column.key, column]));

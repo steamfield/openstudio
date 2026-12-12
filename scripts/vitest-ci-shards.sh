@@ -24,9 +24,15 @@ const cpus = list.split(',').flatMap((range) => {
   const [first, last = first] = range.split('-').map(Number);
   return Array.from({ length: last - first + 1 }, (_, offset) => first + offset);
 });
+// Consecutive CPU IDs on the hybrid runner group the two low-power cores together.
+// Deal one CPU per shard per pass, reversing the last pass to spread those cores.
 const width = Math.max(1, Math.min(3, Math.floor(cpus.length / 6)));
 for (let shard = 0; shard < 6; shard++) {
-  console.log(Array.from({ length: width }, (_, offset) => cpus[(shard * width + offset) % cpus.length]).join(','));
+  const selected = Array.from({ length: width }, (_, pass) => {
+    const slot = pass > 0 && pass === width - 1 ? 5 - shard : shard;
+    return cpus[(pass * 6 + slot) % cpus.length];
+  });
+  console.log(selected.join(','));
 }
 JS
   ) || exit $?

@@ -6,6 +6,7 @@ import {
   westOnly,
 } from '../test/fixtures/broken-recipe';
 import { expectEdit } from '../test/fixtures/operation-assertions';
+import { dataTable } from '../test/generate/tables-custom';
 import { importDelimited } from './document';
 import { tableProject } from './new-chart';
 import { parseProject, prepareProject, type StudioProject, serializeProject } from './project';
@@ -87,7 +88,14 @@ describe('preparing with a broken step', () => {
 });
 
 const table = tableProject(
-  importDelimited('Region,year,value\nWest,2024,4\nEast,2024,6\nWest,2025,5', counter()),
+  importDelimited(
+    dataTable([
+      { Region: 'West', year: '2024', value: '4' },
+      { Region: 'East', year: '2024', value: '6' },
+      { Region: 'West', year: '2025', value: '5' },
+    ]).csv,
+    counter(),
+  ),
 );
 
 describe('the recipe column check, by step kind', () => {
@@ -148,7 +156,13 @@ describe('column changes while a step is broken', () => {
    */
   function brokenBar(): StudioProject {
     const start = tableProject(
-      importDelimited('Region,Value,Note,Extra\nNorth,10,s1,a\nSouth,20,s2,b', counter('r')),
+      importDelimited(
+        dataTable([
+          { Region: 'North', Value: '10', Note: 's1', Extra: 'a' },
+          { Region: 'South', Value: '20', Note: 's2', Extra: 'b' },
+        ]).csv,
+        counter('r'),
+      ),
     );
     const bar = afterOperation(start, 'chartType.choose', {
       type: 'column',
@@ -159,7 +173,13 @@ describe('column changes while a step is broken', () => {
       conditions: [{ column: 'Extra', op: 'isNotEmpty' }],
     });
     const published = { ...filtered, published: { columns: ['Region', 'Value', 'Note'] } };
-    const imported = importDelimited('Region,Value,Note\nNorth,11,s1\nSouth,21,s2', counter('n'));
+    const imported = importDelimited(
+      dataTable([
+        { Region: 'North', Value: '11', Note: 's1' },
+        { Region: 'South', Value: '21', Note: 's2' },
+      ]).csv,
+      counter('n'),
+    );
     return afterOperation(published, 'data.replaceData', { imported, mapping: {} });
   }
 

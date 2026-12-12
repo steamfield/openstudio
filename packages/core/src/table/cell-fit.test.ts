@@ -2,6 +2,7 @@
 import { type ColumnConfig, isTableSpec, type TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';
+import { tableSpec } from '../../test/generate/tables-custom';
 import { countriesTable } from '../../test/table-fixtures';
 import {
   CELL_VISUALIZATIONS,
@@ -60,6 +61,7 @@ function record(
 
 /** A one-column table over `values`, with optional spec overrides such as `fields` or `theme`. */
 function tableOfValues(values: unknown[], overrides: Partial<TableSpec> = {}): TableSpec {
+  // Keep these authored columns and their settings when reading the table.
   return {
     type: 'table',
     data: values.map((value) => ({ v: value as never })),
@@ -286,7 +288,7 @@ describe('cellVisualization', () => {
 });
 
 it('says a table with no columns has none when asked for a column', () => {
-  expect(() => cellVisualizationFit({ type: 'table', data: [], columns: [] }, 0)).toThrow(
+  expect(() => cellVisualizationFit(tableSpec([]), 0)).toThrow(
     new RangeError('Column 0 is not in this table, which has no columns.'),
   );
 });

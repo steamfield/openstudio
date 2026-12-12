@@ -1,8 +1,7 @@
 /** A "What changed" click reopens a hidden inspector only when its control is on a Visualize tab. */
-
 import type { OperationCall } from '@openstudio/core/operations/types';
-import { newProject } from '@openstudio/core/project';
-import { rates } from '@openstudio/core/test/fixtures/phase-3-projects';
+import { chartProject } from '@openstudio/core/test/generate/charts';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, expect, test } from 'vitest';
 import { forgetKey } from '../assistant/keys/vault';
 import { connectEndpoint, recordedReply } from '../test/assistant';
@@ -22,7 +21,16 @@ function provider(call: OperationCall) {
 async function withHiddenInspector(call: OperationCall, { width = 1440, hide = true } = {}) {
   provider(call);
   const studio = await renderStudio({
-    project: newProject(rates),
+    project: chartProject('line', {
+      refine: 0,
+      table: dataTable(
+        [
+          { Year: '2023', Rate: 0.2, Region: 'North' },
+          { Year: '2024', Rate: 0.3, Region: 'South' },
+        ],
+        { roles: { labels: ['Year'], values: ['Rate'] } },
+      ),
+    }),
     viewport: { width, height: 900 },
   });
   const toggle = studio.getByRole('button', { name: 'Inspector', exact: true });

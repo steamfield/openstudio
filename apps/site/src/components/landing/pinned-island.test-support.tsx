@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { renderToString } from 'react-dom/server';
 import { expect, onTestFinished } from 'vitest';
 import { type Locator, page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
@@ -39,4 +40,19 @@ export function contractRead<Panel>(island: Locator, panelOf: (island: Locator) 
       .element()
       .getAttribute('aria-label'),
   };
+}
+
+/** Read the same server-rendered island and panel as the live contract, then remove its DOM. */
+export function contractServer<Panel>(
+  Island: ComponentType<{ label: string }>,
+  panelOf: (island: Locator) => Panel,
+) {
+  const container = document.createElement('div');
+  container.innerHTML = renderToString(<Island label="Contract server" />);
+  document.body.append(container);
+  try {
+    return contractRead(region('Contract server'), panelOf);
+  } finally {
+    container.remove();
+  }
 }

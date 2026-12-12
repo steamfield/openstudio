@@ -1,6 +1,5 @@
 /** A map's match report and data checks, read from its prepared rows against the loaded set. */
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+// The authored six-shape set and odd source cells pin the exact match reports and refusal branches.
 import {
   choroplethProject,
   STATE_ROWS,
@@ -13,6 +12,7 @@ import {
   run,
   symbolMapOf,
 } from '@openstudio/core/test/fixtures/symbol-map-tables';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { describe, expect, it } from 'vitest';
 import { mapDataOf } from './map-data';
 
@@ -121,7 +121,7 @@ describe('mapDataOf', () => {
   });
 
   it('has neither a report nor issues for a chart that is not a map', () => {
-    expect(mapDataOf(newProject(revenueSpec), US_STATES)).toEqual({
+    expect(mapDataOf(chartProject('line', { refine: 0 }), US_STATES)).toEqual({
       report: undefined,
       issues: [],
     });

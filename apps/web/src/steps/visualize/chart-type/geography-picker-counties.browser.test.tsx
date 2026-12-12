@@ -5,12 +5,12 @@
  * undo step. County names repeat across states (Orange, Washington, Cook), so County alone matches
  * fewer than half the rows.
  */
+
 import { describe, expect, test } from 'vitest';
 import { goToTab, importData } from '../../../test/data-step';
 import { renderStudio } from '../../../test/studio';
-import type { Studio } from '../../../test/visualize-step';
+import { geographyPicker as picker, type Studio } from '../../../test/visualize-step';
 
-const PICKER_NAME = 'Choose a geography for the map';
 const SETS = ['World countries', 'US states', 'US counties', 'Europe countries'] as const;
 
 const COUNTIES = [
@@ -35,10 +35,6 @@ const COUNTY_TWO_STATES_TABLE = [
   'County,State,Postal,Value',
   ...COUNTIES.map((row) => row.join(',')),
 ].join('\n');
-
-function picker(studio: Studio) {
-  return studio.getByRole('dialog', { name: PICKER_NAME, exact: true });
-}
 
 function undoButton(studio: Studio) {
   return studio.getByRole('button', { name: 'Undo', exact: true });

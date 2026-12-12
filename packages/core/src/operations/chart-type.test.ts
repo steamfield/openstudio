@@ -3,11 +3,12 @@ import { revenueSpec } from '../../samples/patterns';
 import { LOADED_SETS } from '../../test/fixtures/map-geographies';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { rates } from '../../test/fixtures/phase-3-projects';
+import { pastedProject } from '../../test/generate/projects';
+import { dataTable } from '../../test/generate/tables-custom';
 import { readAssignment } from '../chart-types/assign';
 import { chartTypeDef } from '../chart-types/registry';
 import { CompositionError } from '../composition';
 import { REGION_KEY_FIELD } from '../geography/types';
-import { newChartFromText } from '../new-chart';
 import { newProject, type StudioProject, updateSpec } from '../project';
 import { applyOperation } from './apply';
 import type { OperationName } from './types';
@@ -136,8 +137,12 @@ describe('Choosing between map types', () => {
     if (!result.ok) throw new Error(result.message);
     return result;
   };
-  const cities = newChartFromText(
-    'City,State,Lat,Lon,Visits\nAustin,Texas,30.27,-97.74,120\nColumbus,Ohio,39.96,-83,80\nDC,Washington DC,38.9,-77,60',
+  const cities = pastedProject(
+    dataTable([
+      { City: 'Austin', State: 'Texas', Lat: '30.27', Lon: '-97.74', Visits: '120' },
+      { City: 'Columbus', State: 'Ohio', Lat: '39.96', Lon: '-83', Visits: '80' },
+      { City: 'DC', State: 'Washington DC', Lat: '38.9', Lon: '-77', Visits: '60' },
+    ]),
   );
 
   it('keeps the place fixes of symbols moved onto regions through a choropleth and back', () => {

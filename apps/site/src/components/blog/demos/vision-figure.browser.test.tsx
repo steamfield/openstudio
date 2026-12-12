@@ -5,10 +5,11 @@
  * visits every option once.
  */
 import { simulateColorBlindness } from '@opendata-ai/openchart-core';
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { sampleProject } from '../../../lib/studio-demo';
+import { recordChecked } from '../../../test/radio-history';
 import '../../../styles/global.css';
 import { holdClock, playUntil, preferReducedMotion } from '../../../demo/test/landing-demo';
 import {
@@ -135,20 +136,7 @@ describe('the vision figure', () => {
     await render(<Figure />);
     const { drawing, replay } = figure();
     await expect.element(drawing).toBeVisible();
-    const shown: string[] = [];
-    const read = () =>
-      page
-        .getByRole('radio')
-        .elements()
-        .filter((radio) => (radio as HTMLInputElement).checked)
-        .map((radio) => radio.parentElement?.textContent ?? '')[0] ?? '';
-    shown.push(read());
-    const observer = new MutationObserver(() => {
-      const now = read();
-      if (now !== shown.at(-1)) shown.push(now);
-    });
-    observer.observe(document.body, { subtree: true, childList: true, attributes: true });
-    onTestFinished(() => observer.disconnect());
+    const shown = recordChecked();
     const error = vi.spyOn(console, 'error');
     await playUntil(replay);
     expect(error).not.toHaveBeenCalled();

@@ -6,28 +6,17 @@
  * from the check that US counties stays under the limit.
  */
 import { expect, test } from 'bun:test';
-import { readFile } from 'node:fs/promises';
 import type { CallToolResult } from '@modelcontextprotocol/server';
-import type { StaticFont } from '@opendata-ai/openchart-vanilla/static-png';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import type { StudioProject } from '@openstudio/core/project';
-import { FONT_FILES } from '@openstudio/fonts';
 import { loadGeography } from '@openstudio/geography/load';
 import { wardGrid, wardGridOfSize } from '@openstudio/geography/test/generated-uploads';
 import { uploadedChoropleth } from '@openstudio/geography/test/uploaded-project';
 import { saveChart } from '../../src/mcp/chart-target';
 import { mapWeight, pictureLeftOut, WRITE_PICTURE_LIMIT } from '../../src/mcp/map-weight';
-import { createRenderDeps } from '../../src/mcp/render';
 import { mcpClient } from '../helpers/mcp-client';
-
-const fonts: StaticFont[] = await Promise.all(
-  FONT_FILES.map(async (face) => ({
-    ...face,
-    data: await readFile(new URL(import.meta.resolve(`@openstudio/fonts/files/${face.file}`))),
-  })),
-);
-const render = createRenderDeps(fonts);
+import { render } from './render.test-support';
 
 /** A 20-row ward choropleth on an uploaded file whose text is `text`. */
 function wardMap(text: string): StudioProject {

@@ -221,6 +221,7 @@ describe('chartType.choose with symbolMap', () => {
   });
 
   it('refuses a table with columns and no rows, saying it has no rows', () => {
+    // A real paste refuses empty data before this check runs.
     const noRows = newProject({
       type: 'table',
       data: [],
@@ -251,12 +252,21 @@ describe('deriveChartType for symbol maps', () => {
   };
 
   it('names a map with a points layer placed by coordinates and no region color a symbol map', () => {
-    expect(deriveChartType({ type: 'map', data: [], geo, encoding: {}, points: coordinates })).toBe(
-      'symbolMap',
-    );
+    expect(
+      deriveChartType(
+        /* A real paste refuses empty data before this check runs. */ {
+          type: 'map',
+          data: [],
+          geo,
+          encoding: {},
+          points: coordinates,
+        },
+      ),
+    ).toBe('symbolMap');
   });
 
   it('names a map with a points layer keyed on Region id and no region color a symbol map', () => {
+    // Preserve the imported map geometry and channels without gallery defaults.
     const spec: GeoMapSpec = {
       type: 'map',
       data,
@@ -268,6 +278,7 @@ describe('deriveChartType for symbol maps', () => {
   });
 
   it('leaves a map with region colors, or points on another key, a plain map', () => {
+    // Preserve the imported map geometry and channels without gallery defaults.
     const colored: GeoMapSpec = {
       type: 'map',
       data,
@@ -278,6 +289,7 @@ describe('deriveChartType for symbol maps', () => {
       },
       points: coordinates,
     };
+    // Preserve the imported map geometry and channels without gallery defaults.
     const otherKey: GeoMapSpec = {
       type: 'map',
       data,
@@ -290,6 +302,7 @@ describe('deriveChartType for symbol maps', () => {
   });
 
   it('still names a map keyed on Region id with no points a choropleth', () => {
+    // Preserve the imported map geometry and channels without gallery defaults.
     const spec: GeoMapSpec = {
       type: 'map',
       data,

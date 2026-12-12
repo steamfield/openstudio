@@ -1,10 +1,10 @@
 /** Patch writes, figure sources, indexed refusals and area tool enforcement. */
-import { readFileSync } from 'node:fs';
 import type { ModelEvaluationCase } from '@openstudio/core/evaluation/model-case';
 import { applyOperations } from '@openstudio/core/operations/apply';
 import { parseProject } from '@openstudio/core/project';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { TurnEvent } from '../src/model-client';
+import { historicalProjectText } from '../test/project-fixtures';
 import { scriptedClient } from '../test/scripted-client';
 import { patchSpec } from './patch-spec';
 import { runModelCase } from './run-model-case';
@@ -12,10 +12,7 @@ import { runModelCase } from './run-model-case';
 const REFUSAL_WARNING =
   ' A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.';
 
-const fixture = readFileSync(
-  new URL('../../core/src/evaluation/fixtures/visits.studio.json', import.meta.url),
-  'utf8',
-);
+const fixture = historicalProjectText('visits.studio.json');
 const evaluation: ModelEvaluationCase = {
   name: 'Keep chart',
   project: 'visits.studio.json',

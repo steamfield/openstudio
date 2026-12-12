@@ -1,5 +1,6 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { newProject } from '@openstudio/core/project';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, test } from 'vitest';
 import { embedAssetURL } from '../../editor/commands/embed-download';
@@ -7,27 +8,20 @@ import { choose, columnButton, goToTab } from '../../test/data-step';
 import { captureProjectDownloadBytes, RENDERED_DOWNLOAD } from '../../test/document-menu';
 import { renderStudio } from '../../test/studio';
 import { goToStep } from '../../test/visualize-step';
+import { generatedChart } from '../steps.test-support';
 
-const chart: ChartSpec = {
-  mark: 'bar',
-  animation: false,
-  chrome: { title: 'Rates' },
-  data: [
-    { Year: '2023', Rate: 2, Region: 'North', Secret: 'private' },
-    { Year: '2025', Rate: 4, Region: 'South', Secret: 'private' },
-  ],
-  fields: {
-    Year: { type: 'text' },
-    Rate: { type: 'number' },
-    Region: { type: 'text' },
-    Secret: { type: 'text' },
-  },
-  encoding: {
-    x: { field: 'Year', type: 'ordinal' },
-    y: { field: 'Rate', type: 'quantitative' },
-    color: { field: 'Region', type: 'nominal' },
-  },
-};
+const chart: ChartSpec = generatedChart('grouped-column', {
+  table: dataTable(
+    [
+      { Year: '2023', Rate: 2, Region: 'North', Secret: 'private' },
+      { Year: '2025', Rate: 4, Region: 'South', Secret: 'private' },
+    ],
+    { roles: { labels: ['Year'], values: ['Rate'], groupBy: ['Region'] } },
+  ),
+  refine: 0,
+  title: 'Rates',
+  edits: [{ name: 'layout.setMotion', input: { choice: 'off' } }],
+});
 
 test('Get the data selects shipped columns, keeps one selected, and turns off', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
@@ -105,7 +99,15 @@ test('The embed download contains only the two selected CSV columns', async () =
 test('Offering a column survives removing it from the chart', async () => {
   const studio = await renderStudio({
     hash: '#/publish',
-    project: newProject({ ...chart, mark: 'line' }),
+    project: newProject(
+      generatedChart('line', {
+        table: dataTable(chart.data, {
+          roles: { labels: ['Year'], values: ['Rate'], groupBy: ['Region'] },
+        }),
+        title: 'Rates',
+        refine: 0,
+      }),
+    ),
   });
   await studio
     .getByRole('group', { name: 'Embed', exact: true })

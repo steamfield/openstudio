@@ -1,14 +1,11 @@
 /** Checks atomic patch refusal and JSON pointer assignment through the public evaluation baseline. */
-import { readFileSync } from 'node:fs';
 import { OperationInputError } from '@openstudio/core/operations/types';
 import { parseProject } from '@openstudio/core/project';
 import { expect, it } from 'vitest';
+import { historicalProjectText } from '../test/project-fixtures';
 import { patchSpec } from './patch-spec';
 
-const fixture = readFileSync(
-  new URL('../../core/src/evaluation/fixtures/visits.studio.json', import.meta.url),
-  'utf8',
-);
+const fixture = historicalProjectText('visits.studio.json');
 
 it.each([
   { input: null, message: 'patches must be a non-empty array of { pointer, value }.' },

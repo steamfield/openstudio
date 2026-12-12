@@ -2,12 +2,14 @@
 
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { newProject } from '@openstudio/core/project';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import { choose, openImport, type Studio } from '../../test/data-step';
 import { drag, fileTransfer } from '../../test/drag';
 import { expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 import { type FixtureSheet, workbookFile } from '../../test/xlsx-fixture';
+import { generatedChart } from '../steps.test-support';
 
 const SHEETS: FixtureSheet[] = [
   {
@@ -30,18 +32,18 @@ const SHEETS: FixtureSheet[] = [
 ];
 
 /** A line chart titled "Monthly sales" whose columns the workbook's sheets have too. */
-const salesChart: ChartSpec = {
-  mark: 'line',
-  data: [
-    { Month: 'Jan', Sales: 1 },
-    { Month: 'Feb', Sales: 2 },
-  ],
-  encoding: {
-    x: { field: 'Month', type: 'ordinal' },
-    y: { field: 'Sales', type: 'quantitative' },
-  },
-  chrome: { title: 'Monthly sales' },
-};
+const salesChart: ChartSpec = generatedChart('line', {
+  table: dataTable(
+    [
+      { Month: 'Jan', Sales: 1 },
+      { Month: 'Feb', Sales: 2 },
+    ],
+    { roles: { labels: ['Month'], values: ['Sales'] } },
+  ),
+  refine: 0,
+  title: 'Monthly sales',
+  edits: [],
+});
 
 /** A CSV of exactly 7,200,000 bytes and 48,000 rows, over the 5 MB limit. */
 function oversizedCsv(): File {

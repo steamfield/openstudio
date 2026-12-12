@@ -30,7 +30,8 @@ interface StudioOptions {
   viewport?: { width: number; height: number };
 }
 
-function setHash(hash: string): void {
+/** Sets a route before mounting the editor, without firing hashchange. */
+export function setHash(hash: string): void {
   const url = new URL(location.href);
   url.hash = hash;
   history.replaceState(null, '', url);
@@ -54,6 +55,7 @@ async function waitForMountedApp(studio: RenderResult): Promise<void> {
 export async function renderStudio({
   store: storeMode,
   hash,
+  // The default must match the exact sample seeded by bootstrap, including its title and row ids.
   project = newProject(structuredClone(revenueSpec)),
   charts = [],
   themes,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { after } from '../../test/fixtures/broken-recipe';
 import { run } from '../../test/fixtures/operation-assertions';
+import { dataTable } from '../../test/generate/tables-custom';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
 import type { StudioProject } from '../project';
@@ -89,13 +90,28 @@ describe('recipe.setFilter refusals', () => {
 function chartWithBrokenSort(): StudioProject {
   let id = 0;
   const newId = () => `n${++id}`;
-  const table = tableProject(importDelimited('Region,year,value\nWest,2024,4\nEast,2025,6', newId));
+  const table = tableProject(
+    importDelimited(
+      dataTable([
+        { Region: 'West', year: '2024', value: '4' },
+        { Region: 'East', year: '2025', value: '6' },
+      ]).csv,
+      newId,
+    ),
+  );
   const sorted = after(table, 'recipe.setSort', {
     by: [{ column: 'Region', direction: 'descending' }],
   });
   const assignment = { labels: ['year'], values: ['value'] };
   const lines = after(sorted, 'chartType.choose', { type: 'line', assignment });
-  const imported = importDelimited('year,value\n2024,7\n2025,8\n2026,0', newId);
+  const imported = importDelimited(
+    dataTable([
+      { year: '2024', value: '7' },
+      { year: '2025', value: '8' },
+      { year: '2026', value: '0' },
+    ]).csv,
+    newId,
+  );
   return after(lines, 'data.replaceData', { imported, mapping: {} });
 }
 

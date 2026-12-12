@@ -1,5 +1,8 @@
-import type { ReactElement } from 'react';
+import type { ComponentType, ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
+import { page } from 'vitest/browser';
+import { render } from 'vitest-browser-react';
+import type { DemoRenderOptions } from '../demo/test/describe-demo';
 
 /** Every heading, link, button, input and code block of the Editor panel, with its role, name and value. */
 export function read(root: Element) {
@@ -36,4 +39,23 @@ export function server(element: ReactElement) {
   } finally {
     root.remove();
   }
+}
+
+/** Mounts a sharing walkthrough and rebuilds it with the same reader options. */
+export async function shareView(
+  Component: ComponentType<DemoRenderOptions>,
+  title: string,
+  { autoplay = false, label, timing, script }: DemoRenderOptions,
+) {
+  const group = `Walkthrough: ${title}`;
+  const index = page.getByRole('group', { name: group, exact: true }).elements().length;
+  const wrapper = (auto: boolean) => (
+    <Component autoplay={auto} label={label} timing={timing} script={script} />
+  );
+  const rendered = await render(wrapper(autoplay));
+  return {
+    root: page.getByRole('group', { name: group, exact: true }).nth(index),
+    unmount: rendered.unmount,
+    rebuild: () => rendered.rerender(wrapper(!autoplay)),
+  };
 }

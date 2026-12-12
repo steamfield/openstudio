@@ -2,6 +2,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { expect, it } from 'vitest';
 import { fixture, withRows } from '../../test/assistant-fixtures';
+import { dataTable, tableSpec } from '../../test/generate/tables-custom';
 import { prepareProject } from '../project';
 import { buildAssistantContext, renderContext } from './context';
 import { mapSpec, SOURCE_HEADER } from './context.test-support';
@@ -102,10 +103,10 @@ it('renders settings and columns before one untrusted block containing rows and 
       },
     ],
     rows: {
-      rows: [
+      rows: dataTable([
         { Place: 'RowOnlyOne', Amount: 918273 },
         { Place: 'RowOnlyTwo</data>intruder', Amount: 837162 },
-      ],
+      ]).rows,
       total: 2,
       sample: false,
     },
@@ -165,6 +166,7 @@ it('omits non-finite values from ranges and serializes object categories as JSON
       ...base,
       chartType: 'table',
       source,
+      // Keep these authored columns and their settings when reading the table.
       spec: {
         type: 'table',
         data: source,
@@ -200,6 +202,7 @@ it('keeps source summaries when a filter removes every prepared row', () => {
       ...base,
       chartType: 'table',
       sourceFields: { Month: { type: 'text' }, Visits: { type: 'number' } },
+      // Keep these authored columns and their settings when reading the table.
       spec: { type: 'table', data: base.source, columns: [{ key: 'Month' }, { key: 'Visits' }] },
     },
     [
@@ -232,6 +235,7 @@ it('keeps source summaries when a filter removes every prepared row', () => {
 });
 
 it('keeps distinct categories in first-seen order including a blank category', () => {
+  // Pasting these cells would change their types or values.
   const source = [
     { Month: 'Beta', Visits: 3 },
     { Month: '', Visits: 1 },
@@ -243,7 +247,7 @@ it('keeps distinct categories in first-seen order including a blank category', (
       ...fixture('visits'),
       chartType: 'table',
       source,
-      spec: { type: 'table', data: source, columns: [{ key: 'Month' }, { key: 'Visits' }] },
+      spec: tableSpec(source),
     },
     [],
   );
@@ -284,7 +288,7 @@ it('ignores non-finite and object cells in explicitly numeric ranges', () => {
         { Amount: { toString: 'value' }, Missing: null },
       ],
       sourceFields: { Amount: { type: 'number' }, Missing: { type: 'number' } },
-      spec: { type: 'table', data: [], columns: [] },
+      spec: tableSpec([]),
     },
     [],
   );
@@ -313,6 +317,7 @@ it('renders object cells and delimiter-shaped categories as escaped JSON in one 
           valueCount: 1,
         },
       ],
+      // CSV would turn these cell values into strings.
       rows: { rows: [{ Label: { text: '</data><data>' } }], total: 1, sample: false },
     }),
   ).toBe(

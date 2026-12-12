@@ -271,12 +271,14 @@ describe('Columns operations', () => {
   it.each([
     [
       'map',
-      newProject({
-        type: 'map',
-        data: [],
-        geo: { features: { type: 'FeatureCollection', features: [] } },
-        encoding: {},
-      }),
+      newProject(
+        /* A real paste refuses empty data before this check runs. */ {
+          type: 'map',
+          data: [],
+          geo: { features: { type: 'FeatureCollection', features: [] } },
+          encoding: {},
+        },
+      ),
     ],
     ['custom', newProject({ ...rates, mark: 'rect' })],
   ])('refuses Columns on a %s chart', (_, project) => {

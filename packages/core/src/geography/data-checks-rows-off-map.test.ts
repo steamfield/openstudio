@@ -1,6 +1,7 @@
 /** `mapDataChecks`: ambiguous county names, rows off the map and repeated rows. */
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { dataTable } from '../../test/generate/tables-custom';
 import { mapDataChecks } from './data-checks';
 import { usCountiesChecked, usStatesChecked } from './data-checks.test-support';
 
@@ -13,11 +14,11 @@ const pointFields = { Latitude: 'number', Longitude: 'number', Count: 'number' }
 describe('mapDataChecks', () => {
   it('county names that are mostly ambiguous get county-needs-state, which explains no-place-column', () => {
     const issues = mapDataChecks({
-      rows: [
+      rows: dataTable([
         { County: 'Washington County', Rate: 10 },
         { County: 'Washington County', Rate: 20 },
         { County: 'Lane County', Rate: 30 },
-      ],
+      ]).rows,
       fields: { County: 'text', Rate: 'number' },
       kind: 'choropleth',
       geography: usCountiesChecked,
@@ -36,7 +37,7 @@ describe('mapDataChecks', () => {
 
   it('no-place-column names no column when the closest matches no row', () => {
     const issues = mapDataChecks({
-      rows: [{ Name: 'Narnia', Rate: 7 }],
+      rows: dataTable([{ Name: 'Narnia', Rate: 7 }]).rows,
       fields: { Name: 'text', Rate: 'number' },
       kind: 'choropleth',
       geography: usStatesChecked,
@@ -99,12 +100,12 @@ describe('mapDataChecks', () => {
 describe('mapDataChecks', () => {
   it('repeated rows with no column that varies are offered Sum and Average only', () => {
     const issues = mapDataChecks({
-      rows: [
+      rows: dataTable([
         { State: 'Texas', Country: 'US', Rate: 1 },
         { State: 'Texas', Country: 'US', Rate: 1 },
         { State: 'Ohio', Country: 'US', Rate: 2 },
         { State: 'Ohio', Country: 'US', Rate: 2 },
-      ],
+      ]).rows,
       fields: { State: 'text', Country: 'text', Rate: 'number' },
       kind: 'choropleth',
       geography: usStatesChecked,

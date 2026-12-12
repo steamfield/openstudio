@@ -2,21 +2,11 @@
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute';
 import { describe, expect, it, vi } from 'vitest';
 import { FIND_DATA_LIMITS, FIND_DATA_PROMPT, type HostToolOutcome, runReply } from './loop';
+import { REFUSAL_WARNING, toolResultsAfter } from './loop.test-support';
 import { call, done, hostTool, native, setup } from './loop-find-data.test-support';
-import type { NativeMessage, ToolResult } from './model-client';
-
-const REFUSAL_WARNING =
-  ' A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.';
+import type { NativeMessage } from './model-client';
 
 const UNKNOWN_TOOL = 'Unknown tool. Call one of the tools in this request.';
-
-/** The tool results the loop sent back in the request after `turn`. */
-function toolResultsAfter(s: ReturnType<typeof setup>, turn: number): ToolResult[] {
-  const message = s.client.requests[turn].messages.at(-1)?.message;
-  if (typeof message !== 'object' || message === null || !('results' in message))
-    throw new Error(`Expected tool results in request ${turn + 1}.`);
-  return message.results as ToolResult[];
-}
 
 describe('find-data reply loop', () => {
   it('offers exactly the host tools and FIND_DATA_PROMPT, ignoring options.system and options.tools', async () => {

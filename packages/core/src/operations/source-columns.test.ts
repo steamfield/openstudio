@@ -4,6 +4,7 @@ import { referencePatterns } from '../../samples/patterns';
 import { counter } from '../../test/fixtures/broken-recipe';
 import { okResult, run as runOperation } from '../../test/fixtures/operation-assertions';
 import { filteredPublication } from '../../test/fixtures/phase-3-projects';
+import { dataTable } from '../../test/generate/tables-custom';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
 import { newProject, prepareProject, type StudioProject } from '../project';
@@ -29,13 +30,14 @@ function applied(project: StudioProject, name: OperationName, input: unknown) {
  * rename has to follow.
  */
 function namedEverywhere(): StudioProject {
+  // Keep the imported channels and metadata that this test reads.
   const spec: ChartSpec = {
     mark: 'line',
-    data: [
+    data: dataTable([
       { Year: '2023', Rate: 0.2, Region: 'North', Note: 'Estimate', _rowId: 'row-a' },
       { Year: '2024', Rate: 0.9, Region: 'South', Note: 'Private', _rowId: 'row-b' },
       { Year: '2025', Rate: 0.3, Region: 'North', Note: 'Final', _rowId: 'row-c' },
-    ],
+    ]).rows,
     encoding: {
       key: { field: '_rowId', type: 'nominal' },
       x: { field: 'Year', type: 'ordinal' },
@@ -69,7 +71,13 @@ function namedEverywhere(): StudioProject {
 describe('data.addColumn', () => {
   it('adds “Column 4” to three columns, then “Column 5”, each as an empty column in every row', () => {
     const start = tableProject(
-      importDelimited('Region,Rate,Note\nNorth,5.1,a\nSouth,6.2,b', counter('row-')),
+      importDelimited(
+        dataTable([
+          { Region: 'North', Rate: '5.1', Note: 'a' },
+          { Region: 'South', Rate: '6.2', Note: 'b' },
+        ]).csv,
+        counter('row-'),
+      ),
     );
     const first = applied(start, 'data.addColumn', {});
     expect(first.label).toBe('Add the column “Column 4”');
@@ -124,14 +132,25 @@ describe('data.renameColumn', () => {
 
   it('still maps a replace with the old heading onto the renamed column, with no remapping', () => {
     const start = tableProject(
-      importDelimited('Region,Rate\nNorth,5.1\nSouth,6.2', counter('row-')),
+      importDelimited(
+        dataTable([
+          { Region: 'North', Rate: '5.1' },
+          { Region: 'South', Rate: '6.2' },
+        ]).csv,
+        counter('row-'),
+      ),
     );
     const renamed = applied(start, 'data.renameColumn', {
       column: 'Rate',
       name: 'Unemployment rate',
     }).project;
     const replaced = applied(renamed, 'data.replaceData', {
-      imported: importDelimited('Region,Rate\nEast,7.3\nWest,8.4'),
+      imported: importDelimited(
+        dataTable([
+          { Region: 'East', Rate: '7.3' },
+          { Region: 'West', Rate: '8.4' },
+        ]).csv,
+      ),
       mapping: {},
     }).project;
     expect(replaced.source.map(({ _rowId, ...values }) => values)).toEqual([
@@ -209,7 +228,10 @@ describe('data.setColumnHidden', () => {
     /** An imported chart with a derived salary and an unused source column. */
     function derivedSalary(): StudioProject {
       const data = importDelimited(
-        'Year,Rate,Salary,Note\n2023,2,50000,a\n2024,3,60000,b',
+        dataTable([
+          { Year: '2023', Rate: '2', Salary: '50000', Note: 'a' },
+          { Year: '2024', Rate: '3', Salary: '60000', Note: 'b' },
+        ]).csv,
         counter('row-'),
       );
       const table = tableProject(data);
@@ -254,7 +276,13 @@ describe('data.setColumnHidden', () => {
     /** A line chart of revenue by year over `year,Apple,Meta` stacked into company / revenue. */
     function stackedRevenue(owner: 'data' | 'columns'): StudioProject {
       const wide = tableProject(
-        importDelimited('year,Apple,Meta\n2020,1,2\n2021,5,6', counter('row-')),
+        importDelimited(
+          dataTable([
+            { year: '2020', Apple: '1', Meta: '2' },
+            { year: '2021', Apple: '5', Meta: '6' },
+          ]).csv,
+          counter('row-'),
+        ),
       );
       const stacked = applied(wide, 'recipe.stack', {
         columns: ['Apple', 'Meta'],
@@ -384,7 +412,9 @@ it.each([
 });
 
 it('refuses deleting the last column and offers clearing its cells', () => {
-  const project = tableProject(importDelimited('Note\nEstimate\nFinal', counter('row-')));
+  const project = tableProject(
+    importDelimited(dataTable([{ Note: 'Estimate' }, { Note: 'Final' }]).csv, counter('row-')),
+  );
   expect(run(project, 'data.deleteColumn', { column: 'Note' })).toEqual({
     ok: false,
     reason: 'refused',

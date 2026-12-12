@@ -14,20 +14,17 @@ import type { Logger } from './logging';
 import { createFileThemeStore, type FileThemeStore } from './theme-store/file-theme-store';
 
 /**
- * Opens the folder store, seeding the sample chart on first run. Every chart write, the seed
- * included, is stamped with the accounts clock once `accounts()` returns accounts, and with the
- * system clock before that and in local mode. Accounts are set up after the store opens, which is
- * why they are read through a getter rather than passed in.
+ * Opens the folder store and seeds the first chart. The caller supplies the server clock
+ * so the seed and later writes agree even before accounts have finished opening.
  *
  * @param options.db - The accounts database, whose recorded creation times rebuild a lost index.
  * @throws Filesystem and database errors when the store cannot be opened.
  */
 export function openLocalStore(
   folder: string,
-  options: { logger: Logger; accounts: () => AccountsDeps | undefined; db?: SqlDatabase },
+  options: { logger: Logger; now: () => number; db?: SqlDatabase },
 ): Promise<FileStore> {
-  const { logger, accounts, db } = options;
-  const now = () => accounts()?.clock.now() ?? Date.now();
+  const { logger, now, db } = options;
   return createFileStore(folder, {
     logger,
     now,

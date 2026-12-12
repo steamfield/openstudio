@@ -2,17 +2,9 @@
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { referencePatterns } from '../../samples/patterns';
+import { stockTable } from '../../test/fixtures/stock-table';
 import { countriesTable } from '../../test/table-fixtures';
 import { overflowsPhone, PHONE_PREVIEW_WIDTH } from './phone-fit';
-
-/** The stock sample: six columns, among them a sparkline. */
-function stockTable(): TableSpec {
-  const spec = referencePatterns.find(({ id }) => id === 'table')?.spec;
-  if (!spec || !('type' in spec) || spec.type !== 'table')
-    throw new Error('The stock table sample is missing from the reference patterns.');
-  return spec;
-}
 
 const stock = stockTable();
 const byKey = Object.fromEntries(countriesTable.columns.map((column) => [column.key, column]));

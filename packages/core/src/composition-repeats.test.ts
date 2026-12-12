@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { DataRow, Encoding } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../samples/patterns';
+import { dataTable } from '../test/generate/tables-custom';
 import { markOf } from './chart-type';
 import {
   assertCompositionObservations,
@@ -15,10 +16,10 @@ import {
 import { parseProject } from './project';
 import { chartOf, isSupported, type SupportedSpec } from './spec-kind';
 
-const rows: DataRow[] = [
+const rows: DataRow[] = dataTable([
   { region: 'West', amount: 12, group: 'A' },
   { region: 'West', amount: 18, group: 'B' },
-];
+]).rows;
 const category = { field: 'region', type: 'nominal' } as const;
 const value = { field: 'amount', type: 'quantitative' } as const;
 const series = { field: 'group', type: 'nominal' } as const;
@@ -71,10 +72,10 @@ describe('Bars', () => {
   });
 
   it('accepts distinct temporal color series but refuses repeated category and date pairs', () => {
-    const datedRows = [
+    const datedRows = dataTable([
       { region: 'West', amount: 12, date: '2025-01-01' },
       { region: 'West', amount: 18, date: '2026-01-01' },
-    ];
+    ]).rows;
     const encoding: Encoding = { ...dot, color: { field: 'date', type: 'temporal' } };
     expect(() => assertCompositionObservations('point', encoding, datedRows)).not.toThrow();
     expect(() =>
@@ -155,6 +156,7 @@ describe('repeat counts', () => {
     expect(thrown).toEqual(
       new RepeatedObservationsError(2, ['region', 'panel', 'group'], 'amount'),
     );
+    // Keep the imported channels and metadata that this test reads.
     const spec = { mark: 'point' as const, encoding, data: observations };
     expect(repeatedObservations(spec)).toEqual(
       new RepeatedObservationsError(2, ['region', 'panel', 'group'], 'amount'),

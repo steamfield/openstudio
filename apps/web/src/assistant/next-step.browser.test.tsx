@@ -1,12 +1,15 @@
 /** Rows-to-chart guidance through the real editor, sessions and external network boundary. */
-import { newChartFromText, pendingTableProject } from '@openstudio/core/new-chart';
+import { pendingTableProject } from '@openstudio/core/new-chart';
 import { parseProject } from '@openstudio/core/project';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { beforeAll, expect, it, onTestFinished } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
 import { openSentOptions, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
 import { buildFindDataChart, findDataKeys, proposalAnswers, sendFindData } from '../test/find-data';
+// Authored note ids (peak/later) are the saved change refs these cases exercise.
 import { annotatedProject } from '../test/fixtures/annotate-projects';
 import {
   answerHosts,
@@ -27,7 +30,14 @@ const HEADING = 'Next step';
 const SENTENCE =
   'The assistant can suggest charts with a title and description, or you can choose a chart type in Visualize.';
 const CHOOSE_SENTENCE = 'Choose a chart type in Visualize.';
-const RENT_TABLE = 'State,Rent\nIllinois,1200\nWisconsin,1000';
+const RENT_TABLE = dataTable([
+  { State: 'Illinois', Rent: 1200 },
+  { State: 'Wisconsin', Rent: 1000 },
+]);
+const RATE_TABLE = dataTable([
+  { year: 2024, Rate: 4 },
+  { year: 2025, Rate: 5 },
+]);
 const EXAMPLES = [
   'Show Rent by State as a bar chart',
   'Write a title and description that say what the data shows',
@@ -70,7 +80,7 @@ it('Use this data clears the composer and leaves the empty chat guidance', async
 
 /** Opens the assistant on a rent table's Data step, where the empty chat shows its guidance. */
 async function rentGuidance() {
-  const studio = await renderStudio({ project: newChartFromText(RENT_TABLE), hash: '#/data' });
+  const studio = await renderStudio({ project: pastedProject(RENT_TABLE), hash: '#/data' });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   const request = panel.getByRole('textbox', { name: 'Request', exact: true });
@@ -169,7 +179,7 @@ it('empty guidance disappears after Send and stays absent for a restored convers
   const model = stubFindDataModel([() => modelText('Revenue differs across companies.')]);
   // A plain table still has guidance; the revenue sample is a finished line chart, which has none.
   const studio = await renderStudio({
-    project: newChartFromText('year,Rate\n2024,4\n2025,5'),
+    project: pastedProject(RATE_TABLE),
     hash: '#/data',
     charts: [pendingTableProject('No data')],
   });
@@ -223,7 +233,7 @@ it('empty guidance explains a missing model and is removed in a viewer', async (
   });
   const model = { bodies };
   const studio = await renderStudio({
-    project: newChartFromText('year,Rate\n2024,4\n2025,5'),
+    project: pastedProject(RATE_TABLE),
     hash: '#/data',
   });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
@@ -264,7 +274,7 @@ it('After picking a suggested chart, the next step no longer asks to choose a ch
     () => modelText('Choose a chart.'),
   ]);
   const studio = await renderStudio({
-    project: newChartFromText('year,Rate\n2024,4\n2025,5'),
+    project: pastedProject(RATE_TABLE),
     hash: '#/data',
   });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
@@ -297,7 +307,7 @@ it('After picking a suggested chart, the next step no longer asks to choose a ch
 it('choosing a chart type and writing its description leaves only row-sharing offers', async () => {
   await findDataKeys();
   stubFindDataModel([]);
-  const studio = await renderStudio({ project: newChartFromText('year,Rate\n2024,4\n2025,5') });
+  const studio = await renderStudio({ project: pastedProject(RATE_TABLE) });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   const next = panel.getByRole('region', { name: 'Next step', exact: true });
@@ -405,7 +415,13 @@ it.each([
   {
     operation: 'tableColumn.hide',
     tool: 'tableColumn_hide',
-    project: () => newChartFromText('State,Rate\nIllinois,5\nWisconsin,4'),
+    project: () =>
+      pastedProject(
+        dataTable([
+          { State: 'Illinois', Rate: 5 },
+          { State: 'Wisconsin', Rate: 4 },
+        ]),
+      ),
     input: { ref: 'column:Rate' },
     label: 'Hide the Rate column',
     tab: 'Refine',

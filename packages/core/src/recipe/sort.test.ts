@@ -1,5 +1,6 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { dataTable } from '../../test/generate/tables-custom';
 import { type SortRecipeStep, sortRows } from './sort';
 import type { SortKey } from './types';
 
@@ -14,13 +15,13 @@ function ids(rows: readonly DataRow[]): unknown[] {
 }
 
 describe('sortRows: numbers', () => {
-  const rows: DataRow[] = [
+  const rows: DataRow[] = dataTable([
     { id: 'nine', value: 9 },
     { id: 'ten', value: 10 },
     { id: 'hundred', value: 100 },
     { id: 'two', value: 2 },
     { id: 'negative', value: -5 },
-  ];
+  ]).rows;
 
   it('puts the smallest number first, not the one whose digits sort first as text', () => {
     expect(sortRows(rows, sortStep({ column: 'value', direction: 'ascending' }))).toEqual([
@@ -44,12 +45,12 @@ describe('sortRows: numbers', () => {
 });
 
 describe('sortRows: dates', () => {
-  const rows: DataRow[] = [
+  const rows: DataRow[] = dataTable([
     { id: 'march', when: '2020-03' },
     { id: 'year', when: '2019' },
     { id: 'day', when: '2020-03-04' },
     { id: 'january', when: '2020-01' },
-  ];
+  ]).rows;
 
   it('orders dates by their ISO text, earliest first', () => {
     expect(ids(sortRows(rows, sortStep({ column: 'when', direction: 'ascending' })))).toEqual([
@@ -71,12 +72,12 @@ describe('sortRows: dates', () => {
 });
 
 describe('sortRows: text', () => {
-  const rows: DataRow[] = [
+  const rows: DataRow[] = dataTable([
     { id: 'zed', name: 'Zed' },
     { id: 'emile', name: 'Émile' },
     { id: 'apple', name: 'apple' },
     { id: 'banana', name: 'Banana' },
-  ];
+  ]).rows;
 
   it('orders text with localeCompare, so accents and case do not decide it by code point', () => {
     expect(
@@ -92,6 +93,7 @@ describe('sortRows: text', () => {
 });
 
 describe('sortRows: empty values', () => {
+  // Pasting these cells would change their types or values.
   const rows: DataRow[] = [
     { id: 'none', value: null },
     { id: 'five', value: 5 },
@@ -146,13 +148,13 @@ describe('sortRows: empty values', () => {
 });
 
 describe('sortRows: keys and ties', () => {
-  const rows: DataRow[] = [
+  const rows: DataRow[] = dataTable([
     { id: 'a', region: 'South', value: 3 },
     { id: 'b', region: 'North', value: 1 },
     { id: 'c', region: 'South', value: 9 },
     { id: 'd', region: 'North', value: 1 },
     { id: 'e', region: 'North', value: 7 },
-  ];
+  ]).rows;
 
   it('orders by the next key when the first ties, and keeps rows that tie on every key in order', () => {
     const step = sortStep(

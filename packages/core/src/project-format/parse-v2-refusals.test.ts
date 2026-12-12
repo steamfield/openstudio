@@ -1,6 +1,7 @@
 /** Saved project field refusals and hidden derive reads at the parsing boundary. */
 import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
+import { tableSpec } from '../../test/generate/tables-custom';
 import { ProjectFormatError } from '../errors';
 import { newProject, parseProject, prepareProject, serializeProject } from '../project';
 import { parseEnvelope } from './parse';
@@ -162,11 +163,7 @@ it('reads a saved sort on an earlier derive output', () => {
 });
 
 it('refuses deriving from a hidden column in a saved project', () => {
-  const project = newProject({
-    type: 'table',
-    columns: [{ key: 'Salary' }],
-    data: [{ Salary: 120 }, { Salary: 180 }],
-  });
+  const project = newProject(tableSpec([{ Salary: 120 }, { Salary: 180 }]));
   const saved = {
     ...project,
     columns: { Salary: { hidden: true } },
@@ -186,14 +183,12 @@ it('refuses deriving from a hidden column in a saved project', () => {
 });
 
 it('allows deriving from a visible column beside an unread hidden column', () => {
-  const project = newProject({
-    type: 'table',
-    columns: [{ key: 'Salary' }, { key: 'Rate' }],
-    data: [
+  const project = newProject(
+    tableSpec([
       { Salary: 120, Rate: 2 },
       { Salary: 180, Rate: 3 },
-    ],
-  });
+    ]),
+  );
   const saved = prepareProject({ ...project, columns: { Salary: { hidden: true } } }, [
     {
       id: 'copy',

@@ -1,6 +1,7 @@
 import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { moveColumnEarlier, withCellVisualization } from '@openstudio/core/operations/refine-table';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { describe, expect, it } from 'vitest';
 import {
   CELL_VISUALIZATION_OPTIONS,
@@ -21,7 +22,8 @@ function sample<T>(id: string): T {
   return found.spec as T;
 }
 
-const table = sample<TableSpec>('table');
+const table = tableSpec([{ ticker: 'ABC', name: 'Acme', price: 12, change: 0.2 }]);
+// The authored world sample pins the 177-shape join and its unmatched-key warnings.
 const map = sample<GeoMapSpec>('map');
 
 describe('table options', () => {

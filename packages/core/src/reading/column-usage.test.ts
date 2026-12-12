@@ -3,12 +3,14 @@ import { newProject } from '../project';
 import { columnRequiresTypedValues } from './column-usage';
 
 const point = (type: 'quantitative' | 'nominal' = 'quantitative') =>
-  newProject({
-    data: [{ Rate: 8.1, Value: 10 }],
-    fields: { Rate: { type: 'number' }, Value: { type: 'number' } },
-    mark: 'point',
-    encoding: { x: { field: 'Rate', type }, y: { field: 'Value', type: 'quantitative' } },
-  });
+  newProject(
+    /* Keep the imported channels and metadata that this test reads. */ {
+      data: [{ Rate: 8.1, Value: 10 }],
+      fields: { Rate: { type: 'number' }, Value: { type: 'number' } },
+      mark: 'point',
+      encoding: { x: { field: 'Rate', type }, y: { field: 'Value', type: 'quantitative' } },
+    },
+  );
 
 test('A quantitative channel needs the numeric reading', () => {
   expect(columnRequiresTypedValues(point(), 'Rate')).toBe(true);
@@ -37,6 +39,7 @@ test('A numeric derived input needs its reading even when only its output is plo
 });
 
 test('Plotted interval bounds need numbers too', () => {
+  // Keep the imported channels and metadata that this test reads.
   const project = newProject({
     data: [{ Rate: 8.1, Lower: 7, Upper: 9, Value: 10 }],
     fields: { Rate: { type: 'number', interval: { lower: 'Lower', upper: 'Upper' } } },
@@ -52,6 +55,7 @@ test('Plotted interval bounds need numbers too', () => {
 });
 
 test('A temporal channel keeps its date reading', () => {
+  // Keep the imported channels and metadata that this test reads.
   const project = newProject({
     data: [{ Day: '2024-03-01', Value: 10 }],
     fields: { Day: { type: 'date' }, Value: { type: 'number' } },

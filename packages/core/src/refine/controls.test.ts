@@ -112,7 +112,7 @@ describe('Refine declarations', () => {
   });
 });
 
-describe('Refine controls regressions', () => {
+describe('Refine controls on authored specs', () => {
   it('reads an empty title from a hidden axis', () => {
     const control = REFINE_CONTROLS['axis.setTitle'];
     const chart: ChartSpec = {

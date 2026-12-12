@@ -5,12 +5,7 @@
  * `Walkthrough.astro` writes.
  */
 import { useMemo, useRef } from 'react';
-import {
-  type OperationCall,
-  type StudioProject,
-  type SupportedSpec,
-  specFor,
-} from '../../../lib/studio-demo';
+import { type SupportedSpec, specFor } from '../../../lib/studio-demo';
 import {
   bindField,
   type DemoCheckpoint,
@@ -28,6 +23,7 @@ import {
 } from '../../react/WalkthroughIsland';
 import { useDemoProject } from '../../state/use-demo-project';
 import { FAST_TIMING } from '../timing';
+import { fieldCall, fieldValue } from './state';
 import {
   chapterHistory,
   WALKTHROUGH_CALLS,
@@ -44,15 +40,6 @@ const FIELDS = [
   { key: 'title', label: 'Title' },
   { key: 'subtitle', label: 'Subtitle' },
 ] as const;
-
-function fieldValue(project: StudioProject, key: string): string | undefined {
-  if (key !== 'title' && key !== 'subtitle') return undefined;
-  const value = project.spec.chrome?.[key];
-  return typeof value === 'string' ? value : (value?.text ?? '');
-}
-
-const fieldCall = (_project: StudioProject, key: string, text: string): OperationCall | null =>
-  key === 'title' || key === 'subtitle' ? { name: 'text.set', input: { key, text } } : null;
 
 export type FixtureOptions = {
   timing?: Partial<DemoTiming>;
