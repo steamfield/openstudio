@@ -145,39 +145,6 @@ test('a signed-out overwrite retries as an overwrite after sign-in and reconnect
     .toHaveAccessibleDescription('Rename to “Keep my latest pending version”');
 });
 
-test('a stopped local server shows its stopped notice and keeps the unsaved title', async () => {
-  const studio = await renderStudio({ store: 'local' });
-  if (!studio.local) throw new Error('Expected a local server.');
-  const id = chartId();
-  await renameDocument(studio, 'Saved on this computer');
-  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
-  const before = await diskProject(studio.local.token, id);
-  await studio.local.stop();
-  await renameDocument(studio, 'Pending on this computer');
-  await expect.element(saveStatus(studio)).toHaveTextContent('Not saved');
-  const notice = studio.getByRole('region', { name: 'Notification', exact: true });
-  await expect
-    .element(notice)
-    .toHaveTextContent(
-      'OpenStudio on this computer stoppedStart it again; your edits are kept in this tab.',
-    );
-  expect((await notice.findElement()).textContent).toBe(
-    'OpenStudio on this computer stoppedStart it again; your edits are kept in this tab.',
-  );
-  await expect
-    .element(notice.getByRole('link', { name: 'Sign in', exact: true }))
-    .not.toBeInTheDocument();
-  expect(await diskProject(studio.local.token, id)).toEqual(before);
-  await expect
-    .element(
-      studio.getByRole('button', {
-        name: 'Pending on this computer, document menu',
-        exact: true,
-      }),
-    )
-    .toBeVisible();
-});
-
 test('a stopped accounts server shows not answering without a sign-in link', async () => {
   const server = await accountsServer();
   const studio = await renderStudio();

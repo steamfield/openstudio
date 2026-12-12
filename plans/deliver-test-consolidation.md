@@ -220,7 +220,7 @@ Scaffold: 468bbf36
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/editor/, apps/web/src/steps/visualize/, apps/web/src/ui/ | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-4a | |
+| a | M | apps/web/src/editor/, apps/web/src/steps/visualize/, apps/web/src/ui/ | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-4a | |
 | b | M | apps/web/src/assistant/, apps/web/src/steps/data/, apps/web/src/steps/publish/, apps/web/src/library/, apps/web/src/opendata/, apps/web/src/admin/ | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-4b | |
 | c | M | apps/api/tests/, apps/api/src/main.ts, apps/api/src/local-store.ts | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-4c | |
 | d | M | apps/site/src/components/landing/, apps/site/src/demo/, apps/site/src/docs-demos/ | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-4d | |
@@ -315,6 +315,7 @@ Lanes 5/a and 5/c add Vitest, node or `bun test` cases for moved Playwright case
 - Phase 2 gate (with phase 3): `rr vitest-ci` on prod all six shards green (12,019 tests), `rr gate` 10/10. The disk test fails on Linux with `bfree` in place of `bavail` and passes restored.
 - 4/c merged: API duplicates removed per the appendix (member-scope/charts whole file, one accounts route row, the 421 repeat, origin Host into guards, the 413 half, map-regressions and map.test repeats, server.test to health over a socket, presence guard probe); MCP map saving pinned by the existing memory-store tests, each seen failing with the strip removed from its path; openLocalStore moved to src/local-store.ts and takes the accounts clock (clock test over the real file store). Four map tests split by behavior. API test files outside the touched ones were not audited for oversized tests (none in the >8 s list; bun test files are fast).
 - 4/d merged after one fix round: per-landing full plays keep only what describeDemo lacks; four takeover analytics tests became case 6's `[play, takeover]` check; target identity checked in case 1 for every demo; pin, caption and 40rem repeats share helpers in landing-demo.ts; demo-pointer:2836 deleted, maps:148 trimmed; three oversized tests split (WalkthroughIsland seek/Play 11.9 s to 2.9 s). Fix round: a product bug, the data phone still drawn at 316 px so its title was 21 px against the live 20 px; now drawn at 301 px and the full 40rem check is back.
+- 4/a merged: editor and visualize duplicates removed with their checks carried (stopped-server pair into local-mode, local conflict row, Redo step into MatchSection, ramp and legend names into ColorSection, the empty live region on the other export rows); Show-more label now crosses 1,000 and fails without groupedCount; four oversized tests split (AnnotateTab guidance and clearing, highlight SQL, AnnotationsSection settings, ReadersSection tooltip). Found a primary-button color check that read mid-transition and could not fail; the carried check waits for animations. Worked from the slow-test list only, not a sweep of every file.
 
 ## Follow-ups
 - No test covers a Visualize consumer mounting with a mark already set (a Visualize change pressed from the Data step, which unmounts Visualize). The hand-editable second pass never reached that path, because Visualize tabs force-mount.
@@ -363,3 +364,4 @@ From `rr vitest-ci` on prod after phase 1 (six shards on one host, so times are 
 | 8198 | apps/web/src/library/attribution.browser.test.tsx | member and agent writes update the preview and replace Ada’s own Undo label |
 | 8141 | apps/site/src/demo/test/describe-demo.ts | case 2: full play and Replay match the server project, Undo and fields |
 | 8133 | apps/web/src/steps/visualize/layout/theme-notices.browser.test.tsx | an updated theme keeps the snapshot until Apply, and Undo and Redo restore the notice and drawing |
+- Some failing browser assertions time out at the 30 s test limit instead of the 5 s element wait (seen by lane 4/a under several breaks): a locator action waiting on a missing element runs to the test timeout. Failures then cost 30 s each on CI; find which commands wait on the test timeout and give them the 5 s default.

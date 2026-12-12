@@ -119,14 +119,27 @@ test('editing Anchored at moves the full note and bad input keeps its anchor', a
     .toHaveAccessibleDescription('Use a numeric anchor on a numeric axis.');
   expect(chartOf(await readDocument(studio))?.annotations).toEqual(expected);
 });
-test('text, connector and phone settings each commit a named note edit', async () => {
+// annotatedProject's two notes; each settings case edits Peak and leaves Later as it was.
+const PEAK = { id: 'peak', type: 'text', x: '2022-01-01', y: 300, text: 'Peak' };
+const LATER = { id: 'later', type: 'text', x: '2023-01-01', y: 450, text: 'Later' };
+
+test('editing a note’s text commits one edit named for the note', async () => {
   const studio = await renderStudio({ hash, project: annotatedProject() });
   await annotationRow(studio, 'Peak').click();
-  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await studio.getByRole('textbox', { name: 'Text', exact: true }).fill('Edited Peak');
   await studio.userEvent.tab();
-  await expect.element(undo).toHaveAccessibleDescription('Edit the note “Peak”');
-  await undo.click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Edit the note “Peak”');
+  expect(chartOf(await readDocument(studio))?.annotations).toEqual([
+    { ...PEAK, text: 'Edited Peak' },
+    LATER,
+  ]);
+});
+
+test('turning off a note’s connector commits a named edit', async () => {
+  const studio = await renderStudio({ hash, project: annotatedProject() });
+  await annotationRow(studio, 'Peak').click();
   const connector = studio.getByRole('checkbox', {
     name: 'Draw a connector to the anchor',
     exact: true,
@@ -134,32 +147,31 @@ test('text, connector and phone settings each commit a named note edit', async (
   (await connector.findElement()).focus();
   await studio.userEvent.keyboard(' ');
   await expect
-    .element(undo)
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
     .toHaveAccessibleDescription('Remove the connector from the note “Peak”');
-  expect(chartOf(await readDocument(studio))?.annotations?.[0]).toEqual({
-    id: 'peak',
-    type: 'text',
-    x: '2022-01-01',
-    y: 300,
-    text: 'Peak',
-    connector: false,
-  });
+  expect(chartOf(await readDocument(studio))?.annotations).toEqual([
+    { ...PEAK, connector: false },
+    LATER,
+  ]);
+});
+
+test('On phones commits a named edit and shows its help only while the note can move', async () => {
+  const studio = await renderStudio({ hash, project: annotatedProject() });
+  await annotationRow(studio, 'Peak').click();
   await expect.element(studio.getByText(phoneHelp, { exact: true })).toBeVisible();
   await select(studio, /On phones/, 'Keep on the chart');
-  await expect.element(undo).toHaveAccessibleDescription('Show the note “Peak” on phones');
-  expect(chartOf(await readDocument(studio))?.annotations?.[0]).toEqual({
-    id: 'peak',
-    type: 'text',
-    x: '2022-01-01',
-    y: 300,
-    text: 'Peak',
-    connector: false,
-    responsive: false,
-  });
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Show the note “Peak” on phones');
+  expect(chartOf(await readDocument(studio))?.annotations).toEqual([
+    { ...PEAK, responsive: false },
+    LATER,
+  ]);
   await expect.element(studio.getByText(phoneHelp, { exact: true })).not.toBeInTheDocument();
   await select(studio, /On phones/, 'Move to the numbered list');
   await expect.element(studio.getByText(phoneHelp, { exact: true })).toBeVisible();
 });
+
 test('unlabelled ranges list their start and range and line settings use their own anchors', async () => {
   const project = annotatedProject([
     { id: 'range', type: 'range', x1: '2020', x2: '2021', label: '' },
