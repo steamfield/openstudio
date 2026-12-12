@@ -21,7 +21,7 @@ Independents,8
  * The paper's chart width when the output column has room, and at a 390px
  * phone, with the height OpenChart draws the end state at each when its host
  * has no height (Chromium, Inter). Data.astro draws a still at each so the
- * live chart takes the room the still held; data.browser.test.tsx checks both.
+ * live chart takes the room the still held; the data-demo-*.browser.test.tsx files check both.
  */
 export const DATA_STILLS = [
   { id: 'wide', width: 600, height: 551 },

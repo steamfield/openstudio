@@ -1,3 +1,4 @@
+/** `enrich` and the generated names tables: copies, county parents, features it cannot read and agreement with the atlases. */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { BundledGeographyId, LoadedGeography } from '@openstudio/core/geography/types';
@@ -8,11 +9,6 @@ import { enrich } from './enrich';
 import { loadGeography } from './load';
 import { US_STATE_NAMES } from './names/us';
 import { WORLD_NAMES } from './names/world';
-
-/**
- * `enrich` and the names tables, checked against the real `us-atlas` and `world-atlas` files.
- * Everything that reaches the tables through `loadGeography` also covers the loader's wiring.
- */
 
 /** A feature as topojson-client returns it; enrich puts name, codes and aliases in its properties. */
 interface Feature {
@@ -86,6 +82,30 @@ function collisions(loaded: LoadedGeography): string[] {
     .filter(([, ids]) => ids.size > 1)
     .map(([key, ids]) => `${key}: ${[...ids].join(', ')}`);
 }
+
+/** A two-feature topology: one feature the names table knows, one it does not. */
+const TWO_REGIONS: Topology = {
+  type: 'Topology',
+  objects: {
+    regions: {
+      type: 'GeometryCollection',
+      geometries: [
+        { type: 'Polygon', id: 'a', arcs: [[0]], properties: { name: 'Alpha' } },
+        { type: 'Polygon', id: 'b', arcs: [[0]], properties: { name: 'Beta' } },
+      ],
+    },
+  },
+  arcs: [
+    [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [0, 0],
+    ],
+  ],
+};
+
+const ALPHA_NAMES = { a: { name: 'Alpha Land', codes: ['A'], aliases: ['Alphaland'] } };
 
 describe('enrich', () => {
   it('returns a copy with names on the features and leaves the topology it was given untouched', () => {
@@ -181,5 +201,51 @@ describe('names tables', () => {
     'world-countries',
   ])('no name, code or alias in %s belongs to two different features', async (id) => {
     expect(collisions(await loadGeography(id))).toEqual([]);
+  });
+});
+
+describe('enrich edge cases', () => {
+  it('names the features its table knows and leaves the rest as the topology has them', () => {
+    const enriched = enrich(TWO_REGIONS, 'regions', ALPHA_NAMES);
+
+    expect(enriched.objects.regions).toEqual({
+      type: 'GeometryCollection',
+      geometries: [
+        {
+          type: 'Polygon',
+          id: 'a',
+          arcs: [[0]],
+          properties: { name: 'Alpha Land', codes: ['A'], aliases: ['Alphaland'] },
+        },
+        { type: 'Polygon', id: 'b', arcs: [[0]], properties: { name: 'Beta' } },
+      ],
+    });
+  });
+
+  it('gives each feature its own code and alias lists, not the table rows', () => {
+    const enriched = enrich(TWO_REGIONS, 'regions', ALPHA_NAMES);
+    const collection = enriched.objects.regions as { geometries: { properties?: unknown }[] };
+    const properties = collection.geometries[0]?.properties as { codes: string[] };
+
+    properties.codes.push('changed');
+
+    expect(ALPHA_NAMES.a.codes).toEqual(['A']);
+  });
+
+  it('refuses an object key the topology does not have, naming the ones it does', () => {
+    expect(() => enrich(TWO_REGIONS, 'states', ALPHA_NAMES)).toThrow(
+      new TypeError('The topology has no object "states". Its objects are: regions.'),
+    );
+  });
+
+  it('refuses an object that is a single geometry rather than a collection', () => {
+    const single: Topology = {
+      ...TWO_REGIONS,
+      objects: { outline: { type: 'Polygon', id: 'a', arcs: [[0]] } },
+    };
+
+    expect(() => enrich(single, 'outline', ALPHA_NAMES)).toThrow(
+      new TypeError('The topology\'s object "outline" is a Polygon, not a GeometryCollection.'),
+    );
   });
 });

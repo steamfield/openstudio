@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { chapter, click } from '../apps/site/src/test/docs-demo-scripts';
 import {
-  captureSideBySide,
   DRIFT_DEMOS,
   type DriftDemo,
-  expectTargets,
   registeredWalkthroughs,
   seedChapter,
 } from './support/docs-demos';
+import { captureSideBySide } from './support/docs-demo-side-by-side';
+import { expectTargets } from './support/docs-demo-targets';
 
 /**
  * D6: every walkthrough target (role and name) exists in the built editor at the chapter's

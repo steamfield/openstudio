@@ -187,9 +187,10 @@ Outside `bun test`, three suites cover the built server: `bun run test:release`
 lists the tools from the packed binary and checks that the release builds
 render with the bundled fonts,
 `bun run test:docker` checks that the image mounts `/mcp` only under `--token`
-and then requires the bearer token, and
-`e2e/mcp.spec.ts` in the Playwright `local-desktop` project drives a real
-editor tab from an MCP client (`bun run build && bunx playwright test e2e/mcp.spec.ts --project local-desktop`).
+and then requires the bearer token, and the
+in-process SDK client tests in `apps/api/tests/mcp/`, with
+`apps/web/src/editor/outside-change-agent-writes.browser.test.tsx`, cover a
+client's writes reaching an open editor tab.
 
 Conformance (`@modelcontextprotocol/conformance` 0.2.0-alpha.12) is outside the
 gate. The script starts a temporary server on a free port, runs `conformance server --url <url> --requirements 2026-07-28`

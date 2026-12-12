@@ -11,4 +11,4 @@ curl -sS https://us-assets.i.posthog.com/array/phc_ydp4qxgAzjHBKiH6oGe8WzCfnPtVc
   | python3 -m json.tool --indent 2 > tests/fixtures/posthog/remote-config.json
 ```
 
-Then run `bunx vitest run src/lib/analytics.test.ts` and `bunx playwright test e2e/analytics.spec.ts`. A new switch the project can turn on belongs in `everythingOn` too.
+Then run `bunx vitest run src/lib/analytics-capture.test.ts src/lib/analytics-consent.test.ts src/lib/analytics-init.test.ts` and `bunx playwright test e2e/analytics.spec.ts`. A new switch the project can turn on belongs in `everythingOn` too.

@@ -1,44 +1,20 @@
+/** Covers change_chart batches: ordered writes, refusals, competing writes and revisions. */
 import { expect, spyOn, test } from 'bun:test';
-import { importDelimited } from '@openstudio/core/document';
-import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
-import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
+import { parseProject, serializeProject } from '@openstudio/core/project';
 import { fixture } from '@openstudio/core/test/assistant-fixtures';
 import { createMemoryStore } from '@openstudio/library/memory-store';
+import { applyAndSave } from '../../src/mcp/change-tools';
 import { saveChart } from '../../src/mcp/chart-target';
 import { textResult, writeResult } from '../../src/mcp/results';
-import { mcpClient } from '../helpers/mcp-client';
-
-const calls = [
-  { name: 'document.rename', input: { title: 'First' } },
-  { name: 'axis.setTitle', input: { axis: 'y', title: 'Revenue' } },
-  { name: 'document.rename', input: { title: 'Final' } },
-] as const;
-
-/** Compare persisted projects independently of ids consumed by the HTTP envelope. */
-function normalize(project: StudioProject): StudioProject {
-  const persisted = parseProject(serializeProject(project));
-  const key = persisted.sourceKey;
-  if (!key) return persisted;
-  const ids = new Map(persisted.source.map((row, index) => [row[key], `row-${index + 1}`]));
-  const references = (value: unknown) =>
-    JSON.parse(JSON.stringify(value), (_key, item: unknown) =>
-      typeof item === 'string' && ids.has(item) ? ids.get(item) : item,
-    );
-  return {
-    ...persisted,
-    source: persisted.source.map((row) => ({ ...row, [key]: ids.get(row[key]) })),
-    spec: references(persisted.spec),
-    ...(persisted.recipe ? { recipe: references(persisted.recipe) } : {}),
-  };
-}
-
-function clean(result: { content: unknown; isError?: boolean }) {
-  return {
-    content: result.content,
-    ...(result.isError === undefined ? {} : { isError: result.isError }),
-  };
-}
+import { mcpClient, mcpTestApp } from '../helpers/mcp-client';
+import {
+  calls,
+  clean,
+  competingProject,
+  normalize,
+  replacementAfterRace,
+} from './change-tools.test-support';
 
 test.each([
   'modern',
@@ -175,113 +151,6 @@ test('a competing write is retained when the batch retries', async () => {
   }
 });
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s replaces data using same-named columns', async (era) => {
-  const { client, context, store } = await mcpClient({ era });
-  let nextRow = 0;
-  const random = spyOn(crypto, 'randomUUID').mockImplementation(
-    () => `00000000-0000-4000-8000-${String(++nextRow).padStart(12, '0')}`,
-  );
-  try {
-    const project = newChartFromText('place,value\nNorth,1\nSouth,2');
-    await saveChart(context, 'chart-1', project, { expectedRevision: null });
-    const csv = 'place,value\nEast,3\nWest,4';
-    nextRow = 0;
-    const expected = applyOperation(
-      project,
-      {
-        name: 'data.replaceData',
-        input: { imported: importDelimited(csv), mapping: { place: 'place', value: 'value' } },
-      },
-      context,
-    );
-    if (!expected.ok) throw new Error(expected.message);
-    nextRow = 0;
-    const result = await client.callTool({
-      name: 'replace_data',
-      arguments: { id: 'chart-1', csv, image: false },
-    });
-    expect(clean(result)).toEqual(
-      await writeResult(context, {
-        id: 'chart-1',
-        revision: 2,
-        labels: [expected.label],
-        notes: expected.notice ? [expected.notice] : [],
-        project: expected.project,
-      }),
-    );
-    const saved = await store.get('chart-1');
-    if (!saved) throw new Error('Missing chart');
-    expect(normalize(parseProject(saved.body))).toEqual(normalize(expected.project));
-  } finally {
-    random.mockRestore();
-    await client.close();
-  }
-});
-
-test('replace_data honors an explicit column mapping', async () => {
-  const { client, context, store } = await mcpClient({ era: 'modern' });
-  let nextRow = 0;
-  const random = spyOn(crypto, 'randomUUID').mockImplementation(
-    () => `00000000-0000-4000-8000-${String(++nextRow).padStart(12, '0')}`,
-  );
-  try {
-    const project = newChartFromText('place,value\nNorth,1\nSouth,2');
-    await saveChart(context, 'chart-1', project, { expectedRevision: null });
-    const csv = 'region,amount\nEast,3\nWest,4';
-    const mapping = { place: 'region', value: 'amount' };
-    nextRow = 0;
-    const expected = applyOperation(
-      project,
-      { name: 'data.replaceData', input: { imported: importDelimited(csv), mapping } },
-      context,
-    );
-    if (!expected.ok) throw new Error(expected.message);
-    nextRow = 0;
-    const result = await client.callTool({
-      name: 'replace_data',
-      arguments: { id: 'chart-1', csv, mapping, image: false },
-    });
-    expect(clean(result)).toEqual(
-      await writeResult(context, {
-        id: 'chart-1',
-        revision: 2,
-        labels: [expected.label],
-        notes: expected.notice ? [expected.notice] : [],
-        project: expected.project,
-      }),
-    );
-    const saved = await store.get('chart-1');
-    if (!saved) throw new Error('Missing chart');
-    expect(normalize(parseProject(saved.body))).toEqual(normalize(expected.project));
-  } finally {
-    random.mockRestore();
-    await client.close();
-  }
-});
-
-test('replace_data refuses missing mapped fields without a write', async () => {
-  const { client, context, store } = await mcpClient({ era: 'modern' });
-  try {
-    const project = fixture('revenue');
-    await saveChart(context, 'chart-1', project, { expectedRevision: null });
-    const before = await store.get('chart-1');
-    const result = await client.callTool({
-      name: 'replace_data',
-      arguments: { id: 'chart-1', csv: 'company\nAmazon' },
-    });
-    expect(clean(result)).toEqual({
-      ...textResult('Map the replacement fields: year, revenue.'),
-      isError: true,
-    });
-    expect(await store.get('chart-1')).toEqual(before);
-  } finally {
-    await client.close();
-  }
-});
-
 test('a supplied stale revision refuses the batch without writing', async () => {
   const { client, context, store } = await mcpClient({ era: 'modern' });
   try {
@@ -343,29 +212,6 @@ test('a second competing write is refused after one retry', async () => {
   }
 });
 
-test('a mapping to an absent imported column is refused without a write', async () => {
-  const { client, context, store } = await mcpClient({ era: 'modern' });
-  try {
-    await saveChart(context, 'chart-1', fixture('revenue'), { expectedRevision: null });
-    const before = await store.get('chart-1');
-    const result = await client.callTool({
-      name: 'replace_data',
-      arguments: {
-        id: 'chart-1',
-        csv: 'company,year,revenue\nAmazon,2024,1',
-        mapping: { company: 'missing', year: 'year', revenue: 'revenue' },
-      },
-    });
-    expect(clean(result)).toEqual({
-      ...textResult('Map the replacement fields: company.'),
-      isError: true,
-    });
-    expect(await store.get('chart-1')).toEqual(before);
-  } finally {
-    await client.close();
-  }
-});
-
 test.each([
   'change_chart',
   'replace_data',
@@ -418,91 +264,6 @@ test.each([
     await client.close();
   }
 });
-
-test('replace_data reports dropped unused columns in its complete result', async () => {
-  const { client, context, store } = await mcpClient({ era: 'modern' });
-  let nextRow = 0;
-  const random = spyOn(crypto, 'randomUUID').mockImplementation(
-    () => `00000000-0000-4000-8000-${String(++nextRow).padStart(12, '0')}`,
-  );
-  try {
-    const table = newChartFromText('year,value,Note\n2019,1,a\n2020,2,b');
-    const chosen = applyOperation(
-      table,
-      {
-        name: 'chartType.choose',
-        input: { type: 'line', assignment: { labels: ['year'], values: ['value'] } },
-      },
-      context,
-    );
-    if (!chosen.ok) throw new Error(chosen.message);
-    const project = chosen.project;
-    await saveChart(context, 'chart-1', project, { expectedRevision: null });
-    const csv = 'year,value\n2021,3\n2022,4';
-    nextRow = 0;
-    const expected = applyOperation(
-      project,
-      {
-        name: 'data.replaceData',
-        input: { imported: importDelimited(csv), mapping: { year: 'year', value: 'value' } },
-      },
-      context,
-    );
-    if (!expected.ok || !expected.notice) throw new Error('Expected a dropped-column notice');
-    nextRow = 0;
-    const result = await client.callTool({
-      name: 'replace_data',
-      arguments: { id: 'chart-1', csv, image: false },
-    });
-    expect(clean(result)).toEqual(
-      await writeResult(context, {
-        id: 'chart-1',
-        revision: 2,
-        labels: [expected.label],
-        notes: [expected.notice],
-        project: expected.project,
-      }),
-    );
-    const saved = await store.get('chart-1');
-    if (!saved) throw new Error('Missing chart');
-    expect(normalize(parseProject(saved.body))).toEqual(normalize(expected.project));
-  } finally {
-    random.mockRestore();
-    await client.close();
-  }
-});
-
-function competingProject(
-  project: Parameters<typeof applyOperation>[0],
-  context: Parameters<typeof applyOperation>[2],
-) {
-  const result = applyOperation(
-    project,
-    { name: 'document.rename', input: { title: 'Competing' } },
-    context,
-  );
-  if (!result.ok) throw new Error(result.message);
-  return result.project;
-}
-
-function replacementAfterRace(
-  project: Parameters<typeof applyOperation>[0],
-  context: Parameters<typeof applyOperation>[2],
-) {
-  const result = applyOperation(
-    project,
-    {
-      name: 'data.replaceData',
-      input: {
-        imported: importDelimited('company,year,revenue\nAmazon,2024,100'),
-        mapping: { company: 'company', year: 'year', revenue: 'revenue' },
-      },
-    },
-    context,
-  );
-  if (!result.ok) throw new Error(result.message);
-  return result;
-}
 
 test.each([
   ['change_chart', true, 1],
@@ -632,56 +393,6 @@ test('unexpected operation failures hide and log the cause once without writing'
   }
 });
 
-test('rows replacement uses CSV escaping and retains the complete operation result', async () => {
-  const { client, context, store } = await mcpClient({ era: 'modern' });
-  let nextRow = 0;
-  const random = spyOn(crypto, 'randomUUID').mockImplementation(
-    () => `00000000-0000-4000-8000-${String(++nextRow).padStart(12, '0')}`,
-  );
-  try {
-    const project = newChartFromText('place,value\nNorth,1\nSouth,2');
-    await saveChart(context, 'chart-1', project, { expectedRevision: null });
-    const csv = 'place,value\n"East, ""A""",3\n"West\nSide",4';
-    nextRow = 0;
-    const expected = applyOperation(
-      project,
-      {
-        name: 'data.replaceData',
-        input: { imported: importDelimited(csv), mapping: { place: 'place', value: 'value' } },
-      },
-      context,
-    );
-    if (!expected.ok) throw new Error(expected.message);
-    nextRow = 0;
-    const result = await client.callTool({
-      name: 'replace_data',
-      arguments: {
-        id: 'chart-1',
-        rows: [
-          { place: 'East, "A"', value: 3 },
-          { place: 'West\nSide', value: 4 },
-        ],
-        image: false,
-      },
-    });
-    expect(clean(result)).toEqual(
-      await writeResult(context, {
-        id: 'chart-1',
-        revision: 2,
-        labels: [expected.label],
-        notes: expected.notice ? [expected.notice] : [],
-        project: expected.project,
-      }),
-    );
-    const saved = await store.get('chart-1');
-    if (!saved) throw new Error('Missing chart');
-    expect(normalize(parseProject(saved.body))).toEqual(normalize(expected.project));
-  } finally {
-    random.mockRestore();
-    await client.close();
-  }
-});
-
 test.each([
   [{ operations: [] }, 'operations: Too small: expected array to have >=1 items'],
   [{ operations: 'wrong' }, 'operations: Invalid input: expected array, received string'],
@@ -723,63 +434,36 @@ test.each([
   }
 });
 
-test.each([
-  {},
-  { csv: 'a\n1', rows: [{ a: 1 }] },
-] as const)('replace_data rejects missing or conflicting data %#', async (input) => {
-  const { client, context, store } = await mcpClient({ era: 'modern' });
-  try {
-    await saveChart(context, 'chart-1', fixture('revenue'), { expectedRevision: null });
-    const baseline = await client.callTool({
-      name: 'replace_data',
-      arguments: { id: 'chart-1', csv: 'company,year,revenue\nAmazon,2024,100', image: false },
-    });
-    expect(baseline.isError).not.toBe(true);
-    const before = await store.get('chart-1');
-    expect(
-      clean(
-        await client.callTool({ name: 'replace_data', arguments: { id: 'chart-1', ...input } }),
-      ),
-    ).toEqual({
-      ...textResult(
-        'Input validation error: Invalid arguments for tool replace_data: Supply exactly one of csv or rows.',
-      ),
-      isError: true,
-    });
-    expect(await store.get('chart-1')).toEqual(before);
-  } finally {
-    await client.close();
-  }
-});
-
-test.each([
-  [0, 'Too small: expected number to be >0'],
-  [-1, 'Too small: expected number to be >0'],
-  [1.5, 'Invalid input: expected int, received number'],
-  [Number.MAX_SAFE_INTEGER + 1, 'Too big: expected int to be <=9007199254740991'],
-] as const)('replace_data rejects revision %s', async (revision, detail) => {
-  const { client, context, store } = await mcpClient({ era: 'modern' });
-  try {
-    await saveChart(context, 'chart-1', fixture('revenue'), { expectedRevision: null });
-    const csv = 'company,year,revenue\nAmazon,2024,100';
-    const control = await client.callTool({
-      name: 'replace_data',
-      arguments: { id: 'chart-1', csv, image: false },
-    });
-    expect(control.isError).not.toBe(true);
-    const before = await store.get('chart-1');
-    const result = await client.callTool({
-      name: 'replace_data',
-      arguments: { id: 'chart-1', csv, revision },
-    });
-    expect(clean(result)).toEqual({
-      ...textResult(
-        `Input validation error: Invalid arguments for tool replace_data: revision: ${detail}`,
-      ),
-      isError: true,
-    });
-    expect(await store.get('chart-1')).toEqual(before);
-  } finally {
-    await client.close();
-  }
+test('the saved batch retains each call label and target for subsequent editor feedback', async () => {
+  const { context, store } = mcpTestApp();
+  const initial = fixture('revenue');
+  await saveChart(context, 'chart-1', initial, { expectedRevision: null });
+  const calls = [
+    { name: 'document.rename', input: { title: 'Updated revenue' } },
+    { name: 'axis.setTitle', input: { axis: 'y', title: 'Sales' } },
+  ] as const;
+  const renamed = applyOperation(initial, calls[0], context);
+  if (!renamed.ok) throw new Error(renamed.message);
+  const titled = applyOperation(renamed.project, calls[1], context);
+  if (!titled.ok) throw new Error(titled.message);
+  expect(await applyAndSave(context, 'chart-1', calls)).toEqual({
+    ok: true,
+    revision: 2,
+    project: titled.project,
+    changes: [
+      {
+        operation: 'document.rename',
+        label: 'Rename to “Updated revenue”',
+        ref: { kind: 'chrome', key: 'title' },
+      },
+      {
+        operation: 'axis.setTitle',
+        label: 'Set the vertical axis title to “Sales”',
+        ref: { kind: 'axis', axis: 'y' },
+      },
+    ],
+  });
+  const saved = await store.get('chart-1');
+  if (!saved) throw new Error('Missing chart');
+  expect(parseProject(saved.body)).toEqual(parseProject(serializeProject(titled.project)));
 });

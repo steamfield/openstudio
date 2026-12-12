@@ -2,10 +2,12 @@
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { v1Fixture } from '@openstudio/core/test/fixtures/v1-fixtures';
-import { expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import 'fake-indexeddb/auto';
+import { createHttpStore } from '@openstudio/library/http-store';
 import { createHttpThemeStore } from '@openstudio/library/http-theme-store';
 import { createMemoryStore } from '@openstudio/library/memory-store';
+import { createMemoryThemeStore } from '@openstudio/library/memory-theme-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { openStore } from '../store/open-store';
 import { openThemeStore } from '../store/open-theme-store';
@@ -187,4 +189,34 @@ it('keeps browser themes for a folder even when its chart store has a token', as
   });
   expect(result).toEqual({ ...opened, ...themes, migrationProblem: null });
   expect(result.themes.kind).toBe('indexeddb');
+});
+
+/** Covers startup maintenance at the served-store boundary. */
+describe('bootstrap against a served store', () => {
+  it('server bootstrap skips migration, seeding and client purge', async () => {
+    const requests: string[] = [];
+    const store = createHttpStore('https://studio.example.org', {
+      fetch: async (input) => {
+        requests.push(String(input));
+        return Response.json({ charts: [], misnamed: [], purged: 0 });
+      },
+      token: { currentToken: () => 'csrf', refreshToken: async () => null },
+    });
+    const storage = legacyStorage({ [LEGACY_DRAFT_KEY]: chartFixture('legacy').body });
+    const opened = {
+      store,
+      unavailableReason: null,
+      location: { kind: 'server', host: 'studio.example.org' },
+    } as const;
+    const themes = { themes: createMemoryThemeStore(), themesUnavailableReason: null };
+    const result = await bootstrapLibrary({
+      openStore: async () => opened,
+      openThemeStore: async () => themes,
+      storage,
+      now: () => 90 * 24 * 60 * 60 * 1000,
+    });
+    expect(result).toEqual({ ...opened, ...themes, migrationProblem: null });
+    expect(requests).toEqual([]);
+    expect(storage.getItem(LEGACY_DRAFT_KEY)).toBe(chartFixture('legacy').body);
+  });
 });

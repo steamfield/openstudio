@@ -1,5 +1,4 @@
-/** Table-wide operations: default sort, sticky first column and totals row. */
-
+/** Table-wide operations: the cases found in review. */
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
@@ -16,6 +15,7 @@ const table: TableSpec = {
     { key: 'price', label: 'Price' },
   ],
 };
+
 const project = newProject(table);
 
 function specOf(result: ReturnType<typeof run>): TableSpec {
@@ -26,6 +26,19 @@ function specOf(result: ReturnType<typeof run>): TableSpec {
 function projectWith(extra: Partial<TableSpec>): StudioProject {
   return newProject({ ...table, ...extra });
 }
+
+const twoPriceColumns: TableSpec = {
+  type: 'table',
+  data: [
+    { ticker: 'AAPL', price: 189.84 },
+    { ticker: 'MSFT', price: 378.91 },
+  ],
+  columns: [
+    { key: 'ticker', label: 'Ticker' },
+    { key: 'price', label: 'Price' },
+    { key: 'price', label: 'Price again' },
+  ],
+};
 
 describe('table.setSort', () => {
   it('sorts by a shown field and names it by heading in the undo label', () => {
@@ -157,5 +170,26 @@ describe('table.setTotalRow', () => {
 
   it('names show when it is not a boolean', () => {
     expectBadInput(project, 'table.setTotalRow', { show: 1 }, 'show');
+  });
+});
+
+it('sorts by a field that two columns show, named by the first heading', () => {
+  const project = newProject(twoPriceColumns);
+  expectEdit(
+    project,
+    { name: 'table.setSort', input: { column: 'price', direction: 'desc' } },
+    updateSpec(project, { ...twoPriceColumns, sort: { column: 'price', direction: 'desc' } }),
+    'Sort the table by Price, descending',
+  );
+});
+
+it.each([
+  [{ direction: 'asc' }],
+  [{ column: 5, direction: 'asc' }],
+])('says null means data order when the sort column is missing or not text (%o)', (input) => {
+  expect(run(newProject(twoPriceColumns), 'table.setSort', input)).toMatchObject({
+    ok: false,
+    reason: 'input',
+    message: '“column” must be a shown column’s field, or null for data order.',
   });
 });

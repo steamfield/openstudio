@@ -14,7 +14,7 @@ export const DESK_SAMPLE = 'line';
  * The paper's chart width with the desk at full size, and at a 390px phone,
  * and the imposed figure heights above the compact phone breakpoint. Both
  * stills and the live chart fit chrome inside that height, so reset and title
- * wrapping keep the room reserved; desk.browser.test.tsx checks the sizes.
+ * wrapping keep the room reserved; desk-*.browser.test.tsx check the sizes.
  */
 export const DESK_STILLS = [
   { id: 'wide', width: 600, height: 571 },

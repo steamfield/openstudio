@@ -1,3 +1,4 @@
+/** The "Show as" fit: the cases found in review. */
 import { type ColumnConfig, isTableSpec, type TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';
@@ -13,6 +14,7 @@ import {
 import { columnValues } from './column-values';
 
 const DEFAULT_LIMIT = 6;
+
 const NUMBERS = 'Needs numbers';
 
 /** The rule table from the plan: the reason and hint of each option that does not fit. */
@@ -71,6 +73,7 @@ function fitOf(values: unknown[], overrides: Partial<TableSpec> = {}) {
 }
 
 const words = (count: number) => Array.from({ length: count }, (_, index) => `Word ${index}`);
+
 const eightColors = [
   '#111111',
   '#222222',
@@ -280,4 +283,10 @@ describe('cellVisualization', () => {
     expect(drawn).toEqual(['sparkline', 'bar', 'delta', 'heatmap', 'image', 'flag', 'category']);
     expect(cellVisualization({ key: 'v' })).toBe('plain');
   });
+});
+
+it('says a table with no columns has none when asked for a column', () => {
+  expect(() => cellVisualizationFit({ type: 'table', data: [], columns: [] }, 0)).toThrow(
+    new RangeError('Column 0 is not in this table, which has no columns.'),
+  );
 });

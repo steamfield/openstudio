@@ -30,7 +30,7 @@ const FORBIDDEN: readonly [string, RegExp][] = [
   ['react', /\breact\b/i],
 ];
 
-/** Test files may also import the test runner, Node built-ins, and the fixtures and samples core tests build on. */
+/** Test files and test-support files may also import the test runner, Node built-ins, and the fixtures and samples core tests build on. */
 const TEST_ALLOWED_OUTSIDE = [path.join(PACKAGE, 'test'), path.join(PACKAGE, 'samples')];
 
 /** Packages only test files use: the static renderer that migration tests draw with and Ajv for tool schema checks. */
@@ -47,7 +47,7 @@ function filesUnder(directory: string): string[] {
 }
 
 function isTestFile(file: string): boolean {
-  return /\.test\.ts$/.test(file);
+  return /\.test(-support)?\.ts$/.test(file);
 }
 
 function sourceFiles(directory: string): string[] {

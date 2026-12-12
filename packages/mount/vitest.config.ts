@@ -5,6 +5,9 @@ export default defineConfig({
   root: import.meta.dirname,
   test: {
     name: 'mount',
+    // expect.poll and expect.element give up after 1 s by default, which a map's first draw
+    // (loading its renderer) passes on a loaded host. Same 5 s wait as apps/web and apps/site.
+    expect: { poll: { timeout: 5_000 } },
     include: ['src/**/*.browser.test.ts'],
     browser: {
       enabled: true,

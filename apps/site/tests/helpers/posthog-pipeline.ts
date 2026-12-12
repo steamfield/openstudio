@@ -1,5 +1,5 @@
 /**
- * Test-only harness used by `src/lib/analytics.test.ts`: boots the real `posthog-js`
+ * Test-only harness used by `the analytics tests in src/lib (analytics-consent, -init and -capture)`: boots the real `posthog-js`
  * offline through `analytics.ts`'s `load` seam, intercepts its transport and CDN
  * script loader, and records post-`before_send` payloads without making network calls.
  */

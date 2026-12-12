@@ -1,8 +1,11 @@
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import { type ChartSpec, isChartSpec } from '@opendata-ai/openchart-core';
 import { compileChart, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import { CompositionError, RepeatedObservationsError } from '../composition';
 import revenue from '../evaluation/fixtures/revenue.studio.json';
+import { barBehaviors } from './bars';
 import { deriveType } from './derive';
 import { chartTypeDef } from './registry';
 import { markOf } from './shape';
@@ -26,12 +29,19 @@ const input: ChartSpec = {
     y: { field: 'region', type: 'nominal' },
   },
 };
+
 const labels = { field: 'region', type: 'nominal' };
+
 const values = { field: 'amount', type: 'quantitative', format: '.1f', axis: { title: 'Amount' } };
+
 const group = { field: 'group', type: 'nominal' } as const;
+
 const key = { field: 'id', type: 'nominal' };
+
 const basic = { labels: ['region'], values: ['amount'] };
+
 const grouped = { ...basic, groupBy: ['group'] };
+
 const rows: [GalleryTypeId, ColumnAssignment, string, object][] = [
   ['bar', basic, 'bar', { key, x: values, y: labels }],
   [
@@ -51,6 +61,18 @@ const rows: [GalleryTypeId, ColumnAssignment, string, object][] = [
     { key, x: values, y: labels, x2: { field: 'end', type: 'quantitative' } },
   ],
 ];
+
+const inputFamily: ChartSpec = {
+  mark: 'line',
+  data: [
+    { region: 'West', start: 1, end: 3 },
+    { region: 'East', start: 2, end: 4 },
+  ],
+  encoding: {
+    x: { field: 'end', type: 'ordinal', axis: { title: 'End' } },
+    y: { field: 'start', type: 'quantitative' },
+  },
+};
 
 describe('Bars', () => {
   it.each(
@@ -164,5 +186,32 @@ describe('Bars', () => {
     if (!result || !isChartSpec(result)) throw new Error('Expected a chart');
     expect(result.encoding).toEqual({ key, x: values, y: labels });
     expect(deriveType(result)).toBe(id);
+  });
+});
+
+describe('family builds', () => {
+  it('can import both families directly', () => {
+    for (const family of ['bars', 'columns']) {
+      expect(
+        execFileSync('bun', ['-e', `import './src/chart-types/${family}'`], {
+          cwd: path.resolve(import.meta.dirname, '../..'),
+          encoding: 'utf8',
+        }),
+      ).toBe('');
+    }
+  });
+
+  it('uses a numeric field previously encoded as ordinal for a range endpoint', () => {
+    const built = barBehaviors.range.build(inputFamily, {
+      labels: ['region'],
+      values: ['start'],
+      end: ['end'],
+    });
+    if (!isChartSpec(built)) throw new Error('Expected a chart');
+    expect(built.encoding.x2).toEqual({
+      field: 'end',
+      type: 'quantitative',
+      axis: { title: 'End' },
+    });
   });
 });

@@ -220,7 +220,7 @@ test('Publish for an unattached map says the export refusal once, in Embed, with
     .element(image.getByRole('status'))
     .toHaveTextContent("The map hasn't loaded yet.Press Try again on the map, then export.");
   expect(images).toEqual([]);
-  // geography-regressions.browser.test.tsx:219 pins the command path; recheck after Image settles.
+  // geography-boundary-press.browser.test.tsx:219 pins the command path; recheck after Image settles.
   expect(embeds).toEqual([]);
   expect(log.mock.calls).toEqual([]);
 });

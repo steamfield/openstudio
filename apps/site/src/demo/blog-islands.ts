@@ -1,5 +1,5 @@
 /**
- * Which islands a blog post may hydrate. Node-safe, so tests/build.test.ts can
+ * Which islands a blog post may hydrate. Node-safe, so tests/build/build-site-pages.test.ts can
  * check the built pages with it: a post with no figure hydrates nothing, and a
  * post with figures hydrates only islands registered as `blog` kind, plus the
  * two landing islands blog figures reuse (the width figure's PublishFrame and

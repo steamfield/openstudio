@@ -6,7 +6,7 @@ description: Add an endpoint to the local Hono API with schemas, createRoute dec
 # Add a server route
 
 Use `apps/api/src/routes/charts.ts`, `apps/api/src/schemas/charts.ts` and
-`apps/api/tests/routes/charts.test.ts` as the model. Read `apps/api/docs/api.md`,
+`apps/api/tests/routes/chart-routes.test.ts` as the model. Read `apps/api/docs/api.md`,
 `.claude/rules/testing.md` and `docs/architecture.md` first.
 
 Before changing code, state each requested endpoint as `METHOD /_studio/v1/<path>`,
