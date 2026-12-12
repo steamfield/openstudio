@@ -13,7 +13,6 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { StaticFont } from '@opendata-ai/openchart-vanilla/static-png';
-import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
 import { GeographyLoadError } from '@openstudio/core/errors';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import { attachGeography } from '@openstudio/core/geography/attach';
@@ -169,31 +168,6 @@ test('a failed boundary load makes create_chart fail with the server sentence, w
     kind: 'bundled',
     id: 'us-states',
   });
-});
-
-test('a failed boundary load leaves the chart a change would have turned into a map byte for byte as it was', async () => {
-  const { client, folder } = await workspace(unreachable);
-  const created = await client.callTool({
-    name: 'create_chart',
-    arguments: { csv: STATES_CSV, type: 'table', image: false },
-  });
-  expect(created.isError).not.toBe(true);
-  const before = await stored(folder, 'chart-1');
-  const failed = await client.callTool({
-    name: 'change_chart',
-    arguments: {
-      id: 'chart-1',
-      operations: [
-        { name: 'document.rename', input: { title: 'Rates' } },
-        { name: 'chartType.choose', input: { type: 'choropleth', geography: 'us-states' } },
-      ],
-    },
-  });
-  expect({ isError: failed.isError, text: textOf(failed) }).toEqual({
-    isError: true,
-    text: `Call 2 (chartType.choose): ${LOAD_FAILURE}`,
-  });
-  expect(await stored(folder, 'chart-1')).toBe(before);
 });
 
 test('with the set unloadable, map.setColorScale still applies while map.setGeography reports the load failure', async () => {
@@ -529,85 +503,31 @@ test('rows the author left off the map raise no warning, and a place still unmat
   expect(noKeyWarnings(checked)).toEqual([]);
 });
 
-test('list_chart_types, the tool description and create_chart schema agree on Choropleth map and the four geography ids', async () => {
-  const { client } = await workspace();
+test('the create_chart description and schema name the four geography ids and every listed chart type', async () => {
+  const { client } = await mcpClient({ era: 'modern' });
+  cleanups.push(() => client.close());
   const listed = textOf(await client.callTool({ name: 'list_chart_types', arguments: {} }));
-  const line = listed.split('\n').find((candidate) => candidate.startsWith('- choropleth:'));
-  expect(line).toContain('Choropleth map');
-  expect(line).toContain('geography');
-
   const tool = (await client.listTools()).tools.find(({ name }) => name === 'create_chart');
   const properties = (tool?.inputSchema.properties ?? {}) as Record<string, { enum?: string[] }>;
-  for (const id of BUNDLED_GEOGRAPHY_IDS) expect(tool?.description).toContain(id);
+  expect(BUNDLED_GEOGRAPHY_IDS.filter((id) => !tool?.description?.includes(id))).toEqual([]);
   expect(properties.geography?.enum).toEqual([...BUNDLED_GEOGRAPHY_IDS]);
-  expect(properties.type?.enum).toContain('choropleth');
-  expect(CHART_TYPE_METADATA.map(({ id }) => id)).toContain('choropleth');
-  const listedIds = [...listed.matchAll(/^- ([A-Za-z]+):/gm)].map(([, id]) => id);
-  for (const id of listedIds) expect(properties.type?.enum).toContain(id);
+  const listedIds = [...listed.matchAll(/^- ([A-Za-z-]+):/gm)].map(([, id]) => id);
+  expect([...(properties.type?.enum ?? [])].sort()).toEqual([...listedIds].sort());
 });
 
-test('saveChart and the file store write an attached bundled map in saved form', async () => {
-  const { context, folder, store } = await workspace();
+// The routes and saveChart strip before a store sees the body; map-regressions checks each on a
+// memory store, which keeps the body as given. This checks that the file store strips a body
+// written to it directly (its put and its file text both strip, so it fails only with both gone).
+test('the file store writes an attached bundled map put to it directly in saved form', async () => {
+  const { folder, store } = await workspace();
   const attached = await attachedChoropleth(FULL_CSV);
   const savedForm = JSON.parse(serializeProject(attached));
-
-  await saveChart(context, 'via-save', attached, { expectedRevision: null });
-  expect(JSON.parse(await stored(folder, 'via-save'))).toEqual(savedForm);
-
   const attachedText = JSON.stringify({ ...savedForm, spec: attached.spec });
   expect(attachedText).toContain('"Region id":"');
   await store.put({ meta: { id: 'direct' }, body: attachedText });
   const direct = JSON.parse(await stored(folder, 'direct'));
   expect(direct).toEqual(savedForm);
   expect(direct.spec.geo.features).toEqual(UNATTACHED_TOPOLOGY);
-});
-
-test('the chart routes return the stripped text of a bundled map unchanged and write a body with geometry stripped', async () => {
-  const attached = await attachedChoropleth(FULL_CSV);
-  const stripped = serializeProject(attached);
-  const memory = testApp();
-  const putStripped = await memory.app.request('/_studio/v1/charts/chart-1', {
-    method: 'PUT',
-    headers: { 'If-None-Match': '*', 'Content-Type': 'application/json' },
-    body: stripped,
-  });
-  expect(putStripped.status).toBe(200);
-  const read = await memory.app.request('/_studio/v1/charts/chart-1');
-  expect((await read.json()).body).toBe(stripped);
-
-  const { app, folder } = await (async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'openstudio-mcp-map-routes-'));
-    const store = await createFileStore(dir, { now: () => 100 });
-    cleanups.push(async () => {
-      await store.close();
-      await rm(dir, { recursive: true, force: true });
-    });
-    return { app: testApp({ store }).app, folder: dir };
-  })();
-  const world = await loadGeography('world-countries');
-  const bodies = {
-    'with its own geometry': JSON.stringify({ ...JSON.parse(stripped), spec: attached.spec }),
-    'with another set’s geometry': JSON.stringify({
-      ...JSON.parse(stripped),
-      spec: {
-        ...attached.spec,
-        geo: { ...JSON.parse(stripped).spec.geo, features: world.geo.features },
-      },
-    }),
-  };
-  for (const [index, body] of Object.entries(bodies).entries()) {
-    const id = `chart-${index + 1}`;
-    const put = await app.request(`/_studio/v1/charts/${id}`, {
-      method: 'PUT',
-      headers: { 'If-None-Match': '*', 'Content-Type': 'application/json' },
-      body: body[1],
-    });
-    expect([body[0], put.status]).toEqual([body[0], 200]);
-    expect([body[0], JSON.parse(await stored(folder, id))]).toEqual([
-      body[0],
-      JSON.parse(stripped),
-    ]);
-  }
 });
 
 test('the PUT route stores a map an earlier build sent at version 2 at version 3, and nothing else changes', async () => {

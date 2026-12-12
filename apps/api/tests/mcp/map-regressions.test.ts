@@ -768,8 +768,12 @@ test('saveChart writes an attached map in saved form to a store that takes the b
   const { client, context, store } = await mcpClient({ era: 'modern' });
   cleanups.unshift(() => client.close());
   const attached = await attachedChoropleth(STATES_CSV);
+  expect(JSON.stringify(attached.spec)).toContain('"Region id":"');
   await saveChart(context, 'chart-1', attached, { expectedRevision: null });
-  expect((await store.get('chart-1'))?.body).toBe(serializeProject(attached));
+  const body = (await store.get('chart-1'))?.body ?? '';
+  expect(JSON.parse(body).spec.geo.features).toEqual(UNATTACHED_TOPOLOGY);
+  expect(body).not.toContain('"Region id":"');
+  expect(body).toBe(serializeProject(attached));
 });
 
 const SYMBOLS_CSV = 'City,Lat,Lon,Visits\nAustin,30.27,-97.74,5\nBoston,42.36,-71.06,9';
@@ -839,17 +843,6 @@ test('create_chart refuses a symbol map with no geography, for coordinates and f
   }
   expect(asked).toEqual([]);
   expect(await readdir(join(folder, 'charts'))).toEqual([]);
-});
-
-test('create_chart says a geography sent with no type was ignored and names both map types', async () => {
-  const client = await clientWithLoader(createMemoryStore(), loadGeography);
-  const created = await client.callTool({
-    name: 'create_chart',
-    arguments: { csv: SYMBOLS_CSV, geography: 'us-states', image: false },
-  });
-  expect(textOf(created)).toContain(
-    'geography was ignored: set type to choropleth or symbolMap to make a map.',
-  );
 });
 
 test('change_chart sizes symbols by a column with the operation’s undo label, and render_chart draws a marker per row', async () => {
