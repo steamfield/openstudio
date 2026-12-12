@@ -79,16 +79,22 @@ for (const kind of ['memory', 'indexeddb'] as const)
       onTestFinished(onThemeChange((event) => events.push(event)));
       return { store, factory, events };
     }
-    it('saves without embedded data, returns complete metadata and announces only successful writes', async () => {
-      const { store, events } = await setup();
+    /** Saves the font theme at a fixed clock and returns what the store kept. */
+    async function savedFontTheme(store: ThemeStore) {
       const theme = await fontTheme(store);
-      const original = structuredClone(theme);
       const time = Date.now();
       vi.spyOn(Date, 'now').mockReturnValue(time);
       onTestFinished(() => {
         vi.restoreAllMocks();
       });
+      const original = structuredClone(theme);
       const meta = await saveTheme(store, theme, null);
+      const stored = { ...theme, fonts: theme.fonts.map(({ data: _data, ...font }) => font) };
+      return { theme, original, meta, stored, time };
+    }
+    it('saves without embedded data, leaves its input unchanged and returns complete metadata', async () => {
+      const { store } = await setup();
+      const { theme, original, meta, stored, time } = await savedFontTheme(store);
       expect(meta).toEqual({
         id: 'herald',
         name: 'Herald',
@@ -98,9 +104,12 @@ for (const kind of ['memory', 'indexeddb'] as const)
         assetIds: [theme.fonts[0].assetId],
         editable: true,
       });
-      const stored = { ...theme, fonts: theme.fonts.map(({ data: _data, ...font }) => font) };
       expect(await store.get('herald')).toEqual({ meta, body: JSON.stringify(stored) });
       expect(theme).toEqual(original);
+    });
+    it('refuses a save at a stale revision with the current metadata and keeps the stored theme', async () => {
+      const { store } = await setup();
+      const { theme, meta, stored } = await savedFontTheme(store);
       const changed = { ...theme, name: 'Changed' };
       await expect(saveTheme(store, changed, 0)).rejects.toMatchObject({
         name: 'StaleThemeError',
@@ -108,10 +117,28 @@ for (const kind of ['memory', 'indexeddb'] as const)
       });
       await expect(saveTheme(store, changed, 0)).rejects.toBeInstanceOf(StaleThemeError);
       expect(await store.get('herald')).toEqual({ meta, body: JSON.stringify(stored) });
+    });
+    it('refuses to save a built-in theme', async () => {
+      const { store } = await setup();
       await expect(saveTheme(store, BUILT_IN_THEMES[0], null)).rejects.toThrowError(
         new ThemeNotAllowedError(),
       );
+      expect(await store.get(BUILT_IN_THEMES[0].id)).toBeNull();
+    });
+    it('announces only the save that succeeded, not the refused ones', async () => {
+      const { store, events } = await setup();
+      const { theme } = await savedFontTheme(store);
+      await expect(saveTheme(store, { ...theme, name: 'Changed' }, 0)).rejects.toBeInstanceOf(
+        StaleThemeError,
+      );
+      await expect(saveTheme(store, BUILT_IN_THEMES[0], null)).rejects.toBeInstanceOf(
+        ThemeNotAllowedError,
+      );
       expect(events).toEqual([{ type: 'themeChanged', id: 'herald' }]);
+    });
+    it('opens a stored theme, a built-in and a missing id as their kinds', async () => {
+      const { store } = await setup();
+      const { meta, stored } = await savedFontTheme(store);
       expect(await openTheme(store, 'herald')).toEqual({ kind: 'stored', theme: stored, meta });
       expect(await openTheme(store, 'clarity')).toEqual({
         kind: 'built-in',
@@ -234,9 +261,9 @@ for (const kind of ['memory', 'indexeddb'] as const)
         canReplace: false,
       });
     });
-    it('imports assets by their bytes, replaces at the planned revision, copies, and round-trips exports', async () => {
-      const { store } = await setup();
-      const source = await readThemeFile(
+    /** Reads a Herald theme file whose font claims an untrusted asset id. */
+    function heraldFile() {
+      return readThemeFile(
         fileBytes({
           ...custom(),
           fonts: [
@@ -250,31 +277,64 @@ for (const kind of ['memory', 'indexeddb'] as const)
           ],
         }),
       );
-      expect(source.fonts[0].assetId).toBe(await hash(bytes));
+    }
+    /** Imports Herald, then plans a recolored Herald against it: a collision. */
+    async function recoloredCollision(store: ThemeStore) {
+      const source = await heraldFile();
       const first = await importTheme(store, { kind: 'add', theme: source }, 'add');
       const modified = { ...source, config: { colors: { categorical: ['#654321', '#abcdef'] } } };
       const plan = await planThemeImport(store, modified);
       if (plan.kind !== 'collision') throw new Error('Expected a collision');
+      return { source, first, modified, plan };
+    }
+    it('names an imported font asset by the hash of its bytes', async () => {
+      expect((await heraldFile()).fonts[0].assetId).toBe(await hash(bytes));
+    });
+    it('replacing at the planned revision takes the next revision and keeps the asset', async () => {
+      const { store } = await setup();
+      const { first, modified, plan } = await recoloredCollision(store);
       const replaced = await importTheme(store, plan, 'replace');
       expect(replaced.meta.revision).toBe(first.meta.revision + 1);
       expect(replaced.theme.config).toEqual(modified.config);
       expect(replaced.meta.assetIds).toEqual([await hash(bytes)]);
+    });
+    it('importing a collision as a copy adds Copy of and leaves the original unchanged', async () => {
+      const { store } = await setup();
+      const { modified, plan } = await recoloredCollision(store);
       const beforeCopy = await store.get('herald');
       const copy = await importTheme(store, plan, 'copy');
       expect(copy.theme).toEqual({
-        ...replaced.theme,
+        ...modified,
         id: 'copy-of-herald',
         name: 'Copy of Herald',
+        fonts: modified.fonts.map(({ data: _data, ...font }) => font),
       });
       expect(await store.get('herald')).toEqual(beforeCopy);
+    });
+    it('an exported theme file reads back as the same theme with its font data', async () => {
+      const { store } = await setup();
+      const { source, modified, plan } = await recoloredCollision(store);
+      const replaced = await importTheme(store, plan, 'replace');
       const exported = await exportThemeFile(store, replaced.theme);
       expect(exported.name).toBe('herald.theme.json');
       expect(await readThemeFile(exported.bytes)).toEqual({ ...modified, fonts: source.fonts });
+    });
+    it('replacing again from a plan already used is stale', async () => {
+      const { store } = await setup();
+      const { plan } = await recoloredCollision(store);
+      await importTheme(store, plan, 'replace');
       await expect(importTheme(store, plan, 'replace')).rejects.toBeInstanceOf(StaleThemeError);
+    });
+    it('export names a font asset the store does not have', async () => {
+      const { store } = await setup();
+      const source = await heraldFile();
       const missing = { ...custom(), fonts: [{ ...source.fonts[0], assetId: 'absent' }] };
       await expect(exportThemeFile(store, missing)).rejects.toThrowError(
         new ThemeAssetMissingError(['absent']),
       );
+    });
+    it('importing over a built-in is refused', async () => {
+      const { store } = await setup();
       const reserved = { ...BUILT_IN_THEMES[0], name: 'Modified' };
       await expect(
         importTheme(

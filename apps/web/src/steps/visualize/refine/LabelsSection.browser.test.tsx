@@ -88,11 +88,8 @@ test('Around values updates the live example', async () => {
   await expect.element(preview(studio).getByText('$1.46B!', { exact: true })).toBeVisible();
   await expectUndo(studio, 'Set label suffix to “!”');
 });
-test('Donut labels offer format, prefix and suffix', async () => {
+test('Donut labels offer values, format, prefix and suffix, without placement', async () => {
   const studio = await renderStudio({ project: refineProject('donut') });
-  const before = await readChartDocument(studio);
-  if (typeof before.labels !== 'object' || !before.labels)
-    throw new Error('Expected authored labels.');
   await expect
     .element(studio.getByRole('switch', { name: 'Show values', exact: true }))
     .toBeVisible();
@@ -112,13 +109,21 @@ test('Donut labels offer format, prefix and suffix', async () => {
     .not.toBeInTheDocument();
   for (const name of ['Prefix', 'Suffix'])
     await expect.element(labels.getByRole('textbox', { name, exact: true })).toBeVisible();
+});
+test('a donut label prefix draws before every slice value and is one undo step', async () => {
+  const studio = await renderStudio({ project: refineProject('donut') });
+  const labels = studio.getByRole('group', { name: /^Labels\b/ });
   await labels.getByRole('textbox', { name: 'Prefix', exact: true }).fill('$');
   await studio.userEvent.keyboard('{Enter}');
   await expectUndo(studio, 'Set label prefix to “$”');
   for (const text of ['Core $44.4%', 'Beta $33.3%', 'Acme $22.2%'])
     await expect.element(preview(studio).getByText(text, { exact: true })).toBeVisible();
-  await labels.getByRole('textbox', { name: 'Prefix', exact: true }).fill('');
-  await studio.userEvent.keyboard('{Enter}');
+});
+test('a donut label format is saved on the labels and is one undo step', async () => {
+  const studio = await renderStudio({ project: refineProject('donut') });
+  const before = await readChartDocument(studio);
+  if (typeof before.labels !== 'object' || !before.labels)
+    throw new Error('Expected authored labels.');
   await select(studio, /Label format$/, 'Percent (fraction times 100)');
   expect((await readChartDocument(studio)).labels).toEqual({ ...before.labels, format: '.1%' });
   await expectUndo(studio, 'Set label format to “.1%”');

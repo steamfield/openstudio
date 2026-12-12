@@ -223,7 +223,10 @@ test('Summarize rows still works under the list and its step is listed', async (
   ]);
 });
 
-test('derive steps move within the tail and removing thinning restores the source rows', async () => {
+const thinning = 'Derived: thinned to 3 points';
+const calculated = 'Derived: adjusted = value + 1';
+/** Opens Data on five sales rows filtered to North, then thinned and given an adjusted column. */
+async function thinnedNorthSales() {
   const thin: RecipeStep = {
     id: 'thin',
     owner: 'data',
@@ -242,14 +245,17 @@ test('derive steps move within the tail and removing thinning restores the sourc
   });
   const project = prepareProject(source, [filterOn('north', 'region', 'North'), thin, calculate]);
   const studio = await renderStudio({ hash: '#/data', project });
-  const thinning = 'Derived: thinned to 3 points';
-  const calculated = 'Derived: adjusted = value + 1';
   await expectListed(studio, [NORTH, thinning, calculated]);
-  expect((await downloadProject(studio)).spec.data).toEqual([
-    { id: 'a', region: 'North', year: 2024, value: 10, adjusted: 11 },
-    { id: 'd', region: 'North', year: 2024, value: 40, adjusted: 41 },
-    { id: 'e', region: 'North', year: 2026, value: 50, adjusted: 51 },
-  ]);
+  return studio;
+}
+const thinnedRows = [
+  { id: 'a', region: 'North', year: 2024, value: 10, adjusted: 11 },
+  { id: 'd', region: 'North', year: 2024, value: 40, adjusted: 41 },
+  { id: 'e', region: 'North', year: 2026, value: 50, adjusted: 51 },
+];
+test('derive steps move only within the tail after the filter, keeping the prepared rows', async () => {
+  const studio = await thinnedNorthSales();
+  expect((await downloadProject(studio)).spec.data).toEqual(thinnedRows);
   await expect
     .element(recipeStep(studio, NORTH).getByRole('button', { name: `Move “${NORTH}” down` }))
     .toBeDisabled();
@@ -261,18 +267,13 @@ test('derive steps move within the tail and removing thinning restores the sourc
     .toBeEnabled();
   await moveStep(studio, thinning, 'down');
   await expectListed(studio, [NORTH, calculated, thinning]);
-  expect((await downloadProject(studio)).spec.data).toEqual([
-    { id: 'a', region: 'North', year: 2024, value: 10, adjusted: 11 },
-    { id: 'd', region: 'North', year: 2024, value: 40, adjusted: 41 },
-    { id: 'e', region: 'North', year: 2026, value: 50, adjusted: 51 },
-  ]);
+  expect((await downloadProject(studio)).spec.data).toEqual(thinnedRows);
   await moveStep(studio, thinning, 'up');
   await expectListed(studio, [NORTH, thinning, calculated]);
-  expect((await downloadProject(studio)).spec.data).toEqual([
-    { id: 'a', region: 'North', year: 2024, value: 10, adjusted: 11 },
-    { id: 'd', region: 'North', year: 2024, value: 40, adjusted: 41 },
-    { id: 'e', region: 'North', year: 2026, value: 50, adjusted: 51 },
-  ]);
+  expect((await downloadProject(studio)).spec.data).toEqual(thinnedRows);
+});
+test('removing thinning and then the filter restores the source rows', async () => {
+  const studio = await thinnedNorthSales();
   await expect
     .element(studio.getByText('5 source rows, 3 prepared rows', { exact: true }))
     .toBeVisible();

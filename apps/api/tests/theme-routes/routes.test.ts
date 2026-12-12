@@ -430,12 +430,15 @@ test('theme routes require a session and CSRF before mutations', async () => {
   );
 });
 
-test('local mode does not mount themes and accounts OpenAPI lists all eight theme operations', async () => {
+test('local mode does not mount the theme routes', async () => {
   const local = await testApp().app.request('/_studio/v1/themes');
   expect([local.status, ErrorEnvelope.parse(await local.json())]).toEqual([
     404,
     { error: { code: 'not_found', message: 'Resource not found.', requestId: expect.any(String) } },
   ]);
+});
+
+test('accounts OpenAPI lists all eight theme operations with their path parameters', async () => {
   const { request } = fixture();
   const response = await request('/openapi.json');
   const doc: {

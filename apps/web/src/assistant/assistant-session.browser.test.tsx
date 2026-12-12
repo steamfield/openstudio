@@ -1153,20 +1153,11 @@ describe('createAssistantSession', () => {
     expect(sent?.headers.authorization).toBe(`Bearer ${TEST_KEY}`);
   });
 
-  it('ignores empty requests, refuses sends in viewer mode, applies suggestions, and treats malformed stored records as none', async () => {
+  it('treats a malformed stored record as no record and warns once with its error class', async () => {
     await deleteDB(KEYS_DATABASE);
     const warnings = vi.spyOn(console, 'warn').mockImplementation(() => {});
     onTestFinished(() => warnings.mockRestore());
-
     const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
-    let chatTurn = 0;
-    const { requests } = stubProviderFetch((request, signal) => {
-      if (request.url.endsWith('/models'))
-        return replayExchange(modelsRecording.exchanges[0], signal);
-      const exchange = suggestTitleRecording.exchanges[chatTurn];
-      chatTurn += 1;
-      return replayExchange(exchange, signal);
-    });
 
     const malformed = JSON.parse('{"sendRows":"Private malformed value"}') as AssistantRecord;
     const session = createAssistantSession({
@@ -1182,20 +1173,33 @@ describe('createAssistantSession', () => {
     expect(warnings.mock.calls).toEqual([
       ['Could not read the chart assistant record.', { errorClass: 'AssistantRecordError' }],
     ]);
+  });
 
-    await session.connect({
-      provider: 'custom',
-      key: TEST_KEY,
-      baseUrl: CUSTOM_BASE_URL,
-      model: TEST_MODEL,
-      remember: false,
+  it('ignores a request of only whitespace without sending anything', async () => {
+    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const { requests } = stubProviderFetch((request, signal) => {
+      if (request.url.endsWith('/models'))
+        return replayExchange(modelsRecording.exchanges[0], signal);
+      throw new Error(`Unexpected request: ${request.url}`);
     });
+    const session = await connectedSession(harness);
 
     const requestsBeforeEmpty = requests.length;
     session.send('   \n\t  ');
     expect(session.view().running).toBe(false);
     expect(session.view().transcript).toEqual({ entries: [] });
     expect(requests.length).toBe(requestsBeforeEmpty);
+  });
+
+  it('applying a suggested title sets it and clears the suggestions', async () => {
+    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    let chatTurn = 0;
+    stubProviderFetch((request, signal) => {
+      if (request.url.endsWith('/models'))
+        return replayExchange(modelsRecording.exchanges[0], signal);
+      return replayExchange(suggestTitleRecording.exchanges[chatTurn++], signal);
+    });
+    const session = await connectedSession(harness);
 
     session.send('Suggest a title');
     await expect.poll(() => session.view().running).toBe(false);
@@ -1206,6 +1210,17 @@ describe('createAssistantSession', () => {
     session.applySuggestion('Revenue by company');
     expect(harness.state().history.present.spec.chrome?.title).toBe('Revenue by company');
     expect(session.view().suggestions).toBeUndefined();
+  });
+
+  it('a viewer tab is read-only and refuses to send', async () => {
+    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const { requests } = stubProviderFetch((request, signal) => {
+      if (request.url.endsWith('/models'))
+        return replayExchange(modelsRecording.exchanges[0], signal);
+      throw new Error(`Unexpected request: ${request.url}`);
+    });
+    const session = await connectedSession(harness);
+    expect(session.view().readOnly).toBe(false);
 
     harness.dispatch({ type: 'chartLockLost' });
     expect(session.view().readOnly).toBe(true);

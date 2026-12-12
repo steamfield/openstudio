@@ -166,7 +166,32 @@ it('shows Working on the chart after a change without text and Stop keeps the ch
     .toBeVisible();
 });
 
-it('change links open Annotate and reveal Refine sections, and undo clears the mark', async () => {
+it('a title change link opens Annotate on the changed Title field', async () => {
+  const studio = await connected(
+    title.exchanges.map((exchange) => () => sseResponse(exchange.events.map(({ frame }) => frame))),
+  );
+  await studio.request.fill('Set a title');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  const link = studio.log.getByRole('button', {
+    name: 'Set the title to “Assistant title”',
+    exact: true,
+  });
+  await expect.element(link).toBeVisible();
+  // The running reply already showed Annotate; start from another tab, so the link has to open it.
+  await studio.getByRole('tab', { name: 'Refine', exact: true }).click();
+  await expect
+    .element(studio.getByRole('tab', { name: 'Annotate', exact: true }))
+    .toHaveAttribute('aria-selected', 'false');
+  await link.click();
+  await expect
+    .element(studio.getByRole('tab', { name: 'Annotate', exact: true }))
+    .toHaveAttribute('aria-selected', 'true');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Title', exact: true }))
+    .toHaveValue('Assistant title');
+});
+
+it('an axis change link opens Refine, marks only its section, reopens it, and Undo clears the mark', async () => {
   const axisCall = title.exchanges[0].events.map(({ frame }) => {
     if (!frame.startsWith('data: {')) return frame;
     const chunk = JSON.parse(frame.slice(6));
@@ -178,28 +203,20 @@ it('change links open Annotate and reveal Refine sections, and undo clears the m
     return `data: ${JSON.stringify(chunk)}\n\n`;
   });
   const studio = await connected([
-    ...title.exchanges.map(
-      (exchange) => () => sseResponse(exchange.events.map(({ frame }) => frame)),
-    ),
     () => sseResponse(axisCall),
     () => sseResponse(title.exchanges[1].events.map(({ frame }) => frame)),
   ]);
-  await studio.request.fill('Set a title');
-  await studio.getByRole('button', { name: 'Send', exact: true }).click();
-  await studio.log
-    .getByRole('button', { name: 'Set the title to “Assistant title”', exact: true })
-    .click();
-  await expect
-    .element(studio.getByRole('tab', { name: 'Annotate', exact: true }))
-    .toHaveAttribute('aria-selected', 'true');
-  await expect
-    .element(studio.getByRole('textbox', { name: 'Title', exact: true }))
-    .toHaveValue('Assistant title');
+  // One chain on purpose: reopening and Undo act on the section mark the link press left.
   await studio.request.fill('Name the axis');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
     .element(studio.log.getByRole('list', { name: 'What changed', exact: true }).last())
     .toHaveTextContent('Set the vertical axis title to “Income”');
+  // Start from another tab, so the link has to open Refine.
+  await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
+  await expect
+    .element(studio.getByRole('tab', { name: 'Refine', exact: true }))
+    .toHaveAttribute('aria-selected', 'false');
   await studio.log
     .getByRole('button', { name: 'Set the vertical axis title to “Income”', exact: true })
     .click();

@@ -98,6 +98,8 @@ test('filtering an empty invite list keeps its whole unfiltered empty-state text
 });
 
 test('shared filters narrow invites, replace unmatched members, and Clear filter restores rows and focus', async () => {
+  // One chain on purpose: Clear filter is checked against the text and role filters the steps
+  // before it left, and each step alone would repeat the server, members and invites (about 1.5 s).
   const server = await accountsServer();
   await extraMembers(server);
   for (const invite of [

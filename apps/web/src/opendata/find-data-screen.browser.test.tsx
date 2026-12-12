@@ -58,31 +58,39 @@ test('an empty route sends no request and example searches update the hash', asy
   ]);
 });
 
-test('ten rows show full and sparse summaries, and keyboard selection updates the full detail', async () => {
-  const full = {
-    ...FAIR_MARKET_RENTS,
-    temporal_granularity: 'Yearly',
-    geographic_scope: 'States',
-    columns: [
-      { name: 'state', type: 'string', sample_values: ['Alabama', 'Alaska', 'Arizona', 'Iowa'] },
-      { name: 'year', type: 'Date', sample_values: [2020, 2021] },
-      { name: 'rent', type: 'integer', sample_values: [1200] },
-      { name: 'unit', type: 'VARCHAR', sample_values: ['USD'] },
-      { name: 'extra', type: 'Text', sample_values: [{ a: 1 }] },
-    ],
-  };
+const fullRents = {
+  ...FAIR_MARKET_RENTS,
+  temporal_granularity: 'Yearly',
+  geographic_scope: 'States',
+  columns: [
+    { name: 'state', type: 'string', sample_values: ['Alabama', 'Alaska', 'Arizona', 'Iowa'] },
+    { name: 'year', type: 'Date', sample_values: [2020, 2021] },
+    { name: 'rent', type: 'integer', sample_values: [1200] },
+    { name: 'unit', type: 'VARCHAR', sample_values: ['USD'] },
+    { name: 'extra', type: 'Text', sample_values: [{ a: 1 }] },
+  ],
+};
+const sparseItems = Array.from({ length: 9 }, (_, index) => ({
+  provider: 'fred',
+  slug: `item-${index}`,
+  name: `Item ${index}`,
+}));
+/** Searches "rent" with eleven results: one with every field, one sparse, nine named only. */
+async function elevenResults() {
   const sparse = { provider: 'fred', slug: 'sparse', name: 'Sparse data' };
-  const others = Array.from({ length: 9 }, (_, index) => ({
-    provider: 'fred',
-    slug: `item-${index}`,
-    name: `Item ${index}`,
-  }));
-  const { requests } = stubOpenData({ [path]: () => discoverResponse([full, sparse, ...others]) });
+  const { requests } = stubOpenData({
+    [path]: () => discoverResponse([fullRents, sparse, ...sparseItems]),
+  });
   const studio = await renderStudio({ hash: '#/new/find?q=rent' });
   const list = studio.getByRole('listbox', { name: 'Search results' });
   await expect
     .element(list.getByRole('option', { name: /HUD Fair Market Rents/ }))
     .toHaveAttribute('aria-selected', 'true');
+  return { studio, list, requests, detail: studio.getByRole('region', { name: 'Dataset detail' }) };
+}
+
+test('results list ten datasets with full and sparse summaries from one request', async () => {
+  const { list, requests } = await elevenResults();
   expect(
     list
       .getByRole('option')
@@ -91,14 +99,24 @@ test('ten rows show full and sparse summaries, and keyboard selection updates th
   ).toEqual([
     'HUD Fair Market Rents2005–2025U.S. Department of Housing and Urban Development · 203,795 rows, too large to chart directly · Yearly · StatesThe rent HUD estimates a typical apartment costs in each county and metro area, by bedroom count.stateyearrentunit+1 more',
     'Sparse dataNo periodFRED',
-    ...others.slice(0, 8).map((item) => `${item.name}No periodFRED`),
+    ...sparseItems.slice(0, 8).map((item) => `${item.name}No periodFRED`),
   ]);
-  const detail = studio.getByRole('region', { name: 'Dataset detail' });
+  expect(requests.map((request) => request.body)).toEqual([
+    { queries: ['rent'], limit_per_query: 10 },
+  ]);
+});
+
+test('a dataset with every field shows each one in the detail', async () => {
+  const { detail } = await elevenResults();
   await expect
     .element(detail)
     .toHaveTextContent(
       'HUD Fair Market RentsU.S. Department of Housing and Urban DevelopmentView on OpenDataRows203,795Period2005–2025EveryYearlyGeographyStatesUpdatedOct 1, 2025The rent HUD estimates a typical apartment costs in each county and metro area, by bedroom count.LimitationsEstimates for small counties are based on the nearest metro area.Rents are set once a year.ColumnsNameTypeSample valuesstateTextAlabama, Alaska, ArizonayearDate2020, 2021rentNumber1200unitTextUSDextraText{"a":1}Use this datasetOpens a new chart with the assistant. Nothing is sent to a model until you send it.',
     );
+});
+
+test('Arrow Down selects the next result and its sparse detail leaves out empty sections', async () => {
+  const { studio, list, detail } = await elevenResults();
   await list.getByRole('option', { name: /HUD Fair Market Rents/ }).click();
   await studio.userEvent.keyboard('{ArrowDown}');
   await expect
@@ -113,6 +131,11 @@ test('ten rows show full and sparse summaries, and keyboard selection updates th
     .element(detail.getByRole('heading', { name: 'Limitations' }))
     .not.toBeInTheDocument();
   await expect.element(detail.getByRole('heading', { name: 'Columns' })).not.toBeInTheDocument();
+});
+
+test('End and Home select the last and first listed result', async () => {
+  const { studio, list } = await elevenResults();
+  await list.getByRole('option', { name: /HUD Fair Market Rents/ }).click();
   await studio.userEvent.keyboard('{End}');
   await expect
     .element(list.getByRole('option', { name: /Item 7/ }))
@@ -121,9 +144,6 @@ test('ten rows show full and sparse summaries, and keyboard selection updates th
   await expect
     .element(list.getByRole('option', { name: /HUD Fair Market Rents/ }))
     .toHaveAttribute('aria-selected', 'true');
-  expect(requests.map((request) => request.body)).toEqual([
-    { queries: ['rent'], limit_per_query: 10 },
-  ]);
 });
 
 test('search history restores each query and Back reaches New chart', async () => {
