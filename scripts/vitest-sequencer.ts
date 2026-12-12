@@ -112,7 +112,11 @@ export function partitionByDuration<S extends ShardableSpec>(
   for (const item of longestFirst) {
     const lightest = totals.indexOf(Math.min(...totals));
     shards[lightest].push(item);
-    totals[lightest] += item.durationMs;
+    // Only shard 1 of 6 runs the editor on development React. Its browser files took
+    // 16% more than their previous weights in the closeout run. All jobs must apply
+    // the same estimate, even the five without VITEST_REACT_DEV.
+    const development = count === 6 && lightest === 0 && item.project === 'web-browser (chromium)';
+    totals[lightest] += item.durationMs * (development ? 1.15 : 1);
   }
   return shards.map((shard) => shard.sort(compareStableKey).map((item) => item.spec));
 }

@@ -158,6 +158,28 @@ describe('partitionByDuration', () => {
     expect(shards).toEqual([['core a.test.ts'], ['core b.test.ts'], [], [], [], []]);
   });
 
+  test('six shards reserve capacity for development React only on editor browser files', () => {
+    // With seven equally expensive files the seventh would normally go to shard one.
+    const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    function assignments(project: string) {
+      const specs = files.map((path) => spec(project, path));
+      const durations = { [project]: Object.fromEntries(files.map((path) => [path, 100])) };
+      return partitionByDuration(specs, durations, ROOT, 6).map((shard) =>
+        shard.map((item) => item.moduleId.slice(ROOT.length + 1)),
+      );
+    }
+
+    expect(assignments('web-browser (chromium)')).toEqual([
+      ['a'],
+      ['b', 'g'],
+      ['c'],
+      ['d'],
+      ['e'],
+      ['f'],
+    ]);
+    expect(assignments('core')).toEqual([['a', 'g'], ['b'], ['c'], ['d'], ['e'], ['f']]);
+  });
+
   test('keeps the checked-in durations within 15% across six shards', () => {
     const durations = loadDurations(DURATIONS_PATH);
     const specs = Object.entries(durations).flatMap(([project, files]) =>

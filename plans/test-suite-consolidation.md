@@ -1,6 +1,6 @@
 # RFC: test suite consolidation
 
-> **Status:** Implemented on `deliver/test-consolidation` (phases 1 to 5, run plan `plans/deliver-test-consolidation.md`); open decisions taken as recommended. Follow-ups in `deliver/test-closeout`. Refresh duration weights and record job times after landing.
+> **Status:** Implemented on `deliver/test-consolidation` (phases 1 to 5, run plan `plans/deliver-test-consolidation.md`); open decisions taken as recommended. Follow-ups closed in `deliver/test-closeout`. See [closeout measurements](#closeout-measurements) for the CI comparison and shard rebalance.
 > **Author:** Riley Hilliard
 > **Date:** 2026-12-11
 > **Depends on:** `deliver/test-hardening` (timing fixes, Playwright pruning, low-value deletions), merged to main first
@@ -37,13 +37,21 @@ There are about 1,050 test files: 384 node, 399 Vitest browser, 60 happy-dom, 37
 
 ### Closeout measurements
 
-The comparison needs the first successful main workflow containing the closeout changes. Use elapsed job time for the comparison and each shard's report for the file weights in `scripts/vitest-durations.json`. Rebalance if the slowest shard takes over 1.2 times as long as the fastest.
+[Main run 49038426858](https://github.com/steamfield/openstudio/actions/runs/49038426858) on `51b2b2e7` passed on 2026-12-12. Each time runs from job start through completion, including setup. The baseline gives only the slowest Vitest shard.
 
-| CI job | Baseline (minutes) | Closeout run |
-| --- | ---: | --- |
-| Vitest shards 1–6 | 13.9 (slowest) | Pending |
-| Production demo | 13.4 | Pending |
-| Site | 11.4 | Pending |
+| CI job | Baseline (min) | Elapsed (m:ss) | Closeout (min) | Change (min) |
+| --- | ---: | ---: | ---: | ---: |
+| Vitest 1 | — | 8:03 | 8.1 | — |
+| Vitest 2 | — | 5:35 | 5.6 | — |
+| Vitest 3 | — | 6:14 | 6.2 | — |
+| Vitest 4 | — | 5:40 | 5.7 | — |
+| Vitest 5 | — | 5:47 | 5.8 | — |
+| Vitest 6 | — | 7:31 | 7.5 | — |
+| Slowest Vitest shard | 13.9 | 8:03 | 8.1 | -5.8 |
+| Production demo | 13.4 | 9:04 | 9.1 | -4.3 |
+| Site | 11.4 | 9:16 | 9.3 | -2.1 |
+
+The slowest shard took 44% longer than the fastest (8:03 vs 5:35), above the 20% target. The six reports supplied new weights for all 917 files in `scripts/vitest-durations.json`. On shard 1, editor browser files with prior weights took 545 seconds of test time against 471 recorded. Only that shard runs development React. For the six-way split, the sequencer now budgets 15% extra for editor browser files assigned there. All six jobs compute the same partition. The file records keep the measured durations.
 
 ## Goals
 
