@@ -1,7 +1,8 @@
 /** Shared helpers for the assistant conversation browser tests: the held reply stream and the connected panel. */
 
 import type { StudioProject } from '@openstudio/core/project';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
+import { MODEL_BASE, stubCustomModel } from '../test/network/custom-model';
 import { renderStudio } from '../test/studio';
 
 export const encoder = new TextEncoder();
@@ -37,21 +38,11 @@ export async function connected(
   project?: StudioProject,
   charts?: StudioProject[],
 ) {
-  const original = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    const next = responses.shift();
-    if (!next) throw new Error('No recorded provider response remains.');
-    return next();
-  });
+  stubCustomModel(responses);
   const studio = await renderStudio({ project, charts, viewport: { width: 1440, height: 900 } });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
-  await studio
-    .getByRole('textbox', { name: 'Base URL', exact: true })
-    .fill('http://assistant.test/v1');
+  await studio.getByRole('textbox', { name: 'Base URL', exact: true }).fill(MODEL_BASE);
   await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
   await studio.getByRole('button', { name: 'Connect', exact: true }).click();
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });

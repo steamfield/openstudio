@@ -6,9 +6,6 @@ import {
   buildFindDataChart,
   DATASET,
   findDataKeys,
-  type ModelBody,
-  modelText,
-  modelTools,
   PREVIEW_SQL,
   PREVIEW_STEP,
   proposalAnswers,
@@ -16,8 +13,13 @@ import {
   RESULT,
   SQL,
   sendFindData,
-  stubFindDataModel,
 } from '../test/find-data';
+import {
+  type ModelBody,
+  modelText,
+  modelTools,
+  stubFindDataModel,
+} from '../test/network/custom-model';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);

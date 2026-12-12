@@ -11,14 +11,12 @@ import {
   DATASET,
   FIND_REQUEST,
   findDataKeys,
-  MODEL_BASE,
-  modelText,
   OD_KEY,
   QUESTION,
   renderFindDataSession,
   sendFindData,
-  stubFindDataModel,
 } from '../test/find-data';
+import { MODEL_BASE, modelText, stubFindDataModel } from '../test/network/custom-model';
 import { fakeOpenDataPopup, savedOpenDataReturn } from '../test/opendata-connect';
 import { renderStudio } from '../test/studio';
 import { tokenColor } from '../test/token-color';

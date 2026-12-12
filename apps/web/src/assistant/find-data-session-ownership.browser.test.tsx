@@ -8,8 +8,6 @@ import { holdChartLock } from '../test/chart-lock';
 import {
   FIND_REQUEST,
   findDataKeys,
-  modelText,
-  modelTools,
   OD_KEY,
   proposalAnswers,
   proposedData,
@@ -17,8 +15,8 @@ import {
   RESULT,
   renderFindDataSession,
   sendSessionFindData,
-  stubFindDataModel,
 } from '../test/find-data';
+import { modelText, modelTools, stubFindDataModel } from '../test/network/custom-model';
 import { stubOpenData, untilAborted } from '../test/opendata';
 import { planReady, queryNetwork } from './find-data-session.test-support';
 import { getOpenDataKey, keepOpenDataKey } from './keys/vault';

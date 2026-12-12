@@ -9,6 +9,7 @@ import {
   WARM_ASSISTANT_TIMEOUT,
   warmAssistantPanel,
 } from '../test/assistant';
+import { stubCustomModel } from '../test/network/custom-model';
 import { renderStudio } from '../test/studio';
 import { goToStep, preview } from '../test/visualize-step';
 import { forgetKey } from './keys/vault';
@@ -17,7 +18,6 @@ beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 
 afterEach(async () => {
   await forgetKey('custom');
-  vi.restoreAllMocks();
 });
 
 const SET_TITLE: OperationCall = {
@@ -44,17 +44,16 @@ function deferred() {
 
 /** Serves the recorded responses in order; the one at `gateAt` (default the first) waits for `gate`. */
 function provider(responses: (() => Response)[], gate?: Promise<void>, gateAt = 0) {
-  const original = globalThis.fetch;
-  let served = 0;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    if (served++ === gateAt && gate) await gate;
-    const next = responses.shift();
-    if (!next) throw new Error('Missing recorded response.');
-    return next();
-  });
+  stubCustomModel(
+    responses.map((reply, turn) =>
+      turn === gateAt && gate
+        ? async () => {
+            await gate;
+            return reply();
+          }
+        : reply,
+    ),
+  );
 }
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;

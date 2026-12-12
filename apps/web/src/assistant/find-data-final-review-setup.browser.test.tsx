@@ -12,13 +12,12 @@ import { paste } from '../test/clipboard';
 import {
   buildFindDataChart,
   findDataKeys,
-  modelText,
   OD_KEY,
   proposalAnswers,
   RESULT,
   sendFindData,
-  stubFindDataModel,
 } from '../test/find-data';
+import { modelText, stubFindDataModel } from '../test/network/custom-model';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { CONNECT_EMAIL, connectedResponse, fakeOpenDataPopup } from '../test/opendata-connect';
 import { tokenColor } from '../test/token-color';

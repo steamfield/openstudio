@@ -8,8 +8,6 @@ import {
   buildFindDataChart,
   DATASET,
   findDataKeys,
-  modelText,
-  modelTools,
   OD_KEY,
   PREVIEW_STEP,
   proposalAnswers,
@@ -18,8 +16,8 @@ import {
   RESULT,
   SQL,
   sendFindData,
-  stubFindDataModel,
 } from '../test/find-data';
+import { modelText, modelTools, stubFindDataModel } from '../test/network/custom-model';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
 import { tokenColor } from '../test/token-color';
 import {

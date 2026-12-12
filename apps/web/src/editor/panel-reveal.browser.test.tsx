@@ -3,28 +3,19 @@
 import type { OperationCall } from '@openstudio/core/operations/types';
 import { newProject } from '@openstudio/core/project';
 import { rates } from '@openstudio/core/test/fixtures/phase-3-projects';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, test } from 'vitest';
 import { forgetKey } from '../assistant/keys/vault';
 import { connectEndpoint, recordedReply } from '../test/assistant';
+import { stubCustomModel } from '../test/network/custom-model';
 import { renderStudio } from '../test/studio';
 
 afterEach(async () => {
   await forgetKey('custom');
-  vi.restoreAllMocks();
 });
 
 /** Serves one recorded reply for the call from the fake endpoint and leaves other requests alone. */
 function provider(call: OperationCall) {
-  const responses = recordedReply(call);
-  const original = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    const next = responses.shift();
-    if (!next) throw new Error('Missing recorded response.');
-    return next();
-  });
+  stubCustomModel(recordedReply(call));
 }
 
 /** Hides the inspector, connects the assistant, and returns the studio with the change row to click. */
