@@ -188,6 +188,10 @@ describe('the pinned refine fields', () => {
     const island = region('Overlay');
     await expect.element(island.getByText(LIVE_UNAVAILABLE_TEXT)).toBeInTheDocument();
     const field = island.getByRole('textbox', { name: 'Title', exact: true });
+    // The Title field is the start state the player resets the docked island to once GSAP has
+    // loaded; until then the island shows its end state, whose field is the axis title. The
+    // failed chart can show its note before that, so wait for the player's start state itself.
+    await expect.element(field).toBeInTheDocument();
     field.element().focus({ preventScroll: true });
     await userEvent.keyboard('X');
     const panel = island.getByRole('region', { name: 'Fields for the selected part' });
