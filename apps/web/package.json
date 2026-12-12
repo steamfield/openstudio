@@ -45,6 +45,8 @@
     "@types/react-dom": "catalog:",
     "@vitest/browser-playwright": "catalog:",
     "fake-indexeddb": "catalog:",
+    "@mswjs/interceptors": "catalog:",
+    "msw": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

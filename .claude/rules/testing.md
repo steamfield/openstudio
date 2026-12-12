@@ -32,6 +32,16 @@ These rules apply to anyone adding or changing tests here, people and agents ali
 - A result must not depend on the host's platform. When a test passes on macOS and fails on Linux CI (or the reverse), find the environment difference (scrollbars, fonts, device scale, locale, time zone) and pin it once for the whole project, in its browser setup file or provider config, the way `apps/site/src/test/browser-setup.ts` turns scrollbars off. Never resize, restyle or branch inside one test to step around it. Reproduce on the Linux rr host (`rr run --host prod "bun run test -- <path>"`) and show the test failing there without the pin.
 - No test-only exports or branches in product code. Helpers go in `apps/web/src/test/`, `packages/core/test/` or `e2e/support/`.
 
+## Faking the network
+
+- Fake HTTP with Mock Service Worker (MSW) only. Never `vi.stubGlobal('fetch', …)`, `vi.spyOn(globalThis, 'fetch')` or an assignment to `globalThis.fetch`. Every Vitest project that makes requests has the network wired in its setup file (`docs/testing.md` says where), so a test only adds handlers.
+- Add a test's handlers with `network.use(...)`; they are dropped after the test. Import `network` from `apps/web/src/test/network/browser.ts` in browser tests, and from `@openstudio/assistant/test/network/node` in Node tests.
+- Build handlers from the upstream's module, one per service the app doesn't own: `apps/web/src/test/network/opendata.ts` for OpenData, and a new file beside it for the next upstream. Helpers that answer one upstream for many tests (`stubOpenData`, `stubFindDataModel`) sit on those modules. Don't write a URL-matching handler inline when the upstream's module has one.
+- A request no handler answers is refused and fails the test, even when the app catches the failure. The app's own server is the exception: same-origin requests in the browser and loopback requests in Node reach the real server unless a handler answers them, so a test can still fail one save or read with `network.use(http.put(path, () => …, { once: true }))`.
+- To assert what was sent, read a request log (`logRequests` in `packages/assistant/test/network/request-log.ts`, or the upstream's own, such as `logOpenData`): `expect(await log.sent()).toEqual([...])` over method, URL, the headers the code set and the parsed body. An upstream helper may return its own list instead (`stubOpenData`'s `requests`). Either way, never spy on `fetch` to see a request.
+- A handler that throws answers 500, not a failed connection. Return `HttpResponse.error()` to fail the request the way a dropped connection does.
+- When MSW can't produce a response (a body that breaks after its headers in Node, a `Response` whose methods throw), give the code under test its own `fetch` where it takes one, or, only where it doesn't, spy on `fetch` for that one request. Say in a comment why MSW can't serve it.
+
 ## Make it able to fail
 
 - Assert the whole observable result: the full row list, the full CSV contents, every edited field together, the exact set of warnings. A count, a substring or the first row passes when the rest is wrong.

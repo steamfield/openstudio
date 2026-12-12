@@ -1,10 +1,12 @@
 /**
- * OpenData's network for browser tests. OpenData is a service the app doesn't own, so its API
- * origin is faked here; same-origin requests (Vitest, the local server) pass through untouched.
+ * OpenData's API for browser tests: sample datasets, the responses OpenData sends, and
+ * `stubOpenData`, which answers OpenData paths through the test's MSW network
+ * (`network/opendata.ts` builds the handlers).
  */
 
-import { onTestFinished, vi } from 'vitest';
-import { openDataApiUrl } from '../opendata/client';
+import { HttpResponse } from 'msw';
+import { network } from './network/browser';
+import { openDataRoute } from './network/opendata';
 
 /** A request that reached the faked OpenData API. */
 export interface OpenDataRequest {
@@ -130,39 +132,33 @@ function abortError(signal: AbortSignal): Error {
 }
 
 /**
- * Replaces `fetch` so requests to OpenData's API go to `responders`, keyed by path. Any other
- * OpenData path fails the test by rejecting. Unstubs when the test finishes.
- * @returns Every OpenData request made so far, in order.
+ * Answers requests to OpenData's API with `responders`, keyed by path, through the test's MSW
+ * network. A request to any other OpenData path has no handler, so it is refused and fails the
+ * test. The handlers are dropped when the test finishes.
+ * @returns Every OpenData request a responder received, in order.
  */
 export function stubOpenData(responders: Record<string, OpenDataResponder>) {
-  const originalFetch = globalThis.fetch;
-  const apiOrigin = new URL(openDataApiUrl()).origin;
   const requests: OpenDataRequest[] = [];
-  const stub: typeof globalThis.fetch = async (input, init) => {
-    const req = new Request(input, init);
-    const url = new URL(req.url);
-    if (url.origin !== apiOrigin) return originalFetch(input, init);
-    if (req.signal.aborted) throw abortError(req.signal);
-    const headers: Record<string, string> = {};
-    req.headers.forEach((value, name) => {
-      headers[name.toLowerCase()] = value;
-    });
-    const rawBody = req.method === 'GET' ? '' : await req.text();
-    const captured: OpenDataRequest = {
-      method: req.method,
-      path: url.pathname,
-      headers,
-      body: rawBody ? JSON.parse(rawBody) : undefined,
-    };
-    requests.push(captured);
-    const responder = responders[url.pathname];
-    if (!responder) throw new Error(`Unexpected OpenData request: ${req.method} ${url.pathname}`);
-    return responder(captured, req.signal);
-  };
-  vi.stubGlobal('fetch', stub);
-  onTestFinished(() => {
-    vi.unstubAllGlobals();
-  });
+  network.use(
+    ...Object.entries(responders).map(([path, responder]) =>
+      openDataRoute(path, async ({ request }) => {
+        const rawBody = request.method === 'GET' ? '' : await request.clone().text();
+        const captured: OpenDataRequest = {
+          method: request.method,
+          path,
+          headers: Object.fromEntries(request.headers),
+          body: rawBody ? JSON.parse(rawBody) : undefined,
+        };
+        requests.push(captured);
+        try {
+          return await responder(captured, request.signal);
+        } catch {
+          // A responder throws to fail the request the way a dropped connection does.
+          return HttpResponse.error();
+        }
+      }),
+    ),
+  );
   return { requests };
 }
 

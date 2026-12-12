@@ -49,6 +49,20 @@ bun run test -- apps/web/src/editor/history.browser.test.tsx
 bunx vitest --watch --project web-browser --browser.headless=false apps/web/src/editor/history.browser.test.tsx
 ```
 
+### The faked network
+
+Requests to services the app doesn't own go through [Mock Service Worker](https://mswjs.io) (`msw` 3), wired once per project in its setup file. `.claude/rules/testing.md` ("Faking the network") says how a test uses it.
+
+| Project | Setup file | Network |
+| --- | --- | --- |
+| `web-browser` | `apps/web/src/test/browser-setup.ts` | `network` in `apps/web/src/test/network/browser.ts`: MSW's `defineNetwork` over its fetch and XMLHttpRequest interceptors in the page, not a service worker. A service worker never sees a request's abort, adds the browser's own headers to what a test reads, and sits in front of every Vite module request. |
+| `web-node` | `apps/web/src/test/network/node-setup.ts` | `network` in `packages/assistant/test/network/node.ts` (`setupServer` from `msw/node`) |
+| `assistant` | `packages/assistant/test/network/node-setup.ts` | the same `network` |
+
+Each setup starts the network before a file's tests, calls `resetHandlers()` after each test and stops it after the file. A request no handler answers is refused, and the setup fails the test that sent it after the test ends (`unhandledGuard` in `packages/assistant/test/network/unhandled.ts`), even when the app caught the refusal. The browser lets the page's own origin through (the local server behind the `/_studio` proxy) and Node lets loopback hosts through, so a test that starts a real server talks to it. `logRequests` in `packages/assistant/test/network/request-log.ts` records what was sent; in Node it leaves out the headers undici adds to every request (`TRANSPORT_HEADERS`). Handlers for one upstream sit in one module: `apps/web/src/test/network/opendata.ts` for OpenData.
+
+The `site-browser`, `site-browser-network`, `mount`, `embed`, `core`, `library` and `geography` projects have no network wired, and `bun test` under `apps/api` fakes no `fetch` in-process. Wire a project the same way before its first MSW test.
+
 ## Playwright keep list
 
 Wall-clock timings (the median list time in `apps/web/src/store/capacity.test.ts`, the frame rate in `e2e/data-grid.spec.ts`) depend on the runner, so they report and do not gate, as bundle size does. Tests keep the functional assertions beside them.
