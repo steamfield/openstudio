@@ -1,9 +1,9 @@
-/** Verifies real scroll geometry and inspector links while the provider streams. */
+/** Exercises the conversation transcript: pinned scrolling, streaming text, markdown, fade-in, wrapping and the find-data reply. */
+
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import { sseResponse } from '@openstudio/assistant/test/sse';
-import { newProject, type StudioProject } from '@openstudio/core/project';
+import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { afterEach, expect, it, vi } from 'vitest';
 import { openStore } from '../store/open-store';
 import {
@@ -15,67 +15,35 @@ import {
   stubFindDataModel,
 } from '../test/find-data';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
-import { renderStudio } from '../test/studio';
+import { connected, held } from './conversation.test-support';
 import { forgetKey } from './keys/vault';
 
-const STOPPED = 'StoppedChanges so far are one undo step.';
-const encoder = new TextEncoder();
+/** One finished turn that calls a single tool. */
+function toolTurn(id: string, name: string, args: unknown) {
+  const call = {
+    choices: [
+      {
+        index: 0,
+        delta: {
+          tool_calls: [
+            { index: 0, id, type: 'function', function: { name, arguments: JSON.stringify(args) } },
+          ],
+        },
+        finish_reason: null,
+      },
+    ],
+  };
+  return () =>
+    sseResponse([
+      `data: ${JSON.stringify(call)}\n\n`,
+      'data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}\n\ndata: [DONE]\n\n',
+    ]);
+}
+
 afterEach(async () => {
   await forgetKey('custom');
   vi.restoreAllMocks();
 });
-
-function held() {
-  let writer: ReadableStreamDefaultController<Uint8Array>;
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      writer = controller;
-    },
-  });
-  return {
-    response: () => new Response(stream, { headers: { 'content-type': 'text/event-stream' } }),
-    text: (text: string) =>
-      writer.enqueue(
-        encoder.encode(
-          `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: text }, finish_reason: null }] })}\n\n`,
-        ),
-      ),
-    end: () => {
-      writer.enqueue(
-        encoder.encode(
-          'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
-        ),
-      );
-      writer.close();
-    },
-  };
-}
-async function connected(
-  responses: (() => Response)[],
-  project?: StudioProject,
-  charts?: StudioProject[],
-) {
-  const original = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    const next = responses.shift();
-    if (!next) throw new Error('No recorded provider response remains.');
-    return next();
-  });
-  const studio = await renderStudio({ project, charts, viewport: { width: 1440, height: 900 } });
-  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
-  await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
-  await studio
-    .getByRole('textbox', { name: 'Base URL', exact: true })
-    .fill('http://assistant.test/v1');
-  await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
-  await studio.getByRole('button', { name: 'Connect', exact: true }).click();
-  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
-  await expect.element(request).toBeEnabled();
-  return { ...studio, request, log: studio.getByRole('log') };
-}
 
 it('pins streaming text, preserves a scrolled-up reader, jumps instantly and re-pins on send', async () => {
   const live = held();
@@ -133,221 +101,6 @@ it('pins streaming text, preserves a scrolled-up reader, jumps instantly and re-
     .not.toBeInTheDocument();
   second.end();
 });
-
-it('shows Working on the chart after a change without text and Stop keeps the change as an undoable reply', async () => {
-  const live = held();
-  const studio = await connected([
-    () => sseResponse(title.exchanges[0].events.map(({ frame }) => frame)),
-    live.response,
-  ]);
-  await studio.request.fill('Set a title');
-  await studio.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect
-    .element(studio.log)
-    .toHaveTextContent('Set a titleSet the title to “Assistant title”Working on the chart');
-  await expect
-    .element(studio.getByRole('status', { name: 'Working on the chart', exact: true }))
-    .toHaveTextContent('Working on the chart');
-  await studio.getByRole('button', { name: 'Stop', exact: true }).click();
-  await expect
-    .element(studio.log)
-    .toHaveTextContent(
-      'Set a titleSet the title to “Assistant title”StoppedChanges so far are one undo step.Undo',
-    );
-  await expect.element(studio.request).toHaveFocus();
-  await studio.log.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect
-    .element(
-      studio.getByRole('button', {
-        name: 'Amazon pulls away from its peers, document menu',
-        exact: true,
-      }),
-    )
-    .toBeVisible();
-});
-
-it('a title change link opens Annotate on the changed Title field', async () => {
-  const studio = await connected(
-    title.exchanges.map((exchange) => () => sseResponse(exchange.events.map(({ frame }) => frame))),
-  );
-  await studio.request.fill('Set a title');
-  await studio.getByRole('button', { name: 'Send', exact: true }).click();
-  const link = studio.log.getByRole('button', {
-    name: 'Set the title to “Assistant title”',
-    exact: true,
-  });
-  await expect.element(link).toBeVisible();
-  // The running reply already showed Annotate; start from another tab, so the link has to open it.
-  await studio.getByRole('tab', { name: 'Refine', exact: true }).click();
-  await expect
-    .element(studio.getByRole('tab', { name: 'Annotate', exact: true }))
-    .toHaveAttribute('aria-selected', 'false');
-  await link.click();
-  await expect
-    .element(studio.getByRole('tab', { name: 'Annotate', exact: true }))
-    .toHaveAttribute('aria-selected', 'true');
-  await expect
-    .element(studio.getByRole('textbox', { name: 'Title', exact: true }))
-    .toHaveValue('Assistant title');
-});
-
-it('an axis change link opens Refine, marks only its section, reopens it, and Undo clears the mark', async () => {
-  const axisCall = title.exchanges[0].events.map(({ frame }) => {
-    if (!frame.startsWith('data: {')) return frame;
-    const chunk = JSON.parse(frame.slice(6));
-    const call = chunk.choices?.[0]?.delta?.tool_calls?.[0];
-    if (call) {
-      call.function.name = 'axis_setTitle';
-      call.function.arguments = JSON.stringify({ axis: 'y', title: 'Income' });
-    }
-    return `data: ${JSON.stringify(chunk)}\n\n`;
-  });
-  const studio = await connected([
-    () => sseResponse(axisCall),
-    () => sseResponse(title.exchanges[1].events.map(({ frame }) => frame)),
-  ]);
-  // One chain on purpose: reopening and Undo act on the section mark the link press left.
-  await studio.request.fill('Name the axis');
-  await studio.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect
-    .element(studio.log.getByRole('list', { name: 'What changed', exact: true }).last())
-    .toHaveTextContent('Set the vertical axis title to “Income”');
-  // Start from another tab, so the link has to open Refine.
-  await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
-  await expect
-    .element(studio.getByRole('tab', { name: 'Refine', exact: true }))
-    .toHaveAttribute('aria-selected', 'false');
-  await studio.log
-    .getByRole('button', { name: 'Set the vertical axis title to “Income”', exact: true })
-    .click();
-  await expect
-    .element(studio.getByRole('tab', { name: 'Refine', exact: true }))
-    .toHaveAttribute('aria-selected', 'true');
-  await expect
-    .element(
-      studio
-        .getByRole('heading', { name: 'Vertical axis Clear the mark', exact: true })
-        .getByRole('button', { name: 'Clear the mark', exact: true }),
-    )
-    .toBeVisible();
-  await expect
-    .element(studio.getByRole('button', { name: 'Clear the mark', exact: true }))
-    .toBeVisible();
-  await expect
-    .element(studio.getByRole('button', { name: /^Vertical axis/ }))
-    .toHaveAttribute('aria-expanded', 'true');
-  await expect
-    .element(
-      studio
-        .getByRole('heading', { name: /^Horizontal axis/ })
-        .getByRole('button', { name: 'Clear the mark' }),
-    )
-    .not.toBeInTheDocument();
-  await expect
-    .element(
-      studio.log.getByRole('button', {
-        name: 'Set the vertical axis title to “Income”',
-        exact: true,
-      }),
-    )
-    .toHaveAttribute('aria-current', 'true');
-  await expect
-    .poll(
-      () =>
-        getComputedStyle(
-          studio.log
-            .getByRole('button', { name: 'Set the vertical axis title to “Income”', exact: true })
-            .element(),
-        ).fontWeight,
-    )
-    .toBe('600');
-  await studio.getByRole('button', { name: /^Vertical axis/ }).click();
-  await studio.log
-    .getByRole('button', { name: 'Set the vertical axis title to “Income”', exact: true })
-    .click();
-  await expect
-    .element(studio.getByRole('button', { name: /^Vertical axis/ }))
-    .toHaveAttribute('aria-expanded', 'true');
-  await studio.log.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect
-    .element(studio.getByRole('button', { name: 'Clear the mark', exact: true }))
-    .not.toBeInTheDocument();
-});
-
-it('a manual inspector edit stops a reply without taking focus out of that field', async () => {
-  const live = held();
-  const studio = await connected([live.response]);
-  await studio.request.fill('Wait');
-  await studio.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect.element(studio.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
-  await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
-  const titleField = studio.getByRole('textbox', { name: 'Title', exact: true });
-  await titleField.fill('Manual title');
-  await expect.element(studio.log).toHaveTextContent(`Wait${STOPPED}`);
-  await expect.element(titleField).toHaveFocus();
-});
-
-it('a Sorting change marks only the Sorting section', async () => {
-  const label = 'Sort the columns by name, Z to A';
-  const frames = title.exchanges[0].events.map(({ frame }) => {
-    if (!frame.startsWith('data: {')) return frame;
-    const chunk = JSON.parse(frame.slice(6));
-    const call = chunk.choices?.[0]?.delta?.tool_calls?.[0];
-    if (call) {
-      call.function.name = 'sorting_setOrder';
-      call.function.arguments = JSON.stringify({ axis: 'x', by: 'name', descending: true });
-    }
-    return `data: ${JSON.stringify(chunk)}\n\n`;
-  });
-  // Sorting needs categories, which the column refine project has and the default sample lacks.
-  const studio = await connected(
-    [
-      () => sseResponse(frames),
-      () => sseResponse(title.exchanges[1].events.map(({ frame }) => frame)),
-    ],
-    refineProject('column'),
-  );
-  await studio.request.fill('Sorting');
-  await studio.getByRole('button', { name: 'Send', exact: true }).click();
-  const changes = studio.log.getByRole('list', { name: 'What changed', exact: true });
-  await expect.element(changes).toHaveTextContent(label);
-  await changes.getByRole('button', { name: label, exact: true }).click();
-  await expect
-    .element(studio.getByRole('button', { name: 'Clear the mark', exact: true }))
-    .toBeVisible();
-  await expect
-    .element(
-      studio
-        .getByRole('heading', { name: 'Sorting Clear the mark', exact: true })
-        .getByRole('button', { name: 'Clear the mark', exact: true }),
-    )
-    .toBeVisible();
-  await expect
-    .element(changes.getByRole('button', { name: label, exact: true }))
-    .toHaveAttribute('aria-current', 'true');
-});
-
-/** One finished turn that calls a single tool. */
-function toolTurn(id: string, name: string, args: unknown) {
-  const call = {
-    choices: [
-      {
-        index: 0,
-        delta: {
-          tool_calls: [
-            { index: 0, id, type: 'function', function: { name, arguments: JSON.stringify(args) } },
-          ],
-        },
-        finish_reason: null,
-      },
-    ],
-  };
-  return () =>
-    sseResponse([
-      `data: ${JSON.stringify(call)}\n\n`,
-      'data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}\n\ndata: [DONE]\n\n',
-    ]);
-}
 
 it('names what the reply is doing between turns, from a data query to a retry', async () => {
   const afterQuery = held();
