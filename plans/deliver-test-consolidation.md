@@ -182,7 +182,7 @@ Scaffold: c8c7d0da
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/test/hand-editable.ts, apps/web/src/test/hand-editable-checks.ts | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-3a | |
+| a | M | apps/web/src/test/hand-editable.ts, apps/web/src/test/hand-editable-checks.ts | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-3a | |
 | b | M | apps/site/src/demo/test/describe-demo.ts, apps/site/src/test/browser-setup.ts, apps/site/src/components/landing/, apps/site/src/docs-demos/style/use-a-theme/, apps/site/src/demo/react/use-live-chart.ts, apps/site/src/demo/react/use-live-chart.browser.test.tsx | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-3b | |
 | c | M | apps/web/src/themes/server-themes.browser.test.tsx, apps/web/src/test/shared-server.ts | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-3c | |
 
@@ -239,6 +239,7 @@ Depends on: phase 4
 ## Log
 
 ## Follow-ups
+- No test covers a Visualize consumer mounting with a mark already set (a Visualize change pressed from the Data step, which unmounts Visualize). The hand-editable second pass never reached that path, because Visualize tabs force-mount.
 - `mcp.now` is still a separate clock for MCP tool writes in accounts mode. Production defaults agree (both Date.now), so only tests can diverge; fold it into the app clock when next touching the MCP options.
 - Duration records leave out import and browser setup (the JSON report spans first test start to last test end). If CI shards drift apart after a refresh, record the file-level duration from a blob report instead.
 - 1/c merged: rule and coverage map; accepted folder-level map and dropping the specimen keep-list line (its only check was 320 px; phase 5 deletes the test).
@@ -252,3 +253,4 @@ Depends on: phase 4
 - 2/a merged after one fix round: reply-text renders ReplyText directly (16 s to 0.1 s); organization and model-choice node tests (model-choice rows write then read, so they fail without the Storage stub); early-ending note moved to the session harness. Fix round: the toolbar Undo reaching the session through useAssistant is asserted by the next request's history in the failed-reply case, seen failing with editorChanged removed.
 - 2/e merged after the ownership widening: analyticsConfig unit-tested, two probe builds deleted (site build tests 41 s to 19 s); one clock per app in accounts mode, ClockConflictError for a second clock, users.ts writes take now. Left: MCP tool writes keep their own mcp.now (production defaults agree; see Follow-ups).
 - 3/c merged: shared accounts servers for server-themes (29 to 18 spawns, 29 s to 21 s), baseline checked at each test's start and in its cleanup; 503 and 401 rows deleted with their coverage listed in the hand-off.
+- 3/a merged: second pass kept on 12 rows (one per consumer and ref kind, the Data and null routes); checkMark finds the trigger by name. Finding: Visualize tabs force-mount, so the second pass proves navigation back to the route, tab and section from another tab, not a consumer mounting with a mark already set (that case was never covered; see Follow-ups). Saves 15-20 s, below the RFC's estimate.
