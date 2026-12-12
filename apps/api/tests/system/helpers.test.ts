@@ -5,17 +5,26 @@ import { SystemStatus } from '../../src/schemas/system';
 import { readDiskSpace, storageWarning } from '../../src/system';
 
 test('disk reporting uses available blocks and returns null when the path cannot be read', async () => {
-  const stats = await statfs(import.meta.dirname);
-  const space = await readDiskSpace(import.meta.dirname);
-  expect(space).toEqual({ totalBytes: stats.blocks * stats.bsize, freeBytes: expect.any(Number) });
-  // Free blocks can change between system calls; capacity and block alignment remain observable.
-  const after = await statfs(import.meta.dirname);
-  expect(space && space.freeBytes >= Math.min(stats.bavail, after.bavail) * stats.bsize).toBe(true);
-  expect(space && space.freeBytes <= Math.max(stats.bavail, after.bavail) * stats.bsize).toBe(true);
-  expect(space && space.freeBytes % stats.bsize).toBe(0);
-  expect(space && space.freeBytes >= 0 && space.freeBytes <= space.totalBytes).toBe(true);
+  // Other processes write to this disk, so free space can move between system calls. Read it
+  // until free space holds still across one readDiskSpace call, then compare exactly.
+  const reading = await stableReading(import.meta.dirname);
+  expect(reading.space).toEqual({
+    totalBytes: reading.stats.blocks * reading.stats.bsize,
+    freeBytes: reading.stats.bavail * reading.stats.bsize,
+  });
   expect(await readDiskSpace(`${import.meta.dirname}/missing-disk-path`)).toBeNull();
 });
+
+/** A readDiskSpace result taken while statfs reported the same free blocks before and after. */
+async function stableReading(path: string) {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const stats = await statfs(path);
+    const space = await readDiskSpace(path);
+    const after = await statfs(path);
+    if (stats.bavail === after.bavail && stats.blocks === after.blocks) return { stats, space };
+  }
+  throw new Error(`Free space on ${path} changed across every one of 50 readings.`);
+}
 
 test('disk warning begins at ninety percent and handles unavailable or zero-capacity disks', () => {
   expect([

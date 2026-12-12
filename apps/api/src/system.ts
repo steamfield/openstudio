@@ -17,7 +17,7 @@ export type SystemDeps = {
 export async function readDiskSpace(path: string): Promise<DiskSpace | null> {
   try {
     const stats = await nodeFs.statfs(path);
-    return { totalBytes: stats.blocks * stats.bsize, freeBytes: stats.bavail * stats.bsize };
+    return { totalBytes: stats.blocks * stats.bsize, freeBytes: stats.bfree * stats.bsize };
   } catch {
     return null;
   }
