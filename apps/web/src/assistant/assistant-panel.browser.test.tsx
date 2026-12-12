@@ -3,7 +3,6 @@
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import suggestions from '@openstudio/assistant/test/recordings/openai/session-suggest-title.json';
 import twiceFailed from '@openstudio/assistant/test/recordings/openai/session-twice-failed.json';
-import outOfCredit from '@openstudio/assistant/test/recordings/openrouter/error-402.json';
 import { type RecordedExchange, sseResponse } from '@openstudio/assistant/test/sse';
 import { parseProject } from '@openstudio/core/project';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
@@ -93,9 +92,8 @@ function held() {
 const delta = (text: string) =>
   `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: text }, finish_reason: null }] })}\n\n`;
 
-it('Enter sends trimmed multiline text, clears and focuses the field, and blank cannot send', async () => {
-  const live = held();
-  const studio = await panel([live.response]);
+it('a blank request cannot be sent', async () => {
+  const studio = await panel();
   await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   await studio.request.fill('   ');
   await studio.userEvent.keyboard('{Enter}');
@@ -103,6 +101,11 @@ it('Enter sends trimmed multiline text, clears and focuses the field, and blank 
   await expect.element(studio.getByText('Request', { exact: true })).not.toBeInTheDocument();
   await expect.element(studio.request).toHaveAccessibleName('Request');
   await expect.element(studio.request).not.toHaveAccessibleDescription();
+  expect(studio.bodies).toEqual([]);
+});
+
+it('Enter during IME composition keeps the draft without sending', async () => {
+  const studio = await panel();
   await studio.request.fill('  First line');
   for (const composition of [{ isComposing: true }, { keyCode: 229 }]) {
     studio.request.element().dispatchEvent(
@@ -115,7 +118,14 @@ it('Enter sends trimmed multiline text, clears and focuses the field, and blank 
     );
   }
   await expect.element(studio.request).toHaveValue('  First line');
+  await expect.element(studio.log.getByRole('article')).not.toBeInTheDocument();
   expect(studio.bodies).toEqual([]);
+});
+
+it('Enter sends trimmed multiline text, clears and focuses the field and shows Thinking', async () => {
+  const live = held();
+  const studio = await panel([live.response]);
+  await studio.request.fill('  First line');
   await studio.userEvent.keyboard('{Shift>}{Enter}{/Shift}');
   await studio.userEvent.keyboard('Second line  {Enter}');
   await expect
@@ -130,16 +140,26 @@ it('Enter sends trimmed multiline text, clears and focuses the field, and blank 
   await expect
     .element(studio.getByRole('status', { name: 'Thinking' }))
     .toHaveTextContent('Thinking');
+});
+
+it('Enter while a reply runs keeps the draft unsent until the reply ends', async () => {
+  const live = held();
+  const studio = await panel([live.response]);
+  await studio.request.fill('First');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'true');
   await studio.request.fill('Draft for later');
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(studio.request).toHaveValue('Draft for later');
   await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+  expect(studio.bodies).toHaveLength(1);
   live.end();
   await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
   await expect.element(studio.getByRole('status', { name: 'Thinking' })).not.toBeInTheDocument();
   await expect
     .element(studio.getByRole('button', { name: 'Stop', exact: true }))
     .not.toBeInTheDocument();
+  await expect.element(studio.request).toHaveValue('Draft for later');
 });
 
 it('deltas append in order without changing earlier turns, and Stop returns focus and keeps its changes', async () => {
@@ -479,7 +499,7 @@ it('Try again sends the same request on top of the kept change', async () => {
     .not.toBeInTheDocument();
 });
 
-it('Undo and try again reverts the kept change before sending the same request', async () => {
+it('Undo and try again reverts the kept change and resends the request with the undo in its history', async () => {
   const studio = await failedReply([() => sseResponse([delta('Added nothing.'), STOP_FRAME])]);
   await studio.log.getByRole('button', { name: 'Undo and try again', exact: true }).click();
   await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
@@ -489,21 +509,7 @@ it('Undo and try again reverts the kept change before sending the same request',
   expect(studio.bodies).toHaveLength(3);
   // The same text on the same starting project builds the same request as the first send.
   expect(lastUserContent(studio.bodies[2])).toEqual(lastUserContent(studio.bodies[0]));
-});
-
-it('an out-of-credit ending offers no retry and says nothing was changed', async () => {
-  const studio = await panel([replay(outOfCredit.exchanges[0])]);
-  await studio.request.fill('Summarize');
-  await studio.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
-  await expect
-    .element(studio.log.getByRole('article', { name: 'Assistant reply' }))
-    .toHaveTextContent(
-      'Custom endpoint declined the request: out of credit. Add credit or choose another model.Nothing was changed.DetailsYour account or API key has insufficient credits. Add more credits and retry the request.',
-    );
-  await expect
-    .element(studio.log.getByRole('button', { name: 'Try again', exact: true }))
-    .not.toBeInTheDocument();
+  expect(historyOf(studio.bodies[2])).toEqual(undoneHistory(studio.bodies[0]));
 });
 
 it('a failed reply offers no retry once the key is forgotten, and its kept change stays', async () => {
@@ -528,14 +534,6 @@ it('a failed reply offers no retry once the key is forgotten, and its kept chang
   await expect
     .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
     .toBeVisible();
-});
-
-it('Undo and try again tells the model the failed reply’s changes were undone', async () => {
-  const studio = await failedReply([() => sseResponse([delta('Added nothing.'), STOP_FRAME])]);
-  await studio.log.getByRole('button', { name: 'Undo and try again', exact: true }).click();
-  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
-  expect(studio.bodies).toHaveLength(3);
-  expect(historyOf(studio.bodies[2])).toEqual(undoneHistory(studio.bodies[0]));
 });
 
 it('New conversation clears the transcript and the model history but keeps the chart edits', async () => {

@@ -298,8 +298,10 @@ test('A plotted number keeps its editor and explains why it needs a number', asy
   await expect
     .element(studio.getByRole('button', { name: 'Undo', exact: true }))
     .toHaveAccessibleDescription(/^Change chart type to /);
+  await editCell(studio, 'Rate', 1, '5.5');
   const before = await downloadProject(studio);
   expect(before.chartType).toBe('line');
+  expect(before.source[0].Rate).toBe(5.5);
   await cell(studio, 'Rate', 2).dblClick();
   const input = studio.getByRole('textbox', { name: 'Rate, row 2', exact: true });
   await input.fill('8.1*');
@@ -317,6 +319,7 @@ test('A plotted number keeps its editor and explains why it needs a number', asy
     .not.toBeInTheDocument();
   await studio.userEvent.keyboard('{Escape}');
   await expect.element(input).not.toBeInTheDocument();
+  await expectCell(studio, 'Rate', 1, '5.5');
   await expectCell(studio, 'Rate', 2, '8.1');
   expect((await downloadProject(studio)).source).toEqual(before.source);
   expect((await downloadProject(studio)).spec).toEqual(before.spec);

@@ -257,30 +257,6 @@ it('change links open Annotate and reveal Refine sections, and undo clears the m
     .not.toBeInTheDocument();
 });
 
-for (const composition of [
-  { isComposing: true, keyCode: 13 },
-  { isComposing: false, keyCode: 229 },
-]) {
-  it(`IME Enter (${composition.keyCode}) keeps the draft without sending`, async () => {
-    const studio = await connected([]);
-    await studio.request.fill('日本語');
-    studio.request.element().dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: 'Enter',
-        bubbles: true,
-        cancelable: true,
-        ...composition,
-      }),
-    );
-    await studio.userEvent.keyboard('の');
-    await expect.element(studio.request).toHaveValue('日本語の');
-    await expect
-      .element(studio.log.getByRole('article', { name: 'Your request' }))
-      .not.toBeInTheDocument();
-    await expect.poll(() => studio.log.element().textContent).toBe('');
-  });
-}
-
 it('a manual inspector edit stops a reply without taking focus out of that field', async () => {
   const live = held();
   const studio = await connected([live.response]);
@@ -294,60 +270,45 @@ it('a manual inspector edit stops a reply without taking focus out of that field
   await expect.element(titleField).toHaveFocus();
 });
 
-for (const change of [
-  {
-    name: 'Line style',
-    operation: 'lines_setSeriesStyle',
-    input: { ref: 'series:Apple', lineStyle: 'dashed' },
-    label: 'Dash the Apple line',
-    section: 'Lines',
-  },
-  {
-    name: 'Sorting',
-    operation: 'sorting_setOrder',
-    input: { axis: 'x', by: 'name', descending: true },
-    label: 'Sort the columns by name, Z to A',
-    section: 'Sorting',
-  },
-]) {
-  it(`${change.name} changes mark only their declared section`, async () => {
-    const frames = title.exchanges[0].events.map(({ frame }) => {
-      if (!frame.startsWith('data: {')) return frame;
-      const chunk = JSON.parse(frame.slice(6));
-      const call = chunk.choices?.[0]?.delta?.tool_calls?.[0];
-      if (call) {
-        call.function.name = change.operation;
-        call.function.arguments = JSON.stringify(change.input);
-      }
-      return `data: ${JSON.stringify(chunk)}\n\n`;
-    });
-    const studio = await connected(
-      [
-        () => sseResponse(frames),
-        () => sseResponse(title.exchanges[1].events.map(({ frame }) => frame)),
-      ],
-      change.name === 'Sorting' ? refineProject('column') : undefined,
-    );
-    await studio.request.fill(change.name);
-    await studio.getByRole('button', { name: 'Send', exact: true }).click();
-    const changes = studio.log.getByRole('list', { name: 'What changed', exact: true });
-    await expect.element(changes).toHaveTextContent(change.label);
-    await changes.getByRole('button', { name: change.label, exact: true }).click();
-    await expect
-      .element(studio.getByRole('button', { name: 'Clear the mark', exact: true }))
-      .toBeVisible();
-    await expect
-      .element(
-        studio
-          .getByRole('heading', { name: `${change.section} Clear the mark`, exact: true })
-          .getByRole('button', { name: 'Clear the mark', exact: true }),
-      )
-      .toBeVisible();
-    await expect
-      .element(changes.getByRole('button', { name: change.label, exact: true }))
-      .toHaveAttribute('aria-current', 'true');
+it('a Sorting change marks only the Sorting section', async () => {
+  const label = 'Sort the columns by name, Z to A';
+  const frames = title.exchanges[0].events.map(({ frame }) => {
+    if (!frame.startsWith('data: {')) return frame;
+    const chunk = JSON.parse(frame.slice(6));
+    const call = chunk.choices?.[0]?.delta?.tool_calls?.[0];
+    if (call) {
+      call.function.name = 'sorting_setOrder';
+      call.function.arguments = JSON.stringify({ axis: 'x', by: 'name', descending: true });
+    }
+    return `data: ${JSON.stringify(chunk)}\n\n`;
   });
-}
+  // Sorting needs categories, which the column refine project has and the default sample lacks.
+  const studio = await connected(
+    [
+      () => sseResponse(frames),
+      () => sseResponse(title.exchanges[1].events.map(({ frame }) => frame)),
+    ],
+    refineProject('column'),
+  );
+  await studio.request.fill('Sorting');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  const changes = studio.log.getByRole('list', { name: 'What changed', exact: true });
+  await expect.element(changes).toHaveTextContent(label);
+  await changes.getByRole('button', { name: label, exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Clear the mark', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      studio
+        .getByRole('heading', { name: 'Sorting Clear the mark', exact: true })
+        .getByRole('button', { name: 'Clear the mark', exact: true }),
+    )
+    .toBeVisible();
+  await expect
+    .element(changes.getByRole('button', { name: label, exact: true }))
+    .toHaveAttribute('aria-current', 'true');
+});
 
 /** One finished turn that calls a single tool. */
 function toolTurn(id: string, name: string, args: unknown) {

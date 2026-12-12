@@ -434,7 +434,7 @@ test('a single year has visible coverage in the detail', async () => {
   ]);
 });
 
-test('plain page paste fills search and table page paste creates the complete chart from a result row', async () => {
+test('plain text pasted on a result row fills search without searching', async () => {
   const { requests } = stubOpenData({ [path]: () => discoverResponse([CONSUMER_PRICE_INDEX]) });
   const studio = await renderStudio({ hash: '#/new/find?q=paste' });
   const row = studio.getByRole('option', { name: /BLS Consumer Price Index/ });
@@ -447,6 +447,12 @@ test('plain page paste fills search and table page paste creates the complete ch
   expect(requests.map((request) => request.body)).toEqual([
     { queries: ['paste'], limit_per_query: 10 },
   ]);
+});
+
+test('a table pasted on a result row creates the complete chart and opens Data', async () => {
+  stubOpenData({ [path]: () => discoverResponse([CONSUMER_PRICE_INDEX]) });
+  const studio = await renderStudio({ hash: '#/new/find?q=paste' });
+  const row = studio.getByRole('option', { name: /BLS Consumer Price Index/ });
   await row.click();
   await paste(await row.findElement(), 'country\tvalue\nJapan\t84.7\nBrazil\t75.8');
   const grid = studio.getByRole('grid', { name: 'Data editor', exact: true });
@@ -463,6 +469,7 @@ test('plain page paste fills search and table page paste creates the complete ch
       .elements()
       .map((cell) => cell.textContent),
   ).toEqual(['Japan', '84.7', 'Brazil', '75.8']);
+  expect(location.hash).toMatch(/\/data$/);
 });
 
 test('storage unavailable shows its notice above public data search', async () => {

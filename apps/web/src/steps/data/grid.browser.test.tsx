@@ -52,26 +52,6 @@ test('reading a code column as Number refuses its leading zeros and keeps the co
   await expectCell(studio, 'code', 2, '002');
 });
 
-test('an invalid number is announced and keeps both committed values', async () => {
-  const studio = await renderStudio({ hash: '#/data' });
-  await importData(studio, OBSERVATIONS);
-  await editCell(grid(studio), 'value', 1, '90.5');
-  await cell(grid(studio), 'value', 2).dblClick();
-  const input = studio.getByRole('textbox', { name: 'value, row 2', exact: true });
-  await input.fill('not a number');
-  await studio.userEvent.keyboard('{Enter}');
-  await expect
-    .element(input)
-    .toHaveAccessibleDescription(
-      "“not a number” isn't a number. value is plotted as numbers, so enter a number.",
-    );
-  await studio.userEvent.keyboard('{Escape}');
-  await goToStep(studio, 'Visualize');
-  await goToStep(studio, 'Data');
-  await expectCell(grid(studio), 'value', 1, '90.5');
-  await expectCell(grid(studio), 'value', 2, '75.8');
-});
-
 test('the grid scrolls to the last row and edits it', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   const editor = grid(studio);

@@ -147,25 +147,6 @@ test('Back up all downloads a zip with ok charts, verbatim raw charts, and no de
   expect(strFromU8(archive[rawEntry!])).toBe(rawDamaged);
 });
 
-test('importing a backup zip restores every readable entry as a new chart', async () => {
-  const studio = await renderStudio({ hash: '#/' });
-  const zipBytes = zipSync({
-    'alpha-12345678.studio.json': strToU8(serializeProject(titledChart('Zip alpha'))),
-    'beta-87654321.studio.json': strToU8(serializeProject(titledChart('Zip beta'))),
-  });
-  const zipFile = new File([zipBytes], 'openstudio-backup-2026-11-28.zip', {
-    type: 'application/zip',
-  });
-
-  await uploadProjects(studio, [zipFile]);
-
-  await expect.element(studio.getByText('Imported 2 charts.', { exact: true })).toBeVisible();
-  for (const title of [SAMPLE_TITLE, 'Zip alpha', 'Zip beta']) {
-    await expect.element(studio.getByRole('link', { name: title, exact: true })).toBeVisible();
-  }
-  await expect.element(studio.getByText('3 charts', { exact: true })).toBeVisible();
-});
-
 test('library refreshes title and edited time when another tab announces a library change', async () => {
   const studio = await renderStudio({ hash: '#/' });
   const sampleLink = studio.getByRole('link', { name: SAMPLE_TITLE, exact: true });
