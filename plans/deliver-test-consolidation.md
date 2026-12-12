@@ -184,7 +184,7 @@ Tag: test-consolidation-phase-3
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/web/src/test/hand-editable.ts, apps/web/src/test/hand-editable-checks.ts | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-3a | |
-| b | M | apps/site/src/demo/test/describe-demo.ts, apps/site/src/test/browser-setup.ts, apps/site/src/components/landing/, apps/site/src/docs-demos/style/use-a-theme/, apps/site/src/demo/react/use-live-chart.ts, apps/site/src/demo/react/use-live-chart.browser.test.tsx | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-3b | |
+| b | M | apps/site/src/demo/test/describe-demo.ts, apps/site/src/test/browser-setup.ts, apps/site/src/components/landing/, apps/site/src/docs-demos/style/use-a-theme/, apps/site/src/demo/react/use-live-chart.ts, apps/site/src/demo/react/use-live-chart.browser.test.tsx, apps/site/src/demo/react/spec-fonts.ts | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-3b | |
 | c | M | apps/web/src/themes/server-themes.browser.test.tsx, apps/web/src/test/shared-server.ts | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-3c | |
 
 #### Lane 3/a brief (hand-editable)
