@@ -1,7 +1,8 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';
-import { run as runOperation } from '../../test/fixtures/operation-assertions';
+import { counter } from '../../test/fixtures/broken-recipe';
+import { okResult, run as runOperation } from '../../test/fixtures/operation-assertions';
 import { filteredPublication } from '../../test/fixtures/phase-3-projects';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
@@ -17,17 +18,9 @@ function run(project: StudioProject, name: OperationName, input: unknown) {
   return result;
 }
 
-/** Row identities row-1, row-2 and on, so rows can be compared in full. */
-function counter(): () => string {
-  let id = 0;
-  return () => `row-${++id}`;
-}
-
-/** The project after an operation, failing with the operation's own sentence when it is refused. */
+/** The shared okResult over this file's run, which also checks the input project is untouched. */
 function applied(project: StudioProject, name: OperationName, input: unknown) {
-  const result = run(project, name, input);
-  if (!result.ok) throw new Error(`${name} was refused: ${result.message}`);
-  return result;
+  return okResult(run(project, name, input), name);
 }
 
 /**
@@ -76,7 +69,7 @@ function namedEverywhere(): StudioProject {
 describe('data.addColumn', () => {
   it('adds “Column 4” to three columns, then “Column 5”, each as an empty column in every row', () => {
     const start = tableProject(
-      importDelimited('Region,Rate,Note\nNorth,5.1,a\nSouth,6.2,b', counter()),
+      importDelimited('Region,Rate,Note\nNorth,5.1,a\nSouth,6.2,b', counter('row-')),
     );
     const first = applied(start, 'data.addColumn', {});
     expect(first.label).toBe('Add the column “Column 4”');
@@ -130,7 +123,9 @@ describe('data.renameColumn', () => {
   });
 
   it('still maps a replace with the old heading onto the renamed column, with no remapping', () => {
-    const start = tableProject(importDelimited('Region,Rate\nNorth,5.1\nSouth,6.2', counter()));
+    const start = tableProject(
+      importDelimited('Region,Rate\nNorth,5.1\nSouth,6.2', counter('row-')),
+    );
     const renamed = applied(start, 'data.renameColumn', {
       column: 'Rate',
       name: 'Unemployment rate',
@@ -215,7 +210,7 @@ describe('data.setColumnHidden', () => {
     function derivedSalary(): StudioProject {
       const data = importDelimited(
         'Year,Rate,Salary,Note\n2023,2,50000,a\n2024,3,60000,b',
-        counter(),
+        counter('row-'),
       );
       const table = tableProject(data);
       const chart = applied(table, 'chartType.choose', {
@@ -258,7 +253,9 @@ describe('data.setColumnHidden', () => {
   describe('with a stack step folding the column', () => {
     /** A line chart of revenue by year over `year,Apple,Meta` stacked into company / revenue. */
     function stackedRevenue(owner: 'data' | 'columns'): StudioProject {
-      const wide = tableProject(importDelimited('year,Apple,Meta\n2020,1,2\n2021,5,6', counter()));
+      const wide = tableProject(
+        importDelimited('year,Apple,Meta\n2020,1,2\n2021,5,6', counter('row-')),
+      );
       const stacked = applied(wide, 'recipe.stack', {
         columns: ['Apple', 'Meta'],
         key: 'company',
@@ -387,7 +384,7 @@ it.each([
 });
 
 it('refuses deleting the last column and offers clearing its cells', () => {
-  const project = tableProject(importDelimited('Note\nEstimate\nFinal', counter()));
+  const project = tableProject(importDelimited('Note\nEstimate\nFinal', counter('row-')));
   expect(run(project, 'data.deleteColumn', { column: 'Note' })).toEqual({
     ok: false,
     reason: 'refused',

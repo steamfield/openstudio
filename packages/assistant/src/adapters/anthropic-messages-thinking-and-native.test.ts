@@ -6,11 +6,11 @@ import { sseResponse } from '../../test/sse';
 import type { NativeMessage, TurnEvent } from '../model-client';
 import { createModelClient, PROVIDERS } from '../providers';
 import { lowerTools } from '../schema-lowering';
+import { expectTurn } from './adapter.test-support';
 import { createAnthropicClient } from './anthropic-messages';
 import {
   collect,
   collectFrames,
-  expectTurn,
   fixture,
   frame,
   request,

@@ -1,6 +1,6 @@
 /** Request, replay and collection helpers shared by the OpenAI chat adapter tests. */
 import { readFileSync } from 'node:fs';
-import { expect, vi } from 'vitest';
+import { vi } from 'vitest';
 import { replayFetch, sseResponse } from '../../test/sse';
 import type {
   ClientOptions,
@@ -38,34 +38,6 @@ export function fixture(path: string) {
     readFileSync(new URL(`../../test/recordings/${path}`, import.meta.url), 'utf8'),
   );
   return replayFetch(recording);
-}
-
-export function expectTurn(events: TurnEvent[]) {
-  return {
-    toEqual(expected: unknown[]) {
-      expect(events.filter((event) => event.type !== 'usage')).toEqual(
-        expected.filter(
-          (event) =>
-            !(
-              typeof event === 'object' &&
-              event !== null &&
-              'type' in event &&
-              event.type === 'usage'
-            ),
-        ),
-      );
-      expect(events.filter((event) => event.type === 'usage')).toEqual(
-        expected.filter(
-          (event) =>
-            typeof event === 'object' &&
-            event !== null &&
-            'type' in event &&
-            event.type === 'usage',
-        ),
-      );
-      expect(events.at(-1)).toMatchObject({ type: 'done' });
-    },
-  };
 }
 
 export const streamRequest: TurnRequest = {

@@ -3,11 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type ReplayFetch, sseResponse } from '../../test/sse';
 import { ProviderError, type TurnEvent } from '../model-client';
 import { createModelClient, PROVIDERS } from '../providers';
+import { expectTurn } from './adapter.test-support';
 import { createOpenAIChatClient } from './openai-chat';
 import {
   collect,
   consume,
-  expectTurn,
   fixture,
   frame,
   request,

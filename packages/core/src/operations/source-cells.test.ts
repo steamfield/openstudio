@@ -1,17 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';
+import { counter } from '../../test/fixtures/broken-recipe';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
 import { newProject, prepareProject, type StudioProject } from '../project';
 import { applyOperation } from './apply';
 import type { OperationContext } from './types';
-
-/** Row identities 1, 2 and on, so whole projects can be compared. */
-function counter(): () => string {
-  let id = 0;
-  return () => String(++id);
-}
 
 const original = tableProject(importDelimited('country,value\nJapan,84.7\nBrazil,75.8', counter()));
 

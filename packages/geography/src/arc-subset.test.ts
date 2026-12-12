@@ -5,6 +5,7 @@ import { feature } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import { describe, expect, it } from 'vitest';
 import { subsetArcs } from './arc-subset';
+import { referencedArcs } from './referenced-arcs.test-support';
 
 const require = createRequire(import.meta.url);
 
@@ -15,18 +16,6 @@ function readAtlasTopology(specifier: string): Topology {
 
 /** Sample world countries: Italy and Norway are multi-polygons, the rest share borders. */
 const SAMPLE_COUNTRY_IDS = ['380', '578', '756', '040', '276', '250'];
-
-/** Every arc index a geometry object references, a reversed one read as its arc. */
-function referencedArcs(object: unknown, into = new Set<number>()): Set<number> {
-  if (typeof object === 'number') into.add(object < 0 ? ~object : object);
-  else if (Array.isArray(object)) for (const inner of object) referencedArcs(inner, into);
-  else if (object && typeof object === 'object') {
-    const { arcs, geometries } = object as { arcs?: unknown; geometries?: unknown };
-    referencedArcs(arcs, into);
-    referencedArcs(geometries, into);
-  }
-  return into;
-}
 
 describe('subsetArcs', () => {
   it('decodes every kept country exactly as the full atlas does', () => {

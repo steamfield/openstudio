@@ -1,17 +1,16 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { expect, test } from 'vitest';
 import { LOADED_SETS } from '../../test/fixtures/map-geographies';
+import { applyOk } from '../../test/fixtures/operation-assertions';
 import { newChartFromText } from '../new-chart';
-import { applyOperation } from '../operations/apply';
 import type { OperationCall } from '../operations/types';
 import type { StudioProject } from '../project';
 import { carryOver } from './carry-over';
 
 const context = { now: () => 0, newId: () => 'height-test', geography: LOADED_SETS };
+/** The shared apply with the loaded map sets and this file's id. */
 function apply(project: StudioProject, call: OperationCall) {
-  const result = applyOperation(project, call, context);
-  if (!result.ok) throw new Error(result.message);
-  return result;
+  return applyOk(project, call.name, call.input, context);
 }
 
 test('height follows chart and map switches until a table resets it to Auto', () => {

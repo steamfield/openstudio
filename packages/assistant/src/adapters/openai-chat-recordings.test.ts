@@ -4,8 +4,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { TurnEvent, TurnRequest } from '../model-client';
 import { PROVIDERS } from '../providers';
 import { lowerTools } from '../schema-lowering';
+import { expectTurn } from './adapter.test-support';
 import { createOpenAIChatClient } from './openai-chat';
-import { collect, expectTurn, fixture, request, signal } from './openai-chat.test-support';
+import { collect, fixture, request, signal } from './openai-chat.test-support';
 
 afterEach(() => vi.unstubAllGlobals());
 

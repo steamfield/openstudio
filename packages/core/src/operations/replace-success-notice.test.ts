@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { counter } from '../../test/fixtures/broken-recipe';
 import { run } from '../../test/fixtures/operation-assertions';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
@@ -8,12 +9,6 @@ import type { StudioProject } from '../project';
  * The success notice an operation gives, carried on its result: a replace that drops a column
  * nothing uses succeeds and says so, and a replace that drops nothing says nothing.
  */
-
-/** Row identities 1, 2 and on, so whole projects can be compared. */
-function counter(): () => string {
-  let id = 0;
-  return () => String(++id);
-}
 
 /** A pasted table charted as Lines of value by year, so Note is read by nothing. */
 function lineOfValues(): StudioProject {

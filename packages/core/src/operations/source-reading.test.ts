@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { counter } from '../../test/fixtures/broken-recipe';
-import { run } from '../../test/fixtures/operation-assertions';
+import { applyOk, run } from '../../test/fixtures/operation-assertions';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
 import { parseProject, prepareProject, type StudioProject, serializeProject } from '../project';
 import type { SourceReading } from '../project-format/types';
 import type { RecipeStep } from '../recipe/types';
-import type { OperationName } from './types';
 
 /** Header row and swap: what they do to the source, the readings and the state they record. */
 
@@ -16,13 +15,6 @@ const DEFAULT_READING: SourceReading = { headerRow: true, transposed: false };
 /** A pasted table read as an author's paste is, with row identities r1, r2 and on. */
 function pasted(text: string): StudioProject {
   return tableProject(importDelimited(text, counter('r')));
-}
-
-/** The project after an operation, failing with the operation's own sentence when it is refused. */
-function applied(project: StudioProject, name: OperationName, input: unknown) {
-  const result = run(project, name, input);
-  if (!result.ok) throw new Error(`${name} was refused: ${result.message}`);
-  return result;
 }
 
 /** The source rows without their identity, so a table compares by what it holds. */
@@ -53,7 +45,7 @@ describe('data.setHeaderRow', () => {
       ['value', 'number'],
     ]);
 
-    const result = applied(start, 'data.setHeaderRow', { on: false });
+    const result = applyOk(start, 'data.setHeaderRow', { on: false });
     expect(result.label).toBe('Read the first row as data');
     expect(cells(result.project)).toEqual([
       { 'Column 1': 'year', 'Column 2': 'value' },
@@ -69,8 +61,8 @@ describe('data.setHeaderRow', () => {
 
   it('restores the original headings and readings when turned on again', () => {
     const start = pasted(YEARS);
-    const off = applied(start, 'data.setHeaderRow', { on: false }).project;
-    const back = applied(off, 'data.setHeaderRow', { on: true });
+    const off = applyOk(start, 'data.setHeaderRow', { on: false }).project;
+    const back = applyOk(off, 'data.setHeaderRow', { on: true });
     expect(back.label).toBe('Use the first row as the header');
     expect(cells(back.project)).toEqual(cells(start));
     expect(readings(back.project)).toEqual(readings(start));
@@ -81,19 +73,19 @@ describe('data.setHeaderRow', () => {
     const start = pasted(YEARS);
     expect(readingOf(start)).toEqual(DEFAULT_READING);
 
-    const off = applied(start, 'data.setHeaderRow', { on: false }).project;
+    const off = applyOk(start, 'data.setHeaderRow', { on: false }).project;
     expect(off.sourceReading).toEqual({ headerRow: false, transposed: false });
     const reopened = parseProject(serializeProject(off));
     expect(reopened.sourceReading).toEqual({ headerRow: false, transposed: false });
     expect(cells(reopened)).toEqual(cells(off));
 
-    const on = applied(off, 'data.setHeaderRow', { on: true }).project;
+    const on = applyOk(off, 'data.setHeaderRow', { on: true }).project;
     expect(readingOf(on)).toEqual(DEFAULT_READING);
   });
 
   it('refuses turning the header on when the first row repeats a value, with the heading sentence', () => {
-    const off = applied(pasted(YEARS), 'data.setHeaderRow', { on: false }).project;
-    const repeated = applied(off, 'data.setCells', {
+    const off = applyOk(pasted(YEARS), 'data.setHeaderRow', { on: false }).project;
+    const repeated = applyOk(off, 'data.setCells', {
       start: { row: 0, column: 'Column 2' },
       cells: [['year']],
     }).project;
@@ -123,7 +115,7 @@ describe('data.setHeaderRow', () => {
 
 describe('data.transpose', () => {
   it('turns a 3 by 4 table into 4 by 3 with the first column’s values as headings', () => {
-    const result = applied(pasted(ITEMS), 'data.transpose', {});
+    const result = applyOk(pasted(ITEMS), 'data.transpose', {});
     expect(result.label).toBe('Swap rows and columns');
     expect(cells(result.project)).toEqual([
       { item: 'Q1', Apples: 10, Pears: 40 },
@@ -140,8 +132,8 @@ describe('data.transpose', () => {
 
   it('returns the original table and readings when swapped twice', () => {
     const start = pasted(ITEMS);
-    const once = applied(start, 'data.transpose', {}).project;
-    const twice = applied(once, 'data.transpose', {}).project;
+    const once = applyOk(start, 'data.transpose', {}).project;
+    const twice = applyOk(once, 'data.transpose', {}).project;
     expect(cells(twice)).toEqual(cells(start));
     expect(readings(twice)).toEqual(readings(start));
     expect(twice.columns).toEqual(start.columns);
@@ -166,7 +158,7 @@ describe('data.transpose', () => {
   }
 
   it('swaps a table of 1,000 rows', () => {
-    const result = applied(tallRows(1000), 'data.transpose', {});
+    const result = applyOk(tallRows(1000), 'data.transpose', {});
     expect(result.project.source).toHaveLength(1);
     expect(Object.keys(result.project.source[0])).toHaveLength(1002);
   });
@@ -201,11 +193,11 @@ describe('hidden columns through the header row and the swap', () => {
 
   /** A bar chart on the first two columns of `SECRETS` read as headings, with `secret1` hidden. */
   function hiddenSecrets(): StudioProject {
-    const bar = applied(pasted(SECRETS), 'chartType.choose', {
+    const bar = applyOk(pasted(SECRETS), 'chartType.choose', {
       type: 'column',
       assignment: { labels: ['North'], values: ['10'] },
     }).project;
-    return applied(bar, 'data.setColumnHidden', { column: 'secret1', hidden: true }).project;
+    return applyOk(bar, 'data.setColumnHidden', { column: 'secret1', hidden: true }).project;
   }
 
   /** The prepared rows without their identity. */
@@ -221,7 +213,7 @@ describe('hidden columns through the header row and the swap', () => {
       { North: 'East', '10': 30 },
     ]);
 
-    const off = applied(start, 'data.setHeaderRow', { on: false }).project;
+    const off = applyOk(start, 'data.setHeaderRow', { on: false }).project;
     expect(off.columns?.['Column 3']).toMatchObject({ hidden: true });
     expect(off.columns?.['Column 1']?.hidden).toBeUndefined();
     expect(chartRows(off).map((row) => Object.keys(row).sort())).toEqual([
@@ -231,23 +223,23 @@ describe('hidden columns through the header row and the swap', () => {
     ]);
     expect(JSON.stringify(off.spec.data)).not.toContain('secret');
 
-    const back = applied(off, 'data.setHeaderRow', { on: true }).project;
+    const back = applyOk(off, 'data.setHeaderRow', { on: true }).project;
     expect(back.columns).toEqual(start.columns);
     expect(chartRows(back)).toEqual(chartRows(start));
   });
 
   it('refuses a swap while a column is hidden, and swaps once it is shown', () => {
-    const bar = applied(pasted(ITEMS), 'chartType.choose', {
+    const bar = applyOk(pasted(ITEMS), 'chartType.choose', {
       type: 'column',
       assignment: { labels: ['item'], values: ['Q1'] },
     }).project;
-    const start = applied(bar, 'data.setColumnHidden', { column: 'Q3', hidden: true }).project;
+    const start = applyOk(bar, 'data.setColumnHidden', { column: 'Q3', hidden: true }).project;
     expect(run(start, 'data.transpose', {})).toMatchObject({
       ok: false,
       reason: 'refused',
       message: 'Show every hidden column before swapping rows and columns.',
     });
-    const shown = applied(start, 'data.setColumnHidden', { column: 'Q3', hidden: false });
+    const shown = applyOk(start, 'data.setColumnHidden', { column: 'Q3', hidden: false });
     expect(run(shown.project, 'data.transpose', {}).ok).toBe(true);
   });
 });

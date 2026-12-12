@@ -2,6 +2,7 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
+import { applyOk } from '../../test/fixtures/operation-assertions';
 import { refineProject } from '../../test/fixtures/refine-projects';
 import { newChartFromText } from '../new-chart';
 import { applyOperation } from '../operations/apply';
@@ -18,10 +19,9 @@ import { carryOver } from './carry-over';
 
 let nextId = 0;
 
+/** The shared apply with note-1, note-2 and on as new ids, returning the project. */
 function apply(project: StudioProject, call: OperationCall): StudioProject {
-  const result = applyOperation(project, call, { now: () => 0, newId: () => `note-${++nextId}` });
-  if (!result.ok) throw new Error(`${call.name}: ${result.message}`);
-  return result.project;
+  return applyOk(project, call.name, call.input, { newId: () => `note-${++nextId}` }).project;
 }
 
 function note(
