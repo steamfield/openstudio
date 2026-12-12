@@ -12,7 +12,7 @@ These rules apply to anyone adding or changing tests here, people and agents ali
 
 - Find the folder in `docs/test-map.md` first: it lists every folder that holds tests and what each covers. A new folder of tests gets a row there in the same change.
 - A regression case goes in the feature's own test file. Don't add a `*-regressions` file.
-- No test file passes 500 lines, so an agent can open one without loading cases it doesn't need. When a feature's file would pass the cap, split it by behavior group into files that keep the feature's name as a prefix (`assistant-session-edits`, `assistant-session-keys`), and put setup they share in `<feature>.test-support.ts(x)` beside them. Never split by line count, and never copy a helper into each part.
+- No test file passes 800 lines, so an agent can open one without loading cases it doesn't need. When a feature's file would pass the cap, split it by behavior group into files that keep the feature's name as a prefix (`assistant-session-edits`, `assistant-session-keys`), and put setup they share in `<feature>.test-support.ts(x)` beside them. Never split by line count, and never copy a helper into each part.
 - A test file is named for the module or feature it covers. Its basename is unique within its app or package; a test named for a module beside it (`operations/columns.test.ts`) may repeat another such name in a different folder. `scripts/test-layout.test.ts` checks the cap, the names and the map.
 - A pure helper an editor feature calls gets a node test beside it. The browser test proves the UI calls it, with one row per path.
 - A loop or `.each` over rows that take the same path in the UI keeps one row per path. The variation belongs in a node test of the function that varies.

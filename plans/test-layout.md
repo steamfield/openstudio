@@ -9,7 +9,7 @@ Make the test tree easy for an agent to navigate: find a feature's tests in one 
 
 ## Decisions
 
-- No test file over 500 lines. Oversized files are split by behavior group into files that keep the feature's name as a prefix; shared setup goes to `<feature>.test-support.ts(x)` beside them.
+- No test file over 800 lines. This change split every file over 500 lines; the check was then set to 800 (2026-12-12) so a growing feature file has room before it must split, with fewer tiny parts and less repeated setup. Oversized files are split by behavior group into files that keep the feature's name as a prefix; shared setup goes to `<feature>.test-support.ts(x)` beside them.
 - No `*-regressions` files: all 99 were folded into their feature files, or renamed for the behavior they cover where a fold would pass the cap or no sibling existed.
 - Tests stay beside the code they cover in `packages/*/src`, `apps/web/src` and `apps/site/src`. Test-only trees (`apps/api/tests`, `apps/site/tests`) are grouped one folder per domain; accounts tests are one `apps/api/tests/accounts/` tree. Root `e2e/` stays flat with domain prefixes, since configs and CI select its specs by name.
 - Basenames are unique within each app or package, except tests named for a module beside them (`operations/columns.test.ts`). Repo-wide uniqueness was dropped: 49 names already repeated across packages, mostly module-named tests.

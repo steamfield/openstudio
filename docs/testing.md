@@ -11,7 +11,7 @@
 
 ## Where tests live
 
-[test-map.md](test-map.md) maps every feature to the folders that test it at each layer, and lists every folder that holds tests with what it covers. Find an area's tests there before adding one. `scripts/test-layout.test.ts` fails when the map misses a folder, a test file passes 500 lines, or two test files in one app or package share a name.
+[test-map.md](test-map.md) maps every feature to the folders that test it at each layer, and lists every folder that holds tests with what it covers. Find an area's tests there before adding one. `scripts/test-layout.test.ts` fails when the map misses a folder, a test file passes 800 lines, or two test files in one app or package share a name.
 
 ## Full gate
 

@@ -4,7 +4,7 @@
  */
 
 /** The most lines a test file may have, so an agent can open one without loading thousands of lines. */
-export const MAX_TEST_LINES = 500;
+export const MAX_TEST_LINES = 800;
 
 /** A test file and its line count. */
 export interface TestFile {

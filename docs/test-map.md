@@ -2,13 +2,13 @@
 
 Where every test lives. Find a feature in the first table, open the folders it names, then search inside them by the behavior's visible text or operation name. To add a test, put it in the folder that already covers the feature, at the layer `.claude/rules/testing.md` picks.
 
-`scripts/test-layout.test.ts` keeps this page true: it fails when a folder holds tests and is missing from "Every folder", when a listed folder holds none, when a test file passes 500 lines, or when two test files in one app or package share a name (unless each is named for the module beside it).
+`scripts/test-layout.test.ts` keeps this page true: it fails when a folder holds tests and is missing from "Every folder", when a listed folder holds none, when a test file passes 800 lines, or when two test files in one app or package share a name (unless each is named for the module beside it).
 
 ## How files are laid out
 
 - In `packages/*/src`, `apps/web/src` and `apps/site/src` a test sits beside the module or component it covers and is named for it: `operations/columns.ts` is tested in `operations/columns-*.test.ts`, `ui/Dialog.tsx` in `ui/Dialog.browser.test.tsx`. Editor flows that drive the whole app sit in the folder of the feature whose screen they use.
 - `apps/api/tests`, `apps/site/tests`, `apps/site/e2e` and `e2e` hold only tests, grouped one folder per domain (`e2e` stays flat, with domain prefixes).
-- No test file is over 500 lines. A feature with more cases has several files that share its name as a prefix, one per group of behaviors: `assistant-session-edits`, `assistant-session-keys`, `assistant-session-recovery`. Search for the prefix to see them all.
+- No test file is over 800 lines. A feature with more cases has several files that share its name as a prefix, one per group of behaviors: `assistant-session-edits`, `assistant-session-keys`, `assistant-session-recovery`. Search for the prefix to see them all.
 - Setup that several of a feature's files share is in `<feature>.test-support.ts(x)` beside them. Harness helpers shared across features are in `apps/web/src/test/`, `apps/api/tests/helpers/`, `apps/site/src/test/`, `e2e/support/` and `packages/core/test/`.
 - There are no `*-regressions` files. A case found in review goes in the feature's own file.
 
