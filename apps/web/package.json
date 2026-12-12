@@ -34,8 +34,10 @@
     "@openstudio/library": "workspace:*"
   },
   "devDependencies": {
-    "@biomejs/biome": "catalog:",
     "@openstudio/embed": "workspace:*",
+    "@openstudio/test-network": "workspace:*",
+    "@biomejs/biome": "catalog:",
+    "@mswjs/interceptors": "catalog:",
     "@opentelemetry/api": "catalog:",
     "@playwright/test": "catalog:",
     "@tailwindcss/vite": "catalog:",
@@ -45,7 +47,6 @@
     "@types/react-dom": "catalog:",
     "@vitest/browser-playwright": "catalog:",
     "fake-indexeddb": "catalog:",
-    "@mswjs/interceptors": "catalog:",
     "msw": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",

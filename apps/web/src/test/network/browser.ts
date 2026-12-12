@@ -8,7 +8,7 @@
  */
 import { FetchInterceptor } from '@mswjs/interceptors/fetch';
 import { XMLHttpRequestInterceptor } from '@mswjs/interceptors/XMLHttpRequest';
-import { unhandledGuard } from '@openstudio/assistant/test/network/unhandled';
+import { unhandledGuard } from '@openstudio/test-network/unhandled';
 import { defineNetwork, InterceptorSource } from 'msw/experimental';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 

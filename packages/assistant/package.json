@@ -21,9 +21,10 @@
     "openai": "catalog:"
   },
   "devDependencies": {
+    "@openstudio/test-network": "workspace:*",
+    "@types/node": "catalog:",
     "ajv": "catalog:",
     "msw": "catalog:",
-    "@types/node": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   }

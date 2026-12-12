@@ -146,6 +146,7 @@
         "@biomejs/biome": "catalog:",
         "@mswjs/interceptors": "catalog:",
         "@openstudio/embed": "workspace:*",
+        "@openstudio/test-network": "workspace:*",
         "@opentelemetry/api": "catalog:",
         "@playwright/test": "catalog:",
         "@tailwindcss/vite": "catalog:",
@@ -174,6 +175,7 @@
         "openai": "catalog:",
       },
       "devDependencies": {
+        "@openstudio/test-network": "workspace:*",
         "@types/node": "catalog:",
         "ajv": "catalog:",
         "msw": "catalog:",
@@ -258,6 +260,14 @@
       },
       "devDependencies": {
         "@vitest/browser-playwright": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/test-network": {
+      "name": "@openstudio/test-network",
+      "version": "0.1.0",
+      "devDependencies": {
+        "msw": "catalog:",
         "vitest": "catalog:",
       },
     },
@@ -694,6 +704,8 @@
     "@openstudio/mount": ["@openstudio/mount@workspace:packages/mount"],
 
     "@openstudio/site": ["@openstudio/site@workspace:apps/site"],
+
+    "@openstudio/test-network": ["@openstudio/test-network@workspace:packages/test-network"],
 
     "@openstudio/web": ["@openstudio/web@workspace:apps/web"],
 

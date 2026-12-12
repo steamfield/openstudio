@@ -1,7 +1,7 @@
 /** Shared helpers for the OpenData client tests: the API's base URL, answering it through the Node test network, and JSON responses. */
 
-import { network } from '@openstudio/assistant/test/network/node';
-import { logRequests, type RequestLog } from '@openstudio/assistant/test/network/request-log';
+import { network } from '@openstudio/test-network/node';
+import { logRequests, type RequestLog } from '@openstudio/test-network/request-log';
 import { http } from 'msw';
 
 export const BASE = 'https://api.example.test';

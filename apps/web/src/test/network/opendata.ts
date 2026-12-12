@@ -7,7 +7,7 @@ import {
   logRequests,
   type RequestEvents,
   type RequestLog,
-} from '@openstudio/assistant/test/network/request-log';
+} from '@openstudio/test-network/request-log';
 import { type HttpResponseResolver, http } from 'msw';
 import { openDataApiUrl } from '../../opendata/client';
 

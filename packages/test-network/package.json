@@ -1,0 +1,14 @@
+{
+  "name": "@openstudio/test-network",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Test-only network kit: MSW wiring, the unhandled-request guard and request logs, shared by every Vitest project that fakes HTTP.",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "devDependencies": {
+    "msw": "catalog:",
+    "vitest": "catalog:"
+  }
+}
