@@ -1,6 +1,6 @@
 /** The timing report's parsing and table: run with `bun test scripts/report-timings.test.ts`. */
 import { describe, expect, test } from 'bun:test';
-import { formatTimings, parseTimings } from './report-timings';
+import { formatTimings, parseTimings, requireTimings } from './report-timings';
 
 describe('parseTimings', () => {
   test('reads each timing line from output mixed with test runner noise', () => {
@@ -39,5 +39,19 @@ describe('formatTimings', () => {
         'data-grid-flick        longestFrameMs  34.0',
       ].join('\n'),
     );
+  });
+});
+
+describe('requireTimings', () => {
+  const store = { id: 'store-list-200-charts', metrics: { medianListMs: 0.4 } };
+
+  test('passes every report through when each expected id is present', () => {
+    expect(requireTimings([store], ['store-list-200-charts'])).toEqual([store]);
+  });
+
+  test('names each expected id that printed no timing line', () => {
+    expect(() =>
+      requireTimings([store], ['store-list-200-charts', 'data-grid-flick', 'other']),
+    ).toThrow('No TIMING line for data-grid-flick, other');
   });
 });

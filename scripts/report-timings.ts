@@ -39,6 +39,23 @@ export function formatTimings(reports: readonly TimingReport[]): string {
   return rows.map((row) => row.map((cell, i) => cell.padEnd(widths[i])).join('  ').trimEnd()).join('\n');
 }
 
+/**
+ * Checks that every expected id printed a timing line, so a renamed test or a quiet reporter
+ * fails the report instead of printing an empty table.
+ * @throws {Error} Naming the ids no line was found for.
+ */
+export function requireTimings(
+  reports: readonly TimingReport[],
+  expected: readonly string[],
+): TimingReport[] {
+  const missing = expected.filter((id) => !reports.some((report) => report.id === id));
+  if (missing.length > 0) throw new Error(`No TIMING line for ${missing.join(', ')}`);
+  return [...reports];
+}
+
+/** The ids the measured runs print, in report order. */
+const EXPECTED_IDS = ['store-list-200-charts', 'data-grid-flick'] as const;
+
 /** The commands that print timing lines. Playwright builds the app itself through its web server. */
 const MEASURED_RUNS: readonly (readonly string[])[] = [
   // Vitest hides a passing test's console output unless told otherwise.
@@ -66,5 +83,5 @@ function outputOf([command, ...args]: readonly string[]): string {
 
 if (import.meta.main) {
   const reports = MEASURED_RUNS.flatMap((run) => parseTimings(outputOf(run)));
-  console.log(formatTimings(reports));
+  console.log(formatTimings(requireTimings(reports, EXPECTED_IDS)));
 }
