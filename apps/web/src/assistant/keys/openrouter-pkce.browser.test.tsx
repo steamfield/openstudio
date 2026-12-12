@@ -2,7 +2,7 @@
 
 import { logOpenAi, OPENROUTER_BASE, openAiRoute } from '@openstudio/test-network/openai';
 import { HttpResponse } from 'msw';
-import { afterEach, expect, onTestFinished, test } from 'vitest';
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { network } from '../../test/network/browser';
 import { finishSignInInThisTab, SignInError, signInInThisTab } from './openrouter-pkce';
@@ -104,11 +104,17 @@ test('a provider refusal preserves OpenRouter’s message and clears sign-in sto
 
 test('a network failure keeps its cause and clears sign-in storage', async () => {
   saveCallback();
-  answerExchange(() => HttpResponse.error());
-  // MSW's dropped connection rejects `fetch` with a TypeError that carries a cause, so compare name and message.
+  // MSW can't serve this: its dropped connection rejects `fetch` with an error the library builds,
+  // so only a stubbed `fetch` that throws a known TypeError proves the app rethrows that very cause.
+  const cause = new TypeError('Network unavailable');
+  vi.stubGlobal('fetch', async () => {
+    throw cause;
+  });
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
   const failure = await finishSignInInThisTab().catch((error: unknown) => error);
-  expect(failure).toBeInstanceOf(TypeError);
-  expect(failure).toMatchObject({ name: 'TypeError', message: 'Failed to fetch' });
+  expect(failure).toBe(cause);
   expect(storageContents()).toEqual({});
 });
 
