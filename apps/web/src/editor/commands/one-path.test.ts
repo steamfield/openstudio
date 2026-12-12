@@ -24,7 +24,9 @@ function sourceFiles(directory: string): string[] {
     const file = `${directory}/${entry.name}`;
     if (entry.isDirectory()) return sourceFiles(file);
     // Tests, their support files and fixtures can construct specs or inspect exported rows.
-    return /\.tsx?$/.test(file) && !/\.(?:test|browser|test-support)\.tsx?$/.test(file) ? [file] : [];
+    return /\.tsx?$/.test(file) && !/\.(?:test|browser|test-support)\.tsx?$/.test(file)
+      ? [file]
+      : [];
   });
 }
 
