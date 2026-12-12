@@ -1,21 +1,13 @@
 /** Covers local mode serving the editor page and assets, and its owner-only token file. */
 import { afterEach, expect, test } from 'bun:test';
-import { mkdir, readdir, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, realpath, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createApp } from '../../src/app';
 import { readOrCreateToken } from '../../src/token';
-import {
-  assetSource,
-  fixture,
-  folders,
-  readTag,
-  request,
-  servers,
-} from './local-mode.test-support';
+import { assetSource, fixture, readTag, request, servers } from './local-mode.test-support';
 
 afterEach(async () => {
   for (const server of servers.splice(0)) await server.close();
-  for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true });
 });
 
 test.each([

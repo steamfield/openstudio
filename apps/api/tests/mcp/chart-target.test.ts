@@ -1,7 +1,4 @@
 import { expect, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { z } from '@hono/zod-openapi';
 import { parseProject, serializeProject } from '@openstudio/core/project';
 import { deriveMeta } from '@openstudio/library/derive-meta';
@@ -14,6 +11,7 @@ import { readLiveChart, resolveChartId, saveChart } from '../../src/mcp/chart-ta
 import { textResult } from '../../src/mcp/results';
 import { type McpTool, runTool } from '../../src/mcp/run';
 import { mcpClient, mcpTestApp } from '../helpers/mcp-client';
+import { tempFolder } from '../helpers/temp-folder';
 
 test('resolves an explicit id and reads its project, revision and record', async () => {
   const { context, store } = mcpTestApp();
@@ -84,7 +82,7 @@ test('conditional save cannot update a trashed chart', async () => {
 });
 
 test('folder store derives its own metadata through the same save helper', async () => {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-mcp-save-'));
+  const folder = tempFolder('openstudio-mcp-save-');
   const store = await createFileStore(folder, { now: () => 200 });
   try {
     const { context } = mcpTestApp({ store });
@@ -99,7 +97,6 @@ test('folder store derives its own metadata through the same save helper', async
     });
   } finally {
     await store.close();
-    await rm(folder, { recursive: true, force: true });
   }
 });
 
@@ -107,7 +104,7 @@ test.each([
   'memory',
   'folder',
 ] as const)('%s tool records capture read and saved revisions and reset between calls', async (kind) => {
-  const folder = kind === 'folder' ? await mkdtemp(join(tmpdir(), 'openstudio-mcp-record-')) : null;
+  const folder = kind === 'folder' ? tempFolder('openstudio-mcp-record-') : null;
   const fileStore = folder ? await createFileStore(folder, { now: () => 100 }) : undefined;
   try {
     const { context, records } = mcpTestApp({ store: fileStore });
@@ -147,7 +144,6 @@ test.each([
     ]);
   } finally {
     await fileStore?.close();
-    if (folder) await rm(folder, { recursive: true, force: true });
   }
 });
 

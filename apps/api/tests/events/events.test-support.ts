@@ -1,7 +1,6 @@
 /** Shared real-folder store and server fixture for the events tests. */
 import { expect } from 'bun:test';
 import * as fs from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { type ChartEvent, readChartEvents } from '@openstudio/library/events';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
@@ -10,13 +9,13 @@ import { createFileStore } from '../../src/file-store/file-store';
 import { watchCharts } from '../../src/file-store/watch';
 import { createLogger } from '../../src/logging';
 import { startServer } from '../../src/server';
+import { tempFolder } from '../helpers/temp-folder';
 import { until } from '../helpers/until';
 
 export const cleanup: (() => void | Promise<void>)[] = [];
 
 export async function fixture(now: () => number = () => 1000) {
-  const folder = await fs.mkdtemp(join(tmpdir(), 'openstudio-events-'));
-  cleanup.push(() => fs.rm(folder, { recursive: true, force: true }));
+  const folder = tempFolder('openstudio-events-');
   const logs: Record<string, unknown>[] = [];
   const store = await createFileStore(folder, {
     now,

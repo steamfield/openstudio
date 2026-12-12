@@ -1,13 +1,9 @@
 /** Covers opt-in argument logging in the log files and that bearer tokens are never written. */
 import { afterEach, expect, test } from 'bun:test';
-import { readFile, rm } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { until } from '../helpers/until';
-import { folders, processes } from './log-files.test-support';
-
-afterEach(async () => {
-  for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true });
-});
+import { processes } from './log-files.test-support';
 
 afterEach(async () => processes.cleanup());
 

@@ -1,6 +1,5 @@
 import { afterEach, expect, spyOn, test } from 'bun:test';
 import * as fs from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseProject } from '@openstudio/core/project';
 import { deriveMeta } from '@openstudio/library/derive-meta';
@@ -9,9 +8,9 @@ import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { createFileStore, type FileStore, type FileStoreFs } from '../../src/file-store/file-store';
 import { readIndex } from '../../src/file-store/index-file';
+import { tempFolder } from '../helpers/temp-folder';
 import { reads, stats } from './fs-seam';
 
-const folders: string[] = [];
 const stores: FileStore[] = [];
 const releases: (() => void)[] = [];
 const pending: Promise<unknown>[] = [];
@@ -21,11 +20,9 @@ afterEach(async () => {
   for (const restore of restores.splice(0)) restore();
   await Promise.allSettled(pending.splice(0));
   for (const store of stores.splice(0)) await store.close();
-  for (const folder of folders.splice(0)) await fs.rm(folder, { recursive: true, force: true });
 });
 async function temp() {
-  const folder = await fs.mkdtemp(join(tmpdir(), 'openstudio-review-'));
-  folders.push(folder);
+  const folder = tempFolder('openstudio-review-');
   return folder;
 }
 async function open(

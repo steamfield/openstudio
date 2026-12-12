@@ -1,24 +1,18 @@
 /** Checks filesystem accounting against real temporary paths. */
-import { afterEach, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import * as fs from 'node:fs/promises';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { join, parse } from 'node:path';
 import { folderBytes } from '../../src/system';
 import { stats } from '../file-store/fs-seam';
-
-const folders: string[] = [];
-afterEach(async () => {
-  for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true });
-});
+import { tempFolder } from '../helpers/temp-folder';
 
 /** Creates a directory owned by this test's finalizer.
  * @throws Filesystem errors when the temporary folder cannot be created.
  */
 async function temp() {
-  const folder = await mkdtemp(join(tmpdir(), 'system-storage-'));
-  folders.push(folder);
+  const folder = tempFolder('system-storage-');
   return folder;
 }
 

@@ -1,21 +1,17 @@
 import { Database } from 'bun:sqlite';
 import { afterEach, expect, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type Migration, migrate, NewerDatabaseError, schemaVersion } from '../../src/db/migrate';
 import { inTransaction } from '../../src/db/sqlite';
+import { tempFolder } from '../helpers/temp-folder';
 
-const folders: string[] = [];
 const handles: Database[] = [];
 afterEach(async () => {
   for (const db of handles.splice(0)) db.close();
-  for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true });
 });
 
 async function fileDatabase() {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-db-'));
-  folders.push(folder);
+  const folder = tempFolder('openstudio-db-');
   const path = join(folder, 'server.db');
   const open = () => {
     const db = new Database(path, { create: true, strict: true });

@@ -1,7 +1,6 @@
 /** Checks that an accounts server stamps account, chart and theme writes with its one clock. */
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
@@ -16,6 +15,7 @@ import {
   setUp,
   signIn,
 } from '../helpers/accounts';
+import { tempFolder } from '../helpers/temp-folder';
 import { record } from '../theme-store/fixtures';
 
 // A minute behind the real time: realistic for Better Auth, which reads Date.now for its own
@@ -113,7 +113,7 @@ test("a role change, a rename and a password change stamp the accounts clock's t
 test("a chart write to the folder store stamps the accounts clock's time", async () => {
   // Production's chart store: the folder's file store, opened as main.ts opens it with the accounts
   // and their database, which accounts mode wraps in the attributed store for each member.
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-clock-'));
+  const folder = tempFolder('openstudio-clock-');
   const store = await openLocalStore(folder, {
     logger: createLogger('silent'),
     accounts: () => deps,
@@ -121,7 +121,6 @@ test("a chart write to the folder store stamps the accounts clock's time", async
   });
   onTestFinished(async () => {
     await store.close();
-    await rm(folder, { recursive: true, force: true });
   });
   const folderApp = createApp({ ...appOptions, store });
   const response = await send(ada, '/charts/chart-1', {
@@ -137,11 +136,10 @@ test("a chart write to the folder store stamps the accounts clock's time", async
 test("a theme write to the folder's theme store stamps the accounts clock's time", async () => {
   // Opened as main.ts opens it in accounts mode. A theme's stored time is the store's own stamp:
   // the client sends updatedAt, and the index records when the body was written.
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-clock-themes-'));
+  const folder = tempFolder('openstudio-clock-themes-');
   const themes = await openAccountsThemeStore(folder, deps, createLogger('silent'));
   onTestFinished(async () => {
     await themes.close();
-    await rm(folder, { recursive: true, force: true });
   });
   const themeApp = createApp({ ...appOptions, themes });
   // A create sends If-None-Match, so this skips send()'s If-Match wildcard, which themes refuse.

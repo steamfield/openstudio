@@ -4,8 +4,7 @@
  * boundaries on one line and the 20 MB limit is measured on the compact text.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
 import { wardGridOfSize } from '@openstudio/geography/test/generated-uploads';
@@ -14,6 +13,7 @@ import { createFileStore, type FileStore } from '../../src/file-store/file-store
 import { saveChart } from '../../src/mcp/chart-target';
 import { testApp } from '../helpers/app';
 import { mcpTestApp } from '../helpers/mcp-client';
+import { tempFolder } from '../helpers/temp-folder';
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -21,11 +21,10 @@ afterEach(async () => {
 });
 
 async function fileStore(): Promise<{ store: FileStore; folder: string }> {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-large-upload-'));
+  const folder = tempFolder('openstudio-large-upload-');
   const store = (await createFileStore(folder, { now: () => 100 })) as FileStore;
   cleanups.push(async () => {
     await store.close();
-    await rm(folder, { recursive: true, force: true });
   });
   return { store, folder };
 }

@@ -1,6 +1,5 @@
 /** Shared workspace, loader doubles and map fixtures for the MCP map tests. */
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { StaticFont } from '@opendata-ai/openchart-vanilla/static-png';
 import { GeographyLoadError } from '@openstudio/core/errors';
@@ -21,6 +20,7 @@ import { createFileStore, type FileStore } from '../../src/file-store/file-store
 import { saveChart } from '../../src/mcp/chart-target';
 import { createRenderDeps } from '../../src/mcp/render';
 import { mcpClient } from '../helpers/mcp-client';
+import { tempFolder } from '../helpers/temp-folder';
 
 export const fonts: StaticFont[] = await Promise.all(
   FONT_FILES.map(async (face) => ({
@@ -47,13 +47,12 @@ export const cleanups: (() => Promise<void>)[] = [];
  * server loads boundaries with `load`, the real loader unless given.
  */
 export async function workspace(load?: (id: BundledGeographyId) => Promise<LoadedGeography>) {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-mcp-map-'));
+  const folder = tempFolder('openstudio-mcp-map-');
   const store = (await createFileStore(folder, { now: () => 100 })) as FileStore;
   const fixture = await mcpClient({ era: 'modern', store, render, loadGeography: load });
   cleanups.push(async () => {
     await fixture.client.close();
     await store.close();
-    await rm(folder, { recursive: true, force: true });
   });
   return { ...fixture, folder, store };
 }

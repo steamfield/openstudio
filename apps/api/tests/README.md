@@ -11,6 +11,7 @@ A test file's name is unique inside this tree. A file named `<feature>.test-supp
 - [helpers/mcp-client.ts](helpers/mcp-client.ts): an in-process MCP SDK client over a real app.
 - [helpers/fake-provider.ts](helpers/fake-provider.ts): a fake assistant provider server.
 - [helpers/process.ts](helpers/process.ts): child cleanup, port probes, bounded startup retries and readiness deadlines. [helpers/until.ts](helpers/until.ts): bounded condition polling while application timers are frozen. Both have their own tests beside them.
+- [helpers/temp-folder.ts](helpers/temp-folder.ts): `tempFolder(prefix)` makes a folder under the OS temp folder and removes it when the test finishes, after the `afterEach` hooks. Its own test sits beside it.
 - [helpers/docker.ts](helpers/docker.ts), [helpers/seed-usage.ts](helpers/seed-usage.ts), [helpers/disk-shim.ts](helpers/disk-shim.ts), [helpers/redirected-provider-main.ts](helpers/redirected-provider-main.ts): the image, usage seeding, disk-failure and provider-redirect helpers.
 - [fixtures/](fixtures/): static editor assets and an image server for MCP tests.
 

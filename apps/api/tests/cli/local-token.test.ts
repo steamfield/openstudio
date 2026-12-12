@@ -1,23 +1,17 @@
 /** The shared token: none in accounts mode, OPENSTUDIO_TOKEN first, else the folder's own. */
-import { afterEach, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { expect, test } from 'bun:test';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { UsageError } from '../../src/cli/args';
 import { localToken } from '../../src/cli/local-token';
-
-const folders: string[] = [];
-afterEach(async () => {
-  for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true });
-});
+import { tempFolder } from '../helpers/temp-folder';
 
 const STORED = 'a'.repeat(64);
 const FROM_ENV = 'b'.repeat(64);
 
 /** A folder whose `.openstudio/token` holds `STORED`, written with `mode`. */
 async function folderWithToken(mode = 0o600) {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-local-token-'));
-  folders.push(folder);
+  const folder = tempFolder('openstudio-local-token-');
   await mkdir(join(folder, '.openstudio'));
   await writeFile(join(folder, '.openstudio/token'), STORED, { mode });
   return folder;

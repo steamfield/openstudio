@@ -1,8 +1,5 @@
 /** Verifies member stream revocation and private agent open events through createApp. */
 import { afterEach, expect, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { type ChartEvent, readChartEvents } from '@openstudio/library/events';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { createAgentToken } from '../../../src/accounts/agent-tokens';
@@ -19,6 +16,7 @@ import {
   setUp,
   signIn,
 } from '../../helpers/accounts';
+import { tempFolder } from '../../helpers/temp-folder';
 import { until } from '../../helpers/until';
 
 const cleanup: (() => void | Promise<void>)[] = [];
@@ -32,8 +30,7 @@ async function fixture(hold?: { ready(): void; wait: Promise<void> }) {
   const deps = accountsDeps({ now: () => time });
   time = Date.now();
   cleanup.push(() => deps.db.close());
-  const folder = await mkdtemp(join(tmpdir(), 'accounts-events-'));
-  cleanup.push(() => rm(folder, { recursive: true, force: true }));
+  const folder = tempFolder('accounts-events-');
   const store = await createFileStore(folder, { now: deps.clock.now });
   cleanup.push(() => store.close());
   await setUp(deps);

@@ -1,20 +1,12 @@
 /** Folder startup failures become one corrective refusal, or pass through untouched. */
-import { afterEach, expect, test } from 'bun:test';
-import { chmod, mkdir, mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { expect, test } from 'bun:test';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { StoreFullError } from '@openstudio/library/errors';
 import { UsageError } from '../../src/cli/args';
 import { folderFailure } from '../../src/cli/folder-failure';
 import { createFileStore } from '../../src/file-store/file-store';
-
-const folders: string[] = [];
-afterEach(async () => {
-  for (const folder of folders.splice(0)) {
-    await chmod(join(folder, 'charts'), 0o700).catch(() => undefined);
-    await rm(folder, { recursive: true, force: true });
-  }
-});
+import { tempFolder } from '../helpers/temp-folder';
 
 const FOLDER = '/author/charts';
 const WRITE = `Cannot write to ${FOLDER}. Choose a folder you can write to.`;
@@ -63,8 +55,7 @@ test.each([
 });
 
 test('a charts folder the store cannot list becomes the read refusal for that folder', async () => {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-folder-failure-'));
-  folders.push(folder);
+  const folder = tempFolder('openstudio-folder-failure-');
   await mkdir(join(folder, 'charts'), { mode: 0o300 });
   const failure = await createFileStore(folder, { now: Date.now }).then(
     async (store) => {

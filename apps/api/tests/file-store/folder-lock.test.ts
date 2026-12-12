@@ -1,23 +1,20 @@
 import { afterEach, expect, test } from 'bun:test';
 import * as fs from 'node:fs/promises';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   type FolderLock,
   FolderLockedError,
   takeFolderLock,
 } from '../../src/file-store/folder-lock';
+import { tempFolder } from '../helpers/temp-folder';
 
-const folders: string[] = [];
 const locks: FolderLock[] = [];
 afterEach(async () => {
   for (const lock of locks.splice(0)) await lock.release();
-  for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true });
 });
 async function temp() {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-lock-'));
-  folders.push(folder);
+  const folder = tempFolder('openstudio-lock-');
   await mkdir(join(folder, '.openstudio'));
   return folder;
 }

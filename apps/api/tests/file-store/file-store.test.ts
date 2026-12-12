@@ -6,7 +6,6 @@ import type {
   ReadFileOptionsWithStringEncoding,
 } from 'node:fs';
 import * as fs from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { MAX_PROJECT_BYTES, parseProject } from '@openstudio/core/project';
@@ -16,8 +15,8 @@ import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { describeChartStore } from '@openstudio/library/test/describe-chart-store';
 import { createFileStore, type FileStore, type FileStoreFs } from '../../src/file-store/file-store';
 import { readIndex } from '../../src/file-store/index-file';
+import { tempFolder } from '../helpers/temp-folder';
 
-const folders: string[] = [];
 const stores: FileStore[] = [];
 const permissions: string[] = [];
 const releases: (() => void)[] = [];
@@ -25,11 +24,9 @@ afterEach(async () => {
   for (const release of releases.splice(0)) release();
   for (const path of permissions.splice(0)) await fs.chmod(path, 0o700);
   for (const store of stores.splice(0)) await store.close();
-  for (const folder of folders.splice(0)) await fs.rm(folder, { recursive: true, force: true });
 });
 async function temp() {
-  const folder = await fs.mkdtemp(join(tmpdir(), 'openstudio-files-'));
-  folders.push(folder);
+  const folder = tempFolder('openstudio-files-');
   return folder;
 }
 async function open(folder: string, options: { now?: () => number; fs?: FileStoreFs } = {}) {

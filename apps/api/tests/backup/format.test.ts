@@ -1,7 +1,6 @@
 /** Exercises snapshot metadata, destination validation and command dispatch through public interfaces. */
-import { afterEach, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { expect, test } from 'bun:test';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { accountFailure } from '../../src/accounts/http-errors';
 import { BackupFailedError, BackupRunningError } from '../../src/backup';
@@ -21,11 +20,8 @@ import {
 import { parseLocalArgs, UsageError } from '../../src/cli/args';
 import { envelope, errorTable } from '../../src/errors';
 import { Backup } from '../../src/schemas/system';
+import { tempFolder } from '../helpers/temp-folder';
 
-const folders: string[] = [];
-afterEach(async () => {
-  for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true });
-});
 const manifest: BackupManifest = {
   format: 1,
   app: '0.1.0',
@@ -41,8 +37,7 @@ const manifest: BackupManifest = {
  * @throws Filesystem errors when creating the folder fails.
  */
 async function temp(): Promise<string> {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-backup-format-'));
-  folders.push(folder);
+  const folder = tempFolder('openstudio-backup-format-');
   return folder;
 }
 

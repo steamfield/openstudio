@@ -1,15 +1,15 @@
 import { expect, spyOn, test } from 'bun:test';
 import * as fs from 'node:fs/promises';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseProject } from '@openstudio/core/project';
 import type { ChartEvent } from '@openstudio/library/events';
 import { createFileStore } from '../../src/file-store/file-store';
 import { mcpClient } from '../helpers/mcp-client';
+import { tempFolder } from '../helpers/temp-folder';
 
 test('create and change produce the same project in a folder and memory, with one event per write', async () => {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-mcp-tools-'));
+  const folder = tempFolder('openstudio-mcp-tools-');
   const store = await createFileStore(folder, { now: () => 100 });
   const events: ChartEvent[] = [];
   store.subscribe((event) => events.push(event));
@@ -60,12 +60,11 @@ test('create and change produce the same project in a folder and memory, with on
     await file.client.close();
     await memory.client.close();
     await store.close();
-    await rm(folder, { recursive: true, force: true });
   }
 });
 
 test('a full disk keeps its actionable refusal through create_chart', async () => {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-mcp-full-'));
+  const folder = tempFolder('openstudio-mcp-full-');
   let full = false;
   const store = await createFileStore(folder, {
     now: () => 100,
@@ -94,6 +93,5 @@ test('a full disk keeps its actionable refusal through create_chart', async () =
   } finally {
     await client.close();
     await store.close();
-    await rm(folder, { recursive: true, force: true });
   }
 });
