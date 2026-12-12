@@ -8,12 +8,12 @@ import { parseAppRoute } from '../app/routes';
 import { saveStatus } from '../test/autosave';
 import { network } from '../test/network/browser';
 import {
-  forward,
+  forwardToServer,
   jsonBody,
-  LOCAL_API_PATH,
   localRoute,
   type PresenceReport,
-} from '../test/network/local-server';
+  STUDIO_V1,
+} from '../test/network/studio-server';
 import { renderStudio } from '../test/studio';
 import {
   change,
@@ -24,7 +24,7 @@ import {
   titleChange,
 } from './outside-change.test-support';
 
-const PRESENCE_PATH = `${LOCAL_API_PATH}/presence`;
+const PRESENCE_PATH = `${STUDIO_V1}/presence`;
 
 const axisChange = (title: string) => ({ name: 'axis.setTitle', input: { axis: 'y', title } });
 
@@ -43,7 +43,7 @@ function tracePresence() {
       (path) => path === PRESENCE_PATH,
       async ({ request }) => {
         const body = await jsonBody<PresenceReport>(request);
-        const response = await forward(request);
+        const response = await forwardToServer(request);
         if (response.ok) requests.push({ body, keepalive: request.keepalive });
         return response;
       },

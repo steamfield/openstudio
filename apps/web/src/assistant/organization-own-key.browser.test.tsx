@@ -12,7 +12,7 @@ import {
 } from '../test/assistant';
 import { accountsServer } from '../test/local-server';
 import { network } from '../test/network/browser';
-import { failStudio, recordStudioExchanges } from '../test/network/studio-server';
+import { recordStudioExchanges, refuseRequests, STUDIO_V1 } from '../test/network/studio-server';
 import { enableAssistant, json, textFrames } from '../test/organization-assistant';
 import { renderStudio } from '../test/studio';
 import { forgetKey, keepKey, keyLines } from './keys/vault';
@@ -306,7 +306,7 @@ it('keeps an own connection after failed workspace settings and forgets it back 
   await open(studio);
   await connectOwnEndpoint(studio);
   await changeProvider(studio);
-  network.use(failStudio('/assistant', 500));
+  network.use(refuseRequests('GET', (path) => path === `${STUDIO_V1}/assistant`, { status: 500 }));
   await studio.getByRole('button', { name: "Use this workspace's assistant", exact: true }).click();
   await expect
     .element(

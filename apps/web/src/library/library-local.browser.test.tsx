@@ -5,7 +5,7 @@ import { passthrough } from 'msw';
 import { expect, onTestFinished, test } from 'vitest';
 import { openStore } from '../store/open-store';
 import { network } from '../test/network/browser';
-import { localRoute } from '../test/network/local-server';
+import { localRoute } from '../test/network/studio-server';
 import { renderStudio } from '../test/studio';
 
 function wholeText(text: string): RegExp {

@@ -8,7 +8,7 @@ import { holdAutosave, saveStatus } from '../test/autosave';
 import { renameDocument } from '../test/document-menu';
 import { accountsServer } from '../test/local-server';
 import { network as pageNetwork } from '../test/network/browser';
-import { localRoute, requestPath } from '../test/network/local-server';
+import { localRoute, requestPath } from '../test/network/studio-server';
 import { renderStudio } from '../test/studio';
 
 /** Returns a complete project after a document rename. */

@@ -5,7 +5,12 @@ import { expect, onTestFinished, test } from 'vitest';
 import { openStore } from '../store/open-store';
 import { localServer } from '../test/local-server';
 import { network } from '../test/network/browser';
-import { forward, isPageRequest, localRoute, requestPath } from '../test/network/local-server';
+import {
+  forwardToServer,
+  isPageRequest,
+  localRoute,
+  requestPath,
+} from '../test/network/studio-server';
 import { createChartSession, openChart } from './chart-session';
 import { startEventsStream } from './events-stream';
 import { onFolderChanged } from './library-events';
@@ -58,7 +63,7 @@ test('a stream refresh and a late save refusal for the same token fetch the page
         if (credential === 'rotated') {
           const headers = new Headers(request.headers);
           headers.set('X-OpenStudio-Token', local.token);
-          return forward(request, headers);
+          return forwardToServer(request, headers);
         }
       },
     ),

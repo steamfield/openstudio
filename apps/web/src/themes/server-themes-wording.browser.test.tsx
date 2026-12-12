@@ -16,7 +16,7 @@ import { goToStep } from '../test/data-step';
 import { woff2Bytes } from '../test/fonts';
 import { accountsServer } from '../test/local-server';
 import { network } from '../test/network/browser';
-import { localRoute, refuseRequests } from '../test/network/local-server';
+import { localRoute, refuseRequests } from '../test/network/studio-server';
 import { renderStudio } from '../test/studio';
 import { drop, herald } from '../test/theme-editor';
 import { themeFileInput } from '../test/theme-import';

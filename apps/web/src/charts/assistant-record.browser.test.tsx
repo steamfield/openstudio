@@ -10,7 +10,7 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { localServer } from '../test/local-server';
 import { network } from '../test/network/browser';
-import { logLocalServer, refuseRequests } from '../test/network/local-server';
+import { recordStudioExchanges, refuseRequests } from '../test/network/studio-server';
 import { createChartSession, openChart } from './chart-session';
 
 async function browserStore() {
@@ -238,11 +238,9 @@ it('sends no assistant request when a folder chart without a record saves with a
     { now: () => 200, assistant: () => null },
     storeLocation,
   );
-  const requests = logLocalServer(network);
+  const requests = recordStudioExchanges();
   const saved = await session.save(project);
-  const paths = (await requests.sent()).map(
-    ({ method, url }) => `${method} ${new URL(url).pathname}`,
-  );
+  const paths = requests.map(({ method, path }) => `${method} ${path}`);
   expect(saved).toEqual({ status: 'saved', meta: await store.getMeta(opened.id) });
   expect(paths).toEqual([
     `GET /_studio/v1/charts/${opened.id}/meta`,

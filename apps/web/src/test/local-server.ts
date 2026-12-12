@@ -6,7 +6,7 @@ import { onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
 import type { ProviderRequest, ProviderResponse } from './fake-provider';
 import type { Accounts, AddedMember, LinkFields } from './local-server-process';
-import { routeServedPage } from './network/local-server';
+import { routeServedPage } from './network/studio-server';
 
 /** Options for the spawned accounts process and external provider fake. */
 export interface AccountsOptions {

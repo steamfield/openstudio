@@ -16,7 +16,7 @@ import type { ThemeRecord } from '@openstudio/library/theme-types';
 import type { ChartMeta } from '@openstudio/library/types';
 import { afterAll, expect, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
-import { routeServedPage } from './network/local-server';
+import { routeServedPage } from './network/studio-server';
 
 /** What a shared-server test reads about its server. */
 export interface SharedAccountsServer {

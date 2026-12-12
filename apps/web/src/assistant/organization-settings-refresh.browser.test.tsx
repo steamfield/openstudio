@@ -8,7 +8,7 @@ import { openStore } from '../store/open-store';
 import { openProviderMenu, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { accountsServer } from '../test/local-server';
 import { network } from '../test/network/browser';
-import { failStudio, STUDIO_V1 } from '../test/network/studio-server';
+import { refuseRequests, STUDIO_V1 } from '../test/network/studio-server';
 import { enableAssistant, json, textFrames } from '../test/organization-assistant';
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';
@@ -57,7 +57,7 @@ it('refreshes a stale page token once, sends fresh GET credentials, and reports 
   await response.text();
   expect(requests.map(({ method, path, status }) => ({ method, path, status }))).toEqual([
     { method: 'POST', path: '/_studio/v1/assistant/turn', status: 403 },
-    { method: 'GET', path: '/_studio/__served-page', status: 200 },
+    { method: 'GET', path: './', status: 200 },
     { method: 'POST', path: '/_studio/v1/assistant/turn', status: 200 },
   ]);
   expect((await transport.get('/assistant', controller.signal)).status).toBe(200);
@@ -78,7 +78,7 @@ it('shows a failed settings notice and keeps own-key setup available', async () 
   const server = await accountsServer({ as: 'member', provider: true });
   await enableAssistant(server);
   const studio = await renderStudio();
-  network.use(failStudio('/assistant', 500));
+  network.use(refuseRequests('GET', (path) => path === `${STUDIO_V1}/assistant`, { status: 500 }));
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect

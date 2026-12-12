@@ -9,7 +9,7 @@ import { App } from '../app/App';
 import { THEMES_DB } from '../store/open-theme-store';
 import { accountsServer } from '../test/local-server';
 import { network } from '../test/network/browser';
-import { localRoute, refuseRequests } from '../test/network/local-server';
+import { localRoute, refuseRequests } from '../test/network/studio-server';
 import { sharedAccountsServer } from '../test/shared-server';
 import { renderStudio } from '../test/studio';
 import { builtInRows, herald, themeRows } from '../test/theme-editor';

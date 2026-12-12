@@ -6,8 +6,7 @@ import { expect, it, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
 import { openStore } from '../store/open-store';
 import { accountsServer } from '../test/local-server';
-import { network } from '../test/network/browser';
-import { traceLocalResponses } from '../test/network/local-server';
+import { recordStudioExchanges } from '../test/network/studio-server';
 
 function seededChart() {
   return {
@@ -110,7 +109,7 @@ it('two accounts servers keep their cookies, charts, members and event requests 
 it('a stale write refreshes the page tag once after Ada signs out and signs in again', async () => {
   const server = await accountsServer();
   const before = await server.listCharts();
-  const traffic = traceLocalResponses(network);
+  const exchanges = recordStudioExchanges();
   const opened = await openStore();
   const record = chartFixture('reconnected-chart', { title: 'Saved after signing in again' });
   await server.signOut(server.accounts.admin.email);
@@ -133,7 +132,7 @@ it('a stale write refreshes the page tag once after Ada signs out and signs in a
     },
   ]);
   const stored = await opened.store.put(record, { expectedRevision: null });
-  expect(traffic).toEqual([
+  expect(exchanges.map(({ path, status }) => ({ path, status }))).toEqual([
     { path: '/_studio/v1/charts', status: 401 },
     { path: '/_studio/v1/charts/reconnected-chart', status: 403 },
     { path: '/_studio/v1/charts/reconnected-chart', status: 403 },
