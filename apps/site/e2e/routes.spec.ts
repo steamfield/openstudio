@@ -7,10 +7,14 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, type Page, type Response } from '@playwright/test';
+import { type APIRequestContext, expect, type Page, type Response } from '@playwright/test';
+import { samplePostPages } from './posts';
 import { test as base } from './test';
 
 const ORIGIN = 'https://studio.steamfield.io';
+const LOCAL_MODE = '/docs/local-mode/overview/';
+// The first published post, undefined while every post is still a draft.
+const { post: POST } = samplePostPages();
 const EDITOR_POLICY =
   "script-src https://studio.steamfield.io/app/; worker-src https://studio.steamfield.io/app/ blob:; object-src 'none'; base-uri 'self'; form-action 'none'";
 
@@ -30,8 +34,23 @@ const ANALYTICS_HOSTS = (() => {
   return hosts;
 })();
 
-/** `test` with the analytics host stubbed: `analytics` lists every request a page sent it. */
-const test = base.extend<{ analytics: string[] }>({
+/**
+ * `test` with the analytics host stubbed: `analytics` lists every request a page sent it.
+ * `deploy` sends requests straight to the local server; Playwright's own `request` resolves
+ * studio.steamfield.io through DNS rather than the browser's host rule, so it would reach
+ * the real host.
+ */
+const test = base.extend<{ analytics: string[]; deploy: APIRequestContext }>({
+  deploy: async ({ playwright }, use) => {
+    const server = test.info().config.webServer?.url;
+    if (!server) throw new Error('playwright.routes.config.ts starts no web server to request.');
+    const deploy = await playwright.request.newContext({
+      baseURL: server,
+      ignoreHTTPSErrors: true,
+    });
+    await use(deploy);
+    await deploy.dispose();
+  },
   analytics: [
     async ({ context }, use) => {
       const sent: string[] = [];
@@ -84,10 +103,12 @@ async function collectViolations(page: Page) {
   return () => page.evaluate(() => (window as Window & { __csp?: string[] }).__csp ?? []);
 }
 
-for (const path of ['/', '/docs/', '/blog/']) {
+for (const path of ['/', '/docs/', '/blog/', ...(POST ? [POST] : [])]) {
   test(`${path} is a site page under the site's script policy, never framed`, async ({ page }) => {
     const violations = await collectViolations(page);
     const response = await page.goto(path);
+    // Fonts are fetched under the policy too.
+    await page.evaluate(() => document.fonts.ready);
 
     expect(response?.status()).toBe(200);
     expect(securityHeaders(response)).toEqual({
@@ -113,6 +134,19 @@ test('a docs walkthrough hydrates under the site policy', async ({ page }) => {
   const walkthrough = page.getByRole('group', { name: /^Walkthrough:/ });
   await walkthrough.scrollIntoViewIfNeeded();
   await expect(walkthrough.getByRole('button', { name: 'Play demo', exact: true })).toBeVisible();
+  expect(await violations()).toEqual([]);
+});
+
+test('site search runs under the site policy', async ({ page }) => {
+  const violations = await collectViolations(page);
+  await page.goto(LOCAL_MODE);
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Search the site' }).fill('agent');
+
+  // Pagefind's index and wasm load only once a query is typed.
+  await expect(
+    page.getByRole('dialog', { name: 'Search the site' }).getByRole('status'),
+  ).toHaveText(/results? for “agent”/);
   expect(await violations()).toEqual([]);
 });
 
@@ -242,7 +276,29 @@ const MOVED_DOCS = [
   ['/docs/editor/assistant.md', '/docs/assistant/ask-the-assistant.md'],
 ] as const;
 
-for (const [from, location] of MOVED_DOCS) {
+test('every old docs URL moves permanently to a page that is served', async ({ deploy }) => {
+  const moves = [];
+  for (const [from] of MOVED_DOCS) {
+    const response = await deploy.get(from, { maxRedirects: 0 });
+    moves.push({ from, status: response.status(), location: response.headers().location });
+  }
+  const targets = [...new Set(MOVED_DOCS.map(([, location]) => location))];
+  const served = [];
+  for (const target of targets) {
+    served.push({ target, status: (await deploy.get(target, { maxRedirects: 0 })).status() });
+  }
+
+  expect(moves).toEqual(MOVED_DOCS.map(([from, location]) => ({ from, status: 301, location })));
+  expect(served).toEqual(targets.map((target) => ({ target, status: 200 })));
+});
+
+/**
+ * One old docs URL of each kind (with a trailing slash, without one, and a Markdown export),
+ * opened in the browser: the boundary is the browser following Workers' redirect to the page.
+ */
+const NAVIGATED_MOVES = MOVED_DOCS.slice(0, 3);
+
+for (const [from, location] of NAVIGATED_MOVES) {
   test(`the old docs URL ${from} moves permanently to ${location}`, async ({ page }) => {
     const redirected = page.waitForResponse((response) => response.url() === `${ORIGIN}${from}`);
     // A Markdown export is not a page the browser can show: its navigation ends as a download.

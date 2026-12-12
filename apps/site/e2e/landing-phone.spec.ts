@@ -1,5 +1,6 @@
 /** Built landing demos with real scrolling and the real stage observer. */
-import { expect, type Locator } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { PINNED_KEYBOARD_SETTLE_MS } from '../src/demo/react/pinned-chart/pinned-focus';
 import { titleTurn } from '../src/landing/agents';
 import { NOTE_TEXT } from '../src/landing/annotate';
 import { landingCopy } from '../src/landing/copy';
@@ -24,15 +25,44 @@ async function scrollChartTo(section: Locator, offset = 400) {
   );
 }
 
+/** Each 16 ms step returns to the browser, so React commits between frames. */
+async function advanceFrames(page: Page, frames: number) {
+  for (let frame = 0; frame < frames; frame += 1) await page.clock.runFor(16);
+}
+
+/**
+ * Plays the demo on the page clock, half a second of frames per poll, until `target` shows.
+ * Opens the page with the clock installed, as `landing-shift.spec.ts` does, so a run takes
+ * as long as the steps the test asks for rather than the demo's real-time pacing.
+ */
+async function playUntilVisible(page: Page, target: Locator) {
+  await expect
+    .poll(
+      async () => {
+        await advanceFrames(page, 32);
+        return target.isVisible();
+      },
+      { timeout: PLAY_TIMEOUT_MS, intervals: [0] },
+    )
+    .toBe(true);
+}
+
+/** Opens the landing page with the clock installed, so `playUntilVisible` can step it. */
+async function openLanding(page: Page) {
+  await page.clock.install();
+  await page.goto('/');
+}
+
 /** Scrolls the chart into view and checks the docked run through its end. */
 async function expectDockedRun(section: Locator, caption: string) {
+  const page = section.page();
   await scrollChartTo(section, 0);
   const chart = section
     .getByRole('img', { name: /chart showing|table:|range plot showing/i })
     .first();
   const bar = section.getByRole('group', { name: 'Demo controls' });
   await expect(bar).toBeVisible();
-  await expect(bar.getByText(caption, { exact: true })).toBeVisible({ timeout: 30_000 });
+  await playUntilVisible(page, bar.getByText(caption, { exact: true }));
   await expect(bar.getByRole('button', { name: 'Pause demo' })).toBeVisible();
   await scrollChartTo(section, 0);
   const chartBox = await chart.evaluate((element) =>
@@ -42,7 +72,7 @@ async function expectDockedRun(section: Locator, caption: string) {
   expect(chartBox?.y).toBeGreaterThanOrEqual(0);
   expect(chartBox && barBox && barBox.y >= chartBox.y + chartBox.height).toBe(true);
   expect(barBox && barBox.y + barBox.height).toBeLessThanOrEqual(667);
-  await expect(bar.getByRole('button', { name: 'Replay demo' })).toBeVisible({ timeout: 90_000 });
+  await playUntilVisible(page, bar.getByRole('button', { name: 'Replay demo' }));
 }
 
 /** Checks that a known section exists and contains no docked control. */
@@ -51,8 +81,14 @@ async function expectNoPlaybar(section: Locator) {
   await expect(section.getByRole('group', { name: 'Demo controls' })).toHaveCount(0);
 }
 
+// A frame past the pinned chart's keyboard settle.
+const SETTLED_MS = PINNED_KEYBOARD_SETTLE_MS + 16;
+
+// Real seconds for a stepped run to reach a state; the steps, not this, set the demo's pace.
+const PLAY_TIMEOUT_MS = 30_000;
+
 test.describe('phone landing demos', () => {
-  test.setTimeout(120_000);
+  test.setTimeout(60_000);
   test.use({ viewport: { width: 375, height: 667 }, reducedMotion: 'no-preference' });
 
   // Boundary: the built, hydrated page with real scrolling and the real stage observer.
@@ -60,7 +96,7 @@ test.describe('phone landing demos', () => {
     page,
   }, info) => {
     test.skip(info.project.name !== 'mobile', 'the built page at phone widths');
-    await page.goto('/');
+    await openLanding(page);
     const hero = page.getByRole('region', { name: landingCopy.headline });
     await expect(hero.getByRole('group', { name: 'Demo controls' })).toBeVisible();
     await expectDockedRun(hero, 'Grouped column');
@@ -71,7 +107,7 @@ test.describe('phone landing demos', () => {
     page,
   }, info) => {
     test.skip(info.project.name !== 'mobile', 'the built page at phone widths');
-    await page.goto('/');
+    await openLanding(page);
     await expectDockedRun(page.getByRole('region', { name: landingCopy.headings.refine }), 'Title');
   });
 
@@ -80,15 +116,16 @@ test.describe('phone landing demos', () => {
     test(`the hero does not scroll sideways mid-run at ${width}px`, async ({ page }, info) => {
       test.skip(info.project.name !== 'mobile', 'the built page at phone widths');
       await page.setViewportSize({ width, height: 812 });
-      await page.goto('/');
+      await openLanding(page);
       const hero = page.getByRole('region', { name: landingCopy.headline });
       await expect(hero.getByRole('group', { name: 'Demo controls' })).toBeVisible();
       await scrollChartTo(hero, 0);
-      await expect(
+      await playUntilVisible(
+        page,
         hero
           .getByRole('group', { name: 'Demo controls' })
           .getByText('Grouped column', { exact: true }),
-      ).toBeVisible({ timeout: 30_000 });
+      );
       const overflow = await sidewaysOverflow(page);
       expect(overflow.scroll).toBeLessThanOrEqual(0);
       expect(overflow.past).toBeLessThanOrEqual(0);
@@ -101,12 +138,12 @@ test.describe('phone landing demos', () => {
     context,
   }, info) => {
     test.skip(info.project.name !== 'mobile', 'the built page at phone widths');
-    await page.goto('/');
+    await openLanding(page);
     const hero = page.getByRole('region', { name: landingCopy.headline });
     const bar = hero.getByRole('group', { name: 'Demo controls' });
     await expect(bar).toBeVisible();
     await scrollChartTo(hero, 0);
-    await expect(bar.getByRole('button', { name: 'Replay demo' })).toBeVisible({ timeout: 90_000 });
+    await playUntilVisible(page, bar.getByRole('button', { name: 'Replay demo' }));
     const title = hero.getByRole('textbox', { name: 'Title' });
     await title.evaluate((element) =>
       window.scrollTo({
@@ -147,22 +184,29 @@ test.describe('phone landing demos', () => {
     );
     await expect(drawing.getByText(drawnTitle)).toBeVisible();
     await expect(title).toBeFocused();
-    const focusTime = Date.now();
-    await expect.poll(() => Date.now() - focusTime).toBeGreaterThan(400);
+    // Past the keyboard settle the tap started, so the field has stopped moving.
+    await page.clock.runFor(SETTLED_MS);
     const initialScroll = await page.evaluate(() => {
       const initial = window.scrollY;
-      document.documentElement.dataset.pinchMoved = '';
+      const root = document.documentElement;
+      root.dataset.pinchMoved = '';
       window.addEventListener('scroll', () => {
-        if (window.scrollY !== initial)
-          document.documentElement.dataset.pinchMoved = String(window.scrollY);
+        if (window.scrollY !== initial) root.dataset.pinchMoved = String(window.scrollY);
+      });
+      // Added after the page's own listener, so this runs once that one has started its settle.
+      window.visualViewport?.addEventListener('resize', () => {
+        root.dataset.pinchResized = 'true';
       });
       return initial;
     });
     const cdp = await context.newCDPSession(page);
     await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
     await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
-    const pinchTime = Date.now();
-    await expect.poll(() => Date.now() - pinchTime).toBeGreaterThan(450);
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.dataset.pinchResized))
+      .toBe('true');
+    // Past the settle the pinch's resize started: any realignment it makes has scrolled by now.
+    await page.clock.runFor(SETTLED_MS);
     expect(await page.evaluate(() => document.documentElement.dataset.pinchMoved)).toBe('');
     expect(await page.evaluate(() => window.scrollY)).toBe(initialScroll);
     await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
