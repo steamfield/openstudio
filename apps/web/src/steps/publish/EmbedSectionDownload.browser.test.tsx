@@ -1,0 +1,296 @@
+/** The Download embed folder: its files, withheld columns and table fallback, through the real editor and OpenChart. */
+import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
+import type { EmbedDocument } from '@openstudio/core/embed-document';
+import type { EmbedManifest } from '@openstudio/core/embed-folder';
+import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
+import { newProject } from '@openstudio/core/project';
+import { referencePatterns } from '@openstudio/core/samples/patterns';
+import { strFromU8, unzipSync } from 'fflate';
+import { StrictMode } from 'react';
+import { expect, onTestFinished, test, vi } from 'vitest';
+import { App } from '../../app/App';
+import { embedAssetURL } from '../../editor/commands/embed-download';
+import { measureImage, withImage } from '../../editor/commands/image-export';
+import { captureProjectDownloadBytes, RENDERED_DOWNLOAD } from '../../test/document-menu';
+import { pressChoice } from '../../test/refine-controls';
+import { renderStudio } from '../../test/studio';
+import { chart, download, embed, publicChart, type Studio } from './EmbedSection.test-support';
+
+const mapSample = referencePatterns.find(({ id }) => id === 'map')?.spec;
+if (!mapSample || !('type' in mapSample) || mapSample.type !== 'map')
+  throw new Error('Missing sample map.');
+
+const map: GeoMapSpec = {
+  ...mapSample,
+  animation: false,
+  chrome: { title: 'Rates & growth' },
+  data: mapSample.data.map((row) => ({ ...row, Confidential: 'withheld-secret-123' })),
+  points: {
+    data: [{ lon: -87, lat: 42, value: 5, Confidential: 'withheld-secret-456' }],
+    longitude: { field: 'lon', type: 'quantitative' },
+    latitude: { field: 'lat', type: 'quantitative' },
+    size: { field: 'value', type: 'quantitative' },
+  },
+};
+
+async function folder(studio: Studio) {
+  const downloads = captureProjectDownloadBytes();
+  await download(studio).click();
+  await expect
+    .poll(() => downloads.map(({ name }) => name), RENDERED_DOWNLOAD)
+    .toEqual(['rates-growth.zip']);
+  return unzipSync(await downloads[0].bytes);
+}
+
+function readDocument(files: Record<string, Uint8Array>): EmbedDocument {
+  const page = new DOMParser().parseFromString(
+    strFromU8(files['rates-growth/index.html']),
+    'text/html',
+  );
+  return JSON.parse(page.getElementById('openstudio-chart')?.textContent ?? 'null');
+}
+
+for (const kind of ['chart', 'map'] as const) {
+  test(`Download embed includes the complete ${kind} folder with every withheld column removed`, async () => {
+    const project = newProject(kind === 'chart' ? chart : map);
+    const studio = await renderStudio({ hash: '#/publish', project });
+    const manifest: EmbedManifest = await (await fetch(embedAssetURL('files.json'))).json();
+    expect(manifest.files.length).toBeGreaterThan(0);
+    const files = await folder(studio);
+    for (const path of ['embed.js', 'runtime/runtime.js', 'runtime/openchart.css'])
+      expect(files[`rates-growth/${path}`]).toBeDefined();
+    for (const { path } of manifest.files.filter(({ path }) => path.startsWith('runtime/'))) {
+      const served = new Uint8Array(await (await fetch(embedAssetURL(path))).arrayBuffer());
+      expect(files[`rates-growth/${path}`]).toEqual(served);
+    }
+    expect(Object.keys(files).sort()).toEqual(
+      [
+        'index.html',
+        ...manifest.files.map(({ path }) => path),
+        'fonts/fonts.css',
+        'fonts/font-1.woff2',
+        'fallback.png',
+      ]
+        .map((path) => `rates-growth/${path}`)
+        .sort(),
+    );
+    for (const contents of Object.values(files))
+      expect(strFromU8(contents)).not.toMatch(/Confidential|withheld-secret/);
+    const expectedSpec =
+      kind === 'chart'
+        ? publicChart
+        : {
+            ...map,
+            data: mapSample.data,
+            points: { ...map.points, data: [{ lon: -87, lat: 42, value: 5 }] },
+          };
+    const doc = readDocument(files);
+    expect(doc).toEqual({
+      format: 'openstudio-embed',
+      version: 1,
+      runtime: manifest.runtime,
+      title: 'Rates & growth',
+      alt:
+        kind === 'chart'
+          ? 'Bar chart showing Rates & growth across 2 categories (2 data points)'
+          : 'Rates & growth',
+      spec: expectedSpec,
+      darkMode: 'off',
+      width: 768,
+      getTheData: false,
+    });
+    await expect
+      .element(embed(studio).getByRole('region', { name: 'Embed code' }))
+      .toHaveTextContent(
+        '<div data-openstudio="https://YOUR-SITE/rates-growth/" title="Rates &amp; growth"></div> <script async src="https://YOUR-SITE/rates-growth/embed.js"></script>',
+      );
+    await pressChoice(studio, 'Code', 'Iframe');
+    const bitmap = await createImageBitmap(
+      new Blob([new Uint8Array(files['rates-growth/fallback.png'])], { type: 'image/png' }),
+    );
+    await expect
+      .element(embed(studio).getByRole('region', { name: 'Embed code' }))
+      .toHaveTextContent(
+        `<iframe src="https://YOUR-SITE/rates-growth/index.html" title="Rates &amp; growth" width="100%" height="${Math.ceil(bitmap.height / 2)}" style="border:0"></iframe>`,
+      );
+    bitmap.close();
+  });
+}
+
+test('A table fallback decodes at twice the reference width and reflects its first page', async () => {
+  const table: TableSpec = {
+    type: 'table',
+    chrome: { title: 'Rates & growth' },
+    data: [
+      { Year: 2023, Rate: 2 },
+      { Year: 2024, Rate: 3 },
+      { Year: 2025, Rate: 4 },
+    ],
+    columns: [{ key: 'Year' }, { key: 'Rate' }],
+    pagination: { pageSize: 2 },
+    search: false,
+  };
+  const studio = await renderStudio({ hash: '#/publish', project: newProject(table) });
+  const files = await folder(studio);
+  const page = new DOMParser().parseFromString(
+    strFromU8(files['rates-growth/index.html']),
+    'text/html',
+  );
+  const image = page.querySelector('img');
+  const png = await createImageBitmap(
+    new Blob([new Uint8Array(files['rates-growth/fallback.png'])], { type: 'image/png' }),
+  );
+  expect({ width: png.width, height: png.height }).toEqual({
+    width: 1536,
+    height: png.height,
+  });
+  expect(image?.getAttribute('width')).toBe('768');
+  expect(Number(image?.getAttribute('height'))).toBe(Math.ceil(png.height / 2));
+  const allRows = await withImage(
+    { ...table, pagination: false },
+    DEFAULT_IMAGE_OPTIONS,
+    768,
+    new AbortController().signal,
+    { darkMode: 'off' },
+    async (mounted) => {
+      const exported = await mounted.export({ format: 'png', scale: 2 });
+      if (typeof exported === 'string') throw new Error('Expected a PNG.');
+      return createImageBitmap(exported);
+    },
+  );
+  expect(png.height).toBeLessThan(allRows.height);
+  allRows.close();
+  await pressChoice(studio, 'Code', 'Iframe');
+  await expect
+    .element(embed(studio).getByRole('region', { name: 'Embed code' }))
+    .toHaveTextContent(
+      `<iframe src="https://YOUR-SITE/rates-growth/index.html" title="Rates &amp; growth" width="100%" height="${Math.ceil(png.height / 2)}" style="border:0"></iframe>`,
+    );
+  png.close();
+});
+
+test('Initial table export keeps every row when pagination is off', async () => {
+  const spec: TableSpec = {
+    type: 'table',
+    data: [{ Name: 'Alpha' }, { Name: 'Beta' }, { Name: 'Gamma' }],
+    columns: [{ key: 'Name' }],
+    pagination: false,
+    search: false,
+    watermark: false,
+  };
+  const texts = await withImage(
+    spec,
+    DEFAULT_IMAGE_OPTIONS,
+    768,
+    new AbortController().signal,
+    { darkMode: 'off' },
+    async (mounted) => {
+      const exported = await mounted.export({ format: 'svg', scale: 1 });
+      const svg = new DOMParser().parseFromString(
+        typeof exported === 'string' ? exported : await exported.text(),
+        'image/svg+xml',
+      );
+      return Array.from(svg.querySelectorAll('text'), (node) => node.textContent);
+    },
+  );
+  expect(texts).toEqual(['NAME', 'Alpha', 'Beta', 'Gamma']);
+});
+
+test('An unpublished column the chart reads refuses Download embed and Test locally with no output', async () => {
+  const studio = await renderStudio({
+    hash: '#/publish',
+    project: { ...newProject(chart), published: { columns: ['Year'] } },
+  });
+  const files = captureProjectDownloadBytes();
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => log.mockRestore());
+  const open = vi.spyOn(window, 'open');
+  onTestFinished(() => {
+    for (const result of open.mock.results) if (result.type === 'return') result.value?.close();
+    open.mockRestore();
+  });
+  const message =
+    'The chart reads the Rate column, which is not published. Publish it, or publish the columns the chart reads.';
+  await expect.element(download(studio)).toHaveAccessibleDescription(message);
+  await expect
+    .element(embed(studio).getByRole('status'))
+    .toHaveTextContent(
+      'The chart reads the Rate column, which is not published.Publish it, or publish the columns the chart reads.',
+    );
+  // A refusal can't succeed on a resend, so it offers no retry.
+  await expect
+    .element(embed(studio).getByRole('button', { name: 'Try again', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(embed(studio).getByRole('region', { name: 'Embed code' }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(embed(studio).getByRole('button', { name: 'Copy', exact: true }))
+    .not.toBeInTheDocument();
+  const local = embed(studio).getByRole('button', { name: 'Test locally', exact: true });
+  await local.click();
+  await expect.element(local).toHaveAccessibleDescription(message);
+  await download(studio).click();
+  await expect.element(download(studio)).toHaveAccessibleDescription(message);
+  // The refusal shows at render, so the waits above can't see a wrongly started export.
+  // An image export shares the one-export-at-a-time lock, so its file lands only after
+  // any export the refused presses started, and nothing before it means nothing started.
+  await studio.getByRole('button', { name: 'Export image', exact: true }).click();
+  await expect
+    .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
+    .toEqual(['rates-growth.png']);
+  expect(open.mock.calls).toEqual([]);
+  expect(log.mock.calls).toEqual([]);
+});
+
+test('A tall unpaginated fallback drops to 1x while keeping its reference CSS width', async () => {
+  const table: TableSpec = {
+    type: 'table',
+    chrome: { title: 'Rates & growth' },
+    columns: [{ key: 'Name' }],
+    data: Array.from({ length: 160 }, (_, index) => ({ Name: `Row ${index}` })),
+    pagination: false,
+    search: false,
+    watermark: false,
+  };
+  const studio = await renderStudio({ hash: '#/publish', project: newProject(table) });
+  const files = await folder(studio);
+  const png = await createImageBitmap(
+    new Blob([new Uint8Array(files['rates-growth/fallback.png'])], { type: 'image/png' }),
+  );
+  const doc = new DOMParser().parseFromString(
+    strFromU8(files['rates-growth/index.html']),
+    'text/html',
+  );
+  const img = doc.querySelector('img');
+  expect({
+    rasterWidth: png.width,
+    cssWidth: Number(img?.getAttribute('width')),
+    cssHeight: Number(img?.getAttribute('height')),
+  }).toEqual({
+    rasterWidth: 768,
+    cssWidth: 768,
+    cssHeight: Math.ceil(
+      (
+        await measureImage(table, DEFAULT_IMAGE_OPTIONS, 768, new AbortController().signal, {
+          darkMode: 'off',
+        })
+      ).height,
+    ),
+  });
+  expect(png.width * png.height * 4).toBeGreaterThan(16_777_216);
+  expect(png.width * png.height).toBeLessThanOrEqual(16_777_216);
+  png.close();
+});
+
+test('A StrictMode remount still downloads with a live chart export session', async () => {
+  const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  await studio.rerender(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+  await expect.element(download(studio)).toBeEnabled();
+  const files = await folder(studio);
+  expect(readDocument(files).spec).toEqual(publicChart);
+});

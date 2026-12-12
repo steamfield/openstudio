@@ -1,0 +1,338 @@
+/** Image size options: captions, off-screen measurement, limits, render errors and pending fonts. */
+import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { expect, onTestFinished, test, vi } from 'vitest';
+import { downloadImageFile, measureImage } from '../../editor/commands/image-export';
+import { openThemeStore } from '../../store/open-theme-store';
+import { choose } from '../../test/data-step';
+import { RENDERED_DOWNLOAD } from '../../test/document-menu';
+import { pressChoice, typeNumber } from '../../test/refine-controls';
+import { renderStudio } from '../../test/studio';
+import { select } from '../../test/visualize-step';
+import {
+  captureImages,
+  expectCaption,
+  exportedSvg,
+  imageButton,
+  table,
+} from './ImageSection.test-support';
+
+test('An image uses the preview year changed after selecting its size', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  await choose(studio, 'Size', 'Phone');
+  await pressChoice(studio, 'Format', 'SVG');
+  const before = await exportedSvg(studio);
+  const subtitle = (svg: Document) =>
+    Array.from(svg.querySelectorAll('text tspan'), (node) => node.textContent).join(' ');
+  expect(subtitle(before)).not.toContain('Preview through 2021');
+  await select(studio, /Preview through year$/, '2021');
+  const after = await exportedSvg(studio);
+  expect(subtitle(after)).toContain('Preview through 2021');
+  expect(
+    Array.from(after.querySelectorAll('text'), (node) => node.textContent).filter((value) =>
+      /^20\d{2}$/.test(value ?? ''),
+    ),
+  ).toEqual(['2019', '2020', '2021']);
+  expect(after.documentElement.getAttribute('viewBox')?.split(' ')[2]).toBe('320');
+});
+
+test('Custom width measures its scale limit and JPG requires the theme background', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  await choose(studio, 'Size', 'Custom width');
+  await typeNumber(studio, 'Width', '4000');
+  await expect
+    .element(studio.getByText('Too large at 3x. Choose 2x or smaller.', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      studio
+        .getByRole('radiogroup', { name: 'Scale', exact: true })
+        .getByRole('radio', { name: '3x', exact: true }),
+    )
+    .toBeDisabled();
+  await pressChoice(studio, 'Scale', '1x');
+  await typeNumber(studio, 'Width', '400');
+  await pressChoice(studio, 'Background', 'Transparent');
+  await pressChoice(studio, 'Format', 'JPG');
+  await expect
+    .element(studio.getByRole('radio', { name: 'Transparent', exact: true }))
+    .toBeDisabled();
+  await expect.element(studio.getByRole('radio', { name: 'Theme', exact: true })).toBeChecked();
+  const files = captureImages();
+  await imageButton(studio).click();
+  await expect
+    .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
+    .toEqual(['amazon-pulls-away-from-its-peers.jpg']);
+  const blob = await files[0].blob;
+  const image = await createImageBitmap(blob);
+  expect({ type: blob.type, width: image.width }).toEqual({ type: 'image/jpeg', width: 400 });
+  image.close();
+});
+
+test('An off-screen measurement failure logs once and Export image retries the same options', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  await expect.element(imageButton(studio)).toBeEnabled();
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const failure = new Error('Font readiness failed');
+  const ready = vi
+    .spyOn(document.fonts, 'ready', 'get')
+    .mockImplementation(() => Promise.reject(failure));
+  onTestFinished(() => {
+    ready.mockRestore();
+    log.mockRestore();
+  });
+  await choose(studio, 'Size', 'Phone');
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent("The image couldn't be made.Try again, or export SVG.Try again");
+  expect(log.mock.calls).toEqual([['Image measurement failed.', failure]]);
+  await expect.element(imageButton(studio)).toBeEnabled();
+  ready.mockRestore();
+  const files = captureImages();
+  await imageButton(studio).click();
+  await expect
+    .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
+    .toEqual(['amazon-pulls-away-from-its-peers.png']);
+  const png = await createImageBitmap(await files[0].blob);
+  expect(png.width).toBe(640);
+  png.close();
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification', exact: true })
+        .getByText('Your PNG export is ready.', { exact: true }),
+    )
+    .toBeVisible();
+});
+
+test('A pending measurement keeps the previous caption and a new option cancels it', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  await expect.element(imageButton(studio)).toBeEnabled();
+  const section = studio.getByRole('group', { name: 'Image', exact: true });
+  const caption = section.getByText(/^\d+ by \d+ px$/);
+  const previous = (await caption.findElement()).textContent;
+  const hosts: Node[] = [];
+  const append = document.body.append.bind(document.body);
+  const appendSpy = vi.spyOn(document.body, 'append').mockImplementation((...nodes) => {
+    for (const node of nodes) if (node instanceof Node) hosts.push(node);
+    append(...nodes);
+  });
+  const ready = vi
+    .spyOn(document.fonts, 'ready', 'get')
+    .mockImplementation(() => new Promise(() => {}));
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => {
+    ready.mockRestore();
+    log.mockRestore();
+    appendSpy.mockRestore();
+  });
+  await choose(studio, 'Size', 'Phone');
+  await expect.element(caption).toHaveTextContent(previous ?? 'missing caption');
+  await expect.element(imageButton(studio)).toBeDisabled();
+  ready.mockRestore();
+  await choose(studio, 'Size', 'Social card');
+  await expectCaption(section, 'amazon-pulls-away-from-its-peers.png', '2400 by 1260 px');
+  expect(log.mock.calls).toEqual([]);
+  expect(hosts.map((host) => host.isConnected)).toEqual([false, false]);
+});
+
+test('Cancelling or timing out a draw releases its off-screen host', async () => {
+  const appended: Node[] = [];
+  const append = document.body.append.bind(document.body);
+  const spy = vi.spyOn(document.body, 'append').mockImplementation((...nodes) => {
+    for (const node of nodes) if (node instanceof Node) appended.push(node);
+    append(...nodes);
+  });
+  const ready = vi
+    .spyOn(document.fonts, 'ready', 'get')
+    .mockImplementation(() => new Promise(() => {}));
+  onTestFinished(() => {
+    spy.mockRestore();
+    ready.mockRestore();
+    vi.useRealTimers();
+  });
+  const controller = new AbortController();
+  const cancelled = measureImage(revenueSpec, DEFAULT_IMAGE_OPTIONS, 768.4, controller.signal, {
+    darkMode: 'off',
+  });
+  const rejected = expect(cancelled).rejects.toMatchObject({ name: 'AbortError' });
+  controller.abort();
+  await rejected;
+  expect(appended.map((node) => node.isConnected)).toEqual([false]);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const timed = measureImage(
+    revenueSpec,
+    DEFAULT_IMAGE_OPTIONS,
+    768.4,
+    new AbortController().signal,
+    { darkMode: 'off' },
+  );
+  const timeout = expect(timed).rejects.toMatchObject({
+    name: 'TimeoutError',
+    message: 'Image rendering timed out after 10 seconds.',
+  });
+  await vi.advanceTimersByTimeAsync(10_000);
+  await timeout;
+  expect(appended.map((node) => node.isConnected)).toEqual([false, false]);
+  expect(appended.map((node) => (node instanceof HTMLElement ? node.style.width : ''))).toEqual([
+    '768px',
+    '768px',
+  ]);
+});
+
+test('A render error disables image export and replaces its caption with the reason', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  const section = studio.getByRole('group', { name: 'Image', exact: true });
+  const caption = section.getByText(/^\d+ by \d+ px$/);
+  await expect.element(caption).toBeVisible();
+  const bounds = SVGSVGElement.prototype.getBoundingClientRect;
+  const broken = vi
+    .spyOn(SVGSVGElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: SVGSVGElement) {
+      throw new Error('SVG measurement unavailable');
+    });
+  onTestFinished(() => broken.mockRestore());
+  await studio.getByRole('button', { name: 'Replay', exact: true }).click();
+  await expect
+    .element(section.getByText('Fix the chart in Visualize to export it.', { exact: true }))
+    .toBeVisible();
+  await expect.element(imageButton(studio)).toBeDisabled();
+  await expect.element(caption).not.toBeInTheDocument();
+  broken.mockImplementation(bounds);
+});
+
+test('Custom width is capped at 16384 and an oversized raster can still export SVG', async () => {
+  const project = newProject({
+    ...table,
+    data: Array.from({ length: 60 }, (_, index) => ({
+      Name: `Row ${index + 1}`,
+      Value: index + 1,
+    })),
+    pagination: false,
+  });
+  const studio = await renderStudio({ hash: '#/publish', project });
+  await choose(studio, 'Size', 'Custom width');
+  await typeNumber(studio, 'Width', '20000');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Width', exact: true }))
+    .toHaveValue('16384');
+  await expect
+    .element(studio.getByText('Too large at 1x. Choose a smaller size.', { exact: true }))
+    .toBeVisible();
+  await expect.element(imageButton(studio)).toBeDisabled();
+  await pressChoice(studio, 'Format', 'SVG');
+  const svg = await exportedSvg(studio);
+  const [, , width, height] = (svg.documentElement.getAttribute('viewBox') ?? '')
+    .split(' ')
+    .map(Number);
+  expect(width).toBe(16384);
+  await expectCaption(studio, 'first-page.svg', `${width} by ${height} px`);
+  await expect(
+    downloadImageFile(
+      project,
+      project.spec,
+      { ...DEFAULT_IMAGE_OPTIONS, size: { preset: 'custom', width: 16384 }, scale: 1 },
+      768,
+      new AbortController().signal,
+      (await openThemeStore()).themes,
+    ),
+  ).rejects.toMatchObject({
+    name: 'ImageTooLargeError',
+    message: 'Too large at 1x. Choose a smaller size.',
+  });
+});
+
+test('Leaving a chart with image fonts pending downloads nothing and shows no notice', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  await expect.element(imageButton(studio)).toBeEnabled();
+  let release = () => {};
+  const fonts = new Promise<FontFaceSet>((resolve) => {
+    release = () => resolve(document.fonts);
+  });
+  const ready = vi.spyOn(document.fonts, 'ready', 'get').mockReturnValue(fonts);
+  const hosts: Node[] = [];
+  const append = document.body.append.bind(document.body);
+  const appended = vi.spyOn(document.body, 'append').mockImplementation((...nodes) => {
+    hosts.push(...nodes.filter((node): node is Node => node instanceof Node));
+    append(...nodes);
+  });
+  onTestFinished(() => appended.mockRestore());
+  const files = captureImages();
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => {
+    ready.mockRestore();
+    release();
+    log.mockRestore();
+  });
+  await imageButton(studio).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Exporting…', exact: true }))
+    .toBeDisabled();
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  expect(hosts.map((node) => node.isConnected)).toEqual([false]);
+  ready.mockRestore();
+  release();
+  await fonts;
+  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  expect(files).toEqual([]);
+  expect(log.mock.calls).toEqual([]);
+  await expect
+    .element(studio.getByRole('region', { name: 'Notification', exact: true }))
+    .not.toBeInTheDocument();
+});
+
+test('Changing to an oversized width keeps Export disabled until the current measurement finishes', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  await choose(studio, 'Size', 'Custom width');
+  await pressChoice(studio, 'Scale', '3x');
+  await expect.element(imageButton(studio)).toBeEnabled();
+  let release = () => {};
+  const fonts = new Promise<FontFaceSet>((resolve) => {
+    release = () => resolve(document.fonts);
+  });
+  const ready = vi.spyOn(document.fonts, 'ready', 'get').mockReturnValue(fonts);
+  onTestFinished(() => {
+    ready.mockRestore();
+    release();
+  });
+  await typeNumber(studio, 'Width', '4000');
+  await expect.element(imageButton(studio)).toBeDisabled();
+  ready.mockRestore();
+  release();
+  await expect
+    .element(studio.getByText('Too large at 3x. Choose 2x or smaller.', { exact: true }))
+    .toBeVisible();
+  await expect.element(imageButton(studio)).toBeDisabled();
+});
+
+test('Choosing an image size shows that width in the preview, and other image options leave it', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  const width = studio.getByRole('textbox', { name: 'Width in pixels' });
+  const paper = await studio
+    .getByRole('region', { name: 'Chart preview', exact: true })
+    .findElement();
+  await expect.element(width).toHaveValue('768');
+
+  await choose(studio, 'Size', 'Phone');
+  await expect.element(width).toHaveValue('320');
+  await expect.poll(() => paper.getBoundingClientRect().width).toBe(320);
+  await width.fill('600');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(width).toHaveValue('600');
+  await pressChoice(studio, 'Format', 'SVG');
+  await pressChoice(studio, 'Background', 'Transparent');
+  await expect.element(width).toHaveValue('600');
+
+  await choose(studio, 'Size', 'Desktop');
+  await expect.element(width).toHaveValue('1280');
+  await choose(studio, 'Size', 'Custom width');
+  await typeNumber(studio, 'Width', '500');
+  await expect.element(width).toHaveValue('500');
+  await expect.poll(() => paper.getBoundingClientRect().width).toBe(500);
+  await typeNumber(studio, 'Width', '4000');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Width', exact: true }))
+    .toHaveValue('4000');
+  await expect.element(width).toHaveValue('500');
+});
