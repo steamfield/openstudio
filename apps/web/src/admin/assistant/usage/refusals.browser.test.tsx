@@ -43,7 +43,8 @@ async function workspace() {
   return { server, memberId };
 }
 
-test.each([0, 0.1])('a weekly limit of %s shows a bounded 100 percent meter', async (limit) => {
+/** Sets Bea's weekly limit, opens the Usage table and checks both members' cells. */
+async function openUsageWithLimit(limit: number) {
   const { server, memberId } = await workspace();
   const admin = server.as(server.accounts.admin.email);
   expect(
@@ -62,6 +63,16 @@ test.each([0, 0.1])('a weekly limit of %s shows a bounded 100 percent meter', as
     ],
     ['Ada', '', '$0.00', '0', '$0.50 default', '', 'Set limit'],
   ]);
+  return studio;
+}
+
+// The meter for a limit of 0 is checked by the last test in this file, and limitPercent by usage-report.test.ts.
+test('a weekly limit of 0 shows its cells beside the default row', async () => {
+  await openUsageWithLimit(0);
+});
+
+test('spend over a weekly limit of 0.1 shows a bounded 100 percent meter', async () => {
+  const studio = await openUsageWithLimit(0.1);
   const meter = studio.getByRole('meter', { name: '100% of weekly limit' });
   await expect.element(meter).toHaveAttribute('aria-valuenow', '100');
   await expect.element(meter).toHaveAttribute('aria-valuemax', '100');
