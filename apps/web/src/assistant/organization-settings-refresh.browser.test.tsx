@@ -2,10 +2,13 @@
 
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { HttpResponse, http, passthrough } from 'msw';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { openStore } from '../store/open-store';
 import { openProviderMenu, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { accountsServer } from '../test/local-server';
+import { network } from '../test/network/browser';
+import { failStudio, STUDIO_V1 } from '../test/network/studio-server';
 import { enableAssistant, json, textFrames } from '../test/organization-assistant';
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';
@@ -54,7 +57,7 @@ it('refreshes a stale page token once, sends fresh GET credentials, and reports 
   await response.text();
   expect(requests.map(({ method, path, status }) => ({ method, path, status }))).toEqual([
     { method: 'POST', path: '/_studio/v1/assistant/turn', status: 403 },
-    { method: 'GET', path: './', status: 200 },
+    { method: 'GET', path: '/_studio/__served-page', status: 200 },
     { method: 'POST', path: '/_studio/v1/assistant/turn', status: 200 },
   ]);
   expect((await transport.get('/assistant', controller.signal)).status).toBe(200);
@@ -75,12 +78,7 @@ it('shows a failed settings notice and keeps own-key setup available', async () 
   const server = await accountsServer({ as: 'member', provider: true });
   await enableAssistant(server);
   const studio = await renderStudio();
-  const real = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
-    String(input).endsWith('/_studio/v1/assistant')
-      ? Promise.resolve(new Response(null, { status: 500 }))
-      : real(input, init),
-  );
+  network.use(failStudio('/assistant', 500));
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect
@@ -104,16 +102,17 @@ it('keeps the last token usage after a signed-out refresh and reports no-model p
       `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.00No weekly limit. 0 tokens. The week starts again Monday 00:00 UTC.Change provider`,
     );
   await studio.userEvent.keyboard('{Escape}');
-  const real = globalThis.fetch;
   const warnings: unknown[][] = [];
   vi.spyOn(console, 'warn').mockImplementation((...args) => {
     if (args[0] === 'Could not read assistant usage.') warnings.push(args);
   });
-  const signOutOnUsage = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    if (String(input).endsWith('/me/assistant-usage'))
-      await server.signOut(server.accounts.member.email);
-    return real(input, init);
-  });
+  let signingOutOnUsage = true;
+  network.use(
+    http.get(`${STUDIO_V1}/me/assistant-usage`, async () => {
+      if (signingOutOnUsage) await server.signOut(server.accounts.member.email);
+      return passthrough();
+    }),
+  );
   await server.provider.queue(CHAT, { frames: textFrames('Hello.', 1, 1) });
   await send(studio);
   menu = await openProviderMenu(studio);
@@ -130,7 +129,7 @@ it('keeps the last token usage after a signed-out refresh and reports no-model p
       ]),
     }),
   );
-  signOutOnUsage.mockRestore();
+  signingOutOnUsage = false;
   await server.signIn(server.accounts.member.email);
   await studio.userEvent.keyboard('{Escape}');
   await expect.element(menu).not.toBeInTheDocument();
@@ -173,23 +172,22 @@ it('drops a pending settings read after switching charts', async () => {
   await enableAssistant(server);
   const second = newProject({ ...structuredClone(revenueSpec), chrome: { title: 'Second chart' } });
   const studio = await renderStudio({ charts: [second] });
-  const real = globalThis.fetch;
   const pending = Promise.withResolvers<Response>();
-  let heldSignal: AbortSignal | null | undefined;
-  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-    if (String(input).endsWith('/_studio/v1/assistant') && heldSignal === undefined) {
-      heldSignal = init?.signal;
+  let heldSignal: AbortSignal | undefined;
+  network.use(
+    http.get(`${STUDIO_V1}/assistant`, ({ request }) => {
+      if (heldSignal !== undefined) return passthrough();
+      heldSignal = request.signal;
       return pending.promise;
-    }
-    return real(input, init);
-  });
+    }),
+  );
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await expect.poll(() => heldSignal !== undefined).toBe(true);
   await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
   await studio.getByRole('link', { name: 'Second chart', exact: true }).click();
   await expect.poll(() => heldSignal?.aborted).toBe(true);
   pending.resolve(
-    Response.json({
+    HttpResponse.json({
       enabled: false,
       ownKeys: false,
       sendRows: false,

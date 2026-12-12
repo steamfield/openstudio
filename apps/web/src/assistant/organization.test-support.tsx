@@ -1,8 +1,15 @@
 /** Shared helpers for the organization assistant browser tests: the proxy network capture, panel open and close, sending and workspace policy setup. */
 
 import type { OrganizationAssistant } from '@openstudio/assistant/proxy-wire';
-import { expect, vi } from 'vitest';
+import { HttpResponse, http } from 'msw';
+import { expect } from 'vitest';
 import { accountsServer } from '../test/local-server';
+import { network } from '../test/network/browser';
+import {
+  exchangeOf,
+  recordStudioExchanges,
+  type StudioExchange,
+} from '../test/network/studio-server';
 import { enableAssistant, json } from '../test/organization-assistant';
 import { renderStudio } from '../test/studio';
 
@@ -35,30 +42,24 @@ export async function send(
   await expect.element(studio.getByRole('log')).toHaveAttribute('aria-busy', 'false');
 }
 
-export function traffic() {
-  const real = globalThis.fetch;
-  const requests: {
-    method: string;
-    path: string;
-    status: number;
-    body: unknown;
-    token: string | null;
-    signal: AbortSignal | null | undefined;
-  }[] = [];
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const response = String(input).startsWith('https://openrouter.ai/')
-      ? Response.json({ error: { message: 'Unexpected direct browser request.' } }, { status: 500 })
-      : await real(input, init);
-    requests.push({
-      method: init?.method ?? 'GET',
-      path: String(input).replace(location.origin, ''),
-      status: response.status,
-      body: typeof init?.body === 'string' ? JSON.parse(init.body) : null,
-      token: new Headers(init?.headers).get('X-OpenStudio-Token'),
-      signal: init?.signal,
-    });
-    return response;
-  });
+/**
+ * Records every request the app sends to its own server, answered by the real one, and refuses
+ * any the app sends straight to OpenRouter (a 500 that is logged too), so a test can check which
+ * requests the browser made.
+ */
+export function traffic(): StudioExchange[] {
+  // The chart store reads its own chart's assistant record through a `fetch` it took when the
+  // editor opened, which the tests that call this never counted; leave those requests out.
+  const requests = recordStudioExchanges((path) => !path.startsWith('/_studio/v1/charts/'));
+  network.use(
+    http.all('https://openrouter.ai/*', async ({ request }) => {
+      requests.push(await exchangeOf(request, 500));
+      return HttpResponse.json(
+        { error: { message: 'Unexpected direct browser request.' } },
+        { status: 500 },
+      );
+    }),
+  );
   return requests;
 }
 

@@ -1,7 +1,10 @@
 /** Covers real catalog and settings failures while retaining saved models and draft policy. */
+import { http } from 'msw';
 import { expect, onTestFinished, test } from 'vitest';
 import { commands, page } from 'vitest/browser';
 import { accountsServer } from '../../../test/local-server';
+import { network } from '../../../test/network/browser';
+import { forwardToServer, holdStudioRequest, STUDIO_V1 } from '../../../test/network/studio-server';
 import { enableAssistant, json } from '../../../test/organization-assistant';
 import { renderStudio } from '../../../test/studio';
 import { allowedEntry, openRouterModels } from './catalog-fixture';
@@ -88,7 +91,6 @@ test('a failed catalog retains allowed rows and stored prices, and Try again loa
 test('a loading catalog has its own status and a key removed before the request shows the real 404', async () => {
   const server = await accountsServer({ provider: true });
   await enableAssistant(server);
-  const send = globalThis.fetch;
   let release: () => void = () => {
     throw new Error('Catalog has not started.');
   };
@@ -96,10 +98,7 @@ test('a loading catalog has its own status and a key removed before the request 
     release = resolve;
   });
   onTestFinished(() => release());
-  globalThis.fetch = async (input, init) => {
-    if (String(input).endsWith('/admin/assistant/catalog/openrouter')) await pending;
-    return send(input, init);
-  };
+  network.use(holdStudioRequest('/admin/assistant/catalog/openrouter', pending));
   const studio = await renderStudio({ hash: '#/admin/assistant' });
   await expect
     .element(studio.getByText('Loading models from OpenRouter', { exact: true }))
@@ -200,19 +199,19 @@ test('a policy refusal after models commit reloads server models and retains uns
     json: openRouterModels(1),
   });
   const admin = server.as(server.accounts.admin.email);
-  const send = globalThis.fetch;
-  let race = true;
-  globalThis.fetch = async (input, init) => {
-    const response = await send(input, init);
-    if (race && String(input).endsWith('/admin/assistant/models') && init?.method === 'PUT') {
-      race = false;
-      expect(await admin.request('/admin/assistant/models', json('PUT', { models: [] }))).toEqual({
-        status: 200,
-        body: [],
-      });
-    }
-    return response;
-  };
+  network.use(
+    http.put(
+      `${STUDIO_V1}/admin/assistant/models`,
+      async ({ request }) => {
+        const response = await forwardToServer(request);
+        expect(await admin.request('/admin/assistant/models', json('PUT', { models: [] }))).toEqual(
+          { status: 200, body: [] },
+        );
+        return response;
+      },
+      { once: true },
+    ),
+  );
   const studio = await renderStudio({ hash: '#/admin/assistant' });
   await studio.getByRole('button', { name: 'Allow all 1 shown', exact: true }).click();
   await studio.getByRole('button', { name: /Default model/ }).click();
@@ -239,17 +238,27 @@ test('a policy refusal after models commit reloads server models and retains uns
 
 test('a failed settings reload after a successful save keeps the form and reports the fixed failure', async () => {
   const server = await accountsServer({ provider: true });
-  const send = globalThis.fetch;
-  let stopOnReload = false;
-  globalThis.fetch = async (input, init) => {
-    if (stopOnReload && String(input).endsWith('/admin/assistant') && init?.method === 'GET') {
-      stopOnReload = false;
-      await commands.localStop(server.key);
-    }
-    const response = await send(input, init);
-    if (String(input).endsWith('/admin/assistant') && init?.method === 'PUT') stopOnReload = true;
-    return response;
-  };
+  network.use(
+    http.put(
+      `${STUDIO_V1}/admin/assistant`,
+      async ({ request }) => {
+        const response = await forwardToServer(request);
+        // The save has landed. Stop the server before the page reads the settings back.
+        network.use(
+          http.get(
+            `${STUDIO_V1}/admin/assistant`,
+            async ({ request: reload }) => {
+              await commands.localStop(server.key);
+              return forwardToServer(reload);
+            },
+            { once: true },
+          ),
+        );
+        return response;
+      },
+      { once: true },
+    ),
+  );
   const studio = await renderStudio({ hash: '#/admin/assistant' });
   await studio.getByText('Assistant on', { exact: true }).click();
   await studio.getByRole('button', { name: 'Save changes', exact: true }).click();

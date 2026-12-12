@@ -3,6 +3,7 @@ import { ForbiddenError, SignedOutError } from '@openstudio/library/errors';
 import { expect, test } from 'vitest';
 import { openStore } from '../store/open-store';
 import { accountsServer } from '../test/local-server';
+import { recordStudioExchanges } from '../test/network/studio-server';
 import { OPENROUTER_KEY } from '../test/organization-assistant';
 import {
   AccountError,
@@ -195,7 +196,7 @@ test('the member fixture signs in Bea, uses her page tag, and preserves access r
 
 test('reads System status and takes a portable backup with their exact statuses', async () => {
   const server = await accountsServer({ env: { OPENSTUDIO_TEST_DISK_USED: '0.37' } });
-  const { api, statuses } = await observedClient();
+  const { api, exchanges } = await observedClient();
   const status = await api.systemStatus();
   const folder = status.storage.folder;
   expect(folder).toMatch(/^\/.*\/openstudio-local-test-[^/]+$/);
@@ -233,14 +234,14 @@ test('reads System status and takes a portable backup with their exact statuses'
     path: `${folder}/backups/${backup.name}`,
   });
   expect((await api.systemStatus()).backups.last).toEqual(backup);
-  expect(statuses).toEqual([200, 201, 200]);
+  expect(exchanges.map(({ status }) => status)).toEqual([200, 201, 200]);
 });
 
 test('round trips every assistant API method with whole responses and statuses', async () => {
   // One chain on purpose: the catalog needs the stored key, the policy's default model needs
   // the allowed list, and the usage report's 0.5 limit comes from that policy.
   const server = await accountsServer({ provider: true });
-  const { api, statuses } = await observedClient();
+  const { api, exchanges } = await observedClient();
   const weekStart =
     new Date().setUTCHours(0, 0, 0, 0) - ((new Date().getUTCDay() + 6) % 7) * 86400000;
   const policy = {
@@ -353,22 +354,16 @@ test('round trips every assistant API method with whole responses and statuses',
   });
   expect(await api.deleteProviderKey('openrouter')).toBeUndefined();
   expect(await api.assistantSettings()).toEqual({ ...enabled, models, keys: [], limits: [] });
-  expect(statuses).toEqual([200, 200, 200, 200, 200, 200, 200, 200, 200, 204, 200, 200, 204, 200]);
+  expect(exchanges.map(({ status }) => status)).toEqual([
+    200, 200, 200, 200, 200, 200, 200, 200, 200, 204, 200, 200, 204, 200,
+  ]);
 });
 
 /** Observes the real transport's status without replacing a server answer. */
 async function observedClient() {
   const { token } = await openStore();
   if (!token) throw new Error('Missing accounts credentials.');
-  const statuses: number[] = [];
-  const api = createAccountsApi({
-    base: location.origin,
-    token,
-    fetch: async (input, init) => {
-      const response = await globalThis.fetch(input, init);
-      statuses.push(response.status);
-      return response;
-    },
-  });
-  return { api, statuses };
+  const exchanges = recordStudioExchanges();
+  const api = createAccountsApi({ base: location.origin, fetch: globalThis.fetch, token });
+  return { api, exchanges };
 }

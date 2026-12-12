@@ -11,6 +11,8 @@ import {
   warmAssistantPanel,
 } from '../test/assistant';
 import { accountsServer } from '../test/local-server';
+import { network } from '../test/network/browser';
+import { failStudio, recordStudioExchanges } from '../test/network/studio-server';
 import { enableAssistant, json, textFrames } from '../test/organization-assistant';
 import { renderStudio } from '../test/studio';
 import { forgetKey, keepKey, keyLines } from './keys/vault';
@@ -228,15 +230,13 @@ it('keeps the workspace connection when reopening signed out with a remembered o
     baseUrl: 'http://assistant.test/v1',
     hostname: location.hostname,
   });
-  const statuses: number[] = [];
+  const exchanges = recordStudioExchanges();
   const real = globalThis.fetch;
   const endpoint: string[] = [];
+  // The custom endpoint is not the app's own server: its spy stays until the endpoint's network
+  // module exists.
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    if (!String(input).startsWith('http://assistant.test/')) {
-      const response = await real(input, init);
-      if (String(input).endsWith('/_studio/v1/assistant')) statuses.push(response.status);
-      return response;
-    }
+    if (!String(input).startsWith('http://assistant.test/')) return real(input, init);
     endpoint.push(String(input));
     return Promise.resolve(Response.json({ data: [{ id: 'test-model' }] }));
   });
@@ -259,7 +259,9 @@ it('keeps the workspace connection when reopening signed out with a remembered o
     .toHaveTextContent(
       `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.00No weekly limit. 0 tokens. The week starts again Monday 00:00 UTC.Change provider`,
     );
-  expect(statuses).toEqual([200, 401]);
+  expect(
+    exchanges.filter(({ path }) => path === '/_studio/v1/assistant').map(({ status }) => status),
+  ).toEqual([200, 401]);
   expect(endpoint).toEqual([]);
 });
 
@@ -296,18 +298,15 @@ it('keeps first-run setup without an off notice on a fresh workspace allowing ow
 it('keeps an own connection after failed workspace settings and forgets it back to the workspace', async () => {
   const { studio } = await setup();
   const real = globalThis.fetch;
-  let unavailable = false;
-  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-    if (String(input).startsWith('http://assistant.test/'))
-      return Promise.resolve(Response.json({ data: [{ id: 'test-model' }] }));
-    if (unavailable && String(input).endsWith('/_studio/v1/assistant'))
-      return Promise.resolve(new Response(null, { status: 500 }));
-    return real(input, init);
-  });
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
+    String(input).startsWith('http://assistant.test/')
+      ? Promise.resolve(Response.json({ data: [{ id: 'test-model' }] }))
+      : real(input, init),
+  );
   await open(studio);
   await connectOwnEndpoint(studio);
   await changeProvider(studio);
-  unavailable = true;
+  network.use(failStudio('/assistant', 500));
   await studio.getByRole('button', { name: "Use this workspace's assistant", exact: true }).click();
   await expect
     .element(
@@ -319,7 +318,7 @@ it('keeps an own connection after failed workspace settings and forgets it back 
   await studio.getByRole('button', { name: 'Cancel', exact: true }).click();
   let menu = await openProviderMenu(studio);
   await expect.element(menu.getByText('Custom endpoint', { exact: true })).toBeVisible();
-  unavailable = false;
+  network.resetHandlers();
   await menu.getByRole('button', { name: 'Forget key', exact: true }).click();
   await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
   menu = await openProviderMenu(studio);

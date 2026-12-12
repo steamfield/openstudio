@@ -1,30 +1,34 @@
 /** Exercises snapshot refreshes without replacing the server's responses. */
+import { http } from 'msw';
 import { expect, onTestFinished, test } from 'vitest';
 import { accountsServer } from '../../test/local-server';
+import { network } from '../../test/network/browser';
+import { forwardToServer, STUDIO_V1 } from '../../test/network/studio-server';
 import { renderStudio } from '../../test/studio';
 
 const workingLabel = 'Backing up. Saves wait until the copy is done, about a minute.';
 
 test('backup stays working until status answers, then updates the snapshot and disk banner together', async () => {
   const server = await accountsServer({ env: { OPENSTUDIO_TEST_DISK_USED: '0.95' } });
-  const send = globalThis.fetch;
   const held = Promise.withResolvers<void>();
   const refreshing = Promise.withResolvers<void>();
   let backedUp = false;
-  onTestFinished(() => {
-    held.resolve();
-    globalThis.fetch = send;
-  });
-  globalThis.fetch = async (input, init) => {
-    const response = await send(input, init);
-    if (backedUp && String(input).endsWith('/admin/system')) {
-      refreshing.resolve();
-      await held.promise;
-    }
-    if (String(input).endsWith('/backups') && init?.method === 'POST' && response.ok)
-      backedUp = true;
-    return response;
-  };
+  onTestFinished(() => held.resolve());
+  network.use(
+    http.get(`${STUDIO_V1}/admin/system`, async ({ request }) => {
+      const response = await forwardToServer(request);
+      if (backedUp) {
+        refreshing.resolve();
+        await held.promise;
+      }
+      return response;
+    }),
+    http.post(`${STUDIO_V1}/backups`, async ({ request }) => {
+      const response = await forwardToServer(request);
+      if (response.ok) backedUp = true;
+      return response;
+    }),
+  );
   const studio = await renderStudio({ hash: '#/admin/system' });
   await expect.element(studio.getByText('No backups yet.', { exact: true })).toBeVisible();
   const banner = studio.getByText("The data folder's disk is 95% full", { exact: true });
@@ -51,22 +55,18 @@ test('backup stays working until status answers, then updates the snapshot and d
 
 test('a signed-out refresh after a successful backup keeps sections and shows one notice under the controls', async () => {
   const server = await accountsServer();
-  const send = globalThis.fetch;
   const signedOut = Promise.withResolvers<void>();
-  onTestFinished(() => {
-    globalThis.fetch = send;
-  });
-  globalThis.fetch = async (input, init) => {
-    const response = await send(input, init);
-    if (String(input).endsWith('/backups') && init?.method === 'POST') {
+  network.use(
+    http.post(`${STUDIO_V1}/backups`, async ({ request }) => {
+      const response = await forwardToServer(request);
       const ending =
         response.status === 201
           ? server.signOut(server.accounts.admin.email)
           : Promise.reject(new Error(`The backup answered ${response.status}, not 201.`));
       await ending.then(signedOut.resolve, signedOut.reject);
-    }
-    return response;
-  };
+      return response;
+    }),
+  );
   const studio = await renderStudio({ hash: '#/admin/system' });
   await expect.element(studio.getByText('No backups yet.', { exact: true })).toBeVisible();
   const backups = studio.getByRole('region', { name: 'Backups', exact: true });
