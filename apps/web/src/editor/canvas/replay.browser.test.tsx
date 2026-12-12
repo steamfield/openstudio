@@ -1,9 +1,10 @@
 /** Replay plays chart entrances without resetting editor selection. */
-import { expect, onTestFinished, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { annotationRow } from '../../test/annotate-step';
 import { details, pinObservation } from '../../test/canvas-step';
 import { goToStep } from '../../test/data-step';
 import { annotatedProject } from '../../test/fixtures/annotate-projects';
+import { emulateReducedMotion } from '../../test/reduced-motion';
 import { renderStudio } from '../../test/studio';
 import { chooseSample, preview, type Studio } from '../../test/visualize-step';
 
@@ -55,16 +56,9 @@ test('Replay plays the entrance for a reader who asks for reduced motion', async
   const studio = await renderStudio();
   const chart = await preview(studio).findElement();
   await expect.poll(() => chart.querySelector('.oc-animate')).toBeNull();
-  // Chromium's media setting is fixed for the run; OpenChart reads it through matchMedia when
-  // Replay is pressed. Set after the opening draw has settled, so the check starts from a chart
-  // with no entrance running.
-  const original = window.matchMedia.bind(window);
-  const reduced = vi
-    .spyOn(window, 'matchMedia')
-    .mockImplementation((query) =>
-      original(query === '(prefers-reduced-motion: reduce)' ? 'all' : query),
-    );
-  onTestFinished(() => reduced.mockRestore());
+  // Set after the opening draw has settled, so the check starts from a chart with no entrance
+  // running.
+  await emulateReducedMotion();
   await studio.getByRole('button', { name: 'Replay', exact: true }).click();
   await expect.poll(() => chart.querySelector('.oc-animate')).not.toBeNull();
 });

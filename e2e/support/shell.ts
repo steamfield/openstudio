@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { choose, type StepName } from './fixtures';
+import type { StepName } from './fixtures';
 
 /**
  * The editor's frame: the top bar's steps and save state, the notice row, and
@@ -89,16 +89,6 @@ export async function setPreviewWidth(page: Page, px: number): Promise<void> {
     await field.press('Enter');
     await expect(field).toHaveValue(String(px));
   });
-}
-
-/** Presses the canvas toolbar's "Replay". */
-export async function replay(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Replay', exact: true }).click();
-}
-
-/** Chooses `year` in "Preview through year". */
-export async function previewThrough(page: Page, year: string): Promise<void> {
-  await inPreviewOptions(page, () => choose(page, 'Preview through year', year));
 }
 
 /** The save state beside the document menu, always `role="status"`; a failed save's alert is the notice row's. */

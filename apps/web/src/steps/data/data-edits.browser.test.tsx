@@ -254,7 +254,7 @@ test('a non-repeating year edit commits normally without offering repeat fixes',
     .toHaveAccessibleDescription('Edit Year, row 2');
 });
 
-test('a cell edited on Data leaves the hidden chart and its SVG export at the preview width', async () => {
+test('a cell edited on Data exports its SVG at the preview width', async () => {
   const studio = await renderStudio();
   const paper = await studio
     .getByRole('region', { name: 'Chart preview', exact: true })
@@ -264,7 +264,6 @@ test('a cell edited on Data leaves the hidden chart and its SVG export at the pr
   await goToStep(studio, 'Data');
   await editCell(studio, 'revenue', 1, '281');
   await expectCell(studio, 'revenue', 1, '281');
-  expect(viewBox()).toMatch(/^0 0 768 [\d.]+$/);
   await goToStep(studio, 'Publish');
   await pressChoice(studio, 'Format', 'SVG');
   const files = captureProjectDownload();

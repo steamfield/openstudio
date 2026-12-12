@@ -263,7 +263,7 @@ test('a server restarted with a new token saves the next edit and follows outsid
   const titled = (title: string) =>
     pretty({ ...initial, spec: { ...initial.spec, chrome: { ...initial.spec.chrome, title } } });
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
-  await studio.local.restartWithToken('a'.repeat(64));
+  await studio.local.restartWithToken();
   // The page still holds the old token, so this save is refused until the editor reads the
   // restarted server's page for the new one.
   await renameDocument(studio, 'Saved with the refreshed token');
