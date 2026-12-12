@@ -6,8 +6,9 @@ import { pendingTableProject } from '@openstudio/core/new-chart';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import { recordFor } from '@openstudio/library/chart-record';
 import { deleteDB } from 'idb';
+import { HttpResponse, http } from 'msw';
 import { useEffect, useRef, useState } from 'react';
-import { expect, onTestFinished, vi } from 'vitest';
+import { expect, onTestFinished } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { chartHash } from '../app/routes';
 import { StoreProvider } from '../app/StoreProvider';
@@ -23,6 +24,7 @@ import { importedFromResult } from '../opendata/rows';
 import type { ProposedData } from '../opendata/tools';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { THEMES_DB } from '../store/open-theme-store';
+import { network } from './network/browser';
 import { FAIR_MARKET_RENTS } from './opendata';
 
 /** A valid OpenData key used only at the fake network boundary. */
@@ -146,23 +148,27 @@ export interface ModelBody {
 }
 /** A fake response at the external model boundary. */
 export type ModelAnswer = (body: ModelBody, signal: AbortSignal) => Response | Promise<Response>;
-/** Only intercepts the custom model endpoint; composes with stubOpenData in either order. */
+/**
+ * Answers the custom model endpoint through the test's MSW network: its model list, then each
+ * turn with the next of `answers`. A turn past the last answer, or an answer that throws, fails
+ * the request the way a dropped connection does. Composes with stubOpenData in either order.
+ */
 export function stubFindDataModel(answers: ModelAnswer[]) {
-  const original = globalThis.fetch;
   const bodies: ModelBody[] = [];
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith(MODEL_BASE)) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    const body: ModelBody = await request.json();
-    bodies.push(body);
-    const answer = answers[bodies.length - 1];
-    if (!answer) throw new Error(`Unexpected model turn ${bodies.length}: ${JSON.stringify(body)}`);
-    return answer(body, request.signal);
-  });
-  onTestFinished(() => {
-    vi.unstubAllGlobals();
-  });
+  network.use(
+    http.all(`${MODEL_BASE}/*`, async ({ request }) => {
+      if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
+      const body = (await request.json()) as ModelBody;
+      bodies.push(body);
+      const answer = answers[bodies.length - 1];
+      try {
+        if (!answer) throw new Error(`Unexpected model turn ${bodies.length}`);
+        return await answer(body, request.signal);
+      } catch {
+        return HttpResponse.error();
+      }
+    }),
+  );
   return { bodies };
 }
 /** Returns the preview, proposal and final text exchanges for one plan. */

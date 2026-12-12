@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "ajv": "catalog:",
+    "msw": "catalog:",
     "@types/node": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

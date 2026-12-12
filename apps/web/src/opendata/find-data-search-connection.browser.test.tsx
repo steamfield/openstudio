@@ -5,6 +5,7 @@ import { forgetOpenDataKey, keepOpenDataKey } from '../assistant/keys/vault';
 import { paste } from '../test/clipboard';
 import { findDataKeys, OD_KEY } from '../test/find-data';
 import { expectCell } from '../test/grid';
+import { OPENDATA_ORIGIN } from '../test/network/opendata';
 import {
   CONSUMER_PRICE_INDEX,
   discoverResponse,
@@ -345,13 +346,19 @@ test('an unexpected authenticated search failure logs only its error class', asy
   await findDataKeys({ model: false });
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   onTestFinished(() => log.mockRestore());
-  answerBatchSearches(() => {
+  // No server can send a response whose headers throw when read, and MSW reads a mocked
+  // response's headers before the app does, so this fake replaces `fetch` for OpenData's
+  // discover call alone. It stands for a programming error inside the client.
+  const send = globalThis.fetch;
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    if (new Request(input, init).url !== `${OPENDATA_ORIGIN}${DISCOVER}`) return send(input, init);
     const response = discoverResponse([CONSUMER_PRICE_INDEX]);
     response.headers.get = () => {
       throw new RangeError('private response diagnostic');
     };
     return response;
   });
+  onTestFinished(() => fetch.mockRestore());
   const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'inflation');
   await expect

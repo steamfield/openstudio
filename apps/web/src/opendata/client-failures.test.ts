@@ -1,8 +1,9 @@
 /** Tests how the OpenData client reports failures: refusals, unsafe sign-up URLs, broken bodies, rejected fetches and aborts. */
 
+import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { createOpenDataClient, OpenDataError } from './client';
-import { BASE, fakeFetch, json } from './client.test-support';
+import { answerOpenData, BASE, json } from './client.test-support';
 
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
   try {
@@ -206,8 +207,8 @@ describe('failures', () => {
 
   for (const [name, respond, expected] of cases) {
     it(`turns ${name} into a typed error`, async () => {
-      const { fetch } = fakeFetch(respond);
-      const client = createOpenDataClient({ baseUrl: BASE, fetch });
+      answerOpenData(respond);
+      const client = createOpenDataClient({ baseUrl: BASE });
 
       const error = await rejection(client.discover(['x'], {}));
 
@@ -224,10 +225,8 @@ describe('failures', () => {
     '/sign-up',
     'not a URL',
   ])('uses the sign-up page instead of an unsafe URL: %s', async (signup_url) => {
-    const { fetch } = fakeFetch(() =>
-      json({ reason: 'signup_required', signup_url }, { status: 429 }),
-    );
-    const client = createOpenDataClient({ baseUrl: BASE, fetch });
+    answerOpenData(() => json({ reason: 'signup_required', signup_url }, { status: 429 }));
+    const client = createOpenDataClient({ baseUrl: BASE });
 
     const error = await rejection(client.discover(['x'], {}));
 
@@ -243,8 +242,12 @@ describe('failures', () => {
 
   it('reports a broken response body as unreachable, keeping the cause', async () => {
     const cause = new TypeError('Connection closed while reading the body');
-    const { fetch } = fakeFetch(
-      () =>
+    // MSW can't break a body after the headers in Node: it sends a mocked response over a
+    // socket, and a stream error part way through ends the body early instead of failing the
+    // read. So this case hands the client a fetch whose response body fails to read.
+    const client = createOpenDataClient({
+      baseUrl: BASE,
+      fetch: async () =>
         new Response(
           new ReadableStream({
             start(controller) {
@@ -252,8 +255,7 @@ describe('failures', () => {
             },
           }),
         ),
-    );
-    const client = createOpenDataClient({ baseUrl: BASE, fetch });
+    });
 
     const error = await rejection(
       client.query('SELECT 1', [], { key: 'od_live_abc', rowLimit: 50 }),
@@ -271,8 +273,10 @@ describe('failures', () => {
   it('preserves aborts that happen while reading a response body', async () => {
     const controller = new AbortController();
     const reason = new DOMException('Stopped while reading', 'AbortError');
-    const { fetch } = fakeFetch(
-      () =>
+    // As above, MSW can't fail a body read in Node, so the client gets a fetch whose body does.
+    const client = createOpenDataClient({
+      baseUrl: BASE,
+      fetch: async () =>
         new Response(
           new ReadableStream({
             start(stream) {
@@ -281,8 +285,7 @@ describe('failures', () => {
             },
           }),
         ),
-    );
-    const client = createOpenDataClient({ baseUrl: BASE, fetch });
+    });
 
     await expect(
       client.query('SELECT 1', [], {
@@ -294,28 +297,26 @@ describe('failures', () => {
   });
 
   it('reports a rejected fetch as unreachable, keeping the cause', async () => {
-    const cause = new TypeError('Failed to fetch');
-    const client = createOpenDataClient({
-      baseUrl: BASE,
-      fetch: async () => {
-        throw cause;
-      },
-    });
+    answerOpenData(() => HttpResponse.error());
+    const client = createOpenDataClient({ baseUrl: BASE });
 
     const error = await rejection(client.discover(['x'], {}));
 
     expect(error).toBeInstanceOf(OpenDataError);
     expect((error as OpenDataError).kind).toBe('network');
     expect((error as Error).message).toBe('Couldn’t reach OpenData.');
-    expect((error as Error).cause).toBe(cause);
+    // The cause is the TypeError Node's `fetch` rejects with for a failed connection.
+    const cause = (error as Error).cause;
+    expect(cause).toBeInstanceOf(TypeError);
+    expect((cause as Error).message).toBe('fetch failed');
   });
 
   it('rethrows an abort untouched', async () => {
     const controller = new AbortController();
     const reason = new DOMException('Stopped', 'AbortError');
     controller.abort(reason);
-    const { fetch } = fakeFetch(() => json({ datasets: [] }));
-    const client = createOpenDataClient({ baseUrl: BASE, fetch });
+    answerOpenData(() => json({ datasets: [] }));
+    const client = createOpenDataClient({ baseUrl: BASE });
 
     expect(await rejection(client.discover(['x'], { signal: controller.signal }))).toBe(reason);
   });

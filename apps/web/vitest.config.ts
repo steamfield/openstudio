@@ -35,7 +35,12 @@ function reactBuild(environment: NodeJS.ProcessEnv): UserConfig {
 export const projects = [
   defineProject({
     root: import.meta.dirname,
-    test: { name: 'web-node', environment: 'node', include: ['src/**/*.test.ts'] },
+    test: {
+      name: 'web-node',
+      environment: 'node',
+      include: ['src/**/*.test.ts'],
+      setupFiles: ['src/test/network/node-setup.ts'],
+    },
   }),
   defineProject(
     mergeConfig(mergeConfig(vite, reactBuild(process.env)), {
@@ -50,10 +55,20 @@ export const projects = [
         },
       },
       define: { 'process.env.VIRT_ON': JSON.stringify('1') },
-      // vitest-browser-react and the tests load react-dom after the first scan. On a cold optimizer
-      // cache (CI, or any config change) Vite then re-optimizes and reloads the test page
-      // mid-run, and the reloaded files fail with "Vitest failed to find the current suite".
-      optimizeDeps: { include: ['react-dom', 'react-dom/client'] },
+      // vitest-browser-react and the tests load react-dom, and the setup file MSW, after the first
+      // scan. On a cold optimizer cache (CI, or any config change) Vite then re-optimizes and
+      // reloads the test page mid-run, and the reloaded files fail with "Vitest failed to find
+      // the current suite".
+      optimizeDeps: {
+        include: [
+          'react-dom',
+          'react-dom/client',
+          'msw',
+          'msw/experimental',
+          '@mswjs/interceptors/fetch',
+          '@mswjs/interceptors/XMLHttpRequest',
+        ],
+      },
       test: {
         name: 'web-browser',
         include: ['src/**/*.browser.test.tsx'],

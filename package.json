@@ -121,6 +121,8 @@
     "fontkit": "3.0.0",
     "bidi-js": "1.1.0",
     "unicode-properties": "2.0.2",
-    "buffer": "6.0.3"
+    "buffer": "6.0.3",
+    "msw": "3.0.10",
+    "@mswjs/interceptors": "0.45.15"
   }
 }
