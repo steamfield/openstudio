@@ -103,3 +103,42 @@ test('a refused chart import keeps the pasted data and shows the reason for retr
   await expect.element(dialog).not.toBeInTheDocument();
   await expectCell(studio, 'country', 2, 'Brazil');
 });
+
+const MALFORMED_CHROME = JSON.stringify({
+  mark: 'bar',
+  data: [{ name: 'A', value: 1 }],
+  encoding: {
+    x: { field: 'name', type: 'nominal' },
+    y: { field: 'value', type: 'quantitative' },
+  },
+  chrome: { title: { text: { bad: true } } },
+});
+
+test.each([
+  [
+    'a table with a repeated heading',
+    'value,value\n10,20',
+    'Give every column a unique, nonempty heading.',
+  ],
+  [
+    'a chart spec whose title is not text',
+    MALFORMED_CHROME,
+    'title must be text or an object with a string text property.',
+  ],
+])('importing %s shows why and keeps the open chart', async (_kind, source, reason) => {
+  const studio = await renderStudio({ hash: '#/data' });
+  const opened = location.hash;
+  const dialog = await openImport(studio);
+  await dialog.getByRole('textbox', { name: 'Or paste data', exact: true }).fill(source);
+  await dialog.getByRole('button', { name: 'Preview your data', exact: true }).click();
+  const alert = dialog.getByRole('alert');
+  await expect.element(alert).toHaveTextContent(reason);
+  expect(alert.element().textContent).toBe(reason);
+  await dialog.getByRole('button', { name: 'Close Start with your data', exact: true }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(location.hash).toBe(opened);
+  await expect
+    .element(studio.getByRole('button', { name: `${SAMPLE_TITLE}, document menu`, exact: true }))
+    .toBeVisible();
+  await expectCell(studio, 'revenue', 1, '280');
+});

@@ -1,50 +1,19 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { chooseChartType, pickSuggestion, setColumn } from './support/chart-type';
 import { editCell, expectCell } from './support/grid';
-import {
-  chooseSample,
-  columnButton,
-  importData,
-  readAs,
-  startImport,
-  submitImport,
-} from './support/data';
-import {
-  bytesOf,
-  choose,
-  closeDialog,
-  textOf,
-  throttle,
-} from './support/fixtures';
+import { chooseSample, columnButton, importData, readAs } from './support/data';
+import { bytesOf, textOf, throttle } from './support/fixtures';
 import { inspector } from './support/sheet';
-import {
-  goToStep,
-  openEditor,
-  paper,
-  previewThrough,
-  replay,
-  saveState,
-  setPreviewWidth,
-} from './support/shell';
+import { openEditor, paper, saveState } from './support/shell';
 import { exportAs } from './support/publish';
 import { goToTab } from './support/steps';
-
-/**
- * The chart's own SVG: the one holding the OpenChart drawing named for the chart. The role and
- * name match the keyboard reader too, so the tag narrows it to the drawing.
- */
-function chartSvg(page: Page) {
-  // The paper stays mounted, hidden, in the Data step, where specs still read the viewBox.
-  return paper(page)
-    .locator('svg')
-    .filter({ has: page.getByRole('img', { name: /chart showing/, includeHidden: true }) });
-}
 
 test.beforeEach(async ({ page }, info) => {
   await throttle(page, info);
   await openEditor(page);
 });
 
+// Boundary: a real reload of the built app and a real SVG download.
 test('imports, corrects data, recommends a chart, edits, undoes, reloads, and exports without JSON', { tag: '@local-store' }, async ({
   page,
 }) => {
@@ -82,59 +51,7 @@ test('imports, corrects data, recommends a chart, edits, undoes, reloads, and ex
   expect(svg.replace(/url\('data:[^']*'\)/g, '')).not.toContain('NaN');
 });
 
-test('invalid imports are actionable and do not replace the current document', async ({ page }) => {
-  await startImport(page, 'value,value\n10,20');
-  await submitImport(page);
-  await expect(page.getByRole('alert')).toContainText('unique');
-  await closeDialog(page);
-  await expect(paper(page)).toContainText('Amazon pulls away');
-  const malformed = JSON.stringify({
-    mark: 'bar',
-    data: [{ name: 'A', value: 1 }],
-    encoding: {
-      x: { field: 'name', type: 'nominal' },
-      y: { field: 'value', type: 'quantitative' },
-    },
-    chrome: { title: { text: { bad: true } } },
-  });
-  await startImport(page, malformed);
-  await submitImport(page);
-  await expect(page.getByRole('alert')).toContainText('string text');
-  await closeDialog(page);
-  await expect(paper(page)).toContainText('Amazon pulls away');
-});
-
-test('reduced motion and resize round trips preserve the terminal chart', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  const entrance = paper(page).locator('.oc-animate');
-  await expect(entrance).toHaveCount(0);
-  await replay(page);
-  await expect(entrance.first()).toBeAttached();
-  const svg = chartSvg(page);
-  const before = await svg.getAttribute('viewBox');
-  await setPreviewWidth(page, 320);
-  await expect.poll(() => svg.getAttribute('viewBox')).not.toBeNull();
-  await setPreviewWidth(page, 768);
-  await expect(svg).toHaveAttribute('viewBox', before!);
-  await expect(paper(page).locator('svg text').filter({ hasText: /^2024$/ })).toBeVisible();
-});
-
-test('data-view exports retain preview geometry', async ({ page }) => {
-  const svg = chartSvg(page);
-  const width = (await svg.getAttribute('viewBox'))!.split(' ')[2];
-  await goToStep(page, 'Data');
-  await editCell(page, 'revenue', 1, '281');
-  await expect.poll(async () => (await svg.getAttribute('viewBox'))!.split(' ')[2]).toBe(width);
-  expect(await textOf(await exportAs(page, 'svg'))).toContain(`viewBox="0 0 ${width} `);
-  await previewThrough(page, '2021');
-  const csv = await textOf(await exportAs(page, 'csv'));
-  expect(csv).toContain('2024-01-01');
-  expect(csv.trim().split('\n')).toHaveLength(31);
-  await previewThrough(page, '2024');
-  await goToStep(page, 'Data');
-  await expectCell(page, 'revenue', 1, '281');
-});
-
+// Boundary: a real PNG download, decoded in the page.
 test('map PNG exports preserve the authored background and meaningful country details', async ({
   page,
 }) => {

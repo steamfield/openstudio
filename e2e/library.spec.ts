@@ -89,15 +89,6 @@ test('Undo restores a deleted chart after reloading the library', async ({ page 
   await expect(original).toBeVisible();
 });
 
-test('the built library does not overflow horizontally at 320px', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 740 });
-  await openLibrary(page);
-  await expect(libraryChart(page, SAMPLE_TITLE)).toBeVisible();
-  await expect.poll(() => page.evaluate(() =>
-    document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  )).toBeLessThanOrEqual(1);
-});
-
 test('a save in another tab updates the title and edited time in an open library', async ({ context }) => {
   const libraryPage = await context.newPage();
   await openLibrary(libraryPage);

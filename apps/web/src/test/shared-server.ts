@@ -120,7 +120,7 @@ function attachPage(server: RunningServer): () => void {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (input, init) =>
     input === './'
-      ? originalFetch('/_studio/__accounts-page', {
+      ? originalFetch('/_studio/__served-page', {
           ...init,
           headers: {
             ...Object.fromEntries(new Headers(init?.headers)),

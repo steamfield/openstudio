@@ -16,7 +16,9 @@ import {
   type Studio,
   showData,
 } from '../../test/data-step';
+import { captureProjectDownload, RENDERED_DOWNLOAD } from '../../test/document-menu';
 import { cell, editCell, expectCell } from '../../test/grid';
+import { pressChoice } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
 
 const regionalData = newProject({
@@ -250,4 +252,29 @@ test('a non-repeating year edit commits normally without offering repeat fixes',
   await expect
     .element(studio.getByRole('button', { name: 'Undo', exact: true }))
     .toHaveAccessibleDescription('Edit Year, row 2');
+});
+
+test('a cell edited on Data leaves the hidden chart and its SVG export at the preview width', async () => {
+  const studio = await renderStudio();
+  const paper = await studio
+    .getByRole('region', { name: 'Chart preview', exact: true })
+    .findElement();
+  const viewBox = () => paper.querySelector('svg')?.getAttribute('viewBox');
+  await expect.poll(viewBox).toMatch(/^0 0 768 [\d.]+$/);
+  await goToStep(studio, 'Data');
+  await editCell(studio, 'revenue', 1, '281');
+  await expectCell(studio, 'revenue', 1, '281');
+  expect(viewBox()).toMatch(/^0 0 768 [\d.]+$/);
+  await goToStep(studio, 'Publish');
+  await pressChoice(studio, 'Format', 'SVG');
+  const files = captureProjectDownload();
+  await studio
+    .getByRole('group', { name: 'Image', exact: true })
+    .getByRole('button', { name: 'Export image', exact: true })
+    .click();
+  await expect.poll(() => files.length, RENDERED_DOWNLOAD).toBe(1);
+  const svg = new DOMParser().parseFromString(await files[0].text, 'image/svg+xml');
+  expect(svg.documentElement.getAttribute('viewBox')).toMatch(/^0 0 768 [\d.]+$/);
+  await goToStep(studio, 'Data');
+  await expectCell(studio, 'revenue', 1, '281');
 });

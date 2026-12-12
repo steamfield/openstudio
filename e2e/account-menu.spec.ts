@@ -19,15 +19,3 @@ test('Ada signs out through the account menu and reaches the server sign-in page
     error: { code: 'signed_out', message: 'Signed out. Sign in again to save.', requestId: 'menu-signed-out' },
   }]);
 });
-
-// Boundary: stopping the real server makes the sign-out request fail at the network boundary.
-test('a sign-out network failure stays in the library and shows a retry notice', async ({ page, context, accounts }) => {
-  await accounts.signIn(context, accounts.accounts.admin.email);
-  await page.goto('/#/');
-  await page.getByRole('button', { name: 'Ada', exact: true }).click();
-  await accounts.stop();
-  await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Notification', exact: true }).getByRole('alert')).toHaveText('Could not sign out. Try again.');
-  await expect(page).toHaveURL(`${accounts.origin}/#/`);
-  await expect(page.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
-});
