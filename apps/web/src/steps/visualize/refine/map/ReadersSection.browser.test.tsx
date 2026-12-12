@@ -61,7 +61,7 @@ async function savedMap(studio: Studio): Promise<GeoMapSpec> {
   return mapOf(await readDocument(studio)) as GeoMapSpec;
 }
 
-test('A symbol map’s tooltip lists its columns, not Region id, and shows them in list order', async () => {
+test('A symbol map’s tooltip offers its columns, not Region id, and names what the default shows', async () => {
   const studio = await openReaders(symbolMapProject());
   await expect.element(readersHead(studio)).toHaveTextContent('ReadersTooltips and keys');
   await expect
@@ -70,6 +70,11 @@ test('A symbol map’s tooltip lists its columns, not Region id, and shows them 
     )
     .toBeVisible();
   expect(await tooltipOptions(studio)).toEqual(['City', 'State', 'Region', 'Lat', 'Lon', 'Visits']);
+});
+
+test('Tooltip columns chosen out of order show in list order, one undo step each', async () => {
+  const studio = await openReaders(symbolMapProject());
+  await tooltipOptions(studio);
   await studio.getByRole('listbox').getByRole('option', { name: 'Visits', exact: true }).click();
   await expectUndo(studio, 'Show Visits in map tooltips');
   await studio.getByRole('listbox').getByRole('option', { name: 'City', exact: true }).click();
