@@ -51,6 +51,9 @@ describe('the stacked refine desk', () => {
       .elements()
       .find((image) => chartSvg(image).getBoundingClientRect().width > 0);
     if (!still) throw new Error('The server has no visible phone drawing.');
+    // The layout read above starts loading the still's Inter faces. The live chart waits for its
+    // faces before drawing, so measure the still in them too, not in the host's fallback face.
+    await document.fonts.ready;
     const phone = drawingBox(chartSvg(still));
     expect(phone.intrinsicHeight).toBe(REFINE_PHONE_HEIGHT);
     const box = chartSvg(still).getBoundingClientRect();
