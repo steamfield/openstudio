@@ -1,5 +1,5 @@
 /** OpenAI chat adapter mapping finish reasons, refusals and usage totals onto turn events. */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ProviderError, type TurnEvent } from '../model-client';
 import { PROVIDERS } from '../providers';
 import { expectTurn } from './adapter.test-support';
@@ -17,12 +17,9 @@ import {
   totals,
 } from './openai-chat.test-support';
 
-afterEach(() => vi.unstubAllGlobals());
-
 describe('OpenAI-compatible streamed messages', () => {
   it('maps length to maxTokens', async () => {
-    const replay = fixture('openai/length.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('openai/length.json');
     const content = 'Revenue increased steadily across all four quarters, led by';
     expectTurn(
       await collect(createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' }), signal()),
@@ -38,8 +35,7 @@ describe('OpenAI-compatible streamed messages', () => {
   });
 
   it('preserves refusal content in the native message', async () => {
-    const replay = fixture('openai/acceptance-refusal-text.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('openai/acceptance-refusal-text.json');
     expectTurn(
       await collect(createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' }), signal()),
     ).toEqual([
@@ -61,8 +57,7 @@ describe('OpenAI-compatible streamed messages', () => {
   });
 
   it('emits partial text and no tool calls on content_filter', async () => {
-    const replay = fixture('openai/acceptance-content-filter.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('openai/acceptance-content-filter.json');
     const content = 'Revenue increased steadily across all four quarters, led by';
     expectTurn(
       await collect(createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' }), signal()),
@@ -78,8 +73,7 @@ describe('OpenAI-compatible streamed messages', () => {
   });
 
   it('accepts the live OpenRouter turn where requested reasoning is unused', async () => {
-    const replay = fixture('openrouter/sdk-deepseek-v4.1-flash-reasoning-unused.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('openrouter/sdk-deepseek-v4.1-flash-reasoning-unused.json');
     const client = createOpenAIChatClient(PROVIDERS.openrouter, { key: 'test-key' });
     const events: TurnEvent[] = [];
     for await (const event of client.streamTurn(
@@ -117,8 +111,7 @@ describe('OpenAI-compatible streamed messages', () => {
   });
 
   it('builds an assistant text message shaped like a text-only turn', async () => {
-    const replay = fixture('openai/length.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('openai/length.json', { base: 'https://example.test/v1' });
     const client = createOpenAIChatClient(PROVIDERS.custom, {
       key: 'test-key',
       baseUrl: 'https://example.test/v1',

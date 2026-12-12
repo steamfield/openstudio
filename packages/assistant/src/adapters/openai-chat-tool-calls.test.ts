@@ -1,11 +1,12 @@
 /** OpenAI chat adapter assembling streamed tool calls: indexes, ids, argument fragments and parallel calls. */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { sseResponse } from '../../test/sse';
 import { ProviderError, type TurnEvent } from '../model-client';
 import { createModelClient, PROVIDERS } from '../providers';
 import { expectTurn } from './adapter.test-support';
 import { createOpenAIChatClient } from './openai-chat';
 import {
+  answerOpenAi,
   call,
   collect,
   collectFrames,
@@ -19,8 +20,6 @@ import {
   terminal,
   totals,
 } from './openai-chat.test-support';
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe('OpenAI-compatible streamed messages', () => {
   const parallel = [
@@ -54,8 +53,7 @@ describe('OpenAI-compatible streamed messages', () => {
     'two-parallel-calls.json',
     'acceptance-malformed-line.json',
   ])('assembles parallel calls despite split arguments or malformed lines: %s', async (name) => {
-    const replay = fixture(`openai/${name}`);
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture(`openai/${name}`);
     expectTurn(
       await collect(createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' }), signal()),
     ).toEqual([
@@ -73,8 +71,7 @@ describe('OpenAI-compatible streamed messages', () => {
   });
 
   it('returns unparsable streamed arguments as the raw string', async () => {
-    const replay = fixture('openai/acceptance-invalid-arguments.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('openai/acceptance-invalid-arguments.json');
     expectTurn(
       await collect(createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' }), signal()),
     ).toEqual([
@@ -102,7 +99,6 @@ describe('OpenAI-compatible streamed messages', () => {
 
 it('answers parallel OpenAI calls with ordered tool messages including an error result', async () => {
   const replay = fixture('openai/acceptance-parallel-roundtrip.json');
-  vi.stubGlobal('fetch', replay.fetch);
   const client = createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' });
   const first = await collect(client, signal());
   const done = first.at(-1);
@@ -159,7 +155,7 @@ it('answers parallel OpenAI calls with ordered tool messages including an error 
       native: { provider: 'openai', message: { role: 'assistant', content } },
     },
   ]);
-  expect(replay.requests[1].body).toMatchObject({
+  expect((await replay.sent())[1].body).toMatchObject({
     messages: [
       { role: 'system', content: 'System instructions' },
       native,
@@ -256,17 +252,16 @@ it('merges an unindexed argument continuation into the last call when no id arri
 });
 
 it('writes a missing call id into the native message and matching tool result', async () => {
-  const bodies: unknown[] = [];
   const nativeCall = {
     id: 'call_7',
     type: 'function',
     function: { name: 'first', arguments: '{}' },
   };
-  const stubFetch: typeof fetch = async (input, init) => {
-    const outbound = new Request(input, init);
-    bodies.push(await outbound.json());
+  let answered = 0;
+  const log = answerOpenAi(({ request }) => {
+    answered += 1;
     return sseResponse(
-      bodies.length === 1
+      answered === 1
         ? [
             frame(
               { tool_calls: [{ index: 7, type: 'function', function: nativeCall.function }] },
@@ -275,9 +270,10 @@ it('writes a missing call id into the native message and matching tool result', 
             terminal,
           ]
         : [frame({ content: 'Done' }, 'stop'), terminal],
+      200,
+      request.signal,
     );
-  };
-  vi.stubGlobal('fetch', stubFetch);
+  });
   const client = await createModelClient('openai', { key: 'test-key' });
   const first = await consume(client);
   expect(first).toEqual(completedCalls([nativeCall], [{ id: 'call_7', name: 'first', input: {} }]));
@@ -300,7 +296,7 @@ it('writes a missing call id into the native message and matching tool result', 
       native: { provider: 'openai', message: { role: 'assistant', content: 'Done' } },
     },
   ]);
-  expect(bodies).toEqual([
+  expect((await log.sent()).map(({ body }) => body)).toEqual([
     {
       model: 'test-model',
       messages: [{ role: 'system', content: 'System' }],
