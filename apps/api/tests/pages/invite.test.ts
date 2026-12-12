@@ -99,7 +99,7 @@ test('duplicate email releases the consumed invite and shows the exact refusal',
 test('invite names and fixed email are escaped in text and attributes', async () => {
   const f = await invitation({ email: 'dana<&"@example.org' });
   if (!f.admin) throw new Error('The invite fixture needs an admin.');
-  renameMember(f.deps.db, f.admin.id, '<script>alert("x")</script>');
+  renameMember(f.deps.db, f.admin.id, '<script>alert("x")</script>', f.deps.clock.now);
   f.deps.db.prepare('UPDATE setting SET value = ? WHERE key = ?').run('<Metro>&', 'workspace.name');
   await expectPage(
     await f.post(f.path, { name: '<script>"&', password: 'short' }),

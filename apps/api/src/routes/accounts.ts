@@ -155,7 +155,7 @@ function profileRoutes(deps: AccountsDeps) {
     const member = currentMember(deps, c.get('member')?.id);
     return c.json(
       {
-        ...renameMember(deps.db, member.id, c.req.valid('json').name),
+        ...renameMember(deps.db, member.id, c.req.valid('json').name, deps.clock.now),
         workspace: workspaceName(deps.db),
       },
       200,
@@ -181,7 +181,7 @@ function passwordRoutes(deps: AccountsDeps) {
     if (checked.kind === 'mismatch')
       throw invalidField('current', "That isn't your current password.");
     await setPassword(
-      { ...deps, accessChanged: deps.sessions.accessChanged },
+      { ...deps, accessChanged: deps.sessions.accessChanged, now: deps.clock.now },
       member.id,
       input.next,
     );

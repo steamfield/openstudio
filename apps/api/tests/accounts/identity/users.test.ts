@@ -58,6 +58,7 @@ function fixture(secure = false) {
     auth,
     backoff,
     sessions,
+    now: () => now,
     advance: (ms: number) => {
       now += ms;
     },
@@ -65,7 +66,7 @@ function fixture(secure = false) {
 }
 
 test('create, list, activity, rename and role changes return the complete member list admins first', async () => {
-  const { db, auth } = fixture();
+  const { db, auth, now } = fixture();
   const admin = await createMember(auth, {
     name: 'Zoe',
     email: ' ZOE@example.org ',
@@ -106,15 +107,23 @@ test('create, list, activity, rename and role changes return the complete member
     Date.parse('2026-04-01T00:00:00Z'),
     bob.id,
   );
-  const renamed = renameMember(db, amy.id, '  Anna  ');
+  const renamed = renameMember(db, amy.id, '  Anna  ', now);
   const changed: string[] = [];
   expect(
-    changeRole(db, bob.id, 'admin', (id) => {
-      changed.push(id);
-      expect(findMember(db, id)?.role).toBe('admin');
-      db.run('BEGIN IMMEDIATE');
-      db.run('COMMIT');
-    }),
+    changeRole(
+      {
+        db,
+        accessChanged: (id) => {
+          changed.push(id);
+          expect(findMember(db, id)?.role).toBe('admin');
+          db.run('BEGIN IMMEDIATE');
+          db.run('COMMIT');
+        },
+        now,
+      },
+      bob.id,
+      'admin',
+    ),
   ).toEqual({ ...bob, role: 'admin' });
   expect([renamed, findMember(db, amy.id), changed, listMembers(db)]).toEqual([
     { ...amy, name: 'Anna' },
@@ -131,7 +140,9 @@ test('create, list, activity, rename and role changes return the complete member
       .prepare<{ updatedAt: string }, [string]>('SELECT updatedAt FROM "user" WHERE id = ?')
       .get(amy.id)?.updatedAt,
   ).not.toBe('2026-01-01T00:00:00.000Z');
-  expect(changeRole(db, admin.id, 'member', (id) => changed.push(id))).toEqual({
+  expect(
+    changeRole({ db, accessChanged: (id) => changed.push(id), now }, admin.id, 'member'),
+  ).toEqual({
     ...admin,
     role: 'member',
   });
@@ -163,13 +174,15 @@ test('only admin cannot be demoted or removed and unknown ids have typed refusal
   const notify = (id: string) => {
     changed.push(id);
   };
-  expect(() => changeRole(deps.db, admin.id, 'member', notify)).toThrow(new LastAdminError());
+  expect(() => changeRole({ ...deps, accessChanged: notify }, admin.id, 'member')).toThrow(
+    new LastAdminError(),
+  );
   expect(() => removeMember(deps.db, admin.id, notify)).toThrow(new LastAdminError());
   expect(findMember(deps.db, 'missing')).toBeNull();
   for (const action of [
-    () => changeRole(deps.db, 'missing', 'admin', notify),
+    () => changeRole({ ...deps, accessChanged: notify }, 'missing', 'admin'),
     () => removeMember(deps.db, 'missing', notify),
-    () => renameMember(deps.db, 'missing', 'Dana'),
+    () => renameMember(deps.db, 'missing', 'Dana', deps.now),
   ])
     expect(action).toThrow(new MemberNotFoundError('missing'));
   await expect(
@@ -276,7 +289,7 @@ test('member writes expose validator refusals without changing the member', asyn
     password,
     role: 'member',
   });
-  expect(() => renameMember(deps.db, member.id, '')).toThrow(
+  expect(() => renameMember(deps.db, member.id, '', deps.now)).toThrow(
     new AccountInputError('name', 'Enter a name.'),
   );
   await expect(
@@ -301,7 +314,11 @@ test('unknown roles are refused rather than persisted', async () => {
       ]),
     ).rejects.toMatchObject({ message: 'Choose admin or member.' });
     expect(() =>
-      Reflect.apply(changeRole, undefined, [deps.db, member.id, role, deps.sessions.accessChanged]),
+      Reflect.apply(changeRole, undefined, [
+        { ...deps, accessChanged: deps.sessions.accessChanged },
+        member.id,
+        role,
+      ]),
     ).toThrow('Choose admin or member.');
   }
   expect(deps.db.prepare('SELECT id, name, email, role FROM "user"').all()).toEqual([member]);
