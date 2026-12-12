@@ -1,3 +1,4 @@
+/** The counties set: loading, county matching by name and FIPS, the county kinds and the generated county names. */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
@@ -12,11 +13,6 @@ import { GEOGRAPHIES } from './catalog';
 import { countiesGeo, countyNames } from './counties';
 import { loadGeography } from './load';
 import { US_STATE_NAMES } from './names/us';
-
-/**
- * The US counties set against the real `us-atlas/counties-10m.json`. Expected ids and names come
- * from reading the atlas file directly, never from the module under test.
- */
 
 /** FIPS state prefixes of the territories `albersUsa` cannot project without an inset. */
 const TERRITORY_PREFIXES = ['60', '66', '69', '72', '78'];
@@ -70,6 +66,11 @@ function compileAll(loaded: LoadedGeography, width: number, height: number) {
     },
   };
   return { errors: validateSpec(spec).errors, layout: compileGeoMap(spec, { width, height }) };
+}
+
+/** An atlas file as parsed from disk, apart from anything the loader imported. */
+function readAtlasTopology(specifier: string): Topology {
+  return JSON.parse(readFileSync(require.resolve(specifier), 'utf8')) as Topology;
 }
 
 describe('loadGeography us-counties', () => {
@@ -330,5 +331,82 @@ describe('countyNames and countiesGeo', () => {
 
     expect(() => countyNames(noCounties, US_STATE_NAMES)).toThrow(TypeError);
     expect(() => countiesGeo(noCounties, US_STATE_NAMES)).toThrow(TypeError);
+  });
+});
+
+describe('county kinds', () => {
+  it('matches the Census suffixes the other tests leave out, with or without them', async () => {
+    const index = featureIndex((await loadGeography('us-counties')).geo);
+    const resolved = (county: string, state: string) => index.lookup(county, state);
+
+    expect({
+      cityAndBorough: resolved('Juneau City and Borough', 'AK'),
+      juneau: resolved('Juneau', 'AK'),
+      municipality: resolved('Anchorage Municipality', 'AK'),
+      skagway: resolved('Skagway Municipality', 'AK'),
+      marianas: resolved('Saipan Municipality', 'MP'),
+      virginIslands: resolved('St. Croix Island', 'VI'),
+      samoa: resolved('Eastern District', 'AS'),
+      baltimoreCity: resolved('Baltimore city', 'MD'),
+      carsonCity: resolved('Carson City', 'NV'),
+      inventedSuffix: resolved('Carson City County', 'NV'),
+      district: resolved('District of Columbia', 'DC'),
+    }).toEqual({
+      cityAndBorough: ['02110'],
+      juneau: ['02110'],
+      municipality: ['02020'],
+      skagway: ['02230'],
+      marianas: ['69110'],
+      virginIslands: ['78010'],
+      samoa: ['60010'],
+      baltimoreCity: ['24510'],
+      carsonCity: ['32510'],
+      inventedSuffix: [],
+      district: ['11001'],
+    });
+  });
+
+  it('reports a bare name shared by a county and a city in one state as ambiguous', async () => {
+    const { geo } = await loadGeography('us-counties');
+
+    const { keys, report } = matchRegions(
+      [
+        { County: 'Fairfax', State: 'Virginia' },
+        { County: 'Baltimore', State: 'MD' },
+      ],
+      { columns: ['County', 'State'] },
+      featureIndex(geo),
+    );
+
+    expect(keys).toEqual([null, null]);
+    expect(report.ambiguous.map(({ candidates }) => [...candidates].sort())).toEqual([
+      ['51059', '51600'],
+      ['24005', '24510'],
+    ]);
+    expect(report.matched).toEqual([]);
+  });
+
+  it('matches a state FIPS that lost its leading zero, and only in that state', async () => {
+    const index = featureIndex((await loadGeography('us-counties')).geo);
+
+    expect({
+      losAngeles: index.lookup('Los Angeles County', '6'),
+      inOregon: index.lookup('Los Angeles County', '41'),
+    }).toEqual({ losAngeles: ['06037'], inOregon: [] });
+  });
+});
+
+describe("the counties' state lines", () => {
+  it('draw the same state shapes as the atlas, from only the arcs the states use', async () => {
+    const atlas = readAtlasTopology('us-atlas/counties-10m.json');
+    const [layer] = (await loadGeography('us-counties')).geo.detailLayers ?? [];
+    const lines = layer?.features as Topology;
+
+    expect(feature(lines, lines.objects.states as never)).toEqual(
+      feature(atlas, atlas.objects.states as never),
+    );
+    expect(Object.keys(lines.objects)).toEqual(['states']);
+    expect(lines.arcs.length).toBeLessThan(atlas.arcs.length);
+    expect(layer?.minZoom).toBe(1);
   });
 });

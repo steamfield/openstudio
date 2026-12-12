@@ -1,17 +1,21 @@
+/** `loadGeography` for each bundled set: its features and names, caching, refusals and a rejected load not being kept. */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import type { BundledGeographyId, LoadedGeography } from '@openstudio/core/geography/types';
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import { compileGeoMap } from '@opendata-ai/openchart-engine';
+import type { GeographyLoadError } from '@openstudio/core/errors';
+import { featureIndex } from '@openstudio/core/geography/feature-index';
+import {
+  BUNDLED_GEOGRAPHY_IDS,
+  type BundledGeographyId,
+  type LoadedGeography,
+} from '@openstudio/core/geography/types';
 import { feature } from 'topojson-client';
 import type { Topology } from 'topojson-specification';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { GEOGRAPHIES } from './catalog';
 import { loadGeography } from './load';
-
-/**
- * `loadGeography` against the real atlas files. Whether each atlas file sits behind its own
- * `import()` is a bundler concern a node test cannot see, and a failed import cannot be produced
- * without faking the atlas module, so neither is tested here.
- */
+import { loadNamesIndex } from './names-index';
 
 /** The 56 `us-atlas` state ids: 50 states, DC and five territories, sorted. */
 const US_STATE_IDS = [
@@ -104,6 +108,20 @@ function featureWithId(loaded: LoadedGeography, id: string): Feature {
   const found = featuresOf(loaded).find((candidate) => String(candidate.id) === id);
   if (!found) throw new Error(`No feature with id ${id}`);
   return found;
+}
+
+const CHUNK_FAILURE = 'Failed to fetch dynamically imported module.';
+
+/**
+ * Makes `specifier`'s module fail to load, as a chunk does offline or when stale, for the modules
+ * imported fresh after this call. The mock is lifted when the test ends.
+ */
+function failModule(specifier: string) {
+  vi.resetModules();
+  vi.doMock(specifier, () => {
+    throw new Error(CHUNK_FAILURE);
+  });
+  onTestFinished(() => vi.doUnmock(specifier));
 }
 
 describe('loadGeography us-states', () => {
@@ -239,5 +257,122 @@ describe('loadGeography caching and refusals', () => {
     await expect((async () => loadGeography('atlantis' as BundledGeographyId))()).rejects.toThrow(
       TypeError,
     );
+  });
+});
+
+describe('loadGeography refusals', () => {
+  it('does not keep a rejected load, so the next call tries again', async () => {
+    const unknown = 'atlantis' as BundledGeographyId;
+    const first = loadGeography(unknown);
+    await expect(first).rejects.toThrow(TypeError);
+
+    const second = loadGeography(unknown);
+
+    expect(second).not.toBe(first);
+    await expect(second).rejects.toThrow(TypeError);
+  });
+
+  it('rejects a failed atlas load with a GeographyLoadError and loads on the next call', async () => {
+    failModule('us-atlas/states-10m.json');
+    const { loadGeography: freshLoad } = await import('./load');
+    // The fresh `load` module reads a fresh copy of the errors module, so compare against that one.
+    const { GeographyLoadError: LoadError } = await import('@openstudio/core/errors');
+
+    const failure = await freshLoad('us-states').then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    vi.doUnmock('us-atlas/states-10m.json');
+    const retried = await freshLoad('us-states');
+
+    expect(failure).toBeInstanceOf(LoadError);
+    const { name, message, setName, cause } = failure as GeographyLoadError;
+    expect({ name, message, setName, cause }).toEqual({
+      name: 'GeographyLoadError',
+      message: 'The US states boundaries could not be loaded. Check the connection and try again.',
+      setName: 'US states',
+      // Vitest wraps the throwing factory's error, so the cause is an Error but not that one.
+      cause: expect.any(Error),
+    });
+    expect({ id: retried.id, name: retried.name }).toEqual({ id: 'us-states', name: 'US states' });
+  });
+
+  it('builds the names index of every set, counties included, once', async () => {
+    const counties = await loadNamesIndex('us-counties');
+
+    expect(counties.lookup('Washington County', 'Oregon')).toEqual(['41067']);
+    expect(await loadNamesIndex('us-counties')).toBe(counties);
+  });
+
+  it('loads every catalog entry under its own id, name and key parts', async () => {
+    const loaded = await Promise.all(GEOGRAPHIES.map((entry) => loadGeography(entry.id)));
+
+    expect(loaded.map(({ id, name, keyParts }) => ({ id, name, keyParts }))).toEqual(
+      GEOGRAPHIES.map(({ id, name, keyParts }) => ({ id, name, keyParts })),
+    );
+    expect(GEOGRAPHIES.map((entry) => entry.id)).toEqual([...BUNDLED_GEOGRAPHY_IDS]);
+  });
+});
+
+describe('loadGeography us-states on short charts', () => {
+  it.each([
+    { width: 320, height: 260 },
+    { width: 375, height: 300 },
+    { width: 640, height: 360 },
+  ])('compiles a three-row choropleth at $width x $height and matches the Puerto Rico row', async (size) => {
+    const loaded = await loadGeography('us-states');
+    const spec: GeoMapSpec = {
+      type: 'map',
+      data: [
+        { fips: '06', rate: 5.4 },
+        { fips: '48', rate: 4.2 },
+        { fips: '72', rate: 6.1 },
+      ],
+      geo: loaded.geo,
+      encoding: {
+        key: { field: 'fips', type: 'nominal' },
+        color: { field: 'rate', type: 'quantitative' },
+      },
+    };
+
+    const layout = compileGeoMap(spec, size);
+
+    // Puerto Rico is not drawn by albersUsa, but its row still matches a region, so it is not reported.
+    expect(layout.warnings.filter((warning) => warning.code === 'UNMATCHED_DATA_KEYS')).toEqual([]);
+    expect(
+      layout.features
+        .filter((feature) => !feature.noData)
+        .map((feature) => String(feature.id))
+        .sort(),
+    ).toEqual(['06', '48']);
+  });
+});
+
+describe('the ids given to idless world countries', () => {
+  it('answer to their codes and names in the world set and, for Kosovo, in Europe', async () => {
+    const world = featureIndex((await loadGeography('world-countries')).geo);
+    const europe = await loadNamesIndex('europe-countries');
+
+    expect({
+      kosovoXK: world.lookup('XK'),
+      kosovoXKX: world.lookup('xkx'),
+      europeKosovo: europe.lookup('XK'),
+      northernCyprus: world.lookup('N. Cyprus'),
+      christmasIsland: world.lookup('Christmas Island'),
+      cocos: world.lookup('CCK'),
+      somaliland: world.lookup('Somaliland'),
+      siachen: world.lookup('Siachen Glacier'),
+      europeSomaliland: europe.lookup('Somaliland'),
+    }).toEqual({
+      kosovoXK: ['KOS'],
+      kosovoXKX: ['KOS'],
+      europeKosovo: ['KOS'],
+      northernCyprus: ['CYN'],
+      christmasIsland: ['IOA'],
+      cocos: ['IOA'],
+      somaliland: ['SOL'],
+      siachen: ['KAS'],
+      europeSomaliland: [],
+    });
   });
 });

@@ -1,31 +1,26 @@
-/** Exercises proxy message building and streaming at the HTTP boundary. */
+/** Proxy client turns: streamed frames, HTTP and transport failures, aborts and the first and last turn of a reply. */
+
+import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute';
+import { SUGGEST_TOOL } from '@openstudio/core/assistant/suggest';
+import { assistantTools } from '@openstudio/core/assistant/tools';
+import { applyOperations } from '@openstudio/core/operations/apply';
+import { fixture } from '@openstudio/core/test/assistant-fixtures';
 import { expect, it } from 'vitest';
 import { sseResponse } from '../test/sse';
-import {
-  ProviderError,
-  type ProviderErrorKind,
-  type TurnEvent,
-  type TurnRequest,
-} from './model-client';
+import { type ReplyEvent, runReply } from './loop';
+import { ProviderError, type ProviderErrorKind, type TurnEvent } from './model-client';
 import { createModelClient } from './providers';
 import { createProxyClient } from './proxy-client';
 import {
-  formatTurnFrame,
-  ORGANIZATION_PROVIDERS,
-  PROXY_HEARTBEAT,
-  type ProxyTransport,
-} from './proxy-wire';
+  config,
+  configTransport,
+  failures,
+  request,
+  signal,
+  transport,
+} from './proxy-client.test-support';
+import { formatTurnFrame, ORGANIZATION_PROVIDERS, PROXY_HEARTBEAT } from './proxy-wire';
 
-const signal = new AbortController().signal;
-const request: TurnRequest = {
-  model: 'moonshotai/kimi-k3.1-pro',
-  system: 'Help the author.',
-  messages: [{ provider: 'openrouter', message: { role: 'user', content: 'Hello' } }],
-  tools: [
-    { name: 'inspect', description: 'Inspect a column', input: { type: 'object', properties: {} } },
-  ],
-  maxTokens: 123,
-};
 const events: TurnEvent[] = [
   { type: 'text', delta: 'Hello café' },
   { type: 'usage', inputTokens: 12, outputTokens: 3, costUsd: 0.002 },
@@ -35,10 +30,6 @@ const events: TurnEvent[] = [
     native: { provider: 'openrouter', message: { role: 'assistant', content: 'Hello café' } },
   },
 ];
-
-function transport(response: () => Response | Promise<Response>): ProxyTransport {
-  return { get: async () => response(), post: async () => response() };
-}
 
 async function collect(stream: AsyncIterable<TurnEvent>) {
   const result: TurnEvent[] = [];
@@ -61,6 +52,46 @@ async function expectFailure(
     status,
   });
 }
+
+const change = { operation: 'text.set', label: 'Set the title to “Annual revenue”' };
+
+const firstTurn: TurnEvent[] = [
+  {
+    type: 'toolCall',
+    id: 'edit',
+    name: 'text_set',
+    input: { key: 'title', text: 'Annual revenue' },
+  },
+  {
+    type: 'done',
+    stop: 'toolCalls',
+    native: {
+      provider: 'openrouter',
+      message: {
+        role: 'assistant',
+        tool_calls: [
+          {
+            id: 'edit',
+            type: 'function',
+            function: { name: 'text_set', arguments: '{"key":"title","text":"Annual revenue"}' },
+          },
+        ],
+      },
+    },
+  },
+];
+
+const lastTurn: TurnEvent[] = [
+  { type: 'text', delta: 'Updated the title.' },
+  {
+    type: 'done',
+    stop: 'end',
+    native: {
+      provider: 'openrouter',
+      message: { role: 'assistant', content: 'Updated the title.' },
+    },
+  },
+];
 
 it.each(
   ORGANIZATION_PROVIDERS,
@@ -146,59 +177,6 @@ it('throws an organization error frame after yielding earlier text', async () =>
   await expectFailure(stream.next(), 'organization', 'Ask an admin.');
 });
 
-const failures: { status: number; code: string; kind: ProviderErrorKind; message: string }[] = [
-  {
-    status: 409,
-    code: 'assistant_off',
-    kind: 'organization',
-    message: 'The assistant is turned off for this workspace. Ask an admin to turn it on.',
-  },
-  {
-    status: 400,
-    code: 'model_not_allowed',
-    kind: 'organization',
-    message: "This server doesn't offer this model. Choose another model.",
-  },
-  {
-    status: 429,
-    code: 'over_limit',
-    kind: 'organization',
-    message: "You've used this week's assistant budget. It resets Monday 00:00 UTC.",
-  },
-  {
-    status: 429,
-    code: 'too_many_turns',
-    kind: 'organization',
-    message: 'You have two answers running. Wait for one to finish.',
-  },
-  {
-    status: 503,
-    code: 'key_unreadable',
-    kind: 'organization',
-    message: "The server can't read its OpenRouter key. Ask an admin to enter it again.",
-  },
-  {
-    status: 413,
-    code: 'payload_too_large',
-    kind: 'contextLength',
-    message: 'This request is too large.',
-  },
-  { status: 400, code: 'bad_request', kind: 'badRequest', message: 'Choose a model.' },
-  { status: 400, code: 'invalid_input', kind: 'badRequest', message: 'Choose a valid model.' },
-  { status: 403, code: 'csrf', kind: 'organization', message: 'Reload the page and try again.' },
-  {
-    status: 401,
-    code: 'assistant_off',
-    kind: 'organization',
-    message: 'Signed out. Sign in again to use the assistant.',
-  },
-  {
-    status: 502,
-    code: 'provider_unavailable',
-    kind: 'network',
-    message: "OpenStudio's server is not answering. Try again in a minute.",
-  },
-];
 it.each(failures)('maps HTTP $status $code to $kind with the exact sentence and status', async ({
   status,
   code,
@@ -310,4 +288,114 @@ it('rethrows a mid-stream abort as AbortError without wrapping it', async () => 
     message: controller.signal.reason.message,
   });
   await expect(result).rejects.not.toBeInstanceOf(ProviderError);
+});
+
+it.each([
+  false,
+  true,
+])('runs a two-turn tool exchange and keeps the edit when second-turn limited=%s', async (limited) => {
+  let project = fixture('revenue');
+  const initial = project;
+  const requests: unknown[] = [];
+  const events: ReplyEvent[] = [];
+  const refusal = "You've used this week's assistant budget. It resets Monday 00:00 UTC.";
+  const proxy = createProxyClient('openrouter', {
+    ...configTransport(config),
+    post: async (path, body) => {
+      requests.push({ path, body: JSON.parse(body) });
+      return requests.length === 1
+        ? sseResponse(firstTurn.map(formatTurnFrame))
+        : limited
+          ? Response.json({ error: { code: 'over_limit', message: refusal } }, { status: 429 })
+          : sseResponse(lastTurn.map(formatTurnFrame));
+    },
+  });
+  const tools = assistantTools();
+  const history = [proxy.assistantMessage('Earlier reply.')];
+  const user = proxy.userMessage('Update the title');
+  const result = await runReply({
+    client: proxy,
+    model: 'moonshotai/kimi-k3.1-pro',
+    system: 'Help.',
+    messages: history,
+    request: 'Update the title',
+    tools,
+    project: () => project,
+    apply: (operation) => {
+      const applied = applyOperations(project, [operation], {
+        newId: () => 'new-id',
+        now: () => 0,
+      });
+      if (!applied.ok) return applied;
+      project = applied.project;
+      return { ok: true, label: applied.label };
+    },
+    sendRows: true,
+    signal,
+    onEvent: (event) => events.push(event),
+  });
+  const toolMessage = proxy.toolResults([
+    { id: 'edit', name: 'text_set', content: change.label, isError: false },
+  ]);
+  expect(result).toEqual({
+    ending: limited
+      ? {
+          kind: 'providerError',
+          error: new ProviderError('organization', 'openrouter', refusal, 429),
+        }
+      : { kind: 'done' },
+    messages: limited
+      ? history
+      : [
+          ...history,
+          user,
+          firstTurn[1].type === 'done' ? firstTurn[1].native : null,
+          toolMessage,
+          lastTurn[1].type === 'done' ? lastTurn[1].native : null,
+        ],
+    changes: [change],
+  });
+  if (result.ending.kind === 'providerError')
+    expect(result.ending.error).toMatchObject({
+      kind: 'organization',
+      message: refusal,
+      status: 429,
+    });
+  const expected = applyOperations(
+    initial,
+    [{ name: 'text.set', input: { key: 'title', text: 'Annual revenue' } }],
+    { newId: () => 'new-id', now: () => 0 },
+  );
+  if (!expected.ok) throw new Error(expected.message);
+  expect(project).toEqual(expected.project);
+  expect(events).toEqual([
+    { type: 'change', change },
+    ...(limited ? [] : [{ type: 'text', delta: 'Updated the title.' }]),
+  ]);
+  const sent = (messages: unknown) => ({
+    path: '/assistant/turn',
+    body: {
+      provider: 'openrouter',
+      request: {
+        model: 'moonshotai/kimi-k3.1-pro',
+        system: 'Help.',
+        messages,
+        tools: [
+          ...tools.map(({ name, description, input }) => ({ name, description, input })),
+          COMPUTE_TOOL,
+          SUGGEST_TOOL,
+        ],
+        maxTokens: 4096,
+      },
+    },
+  });
+  expect(requests).toEqual([
+    sent([...history, user]),
+    sent([
+      ...history,
+      user,
+      firstTurn[1].type === 'done' ? firstTurn[1].native : null,
+      toolMessage,
+    ]),
+  ]);
 });

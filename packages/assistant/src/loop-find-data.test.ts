@@ -1,99 +1,14 @@
 /** Find-data mode of `runReply`, plus the other modes' handling of `hostTools`, driven through a scripted `ModelClient`. */
-
-import { readFileSync } from 'node:fs';
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute';
-import { assistantTools } from '@openstudio/core/assistant/tools';
-import { parseProject } from '@openstudio/core/project';
 import { describe, expect, it, vi } from 'vitest';
-import { scriptedClient } from '../test/scripted-client';
-import {
-  FIND_DATA_LIMITS,
-  FIND_DATA_PROMPT,
-  type HostTool,
-  type HostToolOutcome,
-  type ReplyOptions,
-  runReply,
-} from './loop';
-import type { NativeMessage, ToolResult, TurnEvent } from './model-client';
+import { FIND_DATA_LIMITS, FIND_DATA_PROMPT, type HostToolOutcome, runReply } from './loop';
+import { call, done, hostTool, native, setup } from './loop-find-data.test-support';
+import type { NativeMessage, ToolResult } from './model-client';
 
 const REFUSAL_WARNING =
   ' A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.';
 
-const native = (turn: number): NativeMessage => ({
-  provider: 'openai',
-  message: { role: 'assistant', turn },
-});
-const done = (turn: number, stop: 'end' | 'toolCalls' = 'end'): TurnEvent => ({
-  type: 'done',
-  stop,
-  native: native(turn),
-});
-const call = (id: string, name: string, input: unknown = { query: 'rent' }): TurnEvent => ({
-  type: 'toolCall',
-  id,
-  name,
-  input,
-});
-
 const UNKNOWN_TOOL = 'Unknown tool. Call one of the tools in this request.';
-
-const project = parseProject(
-  readFileSync(
-    new URL('../../core/src/evaluation/fixtures/revenue.studio.json', import.meta.url),
-    'utf8',
-  ),
-);
-
-/** A host tool whose `run` is `behavior`, recording each input and the signal it was given. */
-function hostTool(
-  name: string,
-  behavior: (input: unknown, signal: AbortSignal) => Promise<HostToolOutcome> = async () => ({
-    ok: true,
-    content: `${name} result`,
-  }),
-) {
-  const runs: { input: unknown; signal: AbortSignal }[] = [];
-  const tool: HostTool = {
-    definition: {
-      name,
-      description: `The ${name} host tool.`,
-      input: { type: 'object', properties: { query: { type: 'string' } } },
-    },
-    run: (input, signal) => {
-      runs.push({ input, signal });
-      return behavior(input, signal);
-    },
-  };
-  return { tool, runs };
-}
-
-/** A reply in `mode` (find-data by default) against a scripted model, with an `options.system` that must not be used. */
-function setup(
-  turns: readonly (readonly TurnEvent[])[],
-  hostTools: readonly HostTool[] | undefined,
-  mode: ReplyOptions['mode'] = 'find-data',
-) {
-  const client = scriptedClient(turns);
-  const controller = new AbortController();
-  const settled: [string, boolean][] = [];
-  const options: ReplyOptions = {
-    client,
-    model: 'test-model',
-    system: 'Edit mode system',
-    messages: [],
-    request: 'Find rent data',
-    tools: assistantTools(),
-    project: () => project,
-    apply: () => ({ ok: false, message: 'apply is unused here' }),
-    sendRows: true,
-    signal: controller.signal,
-    onEvent: () => {},
-    onToolSettled: (name, ok) => settled.push([name, ok]),
-    mode,
-    ...(hostTools === undefined ? {} : { hostTools }),
-  };
-  return { client, controller, options, settled };
-}
 
 /** The tool results the loop sent back in the request after `turn`. */
 function toolResultsAfter(s: ReturnType<typeof setup>, turn: number): ToolResult[] {
@@ -332,67 +247,6 @@ describe('find-data reply loop', () => {
     expect(s.settled).toEqual([['find_datasets', false]]);
   });
 
-  it('gives run the reply’s signal', async () => {
-    const search = hostTool('find_datasets');
-    const s = setup(
-      [[call('c1', 'find_datasets'), done(1, 'toolCalls')], [done(2)]],
-      [search.tool],
-    );
-    await runReply(s.options);
-    expect(search.runs).toHaveLength(1);
-    expect(search.runs[0].signal).toBe(s.options.signal);
-  });
-
-  it('ends stopped with the input history unchanged when the reply is aborted while a host tool is awaited', async () => {
-    const history: NativeMessage[] = [
-      { provider: 'openai', message: { role: 'user', content: 'Earlier request' } },
-      native(0),
-    ];
-    let abortWhileRunning = () => {};
-    const search = hostTool('find_datasets', async () => {
-      abortWhileRunning();
-      return { ok: true, content: 'finished after the abort' };
-    });
-    const s = setup(
-      [[call('c1', 'find_datasets'), done(1, 'toolCalls')], [done(2)]],
-      [search.tool],
-    );
-    abortWhileRunning = () => s.controller.abort();
-    const result = await runReply({ ...s.options, messages: history });
-    expect(result).toEqual({ ending: { kind: 'stopped' }, messages: history, changes: [] });
-    expect(s.client.requests).toHaveLength(1);
-  });
-
-  it('counts a host tool rejecting with the abort error as stopped', async () => {
-    let abortWhileRunning = () => {};
-    const search = hostTool('find_datasets', async (_input, signal) => {
-      abortWhileRunning();
-      throw signal.reason;
-    });
-    const s = setup(
-      [[call('c1', 'find_datasets'), done(1, 'toolCalls')], [done(2)]],
-      [search.tool],
-    );
-    abortWhileRunning = () => s.controller.abort();
-    expect(await runReply(s.options)).toEqual({
-      ending: { kind: 'stopped' },
-      messages: [],
-      changes: [],
-    });
-  });
-
-  it('rejects runReply with the error when a host tool rejects for any other reason', async () => {
-    const failure = new Error('socket hang up');
-    const search = hostTool('find_datasets', async () => {
-      throw failure;
-    });
-    const s = setup(
-      [[call('c1', 'find_datasets'), done(1, 'toolCalls')], [done(2)]],
-      [search.tool],
-    );
-    await expect(runReply(s.options)).rejects.toBe(failure);
-  });
-
   it('gives a raw-string tool input the invalid-JSON failure without running the tool', async () => {
     const search = hostTool('find_datasets');
     const s = setup(
@@ -444,27 +298,6 @@ describe('find-data reply loop', () => {
       { id: 'c1', name: 'find_datasets', content: 'found', isError: false },
       { id: 'c2', name: 'describe_dataset', content: 'described', isError: false },
     ]);
-  });
-
-  it('ends with the toolCalls limit on the 17th call in one turn', async () => {
-    expect(FIND_DATA_LIMITS).toEqual({ toolCalls: 16, turns: 12, maxTokens: 4096 });
-    const search = hostTool('find_datasets');
-    const calls = Array.from({ length: 17 }, (_, index) => call(`c${index}`, 'find_datasets'));
-    const s = setup([[...calls, done(1, 'toolCalls')]], [search.tool]);
-    expect((await runReply(s.options)).ending).toEqual({ kind: 'limit', which: 'toolCalls' });
-    expect(search.runs).toHaveLength(16);
-  });
-
-  it('ends with the turns limit on the 12th tool turn', async () => {
-    const search = hostTool('find_datasets');
-    const turns = Array.from({ length: 12 }, (_, index) => [
-      call(`c${index}`, 'find_datasets'),
-      done(index + 1, 'toolCalls'),
-    ]);
-    const s = setup(turns, [search.tool]);
-    expect((await runReply(s.options)).ending).toEqual({ kind: 'limit', which: 'turns' });
-    expect(s.client.requests).toHaveLength(12);
-    expect(search.runs).toHaveLength(12);
   });
 });
 
