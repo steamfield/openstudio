@@ -52,14 +52,18 @@ test('backup stays working until status answers, then updates the snapshot and d
 test('a signed-out refresh after a successful backup keeps sections and shows one notice under the controls', async () => {
   const server = await accountsServer();
   const send = globalThis.fetch;
+  const signedOut = Promise.withResolvers<void>();
   onTestFinished(() => {
     globalThis.fetch = send;
   });
   globalThis.fetch = async (input, init) => {
     const response = await send(input, init);
     if (String(input).endsWith('/backups') && init?.method === 'POST') {
-      expect(response.status).toBe(201);
-      await server.signOut(server.accounts.admin.email);
+      const ending =
+        response.status === 201
+          ? server.signOut(server.accounts.admin.email)
+          : Promise.reject(new Error(`The backup answered ${response.status}, not 201.`));
+      await ending.then(signedOut.resolve, signedOut.reject);
     }
     return response;
   };
@@ -68,6 +72,10 @@ test('a signed-out refresh after a successful backup keeps sections and shows on
   const backups = studio.getByRole('region', { name: 'Backups', exact: true });
   const button = backups.getByRole('button', { name: 'Back up now', exact: true });
   await button.click();
+  // The snapshot and the sign-out are server work and a Node command, both routed through the
+  // shard's shared Vitest process; on a loaded CI host they alone can use the 5 s poll. Wait for
+  // them as the first test waits for its held refresh, so the poll times only the refused refresh.
+  await signedOut.promise;
   await expect
     .poll(() => backups.getByRole('alert').element().textContent)
     .toBe('Signed out. Sign in again to save.');
