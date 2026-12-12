@@ -21,12 +21,15 @@ import { demoEntry, LIVE_UNAVAILABLE_TEXT } from '../../../demo';
 import { describeDemo } from '../../../demo/test/describe-demo';
 import {
   browserMatches,
+  drawingSize,
+  expectPhoneBoxAcross40rem,
   holdClock,
   playUntil,
   playUntilReady,
   preferReducedMotion,
-  recordBarCaptions,
+  recordDockedRun,
   region,
+  typedCaptions,
 } from '../../../demo/test/landing-demo';
 import { FAST_TIMING } from '../../../demo/test/timing';
 import {
@@ -356,9 +359,9 @@ describe('the data demo', () => {
     const server = showServerRender('Phone still');
     const still = shownChart(server);
     if (!still) throw new Error('No phone still was drawn.');
-    const stillSvg = chartSvg(still);
-    const stillBox = stillSvg.getBoundingClientRect();
-    const intrinsicHeight = stillSvg.viewBox.baseVal.height;
+    // Size only: the phone still sets its title at 21px where the live chart sets 20px, which
+    // the other landings' phone checks (drawingBox) would refuse.
+    const phone = drawingSize(chartSvg(still));
     server.element().remove();
     await render(
       <section aria-label="Phone live" style={{ paddingInline: 20 }}>
@@ -368,19 +371,7 @@ describe('the data demo', () => {
     const demo = region('Phone live');
     await expect.element(demo.getByRole('table')).toBeInTheDocument();
     await expect.element(chart(demo)).toBeVisible();
-    const measured = () => {
-      const svg = chartSvg(chart(demo).element());
-      const box = svg.getBoundingClientRect();
-      return { width: box.width, height: box.height, intrinsicHeight: svg.viewBox.baseVal.height };
-    };
-    await expect
-      .poll(measured)
-      .toEqual({ width: stillBox.width, height: stillBox.height, intrinsicHeight });
-    const phone = measured();
-    await page.viewport(768, 900);
-    await expect.poll(() => measured().height).toBeGreaterThan(phone.height);
-    await page.viewport(375, 667);
-    await expect.poll(measured).toEqual(phone);
+    await expectPhoneBoxAcross40rem(phone, () => chartSvg(chart(demo).element()), drawingSize);
   });
 
   test('fits the phone chart, bar and three title fields in one screen', async () => {
@@ -717,16 +708,6 @@ function islandHalfInViewport(island: Element): Promise<void> {
   });
 }
 
-/** A field's initial caption and each prefix of the script's typed text. */
-function fieldCaptions(label: string, text: string): string[] {
-  return [
-    `${label}`,
-    ...Array.from(text, (_, index) => `${label} ${text.slice(0, index + 1)}`).filter(
-      (value) => !value.endsWith(' '),
-    ),
-  ];
-}
-
 /** The rendered suggestions list's height, including its reserved room. */
 function suggestionsHeight(demo: Locator): number {
   return demo
@@ -894,30 +875,27 @@ describe('the stacked data demo', () => {
   test('shows every script caption in order and keeps the chart top fixed throughout a full docked run', async () => {
     const demo = await dockedDemo();
     const bar = demo.getByRole('group', { name: 'Demo controls' });
-    const recorder = recordBarCaptions(bar);
-    onTestFinished(recorder.stop);
-    const stage = stageOf(demo.getByRole('group', { name: 'Demo controls' }));
-    const offset = () =>
-      stage.getBoundingClientRect().top - demo.element().getBoundingClientRect().top;
-    const offsets = [offset()];
-    const observer = new MutationObserver(() => offsets.push(offset()));
-    observer.observe(bar.element(), { subtree: true, childList: true, characterData: true });
-    onTestFinished(() => observer.disconnect());
+    const stage = stageOf(bar);
+    const run = recordDockedRun(
+      bar,
+      () => stage.getBoundingClientRect().top - demo.element().getBoundingClientRect().top,
+    );
+    const origin = run.offsets();
     viewStage(demo);
     await playUntil(bar.getByRole('button', { name: 'Replay demo' }), { stepMs: 20 });
-    expect(recorder.captions()).toEqual([
+    expect(run.captions()).toEqual([
       '',
       'Use the sample table',
       'Bar',
-      ...DATA_EDITS.flatMap(({ party, seats }) => fieldCaptions(party, seats)),
+      ...DATA_EDITS.flatMap(({ party, seats }) => typedCaptions(party, seats)),
       'Column',
       DATA_PICK.name,
-      ...fieldCaptions('Title', DATA_TITLE),
-      ...fieldCaptions('Subtitle', DATA_SUBTITLE),
-      ...fieldCaptions('Source', DATA_SOURCE),
+      ...typedCaptions('Title', DATA_TITLE),
+      ...typedCaptions('Subtitle', DATA_SUBTITLE),
+      ...typedCaptions('Source', DATA_SOURCE),
       '',
     ]);
-    expect([...new Set(offsets)]).toEqual([offsets[0]]);
+    expect(run.offsets()).toEqual(origin);
     expect(seen(demo)).toEqual({
       tab: 'Paste a table',
       text: DATA_EDITED_CSV,

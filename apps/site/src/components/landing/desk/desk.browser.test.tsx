@@ -33,11 +33,17 @@ import {
 import { describeDemo } from '../../../demo/test/describe-demo';
 import {
   browserMatches,
+  drawingBox,
+  expectPhoneBoxAcross40rem,
   holdClock,
+  pinnedChart,
+  pinnedDrawing,
   playUntil,
   preferReducedMotion,
-  recordBarCaptions,
+  recordDockedRun,
   region,
+  scrollTopTo,
+  typedCaptions,
 } from '../../../demo/test/landing-demo';
 import { FAST_TIMING } from '../../../demo/test/timing';
 import {
@@ -680,69 +686,27 @@ describe('the stacked hero desk', () => {
     const desk = await dockedDesk();
     const bar = desk.getByRole('group', { name: 'Demo controls' });
     await expect.element(bar).toBeInTheDocument();
-    const recording = recordBarCaptions(bar);
-    onTestFinished(recording.stop);
-    const offsets: number[] = [];
-    const sample = () =>
-      offsets.push(
+    const run = recordDockedRun(
+      bar,
+      () =>
         (bar.element().parentElement?.getBoundingClientRect().top ?? 0) -
-          desk.element().getBoundingClientRect().top,
-      );
-    sample();
-    const observer = new MutationObserver(sample);
-    observer.observe(bar.element(), { subtree: true, childList: true, characterData: true });
-    onTestFinished(() => observer.disconnect());
+        desk.element().getBoundingClientRect().top,
+    );
+    const origin = run.offsets();
     showChart(desk);
     await playUntil(bar.getByRole('button', { name: 'Replay demo' }), { stepMs: 20 });
     await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(DESK_TITLE));
-    expect(recording.captions()).toEqual([
+    expect(run.captions()).toEqual([
       '',
       'Grouped column',
       'Line',
       'Refine',
-      'Title Amazon pulls away from its peers',
-      'Title',
-      'Title A',
-      'Title Am',
-      'Title Ama',
-      'Title Amaz',
-      'Title Amazo',
-      'Title Amazon',
-      'Title Amazon n',
-      'Title Amazon no',
-      'Title Amazon now',
-      'Title Amazon now o',
-      'Title Amazon now ou',
-      'Title Amazon now out',
-      'Title Amazon now outs',
-      'Title Amazon now outse',
-      'Title Amazon now outsel',
-      'Title Amazon now outsell',
-      'Title Amazon now outsells',
-      'Title Amazon now outsells A',
-      'Title Amazon now outsells Ap',
-      'Title Amazon now outsells App',
-      'Title Amazon now outsells Appl',
-      'Title Amazon now outsells Apple',
-      'Title Amazon now outsells Apple a',
-      'Title Amazon now outsells Apple an',
-      'Title Amazon now outsells Apple and',
-      'Title Amazon now outsells Apple and M',
-      'Title Amazon now outsells Apple and Me',
-      'Title Amazon now outsells Apple and Met',
-      'Title Amazon now outsells Apple and Meta',
-      'Title Amazon now outsells Apple and Meta c',
-      'Title Amazon now outsells Apple and Meta co',
-      'Title Amazon now outsells Apple and Meta com',
-      'Title Amazon now outsells Apple and Meta comb',
-      'Title Amazon now outsells Apple and Meta combi',
-      'Title Amazon now outsells Apple and Meta combin',
-      'Title Amazon now outsells Apple and Meta combine',
-      'Title Amazon now outsells Apple and Meta combined',
+      `Title ${SAMPLE_TITLE}`,
+      ...typedCaptions('Title', DESK_TITLE),
       'Highlight Amazon',
       '',
     ]);
-    expect([...new Set(offsets)]).toEqual([offsets[0]]);
+    expect(run.offsets()).toEqual(origin);
     await expect
       .poll(async () => {
         await vi.advanceTimersByTimeAsync(100);
@@ -846,12 +810,7 @@ describe('the stacked hero desk', () => {
     await page.viewport(375, 667);
     preferReducedMotion();
     const server = showServerRender('Server box', 335);
-    const still = chartSvg(chart(server).element());
-    const box = still.getBoundingClientRect();
-    const intrinsicHeight = still.viewBox.baseVal.height;
-    const stillType = [...still.querySelectorAll('text')].map(
-      (text) => getComputedStyle(text).fontSize,
-    );
+    const phone = drawingBox(chartSvg(chart(server).element()));
     server.element().remove();
     await render(
       <section aria-label="Live box" className="desk-frame" style={{ width: 335 }}>
@@ -861,26 +820,7 @@ describe('the stacked hero desk', () => {
     const desk = region('Live box');
     await expect.element(desk.getByRole('table')).toBeInTheDocument();
     await expect.element(chart(desk)).toBeVisible();
-    const measured = () => {
-      const svg = chartSvg(chart(desk).element());
-      const live = svg.getBoundingClientRect();
-      return {
-        width: live.width,
-        height: live.height,
-        intrinsicHeight: svg.viewBox.baseVal.height,
-      };
-    };
-    await expect.poll(measured).toEqual({ width: box.width, height: box.height, intrinsicHeight });
-    expect(
-      [...chartSvg(chart(desk).element()).querySelectorAll('text')]
-        .map((text) => getComputedStyle(text).fontSize)
-        .sort(),
-    ).toEqual(stillType.sort());
-    const phone = measured();
-    await page.viewport(768, 900);
-    await expect.poll(() => measured().height).toBeGreaterThan(phone.height);
-    await page.viewport(375, 667);
-    await expect.poll(measured).toEqual(phone);
+    await expectPhoneBoxAcross40rem(phone, () => chartSvg(chart(desk).element()), drawingBox);
   });
 
   test('stacked panels reserve the taller height and keep inactive controls hidden from readers and target resolution', async () => {
@@ -944,16 +884,6 @@ describe('the stacked hero desk', () => {
     await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(DESK_TITLE));
   });
 });
-
-/** The duplicate drawing is deliberately absent from the accessibility tree. */
-function pinnedChart() {
-  return page.getByRole('region', { name: 'Pinned chart', includeHidden: true });
-}
-
-/** Reads the hidden duplicate's real artwork, as the full chart helpers read the paper. */
-function pinnedDrawing() {
-  return pinnedChart().getByRole('img', { name: /^\w[\w ]* chart showing /, includeHidden: true });
-}
 
 /** The duplicate's full chart description and every series' drawn color. */
 function pinnedSeen() {
@@ -1028,11 +958,7 @@ function keyboardPlotMinimum(width: number): number {
 
 /** Places the first tab on either side of the pinned box's bottom edge. */
 function scrollTabsTo(desk: Locator, top: number) {
-  const tabs = desk.getByRole('tablist', { name: 'Inspector' }).element();
-  window.scrollTo({
-    top: tabs.getBoundingClientRect().top + window.scrollY - top,
-    behavior: 'instant',
-  });
+  scrollTopTo(desk.getByRole('tablist', { name: 'Inspector' }), top);
 }
 
 /** Every active control's viewport position and the page's exact scroll offset. */

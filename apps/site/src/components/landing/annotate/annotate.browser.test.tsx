@@ -24,13 +24,19 @@ import {
   advanceDemoClock,
   browserMatches,
   currentCaption,
+  drawingBox,
+  expectPhoneBoxAcross40rem,
   finishDockedRun,
   holdClock,
+  pinnedChart,
+  pinnedDrawing,
   playUntil,
   preferReducedMotion,
-  recordBarCaptions,
+  recordDockedRun,
   region,
+  scrollTopTo,
   stageOffset,
+  typedCaptions,
   walkScript,
 } from '../../../demo/test/landing-demo';
 import {
@@ -360,12 +366,8 @@ describe('the stacked annotate desk', () => {
       .elements()
       .find((image) => chartSvg(image).getBoundingClientRect().width > 0);
     if (!still) throw new Error('The server has no visible phone drawing.');
-    const box = chartSvg(still).getBoundingClientRect();
-    const intrinsicHeight = chartSvg(still).viewBox.baseVal.height;
-    expect(intrinsicHeight).toBe(ANNOTATE_PHONE_HEIGHT);
-    const stillType = [...chartSvg(still).querySelectorAll('text')].map(
-      (text) => getComputedStyle(text).fontSize,
-    );
+    const phone = drawingBox(chartSvg(still));
+    expect(phone.intrinsicHeight).toBe(ANNOTATE_PHONE_HEIGHT);
     server.remove();
     await render(
       <div style={{ paddingInline: 20 }}>
@@ -373,29 +375,10 @@ describe('the stacked annotate desk', () => {
       </div>,
     );
     const island = region('Live box');
-    const chart = island.getByRole('img', { name: /^Line chart showing/ });
+    const chart = liveChart(island);
     await expect.element(island.getByRole('table')).toBeInTheDocument();
     await expect.element(chart).toBeVisible();
-    const measured = () => {
-      const svg = chartSvg(chart.element());
-      const live = svg.getBoundingClientRect();
-      return {
-        width: live.width,
-        height: live.height,
-        intrinsicHeight: svg.viewBox.baseVal.height,
-      };
-    };
-    await expect.poll(measured).toEqual({ width: box.width, height: box.height, intrinsicHeight });
-    expect(
-      [...chartSvg(chart.element()).querySelectorAll('text')]
-        .map((text) => getComputedStyle(text).fontSize)
-        .sort(),
-    ).toEqual(stillType.sort());
-    const phone = measured();
-    await page.viewport(768, 900);
-    await expect.poll(() => measured().height).toBeGreaterThan(phone.height);
-    await page.viewport(375, 667);
-    await expect.poll(measured).toEqual(phone);
+    await expectPhoneBoxAcross40rem(phone, () => chartSvg(chart.element()), drawingBox);
   });
 
   it.each([
@@ -514,28 +497,18 @@ describe('the stacked annotate desk', () => {
     const bar = island.getByRole('group', { name: 'Demo controls' });
     await expect.element(bar).toBeVisible();
     await expect.element(island.getByRole('img', { name: /^Line chart showing/ })).toBeVisible();
-    const recorded = recordBarCaptions(bar);
-    const origin = stageOffset(island);
-    const offsets = new Set([origin]);
-    const observer = new MutationObserver(() => offsets.add(stageOffset(island)));
-    observer.observe(bar.element(), { childList: true, characterData: true, subtree: true });
-    onTestFinished(() => {
-      recorded.stop();
-      observer.disconnect();
-    });
+    const run = recordDockedRun(bar, () => stageOffset(island));
+    const origin = run.offsets();
     await finishDockedRun(island);
-    expect(recorded.captions()).toEqual([
+    expect(run.captions()).toEqual([
       '',
       'Highlight Amazon',
       'Add a note at Amazon’s 2024 value',
-      'Text',
-      ...Array.from(NOTE_TEXT, (_, index) => `Text ${NOTE_TEXT.slice(0, index + 1)}`).filter(
-        (value) => !value.endsWith(' '),
-      ),
+      ...typedCaptions('Text', NOTE_TEXT),
       'Drag the note to open space',
       '',
     ]);
-    expect([...offsets]).toEqual([origin]);
+    expect(run.offsets()).toEqual(origin);
     expect(panelOf(island)).toEqual({
       pressed: ['Amazon'],
       fields: [`Text: ${NOTE_TEXT}`],
@@ -830,23 +803,9 @@ describe('the stacked annotate desk', () => {
   });
 });
 
-/** The pin is an inert duplicate outside the island's accessibility tree. */
-function pinnedChart() {
-  return page.getByRole('region', { name: 'Pinned chart', includeHidden: true });
-}
-
-/** Reads only the duplicate's drawing, so the full chart cannot satisfy an assertion. */
-function pinnedDrawing() {
-  return pinnedChart().getByRole('img', { name: /^Line chart showing/, includeHidden: true });
-}
-
 /** Positions the fields at the pin boundary without focusing or moving a control. */
 function scrollPanel(island: Locator, top = 240) {
-  const panel = island.getByRole('region', { name: 'Annotate' });
-  window.scrollTo({
-    top: window.scrollY + panel.element().getBoundingClientRect().top - top,
-    behavior: 'instant',
-  });
+  scrollTopTo(island.getByRole('region', { name: 'Annotate' }), top);
 }
 
 /** A real phone island with enough surrounding page to scroll past both chart and fields. */
@@ -928,27 +887,27 @@ describe('the pinned annotate fields', () => {
     });
   });
 
-  it('keeps the edited note and highlighted line drawn at keyboard heights', async () => {
+  // How the pin follows a keyboard's height is the shared hook's, tested once in the desk landing;
+  // this keeps annotate's content in the pin at its smallest, DemoFrame's default 120px floor.
+  it('keeps the edited note and highlighted line drawn in a pin at the 120px keyboard floor', async () => {
     const island = await pinnedIsland();
     scrollPanel(island);
     await expect.element(pinnedChart()).toBeVisible();
-    for (const height of [400, 320]) {
-      await page.viewport(375, height);
-      scrollPanel(island, height - 350);
-      await expect.element(pinnedChart()).toBeVisible();
-      await expect
-        .poll(() => chartSvg(pinnedDrawing().element()).getBoundingClientRect().height)
-        .toBe(height - 200 < 120 ? 120 : height - 200);
-      const draft = `Revenue at ${height}`;
-      const field = island.getByRole('textbox', { name: 'Text', exact: true });
-      field.element().focus({ preventScroll: true });
-      await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}');
-      await userEvent.keyboard(draft);
-      await expect.element(pinnedDrawing().getByText(draft, { exact: true })).toBeVisible();
-      await expect
-        .element(pinnedDrawing().getByLabelText('Amazon: line with 6 data points', { exact: true }))
-        .toBeInTheDocument();
-    }
+    await page.viewport(375, 320);
+    scrollPanel(island, -30);
+    await expect.element(pinnedChart()).toBeVisible();
+    await expect
+      .poll(() => chartSvg(pinnedDrawing().element()).getBoundingClientRect().height)
+      .toBe(120);
+    const draft = 'Revenue at 320';
+    const field = island.getByRole('textbox', { name: 'Text', exact: true });
+    field.element().focus({ preventScroll: true });
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}');
+    await userEvent.keyboard(draft);
+    await expect.element(pinnedDrawing().getByText(draft, { exact: true })).toBeVisible();
+    await expect
+      .element(pinnedDrawing().getByLabelText('Amazon: line with 6 data points', { exact: true }))
+      .toBeInTheDocument();
   });
 });
 
