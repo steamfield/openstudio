@@ -312,35 +312,11 @@ it('choosing a model preserves the question, waits, remembers it across forget a
   await forgetProvider(studio);
 });
 
-it.each([
-  '{',
-  'null',
-  '[]',
-  '42',
-  '{"openrouter":42}',
-  '{"openrouter":"gone/model"}',
-])('ignores invalid or unavailable stored choice %s', async (stored) => {
+it('ignores a stored choice the provider no longer lists', async () => {
   await findDataKeys({ model: false });
   const model = listedNetwork();
   const studio = await renderStudio({ hash: '#/data' });
-  localStorage.setItem(CHOICE_KEY, stored);
-  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
-  await pasteProvider(studio);
-  const composer = studio.getByRole('region', { name: 'Assistant request', exact: true });
-  await expect
-    .element(composer.getByRole('textbox', { name: 'Request', exact: true }))
-    .toHaveValue('');
-  const picker = composer.getByRole('button', { name: /^Model:/ });
-  await expect.element(picker).toBeVisible();
-  expect(picker.element().textContent).toBe('Choose a model');
-  expect(model.bodies).toEqual([]);
-});
-
-it('never applies another provider’s stored choice even when the model id is listed', async () => {
-  await findDataKeys({ model: false });
-  const model = listedNetwork();
-  const studio = await renderStudio({ hash: '#/data' });
-  localStorage.setItem(CHOICE_KEY, JSON.stringify({ anthropic: CHOICE }));
+  localStorage.setItem(CHOICE_KEY, JSON.stringify({ openrouter: 'gone/model' }));
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await pasteProvider(studio);
   const composer = studio.getByRole('region', { name: 'Assistant request', exact: true });

@@ -1,25 +1,33 @@
-/** Verifies markdown replies through the real editor and assistant session. */
-import { afterEach, beforeAll, expect, it } from 'vitest';
-import { connectEndpoint, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
-import { modelText, stubFindDataModel } from '../test/find-data';
-import { renderStudio } from '../test/studio';
+/**
+ * Verifies how a markdown reply reads: `ReplyText` rendered alone in the panel's type and width.
+ * The conversation's wiring of a streamed reply into this component is
+ * `conversation.browser.test.tsx`'s.
+ */
+import '@opendata-ai/openchart-core/styles.css';
+import '../styles/app.css';
+import { afterEach, expect, it } from 'vitest';
+import { cleanup, render } from 'vitest-browser-react/pure';
+import { DEFAULT_PANEL_WIDTH } from '../editor/state/browser-settings';
 import { tokenColor } from '../test/token-color';
-import { forgetKey } from './keys/vault';
+import { ReplyText } from './ReplyText';
 
-beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
-afterEach(() => forgetKey('custom'));
+afterEach(cleanup);
 
-/** Sends model prose through the visible composer and waits for the settled reply. */
+/**
+ * Renders model prose as a settled reply inside the assistant panel's default width, with the
+ * conversation's padding and the reply article around it, and waits for React to commit it.
+ */
 async function reply(text: string) {
-  stubFindDataModel([() => modelText(text)]);
-  const studio = await renderStudio({ viewport: { width: 1440, height: 900 } });
-  await connectEndpoint(studio);
-  await studio.getByRole('textbox', { name: 'Request', exact: true }).fill('Explain the chart');
-  await studio.getByRole('button', { name: 'Send', exact: true }).click();
-  const log = studio.getByRole('log', { name: 'Conversation', exact: true });
-  const answer = log.getByRole('article', { name: 'Assistant reply', exact: true });
+  const view = await render(
+    <div className="p-3" style={{ width: DEFAULT_PANEL_WIDTH }}>
+      <article aria-label="Assistant reply" className="flex flex-col gap-2">
+        <ReplyText text={text} />
+      </article>
+    </div>,
+  );
+  const answer = view.getByRole('article', { name: 'Assistant reply', exact: true });
+  // Production React commits after `render` returns, so wait for the reply before reading it.
   await expect.element(answer).toBeInTheDocument();
-  await expect.element(log).toHaveAttribute('aria-busy', 'false');
   return answer;
 }
 
@@ -283,14 +291,15 @@ it('highlights JavaScript and CSS reply code with color only', async () => {
   }
 });
 
-it.each([
-  { language: 'js', code: 'const total = 3;', token: 'const' },
-  { language: 'SQL', code: "SELECT 'Texas'", token: 'SELECT' },
-])('highlights the explicit $language language', async ({ language, code, token }) => {
-  const answer = await reply(`\`\`\`${language}\n${code}\n\`\`\``);
-  const block = answer.getByRole('group', { name: 'Code block', exact: true });
-  expect(block.element().textContent).toBe(`${code}\n`);
-  expect(getComputedStyle(block.getByText(token, { exact: true }).element()).color).toBe(
-    tokenColor('syntax-keyword'),
-  );
+it('highlights an alias and an uppercase language tag', async () => {
+  const answer = await reply("```js\nconst total = 3;\n```\n\n```SQL\nSELECT 'Texas'\n```");
+  const blocks = answer.getByRole('group', { name: 'Code block', exact: true });
+  expect(blocks.elements().map((block) => block.textContent)).toEqual([
+    'const total = 3;\n',
+    "SELECT 'Texas'\n",
+  ]);
+  for (const [index, keyword] of ['const', 'SELECT'].entries()) {
+    const element = blocks.nth(index).getByText(keyword, { exact: true }).element();
+    expect(getComputedStyle(element).color).toBe(tokenColor('syntax-keyword'));
+  }
 });
