@@ -1,6 +1,6 @@
 /** The assistant thins an imported monthly series and removal restores its chart. */
 import { runTransforms } from '@opendata-ai/openchart-engine';
-import { afterEach, beforeAll, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, expect, test } from 'vitest';
 import {
   connectEndpoint,
   recordedReply,
@@ -9,6 +9,7 @@ import {
 } from '../test/assistant';
 import { downloadProject, goToStep, openImport } from '../test/data-step';
 import { drag, fileTransfer } from '../test/drag';
+import { stubCustomModel } from '../test/network/custom-model';
 import { recipeStep, removeStep } from '../test/recipe-controls';
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';
@@ -16,7 +17,6 @@ import { forgetKey } from './keys/vault';
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 afterEach(async () => {
   await forgetKey('custom');
-  vi.restoreAllMocks();
 });
 
 const LABEL = 'Derived: thinned to 250 points';
@@ -30,21 +30,14 @@ const csv = [
   }),
 ].join('\n');
 
-/** Supplies the model's derive call while leaving other network requests intact. */
+/** Supplies the model's derive call. */
 function stubModel(): void {
-  const responses = recordedReply({
-    name: 'recipe.derive',
-    input: { transform: { downsample: { points: 250, x: 'Date', y: 'Revenue' } } },
-  });
-  const original = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    const next = responses.shift();
-    if (!next) throw new Error('Missing recorded response.');
-    return next();
-  });
+  stubCustomModel(
+    recordedReply({
+      name: 'recipe.derive',
+      input: { transform: { downsample: { points: 250, x: 'Date', y: 'Revenue' } } },
+    }),
+  );
 }
 
 test('the assistant thins an imported series and removing the step restores its rows', async () => {

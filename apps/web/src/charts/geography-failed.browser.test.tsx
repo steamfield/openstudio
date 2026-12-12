@@ -29,6 +29,7 @@ import {
   captureProjectDownloadBytes,
   renameDocument,
 } from '../test/document-menu';
+import { stubCustomModel } from '../test/network/custom-model';
 import { openedChartId } from '../test/opened-chart-id';
 import { renderStudio } from '../test/studio';
 import { attachOpened } from './geography';
@@ -77,18 +78,9 @@ function documentMenu(studio: Awaited<ReturnType<typeof renderStudio>>, title: s
   return studio.getByRole('button', { name: `${title}, document menu`, exact: true });
 }
 
-/** Answers the assistant endpoint with `call` once, and every other request as the network does. */
+/** Answers the assistant endpoint with `call` once. */
 function replyWith(call: OperationCall) {
-  const original = globalThis.fetch;
-  const responses = recordedReply(call);
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    const next = responses.shift();
-    if (!next) throw new Error('Missing recorded response.');
-    return next();
-  });
+  stubCustomModel(recordedReply(call));
 }
 
 // This file owns a failed atlas import; no successful-load test shares its module cache.

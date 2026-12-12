@@ -6,16 +6,9 @@ import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
 import { openSentOptions, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
-import {
-  buildFindDataChart,
-  findDataKeys,
-  modelText,
-  modelTools,
-  proposalAnswers,
-  sendFindData,
-  stubFindDataModel,
-} from '../test/find-data';
+import { buildFindDataChart, findDataKeys, proposalAnswers, sendFindData } from '../test/find-data';
 import { annotatedProject } from '../test/fixtures/annotate-projects';
+import { modelText, modelTools, stubFindDataModel } from '../test/network/custom-model';
 import { candidates, openData } from '../test/one-composer';
 import { renderStudio } from '../test/studio';
 import { sectionHead } from '../test/visualize-step';

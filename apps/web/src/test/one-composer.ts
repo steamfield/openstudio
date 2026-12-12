@@ -4,13 +4,11 @@ import { openProviderMenu } from './assistant';
 import {
   buildFindDataChart,
   findDataKeys,
-  modelText,
-  modelTools,
   proposalAnswers,
   RESULT,
   sendFindData,
-  stubFindDataModel,
 } from './find-data';
+import { modelText, modelTools, stubFindDataModel } from './network/custom-model';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from './opendata';
 import type { Studio } from './visualize-step';
 

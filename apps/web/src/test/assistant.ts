@@ -4,10 +4,11 @@ import { sseResponse } from '@openstudio/assistant/test/sse';
 import { toolName } from '@openstudio/core/assistant/tools';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import { expect } from 'vitest';
+import { MODEL_ORIGIN } from './network/custom-model';
 import type { renderStudio } from './studio';
 
 /** The endpoint used by recorded assistant tests. */
-export const ASSISTANT_HOST = 'http://assistant.test';
+export const ASSISTANT_HOST = MODEL_ORIGIN;
 
 /**
  * Loads the lazily imported assistant panel and what it imports, for a file's `beforeAll`. On a cold

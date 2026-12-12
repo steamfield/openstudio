@@ -9,9 +9,6 @@ import {
   DATASET,
   FIND_REQUEST,
   findDataKeys,
-  MODEL_BASE,
-  modelText,
-  modelTools,
   OD_KEY,
   PREVIEW_SQL,
   PREVIEW_STEP,
@@ -24,8 +21,8 @@ import {
   SQL,
   sendFindData,
   sendSessionFindData,
-  stubFindDataModel,
 } from '../test/find-data';
+import { MODEL_BASE, modelText, modelTools, stubFindDataModel } from '../test/network/custom-model';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { renderStudio } from '../test/studio';
 import { buildTurnMessage } from './assistant-preview';

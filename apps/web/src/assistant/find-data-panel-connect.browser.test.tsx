@@ -10,14 +10,12 @@ import { holdAutosave } from '../test/autosave';
 import {
   buildFindDataChart,
   findDataKeys,
-  MODEL_BASE,
-  modelText,
   OD_KEY,
   proposalAnswers,
   RESULT,
   sendFindData,
-  stubFindDataModel,
 } from '../test/find-data';
+import { MODEL_BASE, modelText, stubFindDataModel } from '../test/network/custom-model';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
 import {
   CONNECT_EMAIL,

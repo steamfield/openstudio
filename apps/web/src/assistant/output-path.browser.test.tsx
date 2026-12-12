@@ -2,6 +2,7 @@
 
 import type { EmbedManifest } from '@openstudio/core/embed-folder';
 import { parseProject, serializeProject } from '@openstudio/core/project';
+import { logRequests } from '@openstudio/test-network/request-log';
 import { strFromU8, unzipSync } from 'fflate';
 import { wrap } from 'idb';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -18,56 +19,50 @@ import {
   documentTrigger,
   RENDERED_DOWNLOAD,
 } from '../test/document-menu';
+import { network } from '../test/network/browser';
+import { MODEL_BASE, MODEL_ORIGIN, stubCustomModel } from '../test/network/custom-model';
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';
 import { KEYS_DATABASE } from './keys/vault-names';
 
 const KEY = 'sk-or-SENTINEL-output-path-4792';
-const HOST = 'http://assistant.test';
 
 afterEach(async () => {
   await forgetKey('custom');
   vi.restoreAllMocks();
 });
 
+/** Serves the endpoint (one recorded reply, or the chosen failure) and logs every request sent. */
 function provider(failure?: 'refused' | 'failed' | 'broken') {
-  const requests: Request[] = [];
-  const original = globalThis.fetch;
-  const responses = recordedReply({
+  const log = logRequests(network, () => true);
+  const replies = recordedReply({
     name: 'text.set',
     input: { key: 'title', text: 'Assistant title' },
   });
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    requests.push(request.clone());
-    if (request.headers.get('authorization')?.includes(KEY)) {
-      if (request.method === 'GET') {
-        if (failure === 'refused')
-          return Response.json({ error: { message: 'Rejected credential' } }, { status: 401 });
-        if (failure === 'broken')
-          return new Response(
-            new ReadableStream({
-              pull(controller) {
-                controller.error(new Error(KEY, { cause: new Error(KEY) }));
-              },
-            }),
-            { headers: { 'content-type': 'application/json' } },
-          );
-        return Response.json({ data: [{ id: 'test-model' }] });
-      }
-      if (failure === 'failed')
-        return Response.json({ error: { message: 'Upstream unavailable' } }, { status: 500 });
-      const next = responses.shift();
-      if (!next) throw new Error('Missing recorded response.');
-      return next();
-    }
-    return original(input, init);
+  stubCustomModel(failure === 'failed' ? [failingTurn] : replies, {
+    models: () => {
+      if (failure === 'refused')
+        return Response.json({ error: { message: 'Rejected credential' } }, { status: 401 });
+      if (failure === 'broken')
+        return new Response(
+          new ReadableStream({
+            pull(controller) {
+              controller.error(new Error(KEY, { cause: new Error(KEY) }));
+            },
+          }),
+          { headers: { 'content-type': 'application/json' } },
+        );
+      return Response.json({ data: [{ id: 'test-model' }] });
+    },
   });
-  return requests;
+  return log;
 }
 
+const failingTurn = () =>
+  Response.json({ error: { message: 'Upstream unavailable' } }, { status: 500 });
+
 async function connected() {
-  const requests = provider();
+  const log = provider();
   const studio = await renderStudio({ viewport: { width: 1440, height: 900 } });
   await connectEndpoint(studio, { key: KEY });
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
@@ -77,7 +72,7 @@ async function connected() {
   await expect
     .element(studio.getByRole('log', { name: 'Conversation', exact: true }))
     .toHaveTextContent('Set a titleUpdated the title.Set the title to “Assistant title”Undo');
-  return { studio, requests };
+  return { studio, log };
 }
 
 async function records(database: string) {
@@ -182,7 +177,11 @@ test('the key stays out of projects, downloads, storage and console output', asy
     'label',
     'provider',
   ]);
-  expect(savedKey).toMatchObject({ provider: 'custom', label: '••••4792', baseUrl: `${HOST}/v1` });
+  expect(savedKey).toMatchObject({
+    provider: 'custom',
+    label: '••••4792',
+    baseUrl: `${MODEL_BASE}`,
+  });
   expect(savedKey.ciphertext).toBeInstanceOf(ArrayBuffer);
   if (!(savedKey.ciphertext instanceof ArrayBuffer)) throw new Error('Invalid ciphertext.');
   expect(new TextDecoder().decode(savedKey.ciphertext)).not.toContain(KEY);
@@ -192,22 +191,22 @@ test('the key stays out of projects, downloads, storage and console output', asy
 
 test('every request carrying the key goes to the configured provider host', async () => {
   const others = captureOtherRequests();
-  const { requests } = await connected();
-  const fetched = await Promise.all(
-    requests.map(async (request) => ({
-      request,
-      contents: `${request.url} ${JSON.stringify([...request.headers])} ${await request.text()}`,
-    })),
-  );
-  const carrying = [
-    ...fetched.map(({ request, contents }) => ({ url: request.url, contents })),
-    ...(await others()),
-  ]
+  const { log } = await connected();
+  const sent = await log.sent();
+  const toEndpoint = sent.filter(({ url }) => new URL(url).origin === MODEL_ORIGIN);
+  expect(toEndpoint.length).toBeGreaterThan(0);
+  // Every request to the endpoint carries the key, as the old handler required.
+  expect(toEndpoint.filter(({ headers }) => !headers.authorization?.includes(KEY))).toEqual([]);
+  const fetched = sent.map(({ url, headers, body }) => ({
+    url,
+    contents: `${url} ${JSON.stringify(headers)} ${JSON.stringify(body)}`,
+  }));
+  const carrying = [...fetched, ...(await others())]
     .filter(({ contents }) => contents.includes(KEY))
     .map(({ url }) => url);
   expect(carrying.length).toBeGreaterThan(0);
   expect(carrying.map((request) => new URL(request, location.href).origin)).toEqual(
-    carrying.map(() => HOST),
+    carrying.map(() => MODEL_ORIGIN),
   );
 });
 

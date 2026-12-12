@@ -11,13 +11,12 @@ import {
   DATASET,
   FIND_REQUEST,
   findDataKeys,
-  modelText,
   proposalAnswers,
   QUESTION,
   RESULT,
   sendFindData,
-  stubFindDataModel,
 } from '../test/find-data';
+import { modelText, stubFindDataModel } from '../test/network/custom-model';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
 import { tokenColor } from '../test/token-color';
 import { USE_DATA_COPY } from './assistant-copy';

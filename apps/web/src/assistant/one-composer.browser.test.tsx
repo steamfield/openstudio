@@ -14,14 +14,8 @@ import {
   warmAssistantPanel,
 } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
-import {
-  buildFindDataChart,
-  findDataKeys,
-  modelText,
-  proposalAnswers,
-  sendFindData,
-  stubFindDataModel,
-} from '../test/find-data';
+import { buildFindDataChart, findDataKeys, proposalAnswers, sendFindData } from '../test/find-data';
+import { modelText, stubFindDataModel } from '../test/network/custom-model';
 import {
   assertComposerFrame,
   candidates,

@@ -7,15 +7,8 @@ import {
   WARM_ASSISTANT_TIMEOUT,
   warmAssistantPanel,
 } from '../test/assistant';
-import {
-  buildFindDataChart,
-  findDataKeys,
-  modelText,
-  modelTools,
-  RESULT,
-  sendFindData,
-  stubFindDataModel,
-} from '../test/find-data';
+import { buildFindDataChart, findDataKeys, RESULT, sendFindData } from '../test/find-data';
+import { modelText, modelTools, stubFindDataModel } from '../test/network/custom-model';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { pressChoice } from '../test/refine-controls';
 import { renderStudio } from '../test/studio';

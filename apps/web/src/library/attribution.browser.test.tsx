@@ -3,15 +3,11 @@ import { sseResponse } from '@openstudio/assistant/test/sse';
 import { parseProject, serializeProject } from '@openstudio/core/project';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
-import { beforeAll, expect, onTestFinished, test, vi } from 'vitest';
-import {
-  ASSISTANT_HOST,
-  connectEndpoint,
-  WARM_ASSISTANT_TIMEOUT,
-  warmAssistantPanel,
-} from '../test/assistant';
+import { beforeAll, expect, test, vi } from 'vitest';
+import { connectEndpoint, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdAutosave, saveStatus } from '../test/autosave';
 import { accountsServer } from '../test/local-server';
+import { stubCustomModel } from '../test/network/custom-model';
 import { renderStudio } from '../test/studio';
 import { preview } from '../test/visualize-step';
 
@@ -179,20 +175,14 @@ test('conflict notices name the saved editor and time, including after Bea renam
 
 test('Ada’s saved panel conversation stays private and unchanged when Bea saves her own', async () => {
   const server = await accountsServer();
-  const network = globalThis.fetch;
-  globalThis.fetch = async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith(`${ASSISTANT_HOST}/`)) return network(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    return sseResponse([
-      'data: {"choices":[{"index":0,"delta":{"content":"Rainfall varies by year."},"finish_reason":null}]}\n\n',
-      'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n',
-      'data: [DONE]\n\n',
-    ]);
-  };
-  onTestFinished(() => {
-    globalThis.fetch = network;
-  });
+  stubCustomModel([
+    () =>
+      sseResponse([
+        'data: {"choices":[{"index":0,"delta":{"content":"Rainfall varies by year."},"finish_reason":null}]}\n\n',
+        'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n',
+        'data: [DONE]\n\n',
+      ]),
+  ]);
   const studio = await openRainfall(server);
   await connectEndpoint(studio);
   await studio.getByRole('textbox', { name: 'Request', exact: true }).fill('Describe my rainfall');
