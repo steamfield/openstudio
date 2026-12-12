@@ -109,8 +109,14 @@ export async function localServer() {
     await commands.localDispose(tag.token);
   });
   document.head.append(meta);
+  // `tag.token` stays the Node-side key for this server; `token` follows a restart's rotation.
+  let token = tag.token;
   return {
     ...tag,
+    /** The token the server accepts now, which changes after {@link restartWithToken}. */
+    get token() {
+      return token;
+    },
     mcp: (name: string, args: Record<string, unknown>) => commands.localMcp(tag.token, name, args),
     async blockWrites() {
       onTestFinished(() => commands.localBlockWrites(tag.token, false));
@@ -123,23 +129,43 @@ export async function localServer() {
     stop: () => commands.localStop(tag.token),
     restart: () => commands.localRestart(tag.token),
     /**
-     * Stops the server, replaces its folder's token file with `token` and starts it again, as a
-     * person who rotates the token does. The editor's next refresh reads the new token from the
-     * restarted server's page.
-     * @throws Command or filesystem errors when the server cannot stop, be rewritten or start.
+     * Stops the server, replaces its folder's token file with a new random token and starts it
+     * again, as a person who rotates the token does. The editor's next refresh reads the new
+     * token from the restarted server's page; `request` and `token` use it at once. Each call
+     * draws its own token, so parallel workers never share one in the proxy's routes.
+     * @returns The new token.
+     * @throws Command, filesystem or HTTP errors when the server cannot stop, be rewritten,
+     * start or serve its page.
      */
-    async restartWithToken(token: string) {
+    async restartWithToken() {
+      const next = randomToken();
       await commands.localStop(tag.token);
-      await commands.localWrite(tag.token, '.openstudio/token', `${token}\n`);
+      await commands.localWrite(tag.token, '.openstudio/token', `${next}\n`);
       await commands.localRestart(tag.token);
+      // Reading the restarted page through the proxy routes the new token to this server, so a
+      // helper request can carry it before the editor has refreshed.
+      const page = await fetch('/_studio/__served-page', {
+        headers: { 'X-OpenStudio-Token': tag.token },
+      });
+      const html = await page.text();
+      if (!page.ok || !html.includes(next))
+        throw new Error(`The restarted server's page (HTTP ${page.status}) lacks the new token.`);
+      token = next;
       pageServed = true;
+      return next;
     },
     request: (path: string, init: RequestInit = {}) => {
       const headers = new Headers(init.headers);
-      headers.set('X-OpenStudio-Token', tag.token);
+      headers.set('X-OpenStudio-Token', token);
       return fetch(`/_studio/v1${path}`, { ...init, headers });
     },
   };
+}
+
+/** A 64-character hex token, the shape `openstudio local` writes. */
+function randomToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /** Starts an accounts server as Ada or Bea and routes page-tag refreshes within this test iframe.

@@ -2,6 +2,7 @@
 import { playwright } from '@vitest/browser-playwright';
 import type { UserConfig } from 'vite';
 import { defineConfig, defineProject, mergeConfig } from 'vitest/config';
+import type { BrowserCommand } from 'vitest/node';
 import { localServerCommands, localServerProxy } from './src/test/local-server-commands';
 import vite from './vite.config';
 
@@ -68,7 +69,17 @@ export const projects = [
         testTimeout: 30_000,
         browser: {
           enabled: true,
-          commands: localServerCommands,
+          commands: {
+            ...localServerCommands,
+            // Chromium's media setting is otherwise fixed for the run; this reaches matchMedia
+            // and CSS @media rules alike. `apps/web/src/test/reduced-motion.ts` wraps it.
+            emulateReducedMotion: (async (
+              { page },
+              reducedMotion: 'reduce' | 'no-preference' | null,
+            ) => {
+              await page.emulateMedia({ reducedMotion });
+            }) satisfies BrowserCommand<['reduce' | 'no-preference' | null]>,
+          },
           provider: playwright(),
           instances: [{ browser: 'chromium' }],
           headless: true,
