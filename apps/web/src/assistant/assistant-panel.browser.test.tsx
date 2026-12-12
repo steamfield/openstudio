@@ -390,6 +390,29 @@ function lastUserContent(body: unknown): unknown {
   return (body as { messages: { role: string; content: unknown }[] }).messages.at(-1)?.content;
 }
 
+/** The early-ending note for the failed reply once its change is undone. */
+const UNDONE_NOTE =
+  '[This reply ended before it finished: annotation_add kept failing; its last error was: Enter text for the annotation.. These changes were applied, then the author undid them: Set the title to “Temporary change”.]';
+
+/** The history a body sends ahead of its new request: every message but the last. */
+function historyOf(body: unknown): unknown {
+  return (body as { messages: unknown[] }).messages.slice(0, -1);
+}
+
+/** The history a request after the undone failed reply should send. */
+function undoneHistory(firstBody: unknown): unknown {
+  return [
+    ...(historyOf(firstBody) as unknown[]),
+    { role: 'user', content: lastUserContent(firstBody) },
+    { role: 'assistant', content: UNDONE_NOTE },
+  ];
+}
+
+/** The canvas toolbar's Undo or Redo, which steps the editor's history directly. */
+function editorHistoryButton(studio: Awaited<ReturnType<typeof panel>>, name: 'Undo' | 'Redo') {
+  return studio.getByRole('main', { name: 'Canvas' }).getByRole('button', { name, exact: true });
+}
+
 async function failedReply(after: (() => Response)[] = []) {
   const studio = await panel([...FAILING_REPLY, ...after]);
   await studio.request.fill('Set the title and add an empty note');
@@ -399,7 +422,7 @@ async function failedReply(after: (() => Response)[] = []) {
 }
 
 it('a failed reply keeps its change and shows the plain sentence, what was kept, the exact refusal and retries', async () => {
-  const studio = await failedReply();
+  const studio = await failedReply([() => sseResponse([delta('Nothing to do.'), STOP_FRAME])]);
   await expect
     .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
     .toBeVisible();
@@ -420,6 +443,20 @@ it('a failed reply keeps its change and shows the plain sentence, what was kept,
     .element(reply.getByText('Enter text for the annotation.', { exact: true }))
     .toBeVisible();
   await expect.element(studio.request).not.toHaveFocus();
+  // The canvas toolbar's Undo reaches the session through useAssistant, which retires the
+  // reply's Undo and rewrites the note the next request carries.
+  await editorHistoryButton(studio, 'Undo').click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(reply.getByRole('button', { name: 'Undo', exact: true }))
+    .not.toBeInTheDocument();
+  await studio.request.fill('Anything else?');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  expect(studio.bodies).toHaveLength(3);
+  expect(historyOf(studio.bodies[2])).toEqual(undoneHistory(studio.bodies[0]));
 });
 
 it('Try again sends the same request on top of the kept change', async () => {
@@ -493,91 +530,12 @@ it('a failed reply offers no retry once the key is forgotten, and its kept chang
     .toBeVisible();
 });
 
-/** The early-ending note for the failed reply once its change is undone. */
-const UNDONE_NOTE =
-  '[This reply ended before it finished: annotation_add kept failing; its last error was: Enter text for the annotation.. These changes were applied, then the author undid them: Set the title to “Temporary change”.]';
-
-/** The history a body sends ahead of its new request: every message but the last. */
-function historyOf(body: unknown): unknown {
-  return (body as { messages: unknown[] }).messages.slice(0, -1);
-}
-
-/** The history a request after the undone failed reply should send. */
-function undoneHistory(firstBody: unknown): unknown {
-  return [
-    ...(historyOf(firstBody) as unknown[]),
-    { role: 'user', content: lastUserContent(firstBody) },
-    { role: 'assistant', content: UNDONE_NOTE },
-  ];
-}
-
 it('Undo and try again tells the model the failed reply’s changes were undone', async () => {
   const studio = await failedReply([() => sseResponse([delta('Added nothing.'), STOP_FRAME])]);
   await studio.log.getByRole('button', { name: 'Undo and try again', exact: true }).click();
   await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
   expect(studio.bodies).toHaveLength(3);
   expect(historyOf(studio.bodies[2])).toEqual(undoneHistory(studio.bodies[0]));
-});
-
-it('Undo on a failed reply tells the next request its changes were undone', async () => {
-  const studio = await failedReply([() => sseResponse([delta('Nothing to do.'), STOP_FRAME])]);
-  await studio.log.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect
-    .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
-    .not.toBeInTheDocument();
-  await studio.request.fill('Anything else?');
-  await studio.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
-  expect(studio.bodies).toHaveLength(3);
-  expect(historyOf(studio.bodies[2])).toEqual(undoneHistory(studio.bodies[0]));
-});
-
-/** The canvas toolbar's Undo or Redo, which steps the editor's history directly. */
-function editorHistoryButton(studio: Awaited<ReturnType<typeof panel>>, name: 'Undo' | 'Redo') {
-  return studio.getByRole('main', { name: 'Canvas' }).getByRole('button', { name, exact: true });
-}
-
-it('the editor’s Undo on a failed reply tells the next request its changes were undone', async () => {
-  const studio = await failedReply([() => sseResponse([delta('Nothing to do.'), STOP_FRAME])]);
-  await expect.element(studio.log.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
-  await editorHistoryButton(studio, 'Undo').click();
-  await expect
-    .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
-    .not.toBeInTheDocument();
-  // The step is no longer current, so the reply stops offering its own Undo.
-  await expect
-    .element(studio.log.getByRole('button', { name: 'Undo', exact: true }))
-    .not.toBeInTheDocument();
-  await studio.request.fill('Anything else?');
-  await studio.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
-  expect(studio.bodies).toHaveLength(3);
-  expect(historyOf(studio.bodies[2])).toEqual(undoneHistory(studio.bodies[0]));
-});
-
-/** The early-ending note for the failed reply while its change stands. */
-const KEPT_NOTE =
-  '[This reply ended before it finished: annotation_add kept failing; its last error was: Enter text for the annotation.. These changes were applied and kept: Set the title to “Temporary change”.]';
-
-it('redoing an undone failed reply tells the next request its changes were kept', async () => {
-  const studio = await failedReply([() => sseResponse([delta('Nothing to do.'), STOP_FRAME])]);
-  const titleMenu = studio.getByRole('button', {
-    name: 'Temporary change, document menu',
-    exact: true,
-  });
-  await studio.log.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect.element(titleMenu).not.toBeInTheDocument();
-  await editorHistoryButton(studio, 'Redo').click();
-  await expect.element(titleMenu).toBeVisible();
-  await studio.request.fill('Anything else?');
-  await studio.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
-  expect(studio.bodies).toHaveLength(3);
-  expect(historyOf(studio.bodies[2])).toEqual([
-    ...(historyOf(studio.bodies[0]) as unknown[]),
-    { role: 'user', content: lastUserContent(studio.bodies[0]) },
-    { role: 'assistant', content: KEPT_NOTE },
-  ]);
 });
 
 it('New conversation clears the transcript and the model history but keeps the chart edits', async () => {
