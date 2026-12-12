@@ -15,7 +15,6 @@ import {
   openAccountsDatabase,
 } from './accounts/bootstrap';
 import type { AccountsDeps } from './accounts/deps';
-import { defaultThemeId, setDefaultThemeId } from './accounts/workspace-settings';
 import { type AppOptions, createApp, type OperationsDeps } from './app';
 import type { AssetSource } from './assets';
 import { createAttribution } from './attribution/attribution';
@@ -32,7 +31,7 @@ import type { FileStore } from './file-store/file-store';
 import { type FolderLock, FolderLockedError, takeFolderLock } from './file-store/folder-lock';
 import { watchCharts } from './file-store/watch';
 import { FONT_FACES } from './fonts';
-import { openLocalStore } from './local-store';
+import { openAccountsThemeStore, openLocalStore } from './local-store';
 import { openLogFiles } from './log-files';
 import { createLogger, type Logger } from './logging';
 import { createRenderDeps } from './mcp/render';
@@ -40,7 +39,7 @@ import type { Site } from './public-url';
 import { purgeExpiredCharts } from './retention';
 import { startServer } from './server';
 import { readDiskSpace, storageWarning } from './system';
-import { createFileThemeStore, type FileThemeStore } from './theme-store/file-theme-store';
+import type { FileThemeStore } from './theme-store/file-theme-store';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RETENTION_MS = 30 * DAY_MS;
@@ -177,11 +176,8 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
 
     db = openAccountsDatabase(folder, args.accounts, Database);
     let accounts: AccountsDeps | undefined;
-    // Accounts are set up after the store opens, so the store reads the accounts clock once it
-    // exists; chart writes and account rows then share one clock, as createApp's routes do.
-    const now = () => (accounts ? accounts.clock.now() : Date.now());
-    store = await openLocalStore(folder, { logger, now, db }).catch((error: unknown) =>
-      folderFailure(args.folder, error),
+    store = await openLocalStore(folder, { logger, accounts: () => accounts, db }).catch(
+      (error: unknown) => folderFailure(args.folder, error),
     );
     await store.purge(Date.now() - RETENTION_MS);
     await warnDiskSpace(folder, logger);
@@ -210,15 +206,9 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       accounts.backupKey = randomBytes(32).toString('hex');
       secrets.push(accounts.backupKey);
       accountStart = await accountsStartState(accounts, secrets);
-      const accountsDb = db;
-      themes = await createFileThemeStore(folder, {
-        now: Date.now,
-        defaults: {
-          get: () => defaultThemeId(accountsDb),
-          set: (id) => setDefaultThemeId(accountsDb, id),
-        },
-        logger,
-      }).catch((error: unknown) => folderFailure(args.folder, error));
+      themes = await openAccountsThemeStore(folder, accounts, logger).catch((error: unknown) =>
+        folderFailure(args.folder, error),
+      );
     }
     const assets: AppOptions['assets'] =
       args.devProxy === undefined ? localAssets(embedded) : { devProxy: args.devProxy };
