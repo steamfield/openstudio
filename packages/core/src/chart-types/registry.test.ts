@@ -62,6 +62,34 @@ describe('gallery registry', () => {
     expect(chartTypeDef('custom')).toBeUndefined();
   });
 
+  it('names each type’s Columns roles in the order the Columns section shows them', () => {
+    expect(
+      Object.fromEntries(CHART_TYPES.map((def) => [def.id, def.roles.map((role) => role.label)])),
+    ).toEqual({
+      bar: ['Labels', 'Values'],
+      'stacked-bar': ['Labels', 'Values', 'Group by'],
+      'grouped-bar': ['Labels', 'Values', 'Group by'],
+      'split-bars': ['Labels', 'Values', 'Group by'],
+      lollipop: ['Labels', 'Values', 'Group by'],
+      dot: ['Labels', 'Values', 'Group by'],
+      range: ['Labels', 'Start', 'End'],
+      column: ['Labels', 'Values'],
+      'stacked-column': ['Labels', 'Values', 'Group by'],
+      'grouped-column': ['Labels', 'Values', 'Group by'],
+      line: ['Labels', 'Values', 'Group by'],
+      area: ['Labels', 'Values', 'Group by'],
+      'stacked-area': ['Labels', 'Values', 'Group by'],
+      pie: ['Labels', 'Values'],
+      donut: ['Labels', 'Values'],
+      'election-donut': ['Labels', 'Values'],
+      histogram: ['Values'],
+      point: ['X', 'Y', 'Size', 'Group by'],
+      table: [],
+      choropleth: [],
+      symbolMap: [],
+    });
+  });
+
   it('offers small multiples only on line, column and parts of a whole', () => {
     expect(CHART_TYPES.filter((def) => def.smallMultiples).map((def) => def.id)).toEqual([
       'column',

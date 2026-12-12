@@ -62,13 +62,10 @@ test('chart types are grouped in gallery order, with only the current gallery ti
   await expect.element(selected).toHaveAccessibleName('Line');
 });
 
+// One row per drawing path: a chart redraws in place, a table replaces the drawing. Each type's
+// build is pinned in `packages/core/src/chart-types`.
 for (const [group, name, image] of [
-  ['Bars', 'Bar', /^Bar chart showing/],
-  ['Columns', 'Column', /^Bar chart showing/],
-  ['Lines and areas', 'Area', /^Area chart showing/],
   ['Parts of a whole', 'Pie', /^Pie chart showing/],
-  ['Distribution', 'Histogram', /^Histogram showing/],
-  ['Correlation', 'Scatter', /^Scatter plot showing/],
   ['Tables and maps', 'Table', null],
 ] as const) {
   test(`picking a tile in ${group} redraws the chart and selects ${name}`, async () => {
@@ -189,23 +186,18 @@ test('choosing Area changes the chart and Undo restores Line, title and data', a
     .toBeVisible();
 });
 
+// The ranking for each kind of data is `packages/core/src/chart-types/suggest.test.ts`. These rows
+// keep the In use mark and the row's place above the groups, and an imported table's profile
+// reaching the row under the gallery's names (`point` shows as Scatter).
 for (const [profile, contents, names] of [
   ['dates take precedence over text', null, ['Line', 'Area', 'Column']],
-  ['text and numbers', 'Label,Value\nA,10\nB,20', ['Bar', 'Column', 'Donut']],
   ['two numbers', 'First,Second\n1,10\n2,20', ['Scatter', 'Histogram']],
-  ['one number', 'Value\n10\n20', ['Histogram']],
-  ['text only', 'Label\nAlpha\nBeta', []],
 ] as const) {
   test(`the suggestion row shows up to three tiles in ranking order: ${profile}`, async () => {
     const studio = await renderStudio({ hash: contents ? '#/data' : chartType });
     if (contents) await importData(studio, contents);
     await goToTab(studio, 'Chart type');
     const row = suggestions(studio);
-    if (!names.length) {
-      await expect.element(row.getByRole('row')).not.toBeInTheDocument();
-      await expect.element(tile(studio, 'Tables and maps', 'Table')).toBeVisible();
-      return;
-    }
     await expect.element(row.getByRole('row')).toHaveLength(names.length);
     for (const [index, name] of names.entries())
       await expect.element(row.getByRole('row').nth(index)).toHaveAccessibleName(name);

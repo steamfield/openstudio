@@ -21,10 +21,7 @@ async function openColumns(type = 'Line') {
     JSON.stringify({
       ...rates,
       animation: false,
-      data:
-        type === 'Range plot'
-          ? rows.map((row, index) => ({ ...row, Region: `Region ${index}` }))
-          : rows,
+      data: rows,
       encoding: { x: rates.encoding.x, y: rates.encoding.y },
     }),
   );
@@ -46,17 +43,17 @@ async function expectRoles(studio: Studio, roles: readonly string[]) {
     await expect.element(pickers.nth(index)).toHaveAccessibleName(new RegExp(`(^|\\s)${role}$`));
 }
 
+// Every type's role labels and their order are pinned in
+// `packages/core/src/chart-types/registry.test.ts`; Columns draws them as the registry lists them.
+// These rows keep the two picker kinds: Values (several columns) and the single-column pickers.
 for (const [type, roles] of [
   ['Bar', ['Labels', 'Values']],
-  ['Grouped bar', ['Labels', 'Values', 'Group by']],
   ['Scatter', ['X', 'Y', 'Size', 'Group by']],
-  ['Range plot', ['Labels', 'Start', 'End']],
-  ['Histogram', ['Values']],
 ] as const) {
   test(`${type} shows only its Columns roles: ${roles.join(', ')}`, async () => {
     const studio = await openColumns(type);
     await expectRoles(studio, roles);
-    if (type === 'Bar' || type === 'Grouped bar') {
+    if (type === 'Bar') {
       await expect.element(select(studio, 'Values')).toHaveTextContent('Rate');
       await expect
         .element(select(studio, 'Values'))

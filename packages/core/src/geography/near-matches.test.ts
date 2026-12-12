@@ -235,6 +235,13 @@ describe('near matches', () => {
     ]);
   });
 
+  it('gives each unmatched place of one table its own near matches, closest first, and none to one with none', () => {
+    expect(nearOf(['Texas', 'W. Virginia', 'Narnia'], states)).toEqual([
+      { place: 'W. Virginia', near: ['West Virginia', 'Virginia'] },
+      { place: 'Narnia', near: [] },
+    ]);
+  });
+
   it('keeps a region another row matched, flagged as taken', () => {
     expect(nearOf(['Pennsylvania', 'Pennsylvnia', 'W. Virginia', 'West Virginia'], states)).toEqual(
       [
