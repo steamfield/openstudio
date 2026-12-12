@@ -18,6 +18,28 @@ export type Check = {
   scope?: { role: 'group' | 'grid' | 'radiogroup'; name: string | RegExp };
 };
 
+/**
+ * The rows that press their change a second time from another Visualize tab. The press has to
+ * bring its destination back (route, tab and section) and each mark consumer has to show the new
+ * mark (and its `ref`) on a panel that was hidden when the mark arrived. Visualize panels stay
+ * mounted across tab switches, so this is not a remount check. One row per consumer, per ref
+ * kind, and per non-Visualize route is enough; every other row stops after the first pass.
+ */
+export const SECOND_PASS: ReadonlySet<OperationName> = new Set<OperationName>([
+  'data.setFilter', // the Data route
+  'layout.setHeight', // the null route: the Height field sits in the canvas toolbar
+  'layout.setMotion', // LayoutTab
+  'columns.setSmallMultiples', // ColumnsSection
+  'axis.setTitle', // RefineSections, with an axis ref
+  'legend.setPosition', // RefineSections, with the legend ref
+  'lines.setSeriesStyle', // RefineSections, with a series ref
+  'annotation.update', // AnnotateTab, with an annotation ref
+  'text.set', // AnnotateTab, with a chrome ref
+  'tableColumn.setHeading', // TableRefine, with a column ref
+  'map.setKeys', // MapRefine
+  'map.setPalette', // LegacyMapRefine
+]);
+
 /** The data destination control cases. */
 export const dataChecks: Partial<Record<OperationName, Check[]>> = {
   'data.setColumnType': [
