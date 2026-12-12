@@ -2359,67 +2359,83 @@ describe('chaptered demos', () => {
     expect(input.hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
   });
 
-  test('dropFile carries a file from outside the island, drops once without DOM events, and forwards the same payload without a pointer', async () => {
-    holdClock();
-    const file: DemoFile = {
-      name: 'data.csv',
-      type: 'text/csv',
-      text: 'x,y\n1,2',
-      rows: [{ x: 1, y: 2 }],
-    };
-    const script = [dropFile({ role: 'textbox', name: 'Title' }, file)];
+  const droppedFile: DemoFile = {
+    name: 'data.csv',
+    type: 'text/csv',
+    text: 'x,y\n1,2',
+    rows: [{ x: 1, y: 2 }],
+  };
+  /** A paused island whose script drops `droppedFile` on the Title field. */
+  function dropFixture(drawPointer: boolean) {
     const transfers: NonNullable<FixtureProps['transfers']> = [];
     const trace: string[] = [];
     const linked = connection();
     const fixture: FixtureProps = {
       label: 'File',
       autoplay: false,
-      script,
+      script: [dropFile({ role: 'textbox', name: 'Title' }, droppedFile)],
       timing: { ...STEADY, moveMs: 400 },
       transfers,
       trace,
       connect: linked.connect,
+      drawPointer,
     };
-    const screen = await render(<Fixture {...fixture} />);
+    return { fixture, transfers, trace, linked };
+  }
+
+  test('the cursor carries a file in from outside the island with its name showing', async () => {
+    holdClock();
+    const { fixture, linked } = dropFixture(true);
+    await render(<Fixture {...fixture} />);
     const region = island('File');
     await motionReady(region);
     const tools = await loadMotionTools();
     const cursor = linked.player.cursorRef.current;
     if (!tools || !cursor) throw new Error('The fine pointer did not mount');
     const carrier = gsapCursor(cursor, region.element() as HTMLElement, tools);
-    carrier.carry(file);
+    await expect
+      .element(region.getByText(droppedFile.name, { exact: true }))
+      .not.toBeInTheDocument();
+    carrier.carry(droppedFile);
     expect({
       x: tools.gsap.getProperty(cursor, 'x'),
       y: tools.gsap.getProperty(cursor, 'y'),
     }).toEqual({ x: -40, y: (region.element() as HTMLElement).clientHeight * 0.5 });
-    await expect.element(region.getByText(file.name, { exact: true })).toBeVisible();
-    carrier.carry(null);
-    carrier.hide();
+    await expect.element(region.getByText(droppedFile.name, { exact: true })).toBeVisible();
+  });
+
+  test('dropFile with a pointer drops the file once and dispatches no DOM events', async () => {
+    holdClock();
+    const { fixture, transfers, trace, linked } = dropFixture(true);
+    await render(<Fixture {...fixture} />);
+    const region = island('File');
+    await motionReady(region);
     const events = watchTransferEvents();
     linked.player.play();
-    await expect.element(region.getByText(file.name, { exact: true })).toBeVisible();
+    await expect.element(region.getByText(droppedFile.name, { exact: true })).toBeVisible();
     await status(region, 'done');
-    expect(seen(region)).toEqual(view({ ...START, saved: file.name }));
-    expect(transfers).toEqual([{ kind: 'drop', payload: file, pressed: true, arrived: true }]);
+    expect(seen(region)).toEqual(view({ ...START, saved: droppedFile.name }));
+    expect(transfers).toEqual([{ kind: 'drop', payload: droppedFile, pressed: true, arrived: true }]);
+    expect(trace).toEqual(['reset', `drop:${JSON.stringify(droppedFile)}`]);
     expect(events).toEqual([]);
-    await screen.rerender(<Fixture {...fixture} drawPointer={false} />);
-    await status(region, 'done');
+  });
+
+  test('dropFile without a pointer forwards the same payload, unarrived, with no DOM events', async () => {
+    holdClock();
+    const { fixture, transfers, trace, linked } = dropFixture(false);
+    await render(<Fixture {...fixture} />);
+    const region = island('File');
+    await expect.element(control(region, 'Play demo')).toBeVisible();
     expect(cursorIn(region).query()).toBeNull();
-    linked.player.replay();
-    await status(region, 'playing');
+    const events = watchTransferEvents();
+    linked.player.play();
     await status(region, 'done');
+    expect(seen(region)).toEqual(view({ ...START, saved: droppedFile.name }));
     expect(transfers).toEqual([
-      { kind: 'drop', payload: file, pressed: true, arrived: true },
-      { kind: 'drop', payload: file, pressed: true, arrived: false },
+      { kind: 'drop', payload: droppedFile, pressed: true, arrived: false },
     ]);
-    expect(trace).toEqual([
-      'reset',
-      `drop:${JSON.stringify(file)}`,
-      'reset',
-      `drop:${JSON.stringify(file)}`,
-    ]);
+    expect(trace).toEqual(['reset', `drop:${JSON.stringify(droppedFile)}`]);
     expect(events).toEqual([]);
-    expect(seen(region)).toEqual(view({ ...START, saved: file.name }));
   });
 
   test('measured drag resolves its offset after travel once and Pause holds the cursor and every drag frame', async () => {
