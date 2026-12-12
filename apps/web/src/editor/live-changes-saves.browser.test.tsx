@@ -3,11 +3,14 @@
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { chartTitle } from '@openstudio/library/chart-record';
+import { HttpResponse } from 'msw';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { announceLibraryChange, onLibraryChange } from '../charts/library-events';
 import { holdAutosave, saveStatus } from '../test/autosave';
 import { renameDocument } from '../test/document-menu';
+import { network } from '../test/network/browser';
+import { forward, localRoute } from '../test/network/local-server';
 import { renderStudio } from '../test/studio';
 import { expectTooltip } from '../test/tooltip';
 import {
@@ -24,8 +27,8 @@ test('an own save keeps its editor undo step when its event arrives before the s
   const responseReady = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   onTestFinished(() => release.resolve());
-  const trace = traceRequests(async (init) => {
-    if (init?.method === 'PUT') {
+  const trace = traceRequests(async (request) => {
+    if (request.method === 'PUT') {
       responseReady.resolve();
       await release.promise;
     }
@@ -111,19 +114,21 @@ test('a stopped edit saves after reconnect with no new edit and clears the stopp
 test('an outside event during an in-flight save waits for the save to settle before reloading', async () => {
   const initial = newProject(structuredClone(revenueSpec));
   let intercept = false;
-  const network = globalThis.fetch.bind(globalThis);
   const responseReady = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   onTestFinished(() => release.resolve());
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const response = await network(input, init);
-    if (intercept && init?.method === 'PUT') {
-      responseReady.resolve();
-      await release.promise;
-    }
-    return response;
-  });
-  onTestFinished(() => fetch.mockRestore());
+  network.use(
+    localRoute(
+      'PUT',
+      () => intercept,
+      async ({ request }) => {
+        const response = await forward(request);
+        responseReady.resolve();
+        await release.promise;
+        return response;
+      },
+    ),
+  );
   const studio = await renderStudio({ store: 'local', hash: '#/data', project: initial });
   intercept = true;
   await renameDocument(studio, 'Save in flight');
@@ -178,17 +183,18 @@ test('a write whose response was lost is saved on reconnect without another revi
   const initial = newProject(structuredClone(revenueSpec));
   const project = titled(initial, 'Landed before the response was lost');
   let loseResponse = false;
-  const network = globalThis.fetch.bind(globalThis);
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const response = await network(input, init);
-    if (loseResponse && init?.method === 'PUT') {
-      loseResponse = false;
-      await response.body?.cancel();
-      throw new TypeError('The connection closed before the save response arrived.');
-    }
-    return response;
-  });
-  onTestFinished(() => fetch.mockRestore());
+  network.use(
+    localRoute(
+      'PUT',
+      () => loseResponse,
+      async ({ request }) => {
+        loseResponse = false;
+        const response = await forward(request);
+        await response.body?.cancel();
+        return HttpResponse.error();
+      },
+    ),
+  );
   const studio = await renderStudio({ store: 'local', hash: '#/data', project: initial });
   if (!studio.local) throw new Error('Expected a local server.');
   loseResponse = true;
@@ -232,22 +238,24 @@ test('a conditional PUT conflict adopts an identical project that already landed
   const initial = newProject(structuredClone(revenueSpec));
   let race = false;
   const statuses: number[] = [];
-  const network = globalThis.fetch.bind(globalThis);
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    if (race && init?.method === 'PUT') {
-      race = false;
-      const headers = new Headers(init.headers);
-      headers.set('If-Match', '*');
-      const landed = await network(input, { ...init, headers });
-      statuses.push(landed.status);
-      await landed.body?.cancel();
-      const stale = await network(input, init);
-      statuses.push(stale.status);
-      return stale;
-    }
-    return network(input, init);
-  });
-  onTestFinished(() => fetch.mockRestore());
+  network.use(
+    localRoute(
+      'PUT',
+      () => race,
+      async ({ request }) => {
+        race = false;
+        const stale = request.clone();
+        const headers = new Headers(request.headers);
+        headers.set('If-Match', '*');
+        const landed = await forward(request, headers);
+        statuses.push(landed.status);
+        await landed.body?.cancel();
+        const refused = await forward(stale);
+        statuses.push(refused.status);
+        return refused;
+      },
+    ),
+  );
   const studio = await renderStudio({ store: 'local', hash: '#/data', project: initial });
   if (!studio.local) throw new Error('Expected a local server.');
   race = true;

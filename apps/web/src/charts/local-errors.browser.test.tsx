@@ -6,6 +6,8 @@ import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
 import { saveStatus } from '../test/autosave';
 import { renameDocument } from '../test/document-menu';
+import { network } from '../test/network/browser';
+import { forward, isPageRequest, localRoute, requestPath } from '../test/network/local-server';
 import { renderStudio } from '../test/studio';
 import { createChartSession, openChart } from './chart-session';
 import { LIBRARY_CHANNEL, onLibraryChange, onStoreReconnect } from './library-events';
@@ -21,15 +23,19 @@ function chartId() {
 }
 
 function observeFailure(method: string) {
-  const network = globalThis.fetch.bind(globalThis);
   const failures: { status: number; body: unknown }[] = [];
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const response = await network(input, init);
-    if (init?.method === method && response.status === 500)
-      failures.push({ status: response.status, body: await response.clone().json() });
-    return response;
-  });
-  onTestFinished(() => fetch.mockRestore());
+  network.use(
+    localRoute(
+      method,
+      () => true,
+      async ({ request }) => {
+        const response = await forward(request);
+        if (response.status === 500)
+          failures.push({ status: response.status, body: await response.clone().json() });
+        return response;
+      },
+    ),
+  );
   return failures;
 }
 
@@ -128,7 +134,6 @@ test('a failed save keeps the edited canvas and shows a next step without server
 // Only the server boundary is replaced: the app still uses openStore, its real shared
 // token holder, the HTTP store and the stream. Chart requests reach the real local server.
 function refreshConnection(differentFolder = false, trigger: 'stream' | 'save' = 'stream') {
-  const network = globalThis.fetch.bind(globalThis);
   const release = Promise.withResolvers<void>();
   onTestFinished(() => release.resolve());
   let intercepted = false;
@@ -141,43 +146,52 @@ function refreshConnection(differentFolder = false, trigger: 'stream' | 'save' =
       if (intercepted || trigger === 'save') reconnected.resolve();
     }),
   );
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const path = String(input);
-    const token = new Headers(init?.headers).get('X-OpenStudio-Token');
-    if (path.endsWith('/events')) streamSignal = init?.signal;
-    if (
-      !intercepted &&
-      (trigger === 'stream' ? path.endsWith('/events') : armed && init?.method === 'PUT')
-    ) {
-      intercepted = true;
-      await release.promise;
-      requests.push({ path, token, ...(init?.method ? { method: init.method } : {}) });
-      return new Response(null, { status: 403 });
-    }
-    if (path === './') {
-      requests.push({ path, token, ...(init?.method ? { method: init.method } : {}) });
-      const content = document.querySelector<HTMLMetaElement>(
-        'meta[name="openstudio-server"]',
-      )?.content;
-      if (!content) throw new Error('Expected the local server tag.');
-      const tag = JSON.parse(content);
-      tag.token = 'refreshed-token';
-      if (differentFolder) tag.folder = '/another-folder';
-      return new Response(`<meta name="openstudio-server" content='${JSON.stringify(tag)}'>`);
-    }
-    if (intercepted && token === 'refreshed-token') {
-      requests.push({ path, token, ...(init?.method ? { method: init.method } : {}) });
-      const content = document.querySelector<HTMLMetaElement>(
-        'meta[name="openstudio-server"]',
-      )?.content;
-      if (!content) throw new Error('Expected the local server tag.');
-      const headers = new Headers(init?.headers);
-      headers.set('X-OpenStudio-Token', JSON.parse(content).token);
-      return network(input, { ...init, headers });
-    }
-    return network(input, init);
-  });
-  onTestFinished(() => fetch.mockRestore());
+  network.use(
+    localRoute(
+      '*',
+      () => true,
+      async ({ request }) => {
+        const path = requestPath(request);
+        const token = request.headers.get('X-OpenStudio-Token');
+        const sent = {
+          path,
+          token,
+          ...(request.method === 'GET' ? {} : { method: request.method }),
+        };
+        if (path.endsWith('/events')) streamSignal = request.signal;
+        if (
+          !intercepted &&
+          (trigger === 'stream' ? path.endsWith('/events') : armed && request.method === 'PUT')
+        ) {
+          intercepted = true;
+          await release.promise;
+          requests.push(sent);
+          return new Response(null, { status: 403 });
+        }
+        if (isPageRequest(request)) {
+          requests.push(sent);
+          const content = document.querySelector<HTMLMetaElement>(
+            'meta[name="openstudio-server"]',
+          )?.content;
+          if (!content) throw new Error('Expected the local server tag.');
+          const tag = JSON.parse(content);
+          tag.token = 'refreshed-token';
+          if (differentFolder) tag.folder = '/another-folder';
+          return new Response(`<meta name="openstudio-server" content='${JSON.stringify(tag)}'>`);
+        }
+        if (intercepted && token === 'refreshed-token') {
+          requests.push(sent);
+          const content = document.querySelector<HTMLMetaElement>(
+            'meta[name="openstudio-server"]',
+          )?.content;
+          if (!content) throw new Error('Expected the local server tag.');
+          const headers = new Headers(request.headers);
+          headers.set('X-OpenStudio-Token', JSON.parse(content).token);
+          return forward(request, headers);
+        }
+      },
+    ),
+  );
   return {
     release() {
       armed = true;

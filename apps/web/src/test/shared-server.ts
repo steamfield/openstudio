@@ -16,6 +16,7 @@ import type { ThemeRecord } from '@openstudio/library/theme-types';
 import type { ChartMeta } from '@openstudio/library/types';
 import { afterAll, expect, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
+import { routeServedPage } from './network/local-server';
 
 /** What a shared-server test reads about its server. */
 export interface SharedAccountsServer {
@@ -117,20 +118,9 @@ function attachPage(server: RunningServer): () => void {
   meta.name = 'openstudio-server';
   meta.content = JSON.stringify(server.tag);
   document.head.append(meta);
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = (input, init) =>
-    input === './'
-      ? originalFetch('/_studio/__served-page', {
-          ...init,
-          headers: {
-            ...Object.fromEntries(new Headers(init?.headers)),
-            'X-OpenStudio-Token': server.key,
-          },
-        })
-      : originalFetch(input, init);
+  routeServedPage(server.key);
   return () => {
     meta.remove();
-    globalThis.fetch = originalFetch;
   };
 }
 
@@ -139,9 +129,9 @@ function attachPage(server: RunningServer): () => void {
  * calls first to use it. The server starts on first use, so a filtered run starts only the
  * servers its tests need, and stops after the file.
  *
- * The returned function must run in the test body, before `renderStudio` and before the test
- * replaces `fetch`: its cleanup is registered with `onTestFinished`, which Vitest runs in reverse
- * order, so it runs after `renderStudio`'s unmount save and after the test restores `fetch`.
+ * The returned function must run in the test body, before `renderStudio`: its cleanup is
+ * registered with `onTestFinished`, which Vitest runs in reverse order, so it runs after
+ * `renderStudio`'s unmount save.
  *
  * @throws Command errors when the server cannot start. The returned function throws an
  * assertion error when an earlier test left the server changed, and its cleanup fails the test

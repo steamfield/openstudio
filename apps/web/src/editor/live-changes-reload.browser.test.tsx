@@ -12,6 +12,8 @@ import { addTypedNote, annotationRow } from '../test/annotate-step';
 import { holdAutosave, saveStatus } from '../test/autosave';
 import { holdChartLock } from '../test/chart-lock';
 import { renameDocument } from '../test/document-menu';
+import { network } from '../test/network/browser';
+import { forward, localRoute, logLocalServer } from '../test/network/local-server';
 import { renderStudio } from '../test/studio';
 import { expectTooltip } from '../test/tooltip';
 import { AUTOSAVE_DELAY_MS } from './autosave';
@@ -181,26 +183,24 @@ test('an outside write loses no LiveInput frame racing the autosave debounce and
   let holdPut = false;
   let trackReload = false;
   const reloads: string[] = [];
-  const network = globalThis.fetch.bind(globalThis);
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const url = new URL(String(input), location.origin);
-    if (trackReload && (init?.method ?? 'GET') === 'GET' && /\/charts\/[^/]+$/.test(url.pathname))
-      reloads.push(url.pathname);
-    const response = await network(input, init);
-    if (holdPut && init?.method === 'PUT') {
-      holdPut = false;
-      const read = response.text.bind(response);
-      const text = vi.spyOn(response, 'text').mockImplementation(async () => {
-        const result = await read();
-        responseReady.resolve();
-        await release.promise;
-        return result;
-      });
-      onTestFinished(() => text.mockRestore());
-    }
-    return response;
-  });
-  onTestFinished(() => fetch.mockRestore());
+  network.use(
+    localRoute(
+      '*',
+      () => true,
+      async ({ request }) => {
+        const { pathname } = new URL(request.url);
+        if (trackReload && request.method === 'GET' && /\/charts\/[^/]+$/.test(pathname))
+          reloads.push(pathname);
+        if (holdPut && request.method === 'PUT') {
+          holdPut = false;
+          const response = await forward(request);
+          responseReady.resolve();
+          await release.promise;
+          return response;
+        }
+      },
+    ),
+  );
   const studio = await renderStudio({
     store: 'local',
     project: initial,
@@ -237,18 +237,7 @@ test('an outside write loses no LiveInput frame racing the autosave debounce and
 
 test('focusing an untouched commit-on-blur field accepts its outside value and blur writes nothing', async () => {
   const initial = newProject(structuredClone(revenueSpec));
-  let tracking = false;
-  const requests: { method: string; path: string }[] = [];
-  const network = globalThis.fetch.bind(globalThis);
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-    if (tracking)
-      requests.push({
-        method: init?.method ?? 'GET',
-        path: new URL(String(input), location.origin).pathname,
-      });
-    return network(input, init);
-  });
-  onTestFinished(() => fetch.mockRestore());
+  const log = logLocalServer(network);
   const studio = await renderStudio({
     store: 'local',
     project: initial,
@@ -267,11 +256,13 @@ test('focusing an untouched commit-on-blur field accepts its outside value and b
   if (route.name !== 'chart') throw new Error('Expected an open chart.');
   const before = await (await studio.local.request(`/charts/${route.id}`)).json();
   holdAutosave();
-  tracking = true;
+  const trackedFrom = (await log.sent()).length;
   await studio.userEvent.tab();
   vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
   await expect.element(alt).toHaveValue('This description was written outside');
-  tracking = false;
+  const requests = (await log.sent())
+    .slice(trackedFrom)
+    .map(({ method, url }) => ({ method, path: new URL(url).pathname }));
   expect(requests).toEqual([]);
   expect(await (await studio.local.request(`/charts/${route.id}`)).json()).toEqual(before);
   expect(await studio.local.readFile(path())).toBe(pretty(outside));
