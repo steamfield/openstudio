@@ -5,14 +5,25 @@ import { newProject, parseProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { chartTitle } from '@openstudio/library/chart-record';
 import { FOLDER_CHANGED_MESSAGE } from '@openstudio/library/errors';
-import { expect, onTestFinished, test, vi } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { claimChart } from '../charts/chart-lock';
 import { announceFolderChanged } from '../charts/library-events';
 import { holdAutosave, saveStatus } from '../test/autosave';
 import { cell } from '../test/grid';
+import { network } from '../test/network/browser';
+import {
+  forward,
+  jsonBody,
+  LOCAL_API_PATH,
+  localRoute,
+  type PresenceReport,
+  requestPath,
+} from '../test/network/local-server';
 import { renderStudio } from '../test/studio';
 import { change, chartId, currentId, title, titleChange } from './outside-change.test-support';
+
+const PRESENCE_PATH = `${LOCAL_API_PATH}/presence`;
 
 test('an open request for this tab saves the current chart before navigating', async () => {
   const reports: {
@@ -22,30 +33,30 @@ test('an open request for this tab saves the current chart before navigating', a
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   onTestFinished(() => release.resolve());
-  const network = globalThis.fetch.bind(globalThis);
   let leavingId: string | null = null;
   let tracing = true;
-  // The HTTP store captures fetch at bootstrap. Install the leave-save gate before mounting,
-  // and arm it only after bootstrap's seed writes have finished.
-  const gate = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    const body =
-      tracing && request.url.includes('/_studio/v1/presence') && request.method === 'PUT'
-        ? await request.clone().json()
-        : null;
-    const response = await network(input, init);
-    if (body && response.ok) reports.push({ body, keepalive: request.keepalive });
-    if (
-      leavingId &&
-      String(input).includes(`/_studio/v1/charts/${leavingId}`) &&
-      init?.method === 'PUT'
-    ) {
-      started.resolve();
-      await release.promise;
-    }
-    return response;
-  });
-  onTestFinished(() => gate.mockRestore());
+  // Arm the leave-save gate only after bootstrap's seed writes have finished.
+  network.use(
+    localRoute(
+      '*',
+      (path) =>
+        path === PRESENCE_PATH ||
+        (leavingId !== null && path.includes(`${LOCAL_API_PATH}/charts/${leavingId}`)),
+      async ({ request }) => {
+        const body =
+          tracing && request.method === 'PUT' && requestPath(request) === PRESENCE_PATH
+            ? await jsonBody<PresenceReport>(request)
+            : null;
+        const response = await forward(request);
+        if (body && response.ok) reports.push({ body, keepalive: request.keepalive });
+        if (leavingId && request.method === 'PUT' && requestPath(request) !== PRESENCE_PATH) {
+          started.resolve();
+          await release.promise;
+        }
+        return response;
+      },
+    ),
+  );
   const studio = await renderStudio({ store: 'local' });
   if (!studio.local) throw new Error('Expected local server');
   const id = chartId();
@@ -81,30 +92,30 @@ test('the latest of two open requests during a held save is the chart that opens
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   onTestFinished(() => release.resolve());
-  const network = globalThis.fetch.bind(globalThis);
   let leavingId: string | null = null;
   let tracing = true;
-  // The HTTP store captures fetch at bootstrap. Install the leave-save gate before mounting,
-  // and arm it only after bootstrap's seed writes have finished.
-  const gate = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    const body =
-      tracing && request.url.includes('/_studio/v1/presence') && request.method === 'PUT'
-        ? await request.clone().json()
-        : null;
-    const response = await network(input, init);
-    if (body && response.ok) reports.push({ body, keepalive: request.keepalive });
-    if (
-      leavingId &&
-      String(input).includes(`/_studio/v1/charts/${leavingId}`) &&
-      init?.method === 'PUT'
-    ) {
-      started.resolve();
-      await release.promise;
-    }
-    return response;
-  });
-  onTestFinished(() => gate.mockRestore());
+  // Arm the leave-save gate only after bootstrap's seed writes have finished.
+  network.use(
+    localRoute(
+      '*',
+      (path) =>
+        path === PRESENCE_PATH ||
+        (leavingId !== null && path.includes(`${LOCAL_API_PATH}/charts/${leavingId}`)),
+      async ({ request }) => {
+        const body =
+          tracing && request.method === 'PUT' && requestPath(request) === PRESENCE_PATH
+            ? await jsonBody<PresenceReport>(request)
+            : null;
+        const response = await forward(request);
+        if (body && response.ok) reports.push({ body, keepalive: request.keepalive });
+        if (leavingId && request.method === 'PUT' && requestPath(request) !== PRESENCE_PATH) {
+          started.resolve();
+          await release.promise;
+        }
+        return response;
+      },
+    ),
+  );
   const studio = await renderStudio({ store: 'local' });
   if (!studio.local) throw new Error('Expected local server');
   const id = chartId();
@@ -167,20 +178,18 @@ test('Back leaves during a held save and the unmount save still lands', async ()
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   onTestFinished(() => release.resolve());
-  const network = globalThis.fetch.bind(globalThis);
   let leavingId: string | null = null;
-  const gate = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    if (
-      leavingId &&
-      String(input).includes(`/_studio/v1/charts/${leavingId}`) &&
-      init?.method === 'PUT'
-    ) {
-      started.resolve();
-      await release.promise;
-    }
-    return network(input, init);
-  });
-  onTestFinished(() => gate.mockRestore());
+  network.use(
+    localRoute(
+      'PUT',
+      (path) => leavingId !== null && path.includes(`${LOCAL_API_PATH}/charts/${leavingId}`),
+      async ({ request }) => {
+        started.resolve();
+        await release.promise;
+        return forward(request);
+      },
+    ),
+  );
   const project = newProject({
     ...structuredClone(revenueSpec),
     chrome: { title: 'Back save chart' },
@@ -225,21 +234,19 @@ test.each([
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   onTestFinished(() => release.resolve());
-  const network = globalThis.fetch.bind(globalThis);
   let leavingId: string | null = null;
-  const gate = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const response = await network(input, init);
-    if (
-      leavingId &&
-      String(input).includes(`/_studio/v1/charts/${leavingId}`) &&
-      init?.method === 'PUT'
-    ) {
-      started.resolve();
-      await release.promise;
-    }
-    return response;
-  });
-  onTestFinished(() => gate.mockRestore());
+  network.use(
+    localRoute(
+      'PUT',
+      (path) => leavingId !== null && path.includes(`${LOCAL_API_PATH}/charts/${leavingId}`),
+      async ({ request }) => {
+        const response = await forward(request);
+        started.resolve();
+        await release.promise;
+        return response;
+      },
+    ),
+  );
   const studio = await renderStudio({ store: 'local' });
   if (!studio.local) throw new Error('Expected local server');
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
@@ -287,25 +294,26 @@ test('pageshow waits for the pagehide withdrawal before restoring the selected c
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   onTestFinished(() => release.resolve());
-  const network = globalThis.fetch.bind(globalThis);
   const attempted: { tab: string; chart: string | null; visible: boolean }[] = [];
   const landed: { tab: string; chart: string | null; visible: boolean }[] = [];
   let hold = false;
-  const gate = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const body =
-      String(input).endsWith('/_studio/v1/presence') && typeof init?.body === 'string'
-        ? JSON.parse(init.body)
-        : null;
-    if (body) attempted.push(body);
-    if (hold && body?.chart === null && body.visible === false) {
-      started.resolve();
-      await release.promise;
-    }
-    const response = await network(input, init);
-    if (body && response.ok) landed.push(body);
-    return response;
-  });
-  onTestFinished(() => gate.mockRestore());
+  network.use(
+    localRoute(
+      'PUT',
+      (path) => path === PRESENCE_PATH,
+      async ({ request }) => {
+        const body = await jsonBody<PresenceReport>(request);
+        attempted.push(body);
+        if (hold && body.chart === null && body.visible === false) {
+          started.resolve();
+          await release.promise;
+        }
+        const response = await forward(request);
+        if (response.ok) landed.push(body);
+        return response;
+      },
+    ),
+  );
   const studio = await renderStudio({ store: 'local' });
   if (!studio.local) throw new Error('Expected local server');
   const id = chartId();
@@ -369,7 +377,6 @@ test.each([
   'library',
   'specimen',
 ])('a delayed presence refusal cannot restore the old chart after leaving for %s', async (target) => {
-  const network = globalThis.fetch.bind(globalThis);
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   onTestFinished(() => release.resolve());
@@ -377,23 +384,31 @@ test.each([
   let tokenPage: string | undefined;
   let status: number | undefined;
   const successful: { tab: string; chart: string | null; visible: boolean }[] = [];
-  const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    if (String(input) === './' && tokenPage) return new Response(tokenPage);
-    const presence = String(input).endsWith('/_studio/v1/presence');
-    const body = presence && typeof init?.body === 'string' ? JSON.parse(init.body) : null;
-    if (presence && !rejected) {
-      rejected = true;
-      const response = new Response(null, { status: 403 });
-      status = response.status;
-      entered.resolve();
-      await release.promise;
-      return response;
-    }
-    const response = await network(input, init);
-    if (body && response.ok) successful.push(body);
-    return response;
-  });
-  onTestFinished(() => spy.mockRestore());
+  network.use(
+    localRoute(
+      '*',
+      (path) => path === './' && tokenPage !== undefined,
+      () => new Response(tokenPage),
+    ),
+    localRoute(
+      'PUT',
+      (path) => path === PRESENCE_PATH,
+      async ({ request }) => {
+        const body = await jsonBody<PresenceReport>(request);
+        if (!rejected) {
+          rejected = true;
+          const response = new Response(null, { status: 403 });
+          status = response.status;
+          entered.resolve();
+          await release.promise;
+          return response;
+        }
+        const response = await forward(request);
+        if (response.ok) successful.push(body);
+        return response;
+      },
+    ),
+  );
   const studio = await renderStudio({ store: 'local' });
   if (!studio.local) throw new Error('Expected local mode');
   tokenPage = `<meta name="openstudio-server" content='${JSON.stringify({ token: studio.local.token, folder: studio.local.folder, version: studio.local.version })}'>`;

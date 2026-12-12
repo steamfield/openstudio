@@ -6,6 +6,8 @@ import { expect, it, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
 import { openStore } from '../store/open-store';
 import { accountsServer } from '../test/local-server';
+import { network } from '../test/network/browser';
+import { traceLocalResponses } from '../test/network/local-server';
 
 function seededChart() {
   return {
@@ -108,19 +110,7 @@ it('two accounts servers keep their cookies, charts, members and event requests 
 it('a stale write refreshes the page tag once after Ada signs out and signs in again', async () => {
   const server = await accountsServer();
   const before = await server.listCharts();
-  const send = globalThis.fetch;
-  const traffic: { path: string; status: number }[] = [];
-  onTestFinished(() => {
-    globalThis.fetch = send;
-  });
-  globalThis.fetch = async (input, init) => {
-    const response = await send(input, init);
-    traffic.push({
-      path: typeof input === 'string' ? input.replace(location.origin, '') : String(input),
-      status: response.status,
-    });
-    return response;
-  };
+  const traffic = traceLocalResponses(network);
   const opened = await openStore();
   const record = chartFixture('reconnected-chart', { title: 'Saved after signing in again' });
   await server.signOut(server.accounts.admin.email);

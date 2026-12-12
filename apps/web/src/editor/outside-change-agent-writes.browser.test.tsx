@@ -6,6 +6,14 @@ import { chartTitle } from '@openstudio/library/chart-record';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { saveStatus } from '../test/autosave';
+import { network } from '../test/network/browser';
+import {
+  forward,
+  jsonBody,
+  LOCAL_API_PATH,
+  localRoute,
+  type PresenceReport,
+} from '../test/network/local-server';
 import { renderStudio } from '../test/studio';
 import {
   change,
@@ -15,6 +23,8 @@ import {
   title,
   titleChange,
 } from './outside-change.test-support';
+
+const PRESENCE_PATH = `${LOCAL_API_PATH}/presence`;
 
 const axisChange = (title: string) => ({ name: 'axis.setTitle', input: { axis: 'y', title } });
 
@@ -27,37 +37,34 @@ function tracePresence() {
     body: { tab: string; chart: string | null; visible: boolean };
     keepalive: boolean;
   }[] = [];
-  const original = globalThis.fetch.bind(globalThis);
-  const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    const body =
-      request.url.includes('/_studio/v1/presence') && request.method === 'PUT'
-        ? await request.clone().json()
-        : null;
-    const response = await original(input, init);
-    if (body && response.ok) requests.push({ body, keepalive: request.keepalive });
-    return response;
-  });
-  onTestFinished(() => spy.mockRestore());
-  return { requests, stop: () => spy.mockRestore() };
+  network.use(
+    localRoute(
+      'PUT',
+      (path) => path === PRESENCE_PATH,
+      async ({ request }) => {
+        const body = await jsonBody<PresenceReport>(request);
+        const response = await forward(request);
+        if (response.ok) requests.push({ body, keepalive: request.keepalive });
+        return response;
+      },
+    ),
+  );
+  return { requests };
 }
 
 function presenceReports() {
   const reports: { tab: string; chart: string | null; visible: boolean }[] = [];
   const sentAt: number[] = [];
-  const network = globalThis.fetch.bind(globalThis);
-  const spy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-    const body =
-      String(input).endsWith('/_studio/v1/presence') && typeof init?.body === 'string'
-        ? JSON.parse(init.body)
-        : null;
-    if (body) {
-      reports.push(body);
-      sentAt.push(Date.now());
-    }
-    return network(input, init);
-  });
-  onTestFinished(() => spy.mockRestore());
+  network.use(
+    localRoute(
+      'PUT',
+      (path) => path === PRESENCE_PATH,
+      async ({ request }) => {
+        sentAt.push(Date.now());
+        reports.push(await jsonBody<PresenceReport>(request));
+      },
+    ),
+  );
   return { reports, sentAt };
 }
 

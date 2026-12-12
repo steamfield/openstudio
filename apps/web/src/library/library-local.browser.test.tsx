@@ -1,8 +1,11 @@
 /** Location copy and folder files through the real library and local server. */
 import { serializeProject } from '@openstudio/core/project';
 import { titledChart } from '@openstudio/library/test/chart-fixtures';
-import { expect, onTestFinished, test, vi } from 'vitest';
+import { passthrough } from 'msw';
+import { expect, onTestFinished, test } from 'vitest';
 import { openStore } from '../store/open-store';
+import { network } from '../test/network/browser';
+import { localRoute } from '../test/network/local-server';
 import { renderStudio } from '../test/studio';
 
 function wholeText(text: string): RegExp {
@@ -44,18 +47,17 @@ test.each(
   onTestFinished(() => release.resolve());
   let heldPath: string | undefined;
   if (store === 'local') {
-    const network = globalThis.fetch.bind(globalThis);
-    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (
-        (init?.method ?? 'GET') === 'GET' &&
-        new URL(String(input), location.origin).pathname === heldPath
-      ) {
-        requested.resolve();
-        await release.promise;
-      }
-      return network(input, init);
-    });
-    onTestFinished(() => fetch.mockRestore());
+    network.use(
+      localRoute(
+        'GET',
+        (path) => path === heldPath,
+        async () => {
+          requested.resolve();
+          await release.promise;
+          return passthrough();
+        },
+      ),
+    );
   }
   const studio = await renderStudio({ store, project, hash: '#/' });
   const library = studio.getByRole('main');
