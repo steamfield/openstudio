@@ -7,10 +7,7 @@ import { existsSync, rmSync, statSync } from 'node:fs';
 import { readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
-import { newProject, serializeProject } from '@openstudio/core/project';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { recordFor } from '@openstudio/library/chart-record';
 import { type DestinationStream, multistream } from 'pino';
 import {
   accountsDependencies,
@@ -31,10 +28,11 @@ import { checkAssets } from './cli/check-assets';
 import { folderFailure } from './cli/folder-failure';
 import { localToken } from './cli/local-token';
 import { NewerDatabaseError } from './db/migrate';
-import { createFileStore, type FileStore } from './file-store/file-store';
+import type { FileStore } from './file-store/file-store';
 import { type FolderLock, FolderLockedError, takeFolderLock } from './file-store/folder-lock';
 import { watchCharts } from './file-store/watch';
 import { FONT_FACES } from './fonts';
+import { openLocalStore } from './local-store';
 import { openLogFiles } from './log-files';
 import { createLogger, type Logger } from './logging';
 import { createRenderDeps } from './mcp/render';
@@ -46,24 +44,6 @@ import { createFileThemeStore, type FileThemeStore } from './theme-store/file-th
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RETENTION_MS = 30 * DAY_MS;
-
-/** Opens the folder store with recorded creation times for index recovery.
- * @throws Filesystem and database errors when the store cannot be opened.
- */
-function openLocalStore(folder: string, logger: Logger, db?: Database): Promise<FileStore> {
-  return createFileStore(folder, {
-    logger,
-    now: Date.now,
-    createdAtFor: db ? createAttribution(db, { logger }).createdAtFor : undefined,
-    seed: async (store) => {
-      const project = newProject(structuredClone(revenueSpec));
-      await store.put(
-        { meta: recordFor(project, null, Date.now()), body: serializeProject(project) },
-        { expectedRevision: null },
-      );
-    },
-  });
-}
 
 function isRunning(pid: number): boolean {
   try {
@@ -196,7 +176,11 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
     failureLogger = logger;
 
     db = openAccountsDatabase(folder, args.accounts, Database);
-    store = await openLocalStore(folder, logger, db).catch((error: unknown) =>
+    let accounts: AccountsDeps | undefined;
+    // Accounts are set up after the store opens, so the store reads the accounts clock once it
+    // exists; chart writes and account rows then share one clock, as createApp's routes do.
+    const now = () => (accounts ? accounts.clock.now() : Date.now());
+    store = await openLocalStore(folder, { logger, now, db }).catch((error: unknown) =>
       folderFailure(args.folder, error),
     );
     await store.purge(Date.now() - RETENTION_MS);
@@ -206,7 +190,6 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
     const site = args.publicUrl
       ? { ...args.publicUrl, trustProxy: args.trustProxy === true }
       : undefined;
-    let accounts: AccountsDeps | undefined;
     let accountStart: Parameters<typeof startLines>[0]['accounts'];
     if (args.accounts && site && db) {
       createAttribution(db, { logger }).prune(

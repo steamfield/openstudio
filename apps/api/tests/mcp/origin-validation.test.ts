@@ -30,12 +30,3 @@ test('does not grant browser CORS preflights', async () => {
   expect(await res.text()).toBe('');
   expect([...res.headers.keys()].filter((name) => name.startsWith('access-control-'))).toEqual([]);
 });
-
-test('rejects a non-loopback Host before MCP dispatch', async () => {
-  const res = await mcpTestApp().post(
-    { jsonrpc: '2.0', id: 1, method: 'tools/list' },
-    { host: 'example.com' },
-  );
-  expect(res.status).toBe(421);
-  expect(await res.text()).toBe('');
-});

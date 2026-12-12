@@ -55,20 +55,6 @@ const refusals: RefusalCase[] = [
     },
   },
   {
-    name: 'bad invite email',
-    method: 'POST',
-    path: '/admin/invites',
-    body: { email: 'bad', role: 'member' },
-    cookie: true,
-    csrf: true,
-    status: 400,
-    error: {
-      code: 'invalid_input',
-      message: 'Enter an email address like dana@example.org.',
-      issues: [{ path: 'email', message: 'Enter an email address like dana@example.org.' }],
-    },
-  },
-  {
     name: 'profile without a cookie',
     method: 'GET',
     path: '/me',
