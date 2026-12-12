@@ -47,7 +47,7 @@
     "posthog-js": "^1.453.1",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "satori": "^0.63.2",
+    "satori": "^0.64.3",
     "sharp": "catalog:",
     "shiki": "4.6.0",
     "tailwindcss": "catalog:",
