@@ -219,7 +219,7 @@ describe('replayRecording and sseResponse', () => {
       body: JSON.stringify({ turn: 1 }),
     });
     expect(first.status).toBe(200);
-    expect(await readChunks(first)).toEqual(frames(0));
+    expect(await first.text()).toBe(frames(0).join(''));
 
     const second = await fetch(`${OPENROUTER_BASE}/chat/completions`, {
       method: 'POST',
@@ -227,7 +227,16 @@ describe('replayRecording and sseResponse', () => {
       body: JSON.stringify({ turn: 2 }),
     });
     expect(second.status).toBe(200);
-    expect(await readChunks(second)).toEqual(frames(1));
+    expect(await second.text()).toBe(frames(1).join(''));
+
+    // Chunk boundaries are read from the response `replayRecording` builds each exchange from:
+    // over the network a loaded host may merge chunks, so only this read is deterministic.
+    for (const exchange of recording.exchanges) {
+      const exchangeFrames = exchange.events.map((event) => event.frame);
+      expect(await readChunks(sseResponse(exchangeFrames, exchange.status))).toEqual(
+        exchangeFrames,
+      );
+    }
   });
 
   it('throws an error naming the exchange count when called beyond the recorded exchanges', async () => {
