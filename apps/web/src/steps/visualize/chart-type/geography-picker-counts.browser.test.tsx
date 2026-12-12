@@ -5,7 +5,8 @@
  */
 import { loadNamesIndex } from '@openstudio/geography/names-index';
 import { expect, test } from 'vitest';
-import { goToTab, importData } from '../../../test/data-step';
+import { goToTab, importData, openImport } from '../../../test/data-step';
+import { drag, fileTransfer } from '../../../test/drag';
 import { renderStudio } from '../../../test/studio';
 import type { Studio } from '../../../test/visualize-step';
 
@@ -20,6 +21,30 @@ async function openPicker(studio: Studio) {
   return studio.getByRole('dialog', { name: 'Choose a geography for the map' });
 }
 
+/**
+ * Drops `csv` as a file on the import dialog, imports it and undoes the chart it opens on, leaving
+ * the table. Both keep a long table cheap: a drop sets the text in one input, where Playwright's
+ * `fill` of 1,200 lines spends about a second in the browser's editing (the app's parse takes
+ * 17 ms), and the suggested 1,200-bar chart costs about a second of rendering when the picker
+ * opens over it. Under CI load the two ran the test past its 30 s budget.
+ */
+async function importCsvTable(studio: Studio, csv: string) {
+  const dialog = await openImport(studio);
+  await drag(
+    dialog.getByRole('button', { name: 'Choose a local file', exact: true }),
+    'drop',
+    fileTransfer(new File([csv], 'counties.csv', { type: 'text/csv' })),
+  );
+  const submit = dialog.getByRole('button', { name: 'Preview your data' });
+  await expect.element(submit).toBeEnabled();
+  await submit.click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toHaveAccessibleDescription(/^Change chart type to /);
+  await undo.click();
+  await expect.element(undo).toBeDisabled();
+}
+
 const setRow = (picker: ReturnType<Studio['getByRole']>, name: string) =>
   picker
     .getByRole('listbox', { name: 'Geographies', exact: true })
@@ -30,7 +55,7 @@ test('the picker counts a long table’s matched places with grouped digits', as
   const counties = (await loadNamesIndex('us-counties')).features.slice(0, 1200);
   const table = ['FIPS,Rate', ...counties.map(({ id }, row) => `${id},${row % 10}`)].join('\n');
   const studio = await renderStudio({ hash: '#/data' });
-  await importData(studio, table);
+  await importCsvTable(studio, table);
   const picker = await openPicker(studio);
   await expect
     .element(setRow(picker, 'US counties'))

@@ -1,9 +1,12 @@
 import { expect, test, vi } from 'vitest';
 import { choose, goToTab, preview, type Studio } from '../../test/data-step';
 import { renderStudio } from '../../test/studio';
+import { openSample } from '../../test/visualize-step';
 
 async function openMap(studio: Studio) {
-  await studio.getByRole('button', { name: 'A geographic lens', exact: true }).click();
+  // A step pressed before the sample's chart is created keeps the reader where they went, so
+  // wait for the sample to open first.
+  await openSample(studio, 'A geographic lens');
   await goToTab(studio, 'Refine');
 }
 

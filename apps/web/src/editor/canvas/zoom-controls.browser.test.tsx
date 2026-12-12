@@ -4,6 +4,7 @@ import { newProject } from '@openstudio/core/project';
 import { expect, test } from 'vitest';
 import { goToStep } from '../../test/data-step';
 import { annotatedProject } from '../../test/fixtures/annotate-projects';
+import { emulateReducedMotion } from '../../test/reduced-motion';
 import { typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
 import { preview, readDocument } from '../../test/visualize-step';
@@ -172,15 +173,23 @@ test('a mouse notch reported in lines steps the zoom at once', async () => {
 });
 
 test('Space drag starting on a bar pans without selecting or editing the chart', async () => {
+  // The bar's entrance changes where it takes the pointer; drawn still, the press lands the same
+  // way on every run.
+  await emulateReducedMotion();
   const studio = await renderStudio({ project: bars() });
   await menuLevel(studio, 200);
   const desk = await deskOf(studio).findElement();
   if (!(desk instanceof HTMLElement)) throw new Error('Expected desk');
   desk.focus();
   const bar = preview(studio).getByLabelText('North: 10', { exact: true });
-  await studio.userEvent.hover(bar);
+  // The bar runs from 0 to 10, so its center sits on the gridline at 5, which is drawn over the
+  // bar and takes the pointer. A quarter of the way down (7.5) is on the bar between gridlines;
+  // at the center, the hover retries with a forced scroll to the end, leaving no room to pan.
+  const size = (await bar.findElement()).getBoundingClientRect();
+  const offset = { x: size.width / 2, y: size.height / 4 };
+  await studio.userEvent.hover(bar, { position: offset });
   const rect = bar.element().getBoundingClientRect();
-  const point = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  const point = { x: rect.left + offset.x, y: rect.top + offset.y };
   const before = [desk.scrollLeft, desk.scrollTop];
   await studio.userEvent.keyboard('[Space>]');
   await expect
