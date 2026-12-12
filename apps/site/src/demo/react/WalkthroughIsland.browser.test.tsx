@@ -201,7 +201,7 @@ describe('WalkthroughIsland', () => {
     await expect.element(control(island, 'Play')).toBeVisible();
   });
 
-  it('a motion-enabled seek renders only its result, and Play then restores that chapter start', async () => {
+  it('a motion-enabled seek renders only its result', async () => {
     const timing = { ...FAST_TIMING, moveMs: 5_000 };
     holdClock({ script: WALKTHROUGH_SCRIPT, timing });
     const island = await mount({ timing });
@@ -224,10 +224,20 @@ describe('WalkthroughIsland', () => {
     observer.disconnect();
     expect(seen).toEqual([chart.textContent]);
     expect(chartShows(island, 'Park visits peak in July')).toBe(true);
+  });
+
+  it('Play after a motion-enabled seek starts that chapter from its start and plays to the end', async () => {
+    // A long first move holds the run on the chapter's start long enough to read it.
+    const timing = { ...FAST_TIMING, moveMs: 5_000 };
+    holdClock({ script: WALKTHROUGH_SCRIPT, timing });
+    const island = await mount({ timing });
+    await expect.element(control(island, 'Play')).toBeVisible();
+    await button(island, WALKTHROUGH_CAPTIONS[0]).click();
+    await expect.poll(() => chartShows(island, 'Park visits peak in July')).toBe(true);
     await press(island, 'Play');
     await expect.element(control(island, 'Pause')).toBeVisible();
     await expect.poll(() => read(island).undo).toBe('Nothing to undo yet');
-    await playUntil(control(island, 'Replay'), { stepMs: 50 });
+    await playUntil(control(island, 'Replay'));
     expect(read(island)).toEqual({ ...END, current: 2, count: '3 of 3' });
   });
 
