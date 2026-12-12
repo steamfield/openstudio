@@ -37,8 +37,8 @@ test('a map changes dark mode without replaying entrance', async () => {
     animation: { enter: { trigger: 'mount' } },
     theme: pairedTheme,
   });
-  await expect.poll(() => container.querySelector('svg')).not.toBeNull();
-  expect(background(container)).toBe('#ffffff');
+  // One wait covers the first draw and its entrance: the map renderer loads on first use, so the
+  // draw alone can outlast the mount project's 1 s poll default on a loaded host.
   await expect
     .poll(
       () => {
@@ -52,6 +52,7 @@ test('a map changes dark mode without replaying entrance', async () => {
       { timeout: 5000 },
     )
     .toBe(true);
+  expect(background(container)).toBe('#ffffff');
   mounted.setDarkMode('force');
   await expect.poll(() => background(container)).toBe('#111111');
   const svg = container.querySelector('svg');

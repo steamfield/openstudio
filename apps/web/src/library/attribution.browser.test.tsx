@@ -166,9 +166,11 @@ test('conflict notices name the saved editor and time, including after Bea renam
       hour: '2-digit',
       minute: '2-digit',
     }).format(current.updatedAt);
-    // Read the rendered title as part of the whole notice, including both choices.
+    // Read the rendered title as part of the whole notice, including both choices. `query()`
+    // returns null until the notice shows; `element()` would throw on each check, and building
+    // that error's page snapshot competes with the save under load.
     await expect
-      .poll(() => notice.element().textContent)
+      .poll(() => notice.query()?.textContent)
       .toBe(`${name} changed this chart at ${time}.Load the newer versionKeep this tab's version`);
     await notice.getByRole('button', { name: 'Load the newer version', exact: true }).click();
     await expect.element(preview(studio).getByText(saved, { exact: true })).toBeVisible();
