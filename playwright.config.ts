@@ -71,7 +71,6 @@ export default {
       name: 'studio-desktop',
       testIgnore: [
         '**/local-mode.spec.ts',
-        '**/mcp.spec.ts',
         '**/accounts.spec.ts',
         '**/account-pages.spec.ts',
         '**/account-menu.spec.ts',
@@ -87,7 +86,7 @@ export default {
     {
       name: 'local-desktop',
       testMatch:
-        '**/{accounts,account-pages,account-menu,local-mode,mcp,studio,backup,two-tabs}.spec.ts',
+        '**/{accounts,account-pages,account-menu,local-mode,studio,backup,two-tabs}.spec.ts',
       grep: /@local-store|^(?!.*studio\.spec\.ts)/,
       // Library covers IndexedDB migration/storage; embed covers the static embed files,
       // served identically in local mode.

@@ -132,3 +132,23 @@ test('System navigates to the admin system route', async () => {
   await studio.getByRole('menuitem', { name: 'System', exact: true }).click();
   await expect.poll(() => location.hash).toBe('#/admin/system');
 });
+
+test('a sign-out that cannot reach the server stays in the library and asks to try again', async () => {
+  const server = await accountsServer();
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => logged.mockRestore());
+  const studio = await renderStudio({ hash: '#/' });
+  await studio.getByRole('button', { name: 'Ada', exact: true }).click();
+  await server.stop();
+  await studio.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
+  const notice = studio.getByRole('region', { name: 'Notification', exact: true });
+  await expect
+    .element(notice.getByRole('alert'))
+    .toHaveTextContent('Could not sign out. Try again.');
+  expect(notice.getByRole('alert').element().textContent).toBe('Could not sign out. Try again.');
+  expect(location.hash).toBe('#/');
+  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  expect(logged.mock.calls.filter(([message]) => message === 'Could not sign out.')).toEqual([
+    ['Could not sign out.', expect.any(TypeError)],
+  ]);
+});

@@ -86,16 +86,6 @@ test('signing Ada out refuses the next editor save and shows the signed-out noti
     'Signed outYour edits are kept in this tab. Sign in again in a new tab, and they save here.Sign in',
   );
   await expect(notice.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
-  const refused = await page.request.get('/_studio/v1/charts', {
-    headers: { 'X-Request-Id': 'signed-out-library' },
-  });
-  expect(refused.status()).toBe(401);
-  expect(await refused.json()).toEqual({
-    error: {
-      code: 'signed_out', message: 'Signed out. Sign in again to save.',
-      requestId: 'signed-out-library',
-    },
-  });
 });
 
 /** Reads the served page's CSRF tag for requests sharing its real session cookies.

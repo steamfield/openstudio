@@ -6,7 +6,6 @@
       "name": "openstudio-workspace",
       "devDependencies": {
         "@biomejs/biome": "catalog:",
-        "@modelcontextprotocol/client": "catalog:",
         "@openstudio/core": "workspace:*",
         "@openstudio/geography": "workspace:*",
         "@playwright/test": "catalog:",

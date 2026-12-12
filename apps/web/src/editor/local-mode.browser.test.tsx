@@ -254,3 +254,28 @@ test('a stopped server keeps the canvas edit and the next edit saves both after 
     }),
   );
 });
+
+test('a server restarted with a new token saves the next edit and follows outside changes', async () => {
+  const initial = project();
+  const studio = await renderStudio({ store: 'local', project: initial });
+  if (!studio.local) throw new Error('Expected a local server.');
+  const path = `charts/${chartId()}.studio.json`;
+  const titled = (title: string) =>
+    pretty({ ...initial, spec: { ...initial.spec, chrome: { ...initial.spec.chrome, title } } });
+  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+  await studio.local.restartWithToken('a'.repeat(64));
+  // The page still holds the old token, so this save is refused until the editor reads the
+  // restarted server's page for the new one.
+  await renameDocument(studio, 'Saved with the refreshed token');
+  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+  expect(await studio.local.readFile(path)).toBe(titled('Saved with the refreshed token'));
+  await studio.local.writeFile(path, titled('Outside after token refresh'));
+  await expect
+    .element(
+      studio.getByRole('button', {
+        name: 'Outside after token refresh, document menu',
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+});
