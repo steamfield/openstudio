@@ -7,7 +7,7 @@ import { applyOperations } from '@openstudio/core/operations/apply';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { deleteDB } from 'idb';
-import { expect, onTestFinished, vi } from 'vitest';
+import { expect, onTestFinished } from 'vitest';
 import { createCommands } from '../editor/commands/commands';
 import {
   type EditorAction,
@@ -16,6 +16,7 @@ import {
   initialEditorState,
 } from '../editor/state/state';
 import { commandDeps } from '../test/command-deps';
+import { ANY_OFF_ORIGIN_HOST, answerHosts } from '../test/network/providers';
 import { type AssistantSession, createAssistantSession } from './assistant-session';
 import { KEYS_DATABASE } from './keys/vault-names';
 
@@ -68,15 +69,12 @@ export function heldStream(signal: AbortSignal): Response {
  * last step. Returns the chat request bodies it received and whether a stream is being held.
  */
 export function stubProvider(steps: readonly ChatStep[]) {
-  const originalFetch = globalThis.fetch;
   const chatBodies: ChatBody[] = [];
   let held = false;
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init);
-    if (new URL(request.url).origin === location.origin) return originalFetch(input, init);
+  answerHosts(ANY_OFF_ORIGIN_HOST, async (request) => {
     if (request.url.endsWith('/models'))
       return replay(modelsRecording.exchanges[0], request.signal);
-    chatBodies.push(JSON.parse(await request.text()));
+    chatBodies.push(await request.json());
     const step = steps[chatBodies.length - 1] ?? 'hold';
     if (step === 'hold') {
       held = true;
@@ -102,9 +100,6 @@ export function stubProvider(steps: readonly ChatStep[]) {
       });
     }
     return replay(step, request.signal);
-  });
-  onTestFinished(() => {
-    vi.unstubAllGlobals();
   });
   return { chatBodies, held: () => held };
 }

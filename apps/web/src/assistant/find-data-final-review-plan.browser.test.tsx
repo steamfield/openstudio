@@ -18,6 +18,7 @@ import {
   sendFindData,
   stubFindDataModel,
 } from '../test/find-data';
+import { answerHosts, hostIn } from '../test/network/providers';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
 import { tokenColor } from '../test/token-color';
 import { USE_DATA_COPY } from './assistant-copy';
@@ -132,12 +133,10 @@ it.each([
         : { code: 'returned-model-code', state: 'model-state' },
     ),
   );
-  const original = globalThis.fetch;
   const userQuestions: unknown[] = [];
   const exchange = Promise.withResolvers<Response>();
   const exchanging = Promise.withResolvers<void>();
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init);
+  answerHosts(hostIn('openrouter.ai'), async (request) => {
     if (request.url === 'https://openrouter.ai/api/v1/auth/keys') {
       if (kind === 'viewer') {
         exchanging.resolve();
@@ -158,11 +157,10 @@ it.each([
       );
       return modelText('No matching data. Try another question.');
     }
-    return original(input, init);
+    throw new Error(`Unexpected provider request ${request.url}`);
   });
   onTestFinished(() => {
     sessionStorage.clear();
-    vi.unstubAllGlobals();
   });
   // Recreate the mounted app at its saved chart URL, as the external callback return does.
   await studio.rerender(<App />);

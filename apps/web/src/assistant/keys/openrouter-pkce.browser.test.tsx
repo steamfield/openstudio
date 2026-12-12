@@ -1,7 +1,10 @@
 /** Exercises the public sign-in contract with real browser cryptography and session storage. */
 
-import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
+import { logOpenAi, OPENROUTER_BASE, openAiRoute } from '@openstudio/test-network/openai';
+import { HttpResponse } from 'msw';
+import { afterEach, expect, onTestFinished, test } from 'vitest';
 import { page } from 'vitest/browser';
+import { network } from '../../test/network/browser';
 import { finishSignInInThisTab, SignInError, signInInThisTab } from './openrouter-pkce';
 
 const SESSION = 'openstudio-openrouter-signin';
@@ -20,29 +23,20 @@ function storageContents() {
 
 afterEach(() => {
   sessionStorage.clear();
-  vi.unstubAllGlobals();
 });
+
+/** Answers OpenRouter's key exchange with `answer` and logs what the app sent it. */
+function answerExchange(answer: Parameters<typeof openAiRoute>[1]) {
+  network.use(openAiRoute('/auth/keys', answer, OPENROUTER_BASE));
+  return logOpenAi(network, [OPENROUTER_BASE]);
+}
 
 test('same-tab exchange returns the key once, posts the verifier, and clears only sign-in storage', async () => {
   saveCallback();
   sessionStorage.setItem('unrelated', 'keep');
-  const requests: {
-    url: string;
-    method: string;
-    headers: Record<string, string>;
-    body: unknown;
-  }[] = [];
-  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-    requests.push({
-      url,
-      method: init.method!,
-      headers: Object.fromEntries(new Headers(init.headers)),
-      body: JSON.parse(String(init.body)),
-    });
-    return Response.json({ key: 'test-exchanged-key' });
-  });
+  const log = answerExchange(() => HttpResponse.json({ key: 'test-exchanged-key' }));
   expect(await finishSignInInThisTab()).toBe('test-exchanged-key');
-  expect(requests).toEqual([
+  expect(await log.sent()).toEqual([
     {
       url: 'https://openrouter.ai/api/v1/auth/keys',
       method: 'POST',
@@ -61,15 +55,14 @@ test.each([
   null,
 ])('invalid callback %j refuses before exchange and clears the handshake', async (callback) => {
   saveCallback(callback);
-  let exchanged = false;
-  vi.stubGlobal('fetch', async () => {
-    exchanged = true;
-    return Response.json({ key: 'wrong-key' });
-  });
+  const log = answerExchange(() => HttpResponse.json({ key: 'wrong-key' }));
   await expect(finishSignInInThisTab()).rejects.toThrow(
     new SignInError('OpenRouter sign-in did not match this tab. Start sign-in again.'),
   );
-  expect({ exchanged, storage: storageContents() }).toEqual({ exchanged: false, storage: {} });
+  expect({ exchanged: (await log.sent()).length > 0, storage: storageContents() }).toEqual({
+    exchanged: false,
+    storage: {},
+  });
 });
 
 test.each([
@@ -100,8 +93,8 @@ test.each([
 
 test('a provider refusal preserves OpenRouter’s message and clears sign-in storage', async () => {
   saveCallback();
-  vi.stubGlobal('fetch', async () =>
-    Response.json({ error: { message: 'Authorization code expired.' } }, { status: 400 }),
+  answerExchange(() =>
+    HttpResponse.json({ error: { message: 'Authorization code expired.' } }, { status: 400 }),
   );
   await expect(finishSignInInThisTab()).rejects.toThrow(
     new SignInError('Authorization code expired.'),
@@ -111,10 +104,11 @@ test('a provider refusal preserves OpenRouter’s message and clears sign-in sto
 
 test('a network failure keeps its cause and clears sign-in storage', async () => {
   saveCallback();
-  vi.stubGlobal('fetch', async () => {
-    throw new TypeError('Network unavailable');
-  });
-  await expect(finishSignInInThisTab()).rejects.toThrow(new TypeError('Network unavailable'));
+  answerExchange(() => HttpResponse.error());
+  // MSW's dropped connection rejects `fetch` with a TypeError that carries a cause, so compare name and message.
+  const failure = await finishSignInInThisTab().catch((error: unknown) => error);
+  expect(failure).toBeInstanceOf(TypeError);
+  expect(failure).toMatchObject({ name: 'TypeError', message: 'Failed to fetch' });
   expect(storageContents()).toEqual({});
 });
 
@@ -125,7 +119,7 @@ test.each([
   null,
 ])('a successful exchange without a usable key %j is refused', async (body) => {
   saveCallback();
-  vi.stubGlobal('fetch', async () => Response.json(body));
+  answerExchange(() => HttpResponse.json(body));
   await expect(finishSignInInThisTab()).rejects.toThrow(
     new SignInError('OpenRouter returned no key. Start sign-in again.'),
   );
@@ -221,7 +215,7 @@ test.each([
   [200, 'OpenRouter returned no key. Start sign-in again.'],
 ])('an HTTP %s non-JSON exchange has its own refusal', async (status, message) => {
   saveCallback();
-  vi.stubGlobal('fetch', async () => new Response('<html>Unavailable</html>', { status }));
+  answerExchange(() => new HttpResponse('<html>Unavailable</html>', { status }));
   await expect(finishSignInInThisTab()).rejects.toThrow(new SignInError(message));
   expect(storageContents()).toEqual({});
 });

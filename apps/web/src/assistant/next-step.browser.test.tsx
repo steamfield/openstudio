@@ -1,7 +1,7 @@
 /** Rows-to-chart guidance through the real editor, sessions and external network boundary. */
 import { newChartFromText, pendingTableProject } from '@openstudio/core/new-chart';
 import { parseProject } from '@openstudio/core/project';
-import { beforeAll, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeAll, expect, it, onTestFinished } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
 import { openSentOptions, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
@@ -16,6 +16,7 @@ import {
   stubFindDataModel,
 } from '../test/find-data';
 import { annotatedProject } from '../test/fixtures/annotate-projects';
+import { answerHosts, hostIn } from '../test/network/providers';
 import { candidates, openData } from '../test/one-composer';
 import { renderStudio } from '../test/studio';
 import { sectionHead } from '../test/visualize-step';
@@ -210,11 +211,8 @@ it('empty guidance explains a missing model and is removed in a viewer', async (
   await findDataKeys({ model: false });
   await forgetKey('openrouter');
   await keepKey('openrouter', 'test-openrouter-key', { remember: false });
-  const original = globalThis.fetch;
   const bodies: unknown[] = [];
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('https://openrouter.ai/')) return original(input, init);
+  answerHosts(hostIn('openrouter.ai'), async (request) => {
     if (request.method === 'GET')
       return Response.json({
         data: [{ id: 'test-model', name: 'Test model', supported_parameters: ['tools'] }],
@@ -224,7 +222,6 @@ it('empty guidance explains a missing model and is removed in a viewer', async (
   });
   onTestFinished(async () => {
     await forgetKey('openrouter');
-    vi.unstubAllGlobals();
   });
   const model = { bodies };
   const studio = await renderStudio({
