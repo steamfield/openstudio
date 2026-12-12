@@ -218,11 +218,37 @@ Depends on: phase 2, phase 3
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/web/src/editor/, apps/web/src/steps/visualize/ | plans/test-suite-consolidation.md | | opus | pending | | |
-| b | M | apps/web/src/assistant/, apps/web/src/steps/data/, apps/web/src/steps/publish/, apps/web/src/library/, apps/web/src/find-data/ | plans/test-suite-consolidation.md | | opus | pending | | |
+| b | M | apps/web/src/assistant/, apps/web/src/steps/data/, apps/web/src/steps/publish/, apps/web/src/library/, apps/web/src/opendata/ | plans/test-suite-consolidation.md | | opus | pending | | |
 | c | M | apps/api/tests/ | plans/test-suite-consolidation.md | | opus | pending | | |
 | d | M | apps/site/src/components/landing/, apps/site/src/demo/, apps/site/src/docs-demos/ | plans/test-suite-consolidation.md | | opus | pending | | |
 
-(Briefs written while phases 2 and 3 run. Lanes edit test files only inside their folders.)
+Lanes edit test files only inside their folders.
+#### Lane 4/a brief (editor and visualize duplicates)
+
+- Goal: RFC section 5's editor bullet and the appendix "Visualize and editor" rows, except the ones phase 2 already handled (`ChartTypeTab` Area, `UploadBoundaries:242`).
+- Rows: `match-regressions:118` into `MatchSection:194` (Redo step) and `:197`; `match-keyboard:130,142` (keep one); `color-regressions:58` into `ColorSection:79`, `:160` trimmed, `:373`; `upload-map:119` (keep it or fold its four fills into `UploadBoundaries:170`); `UploadBoundaries:271`; `editor-notice:293` into `:382`; the stopped-server pair (`signed-out:147` into `local-mode:161`, `editor-notice-local:106` carrying the single primary button color); `editor-notice-local:35` into `local-mode:112`; `autosave-attach:133` (keep `autosave-attach-current-write`); the export-notice CSV row (find it by name in `apps/web/src/editor/`).
+- Common rules: the RFC appendix (section "Appendix: findings by area") is the list; line numbers there are from 8e1a31b8 and drift, and phases 2 and 3 already moved some rows, so match by test name and skip any row already gone (say which). For each duplicate: list everything it asserts, add what the keeper lacks to the keeper, see each added assertion fail under a product break (name the line), then delete the duplicate. A row the appendix marks "optional" is your call; say what you chose. Edit test files only, inside your folders; a product change or a file outside them is a stop-and-report. Filtered runs only: each touched file once after the change, and each changed keeper alone with `-t`. Report the file count and the test count before and after for your folders.
+
+#### Lane 4/b brief (assistant, data, publish, library, opendata duplicates)
+
+- Goal: RFC section 5's data/publish and assistant bullets and the appendix "Assistant" and "Data, publish and themes" rows, except rows phases 2 and 3 handled (`reply-text`, `usage refusals`, `server-themes`).
+- Rows: `no-auto-run:204` (drop Anthropic); `conversation` Line style and IME rows; `assistant-panel:445`+`:514` merge; `assistant-panel:457` into `setup-card:456`; `organization:609`, `organization:266`; `find-data-session:54`, `:171` into `author-journey:294`; `find-data-final-review:88` into `:535`; `data-edits:249` into `:149`; `grid:55`; the unpublished-column refusal into `EmbedSection:507` (from `:274` and `export-errors:243`); `library/new-chart-theme:88,176,218`; `xlsx-import:138,167`; `backup:148` (library browser file); `find-data-search:472` into `find-data-screen:437` (both under `apps/web/src/opendata/`). `MultiSelect` is under `apps/web/src/ui/`, outside your folders: leave it.
+- Common rules: the RFC appendix (section "Appendix: findings by area") is the list; line numbers there are from 8e1a31b8 and drift, and phases 2 and 3 already moved some rows, so match by test name and skip any row already gone (say which). For each duplicate: list everything it asserts, add what the keeper lacks to the keeper, see each added assertion fail under a product break (name the line), then delete the duplicate. A row the appendix marks "optional" is your call; say what you chose. Edit test files only, inside your folders; a product change or a file outside them is a stop-and-report. Filtered runs only: each touched file once after the change, and each changed keeper alone with `-t`. Report the file count and the test count before and after for your folders.
+
+#### Lane 4/c brief (API duplicates and MCP map saving)
+
+- Goal: RFC section 5's API and MCP-map-saving bullets and the appendix "API" rows.
+- Rows: `member-scope/charts.test.ts` (whole file, after checking each case against its keepers); `accounts-mode/routes:42` (keep signed-out `/me`, CSRF `/me/tokens`, one admin row); `public-mode-regressions:242`; `mcp/origin-validation:34` (carry the empty body into `guards:126`); `guards:126`'s 413 half; `map-regressions:874`; `map.test:174`; `map.test:532` trimmed to schema and enum agreement; `server.test.ts:21` (health over a socket) and `:48`; `presence-route:63`.
+- MCP map saving: rewrite one HTTP chart-route test and one `saveChart` test on `createMemoryStore` so each fails with `withoutBundledGeometry` removed from that path (show both breaks), keep `map.test:549`'s direct file-store `put` half, then delete the rest of `:549` and `:565`.
+- Common rules: the RFC appendix (section "Appendix: findings by area") is the list; line numbers there are from 8e1a31b8 and drift, and phases 2 and 3 already moved some rows, so match by test name and skip any row already gone (say which). For each duplicate: list everything it asserts, add what the keeper lacks to the keeper, see each added assertion fail under a product break (name the line), then delete the duplicate. A row the appendix marks "optional" is your call; say what you chose. Edit test files only, inside your folders; a product change or a file outside them is a stop-and-report. Filtered runs only (`bun test` from `apps/api`): each touched file once after the change, and each changed keeper alone with `-t`. Report the file count and the test count before and after for your folders.
+
+#### Lane 4/d brief (site duplicates)
+
+- Goal: RFC section 5's site bullet and the appendix "Site" rows.
+- Rows: the per-landing full plays keep only what `describeDemo` lacks (per landing in the appendix); target identity may move into `describeDemo` case 1 only if `apps/site/src/demo/test/describe-demo.ts` is yours (it is under `apps/site/src/demo/`); the four takeover analytics tests become one `capturesFor(sdk, entry.id)` check in case 6, expecting `play` before `takeover` for autoplaying landings; caption, 40rem, pin and keyboard repeats become shared helpers with the pin and keyboard behavior tested once in the desk landing; `demo-pointer:2836` (keep a drag-failure row if no other test has one); `maps.browser:148` trimmed to its Undo-label sequence.
+- Phase 3 lane b changed `describe-demo.ts` (a chapter cache) and `use-live-chart.ts`; start from the phase 4 scaffold, which includes them.
+- Common rules: the RFC appendix (section "Appendix: findings by area") is the list; line numbers there are from 8e1a31b8 and drift, and phases 2 and 3 already moved some rows, so match by test name and skip any row already gone (say which). For each duplicate: list everything it asserts, add what the keeper lacks to the keeper, see each added assertion fail under a product break (name the line), then delete the duplicate. A row the appendix marks "optional" is your call; say what you chose. Edit test files only, inside your folders; a product change or a file outside them is a stop-and-report. Filtered runs only: each touched file once after the change, and each changed keeper alone with `-t`. Report the file count and the test count before and after for your folders.
+
 
 ### Phase 5: Playwright moves
 
