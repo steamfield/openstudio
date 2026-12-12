@@ -2,8 +2,6 @@ import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
 import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
 import { describe, expect, it } from 'vitest';
 import { v1Fixture, v1Fixtures } from '../../test/fixtures/v1-fixtures';
-import { deriveChartType } from '../chart-type';
-import { stepsFromPreparation } from '../recipe/legacy';
 import { chartOf } from '../spec-kind';
 import { migrateV1 } from './migrate-v1';
 import { APP_VERSION } from './version';
@@ -12,8 +10,45 @@ import { APP_VERSION } from './version';
 
 const RENDER = { idPrefix: 'fixture', width: 640, height: 400 } as const;
 it('finds the version 1 project fixtures it migrates', () => {
-  expect(v1Fixtures.length).toBeGreaterThanOrEqual(10);
+  expect(v1Fixtures.map((fixture) => fixture.name)).toEqual(Object.keys(CHART_TYPE_BY_FIXTURE));
 });
+
+/** The chart type each version 1 fixture opens as. */
+const CHART_TYPE_BY_FIXTURE: Record<string, string> = {
+  change: 'range',
+  composition: 'stacked-area',
+  distribution: 'dot',
+  filtered: 'line',
+  line: 'line',
+  map: 'map',
+  narrative: 'line',
+  ranking: 'bar',
+  summarized: 'table',
+  table: 'table',
+};
+
+/** The recipe each version 1 fixture with a preparation opens with; every other fixture has none. */
+const RECIPE_BY_FIXTURE: Record<string, unknown[]> = {
+  filtered: [
+    {
+      id: 'v1-filter',
+      owner: 'data',
+      kind: 'filter',
+      match: 'all',
+      conditions: [{ column: 'company', op: 'equals', value: 'Amazon' }],
+    },
+  ],
+  summarized: [
+    {
+      id: 'v1-summary',
+      owner: 'data',
+      kind: 'summarize',
+      groupby: ['place'],
+      field: 'value',
+      op: 'sum',
+    },
+  ],
+};
 
 // The renderer writes an annotation's id as an attribute; migration adds ids and nothing else.
 const ANNOTATION_ID_ATTRIBUTE = / data-annotation-id="[^"]*"/g;
@@ -52,15 +87,16 @@ describe('migrating a version 1 file that hits a bug', () => {
 describe('migrating version 1', () => {
   it.each(
     v1Fixtures.map((fixture) => [fixture.name, fixture] as const),
-  )('migrates the %s fixture', (_name, fixture) => {
+  )('migrates the %s fixture', (name, fixture) => {
     const project = migrateV1(deepFreeze(structuredClone(fixture.value)));
     const { preparation: _preparation, version: _version, ...kept } = fixture.value;
+    // The chart type and recipe are literals: deriving them with the code under test would be circular.
     expect(project).toEqual({
       ...kept,
       version: 2,
       writtenBy: APP_VERSION,
-      chartType: deriveChartType(fixture.value.spec),
-      recipe: stepsFromPreparation(fixture.value.preparation),
+      chartType: CHART_TYPE_BY_FIXTURE[name],
+      recipe: RECIPE_BY_FIXTURE[name] ?? [],
     });
   });
 
