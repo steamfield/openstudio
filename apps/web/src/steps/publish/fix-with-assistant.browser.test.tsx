@@ -87,16 +87,18 @@ function expectedMessage(
   return `${renderContext(buildAssistantContext(project, { sendRows, checks }))}\n\nAuthor request:\n${request}`;
 }
 
-it.each([
-  1280, 1440,
-])('check requests open the panel at %i px and send checks once without replacing edits', async (width) => {
+/** Opens Publish on the sample with a range edit that pushes 3 points outside the Y axis. */
+async function publishWithChecks() {
   const bodies = provider();
-  const studio = await renderStudio({ viewport: { width, height: 900 } });
+  const studio = await renderStudio();
   await typeNumber(studio, 'Range maximum', '500');
   await goToStep(studio, 'Publish');
   await expect.element(checkRow(studio, OUTSIDE)).toBeVisible();
-  await expect.element(checks(studio).getByRole('button', FIX)).not.toBeInTheDocument();
-  await connect(studio);
+  return { studio, bodies };
+}
+
+/** Leaves the chart for the library and reopens it on Publish, returning the project as saved. */
+async function reopenSaved(studio: Studio) {
   await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
   const { store } = await openStore();
   const [chart] = await store.list();
@@ -104,20 +106,39 @@ it.each([
   await goToStep(studio, 'Publish');
   const record = await store.get(chart.id);
   if (!record) throw new Error('Expected the saved chart.');
-  const project = parseProject(record.body);
+  return parseProject(record.body);
+}
+
+it('each check offers Fix with assistant, described by its check, only once the assistant is connected', async () => {
+  const { studio } = await publishWithChecks();
+  await expect.element(checks(studio).getByRole('button', FIX)).not.toBeInTheDocument();
+  await connect(studio);
   for (const message of [OUTSIDE, ADVICE]) {
     await expect.element(checkRow(studio, message).getByRole('button', FIX)).toBeVisible();
     await expect
       .element(checkRow(studio, message).getByRole('button', FIX))
       .toHaveAccessibleDescription(message);
   }
+});
 
+it('Fix with assistant opens the panel with its check as the focused request and sends nothing', async () => {
+  const { studio, bodies } = await publishWithChecks();
+  await connect(studio);
   await checkRow(studio, OUTSIDE).getByRole('button', FIX).click();
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
   await expect.element(request).toBeVisible();
   await expect.element(request).toHaveValue(OUTSIDE);
   await expect.element(request).toHaveFocus();
   expect(bodies).toEqual([]);
+});
+
+it('an edited check request keeps its draft across reopening and sends its check once', async () => {
+  const { studio, bodies } = await publishWithChecks();
+  const project = await reopenSaved(studio);
+  await connect(studio);
+  await checkRow(studio, OUTSIDE).getByRole('button', FIX).click();
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toHaveValue(OUTSIDE);
   await request.fill('Explain this check before changing anything.');
   const options = await openSentOptions(studio);
   await options.getByText('Send rows for this chart', { exact: true }).click();
@@ -134,6 +155,7 @@ it.each([
     .element(studio.getByRole('log', { name: 'Conversation' }))
     .toHaveAttribute('aria-busy', 'false');
   await expect.element(request).toHaveValue('');
+  // The next request follows the first on purpose: the check context must not outlive its send.
   await request.fill('Now explain the data.');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
@@ -147,8 +169,13 @@ it.each([
   expect(
     bodies[1].messages.filter(({ role }) => role === 'user').map(({ content }) => content),
   ).toEqual([sentRequests(bodies)[0], sentRequests(bodies)[1]]);
+});
 
-  await closePanel(studio);
+it('Fix on another check replaces the request and sends that check', async () => {
+  const { studio, bodies } = await publishWithChecks();
+  const project = await reopenSaved(studio);
+  await connect(studio);
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
   await checkRow(studio, OUTSIDE).getByRole('button', FIX).click();
   await expect.element(request).toHaveValue(OUTSIDE);
   await expect.element(request).toHaveFocus();
@@ -159,11 +186,15 @@ it.each([
   await expect
     .element(studio.getByRole('log', { name: 'Conversation' }))
     .toHaveAttribute('aria-busy', 'false');
-  expect(sentRequests(bodies)).toEqual([
-    expectedMessage(project, 'Explain this check before changing anything.', [OUTSIDE]),
-    expectedMessage(project, 'Now explain the data.'),
-    expectedMessage(project, ADVICE, [ADVICE]),
-  ]);
+  // Rows stay unsent here: only the author's switch in the sent options sends them.
+  expect(sentRequests(bodies)).toEqual([expectedMessage(project, ADVICE, [ADVICE], false)]);
+});
+
+it('forgetting the provider removes every Fix with assistant button', async () => {
+  const { studio } = await publishWithChecks();
+  await connect(studio);
+  await expect.element(checkRow(studio, ADVICE).getByRole('button', FIX)).toBeVisible();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await forgetProvider(studio);
   await closePanel(studio);
   await expect.element(checks(studio).getByRole('button', FIX)).not.toBeInTheDocument();

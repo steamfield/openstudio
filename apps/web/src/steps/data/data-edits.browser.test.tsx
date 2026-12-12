@@ -149,6 +149,7 @@ test('a value typed in a decimal-comma column is read in that format and shown a
 test('a value that does not read in the column format is refused with the format named', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await importTable(studio, 'Region;Rate\nNorth;2.000,5\nSouth;3,25');
+  const before = await downloadProject(studio);
   await cell(studio, 'Rate', 1).dblClick();
   const input = studio.getByRole('textbox', { name: 'Rate, row 1', exact: true });
   await input.fill('abc');
@@ -156,7 +157,12 @@ test('a value that does not read in the column format is refused with the format
   await expect
     .element(input)
     .toHaveAccessibleDescription("“abc” isn't a number. Rate reads numbers like 1.234,5.");
+  await expect.element(studio.getByRole('group', { name: 'Rate, row 1 error' })).toBeVisible();
+  // A refused value never reaches the table, so no repeat fix is offered anywhere.
+  for (const name of ['Sum', 'Average', 'Show a table'])
+    await expect.element(studio.getByRole('button', { name, exact: true })).not.toBeInTheDocument();
   await studio.userEvent.keyboard('{Escape}');
+  expect(await downloadProject(studio)).toEqual(before);
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await goToStep(studio, 'Visualize');
   await goToStep(studio, 'Data');
@@ -244,22 +250,4 @@ test('a non-repeating year edit commits normally without offering repeat fixes',
   await expect
     .element(studio.getByRole('button', { name: 'Undo', exact: true }))
     .toHaveAccessibleDescription('Edit Year, row 2');
-});
-
-test('an invalid numeric edit shows its format refusal without repeat fixes', async () => {
-  const studio = await renderStudio({ hash: '#/data' });
-  await importTable(studio, 'Region;Rate\nNorth;2.000,5\nSouth;3,25');
-  const before = await downloadProject(studio);
-  await cell(studio, 'Rate', 1).dblClick();
-  const input = studio.getByRole('textbox', { name: 'Rate, row 1', exact: true });
-  await input.fill('abc');
-  await studio.userEvent.keyboard('{Enter}');
-  const notice = studio.getByRole('group', { name: 'Rate, row 1 error' });
-  await expect
-    .element(input)
-    .toHaveAccessibleDescription("“abc” isn't a number. Rate reads numbers like 1.234,5.");
-  for (const name of ['Sum', 'Average', 'Show a table'])
-    await expect.element(notice.getByRole('button', { name, exact: true })).not.toBeInTheDocument();
-  await studio.userEvent.keyboard('{Escape}');
-  expect(await downloadProject(studio)).toEqual(before);
 });

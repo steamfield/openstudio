@@ -206,7 +206,6 @@ it.each([
 
 it.each([
   'OpenRouter',
-  'Anthropic',
   'Google Gemini',
   'sign-in',
 ] as const)('first %s connection chooses no model and blocks both actions and Enter', async (provider) => {

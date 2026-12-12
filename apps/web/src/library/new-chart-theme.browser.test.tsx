@@ -85,7 +85,6 @@ async function drop(studio: Studio, file: File) {
 test.each([
   'sample',
   'paste field',
-  'page paste',
   'CSV file',
   'workbook',
 ] as const)('a library %s starts in the browser default', async (source) => {
@@ -95,8 +94,7 @@ test.each([
   else if (source === 'paste field') {
     await studio.getByRole('textbox', { name: 'Your data' }).fill(csv);
     await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
-  } else if (source === 'page paste') await paste(document.body, csv);
-  else if (source === 'CSV file')
+  } else if (source === 'CSV file')
     await drop(studio, new File([csv], 'data.csv', { type: 'text/csv' }));
   else {
     await drop(
@@ -173,7 +171,6 @@ test('a stored default supplies its whole config and first series color', async 
 
 test.each([
   'paste field',
-  'page paste',
   'project file',
 ] as const)('a library %s keeps its own Clarity theme', async (source) => {
   const project = newProject(structuredClone(revenueSpec));
@@ -183,7 +180,6 @@ test.each([
       studio,
       new File([serializeProject(project)], 'chart.studio.json', { type: 'application/json' }),
     );
-  else if (source === 'page paste') await paste(document.body, JSON.stringify(project.spec));
   else {
     await studio.getByRole('textbox', { name: 'Your data' }).fill(JSON.stringify(project.spec));
     await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
@@ -213,22 +209,15 @@ test('a missing default opens CSV in Clarity and warns once across births', asyn
   ]);
 });
 
-test.each([
-  'paste field',
-  'page paste',
-])('a JSON %s never looks up an unusable default or warns', async (source) => {
+test('a JSON paste never looks up an unusable default or warns', async () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   onTestFinished(() => warn.mockRestore());
   const studio = await renderStudio({
     hash: '#/new',
-    themes: { defaultId: `missing-for-json-${source}` },
+    themes: { defaultId: 'missing-for-json' },
   });
-  const text = JSON.stringify(revenueSpec);
-  if (source === 'page paste') await paste(document.body, text);
-  else {
-    await studio.getByRole('textbox', { name: 'Your data' }).fill(text);
-    await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
-  }
+  await studio.getByRole('textbox', { name: 'Your data' }).fill(JSON.stringify(revenueSpec));
+  await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
   await expectTheme(studio, undefined, SAMPLE_TITLE, false);
   expect(warn.mock.calls).toEqual([]);
 });

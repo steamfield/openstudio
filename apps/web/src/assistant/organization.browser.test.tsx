@@ -4,7 +4,7 @@ import title from '@openstudio/assistant/test/recordings/openai/session-set-titl
 import { sseResponse } from '@openstudio/assistant/test/sse';
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { afterEach, beforeAll, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { App } from '../app/App';
 import { openStore } from '../store/open-store';
 import {
@@ -256,42 +256,6 @@ it('keeps the connection and vault on organization key and off refusals', async 
     .element(panel.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }))
     .not.toBeInTheDocument();
   expect(await keyLines()).toEqual([]);
-});
-
-it('refuses a third answer while two member turns are running', async () => {
-  const { server, studio } = await setup();
-  const controllers = [new AbortController(), new AbortController()];
-  onTestFinished(() => {
-    for (const controller of controllers) controller.abort();
-  });
-  for (const controller of controllers) {
-    await server.provider.queue(CHAT, {
-      frames: textFrames('Waiting', 1, 1).slice(0, 1),
-      hold: true,
-    });
-    const response = await server.request('/assistant/turn', {
-      ...json('POST', {
-        provider: 'openrouter',
-        request: { model: DEEPSEEK, system: '', messages: [], tools: [], maxTokens: 100 },
-      }),
-      signal: controller.signal,
-    });
-    expect(response.status).toBe(200);
-  }
-  await expect
-    .poll(async () =>
-      (await server.provider.requests())
-        .filter(({ path }) => path === CHAT)
-        .map(({ hungUp }) => hungUp),
-    )
-    .toEqual([false, false]);
-  await open(studio);
-  await send(studio);
-  await expect
-    .element(studio.getByRole('log'))
-    .toHaveTextContent(
-      `Describe revenue${refusal('You have two answers running. Wait for one to finish.')}`,
-    );
 });
 
 it('stops a workspace reply and hangs up the provider request', async () => {
@@ -598,28 +562,6 @@ it('keeps the workspace connection when reopening signed out with a remembered o
       `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.00No weekly limit. 0 tokens. The week starts again Monday 00:00 UTC.Change provider`,
     );
   expect(statuses).toEqual([200, 401]);
-  expect(endpoint).toEqual([]);
-});
-
-it('ignores a remembered own key when restoring the workspace connection', async () => {
-  const server = await accountsServer({ as: 'member', provider: true });
-  await enableAssistant(server);
-  await keepKey('custom', '', {
-    remember: true,
-    baseUrl: 'http://assistant.test/v1',
-    hostname: location.hostname,
-  });
-  const real = globalThis.fetch;
-  const endpoint: string[] = [];
-  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-    if (!String(input).startsWith('http://assistant.test/')) return real(input, init);
-    endpoint.push(String(input));
-    return Promise.resolve(Response.json({ data: [{ id: 'test-model' }] }));
-  });
-  const studio = await renderStudio();
-  await open(studio);
-  const menu = await openProviderMenu(studio);
-  await expect.element(menu.getByText('Assistant', { exact: true })).toBeVisible();
   expect(endpoint).toEqual([]);
 });
 

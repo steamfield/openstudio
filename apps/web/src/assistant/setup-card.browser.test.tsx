@@ -454,14 +454,16 @@ async function endpoint(exchange: RecordedExchange) {
   await expect.element(request).toBeEnabled();
   return { ...studio, request, log: studio.getByRole('log') };
 }
-for (const [recording, copy] of [
+for (const [recording, copy, retries] of [
   [
     rateLimit,
     'Custom endpoint declined the request: rate limited. Try again in a minute, or choose another model.Nothing was changed.DetailsRate limit reached for requests-per-minute (RPM) on model gpt-6.1-sol: Limit 500, Used 501, Requested 1. Please try again in 120ms.Try again',
+    true,
   ],
   [
     credit,
     'Custom endpoint declined the request: out of credit. Add credit or choose another model.Nothing was changed.DetailsYour account or API key has insufficient credits. Add more credits and retry the request.',
+    false,
   ],
 ] as const)
   it(`shows the exact ${recording.exchanges[0].status} ending inside the log`, async () => {
@@ -480,6 +482,10 @@ for (const [recording, copy] of [
       .toHaveTextContent(copy);
     await expect.element(studio.log.getByRole('alert')).not.toBeInTheDocument();
     await expect.element(undo).toBeDisabled();
+    // Out of credit can't succeed on a resend, so only the rate limit offers one.
+    const retry = studio.log.getByRole('button', { name: 'Try again', exact: true });
+    if (retries) await expect.element(retry).toBeVisible();
+    else await expect.element(retry).not.toBeInTheDocument();
   });
 
 it('unexpected sign-in failures show fixed copy and log only their error class', async () => {

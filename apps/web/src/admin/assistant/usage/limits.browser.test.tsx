@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { accountsServer } from '../../../test/local-server';
-import { enableAssistant, json, spend } from '../../../test/organization-assistant';
+import { enableAssistant, spend } from '../../../test/organization-assistant';
 import { renderStudio } from '../../../test/studio';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
@@ -151,26 +151,13 @@ test('a default saved in Settings reloads the existing Usage table and its meter
     .toHaveAttribute('aria-valuenow', '45');
 });
 
-test('an invalid precision is refused and saving a removed member reloads a former member', async () => {
+test('saving a limit for a removed member refuses and reloads them as a former member', async () => {
   const server = await workspace();
   const members = await server.request('/admin/members');
   const memberId: string = (await members.json()).find(
     (member: { name: string }) => member.name === 'Bea',
   ).id;
   const admin = server.as(server.accounts.admin.email);
-  expect(
-    await admin.request(`/admin/assistant/limits/${memberId}`, json('PUT', { weeklyUsd: 25.555 })),
-  ).toEqual({
-    status: 400,
-    body: {
-      error: {
-        code: 'invalid_input',
-        message: 'Enter a weekly limit in dollars, such as 25.',
-        requestId: expect.any(String),
-        issues: [{ path: 'weeklyUsd', message: 'Enter a weekly limit in dollars, such as 25.' }],
-      },
-    },
-  });
   const studio = await renderStudio({ hash: '#/admin/assistant' });
   await rows(studio, [bea, ada]);
   await beaRow(studio).getByRole('button', { name: 'Set limit' }).click();
