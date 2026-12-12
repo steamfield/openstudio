@@ -250,7 +250,9 @@
         "@openstudio/core": "workspace:*",
       },
       "devDependencies": {
+        "@openstudio/test-network": "workspace:*",
         "@types/node": "catalog:",
+        "msw": "catalog:",
         "vitest": "catalog:",
       },
     },

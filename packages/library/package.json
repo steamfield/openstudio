@@ -13,7 +13,9 @@
     "@opendata-ai/openchart-vanilla": "catalog:"
   },
   "devDependencies": {
+    "@openstudio/test-network": "workspace:*",
     "@types/node": "catalog:",
+    "msw": "catalog:",
     "vitest": "catalog:"
   }
 }

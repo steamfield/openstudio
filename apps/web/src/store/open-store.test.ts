@@ -9,7 +9,10 @@ import { StoreFullError } from '@openstudio/library/errors';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
 import type { ChartRecord, ChartStore } from '@openstudio/library/types';
+import { network } from '@openstudio/test-network/node';
+import { logRequests } from '@openstudio/test-network/request-log';
 import { wrap } from 'idb';
+import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { bootstrapLibrary } from '../charts/bootstrap';
 import { createChartSession } from '../charts/chart-session';
@@ -83,11 +86,12 @@ it('opens accounts and folder page tags as HTTP stores at their served locations
     vi.unstubAllGlobals();
   });
   vi.stubGlobal('location', { origin: 'https://studio.example.org' });
-  const requests: string[] = [];
-  vi.stubGlobal('fetch', async (input: string) => {
-    requests.push(String(input));
-    return Response.json({ charts: [], misnamed: [] });
-  });
+  network.use(
+    http.get('https://studio.example.org/_studio/v1/charts', () =>
+      HttpResponse.json({ charts: [], misnamed: [] }),
+    ),
+  );
+  const log = logRequests(network, (url) => url.origin === 'https://studio.example.org');
   for (const mode of ['accounts', undefined]) {
     const tag = { token: 'csrf', folder: 'studio.example.org', version: '1', mode };
     vi.stubGlobal('document', { querySelector: () => ({ content: JSON.stringify(tag) }) });
@@ -103,7 +107,9 @@ it('opens accounts and folder page tags as HTTP stores at their served locations
     });
     expect(await opened.store.list()).toEqual([]);
   }
-  expect(requests).toEqual(Array(2).fill('https://studio.example.org/_studio/v1/charts'));
+  expect((await log.sent()).map(({ url }) => url)).toEqual(
+    Array(2).fill('https://studio.example.org/_studio/v1/charts'),
+  );
 });
 
 const DAY = 24 * 60 * 60 * 1000;
