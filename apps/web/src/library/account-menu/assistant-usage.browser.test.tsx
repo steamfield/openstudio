@@ -1,7 +1,10 @@
 /** Exercises weekly assistant spend in the account menu through real priced turns. */
 import type { OrganizationModel } from '@openstudio/assistant/proxy-wire';
+import { logRequests } from '@openstudio/test-network/request-log';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { accountsServer } from '../../test/local-server';
+import { network } from '../../test/network/browser';
+import { holdStudioRequest, STUDIO_V1 } from '../../test/network/studio-server';
 import { enableAssistant, json, spend } from '../../test/organization-assistant';
 import { renderStudio } from '../../test/studio';
 
@@ -72,23 +75,21 @@ test('menu spend moves from near the limit to exhausted, then to no weekly limit
 
 test('an assistant that has never been enabled adds no account header section', async () => {
   await accountsServer();
-  const send = globalThis.fetch;
   const configRead = Promise.withResolvers<void>();
-  const paths: string[] = [];
-  onTestFinished(() => {
-    globalThis.fetch = send;
-  });
-  globalThis.fetch = async (input, init) => {
-    const path = new URL(String(input), location.origin).pathname;
-    if (path === '/_studio/v1/assistant' || path === '/_studio/v1/me/assistant-usage')
-      paths.push(path);
-    const response = await send(input, init);
-    if (path === '/_studio/v1/assistant') {
-      await response.clone().json();
-      configRead.resolve();
-    }
-    return response;
+  const paths = logRequests(
+    network,
+    ({ pathname }) =>
+      pathname === `${STUDIO_V1}/assistant` || pathname === `${STUDIO_V1}/me/assistant-usage`,
+  );
+  // The server answers the settings read itself (nothing is held or changed), so the test
+  // listens for the answer instead of standing between it and the app.
+  const readSettings = async ({ request, response }: { request: Request; response: Response }) => {
+    if (new URL(request.url).pathname !== `${STUDIO_V1}/assistant`) return;
+    await response.clone().json();
+    configRead.resolve();
   };
+  network.events.on('response:bypass', readSettings);
+  onTestFinished(() => network.events.removeListener('response:bypass', readSettings));
   const studio = await renderStudio({ hash: '#/' });
   const header = await openMenu(studio);
   await configRead.promise;
@@ -96,7 +97,9 @@ test('an assistant that has never been enabled adds no account header section', 
   await expect
     .element(studio.getByRole('menuitem', { name: 'Change password', exact: true }))
     .toHaveFocus();
-  expect(paths).toEqual(['/_studio/v1/assistant']);
+  expect((await paths.sent()).map(({ url }) => new URL(url).pathname)).toEqual([
+    '/_studio/v1/assistant',
+  ]);
   await expect
     .poll(() => header.element().textContent)
     .toBe('Adaada@example.orgAdmin of Metro Desk');
@@ -132,20 +135,12 @@ test('a member sees assistant usage and no Admin actions', async () => {
 test('usage stays absent until the enabled assistant usage request answers', async () => {
   const server = await accountsServer({ provider: true });
   await enableAssistant(server, { models: [kimi], defaultWeeklyLimitUsd: 0 });
-  const send = globalThis.fetch;
   const held = Promise.withResolvers<void>();
   const requested = Promise.withResolvers<void>();
-  onTestFinished(() => {
-    held.resolve();
-    globalThis.fetch = send;
-  });
-  globalThis.fetch = async (input, init) => {
-    if (String(input).endsWith('/_studio/v1/me/assistant-usage')) {
-      requested.resolve();
-      await held.promise;
-    }
-    return send(input, init);
-  };
+  onTestFinished(() => held.resolve());
+  network.use(
+    holdStudioRequest('/me/assistant-usage', held.promise, { onHeld: () => requested.resolve() }),
+  );
   const studio = await renderStudio({ hash: '#/' });
   const header = await openMenu(studio);
   await requested.promise;
@@ -166,22 +161,16 @@ test('usage stays absent until the enabled assistant usage request answers', asy
 test('a signed-out usage request leaves only the profile and does not warn', async () => {
   const server = await accountsServer({ provider: true });
   await enableAssistant(server, { models: [kimi] });
-  const send = globalThis.fetch;
   const requested = Promise.withResolvers<void>();
   const held = Promise.withResolvers<void>();
   const warned = vi.spyOn(console, 'warn');
   onTestFinished(() => {
     held.resolve();
     warned.mockRestore();
-    globalThis.fetch = send;
   });
-  globalThis.fetch = async (input, init) => {
-    if (String(input).endsWith('/_studio/v1/me/assistant-usage')) {
-      requested.resolve();
-      await held.promise;
-    }
-    return send(input, init);
-  };
+  network.use(
+    holdStudioRequest('/me/assistant-usage', held.promise, { onHeld: () => requested.resolve() }),
+  );
   const studio = await renderStudio({ hash: '#/' });
   const header = await openMenu(studio);
   await requested.promise;

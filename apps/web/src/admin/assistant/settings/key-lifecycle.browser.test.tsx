@@ -1,7 +1,9 @@
 /** Covers unreadable and removed provider credentials through the real server. */
-import { expect, onTestFinished, test } from 'vitest';
+import { logRequests } from '@openstudio/test-network/request-log';
+import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { accountsServer } from '../../../test/local-server';
+import { network } from '../../../test/network/browser';
 import { enableAssistant, json, OPENROUTER_KEY } from '../../../test/organization-assistant';
 import { savedKeyDate } from '../../../test/saved-key-date';
 import { renderStudio } from '../../../test/studio';
@@ -12,15 +14,9 @@ async function unreadableKey() {
   const server = await accountsServer({ provider: true });
   await enableAssistant(server);
   await server.restart({ env: { OPENSTUDIO_SECRET: 'b'.repeat(64) } });
-  const send = globalThis.fetch;
-  const catalogs: string[] = [];
-  globalThis.fetch = (input, init) => {
-    if (String(input).includes('/admin/assistant/catalog/')) catalogs.push(String(input));
-    return send(input, init);
-  };
-  onTestFinished(() => {
-    globalThis.fetch = send;
-  });
+  const catalogs = logRequests(network, (url) =>
+    url.pathname.includes('/admin/assistant/catalog/'),
+  );
   const studio = await renderStudio({ hash: '#/admin/assistant' });
   const row = studio.getByRole('listitem', { name: 'OpenRouter', exact: true });
   return { server, studio, row, catalogs };
@@ -45,7 +41,7 @@ test('an unreadable key warns and requests no catalog', async () => {
   expect((await server.provider.requests()).map(({ path }) => path)).toEqual([
     '/openrouter.ai/api/v1/key',
   ]);
-  expect(catalogs).toEqual([]);
+  expect((await catalogs.sent()).map(({ url }) => url)).toEqual([]);
 });
 
 test('replacing an unreadable key saves it and loads the catalog', async () => {
@@ -64,7 +60,9 @@ test('replacing an unreadable key saves it and loads the catalog', async () => {
     .poll(() => row.element().textContent)
     .toBe(`OpenRouterSaved ${await savedKeyDate(server)}Replace keyRemove`);
   await expect.element(studio.getByText('2 of 301 allowed', { exact: true })).toBeVisible();
-  expect(catalogs).toEqual([`${location.origin}/_studio/v1/admin/assistant/catalog/openrouter`]);
+  expect((await catalogs.sent()).map(({ url }) => url)).toEqual([
+    `${location.origin}/_studio/v1/admin/assistant/catalog/openrouter`,
+  ]);
 });
 
 test('removing a key retains the whole allowed list and its stored prices', async () => {

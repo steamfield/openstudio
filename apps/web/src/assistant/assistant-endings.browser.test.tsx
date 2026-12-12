@@ -1,6 +1,7 @@
 /** The assistant's endings describe what happened and keep recovery in the panel. */
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import { sseResponse } from '@openstudio/assistant/test/sse';
+import { HttpResponse, http, passthrough } from 'msw';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import {
   ASSISTANT_HOST,
@@ -9,6 +10,8 @@ import {
   warmAssistantPanel,
 } from '../test/assistant';
 import { accountsServer } from '../test/local-server';
+import { network } from '../test/network/browser';
+import { STUDIO_V1 } from '../test/network/studio-server';
 import { enableAssistant } from '../test/organization-assistant';
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';
@@ -184,12 +187,11 @@ it('An organization read failure appears once under the assistant header and cle
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
   await panel.getByRole('button', { name: 'Close the assistant', exact: true }).click();
-  const original = globalThis.fetch;
   let failed = true;
-  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
-    failed && String(input).endsWith('/_studio/v1/assistant')
-      ? Promise.resolve(new Response(null, { status: 500 }))
-      : original(input, init),
+  network.use(
+    http.get(`${STUDIO_V1}/assistant`, () =>
+      failed ? new HttpResponse(null, { status: 500 }) : passthrough(),
+    ),
   );
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   const message = "OpenStudio's server is not answering. Try again in a minute.";

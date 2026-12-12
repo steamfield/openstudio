@@ -1,6 +1,8 @@
 /** Exercises account menu access, destinations and profile loading in the real library. */
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { accountsServer } from '../../test/local-server';
+import { network } from '../../test/network/browser';
+import { holdStudioRequest } from '../../test/network/studio-server';
 import { renderStudio } from '../../test/studio';
 
 test('Ada opens the account header and ordered actions with an Admin group', async () => {
@@ -73,22 +75,14 @@ test('the browser library keeps exactly its existing top bar actions', async () 
 
 test('the account trigger stays hidden while me loads and logs its signed-out failure', async () => {
   const server = await accountsServer();
-  const send = globalThis.fetch;
   const held = Promise.withResolvers<void>();
   const requested = Promise.withResolvers<void>();
   const logged = vi.spyOn(console, 'error');
   onTestFinished(() => {
     held.resolve();
     logged.mockRestore();
-    globalThis.fetch = send;
   });
-  globalThis.fetch = async (input, init) => {
-    if (String(input).endsWith('/_studio/v1/me')) {
-      requested.resolve();
-      await held.promise;
-    }
-    return send(input, init);
-  };
+  network.use(holdStudioRequest('/me', held.promise, { onHeld: () => requested.resolve() }));
   const studio = await renderStudio({ hash: '#/' });
   await requested.promise;
   await expect
