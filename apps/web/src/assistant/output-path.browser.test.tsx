@@ -192,7 +192,12 @@ test('the key stays out of projects, downloads, storage and console output', asy
 test('every request carrying the key goes to the configured provider host', async () => {
   const others = captureOtherRequests();
   const { log } = await connected();
-  const fetched = (await log.sent()).map(({ url, headers, body }) => ({
+  const sent = await log.sent();
+  const toEndpoint = sent.filter(({ url }) => new URL(url).origin === MODEL_ORIGIN);
+  expect(toEndpoint.length).toBeGreaterThan(0);
+  // Every request to the endpoint carries the key, as the old handler required.
+  expect(toEndpoint.filter(({ headers }) => !headers.authorization?.includes(KEY))).toEqual([]);
+  const fetched = sent.map(({ url, headers, body }) => ({
     url,
     contents: `${url} ${JSON.stringify(headers)} ${JSON.stringify(body)}`,
   }));
