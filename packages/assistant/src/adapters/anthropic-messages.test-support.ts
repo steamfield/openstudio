@@ -1,6 +1,10 @@
 /** Request, replay and collection helpers shared by the Anthropic messages adapter tests. */
 import { readFileSync } from 'node:fs';
-import { replayFetch } from '../../test/sse';
+import { ANTHROPIC_ORIGIN, anthropicRoute, logAnthropic } from '@openstudio/test-network/anthropic';
+import { network } from '@openstudio/test-network/node';
+import type { RequestLog } from '@openstudio/test-network/request-log';
+import type { HttpResponseResolver } from 'msw';
+import { type Recording, type ReplayOptions, replayRecording } from '../../test/sse';
 import type { ModelClient, TurnEvent, TurnRequest } from '../model-client';
 import type { createAnthropicClient } from './anthropic-messages';
 
@@ -25,11 +29,38 @@ export async function collect(
   return events;
 }
 
-export function fixture(path: string) {
-  const recording = JSON.parse(
+function loadRecording(path: string): Recording {
+  return JSON.parse(
     readFileSync(new URL(`../../test/recordings/${path}`, import.meta.url), 'utf8'),
   );
-  return replayFetch(recording);
+}
+
+/** The stream text of the first exchange of a recording, with its frame boundaries removed. */
+export function recordedStreamText(path: string): string {
+  return loadRecording(path)
+    .exchanges[0].events.map((event) => event.frame)
+    .join('');
+}
+
+/**
+ * Answers every Anthropic request with the exchanges of a recording under `test/recordings/`, in
+ * order, for the rest of the test.
+ * @returns The log of what the adapter sent to Anthropic.
+ */
+export function fixture(path: string, options?: ReplayOptions): RequestLog {
+  const recording = loadRecording(path);
+  network.use(replayRecording(`${ANTHROPIC_ORIGIN}/*`, recording, options));
+  return logAnthropic(network);
+}
+
+/**
+ * Answers every request to one Anthropic path (the messages endpoint unless `path` says otherwise)
+ * with `resolver` for the rest of the test.
+ * @returns The log of what the adapter sent to Anthropic.
+ */
+export function answerAnthropic(resolver: HttpResponseResolver, path = '/v1/messages'): RequestLog {
+  network.use(anthropicRoute(path, resolver));
+  return logAnthropic(network);
 }
 
 export const streamRequest: TurnRequest = {

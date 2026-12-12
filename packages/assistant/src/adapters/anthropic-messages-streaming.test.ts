@@ -1,12 +1,13 @@
 /** Anthropic messages adapter turning streamed events into text, tool calls, usage and stop reasons. */
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { sseResponse } from '../../test/sse';
 import type { TurnEvent, TurnRequest } from '../model-client';
 import { createModelClient, PROVIDERS } from '../providers';
 import { expectTurn } from './adapter.test-support';
 import { createAnthropicClient } from './anthropic-messages';
 import {
+  answerAnthropic,
   call,
   collect,
   collectFrames,
@@ -16,8 +17,6 @@ import {
   streamRequest,
   turnFrames,
 } from './anthropic-messages.test-support';
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe('Anthropic streamed messages', () => {
   const signed = {
@@ -44,8 +43,7 @@ describe('Anthropic streamed messages', () => {
   };
   const usage = { type: 'usage', inputTokens: 120, outputTokens: 48 };
   it('emits text deltas and final usage', async () => {
-    const replay = fixture('anthropic/text.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('anthropic/text.json');
     expectTurn(
       await collect(createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' }), signal()),
     ).toEqual([
@@ -67,8 +65,7 @@ describe('Anthropic streamed messages', () => {
   });
 
   it('returns parallel calls in order and keeps the signed thinking block', async () => {
-    const replay = fixture('anthropic/acceptance-parallel.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('anthropic/acceptance-parallel.json');
     expectTurn(
       await collect(createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' }), signal()),
     ).toEqual([
@@ -103,8 +100,7 @@ describe('Anthropic streamed messages', () => {
   });
 
   it('returns the raw malformed tool arguments', async () => {
-    const replay = fixture('anthropic/acceptance-invalid-arguments.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('anthropic/acceptance-invalid-arguments.json');
     expectTurn(
       await collect(createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' }), signal()),
     ).toEqual([
@@ -128,8 +124,7 @@ describe('Anthropic streamed messages', () => {
   });
 
   it('builds an assistant text message shaped like a text-only turn', async () => {
-    const replay = fixture('anthropic/max-tokens.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('anthropic/max-tokens.json');
     const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
     const done = (await collect(client, signal())).at(-1);
     if (done?.type !== 'done') throw new Error('Missing done event');
@@ -139,8 +134,7 @@ describe('Anthropic streamed messages', () => {
   });
 
   it('maps a max_tokens stop', async () => {
-    const replay = fixture('anthropic/max-tokens.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('anthropic/max-tokens.json');
     const text = 'Revenue increased steadily across all four quarters, led by';
     expectTurn(
       await collect(createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' }), signal()),
@@ -159,8 +153,7 @@ describe('Anthropic streamed messages', () => {
   });
 
   it('emits partial text and no calls on refusal', async () => {
-    const replay = fixture('anthropic/acceptance-refusal.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('anthropic/acceptance-refusal.json');
     expectTurn(
       await collect(createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' }), signal()),
     ).toEqual([
@@ -183,9 +176,7 @@ describe('Anthropic streamed messages', () => {
 });
 
 it('stops before emitting another buffered event when a tool call aborts the turn', async () => {
-  vi.stubGlobal('fetch', async () =>
-    sseResponse(turnFrames('tool_use', [call, { ...call, id: 'call-2' }])),
-  );
+  answerAnthropic(() => sseResponse(turnFrames('tool_use', [call, { ...call, id: 'call-2' }])));
   const client = await createModelClient('anthropic', { key: 'test-key' });
   const controller = new AbortController();
   const reason = new DOMException('Stopped', 'AbortError');
@@ -201,7 +192,7 @@ it('stops before emitting another buffered event when a tool call aborts the tur
 });
 
 it('keeps the native call but emits no executable calls when a turn is refused', async () => {
-  vi.stubGlobal('fetch', async () => sseResponse(turnFrames('refusal')));
+  answerAnthropic(() => sseResponse(turnFrames('refusal')));
   const client = await createModelClient('anthropic', { key: 'test-key' });
   expect(await collectFrames(client)).toEqual([
     { type: 'usage', inputTokens: 10, outputTokens: 5 },
@@ -223,7 +214,7 @@ it.each([
     0,
     frame('content_block_delta', { index: 0, delta: { type: 'input_json_delta', partial_json } }),
   );
-  vi.stubGlobal('fetch', async () => sseResponse(frames));
+  answerAnthropic(() => sseResponse(frames));
   const client = await createModelClient('anthropic', { key: 'test-key' });
   expect(await collectFrames(client)).toEqual([
     { type: 'toolCall', id: call.id, name: call.name, input: {} },
@@ -275,7 +266,7 @@ it.each([
     },
   });
   frames.splice(-1, 0, frame('message_delta', { delta: {}, usage }));
-  vi.stubGlobal('fetch', async () => sseResponse(frames));
+  answerAnthropic(() => sseResponse(frames));
   const client = await createModelClient('anthropic', { key: 'test-key' });
   expect(await collectFrames(client)).toEqual([
     { type: 'usage', inputTokens: 60, outputTokens },
@@ -299,7 +290,7 @@ it.each<[string, 'end' | 'toolCalls' | 'maxTokens' | 'refusal']>([
   ['model_context_window_exceeded', 'maxTokens'],
   ['refusal', 'refusal'],
 ])('maps documented stop %s to %s without executing calls from truncated turns', async (reason, stop) => {
-  vi.stubGlobal('fetch', async () => sseResponse(turnFrames(reason)));
+  answerAnthropic(() => sseResponse(turnFrames(reason)));
   const client = await createModelClient('anthropic', { key: 'test-key' });
   const expected: TurnEvent[] = [
     { type: 'usage', inputTokens: 10, outputTokens: 5 },
@@ -318,7 +309,7 @@ it.each([
   'new_reason',
   '__proto__',
 ])('refuses the unknown stop reason %s as a network failure', async (stop) => {
-  vi.stubGlobal('fetch', async () => sseResponse(turnFrames(stop)));
+  answerAnthropic(() => sseResponse(turnFrames(stop)));
   const client = await createModelClient('anthropic', { key: 'test-key' });
   await expect(collectFrames(client)).rejects.toMatchObject({
     name: 'ProviderError',
@@ -333,7 +324,7 @@ it.each([
   new TypeError('Broken input getter'),
   new SyntaxError('Broken input getter'),
 ])('rethrows an application $name unchanged', async (cause) => {
-  vi.stubGlobal('fetch', async () => sseResponse(turnFrames('end_turn')));
+  answerAnthropic(() => sseResponse(turnFrames('end_turn')));
   const client = await createModelClient('anthropic', { key: 'test-key' });
   const turn = (async () => {
     const events: TurnEvent[] = [];
@@ -357,7 +348,7 @@ it('drops empty text blocks while retaining nonempty text and nontext blocks', a
     { type: 'thinking', thinking: '', signature: 'signed' },
     { type: 'text', text: ' Revenue ' },
   ];
-  vi.stubGlobal('fetch', async () =>
+  answerAnthropic(() =>
     sseResponse(
       turnFrames('end_turn', [
         { type: 'text', text: '' },
@@ -387,7 +378,7 @@ it.each([
     ],
   },
 ])('keeps a no-reply placeholder when native content $content is empty', async ({ content }) => {
-  vi.stubGlobal('fetch', async () => sseResponse(turnFrames('end_turn', content)));
+  answerAnthropic(() => sseResponse(turnFrames('end_turn', content)));
   const client = await createModelClient('anthropic', { key: 'test-key' });
   expect(await collectFrames(client)).toEqual([
     { type: 'usage', inputTokens: 10, outputTokens: 5 },
