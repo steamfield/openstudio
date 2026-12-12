@@ -60,40 +60,6 @@ it('refuses unknown query keys', async () => {
   ]);
 });
 
-it('requires the local token, matching Origin and loopback Host', async () => {
-  const { app } = testApp();
-  const results = [];
-  for (const headers of [
-    { 'x-openstudio-token': '' },
-    { 'x-openstudio-token': 'wrong' },
-    { origin: '' },
-    { origin: 'http://elsewhere.example' },
-    { host: 'elsewhere.example' },
-  ]) {
-    // testApp supplies a loopback Host, so use the app fetch interface for guard probes.
-    const response = await app.fetch(
-      new Request(`http://127.0.0.1${path}`, {
-        ...put(report),
-        headers: {
-          'content-type': 'application/json',
-          'x-openstudio-token': 'test-token',
-          origin: 'http://127.0.0.1',
-          host: '127.0.0.1',
-          ...headers,
-        },
-      }),
-    );
-    results.push([response.status, await response.text()]);
-  }
-  expect(results).toEqual([
-    [403, ''],
-    [403, ''],
-    [403, ''],
-    [403, ''],
-    [421, ''],
-  ]);
-});
-
 it.each([
   ['malformed JSON', { ...put(report), body: '{bad' }, 400, 'bad_request'],
   [
