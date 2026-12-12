@@ -135,7 +135,7 @@ test('a text anchor on a numeric axis is refused', async () => {
   await expect.element(studio.getByText('No notes yet.', { exact: true })).toBeVisible();
 });
 
-test('Text fields show their guidance and summary and clear back to Title alone', async () => {
+test('Text fields show their guidance under a summary of the filled fields', async () => {
   const studio = await renderStudio({ hash: annotate });
   await expect
     .element(sectionHead(studio, 'Text Title, description, notes and 1 more'))
@@ -157,12 +157,20 @@ test('Text fields show their guidance and summary and clear back to Title alone'
       }),
     )
     .toBeVisible();
+});
+
+test('Clearing every field but Title shortens the Text summary to Title alone', async () => {
+  const studio = await renderStudio({ hash: annotate });
+  await expect
+    .element(sectionHead(studio, 'Text Title, description, notes and 1 more'))
+    .toBeVisible();
   for (const name of ['Description', 'Notes', 'Source name', 'Byline', 'Alt text']) {
     await textField(studio, name).fill('');
     await studio.userEvent.tab();
   }
   await expect.element(sectionHead(studio, 'Text Title')).toBeVisible();
 });
+
 test('authored alt text replaces the preview label and clearing it restores the generated label', async () => {
   const studio = await renderStudio({ hash: annotate });
   const generated = preview(studio).getByRole('img', {

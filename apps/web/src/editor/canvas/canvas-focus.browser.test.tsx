@@ -9,6 +9,8 @@ import { renderStudio } from '../../test/studio';
 import { chooseSample, preview, type Studio, sectionHead } from '../../test/visualize-step';
 
 test('a title click opens Text and typing replaces the selected title in one undo step', async () => {
+  // One chain: the typing replaces the title only because the click selected it, and Undo
+  // checks that the typed text was one step.
   const studio = await renderStudio();
   const title = 'Amazon pulls away from its peers';
   await preview(studio).getByText(title, { exact: true }).click();

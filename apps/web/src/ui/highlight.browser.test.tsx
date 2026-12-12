@@ -31,15 +31,17 @@ function tokenColor(token: string) {
   return color;
 }
 
-it('highlights find-data SQL in both modes and opens it in OpenData while Sent keeps Copy', async () => {
-  const sql = "SELECT State FROM fred/unemployment-rate WHERE State = 'Illinois'";
+const CHECKED_SQL = "SELECT State FROM fred/unemployment-rate WHERE State = 'Illinois'";
+
+/** Runs a find-data turn that checks `CHECKED_SQL`, and returns its progress step. */
+async function checkedQueryStep() {
   await findDataKeys();
   stubFindDataModel([
     () =>
       modelTools([
         {
           name: 'preview_query',
-          input: { sql, params: [], description: 'Checking Illinois rents.' },
+          input: { sql: CHECKED_SQL, params: [], description: 'Checking Illinois rents.' },
         },
       ]),
     () => modelText('Query checked.'),
@@ -54,10 +56,15 @@ it('highlights find-data SQL in both modes and opens it in OpenData while Sent k
     .getByRole('log', { name: 'Find data progress' })
     .getByRole('listitem')
     .filter({ hasText: 'Checking Illinois rents.' });
+  return { studio, step };
+}
+
+it('highlights find-data SQL keywords and strings in light and dark mode, identifiers in ink', async () => {
+  const { step } = await checkedQueryStep();
   await step.getByRole('button', { name: 'Show query', exact: true }).click();
   const query = step.getByRole('region', { name: 'Query', exact: true });
   await expect.element(query).toBeVisible();
-  expect(query.element().textContent).toBe(sql);
+  expect(query.element().textContent).toBe(CHECKED_SQL);
   const keyword = query.getByText('SELECT', { exact: true });
   const string = query.getByText("'Illinois'", { exact: true });
   const light = tokenColor('syntax-keyword');
@@ -85,10 +92,14 @@ it('highlights find-data SQL in both modes and opens it in OpenData while Sent k
   expect(tokenColor('syntax-keyword')).not.toBe(light);
   expect(getComputedStyle(keyword.element()).color).toBe(tokenColor('syntax-keyword'));
   expect(getComputedStyle(string.element()).color).toBe(tokenColor('syntax-string'));
-  expect(query.element().textContent).toBe(sql);
+  expect(query.element().textContent).toBe(CHECKED_SQL);
+});
 
+it('a checked find-data query opens in OpenData and offers no Copy, while Sent keeps Copy', async () => {
+  const { studio, step } = await checkedQueryStep();
+  await step.getByRole('button', { name: 'Show query', exact: true }).click();
   const link = step.getByRole('link', { name: 'Open in OpenData', exact: true });
-  await expect.element(link).toHaveAttribute('href', sandboxUrl(sql));
+  await expect.element(link).toHaveAttribute('href', sandboxUrl(CHECKED_SQL));
   await expect.element(link).toHaveAttribute('target', '_blank');
   await expect.element(link).toHaveAttribute('rel', 'noopener noreferrer');
   await expect
