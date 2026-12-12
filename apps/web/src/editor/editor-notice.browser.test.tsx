@@ -286,19 +286,6 @@ async function readyCsv(studio: Studio) {
   return finishExport(studio, 'Download data', 'Your CSV export is ready.');
 }
 
-test("A finished export's notice closes itself after 3 seconds", async () => {
-  const studio = await renderStudio({ hash: '#/publish' });
-  captureProjectDownload();
-  holdClock();
-  await readyCsv(studio);
-  // No waiting commands between the boundary checks: those advance held timers.
-  advanceClock(2999);
-  expect(notice(studio).query()).not.toBeNull();
-  advanceClock(1);
-  expect(notice(studio).query()).toBeNull();
-  expect(notifications(studio).element().textContent).toBe('');
-});
-
 test("A failed export's inline feedback stays until retried", async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {
@@ -388,7 +375,7 @@ test.each([
   'PNG',
   'SVG',
   'embed',
-] as const)('A finished %s export notice closes after 3 seconds', async (format) => {
+] as const)('A finished %s export notice closes after 3 seconds and empties the live region', async (format) => {
   const studio = await renderStudio({ hash: '#/publish' });
   captureProjectDownload();
   if (format === 'SVG') {
@@ -407,6 +394,7 @@ test.each([
   expect(notice(studio).query()).not.toBeNull();
   advanceClock(1);
   expect(notice(studio).query()).toBeNull();
+  expect(notifications(studio).element().textContent).toBe('');
 });
 
 test.each([
