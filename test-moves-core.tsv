@@ -1,0 +1,54 @@
+packages/core/src/assistant/boundary-regressions.test.ts	packages/core/src/assistant/withheld.test.ts
+packages/core/src/assistant/compute-regressions.test.ts	packages/core/src/assistant/compute-transforms.test.ts packages/core/src/assistant/compute-refusals.test.ts packages/core/src/assistant/compute-figures.test.ts packages/core/src/assistant/compute-private-rows.test.ts packages/core/src/assistant/compute-payload-schema.test.ts
+packages/core/src/assistant/compute.test.ts	packages/core/src/assistant/compute-transforms.test.ts packages/core/src/assistant/compute-refusals.test.ts packages/core/src/assistant/compute-figures.test.ts packages/core/src/assistant/compute-private-rows.test.ts packages/core/src/assistant/compute-payload-schema.test.ts
+packages/core/src/assistant/context-regressions.test.ts	packages/core/src/assistant/context-rows.test.ts packages/core/src/assistant/context-settings.test.ts packages/core/src/assistant/context-columns.test.ts packages/core/src/assistant/context.test-support.ts
+packages/core/src/assistant/context.test.ts	packages/core/src/assistant/context-rows.test.ts packages/core/src/assistant/context-settings.test.ts packages/core/src/assistant/context-columns.test.ts packages/core/src/assistant/context.test-support.ts
+packages/core/src/assistant/tool-specs/structure-regressions.test.ts	packages/core/src/assistant/tool-specs/structure-group.test.ts
+packages/core/src/chart-types/assign-regressions.test.ts	packages/core/src/chart-types/assign.test.ts
+packages/core/src/chart-types/bars-regressions.test.ts	packages/core/src/chart-types/bars.test.ts
+packages/core/src/chart-types/carry-over-regressions.test.ts	packages/core/src/chart-types/carry-over.test.ts
+packages/core/src/chart-types/lines-regressions.test.ts	packages/core/src/chart-types/lines.test.ts
+packages/core/src/chart-types/maps-regressions.test.ts	packages/core/src/chart-types/maps-registry.test.ts packages/core/src/chart-types/maps-choropleth.test.ts packages/core/src/chart-types/maps.test-support.ts
+packages/core/src/chart-types/maps.test.ts	packages/core/src/chart-types/maps-registry.test.ts packages/core/src/chart-types/maps-choropleth.test.ts packages/core/src/chart-types/maps.test-support.ts
+packages/core/src/chart-types/symbol-map-regressions.test.ts	packages/core/src/chart-types/symbol-map-registry.test.ts packages/core/src/chart-types/symbol-map-symbols.test.ts packages/core/src/chart-types/symbol-map-switching.test.ts packages/core/src/chart-types/symbol-map-edits.test.ts packages/core/src/chart-types/symbol-map.test-support.ts
+packages/core/src/chart-types/symbol-map.test.ts	packages/core/src/chart-types/symbol-map-registry.test.ts packages/core/src/chart-types/symbol-map-symbols.test.ts packages/core/src/chart-types/symbol-map-switching.test.ts packages/core/src/chart-types/symbol-map-edits.test.ts packages/core/src/chart-types/symbol-map.test-support.ts
+packages/core/src/geography/data-checks-regressions.test.ts	packages/core/src/geography/data-checks-blocking.test.ts packages/core/src/geography/data-checks-warnings.test.ts packages/core/src/geography/data-checks-near-misses.test.ts packages/core/src/geography/data-checks-rows-off-map.test.ts packages/core/src/geography/data-checks-coordinates.test.ts packages/core/src/geography/data-checks-odd-cells.test.ts packages/core/src/geography/data-checks.test-support.ts
+packages/core/src/geography/data-checks.test.ts	packages/core/src/geography/data-checks-blocking.test.ts packages/core/src/geography/data-checks-warnings.test.ts packages/core/src/geography/data-checks-near-misses.test.ts packages/core/src/geography/data-checks-rows-off-map.test.ts packages/core/src/geography/data-checks-coordinates.test.ts packages/core/src/geography/data-checks-odd-cells.test.ts packages/core/src/geography/data-checks.test-support.ts
+packages/core/src/geography/match-columns-regressions.test.ts	packages/core/src/geography/match-columns.test.ts
+packages/core/src/geography/match-regressions.test.ts	packages/core/src/geography/match-places.test.ts packages/core/src/geography/match-prepared-rows.test.ts packages/core/src/geography/match-suggestions.test.ts packages/core/src/geography/match.test-support.ts
+packages/core/src/geography/match.test.ts	packages/core/src/geography/match-places.test.ts packages/core/src/geography/match-prepared-rows.test.ts packages/core/src/geography/match-suggestions.test.ts packages/core/src/geography/match.test-support.ts
+packages/core/src/geography/reference-regressions.test.ts	packages/core/src/geography/reference-saving.test.ts packages/core/src/geography/reference-attach.test.ts packages/core/src/geography/reference-checks.test.ts packages/core/src/geography/reference.test-support.ts
+packages/core/src/geography/reference.test.ts	packages/core/src/geography/reference-saving.test.ts packages/core/src/geography/reference-attach.test.ts packages/core/src/geography/reference-checks.test.ts packages/core/src/geography/reference.test-support.ts
+packages/core/src/opendata/core-opendata-regressions.test.ts	packages/core/src/opendata/query-outline.test.ts
+packages/core/src/operations/annotation-range-regressions.test.ts	packages/core/src/operations/annotation-range.test.ts
+packages/core/src/operations/annotation-update-regressions.test.ts	packages/core/src/operations/annotation-update.test.ts
+packages/core/src/operations/axis-scale-regressions.test.ts	packages/core/src/operations/axis-scale.test.ts
+packages/core/src/operations/axis-swap-regressions.test.ts	packages/core/src/operations/axis-swap.test.ts
+packages/core/src/operations/columns-fold-regressions.test.ts	packages/core/src/operations/columns-fold.test.ts
+packages/core/src/operations/columns-regressions.test.ts	packages/core/src/operations/columns-several-values.test.ts packages/core/src/operations/columns-operations.test.ts packages/core/src/operations/columns-recipe-transitions.test.ts packages/core/src/operations/columns.test-support.ts
+packages/core/src/operations/columns.test.ts	packages/core/src/operations/columns-several-values.test.ts packages/core/src/operations/columns-operations.test.ts packages/core/src/operations/columns-recipe-transitions.test.ts packages/core/src/operations/columns.test-support.ts
+packages/core/src/operations/map-regressions.test.ts	packages/core/src/operations/map-places.test.ts packages/core/src/operations/map-scale.test.ts packages/core/src/operations/map-refusals.test.ts packages/core/src/operations/map-labels.test.ts packages/core/src/operations/map.test-support.ts
+packages/core/src/operations/map.test.ts	packages/core/src/operations/map-places.test.ts packages/core/src/operations/map-scale.test.ts packages/core/src/operations/map-refusals.test.ts packages/core/src/operations/map-labels.test.ts packages/core/src/operations/map.test-support.ts
+packages/core/src/operations/recipe-derive.test.ts	packages/core/src/operations/recipe-derive.test.ts packages/core/src/operations/recipe-derive-thinning.test.ts packages/core/src/operations/recipe-derive.test-support.ts
+packages/core/src/operations/recipe-steps-regressions.test.ts	packages/core/src/operations/recipe-steps.test.ts
+packages/core/src/operations/refine-colors-regressions.test.ts	packages/core/src/operations/refine-colors.test.ts
+packages/core/src/operations/refine-marks-regressions.test.ts	packages/core/src/operations/refine-marks.test.ts
+packages/core/src/operations/refine-table-map.regressions.test.ts	packages/core/src/operations/refine-table-map.test.ts
+packages/core/src/operations/repeat-fixes-regressions.test.ts	packages/core/src/operations/repeat-fixes.test.ts
+packages/core/src/operations/replace-notice.test.ts	packages/core/src/operations/replace-success-notice.test.ts
+packages/core/src/operations/should-core-regressions.test.ts	packages/core/src/operations/should-core.test.ts
+packages/core/src/operations/should-marks-regressions.test.ts	packages/core/src/operations/should-marks.test.ts
+packages/core/src/operations/table-settings.regressions.test.ts	packages/core/src/operations/table-settings.test.ts
+packages/core/src/project-format/source-reading-regressions.test.ts	packages/core/src/project-format/source-reading-open.test.ts
+packages/core/src/project-regressions.test.ts	packages/core/src/./project-fidelity.test.ts packages/core/src/./project-authoring.test.ts packages/core/src/./project.test-support.ts
+packages/core/src/project.test.ts	packages/core/src/./project-fidelity.test.ts packages/core/src/./project-authoring.test.ts packages/core/src/./project.test-support.ts
+packages/core/src/reading/cells-regressions.test.ts	packages/core/src/reading/cells.test.ts
+packages/core/src/reading/columns.test.ts	packages/core/src/reading/detect.test.ts
+packages/core/src/reading/dates-regressions.test.ts	packages/core/src/reading/dates.test.ts
+packages/core/src/recipe/kinds/kinds-regressions.test.ts	packages/core/src/recipe/kinds/kinds.test.ts
+packages/core/src/refine/category-order-regressions.test.ts	packages/core/src/refine/category-order.test.ts
+packages/core/src/refine/controls-regressions.test.ts	packages/core/src/refine/controls.test.ts
+packages/core/src/render-report/report-regressions.test.ts	packages/core/src/render-report/report-layout.test.ts packages/core/src/render-report/report-validation.test.ts packages/core/src/render-report/report-text-and-panels.test.ts packages/core/src/render-report/report.test-support.ts
+packages/core/src/render-report/report.test.ts	packages/core/src/render-report/report-layout.test.ts packages/core/src/render-report/report-validation.test.ts packages/core/src/render-report/report-text-and-panels.test.ts packages/core/src/render-report/report.test-support.ts
+packages/core/src/table/cell-fit.regressions.test.ts	packages/core/src/table/cell-fit.test.ts
+packages/core/src/theme/theme.test.ts	packages/core/src/theme/chart-theme.test.ts

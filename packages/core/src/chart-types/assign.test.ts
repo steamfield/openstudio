@@ -1,4 +1,4 @@
-/** Assignment of authored data columns to gallery roles. */
+/** Edge cases for assignment preservation, string keys and refusal precedence. */
 import { type ChartSpec, type Encoding, isChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { encodingRows } from '../composition';
@@ -17,16 +17,40 @@ function definition(id: GalleryTypeId) {
 }
 
 const labels = { field: 'region', type: 'nominal' } as const;
+
 const values = { field: 'amount', type: 'quantitative' } as const;
+
 const group = { field: 'series', type: 'nominal' } as const;
+
 const end = { field: 'end', type: 'quantitative' } as const;
+
 const horizontal: Encoding = { x: values, y: labels };
+
 const vertical: Encoding = { x: labels, y: values };
+
 function chart(mark: ChartSpec['mark'], encoding: Encoding): ChartSpec {
   const spec = { mark, encoding, data: [{ region: 'West', amount: 4, end: 8, series: 'A' }] };
   if (!isChartSpec(spec)) throw new Error('Invalid chart fixture');
   return spec;
 }
+
+function definitionEdge(id: GalleryTypeId) {
+  const def = chartTypeDef(id);
+  if (!def) throw new Error(`Missing chart definition: ${id}`);
+  return def;
+}
+
+const spec: ChartSpec = {
+  mark: 'line',
+  encoding: {
+    x: { field: 'label', type: 'nominal' },
+    y: { field: 'amount', type: 'quantitative' },
+  },
+  data: [
+    { label: 'West', series: 'A', amount: 1, other: 2 },
+    { label: 'East', series: 'B', amount: 3, other: 4 },
+  ],
+};
 
 describe('Assignment', () => {
   it('profiles visible columns in data order, excluding identity and row key', () => {
@@ -246,6 +270,7 @@ describe('Columns', () => {
     ],
   ])('reads %s roles', (_, spec, expected) => expect(readAssignment(spec)).toEqual(expected));
 });
+
 describe('Lines and areas', () => {
   it.each(['line', 'area'] as const)('reads %s roles including series', (mark) =>
     expect(
@@ -260,6 +285,7 @@ describe('Lines and areas', () => {
       readAssignment(chart('area', { ...vertical, y: { ...values, stack: 'zero' }, color: group })),
     ).toEqual({ labels: ['region'], values: ['amount'], groupBy: ['series'] }));
 });
+
 describe('Parts of a whole', () => {
   it.each([
     'arc',
@@ -270,16 +296,19 @@ describe('Parts of a whole', () => {
       values: ['amount'],
     }));
 });
+
 describe('Distribution', () => {
   it('reads histogram values', () =>
     expect(readAssignment(chart('histogram', { x: values }))).toEqual({ values: ['amount'] }));
 });
+
 describe('Correlation', () => {
   it('reads scatter axes, size and series', () =>
     expect(
       readAssignment(chart('point', { x: values, y: end, size: values, color: group })),
     ).toEqual({ x: ['amount'], y: ['end'], size: ['amount'], groupBy: ['series'] }));
 });
+
 describe('Tables and maps', () => {
   it('returns no roles for a table, map or custom chart', () => {
     expect(readAssignment({ type: 'table', data: [], columns: [] })).toEqual({});
@@ -357,5 +386,90 @@ describe('Several Values', () => {
       values: ['amount'],
       groupBy: ['series'],
     });
+  });
+});
+
+describe('Assignment edge cases', () => {
+  it('profiles fields first seen in later rows and excludes the chart row key', () => {
+    expect(
+      profileColumns({
+        ...spec,
+        encoding: { ...spec.encoding, key: { field: 'key', type: 'nominal' } },
+        data: [
+          { key: 'a', label: 'West' },
+          { key: 'b', amount: '5' },
+        ],
+      }),
+    ).toEqual({
+      columns: [
+        { field: 'label', type: 'text' },
+        { field: 'amount', type: 'number' },
+      ],
+      texts: 1,
+      numbers: 1,
+      dates: 0,
+    });
+  });
+
+  it('keeps optional roles even without repeats and leaves inputs unchanged', () => {
+    const keep = { labels: ['label'], values: ['amount'], groupBy: ['series'] };
+    expect(autoAssign(definitionEdge('line'), profileColumns(spec), spec.data, keep)).toEqual(keep);
+    expect(keep).toEqual({ labels: ['label'], values: ['amount'], groupBy: ['series'] });
+  });
+
+  it('replaces duplicate and missing kept columns before filling required roles', () => {
+    expect(
+      autoAssign(definitionEdge('point'), profileColumns(spec), spec.data, {
+        x: ['amount'],
+        y: ['amount'],
+        size: ['missing'],
+      }),
+    ).toEqual({ x: ['amount'], y: ['other'] });
+  });
+
+  it('compares Group by values as strings when testing unique pairs', () => {
+    const rows = [
+      { label: 'West', series: 1, amount: 2 },
+      { label: 'West', series: '1', amount: 3 },
+    ];
+    const grouped = { ...spec, fields: { series: { type: 'text' as const } }, data: rows };
+    expect(autoAssign(definitionEdge('line'), profileColumns(grouped), rows)).toEqual({
+      labels: ['label'],
+      values: ['amount'],
+    });
+  });
+
+  it('distinguishes pairs even when their values contain separators', () => {
+    const rows = [
+      { label: 'a|b', series: 'c', amount: 1 },
+      { label: 'a', series: 'b|c', amount: 2 },
+      { label: 'a', series: 'd', amount: 3 },
+    ];
+    expect(
+      autoAssign(definitionEdge('line'), profileColumns({ ...spec, data: rows }), rows),
+    ).toEqual({
+      labels: ['label'],
+      values: ['amount'],
+      groupBy: ['series'],
+    });
+  });
+
+  it('does not read category color as a line Group by', () => {
+    expect(
+      readAssignment({ ...spec, encoding: { ...spec.encoding, color: spec.encoding.x } }),
+    ).toEqual({ labels: ['label'], values: ['amount'] });
+  });
+
+  it('checks all unknown columns before duplicate roles and all duplicates before types', () => {
+    const def = definitionEdge('pie');
+    const profile = profileColumns(spec);
+    expect([
+      checkAssignment(def, { labels: ['label'] }, 'values', ['label', 'missing'], profile),
+      checkAssignment(def, { labels: ['label'] }, 'values', ['series', 'label'], profile),
+    ]).toEqual(['missing is not in the data.', 'label is already in Labels.']);
+  });
+
+  it('keeps the phase one ranking when no question is given', () => {
+    expect(suggestChartTypes(profileColumns(spec))).toEqual(['bar', 'column', 'donut']);
   });
 });
