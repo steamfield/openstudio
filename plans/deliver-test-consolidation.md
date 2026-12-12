@@ -298,9 +298,9 @@ Scaffold: d2a98fd8
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | e2e/studio.spec.ts, e2e/local-mode.spec.ts, e2e/account-menu.spec.ts, e2e/accounts.spec.ts, e2e/specimen.spec.ts, e2e/library.spec.ts, e2e/mcp.spec.ts, e2e/support/, apps/web/src/steps/data/, apps/web/src/editor/, apps/web/src/library/, apps/web/src/test/, apps/api/tests/accounts-mode/ | plans/test-suite-consolidation.md | | opus | pending | | |
-| c | M | e2e/embed.spec.ts, e2e/data-grid.spec.ts, apps/web/src/store/capacity.test.ts, packages/embed/test/, packages/embed/vitest.config.ts, scripts/report-timings.ts, scripts/report-timings.test.ts, package.json | plans/test-suite-consolidation.md | | sonnet | pending | | |
-| b | M | apps/site/e2e/, apps/site/playwright.config.ts | plans/test-suite-consolidation.md | | opus | pending | | |
+| a | M | e2e/studio.spec.ts, e2e/local-mode.spec.ts, e2e/account-menu.spec.ts, e2e/accounts.spec.ts, e2e/specimen.spec.ts, e2e/library.spec.ts, e2e/mcp.spec.ts, e2e/support/, apps/web/src/steps/data/, apps/web/src/editor/, apps/web/src/library/, apps/web/src/test/, apps/api/tests/accounts-mode/ | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-5a | |
+| c | M | e2e/embed.spec.ts, e2e/data-grid.spec.ts, apps/web/src/store/capacity.test.ts, packages/embed/test/, packages/embed/vitest.config.ts, scripts/report-timings.ts, scripts/report-timings.test.ts, package.json | plans/test-suite-consolidation.md | | sonnet | running | deliver/test-consolidation-5c | |
+| b | M | apps/site/e2e/, apps/site/playwright.config.ts | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-5b | |
 
 Lanes 5/a and 5/c add Vitest, node or `bun test` cases for moved Playwright cases beside the code they cover, inside their rows.
 #### Lane 5/a brief (root Playwright moves)
