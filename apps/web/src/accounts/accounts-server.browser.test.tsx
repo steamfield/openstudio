@@ -5,7 +5,7 @@ import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { expect, it, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
 import { openStore } from '../store/open-store';
-import { accountsServer } from './local-server';
+import { accountsServer } from '../test/local-server';
 
 function seededChart() {
   return {
