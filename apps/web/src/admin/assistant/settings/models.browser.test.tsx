@@ -7,6 +7,9 @@ import { renderStudio } from '../../../test/studio';
 import { allowedEntry, entryCells, openRouterModels } from './catalog-fixture';
 
 test('search by name and id, filter and allow shown models, then persist the complete policy in list order', async () => {
+  // One chain on purpose: the save writes the allowed set and default the searches built, the
+  // reload reads that save, and the last edits act on the reloaded policy. Each part alone would
+  // repeat the accounts server and 300-model catalog (about 1.2 s).
   const server = await accountsServer({ provider: true });
   await enableAssistant(server, { models: [], defaultModel: null });
   await server.provider.queue('/openrouter.ai/api/v1/models', {
