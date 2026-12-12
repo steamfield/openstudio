@@ -14,7 +14,7 @@ import {
   RESULT,
   sendFindData,
 } from '../test/find-data';
-import { MODEL_BASE, modelText, modelTools, stubFindDataModel } from '../test/network/custom-model';
+import { MODEL_BASE, modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { connectedResponse, fakeOpenDataPopup } from '../test/opendata-connect';
 import { renderStudio } from '../test/studio';

@@ -1,7 +1,8 @@
 /** The grouped gallery and ranked suggestions through the real editor. */
 
-import { chartOf } from '@openstudio/core/spec-kind';
+import { chartOf, tableOf } from '@openstudio/core/spec-kind';
 import { rates } from '@openstudio/core/test/fixtures/phase-3-projects';
+import { rankingTable } from '@openstudio/core/test/generate/tables-series';
 import { describe, expect, test } from 'vitest';
 import { addTypedNote } from '../../../test/annotate-step';
 import { choose, goToTab, importData, select } from '../../../test/data-step';
@@ -384,4 +385,32 @@ describe('column picker filtering and refusals', () => {
       encoding: { x: { field: 'low' }, x2: { field: 'other' }, y: { field: 'label' } },
     });
   });
+});
+
+test('importing 1200 categories keeps a table and suggests Table while Bar remains available', async () => {
+  const table = rankingTable({
+    measure: 'unemployment',
+    entityNames: Array.from({ length: 1200 }, (_, index) => `District ${index + 1}`),
+  });
+  const studio = await renderStudio({ hash: '#/data' });
+  await importData(studio, table.csv);
+  await goToTab(studio, 'Chart type');
+  await expect
+    .element(tile(studio, 'Tables and maps', 'Table'))
+    .toHaveAttribute('aria-selected', 'true');
+  await expect.element(preview(studio).getByRole('grid')).toBeVisible();
+  await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+  await expect
+    .poll(() =>
+      suggestions(studio)
+        .getByRole('row')
+        .elements()
+        .map((row) => row.textContent),
+    )
+    .toEqual(['TableIn use']);
+  await expect.element(tile(studio, 'Bars', 'Bar')).not.toHaveAttribute('aria-disabled', 'true');
+  const document = tableOf(await readDocument(studio));
+  expect(document).not.toBeNull();
+  if (!document) throw new Error('Expected the imported table.');
+  expect(document.data.map(({ [document.rowKey ?? '']: _id, ...row }) => row)).toEqual(table.rows);
 });

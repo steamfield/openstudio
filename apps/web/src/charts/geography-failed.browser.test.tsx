@@ -29,7 +29,7 @@ import {
   captureProjectDownloadBytes,
   renameDocument,
 } from '../test/document-menu';
-import { stubCustomModel } from '../test/network/custom-model';
+import { stubCustomModel } from '../test/network/models';
 import { openedChartId } from '../test/opened-chart-id';
 import { renderStudio } from '../test/studio';
 import { attachOpened } from './geography';

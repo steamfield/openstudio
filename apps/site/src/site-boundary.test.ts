@@ -54,6 +54,11 @@ function crossings(file: string, text: string): string[] {
       const why = geographyCrossing(file, specifier, statement);
       return why ? [why] : [];
     }
+    if (
+      /^@openstudio\/test-network(?:\/|$)/.test(specifier) &&
+      (file === 'src/test/network.ts' || /\.(?:test|test-support)\.tsx?$/.test(file))
+    )
+      return [];
     if (specifier.startsWith('@openstudio/')) {
       if (!/^@openstudio\/(?:core|mount)(?:\/|$)/.test(specifier))
         return [`${file}: imports ${specifier}, which the site never uses`];
@@ -224,6 +229,16 @@ describe('site boundary', () => {
     expect(crossings('src/lib/studio-export.ts', text)).toEqual([]);
     expect(crossings('src/pages/docs/reference/operations.astro', text)).toEqual([]);
     expect(crossings('src/lib/studio.ts', text)).toHaveLength(1);
+    const network = "import { network } from '@openstudio/test-network/browser';";
+    expect(crossings('src/test/network.ts', network)).toEqual([]);
+    expect(crossings('src/components/Desk.browser.test.tsx', network)).toEqual([]);
+    expect(crossings('src/components/Desk.test-support.tsx', network)).toEqual([]);
+    expect(crossings('src/components/Desk.tsx', network)).toEqual([
+      'src/components/Desk.tsx: imports @openstudio/test-network/browser, which the site never uses',
+    ]);
+    expect(crossings('src/lib/studio-demo.ts', network)).toEqual([
+      'src/lib/studio-demo.ts: imports @openstudio/test-network/browser, which the site never uses',
+    ]);
   });
 
   it('refuses every other @openstudio package, even inside the seam', () => {

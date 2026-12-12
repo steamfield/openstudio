@@ -22,7 +22,7 @@ import {
   sendFindData,
   sendSessionFindData,
 } from '../test/find-data';
-import { MODEL_BASE, modelText, modelTools, stubFindDataModel } from '../test/network/custom-model';
+import { MODEL_BASE, modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { renderStudio } from '../test/studio';
 import { buildTurnMessage } from './assistant-preview';

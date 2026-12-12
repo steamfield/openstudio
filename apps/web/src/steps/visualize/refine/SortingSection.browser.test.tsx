@@ -3,6 +3,8 @@
 import { newProject } from '@openstudio/core/project';
 import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
 import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
+import { chartProject } from '@openstudio/core/test/generate/charts';
+import { rankingTable } from '@openstudio/core/test/generate/tables-series';
 import { describe, expect, onTestFinished, test } from 'vitest';
 import { expectUndo, pressChoice, readChartDocument } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
@@ -225,11 +227,19 @@ describe('sorting lists only categories the chart can draw', () => {
     await chooseSample(studio, 'A clear comparison');
     await expect.poll(() => drawnBars(studio).length).toBe(10);
     expect(topBar(studio)).not.toContain('Bangladesh');
-    (
-      await studio.getByRole('button', { name: 'Move Bangladesh', exact: true }).findElement()
-    ).focus();
+    const list = studio.getByRole('grid', { name: 'Bar order, top first', exact: true });
+    await list.getByRole('row', { name: 'Bangladesh', exact: true }).click();
+    const handle = list.getByRole('button', { name: 'Move Bangladesh', exact: true });
+    (await handle.findElement()).focus();
+    await expect.element(handle).toHaveFocus();
     await studio.userEvent.keyboard('{Enter}');
+    await expect
+      .element(handle)
+      .toHaveAccessibleDescription('Dragging. Press Enter to cancel drag.');
     await studio.userEvent.keyboard('{Home}');
+    await expect
+      .element(list.getByRole('button', { name: 'Insert before India', exact: true }))
+      .toHaveFocus();
     await studio.userEvent.keyboard('{Enter}');
     await expect
       .element(
@@ -271,4 +281,68 @@ describe('sorting lists only categories the chart can draw', () => {
     await expect.element(rows.nth(0)).toHaveAccessibleName('A');
     await expect.element(rows.nth(1)).toHaveAccessibleName('B');
   });
+});
+
+/** Both cases use the same large chart, but mounting visibility and keyboard movement are
+ * separate behaviors. Each mounts the large order list once instead of doing both in one budget. */
+function largeComparison() {
+  const names = Array.from({ length: 1200 }, (_, index) => `District ${index + 1}`);
+  return {
+    names,
+    project: chartProject('bar', {
+      table: rankingTable({ entityNames: names, order: 'unsorted' }),
+      refine: 0,
+    }),
+  };
+}
+
+test('a hidden Refine tab leaves no order rows mounted and restores them when selected', async () => {
+  const { names, project } = largeComparison();
+  const studio = await renderStudio({ project, hash: '#/visualize/chart-type' });
+  // Include hidden roles: the old forced mount renders all 1,200 rows even on this initial tab.
+  const hiddenOrder = studio.getByRole('grid', {
+    name: 'Bar order, top first',
+    exact: true,
+    includeHidden: true,
+  });
+  await expect.element(hiddenOrder).not.toBeInTheDocument();
+  await studio.getByRole('row', { name: 'Choropleth map', exact: true }).click();
+  const dialog = studio.getByRole('dialog', {
+    name: 'Choose a geography for the map',
+    exact: true,
+  });
+  await expect.element(dialog).toBeVisible();
+  await expect.element(hiddenOrder).not.toBeInTheDocument();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(dialog).not.toBeInTheDocument();
+  await studio.getByRole('tab', { name: 'Refine', exact: true }).click();
+  const rows = studio
+    .getByRole('grid', { name: 'Bar order, top first', exact: true })
+    .getByRole('row');
+  await expect.poll(() => rows.elements().map((row) => row.textContent)).toEqual(names);
+});
+
+test('a large order list keeps keyboard reordering and focus on the moved row', async () => {
+  const { names, project } = largeComparison();
+  const studio = await renderStudio({ project });
+  const list = studio.getByRole('grid', { name: 'Bar order, top first', exact: true });
+  const rows = list.getByRole('row');
+  await expect.poll(() => rows.elements().map((row) => row.textContent)).toEqual(names);
+  await rows.nth(1).click();
+  const handle = list.getByRole('button', { name: 'Move District 2', exact: true });
+  (await handle.findElement()).focus();
+  await expect.element(handle).toHaveFocus();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(handle).toHaveAccessibleDescription('Dragging. Press Enter to cancel drag.');
+  // As in the smaller keyboard case, the gap after the row takes two steps to move it up.
+  await studio.userEvent.keyboard('{ArrowUp}');
+  await studio.userEvent.keyboard('{ArrowUp}');
+  await expect
+    .element(list.getByRole('button', { name: 'Insert before District 1', exact: true }))
+    .toHaveFocus();
+  await studio.userEvent.keyboard('{Enter}');
+  const order = [names[1], names[0], ...names.slice(2)];
+  await expect.poll(() => rows.elements().map((row) => row.textContent)).toEqual(order);
+  await expectUndo(studio, 'Put the bars in a hand-set order');
+  await expect.element(list.getByRole('row', { name: 'District 2', exact: true })).toHaveFocus();
 });

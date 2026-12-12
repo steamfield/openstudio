@@ -81,6 +81,22 @@ async function stoppedOverwrite(signedOut = true) {
   const record = await store.get(id);
   if (!record) throw new Error('Expected a stored chart.');
   const initial = parseProject(record.body);
+  // Waiting browser commands can move held timers. Keep the editor's draft off the server
+  // until the competing write is committed, while the other store still makes its real PUT.
+  const draftRelease = Promise.withResolvers<void>();
+  onTestFinished(() => draftRelease.resolve());
+  pageNetwork.use(
+    localRoute(
+      'PUT',
+      (path) => path === `/_studio/v1/charts/${id}`,
+      async ({ request }) => {
+        if (
+          parseProject(await request.clone().text()).spec.chrome?.title === 'Ada keeps this draft'
+        )
+          await draftRelease.promise;
+      },
+    ),
+  );
   holdAutosave();
   await renameDocument(studio, 'Ada keeps this draft');
   const conflicting = await store.put(
@@ -90,6 +106,7 @@ async function stoppedOverwrite(signedOut = true) {
     },
     { expectedRevision: record.meta.revision },
   );
+  draftRelease.resolve();
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
   // Drop the held debounce: only the pagehide request can complete this save.
   vi.useRealTimers();

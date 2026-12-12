@@ -4,7 +4,7 @@ import { sseResponse } from '@openstudio/assistant/test/sse';
 import { toolName } from '@openstudio/core/assistant/tools';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import { expect } from 'vitest';
-import { MODEL_ORIGIN } from './network/custom-model';
+import { MODEL_ORIGIN } from './network/models';
 import type { renderStudio } from './studio';
 
 /** The endpoint used by recorded assistant tests. */

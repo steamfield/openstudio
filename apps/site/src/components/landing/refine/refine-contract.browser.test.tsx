@@ -12,6 +12,7 @@ import { render } from 'vitest-browser-react';
 import { demoEntry } from '../../../demo';
 import { describeDemo } from '../../../demo/test/describe-demo';
 import {
+  playUntilReady,
   preferReducedMotion,
   recordFocusMoves,
   region,
@@ -63,6 +64,7 @@ describeDemo(demoEntry('landing/refine'), {
     const root = region('Contract');
     await expect.element(root.getByRole('img', { name: /^Line chart showing/ })).toBeVisible();
     // Before selection this panel has only keyboard proxies; wait for its first editable field.
+    await playUntilReady(() => root.getByRole('textbox').query() !== null, { stepMs: 50 });
     await expect.element(root.getByRole('textbox')).toBeVisible();
     return {
       root,

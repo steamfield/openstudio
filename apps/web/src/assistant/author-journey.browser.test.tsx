@@ -14,12 +14,7 @@ import {
   SQL,
   sendFindData,
 } from '../test/find-data';
-import {
-  type ModelBody,
-  modelText,
-  modelTools,
-  stubFindDataModel,
-} from '../test/network/custom-model';
+import { type ModelBody, modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);

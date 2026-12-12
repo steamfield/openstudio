@@ -3,7 +3,7 @@
 import { sseResponse } from '@openstudio/assistant/test/sse';
 import { afterEach, expect, it, vi } from 'vitest';
 import { changeProvider, connectEndpoint, forgetProvider } from '../test/assistant';
-import { answerHosts, hostIn } from '../test/network/providers';
+import { answerHosts, hostIn } from '../test/network/models';
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';
 import { setup } from './setup-card.test-support';

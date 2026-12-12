@@ -45,11 +45,14 @@ export interface RequestEvents {
 
 /** The requests logged so far. */
 export interface RequestLog {
+  /** Logged requests whose bodies have been read so far, in send order. Prefer sent() at an assertion boundary. */
+  readonly requests: SentRequest[];
   /** Every logged request in the order it was sent, once all their bodies are read. */
   sent(): Promise<SentRequest[]>;
 }
 
-async function readRequest(request: Request): Promise<SentRequest> {
+/** Reads a cloned request into the common snapshot used by handlers and logs. */
+export async function readRequest(request: Request): Promise<SentRequest> {
   const text = await request.text();
   let body: unknown = text === '' ? undefined : text;
   if (text !== '') {
@@ -76,12 +79,21 @@ async function readRequest(request: Request): Promise<SentRequest> {
  */
 export function logRequests(network: RequestEvents, matches: (url: URL) => boolean): RequestLog {
   const pending: Promise<SentRequest>[] = [];
+  const requests: SentRequest[] = [];
   const listener: RequestStartListener = ({ request }) => {
-    if (matches(new URL(request.url))) pending.push(readRequest(request.clone()));
+    if (matches(new URL(request.url))) {
+      const index = pending.length;
+      pending.push(
+        readRequest(request.clone()).then((sent) => {
+          requests[index] = sent;
+          return sent;
+        }),
+      );
+    }
   };
   network.events.on('request:start', listener);
   onTestFinished(() => {
     network.events.removeListener('request:start', listener);
   });
-  return { sent: () => Promise.all(pending) };
+  return { requests, sent: () => Promise.all(pending) };
 }

@@ -20,7 +20,7 @@ import {
   sendSessionFindData,
 } from '../test/find-data';
 import { renderFindDataImportSession } from '../test/find-data-import';
-import { modelText, modelTools, stubFindDataModel } from '../test/network/custom-model';
+import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { stubOpenData, untilAborted } from '../test/opendata';
 import AssistantPanel from './AssistantPanel';
 import { keepOpenDataKey } from './keys/vault';

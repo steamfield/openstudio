@@ -15,7 +15,7 @@ import {
   RESULT,
   sendFindData,
 } from '../test/find-data';
-import { modelText, stubFindDataModel } from '../test/network/custom-model';
+import { modelText, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { fakeOpenDataPopup } from '../test/opendata-connect';
 import { tokenColor } from '../test/token-color';

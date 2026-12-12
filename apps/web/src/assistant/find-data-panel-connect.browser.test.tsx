@@ -15,7 +15,7 @@ import {
   RESULT,
   sendFindData,
 } from '../test/find-data';
-import { MODEL_BASE, modelText, stubFindDataModel } from '../test/network/custom-model';
+import { MODEL_BASE, modelText, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
 import {
   CONNECT_EMAIL,

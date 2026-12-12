@@ -1,3 +1,4 @@
+import { abortError } from './network/models';
 /**
  * OpenData's API for browser tests: sample datasets, the responses OpenData sends, and
  * `stubOpenData`, which answers OpenData paths through the test's MSW network
@@ -123,12 +124,6 @@ export function signupRequiredResponse(signupUrl: string): Response {
 export function searchedQuery(request: OpenDataRequest): unknown {
   const { queries } = request.body as { queries: unknown[] };
   return queries[0];
-}
-
-function abortError(signal: AbortSignal): Error {
-  return signal.reason instanceof Error
-    ? signal.reason
-    : new DOMException('The operation was aborted.', 'AbortError');
 }
 
 /**

@@ -12,7 +12,7 @@ import { paste } from '../test/clipboard';
 import { downloadProject } from '../test/data-step';
 import { drag, fileTransfer } from '../test/drag';
 import { expectCell } from '../test/grid';
-import { stubOpenData } from '../test/opendata';
+import { discoverResponse, stubOpenData } from '../test/opendata';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 
@@ -217,17 +217,41 @@ test('pasting a table in the public-data field only fills the field and sends no
 });
 
 test('public-data search encodes and trims the whole query', async () => {
+  const api = stubOpenData({ '/v1/discover/batch': () => discoverResponse([]) });
   const studio = await renderStudio({ hash: '#/new' });
   await studio.getByRole('textbox', { name: 'Search public data' }).fill('  租金 & # ?  ');
   await studio.getByRole('button', { name: 'Search', exact: true }).click();
   await expect.poll(() => location.hash).toBe('#/new/find?q=%E7%A7%9F%E9%87%91%20%26%20%23%20%3F');
   expect(parseAppRoute(location.hash)).toEqual({ name: 'new', view: 'find', q: '租金 & # ?' });
+  await expect
+    .element(studio.getByText('OpenData has nothing on this yet.', { exact: true }))
+    .toBeVisible();
+  expect(api.requests).toEqual([
+    {
+      method: 'POST',
+      path: '/v1/discover/batch',
+      headers: { accept: 'application/json', 'content-type': 'application/json' },
+      body: { queries: ['租金 & # ?'], limit_per_query: 10 },
+    },
+  ]);
 });
 
 test.each(EXAMPLE_SEARCHES)('the example "%s" opens its search route', async (query) => {
+  const api = stubOpenData({ '/v1/discover/batch': () => discoverResponse([]) });
   const studio = await renderStudio({ hash: '#/new' });
   await studio.getByRole('button', { name: query, exact: true }).click();
   await expect.poll(() => location.hash).toBe(`#/new/find?q=${encodeURIComponent(query)}`);
+  await expect
+    .element(studio.getByText('OpenData has nothing on this yet.', { exact: true }))
+    .toBeVisible();
+  expect(api.requests).toEqual([
+    {
+      method: 'POST',
+      path: '/v1/discover/batch',
+      headers: { accept: 'application/json', 'content-type': 'application/json' },
+      body: { queries: [query], limit_per_query: 10 },
+    },
+  ]);
 });
 
 test('empty and whitespace public-data searches stay on the page without a request', async () => {

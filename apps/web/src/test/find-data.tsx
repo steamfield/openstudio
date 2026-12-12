@@ -22,7 +22,7 @@ import { importedFromResult } from '../opendata/rows';
 import type { ProposedData } from '../opendata/tools';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { THEMES_DB } from '../store/open-theme-store';
-import { MODEL_BASE, type ModelAnswer, modelText, modelTools } from './network/custom-model';
+import { MODEL_BASE, type ModelAnswer, modelText, modelTools } from './network/models';
 import { FAIR_MARKET_RENTS } from './opendata';
 
 /** A valid OpenData key used only at the fake network boundary. */

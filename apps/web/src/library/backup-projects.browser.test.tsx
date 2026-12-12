@@ -1,7 +1,7 @@
 /** Exercises Back up all and Import projects for charts: downloads, imported counts, unreadable files, full stores and refused selections. */
 
 import { serializeProject } from '@openstudio/core/project';
-import { titledChart } from '@openstudio/library/test/chart-fixtures';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, onTestFinished, test } from 'vitest';
 import { announceLibraryChange } from '../charts/library-events';
@@ -29,9 +29,18 @@ test('Back up all and Import projects are enabled on the library', async () => {
 test('importing three project files adds them to the library and shows the imported count', async () => {
   const studio = await renderStudio({ hash: '#/' });
   await uploadProjects(studio, [
-    jsonFile('first.studio.json', serializeProject(titledChart('Imported one'))),
-    jsonFile('second.studio.json', serializeProject(titledChart('Imported two'))),
-    jsonFile('third.studio.json', serializeProject(titledChart('Imported three'))),
+    jsonFile(
+      'first.studio.json',
+      serializeProject(chartProject('line', { title: 'Imported one' })),
+    ),
+    jsonFile(
+      'second.studio.json',
+      serializeProject(chartProject('line', { title: 'Imported two' })),
+    ),
+    jsonFile(
+      'third.studio.json',
+      serializeProject(chartProject('line', { title: 'Imported three' })),
+    ),
   ]);
 
   await expect.element(studio.getByText('Imported 3 charts.', { exact: true })).toBeVisible();
@@ -44,9 +53,12 @@ test('importing three project files adds them to the library and shows the impor
 test('importing valid and malformed files reports the unreadable file by name and reason', async () => {
   const studio = await renderStudio({ hash: '#/' });
   await uploadProjects(studio, [
-    jsonFile('first.studio.json', serializeProject(titledChart('Valid first'))),
+    jsonFile('first.studio.json', serializeProject(chartProject('line', { title: 'Valid first' }))),
     jsonFile('broken.studio.json', '{ unreadable'),
-    jsonFile('second.studio.json', serializeProject(titledChart('Valid second'))),
+    jsonFile(
+      'second.studio.json',
+      serializeProject(chartProject('line', { title: 'Valid second' })),
+    ),
   ]);
 
   await expect
@@ -63,7 +75,7 @@ test('importing valid and malformed files reports the unreadable file by name an
 test('Back up all downloads a zip with ok charts, verbatim raw charts, and no deleted charts', async () => {
   const studio = await renderStudio({
     hash: '#/',
-    charts: [titledChart('Second chart')],
+    charts: [chartProject('line', { title: 'Second chart' })],
   });
   const rawDamaged = '  { damaged with crlf\r\nsecond line\n';
   await seedDamagedChart(rawDamaged);
@@ -145,10 +157,16 @@ test('a full store partway through an import keeps the charts already saved and 
   });
 
   await uploadProjects(studio, [
-    jsonFile('first.studio.json', serializeProject(titledChart('Saved first'))),
+    jsonFile('first.studio.json', serializeProject(chartProject('line', { title: 'Saved first' }))),
     jsonFile('broken.studio.json', '{ unreadable'),
-    jsonFile('second.studio.json', serializeProject(titledChart('Unsaved second'))),
-    jsonFile('third.studio.json', serializeProject(titledChart('Unsaved third'))),
+    jsonFile(
+      'second.studio.json',
+      serializeProject(chartProject('line', { title: 'Unsaved second' })),
+    ),
+    jsonFile(
+      'third.studio.json',
+      serializeProject(chartProject('line', { title: 'Unsaved third' })),
+    ),
   ]);
 
   const full = 'This browser is out of space.';
@@ -165,7 +183,7 @@ test('a full store partway through an import keeps the charts already saved and 
 
 test('selecting more than 500 files refuses the whole selection with one notice', async () => {
   const studio = await renderStudio({ hash: '#/' });
-  const contents = serializeProject(titledChart('Too many'));
+  const contents = serializeProject(chartProject('line', { title: 'Too many' }));
   const files = Array.from({ length: 501 }, (_, index) =>
     jsonFile(`chart-${index + 1}.studio.json`, contents),
   );

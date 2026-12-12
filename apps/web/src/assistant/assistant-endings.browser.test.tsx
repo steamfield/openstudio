@@ -3,14 +3,10 @@ import title from '@openstudio/assistant/test/recordings/openai/session-set-titl
 import { sseResponse } from '@openstudio/assistant/test/sse';
 import { HttpResponse, http, passthrough } from 'msw';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
-import {
-  ASSISTANT_HOST,
-  connectEndpoint,
-  WARM_ASSISTANT_TIMEOUT,
-  warmAssistantPanel,
-} from '../test/assistant';
+import { connectEndpoint, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { accountsServer } from '../test/local-server';
 import { network } from '../test/network/browser';
+import { stubCustomModel } from '../test/network/models';
 import { STUDIO_V1 } from '../test/network/studio-server';
 import { enableAssistant } from '../test/organization-assistant';
 import { renderStudio } from '../test/studio';
@@ -35,15 +31,7 @@ const crash = () =>
   );
 
 async function connected(responses: (() => Response)[]) {
-  const original = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith(ASSISTANT_HOST)) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    const response = responses.shift();
-    if (!response) throw new Error('No recorded provider response remains.');
-    return response();
-  });
+  stubCustomModel(responses.map((response) => () => response()));
   const studio = await renderStudio();
   await connectEndpoint(studio);
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });

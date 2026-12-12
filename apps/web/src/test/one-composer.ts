@@ -8,8 +8,7 @@ import {
   RESULT,
   sendFindData,
 } from './find-data';
-import { modelText, modelTools, stubFindDataModel } from './network/custom-model';
-import { answerHosts, hostIn } from './network/providers';
+import { answerHosts, hostIn, modelText, modelTools, stubFindDataModel } from './network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from './opendata';
 import type { Studio } from './visualize-step';
 

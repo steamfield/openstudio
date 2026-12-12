@@ -9,7 +9,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { openStore } from '../store/open-store';
 import { holdAutosave } from '../test/autosave';
 import { holdChartLock } from '../test/chart-lock';
-import { ANY_OFF_ORIGIN_HOST, answerHosts, hostIn } from '../test/network/providers';
+import { ANY_OFF_ORIGIN_HOST, answerHosts, hostIn } from '../test/network/models';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 import { OPENROUTER_CALLBACK_KEY, OPENROUTER_SESSION_KEY } from './keys/openrouter-names';

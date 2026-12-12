@@ -3,7 +3,7 @@
 import candidates from '@openstudio/assistant/test/recordings/openai/session-candidates.json';
 import { type RecordedExchange, sseResponse } from '@openstudio/assistant/test/sse';
 import { expect, onTestFinished } from 'vitest';
-import { MODEL_BASE, stubCustomModel } from '../test/network/custom-model';
+import { MODEL_BASE, stubCustomModel } from '../test/network/models';
 import type { Studio } from '../test/visualize-step';
 
 export const HEADING = 'Request';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../../test/fixtures/operation-assertions';
 import { pastedProject } from '../../test/generate/charts';
-import { timeSeriesTable } from '../../test/generate/tables-series';
+import { rankingTable, timeSeriesTable } from '../../test/generate/tables-series';
 import { readAssignment } from '../chart-types/assign';
 import { chartTypeDef } from '../chart-types/registry';
 import { newChartFromText } from '../new-chart';
@@ -62,5 +62,18 @@ describe('First suggestion', () => {
     });
     expect(result.project.chartType).toBe('bar');
     expect(readAssignment(result.project.spec)).toEqual({ labels: ['region'], values: ['sales'] });
+  });
+
+  it('keeps a large categorical table intact with the Table operation label', () => {
+    const project = pastedProject(
+      rankingTable({
+        entityNames: Array.from({ length: 1200 }, (_, index) => `District ${index + 1}`),
+      }),
+    );
+    expect(run(project, 'chartType.applyFirstSuggestion', {})).toEqual({
+      ok: true,
+      project,
+      label: 'Change chart type to Table',
+    });
   });
 });

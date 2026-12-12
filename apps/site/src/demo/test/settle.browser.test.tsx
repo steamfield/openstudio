@@ -52,12 +52,13 @@ async function press(name: string) {
 
 it('the settle delay holds through Pause and resumes with its running time left', async () => {
   browserMatches(COARSE_POINTER_QUERY, true);
-  holdClock();
+  // The pausable delay measures elapsed time with performance.now as well as timeouts.
+  holdClock({ frames: true });
   await render(<Harness />);
   await expect.poll(events).toBe('reset, waiting');
   await press('Pause');
   await vi.advanceTimersByTimeAsync(6000);
-  await new Promise(requestAnimationFrame);
+  vi.advanceTimersToNextFrame();
   expect(events()).toBe('reset, waiting');
   await press('Play');
   await vi.advanceTimersByTimeAsync(1500);

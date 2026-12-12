@@ -16,8 +16,7 @@ import {
   RESULT,
   sendFindData,
 } from '../test/find-data';
-import { modelText, stubFindDataModel } from '../test/network/custom-model';
-import { answerHosts, hostIn } from '../test/network/providers';
+import { answerHosts, hostIn, modelText, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
 import { tokenColor } from '../test/token-color';
 import { USE_DATA_COPY } from './assistant-copy';
@@ -317,12 +316,14 @@ it('a no-match reply keeps OpenData connected and continues with a rephrased que
     .not.toBeInTheDocument();
   const input = panel.getByRole('textbox', { name: 'Request', exact: true });
   await expect.element(input).toBeEnabled();
-  expect(
-    panel
-      .getByRole('button', { name: /^(Send|Ask differently)$/ })
-      .elements()
-      .map((button) => button.getAttribute('aria-label') ?? button.textContent),
-  ).toEqual(['Ask differently', 'Send']);
+  await expect
+    .poll(() =>
+      panel
+        .getByRole('button', { name: /^(Send|Ask differently)$/ })
+        .elements()
+        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+    )
+    .toEqual(['Ask differently', 'Send']);
   await expect
     .poll(
       () =>

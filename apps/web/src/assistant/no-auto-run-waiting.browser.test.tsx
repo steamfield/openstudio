@@ -18,12 +18,7 @@ import {
   renderFindDataSession,
   sendFindData,
 } from '../test/find-data';
-import {
-  MODEL_BASE,
-  type ModelBody,
-  modelText,
-  stubFindDataModel,
-} from '../test/network/custom-model';
+import { MODEL_BASE, type ModelBody, modelText, stubFindDataModel } from '../test/network/models';
 import { findDataScenario } from '../test/one-composer';
 import { renderStudio } from '../test/studio';
 import { buildTurnMessage } from './assistant-preview';

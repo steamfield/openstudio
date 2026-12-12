@@ -9,7 +9,7 @@ import {
   OD_KEY,
   QUESTION,
 } from '../test/find-data';
-import { MODEL_BASE, modelText, stubFindDataModel } from '../test/network/custom-model';
+import { MODEL_BASE, modelText, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { DESCRIBE_DATA_COPY, findDataPrivacyCopy } from './assistant-copy';
 import { columns } from './find-data-setup.test-support';

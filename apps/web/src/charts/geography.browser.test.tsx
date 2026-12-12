@@ -24,7 +24,7 @@ import {
 } from '../test/assistant';
 import { saveStatus } from '../test/autosave';
 import { renameDocument } from '../test/document-menu';
-import { stubCustomModel } from '../test/network/custom-model';
+import { stubCustomModel } from '../test/network/models';
 import { openedChartId } from '../test/opened-chart-id';
 import { renderStudio } from '../test/studio';
 import { goToStep, preview } from '../test/visualize-step';

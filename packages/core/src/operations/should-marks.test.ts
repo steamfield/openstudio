@@ -1,14 +1,19 @@
 /** Authored mark and label shapes survive the Should controls. */
 import { expect, test } from 'vitest';
-import { revenueSpec } from '../../samples/patterns';
 import { run } from '../../test/fixtures/operation-assertions';
 import { authored, expectRefineEdit } from '../../test/fixtures/refine-assertions';
 import { refineProject } from '../../test/fixtures/refine-projects';
+import { chartProject } from '../../test/generate/charts';
 import { changedPointers, isTouched } from '../../test/json-pointers';
 import { newProject } from '../project';
 import { REFINE_CONTROLS } from '../refine/controls';
 import { chartOf } from '../spec-kind';
 import type { OperationCall } from './types';
+
+const revenueSpec = {
+  ...chartProject('line', { refine: 0 }).spec,
+  endpointLabels: { format: '$,.0f' },
+};
 
 test.each([
   ['linear', 'Draw straight lines'],

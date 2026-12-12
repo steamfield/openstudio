@@ -1,15 +1,32 @@
 /**
  * Verifies stream retries, cancellation and local delivery.
  *
- * Every test hands the stream its own `fetch` instead of faking the network with MSW. The stream
- * requests the relative path `/_studio/v1/events`, which Node's `fetch` cannot resolve (there is
- * no page origin), and the tests hold the response body open, error it and cancel it under fake
- * timers, which they drive through the body's own controller.
+ * MSW answers the served API. The direct transport in the diagnostic test pins the exact
+ * transport error and mid-body TypeError, which the socket bridge cannot preserve.
  */
 import { formatChartEvent } from '@openstudio/library/events';
+import { network as mswNetwork } from '@openstudio/test-network/node';
+import { studioRoute } from '@openstudio/test-network/studio';
+import { HttpResponse } from 'msw';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { startEventsStream } from './events-stream';
 import { onLibraryChange, onStoreReconnect } from './library-events';
+
+/** Delegates relative page URLs to the real fetch; only MSW fakes the server. */
+const pending: Promise<void>[] = [];
+const pageFetch: typeof fetch = (input, init) => {
+  const response = globalThis.fetch(new URL(String(input), 'http://studio.test'), init);
+  pending.push(
+    response.then(
+      () => {},
+      () => {},
+    ),
+  );
+  return response;
+};
+async function requestsSettled() {
+  await Promise.all(pending.splice(0));
+}
 
 it('retries at capped delays, delivers events locally, and announces each successful reconnect once', async () => {
   vi.useFakeTimers();
@@ -23,43 +40,55 @@ it('retries at capped delays, delivers events locally, and announces each succes
   const firstRequest = Promise.withResolvers<void>();
   let body: ReadableStreamDefaultController<Uint8Array> | undefined;
   let failures = 4;
-  const network: typeof fetch = async (input, init) => {
-    requests.push({
-      at: Date.now() - started,
-      path: String(input),
-      token: new Headers(init?.headers).get('X-OpenStudio-Token'),
-    });
-    firstRequest.resolve();
-    if (failures-- > 0) throw new TypeError('Server is stopped.');
-    return new Response(
-      new ReadableStream<Uint8Array>({
-        start(controller) {
-          body = controller;
-          init?.signal?.addEventListener(
-            'abort',
-            () => controller.error(new DOMException('Aborted', 'AbortError')),
-            { once: true },
-          );
-        },
-      }),
-    );
-  };
+
+  mswNetwork.use(
+    studioRoute('http://studio.test', async ({ request }) => {
+      requests.push({
+        at: Date.now() - started,
+        path: new URL(request.url).pathname,
+        token: request.headers.get('X-OpenStudio-Token'),
+      });
+      firstRequest.resolve();
+      if (failures-- > 0) return HttpResponse.error();
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            body = controller;
+            // Flush headers as the real events server does; Node otherwise buffers them.
+            controller.enqueue(new TextEncoder().encode(': connected\n\n'));
+            request.signal?.addEventListener(
+              'abort',
+              () => controller.error(new DOMException('Aborted', 'AbortError')),
+              { once: true },
+            );
+          },
+        }),
+      );
+    }),
+  );
+
   onTestFinished(onLibraryChange((id, revision) => events.push({ id, revision })));
   onTestFinished(onStoreReconnect(() => reconnects.push(Date.now() - started)));
   const stop = startEventsStream({
     location: { kind: 'folder', path: '/charts' },
     token: { currentToken: () => 'secret', refreshToken: async () => 'secret' },
-    fetch: network,
+    fetch: pageFetch,
   });
   onTestFinished(stop);
   await firstRequest.promise;
+  await vi.advanceTimersByTimeAsync(0);
+  await requestsSettled();
   await vi.advanceTimersByTimeAsync(0);
   expect(requests.map((r) => r.at)).toEqual([0]);
   for (const delay of [1_000, 2_000, 4_000, 5_000]) {
     const before = [...requests];
     await vi.advanceTimersByTimeAsync(delay - 1);
+    await requestsSettled();
+    await vi.advanceTimersByTimeAsync(0);
     expect(requests).toEqual(before);
     await vi.advanceTimersByTimeAsync(1);
+    await requestsSettled();
+    await vi.advanceTimersByTimeAsync(0);
   }
   expect(requests).toEqual(
     [0, 1_000, 3_000, 7_000, 12_000].map((at) => ({
@@ -70,14 +99,22 @@ it('retries at capped delays, delivers events locally, and announces each succes
   );
   body?.enqueue(new TextEncoder().encode(formatChartEvent({ id: 'chart-1', revision: 4 })));
   await vi.advanceTimersByTimeAsync(0);
+  await requestsSettled();
+  await vi.advanceTimersByTimeAsync(0);
   expect(events).toEqual([{ id: 'chart-1', revision: 4 }]);
   expect(reconnects).toEqual([12_000]);
   body?.close();
   await vi.advanceTimersByTimeAsync(0);
+  await requestsSettled();
+  await vi.advanceTimersByTimeAsync(0);
   await vi.advanceTimersByTimeAsync(1_000);
+  await requestsSettled();
+  await vi.advanceTimersByTimeAsync(0);
   expect(reconnects).toEqual([12_000, 13_000]);
   stop();
   await vi.advanceTimersByTimeAsync(60_000);
+  await requestsSettled();
+  await vi.advanceTimersByTimeAsync(0);
   expect(requests.map((r) => r.at)).toEqual([0, 1_000, 3_000, 7_000, 12_000, 13_000]);
   await vi.waitFor(async () =>
     expect(await navigator.locks.query()).toEqual({ held: [], pending: [] }),
@@ -101,38 +138,50 @@ it('cancels a waiting claim and a pending retry without opening another stream',
   });
   await acquired.promise;
   const paths: string[] = [];
-  const network: typeof fetch = async (input) => {
-    paths.push(String(input));
-    throw new TypeError('Server is stopped.');
-  };
+
+  mswNetwork.use(
+    studioRoute('http://studio.test', async ({ request }) => {
+      paths.push(new URL(request.url).pathname);
+      return HttpResponse.error();
+    }),
+  );
+
   const options = {
     location: { kind: 'folder', path: '/charts' },
     token: { currentToken: () => 'secret', refreshToken: async () => 'secret' },
-    fetch: network,
+    fetch: pageFetch,
   } as const;
   const stopWaiting = startEventsStream(options);
   stopWaiting();
   held.resolve();
   await lock;
   await vi.advanceTimersByTimeAsync(60_000);
+  await requestsSettled();
+  await vi.advanceTimersByTimeAsync(0);
   expect(paths).toEqual([]);
   const stopRetry = startEventsStream(options);
   onTestFinished(stopRetry);
   await vi.waitFor(() => expect(paths).toEqual(['/_studio/v1/events']));
   stopRetry();
   await vi.advanceTimersByTimeAsync(60_000);
+  await requestsSettled();
+  await vi.advanceTimersByTimeAsync(0);
   expect(paths).toEqual(['/_studio/v1/events']);
 });
 
 it('never opens a folder stream for browser storage', async () => {
+  mswNetwork.use(
+    studioRoute('http://studio.test', async ({ request }) => {
+      paths.push(new URL(request.url).pathname);
+      return new Response();
+    }),
+  );
+
   const paths: string[] = [];
   const stop = startEventsStream({
     location: { kind: 'browser' },
     token: { currentToken: () => '', refreshToken: async () => null },
-    fetch: async (input) => {
-      paths.push(String(input));
-      return new Response();
-    },
+    fetch: pageFetch,
   });
   onTestFinished(stop);
   await navigator.locks.request('openstudio.events', () => {});
@@ -140,6 +189,20 @@ it('never opens a folder stream for browser storage', async () => {
 });
 
 it('announces the first connection and backs off immediately closed successful streams to the cap', async () => {
+  mswNetwork.use(
+    studioRoute('http://studio.test', async () => {
+      requests.push(Date.now() - start);
+      first.resolve();
+      return new Response(
+        new ReadableStream({
+          start(body) {
+            body.close();
+          },
+        }),
+      );
+    }),
+  );
+
   vi.useFakeTimers();
   onTestFinished(() => {
     vi.useRealTimers();
@@ -154,21 +217,13 @@ it('announces the first connection and backs off immediately closed successful s
   const stop = startEventsStream({
     location: { kind: 'folder', path: '/charts' },
     token: { currentToken: () => 'secret', refreshToken: async () => 'secret' },
-    fetch: async () => {
-      requests.push(Date.now() - start);
-      first.resolve();
-      return new Response(
-        new ReadableStream({
-          start(body) {
-            body.close();
-          },
-        }),
-      );
-    },
+    fetch: pageFetch,
   });
   onTestFinished(stop);
   await first.promise;
   await vi.advanceTimersByTimeAsync(17_000);
+  await requestsSettled();
+  await vi.advanceTimersByTimeAsync(0);
   expect(
     warnings.mock.calls.map(([message, cause]) => [
       message,
@@ -194,6 +249,8 @@ it('warns once through failed attempts and warns again after a successful connec
   const stop = startEventsStream({
     location: { kind: 'folder', path: '/charts' },
     token: { currentToken: () => 'secret', refreshToken: async () => 'secret' },
+    // MSW replaces transport errors and cannot preserve these exact diagnostic sentences
+    // or the mid-body TypeError; the assertions below pin both.
     fetch: async (_input, init) => {
       first.resolve();
       if (failures-- > 0) throw new TypeError('Server stopped.');
@@ -212,6 +269,8 @@ it('warns once through failed attempts and warns again after a successful connec
   onTestFinished(stop);
   await first.promise;
   await vi.advanceTimersByTimeAsync(7_000);
+  await requestsSettled();
+  await vi.advanceTimersByTimeAsync(0);
   const messages = () =>
     warnings.mock.calls.map(([message, cause]) => [
       message,
@@ -221,9 +280,15 @@ it('warns once through failed attempts and warns again after a successful connec
     ['OpenStudio events disconnected; reconnecting.', 'Server stopped.'],
   ]);
   await vi.advanceTimersByTimeAsync(5_000);
+  await requestsSettled();
+  await vi.advanceTimersByTimeAsync(0);
   body?.enqueue(new TextEncoder().encode(formatChartEvent({ id: 'chart-1', revision: 2 })));
   await vi.advanceTimersByTimeAsync(0);
+  await requestsSettled();
+  await vi.advanceTimersByTimeAsync(0);
   body?.error(new TypeError('Connection dropped.'));
+  await vi.advanceTimersByTimeAsync(0);
+  await requestsSettled();
   await vi.advanceTimersByTimeAsync(0);
   expect(messages()).toEqual([
     ['OpenStudio events disconnected; reconnecting.', 'Server stopped.'],
@@ -232,6 +297,26 @@ it('warns once through failed attempts and warns again after a successful connec
 });
 
 it('resets an outage backoff after a connection survives a heartbeat interval', async () => {
+  mswNetwork.use(
+    studioRoute('http://studio.test', async ({ request }) => {
+      requests.push(Date.now() - start);
+      first.resolve();
+      if (failures-- > 0) return HttpResponse.error();
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            body = controller;
+            // Flush headers as the real events server does; Node otherwise buffers them.
+            controller.enqueue(new TextEncoder().encode(': connected\n\n'));
+            request.signal?.addEventListener('abort', () =>
+              controller.error(new DOMException('Aborted', 'AbortError')),
+            );
+          },
+        }),
+      );
+    }),
+  );
+
   vi.useFakeTimers();
   onTestFinished(() => {
     vi.useRealTimers();
@@ -244,30 +329,24 @@ it('resets an outage backoff after a connection survives a heartbeat interval', 
   const stop = startEventsStream({
     location: { kind: 'folder', path: '/charts' },
     token: { currentToken: () => 'secret', refreshToken: async () => 'secret' },
-    fetch: async (_input, init) => {
-      requests.push(Date.now() - start);
-      first.resolve();
-      if (failures-- > 0) throw new TypeError('Server stopped.');
-      return new Response(
-        new ReadableStream({
-          start(controller) {
-            body = controller;
-            init?.signal?.addEventListener('abort', () =>
-              controller.error(new DOMException('Aborted', 'AbortError')),
-            );
-          },
-        }),
-      );
-    },
+    fetch: pageFetch,
   });
   onTestFinished(stop);
   await first.promise;
   await vi.advanceTimersByTimeAsync(32_001);
+  await requestsSettled();
+  await vi.advanceTimersByTimeAsync(0);
   body?.close();
   await vi.advanceTimersByTimeAsync(0);
+  await requestsSettled();
+  await vi.advanceTimersByTimeAsync(0);
   await vi.advanceTimersByTimeAsync(999);
+  await requestsSettled();
+  await vi.advanceTimersByTimeAsync(0);
   expect(requests).toEqual([0, 1_000, 3_000, 7_000, 12_000]);
   await vi.advanceTimersByTimeAsync(1);
+  await requestsSettled();
+  await vi.advanceTimersByTimeAsync(0);
   expect(requests).toEqual([0, 1_000, 3_000, 7_000, 12_000, 33_001]);
 });
 
@@ -280,47 +359,59 @@ it('a signed-out server stream cancels its body and reconnects after the wait wi
   const events: string[] = [];
   const started = Date.now();
   const first = Promise.withResolvers<void>();
-  const network: typeof fetch = async (input, init) => {
-    requests.push(`${Date.now() - started} ${String(input)}`);
-    first.resolve();
-    if (requests.length === 1)
+  mswNetwork.use(
+    studioRoute('http://studio.test', async ({ request }) => {
+      requests.push(`${Date.now() - started} ${new URL(request.url).pathname}`);
+      first.resolve();
+      if (requests.length === 1)
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode(': connected\n\n'));
+            },
+            cancel() {
+              events.push('cancelled');
+            },
+          }),
+          { status: 401 },
+        );
       return new Response(
         new ReadableStream({
-          cancel() {
-            events.push('cancelled');
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(': connected\n\n'));
+            request.signal?.addEventListener('abort', () => controller.close(), { once: true });
           },
         }),
-        { status: 401 },
       );
-    return new Response(
-      new ReadableStream({
-        start(controller) {
-          init?.signal?.addEventListener('abort', () => controller.close(), { once: true });
-        },
-      }),
-    );
-  };
+    }),
+  );
   onTestFinished(onStoreReconnect(() => events.push('reconnected')));
   const stop = startEventsStream({
     location: { kind: 'server', host: 'studio.example.org' },
     token: {
       currentToken: () => 'csrf',
       async refreshToken() {
-        await network('./');
+        await pageFetch('./');
         return 'refreshed';
       },
     },
-    fetch: network,
+    fetch: pageFetch,
   });
   onTestFinished(stop);
+  await vi.advanceTimersByTimeAsync(0);
+  await requestsSettled();
   await vi.advanceTimersByTimeAsync(0);
   // Wait for the lock claim without hanging if no connection was scheduled.
   expect(requests).toEqual(['0 /_studio/v1/events']);
   await first.promise;
   expect(events).toEqual(['cancelled']);
   await vi.advanceTimersByTimeAsync(999);
+  await requestsSettled();
+  await vi.advanceTimersByTimeAsync(0);
   expect(requests).toEqual(['0 /_studio/v1/events']);
   await vi.advanceTimersByTimeAsync(1);
+  await requestsSettled();
+  await vi.advanceTimersByTimeAsync(0);
   expect({ requests, events }).toEqual({
     requests: ['0 /_studio/v1/events', '1000 /_studio/v1/events'],
     events: ['cancelled', 'reconnected'],
@@ -332,6 +423,23 @@ it('a signed-out server stream cancels its body and reconnects after the wait wi
 });
 
 it('delivers a server frame with its editor to library listeners', async () => {
+  mswNetwork.use(
+    studioRoute(
+      'http://studio.test',
+      async ({ request }) =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(
+                new TextEncoder().encode(formatChartEvent({ id: 'chart-1', revision: 2, editor })),
+              );
+              request.signal?.addEventListener('abort', () => controller.close(), { once: true });
+            },
+          }),
+        ),
+    ),
+  );
+
   const editor = { id: 'bea', name: 'Bea' };
   const received: unknown[] = [];
   onTestFinished(
@@ -342,17 +450,7 @@ it('delivers a server frame with its editor to library listeners', async () => {
   const stop = startEventsStream({
     location: { kind: 'server', host: 'studio.example.org' },
     token: { currentToken: () => 'csrf', refreshToken: async () => 'csrf' },
-    fetch: async (_input, init) =>
-      new Response(
-        new ReadableStream({
-          start(controller) {
-            controller.enqueue(
-              new TextEncoder().encode(formatChartEvent({ id: 'chart-1', revision: 2, editor })),
-            );
-            init?.signal?.addEventListener('abort', () => controller.close(), { once: true });
-          },
-        }),
-      ),
+    fetch: pageFetch,
   });
   onTestFinished(stop);
   await vi.waitFor(() =>

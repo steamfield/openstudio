@@ -6,7 +6,7 @@ import { rates } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { afterEach, expect, test } from 'vitest';
 import { connectEndpoint, recordedReply } from '../test/assistant';
 import { annotatedProject } from '../test/fixtures/annotate-projects';
-import { stubCustomModel } from '../test/network/custom-model';
+import { stubCustomModel } from '../test/network/models';
 import { renderStudio } from '../test/studio';
 import { readDocument, sectionHead } from '../test/visualize-step';
 import { forgetKey } from './keys/vault';

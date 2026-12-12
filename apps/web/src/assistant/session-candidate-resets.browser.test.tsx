@@ -16,7 +16,7 @@ import {
   RESULT,
   sendFindData,
 } from '../test/find-data';
-import { stubCustomModel, stubFindDataModel } from '../test/network/custom-model';
+import { stubCustomModel, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { renderStudio } from '../test/studio';
 import { preview, readDocument } from '../test/visualize-step';

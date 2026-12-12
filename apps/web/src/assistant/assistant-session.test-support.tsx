@@ -13,7 +13,12 @@ import {
   initialEditorState,
 } from '../editor/state/state';
 import { commandDeps } from '../test/command-deps';
-import { ANY_OFF_ORIGIN_HOST, answerHosts, type SentRequest } from '../test/network/providers';
+import {
+  ANY_OFF_ORIGIN_HOST,
+  abortError,
+  answerHosts,
+  type SentRequest,
+} from '../test/network/models';
 import { buildTurnMessage } from './assistant-preview';
 import {
   type AssistantSession,
@@ -36,12 +41,6 @@ export type FetchResponder = (
   request: CapturedRequest,
   signal: AbortSignal,
 ) => Response | Promise<Response>;
-
-export function abortError(signal: AbortSignal): Error {
-  return signal.reason instanceof Error
-    ? signal.reason
-    : new DOMException('The operation was aborted.', 'AbortError');
-}
 
 export function replayExchange(
   exchange: RecordedExchange,
@@ -200,3 +199,5 @@ export async function connectedSession(
   });
   return session;
 }
+
+export { abortError } from '../test/network/models';

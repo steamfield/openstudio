@@ -16,7 +16,7 @@ import {
   initialEditorState,
 } from '../editor/state/state';
 import { commandDeps } from '../test/command-deps';
-import { abortError, stubCustomModel } from '../test/network/custom-model';
+import { abortError, stubCustomModel } from '../test/network/models';
 import { type AssistantSession, createAssistantSession } from './assistant-session';
 import { KEYS_DATABASE } from './keys/vault-names';
 

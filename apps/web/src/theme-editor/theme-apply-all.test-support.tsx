@@ -1,14 +1,14 @@
 /** Shared helpers for the apply-to-all-charts theme browser tests: chart records, the confirm and result lookups and the paused chart read. */
 
 import { applyOperation } from '@openstudio/core/operations/apply';
-import { newProject, type StudioProject } from '@openstudio/core/project';
-import { withTheme } from '@openstudio/core/theme/chart-theme';
+import type { StudioProject } from '@openstudio/core/project';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import type { ChartRecord, ChartStore } from '@openstudio/library/types';
 import { expect } from 'vitest';
 import { createChartSession, openChart } from '../charts/chart-session';
 import type { renderStudio } from '../test/studio';
-import { chart, herald } from '../test/theme-editor';
+import { herald } from '../test/theme-editor';
 
 export type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
@@ -18,7 +18,7 @@ export const changed: StudioTheme = {
 };
 
 export function named(title: string, theme = herald): StudioProject {
-  return withTheme(newProject({ ...chart.spec, chrome: { title } }), theme);
+  return chartProject('column', { title, theme, refine: 0 });
 }
 
 export async function records(store: ChartStore): Promise<ChartRecord[]> {

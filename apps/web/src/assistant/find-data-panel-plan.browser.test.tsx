@@ -17,7 +17,7 @@ import {
   SQL,
   sendFindData,
 } from '../test/find-data';
-import { modelText, modelTools, stubFindDataModel } from '../test/network/custom-model';
+import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
 import { tokenColor } from '../test/token-color';
 import {

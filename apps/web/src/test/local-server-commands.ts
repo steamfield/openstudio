@@ -19,6 +19,7 @@ import {
   callMcp,
   cookiePrefix,
 } from './local-server-accounts';
+import { testServerEntries } from './local-server-build';
 import {
   type AddedMember,
   addAccountMember,
@@ -81,9 +82,12 @@ export const localServerCommands = {
       server = await startLocalServer(origin, {
         accounts: true,
         publicUrl: options.publicUrl,
-        ...(fake || options.env?.OPENSTUDIO_TEST_DISK_USED !== undefined
-          ? { entry: 'apps/api/tests/helpers/redirected-provider-main.ts' }
-          : {}),
+        // The disk shim is a runtime Bun loader plugin, so that fixture keeps its source
+        // entry. Normal and provider fixtures share the compiled real server.
+        entry:
+          options.env?.OPENSTUDIO_TEST_DISK_USED !== undefined
+            ? 'apps/api/tests/helpers/redirected-provider-main.ts'
+            : (await testServerEntries())[fake ? 'provider' : 'local'],
         env: { ...(fake ? { OPENSTUDIO_TEST_PROVIDER_URL: fake.url } : {}), ...options.env },
       });
     } catch (cause) {
@@ -241,7 +245,7 @@ export const localServerCommands = {
   localStart: (async ({ project }) => {
     const origin = project.vite.resolvedUrls?.local[0];
     if (!origin) throw new Error('Vitest has no dev-server origin for the local server proxy.');
-    const server = await startLocalServer(origin);
+    const server = await startLocalServer(origin, { entry: (await testServerEntries()).local });
     servers.set(server.token, server);
     return {
       token: server.token,

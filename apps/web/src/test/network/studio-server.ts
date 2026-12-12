@@ -1,5 +1,5 @@
 /**
- * The app's own server as browser tests perturb it. The server is real (a Node process the test
+ * The app's own server as browser tests perturb it. The server is real (a Bun process the test
  * commands start, reached through the same-origin `/_studio` proxy), so a request reaches it
  * unless a handler answers. These helpers add what tests need on top of that: matching a route
  * by method and path, forwarding a request so the server still does the work, answering one with

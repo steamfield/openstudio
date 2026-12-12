@@ -9,7 +9,7 @@ import {
 } from '../test/assistant';
 import { downloadProject, goToStep, openImport } from '../test/data-step';
 import { drag, fileTransfer } from '../test/drag';
-import { stubCustomModel } from '../test/network/custom-model';
+import { stubCustomModel } from '../test/network/models';
 import { recipeStep, removeStep } from '../test/recipe-controls';
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';

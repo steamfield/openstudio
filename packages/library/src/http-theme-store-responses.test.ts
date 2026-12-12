@@ -1,5 +1,7 @@
 /** Pins typed theme refusals and non-writing methods at the HTTP boundary. */
 import { ThemeFormatError } from '@openstudio/core/theme/parse';
+import { network } from '@openstudio/test-network/node';
+import { readStudioRequest, studioRoute } from '@openstudio/test-network/studio';
 import { expect, it } from 'vitest';
 import { StoreFullError, StoreUnavailableError } from './errors';
 import { createHttpThemeStore } from './http-theme-store';
@@ -39,22 +41,17 @@ it('reads complete lists, themes, defaults and binary assets and sends default a
     Response.json({ id: assetId }),
     new Response(new Uint8Array([0, 255, 97])),
   ];
-  const store = createHttpThemeStore(base, {
-    token,
-    fetch: async (url, init) => {
-      requests.push({
-        url: String(url),
-        method: init?.method,
-        headers: Object.fromEntries(new Headers(init?.headers)),
-        body:
-          init?.body instanceof Blob
-            ? [...new Uint8Array(await init.body.arrayBuffer())]
-            : init?.body,
-      });
+  network.use(
+    studioRoute(base, async ({ request }) => {
+      requests.push(await readStudioRequest(request));
       const response = responses.shift();
       if (!response) throw new Error('Unexpected request');
       return response;
-    },
+    }),
+  );
+  const store = createHttpThemeStore(base, {
+    token,
+    fetch: globalThis.fetch,
   });
   expect(await store.list()).toEqual([record]);
   expect(await store.get('herald')).toEqual(record);
@@ -67,8 +64,8 @@ it('reads complete lists, themes, defaults and binary assets and sends default a
   );
   const get = (path: string) => ({
     url: `${base}/_studio/v1${path}`,
-    method: undefined,
-    headers: { 'x-openstudio-token': 'csrf' },
+    method: 'GET',
+    headers: { accept: '*/*', 'x-openstudio-token': 'csrf' },
     body: undefined,
   });
   expect(requests).toEqual([
@@ -78,7 +75,12 @@ it('reads complete lists, themes, defaults and binary assets and sends default a
     {
       url: `${base}/_studio/v1/theme-default`,
       method: 'PUT',
-      headers: { 'content-type': 'application/json', origin: base, 'x-openstudio-token': 'csrf' },
+      headers: {
+        accept: '*/*',
+        'content-type': 'application/json',
+        origin: base,
+        'x-openstudio-token': 'csrf',
+      },
       body: '{"id":"herald"}',
     },
     get('/theme-default'),
@@ -86,6 +88,7 @@ it('reads complete lists, themes, defaults and binary assets and sends default a
       url: `${base}/_studio/v1/theme-assets`,
       method: 'POST',
       headers: {
+        accept: '*/*',
         'content-type': 'application/octet-stream',
         origin: base,
         'x-openstudio-token': 'csrf',
@@ -99,19 +102,22 @@ it('reads complete lists, themes, defaults and binary assets and sends default a
 it('maps only typed missing themes and assets to null', async () => {
   const requests: string[] = [];
   const assetId = 'b'.repeat(64);
-  const store = createHttpThemeStore(base, {
-    token,
-    fetch: async (url) => {
-      requests.push(String(url));
+  network.use(
+    studioRoute(base, async ({ request }) => {
+      requests.push(request.url);
       return Response.json(
         {
-          error: String(url).includes('/themes/')
+          error: request.url.includes('/themes/')
             ? { code: 'theme_not_found', message: 'There is no theme absent.', id: 'absent' }
             : { code: 'theme_asset_missing', message: 'Missing font.', assetIds: [assetId] },
         },
         { status: 404 },
       );
-    },
+    }),
+  );
+  const store = createHttpThemeStore(base, {
+    token,
+    fetch: globalThis.fetch,
   });
   expect(await store.get('absent')).toBeNull();
   expect(await store.getAsset(assetId)).toBeNull();
@@ -157,6 +163,12 @@ it.each([
   [507, { code: 'insufficient_storage', message: 'No room for themes.' }, StoreFullError],
 ])('rebuilds typed theme write refusal %s %j without credential refresh', async (status, error, ErrorClass) => {
   const requests: string[] = [];
+  network.use(
+    studioRoute(base, async ({ request }) => {
+      requests.push(request.url);
+      return Response.json({ error }, { status });
+    }),
+  );
   const store = createHttpThemeStore(base, {
     token: {
       ...token,
@@ -165,10 +177,7 @@ it.each([
         return 'fresh';
       },
     },
-    fetch: async (url) => {
-      requests.push(String(url));
-      return Response.json({ error }, { status });
-    },
+    fetch: globalThis.fetch,
   });
   const result = await store.put(record).catch((error: unknown) => error);
   expect(result).toBeInstanceOf(ErrorClass);
@@ -183,15 +192,18 @@ it.each([
 
 it('preserves unexpected get and asset errors instead of returning missing', async () => {
   const requests: string[] = [];
-  const store = createHttpThemeStore(base, {
-    token,
-    fetch: async (url) => {
-      requests.push(String(url));
+  network.use(
+    studioRoute(base, async ({ request }) => {
+      requests.push(request.url);
       return Response.json(
         { error: { code: 'internal', message: 'Private sentence' } },
         { status: 500 },
       );
-    },
+    }),
+  );
+  const store = createHttpThemeStore(base, {
+    token,
+    fetch: globalThis.fetch,
   });
   for (const read of [() => store.get('herald'), () => store.getAsset('f'.repeat(64))]) {
     const result = await read().catch((error: unknown) => error);
@@ -214,12 +226,15 @@ it.each([
 ])('handles invalid id %s locally with typed read and write refusals', async (id) => {
   const requests: string[] = [];
   const memory = createMemoryThemeStore();
+  network.use(
+    studioRoute(base, async ({ request }) => {
+      requests.push(request.url);
+      return Response.json({ unexpected: 'network request' });
+    }),
+  );
   const store = createHttpThemeStore(base, {
     token,
-    fetch: async (url) => {
-      requests.push(String(url));
-      return Response.json({ unexpected: 'network request' });
-    },
+    fetch: globalThis.fetch,
   });
   expect(await store.get(id)).toEqual(await memory.get(id));
   expect(await store.getAsset(id)).toEqual(await memory.getAsset(id));
@@ -275,12 +290,15 @@ it.each(malformedResponses)('refuses malformed $method responses with a storage 
   resource,
 }) => {
   const requests: string[] = [];
+  network.use(
+    studioRoute(base, async ({ request }) => {
+      requests.push(request.url);
+      return Response.json(body);
+    }),
+  );
   const store = createHttpThemeStore(base, {
     token,
-    fetch: async (url) => {
-      requests.push(String(url));
-      return Response.json(body);
-    },
+    fetch: globalThis.fetch,
   });
   const action = () => {
     switch (method) {
@@ -308,12 +326,15 @@ it.each(malformedResponses)('refuses malformed $method responses with a storage 
 
 it('refuses a 150-character theme id before sending a request', async () => {
   const requests: string[] = [];
+  network.use(
+    studioRoute(base, async ({ request }) => {
+      requests.push(request.url);
+      return Response.json(record.meta);
+    }),
+  );
   const store = createHttpThemeStore(base, {
     token,
-    fetch: async (url) => {
-      requests.push(String(url));
-      return Response.json(record.meta);
-    },
+    fetch: globalThis.fetch,
   });
   const id = 'a'.repeat(150);
   const input = {

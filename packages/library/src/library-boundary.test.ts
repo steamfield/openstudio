@@ -32,7 +32,13 @@ function crossing(file: string, specifier: string): string | null {
       specifier.startsWith('@openstudio/core/') ||
       specifier === '@opendata-ai/openchart-core' ||
       specifier === '@opendata-ai/openchart-vanilla/static';
-    return allowed || (test && (specifier === 'vitest' || specifier.startsWith('node:')))
+    return allowed ||
+      (test &&
+        (specifier === 'vitest' ||
+          specifier === 'msw' ||
+          specifier.startsWith('@openstudio/test-network/') ||
+          specifier === '@openstudio/test-network' ||
+          specifier.startsWith('node:')))
       ? null
       : `imports package ${specifier}`;
   }
@@ -71,6 +77,9 @@ describe('library boundary', () => {
     const app = '../../../apps/' + 'web/src/app/routes';
     const example = [
       "import 'vitest';",
+      "import 'msw';",
+      "import '@openstudio/test-network';",
+      "import '@openstudio/test-network/node';",
       "import 'node:fs';",
       "import '@opendata-ai/openchart-core';",
       "import '@openstudio/core/project';",
@@ -82,6 +91,9 @@ describe('library boundary', () => {
     ].join('\n');
     expect(violations(source, example)).toEqual([
       'src/example.ts: imports package vitest',
+      'src/example.ts: imports package msw',
+      'src/example.ts: imports package @openstudio/test-network',
+      'src/example.ts: imports package @openstudio/test-network/node',
       'src/example.ts: imports package node:fs',
       `src/example.ts: imports package ${web}`,
       'src/example.ts: imports package react',
@@ -99,6 +111,9 @@ describe('library boundary', () => {
         path.join(SHARED_TEST, 'fixture.ts'),
         [
           "import 'vitest';",
+          "import 'msw';",
+          "import '@openstudio/test-network';",
+          "import '@openstudio/test-network/node';",
           "import 'node:fs';",
           "import '../src/types';",
           "import './chart-fixtures';",
@@ -109,6 +124,9 @@ describe('library boundary', () => {
       ),
     ).toEqual([
       'test/fixture.ts: imports package vitest',
+      'test/fixture.ts: imports package msw',
+      'test/fixture.ts: imports package @openstudio/test-network',
+      'test/fixture.ts: imports package @openstudio/test-network/node',
       'test/fixture.ts: imports package node:fs',
     ]);
     expect(

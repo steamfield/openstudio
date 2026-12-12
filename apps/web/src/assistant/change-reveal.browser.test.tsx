@@ -9,7 +9,7 @@ import {
   WARM_ASSISTANT_TIMEOUT,
   warmAssistantPanel,
 } from '../test/assistant';
-import { stubCustomModel } from '../test/network/custom-model';
+import { stubCustomModel } from '../test/network/models';
 import { renderStudio } from '../test/studio';
 import { goToStep, preview } from '../test/visualize-step';
 import { forgetKey } from './keys/vault';

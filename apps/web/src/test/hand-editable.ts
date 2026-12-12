@@ -12,7 +12,7 @@ import { afterChange } from './hand-editable-after';
 import { beforeChange } from './hand-editable-before';
 import { type Check, SECOND_PASS } from './hand-editable-checks';
 import { seed } from './hand-editable-seeds';
-import { stubCustomModel } from './network/custom-model';
+import { stubCustomModel } from './network/models';
 import { renderStudio } from './studio';
 import { sectionHead } from './visualize-step';
 

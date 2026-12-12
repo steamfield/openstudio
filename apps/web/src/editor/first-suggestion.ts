@@ -20,7 +20,7 @@ export function useFirstSuggestion(
     if (!session || history.state?.firstSuggestion !== true) return;
     const { firstSuggestion: _firstSuggestion, ...state } = history.state;
     history.replaceState(state, '');
-    if (suggestChartTypes(profileColumns(spec)).length === 0) return;
+    if (suggestChartTypes(profileColumns(spec), undefined, spec.data).length === 0) return;
     commands.applyInDialog({ name: 'chartType.applyFirstSuggestion', input: {} });
   }, [session, commands, spec]);
 }

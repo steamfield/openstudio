@@ -15,7 +15,7 @@ import {
 } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
 import { buildFindDataChart, findDataKeys, proposalAnswers, sendFindData } from '../test/find-data';
-import { modelText, stubFindDataModel } from '../test/network/custom-model';
+import { modelText, stubFindDataModel } from '../test/network/models';
 import {
   assertComposerFrame,
   candidates,

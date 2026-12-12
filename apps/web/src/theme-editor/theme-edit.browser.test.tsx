@@ -288,10 +288,30 @@ test('keyboard palette reorder keeps focus on the moved color even with duplicat
     .fill('#123456 #123456 #abcdef');
   await dialog.getByRole('button', { name: 'Use colors', exact: true }).click();
   const palette = studio.getByRole('grid', { name: 'Categorical palette, in order', exact: true });
-  (await palette.getByRole('button', { name: 'Move color 3', exact: true }).findElement()).focus();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect
+    .poll(() =>
+      palette
+        .getByRole('textbox')
+        .elements()
+        .map((input) => input.getAttribute('value')),
+    )
+    .toEqual(['#123456', '#123456', '#abcdef']);
+  // Activate the new palette row after the paste dialog's focus restoration, before dragging.
+  await palette.getByRole('textbox', { name: 'Color 3', exact: true }).click();
+  const handle = palette.getByRole('button', { name: 'Move color 3', exact: true });
+  (await handle.findElement()).focus();
+  await expect.element(handle).toHaveFocus();
   onTestFinished(() => studio.userEvent.keyboard('{Escape}'));
   await studio.userEvent.keyboard('{Enter}');
-  await studio.userEvent.keyboard('{ArrowUp}{ArrowUp}');
+  await expect.element(handle).toHaveAccessibleDescription('Dragging. Press Enter to cancel drag.');
+  await studio.userEvent.keyboard('{ArrowUp}');
+  await studio.userEvent.keyboard('{ArrowUp}');
+  await expect
+    .element(
+      palette.getByRole('button', { name: 'Insert between Color 1 and Color 2', exact: true }),
+    )
+    .toHaveFocus();
   await studio.userEvent.keyboard('{Enter}');
   await expect
     .poll(async () =>

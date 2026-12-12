@@ -12,7 +12,7 @@ import { openStore } from '../../store/open-store';
 import { forgetProvider, openSentOptions } from '../../test/assistant';
 import { saveStatus } from '../../test/autosave';
 import { holdChartLock } from '../../test/chart-lock';
-import { stubCustomModel } from '../../test/network/custom-model';
+import { stubCustomModel } from '../../test/network/models';
 import { typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
 import { goToStep, type Studio } from '../../test/visualize-step';

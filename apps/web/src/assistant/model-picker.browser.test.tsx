@@ -2,7 +2,7 @@
 
 import { afterEach, expect, it } from 'vitest';
 import { forgetProvider } from '../test/assistant';
-import { answerHosts, hostIn } from '../test/network/providers';
+import { answerHosts, hostIn } from '../test/network/models';
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';
 

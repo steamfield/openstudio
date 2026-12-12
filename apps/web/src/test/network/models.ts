@@ -1,5 +1,5 @@
 /**
- * The custom model endpoint as tests fake it. A custom endpoint (`http://assistant.test/v1`, the
+ * Custom endpoints and real model providers as tests fake them. A custom endpoint (`http://assistant.test/v1`, the
  * "Use an endpoint" setup) is a service the app doesn't own, so tests answer its model list and
  * chat turns with MSW handlers built here and read what was sent with `logCustomModel`. Replies
  * for the recorded OpenAI-compatible exchanges are built with `sseResponse` from the assistant
@@ -10,6 +10,8 @@ import {
   logRequests,
   type RequestEvents,
   type RequestLog,
+  readRequest,
+  type SentRequest,
 } from '@openstudio/test-network/request-log';
 import { HttpResponse, http } from 'msw';
 import { network } from './browser';
@@ -49,21 +51,15 @@ export function stubCustomModel<Body = ModelBody>(
   { models, rest }: CustomModelOptions<Body> = {},
 ) {
   const bodies: Body[] = [];
-  network.use(
-    http.all(`${MODEL_BASE}/*`, async ({ request }) => {
-      if (request.method === 'GET')
-        return models ? models(request.signal) : Response.json({ data: [{ id: 'test-model' }] });
-      const body = (await request.json()) as Body;
-      bodies.push(body);
-      const answer = answers[bodies.length - 1] ?? rest;
-      try {
-        if (!answer) throw new Error(`Unexpected model turn ${bodies.length}`);
-        return await answer(body, request.signal);
-      } catch {
-        return HttpResponse.error();
-      }
-    }),
-  );
+  answerHosts(hostIn('assistant.test'), async (request) => {
+    if (request.method === 'GET')
+      return models ? models(request.signal) : Response.json({ data: [{ id: 'test-model' }] });
+    const body = (await request.json()) as Body;
+    bodies.push(body);
+    const answer = answers[bodies.length - 1] ?? rest;
+    if (!answer) throw new Error(`Unexpected model turn ${bodies.length}`);
+    return answer(body, request.signal);
+  });
   return { bodies };
 }
 
@@ -117,4 +113,54 @@ export function modelText(text = 'The data plan is ready.'): Response {
     ],
     200,
   );
+}
+
+export type { SentRequest } from '@openstudio/test-network/request-log';
+
+/** Whether a URL belongs to the hosts a test fakes. */
+export type HostMatcher = (url: URL) => boolean;
+
+/** Matches requests to any of the given hostnames. */
+export function hostIn(...hostnames: string[]): HostMatcher {
+  return (url) => hostnames.includes(url.hostname);
+}
+
+/** OpenRouter, Anthropic and Gemini: the providers the app has a key setup for besides OpenAI. */
+export const KEYED_PROVIDER_HOSTS = hostIn(
+  'openrouter.ai',
+  'api.anthropic.com',
+  'generativelanguage.googleapis.com',
+);
+
+/** Matches every request that leaves the page's own origin. */
+export const ANY_OFF_ORIGIN_HOST: HostMatcher = () => true;
+
+/**
+ * Answers every request to the hosts `matches` selects with `respond`, through the test's MSW
+ * network, until the test ends. Requests to the page's own origin reach the real server, and a
+ * request to a host `matches` refuses has no handler, so it is refused and fails the test. A
+ * responder that throws or rejects fails the request the way a dropped connection does.
+ * @returns Every matching request a responder received, in order.
+ */
+export function answerHosts(
+  matches: HostMatcher,
+  respond: (request: Request, sent: SentRequest) => Response | Promise<Response>,
+): { requests: SentRequest[] } {
+  const { requests } = logRequests(
+    network,
+    (url) => url.origin !== location.origin && matches(url),
+  );
+  network.use(
+    http.all('*', async ({ request }) => {
+      const url = new URL(request.url);
+      if (url.origin === location.origin || !matches(url)) return undefined;
+      const sent = await readRequest(request.clone());
+      try {
+        return await respond(request, sent);
+      } catch {
+        return HttpResponse.error();
+      }
+    }),
+  );
+  return { requests };
 }

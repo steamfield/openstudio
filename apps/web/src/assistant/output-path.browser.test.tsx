@@ -20,7 +20,7 @@ import {
   RENDERED_DOWNLOAD,
 } from '../test/document-menu';
 import { network } from '../test/network/browser';
-import { MODEL_BASE, MODEL_ORIGIN, stubCustomModel } from '../test/network/custom-model';
+import { MODEL_BASE, MODEL_ORIGIN, stubCustomModel } from '../test/network/models';
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';
 import { KEYS_DATABASE } from './keys/vault-names';

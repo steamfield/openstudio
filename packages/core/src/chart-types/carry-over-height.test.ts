@@ -2,7 +2,8 @@ import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { expect, test } from 'vitest';
 import { LOADED_SETS } from '../../test/fixtures/map-geographies';
 import { applyOk } from '../../test/fixtures/operation-assertions';
-import { newChartFromText } from '../new-chart';
+import { chartProject } from '../../test/generate/charts';
+import { rankingTable } from '../../test/generate/tables-series';
 import type { OperationCall } from '../operations/types';
 import type { StudioProject } from '../project';
 import { carryOver } from './carry-over';
@@ -14,10 +15,10 @@ function apply(project: StudioProject, call: OperationCall) {
 }
 
 test('height follows chart and map switches until a table resets it to Auto', () => {
-  let auto = apply(
-    newChartFromText('Date,State,Rate\n2024-01-01,Alabama,3\n2025-01-01,California,5'),
-    { name: 'chartType.choose', input: { type: 'bar' } },
-  ).project;
+  let auto = chartProject('bar', {
+    table: rankingTable({ entityNames: ['Alabama', 'California'] }),
+    refine: 0,
+  });
   const set = apply(auto, { name: 'layout.setHeight', input: { height: 600 } });
   expect(set.label).toBe('Set chart height');
   expect(set.project.spec).toEqual({ ...auto.spec, height: 600 });

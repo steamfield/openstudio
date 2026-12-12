@@ -17,6 +17,7 @@ import {
   jsonBody,
   localRoute,
   type PresenceReport,
+  recordStudioExchanges,
   requestPath,
   STUDIO_V1,
 } from '../test/network/studio-server';
@@ -294,7 +295,9 @@ test('pageshow waits for the pagehide withdrawal before restoring the selected c
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   onTestFinished(() => release.resolve());
-  const attempted: { tab: string; chart: string | null; visible: boolean }[] = [];
+  // Capture the send boundary synchronously; decoding a cloned body can finish after a later
+  // report, even when the earlier request was already in flight at the baseline.
+  const attempted = recordStudioExchanges((path) => path === PRESENCE_PATH);
   const landed: { tab: string; chart: string | null; visible: boolean }[] = [];
   let hold = false;
   network.use(
@@ -303,7 +306,6 @@ test('pageshow waits for the pagehide withdrawal before restoring the selected c
       (path) => path === PRESENCE_PATH,
       async ({ request }) => {
         const body = await jsonBody<PresenceReport>(request);
-        attempted.push(body);
         if (hold && body.chart === null && body.visible === false) {
           started.resolve();
           await release.promise;
@@ -327,7 +329,9 @@ test('pageshow waits for the pagehide withdrawal before restoring the selected c
   window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
   await started.promise;
   window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
-  expect(attempted.slice(before)).toEqual([{ tab, chart: null, visible: false }]);
+  await expect
+    .poll(() => attempted.slice(before).map(({ body }) => body))
+    .toEqual([{ tab, chart: null, visible: false }]);
   release.resolve();
   await expect
     .poll(() => landed.slice(completed))

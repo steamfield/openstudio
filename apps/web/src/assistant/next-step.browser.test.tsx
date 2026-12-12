@@ -8,8 +8,13 @@ import { openSentOptions, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../
 import { holdChartLock } from '../test/chart-lock';
 import { buildFindDataChart, findDataKeys, proposalAnswers, sendFindData } from '../test/find-data';
 import { annotatedProject } from '../test/fixtures/annotate-projects';
-import { modelText, modelTools, stubFindDataModel } from '../test/network/custom-model';
-import { answerHosts, hostIn } from '../test/network/providers';
+import {
+  answerHosts,
+  hostIn,
+  modelText,
+  modelTools,
+  stubFindDataModel,
+} from '../test/network/models';
 import { candidates, openData } from '../test/one-composer';
 import { renderStudio } from '../test/studio';
 import { sectionHead } from '../test/visualize-step';
@@ -369,7 +374,7 @@ it('A stale change row explains itself under the row', async () => {
   await change.click();
   const row = changes.getByRole('group', { name: 'Edit the note “Later”', exact: true });
   await expect
-    .poll(() => row.element().textContent)
+    .poll(() => row.query()?.textContent)
     .toBe('Edit the note “Later”That part of the chart is gone.');
   await expect
     .element(studio.getByRole('region', { name: 'Notification', exact: true }))
@@ -377,10 +382,10 @@ it('A stale change row explains itself under the row', async () => {
   await changes
     .getByRole('button', { name: 'Set the title to “A chart title”', exact: true })
     .click();
-  await expect.poll(() => row.element().textContent).toBe('Edit the note “Later”');
+  await expect.poll(() => row.query()?.textContent).toBe('Edit the note “Later”');
   await change.click();
   await expect
-    .poll(() => row.element().textContent)
+    .poll(() => row.query()?.textContent)
     .toBe('Edit the note “Later”That part of the chart is gone.');
   await panel.getByRole('button', { name: 'Assistant options', exact: true }).click();
   await studio.getByRole('menuitem', { name: 'New conversation', exact: true }).click();
@@ -427,7 +432,9 @@ it.each([
   const row = panel
     .getByRole('list', { name: 'What changed', exact: true })
     .getByRole('group', { name: label, exact: true });
-  await expect.poll(() => row.element().textContent).toBe(label);
+  // A missing row is normal while the reply runs. Avoid building a full page error
+  // snapshot on every poll, which competes with the streamed reply on a busy host.
+  await expect.poll(() => row.query()?.textContent).toBe(label);
   await expect
     .element(panel.getByRole('log', { name: 'Conversation', exact: true }))
     .toHaveAttribute('aria-busy', 'false');
@@ -460,7 +467,7 @@ it.each([
         .getByRole('button', { name: 'Clear the mark', exact: true }),
     )
     .toBeVisible();
-  await expect.poll(() => row.element().textContent).toBe(label);
+  await expect.poll(() => row.query()?.textContent).toBe(label);
   await expect
     .element(studio.getByRole('region', { name: 'Notification', exact: true }))
     .not.toBeInTheDocument();

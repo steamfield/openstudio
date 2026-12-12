@@ -26,3 +26,9 @@ api (`apps/api`), site (`apps/site`), core (`packages/core`), pkgs (other packag
 - `opendata/query-outline.test.ts` holds a bad-data-origin case that may belong in `project-format/data-origin.test.ts`.
 - `apps/web/src/test/test-names.test.ts` is now stricter than, and mostly covered by, `scripts/test-layout.test.ts`.
 - Some folded files keep describe titles such as "session review regressions", since titles were frozen in this change.
+
+## Helpers, network and fixtures
+
+**Status: Done — 2026-12-12.** Shared operation, refusal, storage and browser helpers replace copied setup. `packages/test-network` wires MSW into the requesting Vitest projects; per-upstream handlers and request logs replace handwritten fetch responses, with documented exceptions for transport identity and response behavior MSW cannot preserve. Seeded Faker tables, chart projects, themes and editor setups live in `packages/core/test/generate/` and the web test harness; fixtures with exact malformed or historical shapes remain literal.
+
+The landing also yields recorded SSE chunks through `MessageChannel`, mounts Refine only while its tab is selected, and suggests a table above 50 distinct categorical labels while leaving explicit gallery choices available. Sorting and the geography dialog are covered over 1,200 bars, without timing assertions. The independent read-only review runs after the full gate and before the merge to main.

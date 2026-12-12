@@ -3,6 +3,8 @@
 import { expect, test } from 'vitest';
 import {
   columnButton,
+  goToStep,
+  goToTab,
   importData,
   preparedGrid,
   type Studio,
@@ -77,6 +79,14 @@ function headerBoxes(studio: Studio) {
 test('every Source header cell, the corner included, shares one rule, and the row grows only for a line under a name', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, MANY_ROWS);
+  // A large import starts as a table, which displays note. Choose a chart that leaves note
+  // unused before hiding it; this case exercises header layout rather than suggestions.
+  await goToTab(studio, 'Chart type');
+  await studio
+    .getByRole('grid', { name: 'Bars', exact: true })
+    .getByRole('row', { name: 'Bar', exact: true })
+    .click();
+  await goToStep(studio, 'Data');
   const row = (height: number) => Array(5).fill({ height, bottom: height });
   await expect.poll(() => headerBoxes(studio)).toEqual(row(40));
 

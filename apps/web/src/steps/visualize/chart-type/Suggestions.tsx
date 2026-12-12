@@ -51,7 +51,7 @@ export function Suggestions({
   commit,
 }: SuggestionsProps) {
   const current = deriveChartType(spec);
-  const tiles = suggestionTiles(profile, current, question);
+  const tiles = suggestionTiles(profile, current, inputSpec, question);
   return (
     <>
       <QuestionPicker />
@@ -100,8 +100,13 @@ function QuestionPicker() {
 }
 
 /** Gives ranked tiles their registry names, drawings and current-type hint. */
-function suggestionTiles(profile: ColumnProfile, current: ChartTypeId, question?: DesignQuestion) {
-  return suggestChartTypes(profile, question)
+function suggestionTiles(
+  profile: ColumnProfile,
+  current: ChartTypeId,
+  inputSpec: SupportedSpec,
+  question?: DesignQuestion,
+) {
+  return suggestChartTypes(profile, question, encodingRows(inputSpec))
     .slice(0, 3)
     .flatMap((type) => {
       const def = chartTypeDef(type);

@@ -165,3 +165,89 @@ describe('Question filter', () => {
     expect(suggestChartTypes(category)).toEqual(['bar', 'column', 'donut']);
   });
 });
+
+it.each([
+  [50, ['bar', 'column', 'donut']],
+  [51, ['table']],
+  [1200, ['table']],
+])('suggests a readable display for %i distinct categories', (count, expected) => {
+  const data = Array.from({ length: count }, (_, index) => ({
+    place: `District ${index}`,
+    value: index,
+  }));
+  const profile = profileColumns({
+    type: 'table',
+    columns: [{ key: 'place' }, { key: 'value' }],
+    data,
+  });
+  expect(suggestChartTypes(profile, undefined, data)).toEqual(expected);
+});
+
+it('counts distinct categories rather than rows', () => {
+  const data = Array.from({ length: 1200 }, (_, index) => ({
+    place: `District ${index % 50}`,
+    value: index,
+  }));
+  const profile = profileColumns({
+    type: 'table',
+    columns: [{ key: 'place' }, { key: 'value' }],
+    data,
+  });
+  expect(suggestChartTypes(profile, undefined, data)).toEqual(['bar', 'column', 'donut']);
+});
+
+it('keeps date series suggested over many observations', () => {
+  const dates = Array.from({ length: 1200 }, (_, index) => ({
+    day: new Date(Date.UTC(2020, 0, index + 1)).toISOString().slice(0, 10),
+    value: index,
+  }));
+  const dated = profileColumns({
+    type: 'table',
+    columns: [{ key: 'day' }, { key: 'value' }],
+    data: dates,
+  });
+  expect(suggestChartTypes(dated, undefined, dates)).toEqual(['line', 'area', 'column']);
+});
+
+it.each([
+  ['comparison', ['table']],
+  ['composition', ['table']],
+  ['distribution', ['histogram']],
+  ['relationships', []],
+] as const)('keeps %s suggestions readable over a large categorical table', (question, expected) => {
+  const data = Array.from({ length: 1200 }, (_, index) => ({
+    place: `District ${index}`,
+    value: index,
+  }));
+  const profile = profileColumns({
+    type: 'table',
+    columns: [{ key: 'place' }, { key: 'value' }],
+    data,
+  });
+  expect(suggestChartTypes(profile, question, data)).toEqual(expected);
+});
+
+it.each([
+  'unknown',
+  'toString',
+  'constructor',
+  42,
+  {},
+])('an unknown question %j has no suggestions', (question) => {
+  const profile: ColumnProfile = { columns: [], texts: 0, dates: 0, numbers: 0 };
+  expect(Reflect.apply(suggestChartTypes, undefined, [profile, question, []])).toEqual([]);
+});
+
+it('counts text categories the same way as the drawn labels when numbers and strings mix', () => {
+  const data = Array.from({ length: 50 }, (_, index) => [
+    { place: index, value: index },
+    { place: String(index), value: index },
+  ]).flat();
+  const profile = profileColumns({
+    type: 'table',
+    fields: { place: { type: 'text' } },
+    columns: [{ key: 'place' }, { key: 'value' }],
+    data,
+  });
+  expect(suggestChartTypes(profile, undefined, data)).toEqual(['bar', 'column', 'donut']);
+});

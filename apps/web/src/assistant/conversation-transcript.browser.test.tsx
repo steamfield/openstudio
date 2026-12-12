@@ -7,7 +7,7 @@ import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { afterEach, expect, it, vi } from 'vitest';
 import { openStore } from '../store/open-store';
 import { buildFindDataChart, findDataKeys, QUESTION, sendFindData } from '../test/find-data';
-import { modelText, stubFindDataModel } from '../test/network/custom-model';
+import { modelText, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { connected, held } from './conversation.test-support';
 import { forgetKey } from './keys/vault';

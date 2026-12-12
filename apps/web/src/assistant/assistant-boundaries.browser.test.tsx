@@ -24,7 +24,7 @@ import { expect, onTestFinished, test } from 'vitest';
 import { type EditorState, editorReducer, initialEditorState } from '../editor/state/state';
 import { ASSISTANT_HOST, recordedCalls } from '../test/assistant';
 import { commandDeps } from '../test/command-deps';
-import { stubCustomModel } from '../test/network/custom-model';
+import { stubCustomModel } from '../test/network/models';
 import { createAssistantSession } from './assistant-session';
 import { KEYS_DATABASE } from './keys/vault-names';
 

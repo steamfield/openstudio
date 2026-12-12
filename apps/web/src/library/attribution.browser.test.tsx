@@ -3,11 +3,13 @@ import { sseResponse } from '@openstudio/assistant/test/sse';
 import { parseProject, serializeProject } from '@openstudio/core/project';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
-import { beforeAll, expect, test, vi } from 'vitest';
+import { beforeAll, expect, onTestFinished, test, vi } from 'vitest';
 import { connectEndpoint, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdAutosave, saveStatus } from '../test/autosave';
 import { accountsServer } from '../test/local-server';
-import { stubCustomModel } from '../test/network/custom-model';
+import { network } from '../test/network/browser';
+import { stubCustomModel } from '../test/network/models';
+import { holdStudioRequest } from '../test/network/studio-server';
 import { renderStudio } from '../test/studio';
 import { preview } from '../test/visualize-step';
 
@@ -135,6 +137,11 @@ test('conflict notices name the saved editor and time, including after Bea renam
     ['Bea', 'Rainfall', 'Bea’s first save'],
     ['Bea Lind', 'Bea’s first save', 'Bea’s second save'],
   ]) {
+    // Server commands can advance the held debounce on a slow host. The outside member's
+    // command bypasses this page's MSW network, so their revision always reaches the server first.
+    const draftRelease = Promise.withResolvers<void>();
+    onTestFinished(() => draftRelease.resolve());
+    network.use(holdStudioRequest('/charts/rainfall', draftRelease.promise, { method: 'PUT' }));
     if (name === 'Bea Lind') {
       expect(
         await server.as(server.accounts.member.email).request('/me', {
@@ -157,6 +164,7 @@ test('conflict notices name the saved editor and time, including after Bea renam
     if (!current) throw new Error('Expected the saved Rainfall metadata.');
     expect(current.title).toBe(saved);
     expect(field.element()).toHaveValue(draft);
+    draftRelease.resolve();
     await vi.advanceTimersByTimeAsync(350);
     const time = new Intl.DateTimeFormat(undefined, {
       hour: '2-digit',

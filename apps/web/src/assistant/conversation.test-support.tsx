@@ -2,7 +2,7 @@
 
 import type { StudioProject } from '@openstudio/core/project';
 import { expect } from 'vitest';
-import { MODEL_BASE, stubCustomModel } from '../test/network/custom-model';
+import { MODEL_BASE, stubCustomModel } from '../test/network/models';
 import { renderStudio } from '../test/studio';
 
 export const encoder = new TextEncoder();

@@ -2,7 +2,7 @@
 
 import { type RecordedExchange, sseResponse } from '@openstudio/assistant/test/sse';
 import { expect } from 'vitest';
-import { answerHosts, hostIn } from '../test/network/providers';
+import { answerHosts, hostIn } from '../test/network/models';
 import { renderStudio } from '../test/studio';
 
 export const encoder = new TextEncoder();

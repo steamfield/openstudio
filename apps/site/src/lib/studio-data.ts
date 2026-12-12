@@ -46,7 +46,7 @@ export function readPastedTable(text: string): TableReading {
   try {
     const project = tableProject(importDelimited(text, () => `row-${++next}`));
     const profile = profileColumns(project.spec as SupportedSpec);
-    const suggestions = suggestChartTypes(profile)
+    const suggestions = suggestChartTypes(profile, undefined, project.spec.data)
       .slice(0, 3)
       .flatMap((type) => {
         const def = chartTypeDef(type);

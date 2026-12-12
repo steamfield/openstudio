@@ -10,7 +10,8 @@ import { RefineTab } from './refine/RefineTab';
 
 /**
  * The Visualize step: the inspector's four tabs, each holding its tab body once
- * the chart has data, then the step footer.
+ * the chart has data, then the step footer. Refine mounts only while selected so its
+ * category lists do no work behind another tab or its dialogs.
  */
 
 /** Props for {@link VisualizeStep}. */
@@ -47,7 +48,13 @@ export function VisualizeStep({ tab, onTabChange }: VisualizeStepProps): JSX.Ele
           const Panel = PANELS[name];
           return (
             <TabPanel key={name} id={name}>
-              {hasData ? <Panel /> : <p className="type-body p-3 text-muted">{NO_DATA_COPY}</p>}
+              {hasData ? (
+                name !== 'refine' || tab === name ? (
+                  <Panel />
+                ) : null
+              ) : (
+                <p className="type-body p-3 text-muted">{NO_DATA_COPY}</p>
+              )}
             </TabPanel>
           );
         })}
