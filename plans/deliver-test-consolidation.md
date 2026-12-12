@@ -184,7 +184,7 @@ Scaffold: c8c7d0da
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/web/src/test/hand-editable.ts, apps/web/src/test/hand-editable-checks.ts | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-3a | |
 | b | M | apps/site/src/demo/test/describe-demo.ts, apps/site/src/test/browser-setup.ts, apps/site/src/components/landing/, apps/site/src/docs-demos/style/use-a-theme/, apps/site/src/demo/react/use-live-chart.ts, apps/site/src/demo/react/use-live-chart.browser.test.tsx | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-3b | |
-| c | M | apps/web/src/themes/server-themes.browser.test.tsx, apps/web/src/test/shared-server.ts | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-3c | |
+| c | M | apps/web/src/themes/server-themes.browser.test.tsx, apps/web/src/test/shared-server.ts | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-3c | |
 
 #### Lane 3/a brief (hand-editable)
 
@@ -251,3 +251,4 @@ Depends on: phase 4
 - 2/b merged: region ranking, shown counts, combine order, upload size and role labels node-tested; ChartTypeTab keeps Pie and Table type rows, dates and two-numbers suggestion rows; one browser case keeps the Show more wiring for both groups.
 - 2/a merged after one fix round: reply-text renders ReplyText directly (16 s to 0.1 s); organization and model-choice node tests (model-choice rows write then read, so they fail without the Storage stub); early-ending note moved to the session harness. Fix round: the toolbar Undo reaching the session through useAssistant is asserted by the next request's history in the failed-reply case, seen failing with editorChanged removed.
 - 2/e merged after the ownership widening: analyticsConfig unit-tested, two probe builds deleted (site build tests 41 s to 19 s); one clock per app in accounts mode, ClockConflictError for a second clock, users.ts writes take now. Left: MCP tool writes keep their own mcp.now (production defaults agree; see Follow-ups).
+- 3/c merged: shared accounts servers for server-themes (29 to 18 spawns, 29 s to 21 s), baseline checked at each test's start and in its cleanup; 503 and 401 rows deleted with their coverage listed in the hand-off.
