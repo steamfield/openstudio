@@ -73,7 +73,7 @@ Requests to services the app doesn't own go through [Mock Service Worker](https:
 
 | Project | Setup file | Network |
 | --- | --- | --- |
-| `web-browser` | `apps/web/src/test/browser-setup.ts` | `network` in `apps/web/src/test/network/browser.ts`: MSW's `defineNetwork` over its fetch and XMLHttpRequest interceptors in the page, not a service worker. A service worker never sees a request's abort, adds the browser's own headers to what a test reads, and sits in front of every Vite module request. |
+| `web-browser` | `apps/web/src/test/browser-setup.ts` | `network` in `apps/web/src/test/network/browser.ts`, which re-exports `packages/test-network/src/browser.ts`: MSW's `defineNetwork` over its fetch and XMLHttpRequest interceptors in the page, not a service worker. A service worker never sees a request's abort, adds the browser's own headers to what a test reads, and sits in front of every Vite module request. |
 | `web-node` | `apps/web/src/test/network/node-setup.ts` | `network` in `packages/test-network/src/node.ts` (`setupServer` from `msw/node`) |
 | `assistant` | `packages/test-network/src/node-setup.ts` | the same `network` |
 | `library` | `packages/test-network/src/node-setup.ts` | the same `network` |
