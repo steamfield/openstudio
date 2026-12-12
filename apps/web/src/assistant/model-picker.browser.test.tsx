@@ -1,13 +1,13 @@
 /** The model picker over a long OpenRouter list, through the real setup card and session. */
 
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import { forgetProvider } from '../test/assistant';
+import { answerHosts, hostIn } from '../test/network/models';
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';
 
 afterEach(async () => {
   await forgetKey('openrouter');
-  vi.restoreAllMocks();
 });
 
 const VENDORS = ['Anthropic', 'Google', 'Mistral', 'OpenAI', 'Qwen'];
@@ -88,10 +88,7 @@ function longModelList() {
 }
 
 async function connectOpenRouter() {
-  const original = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('https://openrouter.ai/')) return original(input, init);
+  answerHosts(hostIn('openrouter.ai'), async (request) => {
     if (request.url.endsWith('/key')) return Response.json({ data: { label: 'test' } });
     if (request.url.endsWith('/models')) return Response.json(longModelList());
     throw new Error(`Unexpected provider request ${request.url}`);

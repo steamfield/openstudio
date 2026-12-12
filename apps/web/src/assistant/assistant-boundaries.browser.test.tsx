@@ -20,10 +20,11 @@ import {
 import { loadGeography } from '@openstudio/geography/load';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { deleteDB } from 'idb';
-import { expect, onTestFinished, test, vi } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import { type EditorState, editorReducer, initialEditorState } from '../editor/state/state';
 import { ASSISTANT_HOST, recordedCalls } from '../test/assistant';
 import { commandDeps } from '../test/command-deps';
+import { stubCustomModel } from '../test/network/models';
 import { createAssistantSession } from './assistant-session';
 import { KEYS_DATABASE } from './keys/vault-names';
 
@@ -56,27 +57,20 @@ async function waitingStatesMap(): Promise<StudioProject> {
 
 /** Answers the endpoint with the recorded retitles, holding the second until `release`. */
 function holdSecondCall() {
-  const original = globalThis.fetch;
-  const responses = recordedCalls(RETITLES);
+  const replies = recordedCalls(RETITLES);
   const second = Promise.withResolvers<void>();
   let held = false;
-  let chatTurn = 0;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith(`${ASSISTANT_HOST}/`)) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    chatTurn += 1;
-    if (chatTurn === 2) {
-      held = true;
-      await second.promise;
-    }
-    const next = responses.shift();
-    if (!next) throw new Error('Missing recorded response.');
-    return next();
-  });
-  onTestFinished(() => {
-    vi.restoreAllMocks();
-  });
+  stubCustomModel(
+    replies.map((reply, turn) =>
+      turn === 1
+        ? async () => {
+            held = true;
+            await second.promise;
+            return reply();
+          }
+        : reply,
+    ),
+  );
   return { isHeld: () => held, release: () => second.resolve() };
 }
 

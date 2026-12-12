@@ -8,8 +8,6 @@ import { holdChartLock } from '../test/chart-lock';
 import {
   FIND_REQUEST,
   findDataKeys,
-  modelText,
-  modelTools,
   OD_KEY,
   proposalAnswers,
   proposedData,
@@ -17,8 +15,8 @@ import {
   RESULT,
   renderFindDataSession,
   sendSessionFindData,
-  stubFindDataModel,
 } from '../test/find-data';
+import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { stubOpenData, untilAborted } from '../test/opendata';
 import { planReady, queryNetwork } from './find-data-session.test-support';
 import { getOpenDataKey, keepOpenDataKey } from './keys/vault';
@@ -194,6 +192,8 @@ it('reports an unexpected import failure without logging its private error conte
 
 it('reports a failed OpenData connection without logging key or encryption details', async () => {
   await findDataKeys({ openData: false });
+  // Opening the session lists the custom model's models; this test sends no turn.
+  stubFindDataModel([]);
   const studio = await renderFindDataSession();
   await expect.poll(() => studio.read().view.findData?.needs).toBe('opendata');
   const encryption = vi

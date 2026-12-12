@@ -1,14 +1,12 @@
 /** Builds accounts-mode apps over real file stores and real member sessions. */
 import { afterEach, expect } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { ChartMeta } from '@openstudio/library/types';
 import { createApp } from '../../../src/app';
 import { createAttribution } from '../../../src/attribution/attribution';
 import { createFileStore, type FileStoreFs } from '../../../src/file-store/file-store';
 import { createLogger } from '../../../src/logging';
 import { accountsDeps, addMember, type Browser, setUp, signIn } from '../../helpers/accounts';
+import { tempFolder } from '../../helpers/temp-folder';
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -19,7 +17,7 @@ afterEach(async () => {
  * @throws Setup, filesystem and database errors when the fixture cannot open.
  */
 export async function fixture(fs?: FileStoreFs) {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-attribution-'));
+  const folder = tempFolder('openstudio-attribution-');
   const deps = accountsDeps();
   const clock = { time: 1000 };
   const logs: Record<string, unknown>[] = [];
@@ -40,7 +38,6 @@ export async function fixture(fs?: FileStoreFs) {
     abort.abort();
     await store.close();
     deps.db.close();
-    await rm(folder, { recursive: true, force: true });
   });
   const ada = await setUp(deps);
   const bea = await addMember(deps, { name: 'Bea', email: 'bea@example.org' });

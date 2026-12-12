@@ -13,8 +13,7 @@ import {
 import type { OperationCall } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject, serializeProject } from '@openstudio/core/project';
 import { loadGeography } from '@openstudio/geography/load';
-import { afterEach, beforeAll, expect, test, vi } from 'vitest';
-import { parseAppRoute } from '../app/routes';
+import { afterEach, beforeAll, expect, test } from 'vitest';
 import { forgetKey } from '../assistant/keys/vault';
 import { openStore } from '../store/open-store';
 import {
@@ -25,6 +24,8 @@ import {
 } from '../test/assistant';
 import { saveStatus } from '../test/autosave';
 import { renameDocument } from '../test/document-menu';
+import { stubCustomModel } from '../test/network/models';
+import { openedChartId } from '../test/opened-chart-id';
 import { renderStudio } from '../test/studio';
 import { goToStep, preview } from '../test/visualize-step';
 import { loadedGeography } from './geography';
@@ -53,7 +54,6 @@ const COUNTIES_NOT_LOADED_REFUSAL =
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 afterEach(async () => {
   await forgetKey('custom');
-  vi.restoreAllMocks();
 });
 
 /** The choropleth spec the editor keeps: source rows only, the placeholder topology, keyed on Region id. */
@@ -104,12 +104,6 @@ function undoButton(studio: Studio) {
   return studio
     .getByRole('main', { name: 'Canvas' })
     .getByRole('button', { name: 'Undo', exact: true });
-}
-
-function openedChartId(): string {
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected an open chart.');
-  return route.id;
 }
 
 /** A table project, the starting point for choosing a map. */
@@ -227,19 +221,12 @@ test('A local file changed outside the editor attaches before it replaces the ma
 test('The assistant chooses a choropleth on a set not yet loaded: it loads, applies in one tool call, and undo returns the table', async () => {
   // No test in this file loads the counties, so the reply's call waits for them.
   expect(loadedGeography('us-counties')).toBeUndefined();
-  const original = globalThis.fetch;
-  const responses = recordedReply({
-    name: 'chartType.choose',
-    input: { type: 'choropleth', geography: 'us-counties' },
-  } satisfies OperationCall);
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    const next = responses.shift();
-    if (!next) throw new Error('Missing recorded response.');
-    return next();
-  });
+  stubCustomModel(
+    recordedReply({
+      name: 'chartType.choose',
+      input: { type: 'choropleth', geography: 'us-counties' },
+    } satisfies OperationCall),
+  );
   const studio = await renderStudio({ project: countyTable() });
   const placeHeader = preview(studio).getByRole('columnheader', { name: /^FIPS/ });
   await expect.element(placeHeader).toBeVisible();

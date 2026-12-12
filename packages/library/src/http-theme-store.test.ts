@@ -1,3 +1,5 @@
+import { network } from '@openstudio/test-network/node';
+import { readStudioRequest, studioRoute } from '@openstudio/test-network/studio';
 /** Checks theme request snapshots and credential recovery at the HTTP boundary. */
 import { expect, it } from 'vitest';
 import { ForbiddenError, SignedOutError, StoreUnavailableError } from './errors';
@@ -28,6 +30,17 @@ it.each([
   let current = 'expired';
   const requests: unknown[] = [];
   const refreshes: string[] = [];
+  network.use(
+    studioRoute(base, async ({ request }) => {
+      const headers = request.headers;
+      requests.push(await readStudioRequest(request));
+      if (headers.get('x-openstudio-token') === 'expired')
+        return kind === 'json'
+          ? Response.json({ error: { code: 'csrf' } }, { status: 403 })
+          : new Response('outdated', { status: 403 });
+      return Response.json(meta);
+    }),
+  );
   const store = createHttpThemeStore(base, {
     token: {
       currentToken: () => current,
@@ -37,20 +50,7 @@ it.each([
         return current;
       },
     },
-    fetch: async (url, init) => {
-      const headers = new Headers(init?.headers);
-      requests.push({
-        url: String(url),
-        method: init?.method,
-        headers: Object.fromEntries(headers),
-        body: init?.body,
-      });
-      if (headers.get('x-openstudio-token') === 'expired')
-        return kind === 'json'
-          ? Response.json({ error: { code: 'csrf' } }, { status: 403 })
-          : new Response('outdated', { status: 403 });
-      return Response.json(meta);
-    },
+    fetch: globalThis.fetch,
   });
   expect(await store.put(input, { expectedRevision: null })).toEqual(meta);
   expect({ requests, refreshes }).toEqual({
@@ -58,8 +58,11 @@ it.each([
       url: `${base}/_studio/v1/themes/herald`,
       method: 'PUT',
       headers: {
+        accept: '*/*',
         'content-type': 'application/json',
         'if-none-match': '*',
+        'cache-control': 'no-cache',
+        pragma: 'no-cache',
         origin: base,
         'x-openstudio-token': credential,
       },
@@ -72,6 +75,12 @@ it.each([
 it('stops after one unsuccessful CSRF refresh', async () => {
   const requests: string[] = [];
   let current = 'expired';
+  network.use(
+    studioRoute(base, async ({ request }) => {
+      requests.push(request.headers.get('x-openstudio-token') ?? 'missing');
+      return Response.json({ error: { code: 'csrf' } }, { status: 403 });
+    }),
+  );
   const store = createHttpThemeStore(base, {
     token: {
       currentToken: () => current,
@@ -80,10 +89,7 @@ it('stops after one unsuccessful CSRF refresh', async () => {
         return current;
       },
     },
-    fetch: async (_url, init) => {
-      requests.push(new Headers(init?.headers).get('x-openstudio-token') ?? 'missing');
-      return Response.json({ error: { code: 'csrf' } }, { status: 403 });
-    },
+    fetch: globalThis.fetch,
   });
   await expect(store.put(input)).rejects.toThrow(
     'OpenStudio could not reconnect. Start it again, then reload the page.',
@@ -96,6 +102,12 @@ it.each([
   [403, 'forbidden', ForbiddenError, 'Your role does not allow this.'],
 ])('propagates %s access refusals without refreshing', async (status, code, ErrorClass, message) => {
   const events: string[] = [];
+  network.use(
+    studioRoute(base, async ({ request }) => {
+      events.push(request.url);
+      return Response.json({ error: { code, message } }, { status });
+    }),
+  );
   const store = createHttpThemeStore(base, {
     token: {
       currentToken: () => 'csrf',
@@ -104,10 +116,7 @@ it.each([
         return 'new';
       },
     },
-    fetch: async (url) => {
-      events.push(String(url));
-      return Response.json({ error: { code, message } }, { status });
-    },
+    fetch: globalThis.fetch,
   });
   const error = await store.list().catch((error: unknown) => error);
   expect(error).toBeInstanceOf(ErrorClass);
@@ -124,12 +133,15 @@ it.each([
   '{"themes":[{"body":"x","meta":{"id":"a"}}]}',
 ])('refuses malformed theme list %s with the theme-list sentence', async (body) => {
   const requests: string[] = [];
+  network.use(
+    studioRoute(base, async ({ request }) => {
+      requests.push(request.url);
+      return new Response(body);
+    }),
+  );
   const store = createHttpThemeStore(base, {
     token,
-    fetch: async (url) => {
-      requests.push(String(url));
-      return new Response(body);
-    },
+    fetch: globalThis.fetch,
   });
   const error = await store.list().catch((error: unknown) => error);
   expect(error).toBeInstanceOf(StoreUnavailableError);
@@ -142,18 +154,16 @@ it.each([
 
 it('snapshots put before awaiting and sends no precondition for undefined', async () => {
   const requests: unknown[] = [];
+  network.use(
+    studioRoute(base, async ({ request }) => {
+      await Promise.resolve();
+      requests.push(await readStudioRequest(request));
+      return Response.json(meta);
+    }),
+  );
   const store = createHttpThemeStore(base, {
     token,
-    fetch: async (url, init) => {
-      await Promise.resolve();
-      requests.push({
-        url: String(url),
-        method: init?.method,
-        headers: Object.fromEntries(new Headers(init?.headers)),
-        body: init?.body,
-      });
-      return Response.json(meta);
-    },
+    fetch: globalThis.fetch,
   });
   const record = structuredClone(input);
   const write = store.put(record);
@@ -165,7 +175,12 @@ it('snapshots put before awaiting and sends no precondition for undefined', asyn
     {
       url: `${base}/_studio/v1/themes/herald`,
       method: 'PUT',
-      headers: { 'content-type': 'application/json', origin: base, 'x-openstudio-token': 'csrf' },
+      headers: {
+        accept: '*/*',
+        'content-type': 'application/json',
+        origin: base,
+        'x-openstudio-token': 'csrf',
+      },
       body: JSON.stringify({ body: input.body, updatedAt: 100 }),
     },
   ]);
@@ -173,17 +188,15 @@ it('snapshots put before awaiting and sends no precondition for undefined', asyn
 
 it('sends quoted revisions on put and delete and omits an unspecified delete revision', async () => {
   const requests: unknown[] = [];
+  network.use(
+    studioRoute(base, async ({ request }) => {
+      requests.push(await readStudioRequest(request));
+      return request.method === 'PUT' ? Response.json(meta) : new Response(null, { status: 204 });
+    }),
+  );
   const store = createHttpThemeStore(`${base}/`, {
     token,
-    fetch: async (url, init) => {
-      requests.push({
-        url: String(url),
-        method: init?.method,
-        headers: Object.fromEntries(new Headers(init?.headers)),
-        body: init?.body,
-      });
-      return init?.method === 'PUT' ? Response.json(meta) : new Response(null, { status: 204 });
-    },
+    fetch: globalThis.fetch,
   });
   expect(await store.put(input, { expectedRevision: 0 })).toEqual(meta);
   await store.delete('other', { expectedRevision: 1 });
@@ -193,8 +206,11 @@ it('sends quoted revisions on put and delete and omits an unspecified delete rev
       url: `${base}/_studio/v1/themes/herald`,
       method: 'PUT',
       headers: {
+        accept: '*/*',
         'content-type': 'application/json',
         'if-match': '"0"',
+        'cache-control': 'no-cache',
+        pragma: 'no-cache',
         origin: base,
         'x-openstudio-token': 'csrf',
       },
@@ -203,13 +219,20 @@ it('sends quoted revisions on put and delete and omits an unspecified delete rev
     {
       url: `${base}/_studio/v1/themes/other`,
       method: 'DELETE',
-      headers: { 'if-match': '"1"', origin: base, 'x-openstudio-token': 'csrf' },
+      headers: {
+        accept: '*/*',
+        'if-match': '"1"',
+        'cache-control': 'no-cache',
+        pragma: 'no-cache',
+        origin: base,
+        'x-openstudio-token': 'csrf',
+      },
       body: undefined,
     },
     {
       url: `${base}/_studio/v1/themes/herald`,
       method: 'DELETE',
-      headers: { origin: base, 'x-openstudio-token': 'csrf' },
+      headers: { accept: '*/*', origin: base, 'x-openstudio-token': 'csrf' },
       body: undefined,
     },
   ]);

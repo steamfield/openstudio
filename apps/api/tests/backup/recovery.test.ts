@@ -1,7 +1,6 @@
 /** Verifies interrupted snapshots and failed index writes recover through public backup operations. */
 import { afterEach, expect, test } from 'bun:test';
 import * as fs from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
@@ -10,6 +9,7 @@ import { createBackups } from '../../src/backup';
 import { runBackupCommand } from '../../src/backup-command';
 import { createFileStore } from '../../src/file-store/file-store';
 import { createLogger } from '../../src/logging';
+import { tempFolder } from '../helpers/temp-folder';
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -20,8 +20,7 @@ afterEach(async () => {
  * @throws Filesystem errors when creating or removing the folder fails.
  */
 async function fixture() {
-  const folder = await fs.mkdtemp(join(tmpdir(), 'openstudio-backup-recovery-'));
-  cleanups.push(() => fs.rm(folder, { recursive: true, force: true }));
+  const folder = tempFolder('openstudio-backup-recovery-');
   return {
     folder,
     directory: join(folder, 'backups'),

@@ -1,6 +1,6 @@
 /** Exercises the library against the real browser store. */
 
-import { titledChart } from '@openstudio/library/test/chart-fixtures';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { openStore } from '../store/open-store';
 import { captureProjectDownload, renameDocument, SAMPLE_TITLE } from '../test/document-menu';
@@ -60,7 +60,11 @@ test('search narrows six charts to the one matching title', async () => {
     'Council votes',
     'Regional Sales',
   ];
-  const studio = await renderStudio({ hash: '#/', charts: titles.map(titledChart) });
+  const types = ['column', 'bar', 'area', 'pie', 'line'] as const;
+  const studio = await renderStudio({
+    hash: '#/',
+    charts: titles.map((title, index) => chartProject(types[index], { seed: index + 1, title })),
+  });
   await expect.element(studio.getByText('6 charts', { exact: true })).toBeVisible();
   for (const title of [SAMPLE_TITLE, ...titles])
     await expect.element(chart(studio, title)).toBeVisible();

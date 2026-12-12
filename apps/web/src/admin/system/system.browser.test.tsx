@@ -3,6 +3,8 @@ import { expect, onTestFinished, test } from 'vitest';
 import { commands, page } from 'vitest/browser';
 import type { SystemStatus } from '../../accounts/api';
 import { accountsServer } from '../../test/local-server';
+import { network } from '../../test/network/browser';
+import { holdStudioRequest } from '../../test/network/studio-server';
 import { renderStudio } from '../../test/studio';
 
 const size = String.raw`\d+(?:\.\d)? (?:bytes|KB|MB|GB|TB)`;
@@ -90,17 +92,9 @@ test('the whole System page reports the real server and its exact backup command
 
 test('Back up now holds the button and refreshes the last snapshot after release', async () => {
   const server = await accountsServer();
-  const send = globalThis.fetch;
   const held = Promise.withResolvers<void>();
-  onTestFinished(() => {
-    held.resolve();
-    globalThis.fetch = send;
-  });
-  globalThis.fetch = async (input, init) => {
-    if (String(input).endsWith('/_studio/v1/backups') && init?.method === 'POST')
-      await held.promise;
-    return send(input, init);
-  };
+  onTestFinished(() => held.resolve());
+  network.use(holdStudioRequest('/backups', held.promise, { method: 'POST' }));
   const studio = await renderStudio({ hash: '#/admin/system' });
   await expect.element(studio.getByText('No backups yet.', { exact: true })).toBeVisible();
   const button = studio.getByRole('button', { name: 'Back up now', exact: true });

@@ -2,8 +2,9 @@
 
 import { expect, test } from 'vitest';
 import { paste } from '../test/clipboard';
-import { findDataKeys, modelText, stubFindDataModel } from '../test/find-data';
+import { findDataKeys } from '../test/find-data';
 import { expectCell } from '../test/grid';
+import { modelText, stubFindDataModel } from '../test/network/models';
 import {
   CONSUMER_PRICE_INDEX,
   type DatasetJson,

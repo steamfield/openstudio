@@ -15,6 +15,4 @@ export function normalizeRecord(record: Record<string, unknown>): Record<string,
   return normalized;
 }
 
-export const folders: string[] = [];
-
 export const processes = processHarness();

@@ -4,18 +4,10 @@ import { countriesProject } from '@openstudio/core/test/table-fixtures';
 import { expect, test } from 'vitest';
 import { renderStudio } from '../../../test/studio';
 import { preview, readDocument, type Studio, select } from '../../../test/visualize-step';
+import { openColumn } from './open-column.test-support';
 
 const dateFormat = /Date format$/;
 const numberFormat = /Number format$/;
-
-/** Opens a column's settings by pressing its heading in the Columns list. */
-async function openColumn(studio: Studio, heading: string) {
-  await studio
-    .getByRole('grid', { name: 'Columns', exact: true })
-    .getByRole('row', { name: heading, exact: true })
-    .getByRole('button', { name: heading, exact: true })
-    .click();
-}
 
 /** The first Joined cell, whose France row is 1958-01-01 in the fixture. */
 function firstJoinedCell(studio: Studio, text: string) {

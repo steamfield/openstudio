@@ -4,6 +4,7 @@ import { parseProject } from '@openstudio/core/project';
 import { chartTheme } from '@openstudio/core/theme/chart-theme';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { strToU8, zipSync } from 'fflate';
+import { passthrough } from 'msw';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { commands } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
@@ -14,6 +15,8 @@ import { saveStatus } from '../test/autosave';
 import { goToStep } from '../test/data-step';
 import { woff2Bytes } from '../test/fonts';
 import { accountsServer } from '../test/local-server';
+import { network } from '../test/network/browser';
+import { localRoute, refuseRequests } from '../test/network/studio-server';
 import { renderStudio } from '../test/studio';
 import { drop, herald } from '../test/theme-editor';
 import { themeFileInput } from '../test/theme-import';
@@ -80,25 +83,14 @@ it('keeps the draft and shows the server stale-theme sentence after another memb
 // tests; the font-save and Layout tests below show them through the same notices.
 it('words a refused server theme save for HTTP 507', async () => {
   const server = await heraldServer();
-  const send = globalThis.fetch;
-  onTestFinished(() => {
-    globalThis.fetch = send;
-  });
-  globalThis.fetch = (input, init) =>
-    String(input).endsWith('/themes/herald') && init?.method === 'PUT'
-      ? Promise.resolve(
-          Response.json(
-            {
-              error: {
-                code: 'insufficient_storage',
-                message: 'Disk full',
-                requestId: 'save-refused',
-              },
-            },
-            { status: 507 },
-          ),
-        )
-      : send(input, init);
+  network.use(
+    refuseRequests('PUT', (path) => path.endsWith('/themes/herald'), {
+      status: 507,
+      code: 'insufficient_storage',
+      message: 'Disk full',
+      requestId: 'save-refused',
+    }),
+  );
   const studio = await renderStudio({ hash: '#/themes/herald' });
   await studio.getByRole('textbox', { name: 'Name', exact: true }).fill('Unsaved draft');
   await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
@@ -244,22 +236,28 @@ it.each([
 it('words a refused uploaded-font save and asset read for the server', async () => {
   const server = await accountsServer();
   await commands.accountsPutTheme(server.key, herald);
-  const send = globalThis.fetch;
   let refuseUpload = true;
   let refuseRead = false;
-  onTestFinished(() => {
-    globalThis.fetch = send;
-  });
-  globalThis.fetch = (input, init) =>
-    (refuseUpload && String(input).endsWith('/theme-assets') && init?.method === 'POST') ||
-    (refuseRead && String(input).includes('/theme-assets/'))
-      ? Promise.resolve(
-          Response.json(
-            { error: { code: 'unavailable', message: 'No response', requestId: 'font-refused' } },
-            { status: 503 },
-          ),
-        )
-      : send(input, init);
+  const unavailable = {
+    status: 503,
+    code: 'unavailable',
+    message: 'No response',
+    requestId: 'font-refused',
+  };
+  network.use(
+    refuseRequests(
+      'POST',
+      (path) => path.endsWith('/theme-assets'),
+      unavailable,
+      () => refuseUpload,
+    ),
+    refuseRequests(
+      '*',
+      (path) => path.includes('/theme-assets/'),
+      unavailable,
+      () => refuseRead,
+    ),
+  );
   const studio = await renderStudio({ hash: '#/themes/herald' });
   await studio.getByText('I may embed this font in published charts', { exact: true }).click();
   const bytes = new Uint8Array(await woff2Bytes());
@@ -301,22 +299,22 @@ it('words a refused uploaded-font save and asset read for the server', async () 
 
 it('keeps the folder-change refusal after a theme action refreshes the server tag', async () => {
   const server = await heraldServer();
-  const send = globalThis.fetch;
   let changed = false;
-  onTestFinished(() => {
-    globalThis.fetch = send;
-  });
-  globalThis.fetch = (input, init) => {
-    if (changed && input === './')
-      return Promise.resolve(
+  network.use(
+    localRoute(
+      '*',
+      (path) => path === './' && changed,
+      () =>
         new Response(
           `<meta name="openstudio-server" content='${JSON.stringify({ token: 'other', folder: 'other-host', version: '1', mode: 'accounts' })}'>`,
         ),
-      );
-    if (changed && String(input).endsWith('/themes/herald') && init?.method === 'PUT')
-      return Promise.resolve(new Response(null, { status: 403 }));
-    return send(input, init);
-  };
+    ),
+    localRoute(
+      'PUT',
+      (path) => changed && path.endsWith('/themes/herald'),
+      () => new Response(null, { status: 403 }),
+    ),
+  );
   const studio = await renderStudio({ hash: '#/themes/herald' });
   await studio.getByRole('textbox', { name: 'Name', exact: true }).fill('Kept draft');
   changed = true;
@@ -335,18 +333,18 @@ it('keeps the folder-change refusal after a theme action refreshes the server ta
 
 it('words the Layout listing failure for the server after sign-out', async () => {
   const server = await accountsServer();
-  const send = globalThis.fetch;
   let signedOut = false;
-  onTestFinished(() => {
-    globalThis.fetch = send;
-  });
-  globalThis.fetch = async (input, init) => {
-    if (String(input).endsWith('/themes') && !signedOut) {
-      signedOut = true;
-      await server.signOut(server.accounts.admin.email);
-    }
-    return send(input, init);
-  };
+  network.use(
+    localRoute(
+      '*',
+      (path) => path.endsWith('/themes') && !signedOut,
+      async () => {
+        signedOut = true;
+        await server.signOut(server.accounts.admin.email);
+        return passthrough();
+      },
+    ),
+  );
   const studio = await renderStudio({ hash: '#/visualize/layout' });
   const section = studio.getByRole('group', { name: 'Theme', exact: true });
   await expect

@@ -1,11 +1,14 @@
 /** Exercises stopped overwrite retries against intervening member writes and repeated flushes. */
 import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
+import { HttpResponse } from 'msw';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
 import { holdAutosave, saveStatus } from '../test/autosave';
 import { renameDocument } from '../test/document-menu';
 import { accountsServer } from '../test/local-server';
+import { network as pageNetwork } from '../test/network/browser';
+import { localRoute, requestPath } from '../test/network/studio-server';
 import { renderStudio } from '../test/studio';
 
 /** Returns a complete project after a document rename. */
@@ -28,30 +31,38 @@ function holdNetwork() {
     putRelease,
     requests,
   };
-  const network = globalThis.fetch.bind(globalThis);
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const path = new URL(String(input), location.origin).pathname;
-    if (path === '/_studio/v1/events' && control.holdEvents) {
-      const aborted = new Promise<void>((resolve) => {
-        if (init?.signal?.aborted) resolve();
-        else init?.signal?.addEventListener('abort', () => resolve(), { once: true });
-      });
-      await Promise.race([reconnect.promise, aborted]);
-      init?.signal?.throwIfAborted();
-    }
-    if (path.startsWith('/_studio/v1/charts/') && control.offline)
-      throw new TypeError('The network is unavailable.');
-    if (init?.method === 'PUT' && path === control.putPath) {
-      requests.push({ path, body: init.body, expected: new Headers(init.headers).get('If-Match') });
-      putReady.resolve();
-      await putRelease.promise;
-    }
-    return network(input, init);
-  });
+  pageNetwork.use(
+    localRoute(
+      '*',
+      () => true,
+      async ({ request }) => {
+        const path = requestPath(request);
+        const { signal } = request;
+        if (path === '/_studio/v1/events' && control.holdEvents) {
+          const aborted = new Promise<void>((resolve) => {
+            if (signal.aborted) resolve();
+            else signal.addEventListener('abort', () => resolve(), { once: true });
+          });
+          await Promise.race([reconnect.promise, aborted]);
+          if (signal.aborted) return HttpResponse.error();
+        }
+        if (path.startsWith('/_studio/v1/charts/') && control.offline) return HttpResponse.error();
+        if (request.method === 'PUT' && path === control.putPath) {
+          requests.push({
+            path,
+            body: await request.clone().text(),
+            expected: request.headers.get('If-Match'),
+          });
+          putReady.resolve();
+          await putRelease.promise;
+        }
+        // Anything not refused or held reaches the real server as it is.
+      },
+    ),
+  );
   onTestFinished(() => {
     reconnect.resolve();
     putRelease.resolve();
-    fetch.mockRestore();
   });
   return control;
 }
@@ -70,6 +81,22 @@ async function stoppedOverwrite(signedOut = true) {
   const record = await store.get(id);
   if (!record) throw new Error('Expected a stored chart.');
   const initial = parseProject(record.body);
+  // Waiting browser commands can move held timers. Keep the editor's draft off the server
+  // until the competing write is committed, while the other store still makes its real PUT.
+  const draftRelease = Promise.withResolvers<void>();
+  onTestFinished(() => draftRelease.resolve());
+  pageNetwork.use(
+    localRoute(
+      'PUT',
+      (path) => path === `/_studio/v1/charts/${id}`,
+      async ({ request }) => {
+        if (
+          parseProject(await request.clone().text()).spec.chrome?.title === 'Ada keeps this draft'
+        )
+          await draftRelease.promise;
+      },
+    ),
+  );
   holdAutosave();
   await renameDocument(studio, 'Ada keeps this draft');
   const conflicting = await store.put(
@@ -79,6 +106,7 @@ async function stoppedOverwrite(signedOut = true) {
     },
     { expectedRevision: record.meta.revision },
   );
+  draftRelease.resolve();
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
   // Drop the held debounce: only the pagehide request can complete this save.
   vi.useRealTimers();

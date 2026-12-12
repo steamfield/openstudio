@@ -10,14 +10,12 @@ import { holdAutosave } from '../test/autosave';
 import {
   buildFindDataChart,
   findDataKeys,
-  MODEL_BASE,
-  modelText,
   OD_KEY,
   proposalAnswers,
   RESULT,
   sendFindData,
-  stubFindDataModel,
 } from '../test/find-data';
+import { MODEL_BASE, modelText, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
 import {
   CONNECT_EMAIL,
@@ -27,8 +25,9 @@ import {
   watchConnectConsole,
 } from '../test/opendata-connect';
 import { failChartWrites } from '../test/storage';
+import { tokenColor } from '../test/token-color';
 import { USE_DATA_COPY } from './assistant-copy';
-import { openDataNetwork, tokenColor } from './find-data-panel.test-support';
+import { openDataNetwork } from './find-data-panel.test-support';
 import { getOpenDataKey, keepOpenDataKey, keyLines } from './keys/vault';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
@@ -144,7 +143,7 @@ it.each([
     await expect.element(panel.getByText(message, { exact: true })).toBeVisible();
     await expect.element(panel.getByRole('alert')).not.toBeInTheDocument();
     expect(getComputedStyle(panel.getByText(message, { exact: true }).element()).color).toBe(
-      tokenColor('--muted'),
+      tokenColor('muted'),
     );
   } else await expect.element(panel.getByRole('alert')).toHaveTextContent(message);
   expect(

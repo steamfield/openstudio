@@ -2,6 +2,7 @@
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { US_STATES } from '../../test/fixtures/map-geographies';
+import { applied, pastedTable, run } from '../../test/fixtures/symbol-map-tables';
 import { REGION_KEY_FIELD } from '../geography/types';
 import { newChartFromText } from '../new-chart';
 import { applyOperation } from '../operations/apply';
@@ -15,13 +16,7 @@ import {
 } from '../project';
 import { mapOf, tableOf } from '../spec-kind';
 import { profileColumns } from './assign';
-import {
-  appliedPasted,
-  choropleth,
-  pastedTablePasted,
-  runPasted,
-  STATE_RATES_PASTED,
-} from './maps.test-support';
+import { choropleth, STATE_RATES_PASTED } from './maps.test-support';
 
 /** The author columns of a project's rows: each row without its row id. */
 function authorRows(rows: readonly DataRow[]): DataRow[] {
@@ -35,9 +30,7 @@ function regionKeys(project: StudioProject): unknown[] {
 
 describe('leaving a choropleth', () => {
   it('back to a table lists only the author columns and drops the geography', () => {
-    const { project, label } = appliedPasted(
-      runPasted(choropleth(), 'chartType.choose', { type: 'table' }),
-    );
+    const { project, label } = applied(run(choropleth(), 'chartType.choose', { type: 'table' }));
     expect(label).toBe('Change chart type to Table');
     expect(project.chartType).toBe('table');
     expect(project.geography).toBeUndefined();
@@ -52,7 +45,7 @@ describe('leaving a choropleth', () => {
       'State',
       'Rate',
     ]);
-    const { project, label } = appliedPasted(runPasted(map, 'chartType.applyFirstSuggestion', {}));
+    const { project, label } = applied(run(map, 'chartType.applyFirstSuggestion', {}));
     expect(label).toBe('Change chart type to Bar');
     expect(project.geography).toBeUndefined();
     expect(authorRows(project.spec.data)).toEqual(STATE_RATES_PASTED);
@@ -75,7 +68,7 @@ describe('leaving a choropleth', () => {
     };
     const imported = newProject(spec);
     expect(imported.chartType).toBe('choropleth');
-    const { project } = appliedPasted(runPasted(imported, 'chartType.choose', { type: 'bar' }));
+    const { project } = applied(run(imported, 'chartType.choose', { type: 'bar' }));
     expect(project.chartType).toBe('bar');
     expect(project.sourceKey).toBeUndefined();
     expect(project.spec.data).toEqual(STATE_RATES_PASTED);
@@ -90,7 +83,7 @@ describe('leaving a choropleth', () => {
       { name: 'chartType.choose', input: { type: 'bar' } },
       { now: () => 0, newId: () => 'id' },
     );
-    const { project } = appliedPasted(result);
+    const { project } = applied(result);
     expect(project.chartType).toBe('bar');
     expect(project.geography).toBeUndefined();
     expect(authorRows(project.spec.data)).toEqual(STATE_RATES_PASTED);
@@ -100,16 +93,16 @@ describe('leaving a choropleth', () => {
 describe('choosing a choropleth', () => {
   it('again on the same geography records nothing', () => {
     const map = choropleth();
-    const again = appliedPasted(
-      runPasted(map, 'chartType.choose', { type: 'choropleth', geography: 'us-states' }),
+    const again = applied(
+      run(map, 'chartType.choose', { type: 'choropleth', geography: 'us-states' }),
     );
     expect(again.project).toBe(map);
   });
 
   it('again with an assignment records nothing, since a map has no roles', () => {
     const map = choropleth();
-    const again = appliedPasted(
-      runPasted(map, 'chartType.choose', {
+    const again = applied(
+      run(map, 'chartType.choose', {
         type: 'choropleth',
         geography: 'us-states',
         assignment: { values: ['Rate'] },
@@ -119,7 +112,7 @@ describe('choosing a choropleth', () => {
   });
 
   it('again keeps the places the author assigned and ignored', () => {
-    const table = pastedTablePasted([...STATE_RATES_PASTED, { State: 'Puerto Rico', Rate: 6.1 }]);
+    const table = pastedTable([...STATE_RATES_PASTED, { State: 'Puerto Rico', Rate: 6.1 }]);
     const map = choropleth(table);
     const match = { columns: ['State'], assign: { California: '01' }, ignore: ['Puerto Rico'] };
     const matched = prepareProject(
@@ -132,19 +125,17 @@ describe('choosing a choropleth', () => {
       { type: 'choropleth', geography: 'us-states' },
       { type: 'choropleth', assignment: {} },
     ]) {
-      const { project } = appliedPasted(runPasted(matched, 'chartType.choose', input));
+      const { project } = applied(run(matched, 'chartType.choose', input));
       expect(project.geography).toEqual({ source: { kind: 'bundled', id: 'us-states' }, match });
       expect(regionKeys(project)).toEqual(['48', '39', '01', null]);
     }
   });
 
   it('refuses a source that already has a Region id column', () => {
-    const table = pastedTablePasted(
+    const table = pastedTable(
       STATE_RATES_PASTED.map((row) => ({ ...row, [REGION_KEY_FIELD]: 'x' })),
     );
-    expect(
-      runPasted(table, 'chartType.choose', { type: 'choropleth', geography: 'us-states' }),
-    ).toEqual({
+    expect(run(table, 'chartType.choose', { type: 'choropleth', geography: 'us-states' })).toEqual({
       ok: false,
       reason: 'refused',
       message:
@@ -154,7 +145,7 @@ describe('choosing a choropleth', () => {
 
   it('refuses an unknown geography id even when the type is not a map', () => {
     expect(
-      runPasted(pastedTablePasted(STATE_RATES_PASTED), 'chartType.choose', {
+      run(pastedTable(STATE_RATES_PASTED), 'chartType.choose', {
         type: 'bar',
         geography: 'mars',
       }),
@@ -172,7 +163,7 @@ describe('rereading the source under a choropleth', () => {
     const table = newChartFromText('Column 1,Column 2\nTexas,4.2\nOhio,4.6');
     const map = choropleth(table);
     expect(map.geography?.match).toEqual({ columns: ['Column 1'] });
-    const { project, label } = appliedPasted(runPasted(map, 'data.setHeaderRow', { on: false }));
+    const { project, label } = applied(run(map, 'data.setHeaderRow', { on: false }));
     expect(label).toBe('Read the first row as data');
     expect(project.chartType).toBe('choropleth');
     expect(project.geography).toEqual(map.geography);
@@ -186,7 +177,7 @@ describe('rereading the source under a choropleth', () => {
   it('keeps the map and its keys when a swap keeps the column names', () => {
     const map = choropleth(newChartFromText('State,Texas,Ohio\nTexas,0,5\nOhio,5,0'));
     expect(map.geography?.match).toEqual({ columns: ['State'] });
-    const { project, label } = appliedPasted(runPasted(map, 'data.transpose', {}));
+    const { project, label } = applied(run(map, 'data.transpose', {}));
     expect(label).toBe('Swap rows and columns');
     expect(project.chartType).toBe('choropleth');
     expect(project.geography).toEqual(map.geography);
@@ -200,7 +191,7 @@ describe('rereading the source under a choropleth', () => {
   it('refuses a header row off that loses the place column, and leaves the map as it was', () => {
     const map = choropleth(newChartFromText('State,Column 2\nTexas,4.2\nOhio,4.6'));
     expect(map.geography?.match).toEqual({ columns: ['State'] });
-    expect(runPasted(map, 'data.setHeaderRow', { on: false })).toEqual({
+    expect(run(map, 'data.setHeaderRow', { on: false })).toEqual({
       ok: false,
       reason: 'refused',
       message: 'State is in the chart. Take it out in Visualize before changing the header row.',
@@ -209,7 +200,7 @@ describe('rereading the source under a choropleth', () => {
   });
 
   it('refuses a swap that loses the value column', () => {
-    expect(runPasted(choropleth(), 'data.transpose', {})).toEqual({
+    expect(run(choropleth(), 'data.transpose', {})).toEqual({
       ok: false,
       reason: 'refused',
       message: 'Rate is in the chart. Take it out in Visualize before swapping rows and columns.',

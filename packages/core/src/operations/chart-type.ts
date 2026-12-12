@@ -147,7 +147,7 @@ function choose(
 function firstSuggestion(project: StudioProject, context: OperationContext): StudioProject {
   const inputSpec = columnInputSpec(project);
   const profile = profileColumns(inputSpec);
-  for (const type of suggestChartTypes(profile)) {
+  for (const type of suggestChartTypes(profile, undefined, encodingRows(inputSpec))) {
     const def = chartTypeDef(type)!;
     const assignment = autoAssign(
       def,
@@ -156,7 +156,11 @@ function firstSuggestion(project: StudioProject, context: OperationContext): Stu
       readAssignment(project.spec, project.recipe),
     );
     try {
-      return choose(project, { type, assignment }, context);
+      return choose(
+        project,
+        { type, assignment: type === 'table' ? undefined : assignment },
+        context,
+      );
     } catch (cause) {
       if (!(cause instanceof OperationRefusedError)) throw cause;
     }

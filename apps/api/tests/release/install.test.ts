@@ -5,10 +5,10 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { chmod, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { processHarness } from '../helpers/process';
+import { tempFolder } from '../helpers/temp-folder';
 import { type StubReleases, startStubReleases } from './helpers/releases';
 
 const harness = processHarness();
@@ -40,7 +40,7 @@ let stub: StubReleases;
 let installDir: string;
 
 beforeEach(async () => {
-  home = await mkdtemp(join(tmpdir(), 'install-sh-'));
+  home = tempFolder('install-sh-');
   installDir = join(home, 'inst dir $x');
   stub = await startStubReleases([release('v0.2.0'), release('v0.1.0')]);
 });
@@ -48,7 +48,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await harness.cleanup();
   await stub.close();
-  await rm(home, { recursive: true, force: true });
 });
 
 /** Runs install.sh with an environment built from scratch; resolves with its status. */

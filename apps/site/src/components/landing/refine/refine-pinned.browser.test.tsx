@@ -18,43 +18,20 @@ import {
   holdClock,
   pinnedChart,
   pinnedDrawing,
-  preferReducedMotion,
   region,
 } from '../../../demo/test/landing-demo';
 import { REFINE_AXIS_TITLE, REFINE_TITLE } from '../../../landing/refine';
 import { chartSvg } from '../../../test/chart-svg';
+import { pinnedIsland } from '../pinned-island.test-support';
 import { END_PANEL, Island, panelOf, scrollPanel } from './refine.test-support';
 
 beforeEach(async () => {
   await page.viewport(1280, 900);
 });
 
-/** A real phone island with enough surrounding page to scroll past both chart and fields. */
-async function pinnedIsland() {
-  await page.viewport(375, 812);
-  preferReducedMotion();
-  onTestFinished(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    document.documentElement.classList.remove('dark', 'light');
-  });
-  await render(
-    <div style={{ paddingBlock: 1000 }}>
-      <Island label="Pinned fields" />
-    </div>,
-  );
-  const island = region('Pinned fields');
-  await expect
-    .element(island.getByRole('img', { name: /^Line chart showing/ }))
-    .toBeInTheDocument();
-  await expect
-    .element(island.getByRole('group', { name: 'Parts of the chart' }))
-    .toBeInTheDocument();
-  return island;
-}
-
 describe('the pinned refine fields', () => {
   it('previews each title keystroke in the pin and Undo restores the title', async () => {
-    const island = await pinnedIsland();
+    const island = await pinnedIsland(Island);
     const titleTarget = island.getByRole('button', { name: 'Select the title', exact: true });
     titleTarget.element().focus();
     await userEvent.keyboard('{Enter}');
@@ -78,7 +55,7 @@ describe('the pinned refine fields', () => {
   });
 
   it('previews each axis title keystroke in the pin and Undo restores the axis title', async () => {
-    const island = await pinnedIsland();
+    const island = await pinnedIsland(Island);
     island.getByRole('button', { name: 'Select the vertical axis' }).element().focus();
     await userEvent.keyboard('{Enter}');
     scrollPanel(island);
@@ -101,7 +78,7 @@ describe('the pinned refine fields', () => {
   // How the pin follows a keyboard's height is the shared hook's, tested once in the desk landing;
   // this keeps refine's content in the pin at its own 200px floor, which keeps the axis title in.
   it('keeps the title, axis title and highlighted line drawn in a pin at its 200px keyboard floor', async () => {
-    const island = await pinnedIsland();
+    const island = await pinnedIsland(Island);
     island.getByRole('button', { name: 'Select the title', exact: true }).element().focus();
     await userEvent.keyboard('{Enter}');
     await userEvent.fill(island.getByRole('textbox', { name: 'Title', exact: true }), 'Energy mix');
@@ -145,7 +122,7 @@ describe('the pinned refine fields', () => {
     onTestFinished(async () => {
       await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
     });
-    const island = await pinnedIsland();
+    const island = await pinnedIsland(Island);
     scrollPanel(island);
     await expect.element(pinnedChart()).toBeVisible();
     const field = island.getByRole('textbox', { name: 'Y axis title' });

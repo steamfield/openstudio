@@ -9,13 +9,3 @@ export function openDataNetwork() {
     '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }),
   });
 }
-
-/** Resolves a design token to a browser colour without depending on the button's classes. */
-export function tokenColor(token: string) {
-  const sample = document.createElement('span');
-  sample.style.color = `var(${token})`;
-  document.body.append(sample);
-  const color = getComputedStyle(sample).color;
-  sample.remove();
-  return color;
-}

@@ -1,6 +1,7 @@
 /** Suggestion ranking contract for gallery chart types. */
 
-import type { DesignQuestion } from '@opendata-ai/openchart-core';
+import type { DataRow, DesignQuestion } from '@opendata-ai/openchart-core';
+import { autoAssign } from './assign';
 import { chartTypeDef } from './registry';
 import type { ColumnProfile, GalleryTypeId } from './types';
 
@@ -15,19 +16,45 @@ const QUESTION_CANDIDATES: Record<DesignQuestion, readonly GalleryTypeId[]> = {
 
 /**
  * Lists up to three fitting types for a question, or the default profile ranking.
+ * With rows, categorical displays over 50 distinct labels give way to a table.
  * @throws Never.
  */
 export function suggestChartTypes(
   profile: ColumnProfile,
   question?: DesignQuestion,
+  rows?: readonly DataRow[],
 ): GalleryTypeId[] {
-  if (question)
-    return QUESTION_CANDIDATES[question]
+  let suggestions: GalleryTypeId[];
+  if (question) {
+    const candidates =
+      typeof question === 'string' && Object.hasOwn(QUESTION_CANDIDATES, question)
+        ? QUESTION_CANDIDATES[question]
+        : [];
+    suggestions = candidates
       .filter((id) => chartTypeDef(id)?.fits(profile) === undefined)
       .slice(0, 3);
-  if (profile.dates >= 1 && profile.numbers >= 1) return ['line', 'area', 'column'];
-  if (profile.texts >= 1 && profile.numbers >= 1) return ['bar', 'column', 'donut'];
-  if (profile.numbers >= 2) return ['point', 'histogram'];
-  if (profile.numbers === 1) return ['histogram'];
-  return [];
+  } else if (profile.dates >= 1 && profile.numbers >= 1) suggestions = ['line', 'area', 'column'];
+  else if (profile.texts >= 1 && profile.numbers >= 1) suggestions = ['bar', 'column', 'donut'];
+  else if (profile.numbers >= 2) suggestions = ['point', 'histogram'];
+  else if (profile.numbers === 1) suggestions = ['histogram'];
+  else suggestions = [];
+  if (!rows) return suggestions;
+  // Count the labels this type would actually use, not source rows or unrelated text columns.
+  // Authors can still choose every fitting type explicitly in the gallery.
+  const readable = suggestions.filter((id) => {
+    const def = chartTypeDef(id);
+    if (!def) return false;
+    const label = autoAssign(def, profile, rows).labels?.[0];
+    if (!label || profile.columns.find((column) => column.field === label)?.type !== 'text')
+      return true;
+    return (
+      new Set(
+        rows
+          .map((row) => row[label])
+          .filter((value) => value !== null && value !== undefined && value !== '')
+          .map(String),
+      ).size <= 50
+    );
+  });
+  return readable.length ? readable : suggestions.length ? ['table'] : [];
 }

@@ -1,12 +1,14 @@
 /** Anthropic messages adapter mapping HTTP, stream and transport failures to `ProviderError`s. */
 
 import Anthropic from '@anthropic-ai/sdk';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HttpResponse } from 'msw';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { sseResponse } from '../../test/sse';
 import { ProviderError } from '../model-client';
 import { createModelClient, PROVIDERS } from '../providers';
 import { createAnthropicClient } from './anthropic-messages';
 import {
+  answerAnthropic,
   collect,
   collectFrames,
   fixture,
@@ -15,8 +17,6 @@ import {
   signal,
   turnFrames,
 } from './anthropic-messages.test-support';
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe('anthropic adapter', () => {
   it.each<[number, 'auth' | 'credit' | 'rateLimit' | 'contextLength' | 'overloaded']>([
@@ -27,8 +27,7 @@ describe('anthropic adapter', () => {
     [500, 'overloaded'],
     [529, 'overloaded'],
   ])('maps HTTP %i to %s with the provider message', async (status, kind) => {
-    const replay = fixture(`anthropic/acceptance-http-${status}.json`);
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture(`anthropic/acceptance-http-${status}.json`);
     const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
     const turn = collect(client, signal());
     await expect(turn).rejects.toBeInstanceOf(ProviderError);
@@ -41,21 +40,17 @@ describe('anthropic adapter', () => {
   });
 
   it('rethrows the abort reason before streaming', async () => {
-    vi.stubGlobal('fetch', () => {
-      throw new Error('Unexpected fetch for aborted turn');
-    });
+    const sent = answerAnthropic(() => HttpResponse.error());
     const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
     const controller = new AbortController();
     const reason = new DOMException('Stopped', 'AbortError');
     controller.abort(reason);
     await expect(collect(client, controller.signal)).rejects.toBe(reason);
+    expect(await sent.sent()).toEqual([]);
   });
 
   it('reports a fetch TypeError as a network error', async () => {
-    const cause = new TypeError('Failed to fetch');
-    vi.stubGlobal('fetch', async () => {
-      throw cause;
-    });
+    answerAnthropic(() => HttpResponse.error());
     const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
     const turn = collect(client, signal());
     await expect(turn).rejects.toBeInstanceOf(ProviderError);
@@ -69,8 +64,7 @@ describe('anthropic adapter', () => {
 
 describe('anthropic network and credential boundaries', () => {
   it('maps an unparseable SSE data payload to a network ProviderError', async () => {
-    const replay = fixture('anthropic/acceptance-invalid-payload.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('anthropic/acceptance-invalid-payload.json');
     const turn = collect(createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' }), signal());
     await expect(turn).rejects.toBeInstanceOf(ProviderError);
     await expect(turn).rejects.toMatchObject({
@@ -84,24 +78,21 @@ describe('anthropic network and credential boundaries', () => {
     ['context', 'contextLength', 'The input exceeds the model context length.'],
     ['bad', 'badRequest', 'The request is invalid.'],
   ])('maps 400 %s to %s', async (name, kind, message) => {
-    const replay = fixture(`anthropic/acceptance-400-${name}.json`);
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture(`anthropic/acceptance-400-${name}.json`);
     const turn = collect(createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' }), signal());
     await expect(turn).rejects.toBeInstanceOf(ProviderError);
     await expect(turn).rejects.toMatchObject({ kind, provider: 'anthropic', status: 400, message });
   });
 
   it('classifies a stream without its terminal event as network', async () => {
-    const replay = fixture('anthropic/acceptance-truncated.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('anthropic/acceptance-truncated.json');
     const turn = collect(createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' }), signal());
     await expect(turn).rejects.toBeInstanceOf(ProviderError);
     await expect(turn).rejects.toMatchObject({ kind: 'network', provider: 'anthropic' });
   });
 
   it('rethrows an abort between stream events', async () => {
-    const replay = fixture('anthropic/text.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('anthropic/text.json');
     const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
     const controller = new AbortController();
     const reason = new DOMException('Stopped', 'AbortError');
@@ -114,8 +105,7 @@ describe('anthropic network and credential boundaries', () => {
   });
 
   it.each([401, 403])('checkKey maps HTTP %i to auth', async (status) => {
-    const replay = fixture(`anthropic/acceptance-key-${status}.json`);
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture(`anthropic/acceptance-key-${status}.json`);
     const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
     const check = client.checkKey(signal());
     await expect(check).rejects.toBeInstanceOf(ProviderError);
@@ -129,8 +119,7 @@ describe('anthropic network and credential boundaries', () => {
 });
 
 it('maps an Anthropic mid-stream overloaded error', async () => {
-  const replay = fixture('anthropic/acceptance-stream-error.json');
-  vi.stubGlobal('fetch', replay.fetch);
+  fixture('anthropic/acceptance-stream-error.json');
   const turn = collect(createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' }), signal());
   await expect(turn).rejects.toBeInstanceOf(ProviderError);
   await expect(turn).rejects.toMatchObject({
@@ -141,7 +130,7 @@ it('maps an Anthropic mid-stream overloaded error', async () => {
 });
 
 it('maps a credit-balance HTTP 400 to credit', async () => {
-  vi.stubGlobal('fetch', async () =>
+  answerAnthropic(() =>
     Response.json(
       {
         type: 'error',
@@ -172,7 +161,7 @@ it.each([
   ['permission_error', 'auth'],
   ['billing_error', 'credit'],
 ])('maps the mid-stream error type %s to %s', async (type, kind) => {
-  vi.stubGlobal('fetch', async () =>
+  answerAnthropic(() =>
     sseResponse([frame('error', { error: { type, message: 'Provider refused the turn.' } })]),
   );
   const client = await createModelClient('anthropic', { key: 'test-key' });
@@ -190,17 +179,13 @@ it.each([
   [500, 'api_error', 'overloaded'],
 ])('does not classify a context-looking HTTP %i message as context length', async (status, type, kind) => {
   const message = 'The context length limit was mentioned in this failure.';
-  vi.stubGlobal('fetch', async () =>
-    Response.json({ type: 'error', error: { type, message } }, { status }),
-  );
+  answerAnthropic(() => Response.json({ type: 'error', error: { type, message } }, { status }));
   const client = await createModelClient('anthropic', { key: 'test-key' });
   await expect(collectFrames(client)).rejects.toMatchObject({ kind, status, message });
 });
 
 it('uses a fixed JSON-stream error message and keeps the parsing cause', async () => {
-  vi.stubGlobal('fetch', async () =>
-    sseResponse(['event: content_block_delta\ndata: {private payload\n\n']),
-  );
+  answerAnthropic(() => sseResponse(['event: content_block_delta\ndata: {private payload\n\n']));
   const client = await createModelClient('anthropic', { key: 'test-key' });
   await expect(collectFrames(client)).rejects.toMatchObject({
     name: 'ProviderError',
@@ -215,6 +200,9 @@ it('reports a body reader TypeError mid-stream as a dropped stream and keeps its
   const cause = new TypeError('Body reader lost the connection');
   const [first] = turnFrames('end_turn');
   let reads = 0;
+  // Allowed exception to faking the network with MSW: the adapter tells a dropped stream from a
+  // failed request by the TypeError the response body reader throws, as a browser's fetch does.
+  // MSW's Node interception turns a body that errors into a socket failure and cannot produce it.
   vi.stubGlobal(
     'fetch',
     async () =>
@@ -228,6 +216,9 @@ it('reports a body reader TypeError mid-stream as a dropped stream and keeps its
         { headers: { 'content-type': 'text/event-stream' } },
       ),
   );
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
   const client = await createModelClient('anthropic', { key: 'test-key' });
   let failure: unknown;
   try {
@@ -245,7 +236,7 @@ it('reports a body reader TypeError mid-stream as a dropped stream and keeps its
 });
 
 it('does not expose an HTTP error body when its provider message is missing', async () => {
-  vi.stubGlobal('fetch', async () =>
+  answerAnthropic(() =>
     Response.json(
       { private_body: 'must not be echoed', error: { type: 'invalid_request_error' } },
       { status: 400 },

@@ -5,13 +5,14 @@ import { sseResponse } from '@openstudio/assistant/test/sse';
 import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
 import { newProject, parseProject, type StudioProject } from '@openstudio/core/project';
 import { ratesTable } from '@openstudio/core/test/fixtures/phase-3-projects';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import { announceKeyChange } from '../../assistant/key-present';
 import { forgetKey } from '../../assistant/keys/vault';
 import { openStore } from '../../store/open-store';
 import { forgetProvider, openSentOptions } from '../../test/assistant';
 import { saveStatus } from '../../test/autosave';
 import { holdChartLock } from '../../test/chart-lock';
+import { stubCustomModel } from '../../test/network/models';
 import { typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
 import { goToStep, type Studio } from '../../test/visualize-step';
@@ -27,24 +28,17 @@ interface ProviderBody {
 afterEach(async () => {
   await forgetKey('custom');
   announceKeyChange(false);
-  vi.restoreAllMocks();
 });
 
 function provider() {
-  const original = globalThis.fetch;
-  const bodies: ProviderBody[] = [];
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    bodies.push(await request.json());
-    const exchange = title.exchanges[1];
-    return sseResponse(
-      exchange.events.map(({ frame }) => frame),
-      exchange.status,
-    );
-  });
-  return bodies;
+  const exchange = title.exchanges[1];
+  return stubCustomModel<ProviderBody>([], {
+    rest: () =>
+      sseResponse(
+        exchange.events.map(({ frame }) => frame),
+        exchange.status,
+      ),
+  }).bodies;
 }
 
 async function connect(studio: Studio) {

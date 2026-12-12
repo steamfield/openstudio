@@ -1,21 +1,18 @@
 /** Shared app fixture, asset sources and request helpers for the local mode tests. */
 import { expect } from 'bun:test';
-import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { type AppOptions, createApp } from '../../src/app';
 import type { AssetSource } from '../../src/assets';
 import { createLogger } from '../../src/logging';
 import type { RunningServer } from '../../src/server';
-
-export const folders: string[] = [];
+import { tempFolder } from '../helpers/temp-folder';
 
 export const servers: RunningServer[] = [];
 
 export async function fixture(overrides: Partial<AppOptions> = {}) {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-http-'));
-  folders.push(folder);
+  const folder = tempFolder('openstudio-http-');
   const assets = join(folder, 'assets');
   await mkdir(assets);
   await writeFile(

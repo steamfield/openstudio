@@ -5,7 +5,7 @@
  * The World countries atlas module stays failed for the whole file, isolating these cases from
  * successful boundary loads.
  */
-import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import {
   type BundledGeographyId,
   REGION_KEY_FIELD,
@@ -13,11 +13,9 @@ import {
 } from '@openstudio/core/geography/types';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject, serializeProject } from '@openstudio/core/project';
-import { afterEach, beforeAll, expect, onTestFinished, test, vi } from 'vitest';
-import { parseAppRoute } from '../app/routes';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { forgetKey } from '../assistant/keys/vault';
 import { runOperationWithBoundaries } from '../editor/commands/run-operation';
-import { type EditorAction, editorReducer, initialEditorState } from '../editor/state/state';
 import { openStore } from '../store/open-store';
 import {
   connectEndpoint,
@@ -26,21 +24,20 @@ import {
   warmAssistantPanel,
 } from '../test/assistant';
 import { saveStatus } from '../test/autosave';
-import { commandDeps } from '../test/command-deps';
 import {
   captureProjectDownload,
   captureProjectDownloadBytes,
   renameDocument,
 } from '../test/document-menu';
+import { stubCustomModel } from '../test/network/models';
+import { openedChartId } from '../test/opened-chart-id';
 import { renderStudio } from '../test/studio';
 import { attachOpened } from './geography';
-
-type Row = Record<string, string | number>;
+import { editorOver, type Row, table } from './geography-editor.test-support';
 
 const NOT_LOADED =
   'The World countries boundaries could not be loaded. Check the connection and try again.';
 const EXPORT_REFUSED = "The map hasn't loaded yet. Press Try again on the map, then export.";
-const CHART_ID = 'chart-under-test';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 afterEach(async () => {
@@ -71,17 +68,6 @@ function bundledMap(
   };
 }
 
-function table(rows: Row[], title: string): StudioProject {
-  const spec: TableSpec = {
-    type: 'table',
-    data: rows,
-    columns: Object.keys(rows[0] ?? {}).map((key) => ({ key })),
-    search: false,
-    chrome: { title },
-  };
-  return newProject(spec);
-}
-
 function undoButton(studio: Awaited<ReturnType<typeof renderStudio>>) {
   return studio
     .getByRole('main', { name: 'Canvas' })
@@ -92,44 +78,9 @@ function documentMenu(studio: Awaited<ReturnType<typeof renderStudio>>, title: s
   return studio.getByRole('button', { name: `${title}, document menu`, exact: true });
 }
 
-function openedChartId(): string {
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected an open chart.');
-  return route.id;
-}
-
-/** Command deps over the real reducer, starting from `project`, on that chart's route. */
-function editorOver(project: StudioProject) {
-  const route = location.hash;
-  location.hash = `#/chart/${CHART_ID}/data`;
-  onTestFinished(() => {
-    location.hash = route;
-  });
-  let state = editorReducer(initialEditorState(), { type: 'chartOpened', project, revision: 1 });
-  const actions: EditorAction[] = [];
-  const deps = commandDeps({
-    getState: () => state,
-    dispatch(action) {
-      actions.push(action);
-      state = editorReducer(state, action);
-    },
-    navigate() {},
-  });
-  return { deps, actions, state: () => state };
-}
-
-/** Answers the assistant endpoint with `call` once, and every other request as the network does. */
+/** Answers the assistant endpoint with `call` once. */
 function replyWith(call: OperationCall) {
-  const original = globalThis.fetch;
-  const responses = recordedReply(call);
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    const next = responses.shift();
-    if (!next) throw new Error('Missing recorded response.');
-    return next();
-  });
+  stubCustomModel(recordedReply(call));
 }
 
 // This file owns a failed atlas import; no successful-load test shares its module cache.

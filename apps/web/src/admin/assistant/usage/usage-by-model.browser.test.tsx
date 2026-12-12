@@ -1,33 +1,12 @@
 /** Covers weekly model joins and historical labels through priced server usage. */
 import { expect, test } from 'vitest';
-import { page } from 'vitest/browser';
 import { accountsServer } from '../../../test/local-server';
 import { enableAssistant, json, spend } from '../../../test/organization-assistant';
 import { renderStudio } from '../../../test/studio';
+import { rows } from '../../admin-rows.test-support';
 
-type Studio = Awaited<ReturnType<typeof renderStudio>>;
 const kimi = 'moonshotai/kimi-k3.1-pro';
 const deepseek = 'deepseek/deepseek-v4.1-flash-1017';
-
-/** Asserts the complete table through accessible cell roles. */
-async function rows(studio: Studio, table: string, expected: string[][]) {
-  await expect
-    .poll(() =>
-      studio
-        .getByRole('table', { name: table, exact: true })
-        .getByRole('row')
-        .elements()
-        .slice(1)
-        .map((row) =>
-          page
-            .elementLocator(row)
-            .getByRole('cell')
-            .elements()
-            .map((cell) => cell.textContent),
-        ),
-    )
-    .toEqual(expected);
-}
 
 test('By model joins both weeks in Cost and Tokens while Usage stays in this week', async () => {
   const server = await accountsServer({ provider: true });

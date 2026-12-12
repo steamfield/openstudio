@@ -18,9 +18,12 @@ import {
   resolveTarget,
 } from '..';
 import {
+  advanceDemoClock,
   browserMatches,
   holdClock,
+  holdDemoMotion,
   playUntil,
+  playUntilReady,
   preferReducedMotion,
   recordFocusMoves,
   walkScript,
@@ -236,11 +239,12 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
     if (entry.kind === 'landing') await expect.element(control(view, 'Pause')).toBeVisible();
     else await press(view, 'Play');
     // Give initial chart draws paint boundaries within the held-time budget.
-    await playUntil(control(view, 'Replay'), { stepMs: 50 });
+    await playUntil(control(view, 'Replay'));
   };
   const advancePastScript = (timing = FAST_TIMING) =>
-    vi.advanceTimersByTimeAsync(
+    advanceDemoClock(
       compileScript(harness.script, entry.kind === 'landing' ? {} : timing).durationMs + 1000,
+      { stepMs: 1000 },
     );
 
   describe(`${entry.id} demo contract`, () => {
@@ -277,7 +281,7 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
       await press(view, 'Replay');
       // Replay must actually start another run before its final state can count as success.
       expect(control(view, 'Pause').query()).not.toBeNull();
-      await playUntil(control(view, 'Replay'), { stepMs: 50 });
+      await playUntil(control(view, 'Replay'));
       expect(view.read()).toEqual(harness.server());
       if (endChart) expect(readChart(view)).toEqual(endChart);
     });
@@ -393,10 +397,18 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
     for (const takeover of ['key', 'click'])
       it(`case 6: trusted ${takeover} takeover stops the script and reader edits keep real Undo labels`, async () => {
         holdClock({ script: harness.script, timing: entry.kind === 'landing' ? {} : FAST_TIMING });
+        await holdDemoMotion();
         const sdk = await recordDemoAnalytics();
         const view = await mount({ timing: slow });
         if (entry.kind === 'landing') await expect.element(control(view, 'Pause')).toBeVisible();
         else await press(view, 'Play');
+        await playUntilReady(
+          () =>
+            pointer(view)
+              .query()
+              ?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) ?? false,
+          { stepMs: 50 },
+        );
         await expect.element(pointer(view)).toBeVisible();
         const live = readerControl(
           view,
@@ -489,6 +501,7 @@ export function describeDemo<State>(entry: DemoEntry, harness: DemoHarness<State
         await page.viewport(1280, 1800);
         onTestFinished(() => page.viewport(1280, 900));
         holdClock({ script: harness.script, timing: entry.kind === 'landing' ? {} : FAST_TIMING });
+        await holdDemoMotion();
         const first = await guided.render({ autoplay: false, label: entry.id, timing: slow });
         await expect.element(control(first, 'Play')).toBeVisible();
         await advancePastScript(slow);

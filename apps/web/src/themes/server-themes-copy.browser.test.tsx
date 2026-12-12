@@ -1,12 +1,15 @@
 /** Exercises offering and copying this browser's themes to the server: the offer, collisions, partial failures and when the host settles. */
 
 import { openDB } from 'idb';
+import { passthrough } from 'msw';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { commands } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { App } from '../app/App';
 import { THEMES_DB } from '../store/open-theme-store';
 import { accountsServer } from '../test/local-server';
+import { network } from '../test/network/browser';
+import { localRoute, refuseRequests } from '../test/network/studio-server';
 import { sharedAccountsServer } from '../test/shared-server';
 import { renderStudio } from '../test/studio';
 import { builtInRows, herald, themeRows } from '../test/theme-editor';
@@ -157,7 +160,6 @@ it('keeps folder themes in this browser and never offers a server copy', async (
 it('does not settle the host until copying has finished', async () => {
   const server = await accountsServer();
   await renderStudio({ hash: '#/themes/clarity', themes: { stored: [herald] } });
-  const send = globalThis.fetch;
   let release!: () => void;
   let entered!: () => void;
   const gate = new Promise<void>((resolve) => {
@@ -166,21 +168,19 @@ it('does not settle the host until copying has finished', async () => {
   const started = new Promise<void>((resolve) => {
     entered = resolve;
   });
-  onTestFinished(() => {
-    release();
-    globalThis.fetch = send;
-  });
-  // The store captures fetch at bootstrap; hold its browser network boundary instead.
-  const original = window.fetch;
-  // Remount so the HTTP store captures the held transport.
+  onTestFinished(() => release());
+  network.use(
+    localRoute(
+      'PUT',
+      (path) => path.endsWith('/themes/herald'),
+      async () => {
+        entered();
+        await gate;
+        return passthrough();
+      },
+    ),
+  );
   await cleanup();
-  globalThis.fetch = async (input, init) => {
-    if (String(input).endsWith('/themes/herald') && init?.method === 'PUT') {
-      entered();
-      await gate;
-    }
-    return original(input, init);
-  };
   const mounted = await render(<App />);
   await mounted.getByRole('button', { name: 'Copy themes', exact: true }).click();
   await started;
@@ -234,25 +234,14 @@ it('reports damaged browser themes while copying readable themes and settling th
 
 it('reports a partial copy failure and still settles the host', async () => {
   const server = await accountsServer();
-  const send = globalThis.fetch;
-  onTestFinished(() => {
-    globalThis.fetch = send;
-  });
-  globalThis.fetch = (input, init) =>
-    String(input).endsWith('/themes/ledger') && init?.method === 'PUT'
-      ? Promise.resolve(
-          Response.json(
-            {
-              error: {
-                code: 'insufficient_storage',
-                message: 'The server disk is full.',
-                requestId: 'copy-refused',
-              },
-            },
-            { status: 507 },
-          ),
-        )
-      : send(input, init);
+  network.use(
+    refuseRequests('PUT', (path) => path.endsWith('/themes/ledger'), {
+      status: 507,
+      code: 'insufficient_storage',
+      message: 'The server disk is full.',
+      requestId: 'copy-refused',
+    }),
+  );
   const studio = await renderStudio({
     hash: '#/themes/clarity',
     themes: { stored: [herald, ledger] },

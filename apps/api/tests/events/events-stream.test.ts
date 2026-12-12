@@ -1,14 +1,13 @@
 /** Covers the events stream itself: heartbeats, disconnects, guards, OpenAPI and watcher startup errors. */
 import { afterEach, expect, jest, test } from 'bun:test';
-import * as fs from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { HEARTBEAT } from '@openstudio/library/events';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { createApp } from '../../src/app';
 import { watchCharts } from '../../src/file-store/watch';
 import { createLogger } from '../../src/logging';
+import { tempFolder } from '../helpers/temp-folder';
 import { until } from '../helpers/until';
 import { cleanup, fixture } from './events.test-support';
 
@@ -130,8 +129,7 @@ test('the memory store does not mount an events route', async () => {
 }, 8000);
 
 test('a watcher startup error is reported and closing remains safe', async () => {
-  const folder = await fs.mkdtemp(join(tmpdir(), 'openstudio-watch-startup-'));
-  cleanup.push(() => fs.rm(folder, { recursive: true, force: true }));
+  const folder = tempFolder('openstudio-watch-startup-');
   const errors: unknown[] = [];
   const watcher = watchCharts(
     folder,

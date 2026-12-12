@@ -3,7 +3,7 @@
  * Unattached maps refuse exports with their sentence, and the canvas distinguishes unavailable
  * boundaries from sets that loaded but could not attach.
  */
-import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { geographyLoadMessage, ProjectFormatError } from '@openstudio/core/errors';
 import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
 import { attachGeography } from '@openstudio/core/geography/attach';
@@ -22,24 +22,20 @@ import {
 import { mapOf } from '@openstudio/core/spec-kind';
 import { loadGeography } from '@openstudio/geography/load';
 import { createMemoryThemeStore } from '@openstudio/library/memory-theme-store';
-import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { forgetKey } from '../assistant/keys/vault';
 import { downloadCurrentEmbed } from '../editor/commands/downloads';
 import { downloadImageFile } from '../editor/commands/image-export';
 import { runOperation, runOperationWithBoundaries } from '../editor/commands/run-operation';
-import { type EditorAction, editorReducer, initialEditorState } from '../editor/state/state';
-import { commandDeps } from '../test/command-deps';
 import { captureProjectDownload, captureProjectDownloadBytes } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
 import { preview } from '../test/visualize-step';
 import { boundaryNotice, loadedGeography, loadStillApplies, recordAttach } from './geography';
-
-type Row = Record<string, string | number>;
+import { editorOver, type Row, table } from './geography-editor.test-support';
 
 const NOT_LOADED =
   'The World countries boundaries could not be loaded. Check the connection and try again.';
 const EXPORT_REFUSED = "The map hasn't loaded yet. Press Try again on the map, then export.";
-const CHART_ID = 'chart-under-test';
 
 const STATE_ROWS: Row[] = [
   { State: 'Texas', Rate: 4.2 },
@@ -67,37 +63,6 @@ function bundledMap(id: BundledGeographyId, column: string, rows: Row[]): Studio
     ...newProject(spec),
     geography: { source: { kind: 'bundled', id }, match: { columns: [column] } },
   };
-}
-
-function table(rows: Row[], title: string): StudioProject {
-  const spec: TableSpec = {
-    type: 'table',
-    data: rows,
-    columns: Object.keys(rows[0] ?? {}).map((key) => ({ key })),
-    search: false,
-    chrome: { title },
-  };
-  return newProject(spec);
-}
-
-/** Command deps over the real reducer, starting from `project`, on that chart's route. */
-function editorOver(project: StudioProject) {
-  const route = location.hash;
-  location.hash = `#/chart/${CHART_ID}/data`;
-  onTestFinished(() => {
-    location.hash = route;
-  });
-  let state = editorReducer(initialEditorState(), { type: 'chartOpened', project, revision: 1 });
-  const actions: EditorAction[] = [];
-  const deps = commandDeps({
-    getState: () => state,
-    dispatch(action) {
-      actions.push(action);
-      state = editorReducer(state, action);
-    },
-    navigate() {},
-  });
-  return { deps, actions, state: () => state };
 }
 
 test('A press that names a set not yet loaded waits for it, applies as one undo step, and ignores a second press', async () => {

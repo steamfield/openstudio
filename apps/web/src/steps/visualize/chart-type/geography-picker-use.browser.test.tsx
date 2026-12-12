@@ -10,6 +10,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { goToTab, importTable } from '../../../test/data-step';
 import { renderStudio } from '../../../test/studio';
 import type { Studio } from '../../../test/visualize-step';
+import { tableHeader } from './geography-picker.test-support';
 
 const PICKER_NAME = 'Choose a geography for the map';
 
@@ -65,12 +66,6 @@ function region(studio: Studio, name: string) {
   return studio
     .getByRole('region', { name: 'Chart preview', exact: true })
     .getByRole('listitem', { name, exact: true });
-}
-
-function tableHeader(studio: Studio, column: string) {
-  return studio
-    .getByRole('region', { name: 'Chart preview', exact: true })
-    .getByRole('columnheader', { name: new RegExp(`^${column}`) });
 }
 
 async function openPickerFor(studio: Studio, csv: string) {

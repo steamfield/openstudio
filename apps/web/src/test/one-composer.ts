@@ -4,13 +4,11 @@ import { openProviderMenu } from './assistant';
 import {
   buildFindDataChart,
   findDataKeys,
-  modelText,
-  modelTools,
   proposalAnswers,
   RESULT,
   sendFindData,
-  stubFindDataModel,
 } from './find-data';
+import { answerHosts, hostIn, modelText, modelTools, stubFindDataModel } from './network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from './opendata';
 import type { Studio } from './visualize-step';
 
@@ -81,15 +79,12 @@ export async function singleRequest(studio: Studio, visible: boolean, connected:
 
 /** Connects an OpenRouter model with a name wider than the compact trigger. */
 export async function listedModel() {
-  const { vi, onTestFinished } = await import('vitest');
+  const { onTestFinished } = await import('vitest');
   const { forgetKey } = await import('../assistant/keys/vault');
   const { renderStudio } = await import('./studio');
   const name = 'A deliberately long provider model name for a compact composer';
   await forgetKey('openrouter');
-  const original = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('https://openrouter.ai/')) return original(input, init);
+  answerHosts(hostIn('openrouter.ai'), async (request) => {
     if (request.url.endsWith('/key')) return Response.json({ data: { label: 'test' } });
     if (request.url.endsWith('/models'))
       return Response.json({ data: [{ id: 'test/model', name, supported_parameters: ['tools'] }] });
@@ -97,7 +92,6 @@ export async function listedModel() {
   });
   onTestFinished(async () => {
     await forgetKey('openrouter');
-    vi.restoreAllMocks();
   });
   const studio = await renderStudio();
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();

@@ -1,6 +1,7 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { referencePatterns, revenueSpec } from '../samples/patterns';
+import { referencePatterns } from '../samples/patterns';
+import { chartProject } from '../test/generate/charts';
 import { CHART_TYPE_LABELS, deriveChartType } from './chart-type';
 import { isSupported, type SupportedSpec } from './spec-kind';
 
@@ -9,6 +10,8 @@ function sample(id: string): SupportedSpec {
   if (!spec || !isSupported(spec)) throw new Error(`No supported sample "${id}".`);
   return spec;
 }
+
+const revenueSpec = chartProject('stacked-area', { refine: 0 }).spec;
 
 describe('chart type', () => {
   it.each([

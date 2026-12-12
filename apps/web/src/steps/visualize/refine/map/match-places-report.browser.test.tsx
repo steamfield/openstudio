@@ -11,7 +11,7 @@
 
 import { serializeProject } from '@openstudio/core/project';
 import { expect, test } from 'vitest';
-import { parseAppRoute } from '../../../../app/routes';
+import { openedChartId } from '../../../../test/opened-chart-id';
 import { expectUndo } from '../../../../test/refine-controls';
 import { renderStudio } from '../../../../test/studio';
 import { preview, type Studio } from '../../../../test/visualize-step';
@@ -33,12 +33,6 @@ function region(studio: Studio, name: string) {
 
 function button(studio: Studio, name: string) {
   return studio.getByRole('button', { name, exact: true });
-}
-
-function openedChartId(): string {
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected an open chart.');
-  return route.id;
 }
 
 /** The region list's option names, top to bottom. */

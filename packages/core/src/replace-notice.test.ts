@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { counter } from '../test/fixtures/broken-recipe';
 import { run } from '../test/fixtures/operation-assertions';
 import { importDelimited } from './document';
 import { tableProject } from './new-chart';
@@ -10,12 +11,6 @@ import { replacedSource } from './replace-source';
  * Every sentence the replace notice can say, through `replacedSource`: broken Data steps, broken
  * Columns steps, columns removed, each in its singular and plural form, and the three together.
  */
-
-/** Row identities 1, 2 and on, so whole projects can be compared. */
-function counter(): () => string {
-  let id = 0;
-  return () => String(++id);
-}
 
 const HEADINGS = 'year,value,Rate,Region,Note,Source,Extra';
 const FIRST_ROW = '2019,1,5,North,a,x,p';

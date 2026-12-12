@@ -12,16 +12,13 @@ import {
   DATASET,
   FIND_REQUEST,
   findDataKeys,
-  MODEL_BASE,
-  type ModelBody,
-  modelText,
   proposalAnswers,
   QUESTION,
   RESULT,
   renderFindDataSession,
   sendFindData,
-  stubFindDataModel,
 } from '../test/find-data';
+import { MODEL_BASE, type ModelBody, modelText, stubFindDataModel } from '../test/network/models';
 import { findDataScenario } from '../test/one-composer';
 import { renderStudio } from '../test/studio';
 import { buildTurnMessage } from './assistant-preview';

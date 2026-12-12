@@ -1,6 +1,6 @@
 /** Covers what a spawned local command prints and does at startup: folder label, token link, taken port, unwritable folder, Docker guidance and MCP. */
 import { afterEach, expect, test } from 'bun:test';
-import { chmod, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, realpath, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
@@ -8,7 +8,6 @@ import { startLines } from '../../src/cli/banner';
 import { freePort } from '../helpers/process';
 import {
   assetsIn,
-  folders,
   launch,
   launchAvailable,
   listen,
@@ -33,10 +32,6 @@ afterEach(async () => {
       server.close((error) => (error ? reject(error) : done())),
     );
   for (const server of upstreams.splice(0)) await server.close();
-  for (const folder of folders.splice(0)) {
-    await chmod(folder, 0o700);
-    await rm(folder, { recursive: true, force: true });
-  }
 });
 
 test('the token flag prints and opens the folder token link', async () => {

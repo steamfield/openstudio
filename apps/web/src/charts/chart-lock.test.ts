@@ -11,8 +11,6 @@ interface LockEntry {
   aborted: boolean;
 }
 
-const abortError = (message: string) => new DOMException(message, 'AbortError');
-
 /** In-memory Web Locks fake supporting ifAvailable, steal, signal, wait queues and query. */
 function createFakeLockManager(): LockManager {
   const held = new Map<string, LockEntry>();
@@ -59,7 +57,9 @@ function createFakeLockManager(): LockManager {
     const mode: LockMode = options.mode ?? 'exclusive';
 
     if (options.signal?.aborted) {
-      return Promise.reject(options.signal.reason ?? abortError('The lock request is aborted.'));
+      return Promise.reject(
+        options.signal.reason ?? new DOMException('The lock request is aborted.', 'AbortError'),
+      );
     }
     if (options.ifAvailable && held.has(name)) {
       return Promise.resolve().then(() => callback(null));
@@ -79,7 +79,12 @@ function createFakeLockManager(): LockManager {
         const previous = held.get(name);
         if (previous) {
           held.delete(name);
-          previous.reject(abortError('Lock broken by another request with the "steal" option.'));
+          previous.reject(
+            new DOMException(
+              'Lock broken by another request with the "steal" option.',
+              'AbortError',
+            ),
+          );
         }
         grant(entry);
         return;
@@ -97,7 +102,10 @@ function createFakeLockManager(): LockManager {
           entry.aborted = true;
           const idx = queue.indexOf(entry);
           if (idx >= 0) queue.splice(idx, 1);
-          reject(options.signal?.reason ?? abortError('The lock request is aborted.'));
+          reject(
+            options.signal?.reason ??
+              new DOMException('The lock request is aborted.', 'AbortError'),
+          );
         },
         { once: true },
       );

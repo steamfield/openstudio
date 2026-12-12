@@ -1,32 +1,12 @@
 /** Exercises member mutations and one-time invite/reset links against the accounts server. */
 import { expect, test } from 'vitest';
-import { page } from 'vitest/browser';
 import { accountsServer } from '../test/local-server';
 import { renderStudio } from '../test/studio';
+import { rows } from './admin-rows.test-support';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 const ada = ['Ada (you)', 'ada@example.org', 'Admin', 'Now', ''];
 const bea = ['Bea', 'bea@example.org', 'Member', 'Never', ''];
-
-/** Asserts the complete rendered body of a named table. */
-async function rows(studio: Studio, table: string, expected: string[][]) {
-  await expect
-    .poll(() =>
-      studio
-        .getByRole('table', { name: table, exact: true })
-        .getByRole('row')
-        .elements()
-        .slice(1)
-        .map((row) =>
-          page
-            .elementLocator(row)
-            .getByRole('cell')
-            .elements()
-            .map((cell) => cell.textContent),
-        ),
-    )
-    .toEqual(expected);
-}
 
 /** Creates an invite using the page's form and reads its one-time field. */
 async function inviteLink(studio: Studio, email: string, admin = false) {

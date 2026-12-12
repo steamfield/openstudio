@@ -4,10 +4,12 @@ import rejected from '@openstudio/assistant/test/recordings/openai/acceptance-ke
 import rateLimit from '@openstudio/assistant/test/recordings/openai/error-429.json';
 import credit from '@openstudio/assistant/test/recordings/openrouter/error-402.json';
 import { type RecordedExchange, sseResponse } from '@openstudio/assistant/test/sse';
+import { HttpResponse } from 'msw';
 import { afterEach, expect, it, vi } from 'vitest';
 import { openStore } from '../store/open-store';
 import { holdAutosave } from '../test/autosave';
 import { holdChartLock } from '../test/chart-lock';
+import { ANY_OFF_ORIGIN_HOST, answerHosts, hostIn } from '../test/network/models';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 import { OPENROUTER_CALLBACK_KEY, OPENROUTER_SESSION_KEY } from './keys/openrouter-names';
@@ -15,10 +17,7 @@ import { forgetKey } from './keys/vault';
 import { setup } from './setup-card.test-support';
 
 async function endpoint(exchange: RecordedExchange) {
-  const original = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
+  answerHosts(hostIn('assistant.test'), async (request) => {
     return request.method === 'GET'
       ? Response.json({ data: [{ id: 'test-model' }] })
       : sseResponse(
@@ -47,10 +46,7 @@ afterEach(async () => {
 });
 
 it('paste requires a key and displays the provider refusal under the key field', async () => {
-  const original = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('https://api.openai.com/')) return original(input, init);
+  answerHosts(hostIn('api.openai.com'), async () => {
     const exchange = rejected.exchanges[0];
     return sseResponse(
       exchange.events.map(({ frame }) => frame),
@@ -91,12 +87,7 @@ it('paste requires a key and displays the provider refusal under the key field',
 });
 
 it('endpoint requires its URL and model, accepts no key, and shows unreachable help', async () => {
-  const original = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    if (new Request(input, init).url.startsWith('http://assistant.test/'))
-      throw new TypeError('Failed to fetch');
-    return original(input, init);
-  });
+  answerHosts(hostIn('assistant.test'), () => HttpResponse.error());
   const studio = await setup();
   await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
   const connect = studio.getByRole('button', { name: 'Connect', exact: true });
@@ -126,11 +117,8 @@ it('endpoint requires its URL and model, accepts no key, and shows unreachable h
 });
 
 it('Enter in the endpoint form connects once its URL and model are filled', async () => {
-  const original = globalThis.fetch;
   const checks: string[] = [];
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
+  answerHosts(hostIn('assistant.test'), async (request) => {
     checks.push(`${request.method} ${request.url}`);
     return Response.json({ data: [{ id: 'test-model' }] });
   });
@@ -227,14 +215,12 @@ it('a failed chart save keeps this tab on the chart and offers the OpenRouter wi
 
 for (const next of ['connect', 'new sign-in']) {
   it(`a callback refusal clears after ${next}`, async () => {
-    const original = globalThis.fetch;
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const request = new Request(input, init);
+    answerHosts(hostIn('openrouter.ai', 'assistant.test'), async (request) => {
       if (request.url === 'https://openrouter.ai/api/v1/auth/keys')
         return Response.json({ error: 'Refused' }, { status: 400 });
       if (request.url.startsWith('http://assistant.test/'))
         return Response.json({ data: [{ id: 'test-model' }] });
-      return original(input, init);
+      throw new Error(`Unexpected provider request ${request.url}`);
     });
     sessionStorage.setItem(
       OPENROUTER_SESSION_KEY,
@@ -287,10 +273,7 @@ it.each(['paste', 'endpoint'] as const)('ignores incomplete %s form submission',
       .fill('http://assistant.test/v1');
   const before = await import('./keys/vault').then((vault) => vault.keyLines());
   const requests: string[] = [];
-  const original = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (new URL(request.url).origin === location.origin) return original(input, init);
+  answerHosts(ANY_OFF_ORIGIN_HOST, async (request) => {
     requests.push(request.url);
     return Response.json({ data: [] });
   });
@@ -318,10 +301,7 @@ it('disables endpoint fields and ignores a complete form when its chart becomes 
   await expect.element(url).toBeDisabled();
   await expect.element(model).toBeDisabled();
   const requests: string[] = [];
-  const original = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (new URL(request.url).origin === location.origin) return original(input, init);
+  answerHosts(ANY_OFF_ORIGIN_HOST, async (request) => {
     requests.push(request.url);
     return Response.json({ data: [{ id: 'test-model' }] });
   });
@@ -339,11 +319,8 @@ it('disables endpoint fields and ignores a complete form when its chart becomes 
 
 it('ignores another complete form submission while the connection is being checked', async () => {
   const waiting = Promise.withResolvers<Response>();
-  const original = globalThis.fetch;
   const requests: string[] = [];
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (new URL(request.url).origin === location.origin) return original(input, init);
+  answerHosts(ANY_OFF_ORIGIN_HOST, async (request) => {
     requests.push(`${request.method} ${request.url}`);
     if (requests.length === 1) return waiting.promise;
     return Response.json({ data: [{ id: 'test-model' }] });

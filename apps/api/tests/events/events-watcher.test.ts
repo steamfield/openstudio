@@ -1,7 +1,6 @@
 /** Covers watcher recovery: nameless notifications, backup renames, replaced and missing charts folders, retries and close races. */
 import { afterEach, expect, jest, test } from 'bun:test';
 import * as fs from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { ChartEvent } from '@openstudio/library/events';
@@ -11,6 +10,7 @@ import { createFileStore } from '../../src/file-store/file-store';
 import { watchCharts } from '../../src/file-store/watch';
 import { createLogger } from '../../src/logging';
 import { startServer } from '../../src/server';
+import { tempFolder } from '../helpers/temp-folder';
 import { until } from '../helpers/until';
 import { cleanup, expected, fixture } from './events.test-support';
 
@@ -122,9 +122,8 @@ test('close prevents a nameless scan from scheduling refreshes or index writes a
 }, 8000);
 
 test('a failed watcher retries and reports its successful re-arm', async () => {
-  const parent = await fs.mkdtemp(join(tmpdir(), 'openstudio-watch-retry-'));
+  const parent = tempFolder('openstudio-watch-retry-');
   const folder = join(parent, 'library');
-  cleanup.push(() => fs.rm(parent, { recursive: true, force: true }));
   const store = await createFileStore(folder, { now: () => 1000 });
   cleanup.push(() => store.close());
   await store.put(chartFixture());
@@ -190,8 +189,7 @@ test('a failed watcher retries and reports its successful re-arm', async () => {
 }, 8000);
 
 test('a missing charts directory reports once per outage and once per recovery', async () => {
-  const folder = await fs.mkdtemp(join(tmpdir(), 'openstudio-watch-outage-'));
-  cleanup.push(() => fs.rm(folder, { recursive: true, force: true }));
+  const folder = tempFolder('openstudio-watch-outage-');
   const charts = join(folder, 'charts');
   await fs.mkdir(charts);
   const reports: string[] = [];
@@ -241,8 +239,7 @@ test('a missing charts directory reports once per outage and once per recovery',
 }, 8000);
 
 test('a served folder restored before the next confirmation keeps its server available', async () => {
-  const parent = await fs.mkdtemp(join(tmpdir(), 'openstudio-folder-gap-'));
-  cleanup.push(() => fs.rm(parent, { recursive: true, force: true }));
+  const parent = tempFolder('openstudio-folder-gap-');
   const folder = join(parent, 'library');
   const store = await createFileStore(folder, { now: () => 1000 });
   cleanup.push(() => store.close());

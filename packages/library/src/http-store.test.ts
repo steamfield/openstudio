@@ -1,3 +1,5 @@
+import { network } from '@openstudio/test-network/node';
+import { studioRoute } from '@openstudio/test-network/studio';
 /** Exercises the HTTP chart store: credential retry, folder changes, unreadable responses and accounts access refusals. */
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { chartFixture } from '../test/chart-fixtures';
@@ -14,19 +16,21 @@ import { createHttpStore, type StoreToken } from './http-store';
 function setup(responses: Response[]) {
   const requests: string[] = [];
   let credential = 'expired';
-  const network: typeof fetch = async (input) => {
-    requests.push(String(input));
-    if (String(input) === './') return new Response('refreshed');
-    const response = responses.shift();
-    if (!response) throw new Error('Unexpected request.');
-    return response;
-  };
+  network.use(
+    studioRoute('https://studio.example.org', ({ request }) => {
+      requests.push(request.url.endsWith('/page') ? './' : request.url);
+      if (request.url.endsWith('/page')) return new Response('refreshed');
+      const response = responses.shift();
+      if (!response) throw new Error('Unexpected request.');
+      return response;
+    }),
+  );
   const store = createHttpStore('https://studio.example.org', {
-    fetch: network,
+    fetch: globalThis.fetch,
     token: {
       currentToken: () => credential,
       async refreshToken() {
-        credential = await (await network('./')).text();
+        credential = await (await fetch('https://studio.example.org/page')).text();
         return credential;
       },
     },
@@ -47,17 +51,20 @@ it('uses the holder for every request and retries the rejected credential throug
     },
   };
   const requests: { path: string; token: string | null }[] = [];
-  const store = createHttpStore('http://127.0.0.1', {
-    token,
-    fetch: async (input, init) => {
-      const credential = new Headers(init?.headers).get('X-OpenStudio-Token');
-      const path = String(input);
+  network.use(
+    studioRoute('http://127.0.0.1', async ({ request }) => {
+      const credential = request.headers.get('X-OpenStudio-Token');
+      const path = request.url;
       requests.push({ path, token: credential });
       if (credential === 'expired') return new Response(null, { status: 403 });
       return Response.json(
         path.endsWith('/meta') ? record.meta : { charts: [record.meta], misnamed: [] },
       );
-    },
+    }),
+  );
+  const store = createHttpStore('http://127.0.0.1', {
+    token,
+    fetch: globalThis.fetch,
   });
   expect(await store.list()).toEqual([record.meta]);
   value = 'refreshed-by-stream';
@@ -73,6 +80,11 @@ it('uses the holder for every request and retries the rejected credential throug
 });
 
 it('preserves the folder-change refusal from the holder instead of wrapping it as a connection failure', async () => {
+  network.use(
+    studioRoute('http://127.0.0.1', () => {
+      return new Response(null, { status: 403 });
+    }),
+  );
   const store = createHttpStore('http://127.0.0.1', {
     token: {
       currentToken: () => 'expired',
@@ -80,7 +92,7 @@ it('preserves the folder-change refusal from the holder instead of wrapping it a
         throw new StoreFolderChangedError();
       },
     },
-    fetch: async () => new Response(null, { status: 403 }),
+    fetch: globalThis.fetch,
   });
   const error = await store.list().catch((error: unknown) => error);
   expect(error).toBeInstanceOf(StoreFolderChangedError);
@@ -92,9 +104,14 @@ it.each([
   200, 502,
 ])('keeps the unreadable response body and status %s in the diagnostic cause', async (status) => {
   const body = '<html>Private proxy details</html>';
+  network.use(
+    studioRoute('http://127.0.0.1', () => {
+      return new Response(body, { status });
+    }),
+  );
   const store = createHttpStore('http://127.0.0.1', {
     token: { currentToken: () => 'token', refreshToken: async () => null },
-    fetch: async () => new Response(body, { status }),
+    fetch: globalThis.fetch,
   });
   const error = await store.list().catch((error: unknown) => error);
   expect(error).toBeInstanceOf(StoreUnavailableError);
@@ -106,14 +123,18 @@ it.each([
 
 it('refuses to open the chart when its assistant GET fails, so a later save cannot clear the record', async () => {
   const record = chartFixture();
-  const store = createHttpStore('http://127.0.0.1', {
-    fetch: async (input) =>
-      String(input).endsWith('/assistant')
+  network.use(
+    studioRoute('http://127.0.0.1', ({ request }) => {
+      return request.url.endsWith('/assistant')
         ? Response.json(
             { error: { code: 'internal', message: 'Private upstream sentence' } },
             { status: 500 },
           )
-        : Response.json(record),
+        : Response.json(record);
+    }),
+  );
+  const store = createHttpStore('http://127.0.0.1', {
+    fetch: globalThis.fetch,
     token: { currentToken: () => 'token', refreshToken: async () => null },
   });
   await expect(store.get(record.meta.id)).rejects.toBeInstanceOf(StoreUnavailableError);
@@ -130,11 +151,15 @@ it.each([
   const record = chartFixture();
   const warnings = vi.spyOn(console, 'warn').mockImplementation(() => {});
   onTestFinished(() => warnings.mockRestore());
-  const store = createHttpStore('http://127.0.0.1', {
-    fetch: async (input) =>
-      String(input).endsWith('/assistant')
+  network.use(
+    studioRoute('http://127.0.0.1', ({ request }) => {
+      return request.url.endsWith('/assistant')
         ? Response.json(body, { status })
-        : Response.json(record),
+        : Response.json(record);
+    }),
+  );
+  const store = createHttpStore('http://127.0.0.1', {
+    fetch: globalThis.fetch,
     token: { currentToken: () => 'token', refreshToken: async () => null },
   });
   expect(await store.get(record.meta.id)).toEqual(record);

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { counter } from '../../test/fixtures/broken-recipe';
+import { thrownBy } from '../../test/fixtures/thrown-and-frozen';
 import { type Cell, importDelimited } from '../document';
 import { CellReadError, ImportRefusedError, ProjectFormatError } from '../errors';
 import { readCell } from '../reading/cells';
@@ -12,22 +14,6 @@ const PLAIN_NUMBER: ColumnFormat = {
   number: { decimal: '.', group: '', prefix: '', suffix: '', parensNegative: false },
 };
 const ISO_DATE: ColumnFormat = { type: 'date', date: 'ISO' };
-
-/** Row identities 1, 2, 3 and on, so whole results can be compared. */
-function counter(): () => string {
-  let id = 0;
-  return () => String(++id);
-}
-
-/** The error `run` throws; fails the test when it returns. */
-function thrownBy(run: () => unknown): unknown {
-  try {
-    run();
-  } catch (error) {
-    return error;
-  }
-  throw new Error('Expected the call to throw.');
-}
 
 /** Checks that `run` refuses with exactly the class `kind` and the sentence `message`. */
 function expectRefusal(

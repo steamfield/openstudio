@@ -1,8 +1,5 @@
 /** Runs the shared theme contract over the production accounts-mode file-backed HTTP app. */
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createHttpThemeStore } from '@openstudio/library/http-theme-store';
 import { describeThemeStore } from '@openstudio/library/test/describe-theme-store';
 import { defaultThemeId, setDefaultThemeId } from '../../src/accounts/workspace-settings';
@@ -12,6 +9,7 @@ import { createLogger } from '../../src/logging';
 import { startServer } from '../../src/server';
 import { createFileThemeStore } from '../../src/theme-store/file-theme-store';
 import { accountsDeps, type Browser, setUp, signIn } from '../helpers/accounts';
+import { tempFolder } from '../helpers/temp-folder';
 
 const deps = accountsDeps();
 let browser: Browser;
@@ -22,8 +20,7 @@ beforeAll(async () => {
 afterAll(() => deps.db.close());
 
 describeThemeStore({ describe, it, expect }, async () => {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-http-themes-'));
-  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  const folder = tempFolder('openstudio-http-themes-');
   const store = await createFileStore(folder, { now: Date.now });
   onTestFinished(() => store.close());
   const themes = await createFileThemeStore(folder, {

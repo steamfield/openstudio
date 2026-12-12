@@ -11,6 +11,7 @@ import { stepsFromPreparation } from '../recipe/legacy';
 import { darkModeOf } from '../theme/dark-mode';
 import { ProjectUpgradeError } from './migrate-v1';
 import { parseEnvelope } from './parse';
+import { refusal } from './parse-refusal.test-support';
 import type { StudioProjectV2 } from './types';
 import { APP_VERSION, NewerProjectError } from './version';
 
@@ -45,17 +46,6 @@ const fullV2 = {
 /** `fullV2` with `key` set to `value`. */
 function withField(key: string, value: unknown): unknown {
   return { ...structuredClone(fullV2), [key]: value };
-}
-
-/** The error `parseEnvelope(value)` throws; throws itself when the value is accepted. */
-function refusal(value: unknown): Error {
-  try {
-    parseEnvelope(value);
-  } catch (error) {
-    if (error instanceof Error) return error;
-    throw error;
-  }
-  throw new Error('parseEnvelope accepted the value.');
 }
 
 describe('project format: version 1 files', () => {

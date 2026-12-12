@@ -22,10 +22,11 @@ async function openPicker(studio: Studio) {
 }
 
 /**
- * Drops `csv` as a file on the import dialog, imports it and undoes the chart it opens on, leaving
- * the table. Both keep a long table cheap: a drop sets the text in one input, where Playwright's
+ * Drops `csv` as a file on the import dialog, imports it, explicitly chooses Bar and undoes that
+ * choice, leaving the table. A large categorical import now starts on Table. The drop sets the text
+ * in one input, where Playwright's
  * `fill` of 1,200 lines spends about a second in the browser's editing (the app's parse takes
- * 17 ms), and the suggested 1,200-bar chart costs about a second of rendering when the picker
+ * 17 ms), and a 1,200-bar chart costs about a second of rendering when the picker
  * opens over it. Under CI load the two ran the test past its 30 s budget.
  */
 async function importCsvTable(studio: Studio, csv: string) {
@@ -39,6 +40,11 @@ async function importCsvTable(studio: Studio, csv: string) {
   await expect.element(submit).toBeEnabled();
   await submit.click();
   await expect.element(dialog).not.toBeInTheDocument();
+  await goToTab(studio, 'Chart type');
+  await studio
+    .getByRole('grid', { name: 'Bars', exact: true })
+    .getByRole('row', { name: 'Bar', exact: true })
+    .click();
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expect.element(undo).toHaveAccessibleDescription(/^Change chart type to /);
   await undo.click();

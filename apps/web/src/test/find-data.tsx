@@ -1,13 +1,12 @@
 /** Real editor/store/session harness and external model network for find-data acceptance. */
 import '@opendata-ai/openchart-core/styles.css';
 import '../styles/app.css';
-import { sseResponse } from '@openstudio/assistant/test/sse';
 import { pendingTableProject } from '@openstudio/core/new-chart';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import { recordFor } from '@openstudio/library/chart-record';
 import { deleteDB } from 'idb';
 import { useEffect, useRef, useState } from 'react';
-import { expect, onTestFinished, vi } from 'vitest';
+import { expect, onTestFinished } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { chartHash } from '../app/routes';
 import { StoreProvider } from '../app/StoreProvider';
@@ -23,12 +22,11 @@ import { importedFromResult } from '../opendata/rows';
 import type { ProposedData } from '../opendata/tools';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { THEMES_DB } from '../store/open-theme-store';
+import { MODEL_BASE, type ModelAnswer, modelText, modelTools } from './network/models';
 import { FAIR_MARKET_RENTS } from './opendata';
 
 /** A valid OpenData key used only at the fake network boundary. */
 export const OD_KEY = `od_live_${'a1B2c3D4'.repeat(4)}`;
-/** The endpoint that serves fake model replies. */
-export const MODEL_BASE = 'http://assistant.test/v1';
 /** The original question carried from discovery into the composer. */
 export const QUESTION = 'How does rent compare across states?';
 /** The complete dataset summary returned by discovery. */
@@ -104,67 +102,6 @@ export function proposedData(): ProposedData {
   };
 }
 
-/** An OpenAI-compatible SSE turn, with the same public wire format as the recordings. */
-export function modelTools(calls: { name: string; input: unknown }[]): Response {
-  const frame = (delta: unknown, finish_reason: string | null) =>
-    `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
-  return sseResponse(
-    [
-      frame(
-        {
-          role: 'assistant',
-          tool_calls: calls.map(({ name, input }, index) => ({
-            index,
-            id: `call-${index}`,
-            type: 'function',
-            function: { name, arguments: JSON.stringify(input) },
-          })),
-        },
-        null,
-      ),
-      frame({}, 'tool_calls'),
-      'data: [DONE]\n\n',
-    ],
-    200,
-  );
-}
-/** Returns a complete text-only SSE reply. */
-export function modelText(text = 'The data plan is ready.'): Response {
-  return sseResponse(
-    [
-      `data: ${JSON.stringify({ choices: [{ index: 0, delta: { role: 'assistant', content: text }, finish_reason: null }] })}\n\n`,
-      'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n',
-      'data: [DONE]\n\n',
-    ],
-    200,
-  );
-}
-/** The model request fields asserted by data-search tests. */
-export interface ModelBody {
-  messages: { role: string; content?: unknown; tool_calls?: unknown[] }[];
-  tools: { function: { name: string } }[];
-}
-/** A fake response at the external model boundary. */
-export type ModelAnswer = (body: ModelBody, signal: AbortSignal) => Response | Promise<Response>;
-/** Only intercepts the custom model endpoint; composes with stubOpenData in either order. */
-export function stubFindDataModel(answers: ModelAnswer[]) {
-  const original = globalThis.fetch;
-  const bodies: ModelBody[] = [];
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith(MODEL_BASE)) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    const body: ModelBody = await request.json();
-    bodies.push(body);
-    const answer = answers[bodies.length - 1];
-    if (!answer) throw new Error(`Unexpected model turn ${bodies.length}: ${JSON.stringify(body)}`);
-    return answer(body, request.signal);
-  });
-  onTestFinished(() => {
-    vi.unstubAllGlobals();
-  });
-  return { bodies };
-}
 /** Returns the preview, proposal and final text exchanges for one plan. */
 export function proposalAnswers(): ModelAnswer[] {
   return [

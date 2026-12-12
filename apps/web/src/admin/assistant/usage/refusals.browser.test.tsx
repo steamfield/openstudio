@@ -1,32 +1,14 @@
 /** Verifies limit edge cases and partial or refused admin requests with the real server. */
+import { http, passthrough } from 'msw';
 import { expect, onTestFinished, test } from 'vitest';
-import { page } from 'vitest/browser';
 import { accountsServer } from '../../../test/local-server';
+import { network } from '../../../test/network/browser';
+import { forwardToServer, holdStudioRequest, STUDIO_V1 } from '../../../test/network/studio-server';
 import { enableAssistant, json, spend } from '../../../test/organization-assistant';
 import { renderStudio } from '../../../test/studio';
+import { rows } from '../../admin-rows.test-support';
 
-type Studio = Awaited<ReturnType<typeof renderStudio>>;
 const kimi = 'moonshotai/kimi-k3.1-pro';
-
-/** Reads the entire table as a user sees it. */
-async function rows(studio: Studio, name: string, expected: string[][]) {
-  await expect
-    .poll(() =>
-      studio
-        .getByRole('table', { name, exact: true })
-        .getByRole('row')
-        .elements()
-        .slice(1)
-        .map((row) =>
-          page
-            .elementLocator(row)
-            .getByRole('cell')
-            .elements()
-            .map((cell) => cell.textContent),
-        ),
-    )
-    .toEqual(expected);
-}
 
 /** Starts a workspace with one real priced turn and returns Bea's identifier. */
 async function workspace() {
@@ -135,20 +117,12 @@ test('a member sees the role refusal and no usage tables', async () => {
 
 test('a signed-out Assistant load shows exactly one settings notice', async () => {
   const server = await accountsServer();
-  const send = globalThis.fetch;
   const held = Promise.withResolvers<void>();
   const requested = Promise.withResolvers<void>();
-  onTestFinished(() => {
-    held.resolve();
-    globalThis.fetch = send;
-  });
-  globalThis.fetch = async (input, init) => {
-    if (String(input).includes('/admin/assistant')) {
-      requested.resolve();
-      await held.promise;
-    }
-    return send(input, init);
-  };
+  onTestFinished(() => held.resolve());
+  network.use(
+    holdStudioRequest('/admin/assistant*', held.promise, { onHeld: () => requested.resolve() }),
+  );
   const studio = await renderStudio({ hash: '#/admin/members' });
   await expect.element(studio.getByRole('table', { name: 'Members', exact: true })).toBeVisible();
   await requested.promise;
@@ -170,21 +144,14 @@ test('a signed-out Assistant load shows exactly one settings notice', async () =
 
 test('a last-week refusal leaves this week visible with empty prior cells and one notice', async () => {
   await workspace();
-  const send = globalThis.fetch;
-  onTestFinished(() => {
-    globalThis.fetch = send;
-  });
-  globalThis.fetch = (input, init) => {
-    const url = new URL(
-      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
-      location.origin,
-    );
-    if (url.pathname.endsWith('/admin/assistant/usage') && url.searchParams.has('week')) {
+  network.use(
+    http.get(`${STUDIO_V1}/admin/assistant/usage`, ({ request }) => {
+      const url = new URL(request.url);
+      if (!url.searchParams.has('week')) return passthrough();
       url.searchParams.set('week', String(Number(url.searchParams.get('week')) + 1));
-      return send(url.href, init);
-    }
-    return send(input, init);
-  };
+      return forwardToServer(new Request(url, request));
+    }),
+  );
   const studio = await renderStudio({ hash: '#/admin/assistant' });
   await expect
     .poll(() =>
@@ -208,15 +175,14 @@ test('a last-week refusal leaves this week visible with empty prior cells and on
 
 test('a weeklyUsd refusal stays under the input and a signed-out save can recover', async () => {
   const { server } = await workspace();
-  const send = globalThis.fetch;
   let refuseValue = true;
-  onTestFinished(() => {
-    globalThis.fetch = send;
-  });
-  globalThis.fetch = (input, init) =>
-    refuseValue && init?.method === 'PUT' && String(input).includes('/admin/assistant/limits/')
-      ? send(input, { ...init, body: JSON.stringify({ weeklyUsd: 25.555 }) })
-      : send(input, init);
+  network.use(
+    http.put(`${STUDIO_V1}/admin/assistant/limits/*`, ({ request }) =>
+      refuseValue
+        ? forwardToServer(new Request(request, { body: JSON.stringify({ weeklyUsd: 25.555 }) }))
+        : passthrough(),
+    ),
+  );
   const studio = await renderStudio({ hash: '#/admin/assistant' });
   const table = studio.getByRole('table', { name: 'Usage', exact: true });
   await table

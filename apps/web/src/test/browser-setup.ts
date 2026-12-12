@@ -4,8 +4,13 @@
  * The app writes with `navigator.clipboard.writeText`; tests read what it wrote with
  * `navigator.clipboard.readText()`. Paste tests dispatch their own events (`clipboard.ts`) and
  * never use this.
+ *
+ * Also wires the faked network (`network/browser.ts`) for every browser test file.
  */
 import { beforeEach } from 'vitest';
+import { wireBrowserNetwork } from './network/browser';
+
+wireBrowserNetwork();
 
 let copied = '';
 

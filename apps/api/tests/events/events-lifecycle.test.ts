@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile, realpath, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { type ChartEvent, readChartEvents } from '@openstudio/library/events';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { processHarness } from '../helpers/process';
+import { tempFolder } from '../helpers/temp-folder';
 import { until } from '../helpers/until';
 
 const cleanup: (() => void | Promise<void>)[] = [];
@@ -14,8 +14,7 @@ afterEach(async () => {
 });
 
 test('the CLI watches files and drains an open events stream on SIGTERM', async () => {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-events-cli-'));
-  cleanup.push(() => rm(folder, { recursive: true, force: true }));
+  const folder = tempFolder('openstudio-events-cli-');
   const harness = processHarness();
   cleanup.push(() => harness.cleanup());
   const running = await harness.startLocal(

@@ -4,7 +4,7 @@ import { type RecordedExchange, sseResponse } from '@openstudio/assistant/test/s
 import type { StudioProject } from '@openstudio/core/project';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { deleteDB } from 'idb';
-import { expect, onTestFinished, vi } from 'vitest';
+import { expect, onTestFinished } from 'vitest';
 import { createCommands } from '../editor/commands/commands';
 import {
   type EditorAction,
@@ -13,6 +13,12 @@ import {
   initialEditorState,
 } from '../editor/state/state';
 import { commandDeps } from '../test/command-deps';
+import {
+  ANY_OFF_ORIGIN_HOST,
+  abortError,
+  answerHosts,
+  type SentRequest,
+} from '../test/network/models';
 import { buildTurnMessage } from './assistant-preview';
 import {
   type AssistantSession,
@@ -29,23 +35,12 @@ export const TEST_MODEL = 'gpt-6.1-sol';
 
 export const SECOND_MODEL = 'untested-model';
 
-export interface CapturedRequest {
-  url: string;
-  method: string;
-  headers: Record<string, string>;
-  body: unknown;
-}
+export type CapturedRequest = SentRequest;
 
 export type FetchResponder = (
   request: CapturedRequest,
   signal: AbortSignal,
 ) => Response | Promise<Response>;
-
-export function abortError(signal: AbortSignal): Error {
-  return signal.reason instanceof Error
-    ? signal.reason
-    : new DOMException('The operation was aborted.', 'AbortError');
-}
 
 export function replayExchange(
   exchange: RecordedExchange,
@@ -98,37 +93,13 @@ export function createHeldStreamResponse(signal: AbortSignal): {
   };
 }
 
+/**
+ * Answers every request that leaves the page (the custom endpoint and the real providers' hosts
+ * alike) with `responder` through the test's MSW network.
+ * @returns Every request the responder received, in order.
+ */
 export function stubProviderFetch(responder: FetchResponder) {
-  const originalFetch = globalThis.fetch;
-  const requests: CapturedRequest[] = [];
-  const stub: typeof globalThis.fetch = async (input, init) => {
-    const req = new Request(input, init);
-    const url = new URL(req.url);
-    // Keep same-origin Vitest/local-server requests untouched.
-    if (url.origin === location.origin) return originalFetch(input, init);
-    if (req.signal.aborted) throw abortError(req.signal);
-    const headers: Record<string, string> = {};
-    req.headers.forEach((value, name) => {
-      headers[name.toLowerCase()] = value;
-    });
-    const rawBody = req.method === 'GET' || req.method === 'HEAD' ? '' : await req.text();
-    let body: unknown;
-    if (rawBody) {
-      try {
-        body = JSON.parse(rawBody);
-      } catch {
-        body = rawBody;
-      }
-    }
-    const captured: CapturedRequest = { url: req.url, method: req.method, headers, body };
-    requests.push(captured);
-    return responder(captured, req.signal);
-  };
-  vi.stubGlobal('fetch', stub);
-  onTestFinished(() => {
-    vi.unstubAllGlobals();
-  });
-  return { requests };
+  return answerHosts(ANY_OFF_ORIGIN_HOST, (request, sent) => responder(sent, request.signal));
 }
 
 export function liveEditorDeps(project: StudioProject) {
@@ -228,3 +199,5 @@ export async function connectedSession(
   });
   return session;
 }
+
+export { abortError } from '../test/network/models';

@@ -9,6 +9,8 @@ import { deleteDB, openDB } from 'idb';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { localServer } from '../test/local-server';
+import { network } from '../test/network/browser';
+import { recordStudioExchanges, refuseRequests } from '../test/network/studio-server';
 import { createChartSession, openChart } from './chart-session';
 
 async function browserStore() {
@@ -142,15 +144,17 @@ it('refuses malformed HTTP assistant state before writing any chart content', as
 it('retries only assistant state after its HTTP PUT fails with the chart already saved', async () => {
   const local = await localServer();
   let failAssistant = false;
+  network.use(
+    refuseRequests(
+      'PUT',
+      (path) => path.endsWith('/assistant'),
+      { status: 507, code: 'insufficient_storage', message: 'Assistant storage is full.' },
+      () => failAssistant,
+    ),
+  );
   const store = createHttpStore(location.origin, {
+    fetch,
     token: { currentToken: () => local.token, refreshToken: async () => null },
-    fetch: async (input, init) =>
-      failAssistant && init?.method === 'PUT' && String(input).endsWith('/assistant')
-        ? Response.json(
-            { error: { code: 'insufficient_storage', message: 'Assistant storage is full.' } },
-            { status: 507 },
-          )
-        : fetch(input, init),
   });
   const record = chartFixture();
   await store.put(record);
@@ -227,8 +231,6 @@ for (const kind of ['browser', 'folder'] as const) {
 }
 
 it('sends no assistant request when a folder chart without a record saves with a null getter', async () => {
-  const requests = vi.spyOn(globalThis, 'fetch');
-  onTestFinished(() => requests.mockRestore());
   const { store, opened, project, body, storeLocation } = await chartSessionFixture('folder');
   const session = createChartSession(
     store,
@@ -236,12 +238,9 @@ it('sends no assistant request when a folder chart without a record saves with a
     { now: () => 200, assistant: () => null },
     storeLocation,
   );
-  requests.mockClear();
+  const requests = recordStudioExchanges();
   const saved = await session.save(project);
-  const paths = requests.mock.calls.map(([input, init]) => {
-    const request = new Request(input, init);
-    return `${request.method} ${new URL(request.url).pathname}`;
-  });
+  const paths = requests.map(({ method, path }) => `${method} ${path}`);
   expect(saved).toEqual({ status: 'saved', meta: await store.getMeta(opened.id) });
   expect(paths).toEqual([
     `GET /_studio/v1/charts/${opened.id}/meta`,

@@ -1,9 +1,11 @@
 /** Shared helpers for the live-changes browser tests: project builders, outside writes and the request tracer. */
 
 import type { StudioProject } from '@openstudio/core/project';
-import { expect, onTestFinished, vi } from 'vitest';
+import { expect, onTestFinished } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { onLibraryChange, onStoreReconnect } from '../charts/library-events';
+import { network } from '../test/network/browser';
+import { forwardToServer, localRoute, requestPath, STUDIO_V1 } from '../test/network/studio-server';
 import type { renderStudio } from '../test/studio';
 
 export type Studio = Awaited<ReturnType<typeof renderStudio>>;
@@ -56,7 +58,7 @@ export interface RequestTrace {
 // finished with none in flight: the reconnect's own read, or the subscribe read when the
 // session subscribed later. The trace then holds only the requests the test's own steps cause.
 export function traceRequests(
-  afterResponse: (init: RequestInit | undefined) => Promise<void> = async () => {},
+  afterResponse: (request: Request) => Promise<void> = async () => {},
 ): RequestTrace {
   const requests: { method: string; path: string }[] = [];
   let tracing = false;
@@ -65,31 +67,35 @@ export function traceRequests(
   let readsAfterReconnect = 0;
   let readsInFlight = 0;
   onTestFinished(onStoreReconnect(() => (reconnected = true)));
-  const network = globalThis.fetch.bind(globalThis);
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const path = new URL(String(input), location.origin).pathname;
-    const method = init?.method ?? 'GET';
-    const chartRead = method === 'GET' && /^\/_studio\/v1\/charts\/[^/]+$/.test(path);
-    // A chart read ends with its assistant record's read, which follows a found chart.
-    const assistantRead =
-      method === 'GET' && /^\/_studio\/v1\/charts\/[^/]+\/assistant$/.test(path);
-    if (tracing) requests.push({ method, path });
-    else if (chartRead) {
-      chartReads += 1;
-      if (reconnected) readsAfterReconnect += 1;
-      readsInFlight += 1;
-    }
-    let found = false;
-    try {
-      const response = await network(input, init);
-      found = response.ok;
-      if (tracing) await afterResponse(init);
-      return response;
-    } finally {
-      if (!tracing && ((chartRead && !found) || assistantRead)) readsInFlight -= 1;
-    }
-  });
-  onTestFinished(() => fetch.mockRestore());
+  network.use(
+    localRoute(
+      '*',
+      (path) => path.startsWith(`${STUDIO_V1}/`),
+      async ({ request }) => {
+        const path = requestPath(request);
+        const method = request.method;
+        const chartRead = method === 'GET' && /^\/_studio\/v1\/charts\/[^/]+$/.test(path);
+        // A chart read ends with its assistant record's read, which follows a found chart.
+        const assistantRead =
+          method === 'GET' && /^\/_studio\/v1\/charts\/[^/]+\/assistant$/.test(path);
+        if (tracing) requests.push({ method, path });
+        else if (chartRead) {
+          chartReads += 1;
+          if (reconnected) readsAfterReconnect += 1;
+          readsInFlight += 1;
+        }
+        let found = false;
+        try {
+          const response = await forwardToServer(request);
+          found = response.ok;
+          if (tracing) await afterResponse(request);
+          return response;
+        } finally {
+          if (!tracing && ((chartRead && !found) || assistantRead)) readsInFlight -= 1;
+        }
+      },
+    ),
+  );
   return {
     requests,
     async start() {

@@ -1,6 +1,7 @@
 import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
 import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
 import { describe, expect, it } from 'vitest';
+import { deepFreeze } from '../../test/fixtures/thrown-and-frozen';
 import { v1Fixture, v1Fixtures } from '../../test/fixtures/v1-fixtures';
 import { chartOf } from '../spec-kind';
 import { migrateV1 } from './migrate-v1';
@@ -52,15 +53,6 @@ const RECIPE_BY_FIXTURE: Record<string, unknown[]> = {
 
 // The renderer writes an annotation's id as an attribute; migration adds ids and nothing else.
 const ANNOTATION_ID_ATTRIBUTE = / data-annotation-id="[^"]*"/g;
-
-/** `value` and everything inside it frozen, so any mutation throws. */
-function deepFreeze<T>(value: T): T {
-  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    for (const child of Object.values(value)) deepFreeze(child);
-  }
-  return value;
-}
 
 /** The line fixture with `annotations` on its chart. */
 function annotatedLine(annotations: Annotation[]) {

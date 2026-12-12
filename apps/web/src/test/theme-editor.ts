@@ -1,7 +1,7 @@
 import { adaptForLightLineStroke } from '@opendata-ai/openchart-core';
-import { newProject, type StudioProject } from '@openstudio/core/project';
+import type { StudioProject } from '@openstudio/core/project';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
-import { withTheme } from '@openstudio/core/theme/chart-theme';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import { expect, onTestFinished, vi } from 'vitest';
@@ -21,18 +21,7 @@ export const sport: StudioTheme = {
   id: 'herald-sport',
   name: 'Herald Sport',
 };
-export const chart = withTheme(
-  newProject({
-    mark: 'bar',
-    data: [{ category: 'A', value: 1 }],
-    encoding: {
-      x: { field: 'category', type: 'nominal' },
-      y: { field: 'value', type: 'quantitative' },
-    },
-    chrome: { title: 'Theme chart' },
-  }),
-  herald,
-);
+export const chart = chartProject('column', { title: 'Theme chart', theme: herald, refine: 0 });
 export const THEME_TIME = 1_800_000_000_000;
 export function holdThemeTime() {
   const clock = vi.spyOn(Date, 'now').mockReturnValue(THEME_TIME);

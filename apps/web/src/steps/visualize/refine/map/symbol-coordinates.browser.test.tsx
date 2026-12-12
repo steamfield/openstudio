@@ -12,13 +12,12 @@ import { expectUndo, pressChoice } from '../../../../test/refine-controls';
 import { renderStudio } from '../../../../test/studio';
 import { readDocument, type Studio, sectionHead } from '../../../../test/visualize-step';
 import { cityTable, EVERY_ROW, symbolMapFrom } from './fixtures/symbol-map-project';
+import { optionsOf, selectNamed } from './map-selects.test-support';
 
 const inspector = (studio: Studio) => studio.getByRole('tabpanel');
 const symbolsHead = (studio: Studio) => sectionHead(studio, /^Symbols/);
 const symbolsBody = (studio: Studio) => inspector(studio).getByLabelText(/^Symbols/);
 const undo = (studio: Studio) => studio.getByRole('button', { name: 'Undo', exact: true });
-const selectNamed = (studio: Studio, label: string) =>
-  inspector(studio).getByRole('button', { name: new RegExp(`^(.*\\s)?${label}$`) });
 
 async function open(table: string, ...steps: Parameters<typeof symbolMapFrom>[1][]) {
   const studio = await renderStudio({ project: await symbolMapFrom(table, ...steps) });
@@ -47,19 +46,6 @@ async function choose(studio: Studio, label: string, option: string) {
   const list = studio.getByRole('listbox');
   await list.getByRole('option', { name: option, exact: true }).click();
   await expect.element(list).not.toBeInTheDocument();
-}
-
-async function optionsOf(studio: Studio, label: string): Promise<string[]> {
-  await selectNamed(studio, label).click();
-  const list = studio.getByRole('listbox');
-  await expect.element(list).toBeVisible();
-  const names = list
-    .getByRole('option')
-    .elements()
-    .map((option) => option.textContent ?? '');
-  await studio.userEvent.keyboard('{Escape}');
-  await expect.element(list).not.toBeInTheDocument();
-  return names;
 }
 
 /** The columns the saved map's symbols stand on: [latitude, longitude, feature]. */

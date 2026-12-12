@@ -17,6 +17,26 @@
 
 The gate is `bun run gate`: lint, typecheck, the site check, all Vitest projects, server tests, root and site Playwright suites, and deploy assembly and routes. `rr gate` runs these checks across the hosts named in `.rr.yaml` with [rr](https://github.com/rileyhilliard/rr). Before the site task was added, the gate took 70 to 85 seconds: Vitest ran in two halves pinned to the two fast hosts (its browser tests are three times slower on m1-mini), and Playwright in four quarters on free hosts, each on its own `STUDIO_TEST_PORT`. The site task's timing is not yet measured. The root Playwright shards exclude the site host because both builds write `apps/site/dist`. CI runs all Playwright projects at a nested base path; `e2e-csp-nested` mirrors that path for the CSP test. `.rr.yaml` records the measured host speeds behind the split; when a host or the suite changes a lot, compare the per-task times in `~/.rr/logs/gate-*/summary.json` and rebalance. The hosts come from your `~/.rr/config.yaml`; without them, run the gate locally. A new host needs bun and the browser builds of the installed Playwright (`bunx playwright install chromium webkit`, which the task's setup runs).
 
+`rr vitest-ci` reproduces CI’s six shards at two workers on the Linux host. `scripts/vitest-ci-shards.sh` limits V8 old space to 512 MiB per Node process and glibc to two allocation arenas per process. On Linux each shard inherits a CPU affinity of up to three allowed CPUs, so native compiler pools size themselves to its share. The editor and site browser projects also budget 512 MiB of V8 old space per Chromium renderer. Before each browser file, `scripts/vitest-browser-memory-setup.ts` asks Playwright to collect discarded pages: Vitest reuses renderers, and completed editor trees otherwise accumulate until Chromium’s next collection. Tests keep the same workers, isolation, inputs and deadlines.
+
+## Fixtures
+
+Tests that need a table, a chart project or a seeded editor take them from the generator in `packages/core/test/generate/` (Faker, English US) instead of writing literals. Import it by package name, for example `@openstudio/core/test/generate/charts`. There is no barrel file. It has three layers, each built from the one below:
+
+| Need | Builder | File |
+| --- | --- | --- |
+| A table: a measure over years by state or country, a ranking, a breakdown, a range between two years, a scatter of countries, a poll, a budget, a distribution | `timeSeriesTable`, `rankingTable`, `breakdownTable`, `rangeTable`, `scatterTable`, `pollTable`, `budgetTable`, `distributionTable` | `tables-series.ts`, `tables-parts.ts` |
+| A table of real places for a map (state, county or country, written as a name, code or id) or of cities with coordinates | `placesTable`, `citiesTable` | `tables-places.ts` |
+| The pasted state of a table (`pastedProject`), or a chart of any gallery type built by importing the table and applying real operations (`chartProject`, or `chartFixture` for the project and its table) | `chartProject(type, options)` | `charts.ts` |
+| A house theme | `themeFixture` | `themes.ts` |
+| A whole `renderStudio` setup: a library, themes, the open chart, step and tab | `studioSetup(options).options` | `apps/web/src/test/studio-setup.ts` |
+
+Every table has `rows` (as the import reads its CSV), `csv` (what a person pastes, with currency, percent and blanks), `text` (title, subtitle, source, note, byline) and `roles` (the columns each chart role uses). Places and ids match the bundled boundary sets; `packages/geography/test/generated-places.test.ts` holds them to the real sets.
+
+Seeds. Every builder takes `seed` (default `DEFAULT_SEED`) and makes its own Faker instance from the seed and its name, with relative dates fixed to `FIXED_NOW`. The same call always returns the same data, and adding a builder or another test changes nothing already generated. Pass a different seed to get different data of the same kind.
+
+Pinning. Pin everything the test asserts on, and leave the rest to the generator: `title`, `subtitle`, `source`, `notes`, `byline`, `rows` (exact row count), `series`, `measure`, `missing` (exact number of blank cells), `geography`, `refine` (how many Refine settings change), `annotations`, `theme`, `table` (your own table) and `edits` (operation calls applied last). A pin the type cannot honor throws a `RangeError` or names the refusing operation. In an editor test use `renderStudio(studioSetup({ open: 'choropleth', step: { name: 'data' } }).options)`, or `{ project: chartProject('bar', { title: 'Jobs' }) }` for one chart. A test that asserts on a literal value uses `edits` or `table` to set it.
+
 ## Browser integration
 
 Import `renderStudio` from `apps/web/src/test/studio.tsx`. Call it once per test. It deletes the library database before seeding IndexedDB, mounts the real app with its providers and styles, and clears the app, database, local storage and hash after the test.
@@ -27,7 +47,7 @@ Import `renderStudio` from `apps/web/src/test/studio.tsx`. Call it once per test
 - `store: 'local'` starts a fresh local server and folder through typed Vitest browser commands, proxies `/_studio` with the server's Host and Origin, inserts its `openstudio-server` meta tag, and seeds charts through conditional HTTP PUTs. The finalizer removes the tag, stops the process and deletes the folder. The default stays IndexedDB. The mounted editor selects the HTTP store from that tag.
 - `viewport` takes `{ width, height }` and defaults to 1280 by 900 pixels. The editor uses the desk layout at every width, with a 1024px minimum width. Test narrow chart output with the Phone preview preset.
 
-For local tests, `studio.local` exposes `request(path, init)`, `readFile(path)`, `writeFile(path, text)`, `listCharts()`, `stop()`, `restart()` and `restartWithToken()`. File paths are relative to the temporary folder; `restart()` keeps the same folder, port and token, and `restartWithToken()` restarts with a new random token, which it returns, that the page must refresh (`request` and `token` switch to it at once). `localServer()` in `apps/web/src/test/local-server.ts` provides the same helpers without mounting the app. Its Node commands and shared process lifecycle live beside it.
+For local tests, `studio.local` exposes `request(path, init)`, `readFile(path)`, `writeFile(path, text)`, `listCharts()`, `stop()`, `restart()` and `restartWithToken()`. File paths are relative to the temporary folder; `restart()` keeps the same folder, port and token, and `restartWithToken()` restarts with a new random token, which it returns, that the page must refresh (`request` and `token` switch to it at once). `localServer()` in `apps/web/src/test/local-server.ts` provides the same helpers without mounting the app. Vitest commands compile the real local and provider API entry points once per process; each fixture still starts its own API process and folder. The disk-shim fixture keeps its source entry because it installs a runtime Bun loader plugin. Its Node commands and shared process lifecycle live beside it.
 
 `apps/web/src/test/storage.ts` provides `seedLegacyDraft(raw)` to write the former draft key before mounting. Call `failChartWrites()` after the harness seeds the charts to make IndexedDB body writes throw `QuotaExceededError`. Call `restoreChartWrites()` within the test to retry a save. The harness restores the method after the test.
 
@@ -48,6 +68,23 @@ Install Chromium with `bunx playwright install chromium`. `bun run test` runs th
 bun run test -- apps/web/src/editor/history.browser.test.tsx
 bunx vitest --watch --project web-browser --browser.headless=false apps/web/src/editor/history.browser.test.tsx
 ```
+
+### The faked network
+
+Requests to services the app doesn't own go through [Mock Service Worker](https://mswjs.io) (`msw` 3), wired once per project in its setup file. `.claude/rules/testing.md` ("Faking the network") says how a test uses it.
+
+| Project | Setup file | Network |
+| --- | --- | --- |
+| `web-browser` | `apps/web/src/test/browser-setup.ts` | `network` in `apps/web/src/test/network/browser.ts`, which re-exports `packages/test-network/src/browser.ts`: MSW's `defineNetwork` over its fetch and XMLHttpRequest interceptors in the page, not a service worker. A service worker never sees a request's abort, adds the browser's own headers to what a test reads, and sits in front of every Vite module request. |
+| `web-node` | `apps/web/src/test/network/node-setup.ts` | `network` in `packages/test-network/src/node.ts` (`setupServer` from `msw/node`) |
+| `assistant` | `packages/test-network/src/node-setup.ts` | the same `network` |
+| `library` | `packages/test-network/src/node-setup.ts` | the same `network` |
+| `site-browser` | `apps/site/src/test/network-setup.ts` | `network` in `apps/site/src/test/network.ts`, which re-exports the shared browser network (`packages/test-network/src/browser.ts`). The page's own origin (the site's fonts, images and data) passes. |
+| `site-browser-network` | none | Not wired: its tests hold and fail requests through the page's DevTools session, which an interceptor in the page would conflict with. |
+
+Each setup starts the network before a file's tests, calls `resetHandlers()` after each test and stops it after the file. A request no handler answers is refused, and the setup fails the test that sent it after the test ends (`unhandledGuard` in `packages/test-network/src/unhandled.ts`), even when the app caught the refusal. The browser lets the page's own origin through (the local server behind the `/_studio` proxy) and Node lets loopback hosts through, so a test that starts a real server talks to it. `logRequests` in `packages/test-network/src/request-log.ts` records what was sent; in Node it leaves out the headers undici adds to every request (`TRANSPORT_HEADERS`). Handlers for one upstream sit in one module: `apps/web/src/test/network/opendata.ts` for OpenData, `models.ts` for custom model endpoints and real providers, and `studio-server.ts` for the app’s server. Node served-store tests use `@openstudio/test-network/studio` for that API and its complete wire snapshots.
+
+The `mount`, `embed`, `core` and `geography` projects have no network wired, and `bun test` under `apps/api` fakes no `fetch` in-process. Wire a project the same way before its first MSW test.
 
 ## Playwright keep list
 

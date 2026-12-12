@@ -11,16 +11,16 @@ import {
   DATASET,
   FIND_REQUEST,
   findDataKeys,
-  modelText,
   proposalAnswers,
   QUESTION,
   RESULT,
   sendFindData,
-  stubFindDataModel,
 } from '../test/find-data';
+import { answerHosts, hostIn, modelText, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
+import { tokenColor } from '../test/token-color';
 import { USE_DATA_COPY } from './assistant-copy';
-import { network, tokenColor } from './find-data-final-review.test-support';
+import { network } from './find-data-final-review.test-support';
 import { OPENROUTER_CALLBACK_KEY, OPENROUTER_SESSION_KEY } from './keys/openrouter-names';
 import { forgetKey } from './keys/vault';
 
@@ -131,12 +131,10 @@ it.each([
         : { code: 'returned-model-code', state: 'model-state' },
     ),
   );
-  const original = globalThis.fetch;
   const userQuestions: unknown[] = [];
   const exchange = Promise.withResolvers<Response>();
   const exchanging = Promise.withResolvers<void>();
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init);
+  answerHosts(hostIn('openrouter.ai'), async (request) => {
     if (request.url === 'https://openrouter.ai/api/v1/auth/keys') {
       if (kind === 'viewer') {
         exchanging.resolve();
@@ -157,11 +155,10 @@ it.each([
       );
       return modelText('No matching data. Try another question.');
     }
-    return original(input, init);
+    throw new Error(`Unexpected provider request ${request.url}`);
   });
   onTestFinished(() => {
     sessionStorage.clear();
-    vi.unstubAllGlobals();
   });
   // Recreate the mounted app at its saved chart URL, as the external callback return does.
   await studio.rerender(<App />);
@@ -319,12 +316,14 @@ it('a no-match reply keeps OpenData connected and continues with a rephrased que
     .not.toBeInTheDocument();
   const input = panel.getByRole('textbox', { name: 'Request', exact: true });
   await expect.element(input).toBeEnabled();
-  expect(
-    panel
-      .getByRole('button', { name: /^(Send|Ask differently)$/ })
-      .elements()
-      .map((button) => button.getAttribute('aria-label') ?? button.textContent),
-  ).toEqual(['Ask differently', 'Send']);
+  await expect
+    .poll(() =>
+      panel
+        .getByRole('button', { name: /^(Send|Ask differently)$/ })
+        .elements()
+        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+    )
+    .toEqual(['Ask differently', 'Send']);
   await expect
     .poll(
       () =>
@@ -332,7 +331,7 @@ it('a no-match reply keeps OpenData connected and continues with a rephrased que
           panel.getByRole('button', { name: 'Ask differently', exact: true }).element(),
         ).backgroundColor,
     )
-    .not.toBe(tokenColor('--accent'));
+    .not.toBe(tokenColor('accent'));
   await input.fill(rephrase);
   await panel.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.element(panel.getByRole('button', { name: USE_DATA_COPY })).toBeEnabled();

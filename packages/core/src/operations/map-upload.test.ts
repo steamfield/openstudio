@@ -8,6 +8,7 @@
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
+import { okResult } from '../../test/fixtures/operation-assertions';
 import { assistantTools } from '../assistant/tools';
 import { embedDocument } from '../embed-document';
 import { newChartFromText } from '../new-chart';
@@ -86,10 +87,9 @@ function run(project: StudioProject, name: OperationName, input: unknown): Opera
   return applyOperation(project, { name, input }, { now: () => 0, newId: () => 'id' });
 }
 
+/** The shared okResult over this file's `run`, which uses the id 'id'. */
 function applied(project: StudioProject, name: OperationName, input: unknown) {
-  const result = run(project, name, input);
-  if (!result.ok) throw new Error(`${name} did not apply: ${result.message}`);
-  return result;
+  return okResult(run(project, name, input), name);
 }
 
 function mapSpec(project: StudioProject): GeoMapSpec {

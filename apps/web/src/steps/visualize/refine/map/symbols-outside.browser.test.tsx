@@ -5,17 +5,11 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import { expect, test } from 'vitest';
-import { parseAppRoute } from '../../../../app/routes';
 import { saveStatus } from '../../../../test/autosave';
+import { openedChartId } from '../../../../test/opened-chart-id';
 import { renderStudio } from '../../../../test/studio';
 import { type Studio, sectionHead } from '../../../../test/visualize-step';
 import { symbolMapProject } from './fixtures/symbol-map-project';
-
-function openedChartId(): string {
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected an open chart.');
-  return route.id;
-}
 
 /** The map as another program might save it: drawn in triangles at half opacity. */
 function editedOutside(project: StudioProject): StudioProject {

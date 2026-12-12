@@ -11,10 +11,38 @@ trap 'rm -rf "$logs"' EXIT
 
 # As in CI, shard 1 runs the editor's browser tests on React's development build.
 pids=()
+cpu_sets=()
+if [[ $(uname -s) == Linux ]] && command -v taskset >/dev/null; then
+  # Native compilers size their pools from the visible CPUs, independently of maxWorkers.
+  # On the 18-CPU rr host, six unrestricted shards each started 37 Rolldown workers.
+  # Give each shard its share (at most three CPUs), as it has on a separate CI runner.
+  shard_cpu_sets=$(bun - <<'JS'
+import { readFileSync } from 'node:fs';
+const list = readFileSync('/proc/self/status', 'utf8').match(/^Cpus_allowed_list:\s*(.+)$/m)?.[1];
+if (!list) throw new Error('Could not read the allowed CPUs for CI shards.');
+const cpus = list.split(',').flatMap((range) => {
+  const [first, last = first] = range.split('-').map(Number);
+  return Array.from({ length: last - first + 1 }, (_, offset) => first + offset);
+});
+const width = Math.max(1, Math.min(3, Math.floor(cpus.length / 6)));
+for (let shard = 0; shard < 6; shard++) {
+  console.log(Array.from({ length: width }, (_, offset) => cpus[(shard * width + offset) % cpus.length]).join(','));
+}
+JS
+  ) || exit $?
+  mapfile -t cpu_sets <<< "$shard_cpu_sets"
+fi
 for shard in $(seq 1 "$shards"); do
   react_dev=''
   if [ "$shard" -eq 1 ]; then react_dev=1; fi
-  VITEST_REACT_DEV="$react_dev" bun run test --shard="$shard/$shards" --maxWorkers=2 >"$logs/$shard.log" 2>&1 &
+  # A non-empty fallback also works under macOS's Bash 3 with `set -u`.
+  runner=(env)
+  if [ "${#cpu_sets[@]}" -gt 0 ]; then
+    runner=(taskset --cpu-list "${cpu_sets[$((shard - 1))]}")
+  fi
+  # Six Vite module graphs share the rr host's 14 GiB memory soft limit. Collect each Node
+  # heap before the host starts reclaiming memory from every shard's browser at once.
+  MALLOC_ARENA_MAX=2 NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=512" VITEST_REACT_DEV="$react_dev" "${runner[@]}" bun run test --shard="$shard/$shards" --maxWorkers=2 >"$logs/$shard.log" 2>&1 &
   pids+=("$!")
 done
 

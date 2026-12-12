@@ -7,10 +7,10 @@ import {
   OpenDataError,
   type QueryResult,
 } from './client';
+import { answerOpenData } from './client.test-support';
 import { openDataTools, type ProposedData } from './tools';
 import {
   BASE,
-  fakeFetch,
   json,
   KEY,
   live,
@@ -66,14 +66,14 @@ const RENT_SUMMARY: DatasetSummary = {
 
 describe('propose_data', () => {
   it('fetches up to 10,000 rows, hands the author the full result and tells the model only the size', async () => {
-    const { tools, sent, steps, proposals } = setup(() => json(queryBody()));
+    const { tools, log, steps, proposals } = setup(() => json(queryBody()));
 
     const outcome = await toolNamed(tools, 'propose_data').run(
       { ...PROPOSAL, sql: `  ${SQL}  ` },
       live,
     );
 
-    expect(sent.map(({ body }) => body)).toEqual([
+    expect((await log.sent()).map(({ body }) => body)).toEqual([
       { sql: SQL, params: [2024], row_limit: 10_000, response_format: 'columnar' },
     ]);
     expect(steps).toEqual([{ sentence: 'Average two-bedroom rent in each state.', sql: SQL }]);
@@ -102,8 +102,8 @@ describe('propose_data', () => {
   });
 
   it('names the proposal’s dataset as an earlier find_datasets call described it', async () => {
-    const { tools, proposals } = setup(({ url }) =>
-      url.endsWith('/v1/discover/batch')
+    const { tools, proposals } = setup((request) =>
+      request.url.endsWith('/v1/discover/batch')
         ? json({ datasets: [RENT_JSON], join_hints: [] })
         : json(queryBody()),
     );
@@ -115,10 +115,10 @@ describe('propose_data', () => {
   });
 
   it('names the proposal’s dataset from the summaries the tools started with', async () => {
-    const { fetch } = fakeFetch(() => json(queryBody()));
+    answerOpenData(() => json(queryBody()));
     const proposals: ProposedData[] = [];
     const tools = openDataTools(
-      createOpenDataClient({ baseUrl: BASE, fetch }),
+      createOpenDataClient({ baseUrl: BASE }),
       KEY,
       { onProposal: (proposed) => proposals.push(proposed) },
       { known: [RENT_SUMMARY] },
@@ -165,13 +165,13 @@ describe('propose_data', () => {
 
 describe('failures', () => {
   it('names the field when the model’s input is invalid and never calls OpenData', async () => {
-    const { tools, sent } = setup(() => json({}));
+    const { tools, log } = setup(() => json({}));
 
     expect(await toolNamed(tools, 'find_datasets').run({ queries: [] }, live)).toEqual({
       ok: false,
       message: '“queries” must be a list of 1 to 5 search phrases.',
     });
-    expect(sent).toEqual([]);
+    expect(await log.sent()).toEqual([]);
   });
 
   it.each([

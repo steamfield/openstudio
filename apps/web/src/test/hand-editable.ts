@@ -3,15 +3,16 @@ import { TOOL_SPECS } from '@openstudio/core/assistant/tool-specs/index';
 import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import type { OperationCall, OperationName } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { forgetKey } from '../assistant/keys/vault';
 import { type ChangeSection, changeSection } from '../editor/change-section';
-import { ASSISTANT_HOST, connectEndpoint, recordedReply } from './assistant';
+import { connectEndpoint, recordedReply } from './assistant';
 import { afterChange } from './hand-editable-after';
 import { beforeChange } from './hand-editable-before';
 import { type Check, SECOND_PASS } from './hand-editable-checks';
 import { seed } from './hand-editable-seeds';
+import { stubCustomModel } from './network/models';
 import { renderStudio } from './studio';
 import { sectionHead } from './visualize-step';
 
@@ -78,16 +79,7 @@ async function reply(operation: OperationName) {
   const input = TOOL_SPECS[operation]?.examples.accepted[0];
   if (!input) throw new Error(`Missing accepted example for ${operation}.`);
   const call = { name: operation, input };
-  const responses = recordedReply(call);
-  const original = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith(`${ASSISTANT_HOST}/`)) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    const next = responses.shift();
-    if (!next) throw new Error('Missing recorded response.');
-    return next();
-  });
+  stubCustomModel(recordedReply(call));
   const studio = await renderStudio({ project, viewport: { width: 1440, height: 900 } });
   await beforeChange(studio, operation);
   await collapseDestination(studio, call, project);
@@ -159,7 +151,6 @@ async function checkMark(studio: Studio, checks: Check[]) {
 export function describeHandEditable(checks: Partial<Record<OperationName, Check[]>>) {
   afterEach(async () => {
     await forgetKey('custom');
-    vi.restoreAllMocks();
   });
   test.each(
     editorAssistantTools().filter(({ operation }) => Object.hasOwn(checks, operation)),

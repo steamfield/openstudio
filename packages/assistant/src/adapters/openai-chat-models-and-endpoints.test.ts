@@ -1,13 +1,16 @@
 /** OpenAI chat adapter key checks, model listing, token parameters and custom endpoints. */
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type ReplayFetch, sseResponse } from '../../test/sse';
+import { OPENROUTER_BASE } from '@openstudio/test-network/openai';
+import { HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
 import { ProviderError, type TurnEvent } from '../model-client';
 import { createModelClient, PROVIDERS } from '../providers';
+import { expectTurn } from './adapter.test-support';
 import { createOpenAIChatClient } from './openai-chat';
 import {
+  answerFrames,
+  answerOpenAi,
   collect,
   consume,
-  expectTurn,
   fixture,
   frame,
   request,
@@ -16,22 +19,9 @@ import {
   totals,
 } from './openai-chat.test-support';
 
-function replayJson(replay: ReplayFetch): typeof fetch {
-  return async (input, init) => {
-    const response = await replay.fetch(input, init);
-    return new Response(response.body, {
-      status: response.status,
-      headers: { 'content-type': 'application/json' },
-    });
-  };
-}
-
-afterEach(() => vi.unstubAllGlobals());
-
 describe('OpenAI-compatible streamed messages', () => {
   it('uses the custom endpoint base URL and sends its key in the authorization header', async () => {
-    const replay = fixture('openai/length.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    const replay = fixture('openai/length.json', { base: 'https://example.test/v1' });
     const client = createOpenAIChatClient(PROVIDERS.custom, {
       key: 'test-key',
       baseUrl: 'https://example.test/v1',
@@ -51,7 +41,7 @@ describe('OpenAI-compatible streamed messages', () => {
       },
     ]);
     expect(
-      replay.requests.map(({ url, method, headers }) => ({
+      (await replay.sent()).map(({ url, method, headers }) => ({
         url,
         method,
         authorization: headers.authorization,
@@ -68,12 +58,11 @@ describe('OpenAI-compatible streamed messages', () => {
 
 describe('openai model discovery', () => {
   it('checks the key at the models endpoint using the provider header', async () => {
-    const replay = fixture('openai/acceptance-models.json');
-    vi.stubGlobal('fetch', replayJson(replay));
+    const replay = fixture('openai/acceptance-models.json', { contentType: 'application/json' });
     const client = createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' });
     await expect(client.checkKey(signal())).resolves.toBeUndefined();
     expect(
-      replay.requests.map(({ url, method, headers, body }) => ({
+      (await replay.sent()).map(({ url, method, headers, body }) => ({
         url,
         method,
         key: headers.authorization,
@@ -90,8 +79,7 @@ describe('openai model discovery', () => {
   });
 
   it('lists only available tested models', async () => {
-    const replay = fixture('openai/acceptance-models.json');
-    vi.stubGlobal('fetch', replayJson(replay));
+    fixture('openai/acceptance-models.json', { contentType: 'application/json' });
     const client = createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' });
     await expect(client.listModels(signal())).resolves.toEqual([
       { id: 'gpt-6.1-sol', label: expect.any(String), tested: true },
@@ -100,8 +88,7 @@ describe('openai model discovery', () => {
 });
 
 it('lists OpenRouter tool-capable models with tested models first', async () => {
-  const replay = fixture('openrouter/acceptance-models.json');
-  vi.stubGlobal('fetch', replayJson(replay));
+  fixture('openrouter/acceptance-models.json', { contentType: 'application/json' });
   const client = createOpenAIChatClient(PROVIDERS.openrouter, { key: 'test-key' });
   await expect(client.listModels(signal())).resolves.toEqual([
     {
@@ -149,7 +136,7 @@ it('drops OpenRouter models that do not fit an interactive editor and flags sugg
       entry('vendor/dropped-no-tools', { supported_parameters: ['temperature'] }),
     ],
   };
-  vi.stubGlobal('fetch', async () => Response.json(payload));
+  answerOpenAi(() => HttpResponse.json(payload), OPENROUTER_BASE);
   const client = createOpenAIChatClient(PROVIDERS.openrouter, { key: 'test-key' });
   await expect(client.listModels(signal())).resolves.toEqual([
     {
@@ -197,7 +184,7 @@ it('leaves out an OpenRouter price given as a blank string instead of calling it
       model('vendor/free', { prompt: '0', completion: '0' }),
     ],
   };
-  vi.stubGlobal('fetch', async () => Response.json(payload));
+  answerOpenAi(() => HttpResponse.json(payload), OPENROUTER_BASE);
   const client = createOpenAIChatClient(PROVIDERS.openrouter, { key: 'test-key' });
   await expect(client.listModels(signal())).resolves.toEqual([
     { id: 'vendor/blank', label: 'vendor/blank', tested: false, contextLength: 200000 },
@@ -219,7 +206,6 @@ it('leaves out an OpenRouter price given as a blank string instead of calling it
 
 it('uses max_completion_tokens for OpenAI direct', async () => {
   const replay = fixture('openai/length.json');
-  vi.stubGlobal('fetch', replay.fetch);
   const client = createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' });
   const content = 'Revenue increased steadily across all four quarters, led by';
   expectTurn(await collect(client, signal())).toEqual([
@@ -232,7 +218,7 @@ it('uses max_completion_tokens for OpenAI direct', async () => {
     },
   ]);
   expect(
-    replay.requests.map(({ body }) => {
+    (await replay.sent()).map(({ body }) => {
       if (!body || typeof body !== 'object') throw new Error('Expected JSON body');
       const entries = Object.fromEntries(Object.entries(body));
       return {
@@ -244,8 +230,10 @@ it('uses max_completion_tokens for OpenAI direct', async () => {
 });
 
 it('lists every custom endpoint model as untested', async () => {
-  const replay = fixture('openai/acceptance-models.json');
-  vi.stubGlobal('fetch', replayJson(replay));
+  fixture('openai/acceptance-models.json', {
+    base: 'https://example.test/v1',
+    contentType: 'application/json',
+  });
   const client = createOpenAIChatClient(PROVIDERS.custom, {
     key: 'test-key',
     baseUrl: 'https://example.test/v1',
@@ -257,12 +245,10 @@ it('lists every custom endpoint model as untested', async () => {
 });
 
 it('streams from a keyless custom endpoint without an Authorization header', async () => {
-  const headers: (string | null)[] = [];
-  const stubFetch: typeof fetch = async (input, init) => {
-    headers.push(new Request(input, init).headers.get('authorization'));
-    return sseResponse([frame({ content: 'Done' }, 'stop'), terminal]);
-  };
-  vi.stubGlobal('fetch', stubFetch);
+  const sent = answerFrames(
+    [frame({ content: 'Done' }, 'stop'), terminal],
+    'https://example.test/v1',
+  );
   const client = await createModelClient('custom', { key: '', baseUrl: 'https://example.test/v1' });
   await expect(consume(client)).resolves.toEqual([
     { type: 'text', delta: 'Done' },
@@ -273,18 +259,14 @@ it('streams from a keyless custom endpoint without an Authorization header', asy
       native: { provider: 'custom', message: { role: 'assistant', content: 'Done' } },
     },
   ]);
-  expect(headers).toEqual([null]);
+  expect((await sent.sent()).map(({ headers }) => headers.authorization)).toEqual([undefined]);
 });
 
 it.each([
   [{}, 'The provider model list is missing its data array.'],
   [{ data: [{}] }, 'The provider returned a model without an id.'],
 ])('reports malformed model discovery %j as a network ProviderError', async (body, message) => {
-  vi.stubGlobal(
-    'fetch',
-    async () =>
-      new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } }),
-  );
+  answerOpenAi(() => HttpResponse.json(body));
   const client = await createModelClient('openai', { key: 'test-key' });
   const discovery = client.listModels(signal());
   await expect(discovery).rejects.toBeInstanceOf(ProviderError);

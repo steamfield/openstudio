@@ -1,6 +1,7 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { run } from '../../test/fixtures/operation-assertions';
+import { thrownBy } from '../../test/fixtures/thrown-and-frozen';
 import type { ImportedData } from '../document';
 import { ProjectFormatError } from '../errors';
 import { tableProject } from '../new-chart';
@@ -66,16 +67,6 @@ function withHiddenNote(): StudioProject {
   const result = run(withoutNote, 'data.setColumnHidden', { column: 'note', hidden: true });
   if (!result.ok) throw new Error(`Hiding note was refused: ${result.message}`);
   return result.project;
-}
-
-/** The error `run` throws; fails the test when it returns. */
-function thrownBy(run: () => unknown): unknown {
-  try {
-    run();
-  } catch (error) {
-    return error;
-  }
-  throw new Error('Expected the call to throw.');
 }
 
 /** A project file whose `columns` field is `columns`. */

@@ -2,6 +2,7 @@ import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
 import { compileChart, diagnoseChart, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns, revenueSpec } from '../../samples/patterns';
+import { deepFreeze } from '../../test/fixtures/thrown-and-frozen';
 import { newProject, type StudioProject, updateSpec } from '../project';
 import { withTheme } from '../theme/chart-theme';
 import { applyOperation, applyOperations } from './apply';
@@ -12,15 +13,6 @@ import type { OperationCall, OperationContext } from './types';
 const context: OperationContext = { now: () => 1_795_874_875_000, newId: () => 'id-1' };
 const motionOff: OperationCall = { name: 'layout.setMotion', input: { choice: 'off' } };
 const renameJobs: OperationCall = { name: 'document.rename', input: { title: 'Jobs' } };
-
-/** `value` and everything inside it frozen, so any mutation throws. */
-function deepFreeze<T>(value: T): T {
-  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    for (const child of Object.values(value)) deepFreeze(child);
-  }
-  return value;
-}
 
 function frozenProject(spec: ChartSpec | StudioProject['spec'] = revenueSpec): StudioProject {
   return deepFreeze(newProject(structuredClone(spec)));

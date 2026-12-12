@@ -1,13 +1,11 @@
 /** Shared child-process, folder and listener helpers for the local command tests. */
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { RunningServer } from '../../src/server';
 import { withFreePort } from '../helpers/process';
-
-export const folders: string[] = [];
+import { tempFolder } from '../helpers/temp-folder';
 
 export const processes: ChildProcessWithoutNullStreams[] = [];
 
@@ -18,8 +16,7 @@ export const upstreams: RunningServer[] = [];
 export const releases: (() => void)[] = [];
 
 export async function temp() {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-cli-'));
-  folders.push(folder);
+  const folder = tempFolder('openstudio-cli-');
   return folder;
 }
 

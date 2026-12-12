@@ -200,6 +200,7 @@ it.each([
 it('a rejecting transport is stopped with the refusal as cause', async () => {
   const cause = new TypeError('Connection refused');
   const store = createHttpStore('http://127.0.0.1', {
+    // MSW creates its own transport error; this case proves the exact cause survives.
     fetch: async () => {
       throw cause;
     },

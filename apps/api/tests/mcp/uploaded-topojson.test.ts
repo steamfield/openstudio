@@ -5,9 +5,7 @@
  * offered to an agent: `list_operations` does not name them and `edit_chart` cannot run them.
  */
 import { afterEach, expect, test } from 'bun:test';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
 import type { StaticFont } from '@opendata-ai/openchart-vanilla/static-png';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
@@ -16,6 +14,7 @@ import { createFileStore, type FileStore } from '../../src/file-store/file-store
 import { saveChart } from '../../src/mcp/chart-target';
 import { createRenderDeps } from '../../src/mcp/render';
 import { mcpClient } from '../helpers/mcp-client';
+import { tempFolder } from '../helpers/temp-folder';
 
 const fonts: StaticFont[] = await Promise.all(
   FONT_FILES.map(async (face) => ({
@@ -31,13 +30,12 @@ afterEach(async () => {
 });
 
 async function workspace() {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-mcp-topojson-'));
+  const folder = tempFolder('openstudio-mcp-topojson-');
   const store = (await createFileStore(folder, { now: () => 100 })) as FileStore;
   const fixture = await mcpClient({ era: 'modern', store, render });
   cleanups.push(async () => {
     await fixture.client.close();
     await store.close();
-    await rm(folder, { recursive: true, force: true });
   });
   return fixture;
 }

@@ -1,8 +1,7 @@
 /** Verifies first-run identity and the private setup-code file through real auth and files. */
 import { Database } from 'bun:sqlite';
 import { afterEach, expect, test } from 'bun:test';
-import { mkdtemp, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { open, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createAuth } from '../../../src/accounts/auth';
 import { createBackoff } from '../../../src/accounts/backoff';
@@ -20,6 +19,7 @@ import {
 import { listMembers } from '../../../src/accounts/users';
 import { migrate } from '../../../src/db/migrate';
 import { MIGRATIONS } from '../../../src/db/migrations';
+import { tempFolder } from '../../helpers/temp-folder';
 
 const handles: Database[] = [];
 afterEach(() => {
@@ -63,10 +63,6 @@ function fixture(secure = false) {
   };
 }
 
-const folders: string[] = [];
-afterEach(async () => {
-  for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true });
-});
 const code = 'abcd1234abcd1234abcd1234abcd1234';
 const input = {
   code,
@@ -78,8 +74,7 @@ const input = {
 
 /** Makes a setup file in its own data folder. */
 async function setup() {
-  const folder = await mkdtemp(join(tmpdir(), 'identity-setup-'));
-  folders.push(folder);
+  const folder = tempFolder('identity-setup-');
   const file = setupCodeFile(folder);
   const services = fixture();
   return { ...services, file, path: join(folder, '.openstudio/setup-code') };

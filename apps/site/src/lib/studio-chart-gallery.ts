@@ -26,7 +26,7 @@ export function galleryOf(project: StudioProject, question?: DesignQuestion) {
     assignment,
     notes: chartOf(project.spec)?.annotations ?? [],
     groups: GALLERY_GROUPS.map((group) => ({ name: group.name, tiles: group.types.map(tile) })),
-    suggestions: suggestChartTypes(profile, question).slice(0, 3).map(tile),
+    suggestions: suggestChartTypes(profile, question, encodingRows(input)).slice(0, 3).map(tile),
     roles: (chartTypeDef(current)?.roles ?? []).map((role) => ({
       ...role,
       columns: profile.columns

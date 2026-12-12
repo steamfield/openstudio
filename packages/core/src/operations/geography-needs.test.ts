@@ -2,14 +2,11 @@
  * `geographyNeededBy` names the bundled set a call reads, including calls that use it only
  * to validate a choice. Calls that need boundaries refuse until their set is loaded.
  */
-import { csvFormat } from 'd3-dsv';
+
 import { describe, expect, it } from 'vitest';
-import {
-  choroplethProject,
-  LOADED_SETS,
-  STATE_ROWS,
-  US_STATES,
-} from '../../test/fixtures/map-geographies';
+import { LOADED_SETS, STATE_ROWS, US_STATES } from '../../test/fixtures/map-geographies';
+import { chartProject, pastedProject } from '../../test/generate/charts';
+import { rankingTable } from '../../test/generate/tables-series';
 import { attachGeography } from '../geography/attach';
 import type { BundledGeographyId, GeographyLookup } from '../geography/types';
 import { newChartFromText } from '../new-chart';
@@ -18,10 +15,17 @@ import { applyOperation } from './apply';
 import { geographyNeededBy } from './geography-needs';
 import type { OperationCall } from './types';
 
-const table = newChartFromText(csvFormat(STATE_ROWS));
+const sourceTable = rankingTable({
+  entityNames: STATE_ROWS.map((row) => String(row.State)),
+  order: 'unsorted',
+});
+const table = pastedProject(sourceTable);
 /** A US states map as a saved file gives it back, its boundaries not attached. */
-const waitingMap = parseProject(serializeProject(choroplethProject()));
+const waitingMap = parseProject(
+  serializeProject(chartProject('choropleth', { table: sourceTable, refine: 0 })),
+);
 
+// These cities pin the two states available in LOADED_SETS; citiesTable cannot pin cities.
 const cities = newChartFromText(
   'City,State,Lat,Lon,Visits\nAustin,Texas,30.27,-97.74,120\nColumbus,Ohio,39.96,-83,80',
 );

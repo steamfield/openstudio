@@ -6,6 +6,7 @@ import { onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
 import type { ProviderRequest, ProviderResponse } from './fake-provider';
 import type { Accounts, AddedMember, LinkFields } from './local-server-process';
+import { routeServedPage } from './network/studio-server';
 
 /** Options for the spawned accounts process and external provider fake. */
 export interface AccountsOptions {
@@ -25,26 +26,6 @@ export interface UsageSeed {
 }
 
 type LocalTag = ServerTag & { port: number };
-
-/**
- * Sends the editor's `./` page fetch, which a token or CSRF refresh makes, to the served page of
- * the server `key` names while `serving()` is true, so the refresh reads that server's current
- * tag. Installed before the app opens its store, which keeps the fetch it finds. Returns the
- * restore.
- */
-function routeServedPage(key: string, serving: () => boolean = () => true): () => void {
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = (input, init) =>
-    input === './' && serving()
-      ? originalFetch('/_studio/__served-page', {
-          ...init,
-          headers: { ...Object.fromEntries(new Headers(init?.headers)), 'X-OpenStudio-Token': key },
-        })
-      : originalFetch(input, init);
-  return () => {
-    globalThis.fetch = originalFetch;
-  };
-}
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
@@ -102,10 +83,9 @@ export async function localServer() {
   // Until a restart changes the token, a refresh sees the test page, as tests that answer the
   // page fetch themselves expect.
   let pageServed = false;
-  const restoreFetch = routeServedPage(tag.token, () => pageServed);
+  routeServedPage(tag.token, () => pageServed);
   onTestFinished(async () => {
     meta.remove();
-    restoreFetch();
     await commands.localDispose(tag.token);
   });
   document.head.append(meta);
@@ -174,10 +154,9 @@ function randomToken(): string {
 export async function accountsServer(options: AccountsOptions = {}) {
   const { key, accounts } = await commands.accountsStart(options);
   const meta = document.createElement('meta');
-  const restoreFetch = routeServedPage(key);
+  routeServedPage(key);
   onTestFinished(async () => {
     meta.remove();
-    restoreFetch();
     await commands.localDispose(key);
   });
   if (!accounts) throw new Error('The accounts server did not return member credentials.');

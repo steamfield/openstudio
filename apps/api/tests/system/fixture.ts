@@ -1,18 +1,18 @@
 /** Builds accounts-mode System requests over real sessions, SQLite and temporary files. */
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import type { AccountsDeps } from '../../src/accounts/deps';
 import { createApp } from '../../src/app';
 import { createLogger } from '../../src/logging';
 import type { DiskSpace } from '../../src/system';
+import { tempFolder } from '../helpers/temp-folder';
 
 /** Creates a fixed three-byte data folder and a configurable System app.
  * @throws Filesystem errors when temporary data cannot be created or removed.
  */
 export async function systemFixture(accounts: AccountsDeps, suffix = '') {
-  const folder = await mkdtemp(join(tmpdir(), `openstudio-system-${suffix}`));
+  const folder = tempFolder(`openstudio-system-${suffix}`);
   await writeFile(join(folder, 'data'), 'abc');
   const backupDirectory = join(folder, 'backups');
   const records: Record<string, unknown>[] = [];
@@ -51,6 +51,5 @@ export async function systemFixture(accounts: AccountsDeps, suffix = '') {
     backupDirectory,
     records,
     app,
-    cleanup: () => rm(folder, { recursive: true, force: true }),
   };
 }

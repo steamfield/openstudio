@@ -1,4 +1,3 @@
-import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
@@ -6,43 +5,11 @@ import { demoEntry } from '../../../demo';
 import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describe-demo';
 import { preferReducedMotion } from '../../../demo/test/landing-demo';
 import '../../../styles/global.css';
+import { read, server } from '../../../test/share-panel';
 import Component from './EmbedOnYourSite';
 import { ID, SCRIPT, TITLE } from './embed-on-your-site';
 
 beforeEach(() => page.viewport(1280, 900));
-function read(root: Element) {
-  const panel = root.querySelector('fieldset[aria-label="Editor"]');
-  if (!panel) throw new Error('No Editor panel');
-  return [...panel.querySelectorAll<HTMLElement>('h3,a[href],button,input,pre')].map((element) => {
-    const input = element instanceof HTMLInputElement;
-    const described = element.getAttribute('aria-describedby');
-    return {
-      role: element.getAttribute('role') ?? (input ? element.type : element.tagName.toLowerCase()),
-      name: (
-        element.getAttribute('aria-label') ??
-        (input ? element.labels?.[0]?.textContent : element.textContent) ??
-        ''
-      ).trim(),
-      value: described
-        ? document.getElementById(described)?.textContent
-        : input
-          ? ['radio', 'checkbox'].includes(element.type)
-            ? element.checked
-            : element.value
-          : (element.getAttribute('aria-current') ?? element.getAttribute('aria-expanded') ?? ''),
-    };
-  });
-}
-function server() {
-  const root = document.createElement('div');
-  root.innerHTML = renderToString(<Component />);
-  document.body.append(root);
-  try {
-    return read(root);
-  } finally {
-    root.remove();
-  }
-}
 async function reset(root: Locator) {
   const undo = root.getByRole('button', { name: 'Undo', exact: true });
   while (!(undo.element() as HTMLButtonElement).disabled) await undo.click();
@@ -53,7 +20,7 @@ async function reset(root: Locator) {
     .click();
 }
 function dataState() {
-  return server().map((control) =>
+  return server(<Component />).map((control) =>
     control.name === 'Site address'
       ? { ...control, value: '' }
       : control.role === 'pre'
@@ -91,7 +58,7 @@ async function mount({ autoplay = false, label = ID, timing, script }: DemoRende
 }
 describeDemo(demoEntry(ID), {
   script: SCRIPT,
-  server,
+  server: () => server(<Component />),
   render: mount,
   edited: () => dataState(),
   captions: (view) =>

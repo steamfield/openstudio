@@ -214,6 +214,17 @@ export function holdClock({
   onTestFinished(releaseClock);
 }
 
+/** Holds cursor movement between explicit playback steps, so a reader's gesture cannot race GSAP. */
+export async function holdDemoMotion(): Promise<void> {
+  const { gsap } = await loadMotionTools();
+  const timeline = gsap.globalTimeline;
+  const paused = timeline.paused();
+  timeline.pause();
+  onTestFinished(() => {
+    timeline.paused(paused);
+  });
+}
+
 /** Records every focus move during playback, including a synchronous move and restore. */
 export function recordFocusMoves() {
   const moves: string[] = [];
@@ -249,8 +260,11 @@ async function stepPlayback(ms: number, stepMs: number, finished: () => boolean)
 }
 
 /** Advances both playback clocks by a measured duration, preserving intermediate renders. */
-export async function advanceDemoClock(ms: number): Promise<void> {
-  await stepPlayback(ms, 16, () => false);
+export async function advanceDemoClock(
+  ms: number,
+  { stepMs = 16 }: { stepMs?: number } = {},
+): Promise<void> {
+  await stepPlayback(ms, stepMs, () => false);
 }
 
 /**
@@ -299,7 +313,7 @@ async function resolved(root: HTMLElement, target: DemoTarget): Promise<HTMLElem
 
 /** True when a mouse pointed at the middle of `element` would land on it. */
 function underTheMouse(element: HTMLElement): boolean {
-  element.scrollIntoView({ block: 'center' });
+  element.scrollIntoView({ block: 'center', behavior: 'instant' });
   const box = element.getBoundingClientRect();
   const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
   return hit !== null && element.contains(hit);
@@ -351,7 +365,7 @@ export async function walkScript(
     } else if (step.kind === 'drag') {
       const element = await resolved(root, step.target);
       elements.push(element);
-      element.scrollIntoView({ block: 'center' });
+      element.scrollIntoView({ block: 'center', behavior: 'instant' });
       let by: DemoOffset | undefined;
       await expect
         .poll(() => {

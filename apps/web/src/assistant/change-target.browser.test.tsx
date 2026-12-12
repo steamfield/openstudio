@@ -3,29 +3,20 @@
 import type { OperationCall } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { rates } from '@openstudio/core/test/fixtures/phase-3-projects';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, test } from 'vitest';
 import { connectEndpoint, recordedReply } from '../test/assistant';
 import { annotatedProject } from '../test/fixtures/annotate-projects';
+import { stubCustomModel } from '../test/network/models';
 import { renderStudio } from '../test/studio';
 import { readDocument, sectionHead } from '../test/visualize-step';
 import { forgetKey } from './keys/vault';
 
 afterEach(async () => {
   await forgetKey('custom');
-  vi.restoreAllMocks();
 });
 
 function provider(call: OperationCall) {
-  const responses = recordedReply(call);
-  const original = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    const next = responses.shift();
-    if (!next) throw new Error('Missing recorded response.');
-    return next();
-  });
+  stubCustomModel(recordedReply(call));
 }
 
 async function connected(project: StudioProject, call: OperationCall) {

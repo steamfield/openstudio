@@ -2,7 +2,7 @@
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
-import { run } from '../../test/fixtures/operation-assertions';
+import { applyOk, run } from '../../test/fixtures/operation-assertions';
 import { countriesProject, countriesTable } from '../../test/table-fixtures';
 import type { StudioProject } from '../project';
 import type { OperationName } from './types';
@@ -11,9 +11,7 @@ const joined = { ref: 'column:joined' };
 
 /** Applies `name` to `project`, failing the test with the refusal's message when it does not apply. */
 function apply(project: StudioProject, name: OperationName, input: unknown): StudioProject {
-  const result = run(project, name, input);
-  if (!result.ok) throw new Error(result.message);
-  return result.project;
+  return applyOk(project, name, input).project;
 }
 
 /** The countries project with its Joined column formatted as `%b %Y`. */

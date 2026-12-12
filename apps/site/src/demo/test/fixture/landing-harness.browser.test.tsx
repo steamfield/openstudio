@@ -1,6 +1,6 @@
 /** A landing harness with a zero-argument renderer and an island with no test-only props. */
 import { within } from '@testing-library/dom';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { renderToString } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { page } from 'vitest/browser';
@@ -20,7 +20,7 @@ import {
 } from '../..';
 import { playCalls } from '../../state/demo-history';
 import { describeDemo, type LandingHarness, walkDemoAsReader } from '../describe-demo';
-import { preferReducedMotion } from '../landing-demo';
+import { preferReducedMotion, walkScript } from '../landing-demo';
 import { context, fieldCall, fieldValue, start } from './state';
 
 const SCRIPT: readonly DemoStep[] = [
@@ -123,6 +123,33 @@ const HARNESS: LandingHarness<ReturnType<typeof read>> = {
 };
 
 describeDemo(ENTRY, HARNESS);
+
+it('the reader walk clicks a scrolled target with the mouse', async () => {
+  function ScrollingFixture() {
+    const [gesture, setGesture] = useState('Waiting');
+    return (
+      <section aria-label="Reader scrolling fixture">
+        <div style={{ height: 180, overflowY: 'auto', scrollBehavior: 'smooth' }}>
+          <div style={{ height: 1200 }} />
+          <button
+            type="button"
+            onClick={(event) => setGesture(event.detail > 0 ? 'Mouse' : 'Keyboard')}
+          >
+            Far target
+          </button>
+        </div>
+        <output aria-label="Last gesture">{gesture}</output>
+      </section>
+    );
+  }
+  const view = await render(<ScrollingFixture />);
+  const root = view.getByRole('region', { name: 'Reader scrolling fixture', exact: true });
+  await expect.element(root).toBeVisible();
+  const element = root.element();
+  if (!(element instanceof HTMLElement)) throw new TypeError('A reader fixture must be HTML.');
+  await walkScript(element, [click({ role: 'button', name: 'Far target' })]);
+  await expect.poll(() => root.getByLabelText('Last gesture').element().textContent).toBe('Mouse');
+});
 
 it.each([
   {

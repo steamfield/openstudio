@@ -1,54 +1,10 @@
 /** Checks the write barrier through real store operations and snapshot payloads. */
 
-import { afterEach, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import * as fs from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { createBackups } from '../../src/backup';
 import { createFileStore } from '../../src/file-store/file-store';
-
-const NOW = Date.parse('2026-12-08T14:03:22.123Z');
-const cleanups: (() => Promise<unknown> | undefined)[] = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
-});
-
-/** Creates a temporary folder and registers its cleanup.
- * @throws Filesystem errors when creating the folder fails.
- */
-async function temp() {
-  const folder = await fs.mkdtemp(join(tmpdir(), 'openstudio-backup-'));
-  cleanups.push(() => fs.rm(folder, { recursive: true, force: true }));
-  return folder;
-}
-
-/** Creates a real chart store and a fixed-clock backup service.
- * @throws Filesystem and store errors when initialization fails.
- */
-async function fixture() {
-  const folder = await temp();
-  const store = await createFileStore(folder, { now: () => NOW });
-  cleanups.push(() => store.close());
-  const directory = join(folder, 'backups');
-  const backups = createBackups({
-    folder,
-    directory,
-    store,
-    db: null,
-    now: () => NOW,
-    version: 'test',
-  });
-  return { folder, directory, store, backups };
-}
-
-/** Creates valid chart text whose title identifies its revision. */
-function chart(title = 'Original') {
-  const project = newProject(structuredClone(revenueSpec));
-  project.spec.chrome = { ...project.spec.chrome, title };
-  return JSON.stringify(project, null, 2);
-}
+import { chart, cleanups, fixture, NOW, temp } from './backup.test-support';
 
 test('hold drains prior writes, allows reads, and defers later puts and watcher changes', async () => {
   const { store, folder } = await fixture();

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { createOpenDataClient } from './client';
-import { BASE, fakeFetch, json } from './client.test-support';
+import { answerOpenData, BASE, json } from './client.test-support';
 
 const RENT = {
   provider: 'hud',
@@ -29,7 +29,7 @@ const RENT = {
 
 describe('discover', () => {
   it('posts the queries to batch discover without a key and reads results, hints and the remaining count', async () => {
-    const { fetch, sent } = fakeFetch(() =>
+    const log = answerOpenData(() =>
       json(
         {
           query_results: [],
@@ -49,15 +49,15 @@ describe('discover', () => {
         { headers: { 'X-RateLimit-Remaining': '7' } },
       ),
     );
-    const client = createOpenDataClient({ baseUrl: `${BASE}/`, fetch });
+    const client = createOpenDataClient({ baseUrl: `${BASE}/` });
 
     const result = await client.discover(['median rent by state'], { limitPerQuery: 3 });
 
-    expect(sent).toEqual([
+    expect(await log.sent()).toEqual([
       {
         url: `${BASE}/v1/discover/batch`,
         method: 'POST',
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        headers: { accept: 'application/json', 'content-type': 'application/json' },
         body: { queries: ['median rent by state'], limit_per_query: 3 },
       },
     ]);
@@ -99,7 +99,7 @@ describe('discover', () => {
   });
 
   it('skips dataset references that cannot be selected or linked safely', async () => {
-    const { fetch } = fakeFetch(() =>
+    answerOpenData(() =>
       json({
         datasets: [
           { provider: '../fred', slug: 'gdp' },
@@ -110,7 +110,7 @@ describe('discover', () => {
         ],
       }),
     );
-    const client = createOpenDataClient({ baseUrl: BASE, fetch });
+    const client = createOpenDataClient({ baseUrl: BASE });
 
     expect(await client.discover(['gdp'], {})).toEqual({
       datasets: [
@@ -130,18 +130,19 @@ describe('discover', () => {
   });
 
   it('sends the key as a bearer token and leaves remaining out when the header is absent', async () => {
-    const { fetch, sent } = fakeFetch(() => json({ datasets: [] }));
-    const client = createOpenDataClient({ baseUrl: BASE, fetch });
+    const log = answerOpenData(() => json({ datasets: [] }));
+    const client = createOpenDataClient({ baseUrl: BASE });
 
     const result = await client.discover(['gdp'], { key: 'od_live_abc' });
 
-    expect(sent[0]?.headers.Authorization).toBe('Bearer od_live_abc');
-    expect(sent[0]?.body).toEqual({ queries: ['gdp'], limit_per_query: 5 });
+    const [sent] = await log.sent();
+    expect(sent?.headers.authorization).toBe('Bearer od_live_abc');
+    expect(sent?.body).toEqual({ queries: ['gdp'], limit_per_query: 5 });
     expect(result).toEqual({ datasets: [], joinHints: [] });
   });
 
   it('reads the agency, the covered years and the last sync when OpenData sends them', async () => {
-    const { fetch } = fakeFetch(() =>
+    answerOpenData(() =>
       json({
         datasets: [
           {
@@ -163,7 +164,7 @@ describe('discover', () => {
         ],
       }),
     );
-    const client = createOpenDataClient({ baseUrl: BASE, fetch });
+    const client = createOpenDataClient({ baseUrl: BASE });
 
     const { datasets } = await client.discover(['gdp'], {});
 
@@ -205,7 +206,7 @@ describe('discover', () => {
 
 describe('query and metadata', () => {
   it('posts a columnar cross-dataset query with the row limit and reads the result', async () => {
-    const { fetch, sent } = fakeFetch(() =>
+    const log = answerOpenData(() =>
       json({
         columns: ['state', 'rent'],
         types: ['VARCHAR', 'DOUBLE'],
@@ -216,7 +217,7 @@ describe('query and metadata', () => {
         warnings: ['Result truncated'],
       }),
     );
-    const client = createOpenDataClient({ baseUrl: BASE, fetch });
+    const client = createOpenDataClient({ baseUrl: BASE });
 
     const result = await client.query(
       'SELECT state, avg(fmr_2br) AS rent FROM hud/fair-market-rents WHERE year = ? GROUP BY 1',
@@ -227,14 +228,14 @@ describe('query and metadata', () => {
       },
     );
 
-    expect(sent).toEqual([
+    expect(await log.sent()).toEqual([
       {
         url: `${BASE}/v1/query`,
         method: 'POST',
         headers: {
-          Accept: 'application/json',
-          Authorization: 'Bearer od_live_abc',
-          'Content-Type': 'application/json',
+          accept: 'application/json',
+          authorization: 'Bearer od_live_abc',
+          'content-type': 'application/json',
         },
         body: {
           sql: 'SELECT state, avg(fmr_2br) AS rent FROM hud/fair-market-rents WHERE year = ? GROUP BY 1',
@@ -262,13 +263,13 @@ describe('query and metadata', () => {
     '1.5',
     '1e999',
   ])('uses the returned rows when row_count is not a non-negative integer: %s', async (rowCount) => {
-    const { fetch } = fakeFetch(
+    answerOpenData(
       () =>
         new Response(
           `{"columns":["value"],"types":["INT"],"rows":[[1],[2]],"row_count":${rowCount}}`,
         ),
     );
-    const client = createOpenDataClient({ baseUrl: BASE, fetch });
+    const client = createOpenDataClient({ baseUrl: BASE });
 
     expect(
       await client.query('SELECT value FROM fred/gdp', [], {
@@ -287,15 +288,15 @@ describe('query and metadata', () => {
 
   it('reads a dataset’s metadata with the key', async () => {
     const meta = { name: 'Fair Market Rents', columns: [{ name: 'state' }] };
-    const { fetch, sent } = fakeFetch(() => json(meta));
-    const client = createOpenDataClient({ baseUrl: BASE, fetch });
+    const log = answerOpenData(() => json(meta));
+    const client = createOpenDataClient({ baseUrl: BASE });
 
     expect(await client.datasetMeta('hud/fair-market-rents', { key: 'od_live_abc' })).toEqual(meta);
-    expect(sent).toEqual([
+    expect(await log.sent()).toEqual([
       {
         url: `${BASE}/v1/datasets/hud/fair-market-rents/meta`,
         method: 'GET',
-        headers: { Accept: 'application/json', Authorization: 'Bearer od_live_abc' },
+        headers: { accept: 'application/json', authorization: 'Bearer od_live_abc' },
         body: undefined,
       },
     ]);

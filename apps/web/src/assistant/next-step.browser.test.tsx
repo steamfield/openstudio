@@ -1,21 +1,20 @@
 /** Rows-to-chart guidance through the real editor, sessions and external network boundary. */
 import { newChartFromText, pendingTableProject } from '@openstudio/core/new-chart';
 import { parseProject } from '@openstudio/core/project';
-import { beforeAll, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeAll, expect, it, onTestFinished } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
 import { openSentOptions, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
+import { buildFindDataChart, findDataKeys, proposalAnswers, sendFindData } from '../test/find-data';
+import { annotatedProject } from '../test/fixtures/annotate-projects';
 import {
-  buildFindDataChart,
-  findDataKeys,
+  answerHosts,
+  hostIn,
   modelText,
   modelTools,
-  proposalAnswers,
-  sendFindData,
   stubFindDataModel,
-} from '../test/find-data';
-import { annotatedProject } from '../test/fixtures/annotate-projects';
+} from '../test/network/models';
 import { candidates, openData } from '../test/one-composer';
 import { renderStudio } from '../test/studio';
 import { sectionHead } from '../test/visualize-step';
@@ -210,11 +209,8 @@ it('empty guidance explains a missing model and is removed in a viewer', async (
   await findDataKeys({ model: false });
   await forgetKey('openrouter');
   await keepKey('openrouter', 'test-openrouter-key', { remember: false });
-  const original = globalThis.fetch;
   const bodies: unknown[] = [];
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('https://openrouter.ai/')) return original(input, init);
+  answerHosts(hostIn('openrouter.ai'), async (request) => {
     if (request.method === 'GET')
       return Response.json({
         data: [{ id: 'test-model', name: 'Test model', supported_parameters: ['tools'] }],
@@ -224,7 +220,6 @@ it('empty guidance explains a missing model and is removed in a viewer', async (
   });
   onTestFinished(async () => {
     await forgetKey('openrouter');
-    vi.unstubAllGlobals();
   });
   const model = { bodies };
   const studio = await renderStudio({
@@ -379,7 +374,7 @@ it('A stale change row explains itself under the row', async () => {
   await change.click();
   const row = changes.getByRole('group', { name: 'Edit the note “Later”', exact: true });
   await expect
-    .poll(() => row.element().textContent)
+    .poll(() => row.query()?.textContent)
     .toBe('Edit the note “Later”That part of the chart is gone.');
   await expect
     .element(studio.getByRole('region', { name: 'Notification', exact: true }))
@@ -387,10 +382,10 @@ it('A stale change row explains itself under the row', async () => {
   await changes
     .getByRole('button', { name: 'Set the title to “A chart title”', exact: true })
     .click();
-  await expect.poll(() => row.element().textContent).toBe('Edit the note “Later”');
+  await expect.poll(() => row.query()?.textContent).toBe('Edit the note “Later”');
   await change.click();
   await expect
-    .poll(() => row.element().textContent)
+    .poll(() => row.query()?.textContent)
     .toBe('Edit the note “Later”That part of the chart is gone.');
   await panel.getByRole('button', { name: 'Assistant options', exact: true }).click();
   await studio.getByRole('menuitem', { name: 'New conversation', exact: true }).click();
@@ -437,7 +432,9 @@ it.each([
   const row = panel
     .getByRole('list', { name: 'What changed', exact: true })
     .getByRole('group', { name: label, exact: true });
-  await expect.poll(() => row.element().textContent).toBe(label);
+  // A missing row is normal while the reply runs. Avoid building a full page error
+  // snapshot on every poll, which competes with the streamed reply on a busy host.
+  await expect.poll(() => row.query()?.textContent).toBe(label);
   await expect
     .element(panel.getByRole('log', { name: 'Conversation', exact: true }))
     .toHaveAttribute('aria-busy', 'false');
@@ -470,7 +467,7 @@ it.each([
         .getByRole('button', { name: 'Clear the mark', exact: true }),
     )
     .toBeVisible();
-  await expect.poll(() => row.element().textContent).toBe(label);
+  await expect.poll(() => row.query()?.textContent).toBe(label);
   await expect
     .element(studio.getByRole('region', { name: 'Notification', exact: true }))
     .not.toBeInTheDocument();

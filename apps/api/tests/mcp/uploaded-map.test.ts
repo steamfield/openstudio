@@ -4,8 +4,7 @@
  * The server's loader rejects every set, so a test that needed one would fail.
  */
 import { afterEach, expect, test } from 'bun:test';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { StaticFont } from '@opendata-ai/openchart-vanilla/static-png';
 import { GeographyLoadError } from '@openstudio/core/errors';
@@ -23,6 +22,7 @@ import { createFileStore, type FileStore } from '../../src/file-store/file-store
 import { saveChart } from '../../src/mcp/chart-target';
 import { createRenderDeps } from '../../src/mcp/render';
 import { mcpClient } from '../helpers/mcp-client';
+import { tempFolder } from '../helpers/temp-folder';
 
 const fonts: StaticFont[] = await Promise.all(
   FONT_FILES.map(async (face) => ({
@@ -46,13 +46,12 @@ const unreachable = (id: BundledGeographyId): Promise<LoadedGeography> =>
   );
 
 async function workspace() {
-  const folder = await mkdtemp(join(tmpdir(), 'openstudio-mcp-upload-'));
+  const folder = tempFolder('openstudio-mcp-upload-');
   const store = (await createFileStore(folder, { now: () => 100 })) as FileStore;
   const fixture = await mcpClient({ era: 'modern', store, render, loadGeography: unreachable });
   cleanups.push(async () => {
     await fixture.client.close();
     await store.close();
-    await rm(folder, { recursive: true, force: true });
   });
   return { ...fixture, folder };
 }

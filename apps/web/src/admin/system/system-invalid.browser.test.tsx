@@ -1,26 +1,15 @@
 /** Exercises pending and signed-out System requests at the HTTP boundary. */
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { accountsServer } from '../../test/local-server';
+import { network } from '../../test/network/browser';
+import { holdStudioAnswer, holdStudioRequest } from '../../test/network/studio-server';
 import { renderStudio } from '../../test/studio';
-
-/** Holds a real System response until the test releases it. */
-function holdSystemAnswer(released: Promise<void>) {
-  const send = globalThis.fetch;
-  onTestFinished(() => {
-    globalThis.fetch = send;
-  });
-  globalThis.fetch = async (input, init) => {
-    const response = await send(input, init);
-    if (String(input).endsWith('/_studio/v1/admin/system')) await released;
-    return response;
-  };
-}
 
 test('status loading is announced until the real response is released', async () => {
   await accountsServer();
   const held = Promise.withResolvers<void>();
   onTestFinished(() => held.resolve());
-  holdSystemAnswer(held.promise);
+  network.use(holdStudioAnswer('/admin/system', held.promise));
   const studio = await renderStudio({ hash: '#/admin/system' });
   await expect
     .poll(() =>
@@ -45,22 +34,16 @@ test('status loading is announced until the real response is released', async ()
 
 test('a signed-out status response refuses all sections without logging a disk warning', async () => {
   const server = await accountsServer();
-  const send = globalThis.fetch;
   const held = Promise.withResolvers<void>();
   const requested = Promise.withResolvers<void>();
   const logged = vi.spyOn(console, 'error');
   onTestFinished(() => {
     held.resolve();
     logged.mockRestore();
-    globalThis.fetch = send;
   });
-  globalThis.fetch = async (input, init) => {
-    if (String(input).endsWith('/_studio/v1/admin/system')) {
-      requested.resolve();
-      await held.promise;
-    }
-    return send(input, init);
-  };
+  network.use(
+    holdStudioRequest('/admin/system', held.promise, { onHeld: () => requested.resolve() }),
+  );
   const studio = await renderStudio({ hash: '#/admin/system' });
   await requested.promise;
   await server.signOut(server.accounts.admin.email);

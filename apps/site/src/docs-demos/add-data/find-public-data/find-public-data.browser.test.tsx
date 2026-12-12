@@ -1,5 +1,6 @@
+import { logRequests } from '@openstudio/test-network/request-log';
 import { renderToString } from 'react-dom/server';
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { type Locator, page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { demoEntry } from '../../../demo';
@@ -7,6 +8,7 @@ import { type DemoRenderOptions, describeDemo } from '../../../demo/test/describ
 import { holdClock, playUntil, preferReducedMotion } from '../../../demo/test/landing-demo';
 import { FAST_TIMING } from '../../../demo/test/timing';
 import { demoContext, runOperation } from '../../../lib/studio-demo';
+import { network } from '../../../test/network';
 import '../../../styles/global.css';
 import FindPublicData from './FindPublicData';
 import {
@@ -183,19 +185,10 @@ describe('Find public data', () => {
   it('plays the recorded search and transcript without sending a network request', async () => {
     holdClock({ script: FIND_PUBLIC_DATA_SCRIPT, timing: FAST_TIMING });
     const view = await mount({ timing: FAST_TIMING });
-    const sent: string[] = [];
-    const original = globalThis.fetch;
-    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-      const url = String(input instanceof Request ? input.url : input);
-      if (/tryopendata|chat\/completions/.test(url)) {
-        sent.push(url);
-        return Promise.resolve(Response.json({}));
-      }
-      return original(input, init);
-    });
-    onTestFinished(() => spy.mockRestore());
+    // An unanswered request would fail the test; the log also pins the OpenData and model hosts.
+    const log = logRequests(network, (url) => /tryopendata|chat\/completions/.test(url.href));
     await view.root.getByRole('button', { name: 'Play demo', exact: true }).click();
     await playUntil(view.root.getByRole('button', { name: 'Replay demo', exact: true }));
-    expect({ sent, state: view.read() }).toEqual({ sent: [], state: server() });
+    expect({ sent: await log.sent(), state: view.read() }).toEqual({ sent: [], state: server() });
   });
 });

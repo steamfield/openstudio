@@ -3,6 +3,7 @@ import { playwright } from '@vitest/browser-playwright';
 import type { UserConfig } from 'vite';
 import { defineConfig, defineProject, mergeConfig } from 'vitest/config';
 import type { BrowserCommand } from 'vitest/node';
+import { browserMemoryCommands } from '../../scripts/vitest-browser-memory';
 import { localServerCommands, localServerProxy } from './src/test/local-server-commands';
 import vite from './vite.config';
 
@@ -35,7 +36,12 @@ function reactBuild(environment: NodeJS.ProcessEnv): UserConfig {
 export const projects = [
   defineProject({
     root: import.meta.dirname,
-    test: { name: 'web-node', environment: 'node', include: ['src/**/*.test.ts'] },
+    test: {
+      name: 'web-node',
+      environment: 'node',
+      include: ['src/**/*.test.ts'],
+      setupFiles: ['src/test/network/node-setup.ts'],
+    },
   }),
   defineProject(
     mergeConfig(mergeConfig(vite, reactBuild(process.env)), {
@@ -50,14 +56,24 @@ export const projects = [
         },
       },
       define: { 'process.env.VIRT_ON': JSON.stringify('1') },
-      // vitest-browser-react and the tests load react-dom after the first scan. On a cold optimizer
-      // cache (CI, or any config change) Vite then re-optimizes and reloads the test page
-      // mid-run, and the reloaded files fail with "Vitest failed to find the current suite".
-      optimizeDeps: { include: ['react-dom', 'react-dom/client'] },
+      // vitest-browser-react and the tests load react-dom, and the setup file MSW, after the first
+      // scan. On a cold optimizer cache (CI, or any config change) Vite then re-optimizes and
+      // reloads the test page mid-run, and the reloaded files fail with "Vitest failed to find
+      // the current suite".
+      optimizeDeps: {
+        include: [
+          'react-dom',
+          'react-dom/client',
+          'msw',
+          'msw/experimental',
+          '@mswjs/interceptors/fetch',
+          '@mswjs/interceptors/XMLHttpRequest',
+        ],
+      },
       test: {
         name: 'web-browser',
         include: ['src/**/*.browser.test.tsx'],
-        setupFiles: ['src/test/browser-setup.ts'],
+        setupFiles: ['../../scripts/vitest-browser-memory-setup.ts', 'src/test/browser-setup.ts'],
         // expect.poll and expect.element give up after 1 s by default. CI runs the suite in
         // six shards on small Linux runners, where an autosave or a render behind a wait
         // passes that while the rr hosts never do. A failing wait still fails at 5 s.
@@ -70,6 +86,7 @@ export const projects = [
         browser: {
           enabled: true,
           commands: {
+            ...browserMemoryCommands,
             ...localServerCommands,
             // Chromium's media setting is otherwise fixed for the run; this reaches matchMedia
             // and CSS @media rules alike. `apps/web/src/test/reduced-motion.ts` wraps it.
@@ -80,7 +97,12 @@ export const projects = [
               await page.emulateMedia({ reducedMotion });
             }) satisfies BrowserCommand<['reduce' | 'no-preference' | null]>,
           },
-          provider: playwright(),
+          // Concurrent Linux shards share a memory limit that Chromium cannot see. Collect
+          // renderer heaps before that limit stalls every page, while retaining ample room
+          // for the 1,200-row editor regressions.
+          provider: playwright({
+            launchOptions: { args: ['--js-flags=--max-old-space-size=512'] },
+          }),
           instances: [{ browser: 'chromium' }],
           headless: true,
         },

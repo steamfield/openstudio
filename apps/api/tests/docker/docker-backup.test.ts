@@ -3,19 +3,11 @@ import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { readServerTag } from '@openstudio/library/location';
+import { chart } from '../backup/backup.test-support';
 import { PASSWORD } from '../helpers/accounts';
 import { dockerHarness, root } from '../helpers/docker';
 import { processHarness } from '../helpers/process';
-
-/** Creates valid chart text whose title identifies its revision. */
-function chart(title = 'Original') {
-  const project = newProject(structuredClone(revenueSpec));
-  project.spec.chrome = { ...project.spec.chrome, title };
-  return JSON.stringify(project, null, 2);
-}
 
 const harness = processHarness();
 const containers = dockerHarness(harness);

@@ -1,6 +1,6 @@
 /** Covers a running local command: signals and shutdown, a second command on a live folder, first-launch seeding, trash purging and a removed folder. */
 import { afterEach, expect, test } from 'bun:test';
-import { chmod, readdir, readFile, realpath, rm } from 'node:fs/promises';
+import { readdir, readFile, realpath, rm } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
@@ -17,7 +17,6 @@ import { freePort } from '../helpers/process';
 import { until } from '../helpers/until';
 import {
   assetsIn,
-  folders,
   launch,
   launchAvailable,
   listen,
@@ -42,10 +41,6 @@ afterEach(async () => {
       server.close((error) => (error ? reject(error) : done())),
     );
   for (const server of upstreams.splice(0)) await server.close();
-  for (const folder of folders.splice(0)) {
-    await chmod(folder, 0o700);
-    await rm(folder, { recursive: true, force: true });
-  }
 });
 
 async function waitForListenerClose(port: number): Promise<void> {

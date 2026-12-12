@@ -7,7 +7,7 @@ import { applyOperations } from '@openstudio/core/operations/apply';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { deleteDB } from 'idb';
-import { expect, onTestFinished, vi } from 'vitest';
+import { expect, onTestFinished } from 'vitest';
 import { createCommands } from '../editor/commands/commands';
 import {
   type EditorAction,
@@ -16,6 +16,7 @@ import {
   initialEditorState,
 } from '../editor/state/state';
 import { commandDeps } from '../test/command-deps';
+import { abortError, stubCustomModel } from '../test/network/models';
 import { type AssistantSession, createAssistantSession } from './assistant-session';
 import { KEYS_DATABASE } from './keys/vault-names';
 
@@ -35,12 +36,6 @@ export type ChatStep =
   | RecordedExchange
   | 'hold'
   | { after: Promise<void>; exchange: RecordedExchange };
-
-export function abortError(signal: AbortSignal): Error {
-  return signal.reason instanceof Error
-    ? signal.reason
-    : new DOMException('The operation was aborted.', 'AbortError');
-}
 
 export function replay(exchange: RecordedExchange, signal: AbortSignal): Response {
   const frames = exchange.events.map(({ frame }) => frame);
@@ -68,19 +63,11 @@ export function heldStream(signal: AbortSignal): Response {
  * last step. Returns the chat request bodies it received and whether a stream is being held.
  */
 export function stubProvider(steps: readonly ChatStep[]) {
-  const originalFetch = globalThis.fetch;
-  const chatBodies: ChatBody[] = [];
   let held = false;
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init);
-    if (new URL(request.url).origin === location.origin) return originalFetch(input, init);
-    if (request.url.endsWith('/models'))
-      return replay(modelsRecording.exchanges[0], request.signal);
-    chatBodies.push(JSON.parse(await request.text()));
-    const step = steps[chatBodies.length - 1] ?? 'hold';
-    if (step === 'hold') {
+  function answer(step: ChatStep | undefined, signal: AbortSignal): Response | Promise<Response> {
+    if (step === undefined || step === 'hold') {
       held = true;
-      return heldStream(request.signal);
+      return heldStream(signal);
     }
     if ('after' in step) {
       held = true;
@@ -89,7 +76,7 @@ export function stubProvider(steps: readonly ChatStep[]) {
         async start(controller) {
           await step.after;
           try {
-            const response = replay(step.exchange, request.signal);
+            const response = replay(step.exchange, signal);
             controller.enqueue(new Uint8Array(await response.arrayBuffer()));
             controller.close();
           } catch (error) {
@@ -101,11 +88,15 @@ export function stubProvider(steps: readonly ChatStep[]) {
         headers: { 'content-type': 'text/event-stream; charset=utf-8' },
       });
     }
-    return replay(step, request.signal);
-  });
-  onTestFinished(() => {
-    vi.unstubAllGlobals();
-  });
+    return replay(step, signal);
+  }
+  const { bodies: chatBodies } = stubCustomModel<ChatBody>(
+    steps.map((step) => (_body, signal) => answer(step, signal)),
+    {
+      models: (signal) => replay(modelsRecording.exchanges[0], signal),
+      rest: (_body, signal) => answer(undefined, signal),
+    },
+  );
   return { chatBodies, held: () => held };
 }
 

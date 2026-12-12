@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { v1Fixture } from '../../test/fixtures/v1-fixtures';
 import { ProjectFormatError } from '../errors';
-import { parseEnvelope } from './parse';
+import { refusal } from './parse-refusal.test-support';
 import { APP_VERSION, NewerProjectError } from './version';
 
 /** A recipe step of a kind this build does not read, refused by who wrote the file. */
@@ -22,16 +22,6 @@ function savedBy(writtenBy: string): unknown {
     sourceFields: line.sourceFields,
     recipe: [unknownStep],
   };
-}
-
-function refusal(value: unknown): Error {
-  try {
-    parseEnvelope(value);
-  } catch (error) {
-    if (error instanceof Error) return error;
-    throw error;
-  }
-  throw new Error('parseEnvelope accepted the value.');
 }
 
 describe('project format: a step kind this build does not read', () => {

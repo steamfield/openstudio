@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { playwright } from '@vitest/browser-playwright';
 import { getViteConfig } from 'astro/config';
 import { defineProject } from 'vitest/config';
+import { browserMemoryCommands } from '../../scripts/vitest-browser-memory';
 
 /**
  * Browser tests that hold or fail a module request through the page's DevTools session. Files
@@ -35,6 +36,10 @@ function browserProject(
         'react-dom/client',
         'vitest-browser-react',
         '@steamfield/ui/react/agent-demo',
+        'msw',
+        'msw/experimental',
+        '@mswjs/interceptors/fetch',
+        '@mswjs/interceptors/XMLHttpRequest',
       ],
     },
     // Tailwind as the site build runs it, so the islands' @apply styles lay them out in tests too.
@@ -43,12 +48,18 @@ function browserProject(
       name,
       ...files,
       fileParallelism: !serial,
-      setupFiles: ['./src/test/browser-setup.ts'],
+      setupFiles: [
+        '../../scripts/vitest-browser-memory-setup.ts',
+        './src/test/browser-setup.ts',
+        ...(serial ? [] : ['./src/test/network-setup.ts']),
+      ],
       // The same 5 s condition waits the editor's browser tests use on CI's small runners.
       expect: { poll: { timeout: 5_000 } },
       browser: {
+        commands: browserMemoryCommands,
         enabled: true,
-        provider: playwright(),
+        // Match the editor's renderer budget when all six CI shards share the Linux host.
+        provider: playwright({ launchOptions: { args: ['--js-flags=--max-old-space-size=512'] } }),
         instances: [{ browser: 'chromium' }],
         headless: true,
       },

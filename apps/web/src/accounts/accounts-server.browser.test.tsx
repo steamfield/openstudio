@@ -1,11 +1,14 @@
 /** Exercises accounts sessions, proxy isolation and the editor store's page-tag refresh. */
+import { serializeProject } from '@openstudio/core/project';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { SignedOutError } from '@openstudio/library/errors';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { expect, it, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
 import { openStore } from '../store/open-store';
 import { accountsServer } from '../test/local-server';
+import { recordStudioExchanges } from '../test/network/studio-server';
 
 function seededChart() {
   return {
@@ -69,8 +72,16 @@ it('two accounts servers keep their cookies, charts, members and event requests 
   // The second store reads the second server's page tag in this iframe.
   document.querySelector<HTMLMetaElement>('meta[name="openstudio-server"]')?.remove();
   const secondStore = await openStore();
-  const firstRecord = chartFixture('first-chart', { title: 'First workspace' });
-  const secondRecord = chartFixture('second-chart', { title: 'Second workspace' });
+  const firstRecord = chartFixture(
+    'first-chart',
+    { title: 'First workspace' },
+    serializeProject(chartProject('line', { title: 'First workspace' })),
+  );
+  const secondRecord = chartFixture(
+    'second-chart',
+    { title: 'Second workspace' },
+    serializeProject(chartProject('line', { title: 'Second workspace' })),
+  );
   const firstMeta = await firstStore.store.put(firstRecord, { expectedRevision: null });
   const secondMeta = await secondStore.store.put(secondRecord, { expectedRevision: null });
   expect(await first.listCharts()).toEqual({
@@ -108,21 +119,13 @@ it('two accounts servers keep their cookies, charts, members and event requests 
 it('a stale write refreshes the page tag once after Ada signs out and signs in again', async () => {
   const server = await accountsServer();
   const before = await server.listCharts();
-  const send = globalThis.fetch;
-  const traffic: { path: string; status: number }[] = [];
-  onTestFinished(() => {
-    globalThis.fetch = send;
-  });
-  globalThis.fetch = async (input, init) => {
-    const response = await send(input, init);
-    traffic.push({
-      path: typeof input === 'string' ? input.replace(location.origin, '') : String(input),
-      status: response.status,
-    });
-    return response;
-  };
+  const exchanges = recordStudioExchanges();
   const opened = await openStore();
-  const record = chartFixture('reconnected-chart', { title: 'Saved after signing in again' });
+  const record = chartFixture(
+    'reconnected-chart',
+    { title: 'Saved after signing in again' },
+    serializeProject(chartProject('line', { title: 'Saved after signing in again' })),
+  );
   await server.signOut(server.accounts.admin.email);
   await expect(opened.store.list()).rejects.toThrow(SignedOutError);
   const fresh = await server.signIn(server.accounts.admin.email);
@@ -143,7 +146,7 @@ it('a stale write refreshes the page tag once after Ada signs out and signs in a
     },
   ]);
   const stored = await opened.store.put(record, { expectedRevision: null });
-  expect(traffic).toEqual([
+  expect(exchanges.map(({ path, status }) => ({ path, status }))).toEqual([
     { path: '/_studio/v1/charts', status: 401 },
     { path: '/_studio/v1/charts/reconnected-chart', status: 403 },
     { path: '/_studio/v1/charts/reconnected-chart', status: 403 },
@@ -188,7 +191,11 @@ it("member commands use independent sessions and reuse each member's agent token
   });
   const linId =
     me.body !== null && typeof me.body === 'object' && 'id' in me.body ? me.body.id : null;
-  const record = chartFixture('lin-chart', { title: 'Rainfall' });
+  const record = chartFixture(
+    'lin-chart',
+    { title: 'Rainfall' },
+    serializeProject(chartProject('line', { title: 'Rainfall' })),
+  );
   const saved = await lin.request('/charts/lin-chart', {
     method: 'PUT',
     headers: { 'Content-Type': 'text/plain', 'If-None-Match': '*' },

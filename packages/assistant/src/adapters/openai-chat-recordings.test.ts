@@ -1,20 +1,18 @@
 /** OpenAI chat adapter replaying recorded provider streams. */
 import { assistantTools } from '@openstudio/core/assistant/tools';
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import type { TurnEvent, TurnRequest } from '../model-client';
 import { PROVIDERS } from '../providers';
 import { lowerTools } from '../schema-lowering';
+import { expectTurn } from './adapter.test-support';
 import { createOpenAIChatClient } from './openai-chat';
-import { collect, expectTurn, fixture, request, signal } from './openai-chat.test-support';
-
-afterEach(() => vi.unstubAllGlobals());
+import { collect, fixture, request, signal } from './openai-chat.test-support';
 
 it.each([
   'sdk-kimi-k3.1-pro-reasoning.json',
   'acceptance-comment.json',
 ])('merges and resends OpenRouter reasoning while skipping comments: %s', async (name) => {
   const replay = fixture(`openrouter/${name}`);
-  vi.stubGlobal('fetch', replay.fetch);
   const client = createOpenAIChatClient(PROVIDERS.openrouter, { key: 'test-key' });
   const user = client.userMessage('Set the title');
   const firstRequest: TurnRequest = {
@@ -88,7 +86,7 @@ it.each([
     },
   ]);
   expect(
-    replay.requests.map(({ url, method, body }) => {
+    (await replay.sent()).map(({ url, method, body }) => {
       if (!body || typeof body !== 'object') throw new Error('Expected request body');
       const entries = Object.fromEntries(Object.entries(body));
       return {
@@ -143,12 +141,12 @@ it.each([
     },
   ]);
   expect(
-    replay.requests.map(({ headers }) =>
+    (await replay.sent()).map(({ headers }) =>
       Object.entries(headers).filter(([, value]) => value.includes('test-key')),
     ),
   ).toEqual([[['authorization', 'Bearer test-key']], [['authorization', 'Bearer test-key']]]);
   expect(
-    replay.requests.map(({ url, headers }) => ({
+    (await replay.sent()).map(({ url, headers }) => ({
       url: new URL(url).search,
       authorization: headers.authorization,
     })),
@@ -160,7 +158,6 @@ it.each([
 
 it('retains signed and encrypted OpenRouter reasoning on the next request', async () => {
   const replay = fixture('openrouter/acceptance-reasoning-signed-encrypted.json');
-  vi.stubGlobal('fetch', replay.fetch);
   const client = createOpenAIChatClient(PROVIDERS.openrouter, { key: 'test-key' });
   const first = await collect(client, signal());
   const native = {
@@ -220,7 +217,7 @@ it('retains signed and encrypted OpenRouter reasoning on the next request', asyn
       },
     },
   ]);
-  expect(replay.requests[1].body).toMatchObject({
+  expect((await replay.sent())[1].body).toMatchObject({
     messages: [
       { role: 'system', content: 'System instructions' },
       native,

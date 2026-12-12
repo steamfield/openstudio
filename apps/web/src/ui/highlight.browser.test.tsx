@@ -7,29 +7,14 @@ import {
   WARM_ASSISTANT_TIMEOUT,
   warmAssistantPanel,
 } from '../test/assistant';
-import {
-  buildFindDataChart,
-  findDataKeys,
-  modelText,
-  modelTools,
-  RESULT,
-  sendFindData,
-  stubFindDataModel,
-} from '../test/find-data';
+import { buildFindDataChart, findDataKeys, RESULT, sendFindData } from '../test/find-data';
+import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { pressChoice } from '../test/refine-controls';
 import { renderStudio } from '../test/studio';
+import { tokenColor } from '../test/token-color';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
-
-function tokenColor(token: string) {
-  const probe = document.createElement('span');
-  probe.style.color = `var(--${token})`;
-  document.body.append(probe);
-  const color = getComputedStyle(probe).color;
-  probe.remove();
-  return color;
-}
 
 const CHECKED_SQL = "SELECT State FROM fred/unemployment-rate WHERE State = 'Illinois'";
 

@@ -12,9 +12,6 @@ import {
   DATASET,
   FIND_REQUEST,
   findDataKeys,
-  MODEL_BASE,
-  modelText,
-  modelTools,
   OD_KEY,
   PREVIEW_STEP,
   PROPOSAL_STEP,
@@ -23,8 +20,8 @@ import {
   RESULT,
   renderFindDataSession,
   sendSessionFindData,
-  stubFindDataModel,
 } from '../test/find-data';
+import { MODEL_BASE, modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { signupRequiredResponse, stubOpenData, untilAborted } from '../test/opendata';
 import { planReady, queryNetwork } from './find-data-session.test-support';
 import { getOpenDataKey } from './keys/vault';

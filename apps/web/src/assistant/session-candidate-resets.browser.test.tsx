@@ -1,7 +1,7 @@
 /** Pins coordinator resets and cancellation through the real editor and provider boundaries. */
 import candidates from '@openstudio/assistant/test/recordings/openai/session-candidates.json';
 import { sseResponse } from '@openstudio/assistant/test/sse';
-import { beforeAll, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeAll, expect, it, onTestFinished } from 'vitest';
 import {
   connectEndpoint,
   forgetProvider,
@@ -15,8 +15,8 @@ import {
   proposalAnswers,
   RESULT,
   sendFindData,
-  stubFindDataModel,
 } from '../test/find-data';
+import { stubCustomModel, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { renderStudio } from '../test/studio';
 import { preview, readDocument } from '../test/visualize-step';
@@ -80,28 +80,21 @@ it('disconnect keeps only candidates finished before the late provider response'
   await findDataKeys({ model: false, openData: false });
   const held = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
-  const original = globalThis.fetch;
-  let turn = 0;
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith('http://assistant.test/')) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    const index = turn++;
-    if (index === 1) {
-      held.resolve();
-      await release.promise;
-    }
-    const exchange = candidates.exchanges[index];
-    if (!exchange) throw new Error('No recorded candidate response remains.');
-    // The provider may return its answer after cancellation, so the session must reject it.
-    return sseResponse(
-      exchange.events.map(({ frame }) => frame),
-      exchange.status,
-    );
-  });
+  stubCustomModel(
+    candidates.exchanges.map((exchange, index) => async () => {
+      if (index === 1) {
+        held.resolve();
+        await release.promise;
+      }
+      // The provider may return its answer after cancellation, so the session must reject it.
+      return sseResponse(
+        exchange.events.map(({ frame }) => frame),
+        exchange.status,
+      );
+    }),
+  );
   onTestFinished(() => {
     release.resolve();
-    vi.unstubAllGlobals();
   });
   const studio = await renderStudio({ hash: '#/data' });
   await connectEndpoint(studio);

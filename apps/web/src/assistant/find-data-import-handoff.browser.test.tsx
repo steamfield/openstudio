@@ -11,8 +11,6 @@ import { paste } from '../test/clipboard';
 import {
   FIND_REQUEST,
   findDataKeys,
-  modelText,
-  modelTools,
   OD_KEY,
   proposalAnswers,
   proposedData,
@@ -20,9 +18,9 @@ import {
   RESULT,
   renderFindDataSession,
   sendSessionFindData,
-  stubFindDataModel,
 } from '../test/find-data';
 import { renderFindDataImportSession } from '../test/find-data-import';
+import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { stubOpenData, untilAborted } from '../test/opendata';
 import AssistantPanel from './AssistantPanel';
 import { keepOpenDataKey } from './keys/vault';

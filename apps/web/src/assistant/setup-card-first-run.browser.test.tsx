@@ -3,6 +3,7 @@
 import { sseResponse } from '@openstudio/assistant/test/sse';
 import { afterEach, expect, it, vi } from 'vitest';
 import { changeProvider, connectEndpoint, forgetProvider } from '../test/assistant';
+import { answerHosts, hostIn } from '../test/network/models';
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';
 import { setup } from './setup-card.test-support';
@@ -18,11 +19,8 @@ function localEndpoints({
 }: {
   second?: () => Response | Promise<Response>;
 } = {}) {
-  const original = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
+  answerHosts(hostIn('assistant.test', 'assistant-other.test'), async (request) => {
     const host = new URL(request.url).hostname;
-    if (host !== 'assistant.test' && host !== 'assistant-other.test') return original(input, init);
     if (request.method !== 'GET')
       return sseResponse([
         `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'Hello.' }, finish_reason: null }] })}\n\n`,
@@ -219,9 +217,7 @@ it('Change provider keeps the conversation hidden while the new endpoint is chec
 
 it('Change provider’s Cancel is disabled while an OpenRouter sign-in key is checked', async () => {
   const release = Promise.withResolvers<void>();
-  const original = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
+  answerHosts(hostIn('assistant.test', 'openrouter.ai'), async (request) => {
     if (request.url.startsWith('http://assistant.test/')) return MODEL_LIST();
     if (request.url === 'https://openrouter.ai/api/v1/auth/keys')
       return Response.json({ key: 'sk-or-v1-test' });
@@ -229,7 +225,7 @@ it('Change provider’s Cancel is disabled while an OpenRouter sign-in key is ch
       return release.promise.then(() =>
         request.url.endsWith('/key') ? Response.json({ data: { label: 'test' } }) : MODEL_LIST(),
       );
-    return original(input, init);
+    throw new Error(`Unexpected provider request ${request.url}`);
   });
   const popupAddress = fakeOpenRouterPopup();
   const studio = await renderStudio();

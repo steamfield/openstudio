@@ -1,23 +1,24 @@
 /** Gemini adapter turning streamed frames into text, function calls, usage and native messages. */
 import { assistantTools } from '@openstudio/core/assistant/tools';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { sseResponse } from '../../test/sse';
 import type { TurnEvent, TurnRequest } from '../model-client';
 import { createModelClient, PROVIDERS } from '../providers';
 import { lowerTools } from '../schema-lowering';
+import { expectTurn } from './adapter.test-support';
 import { createGeminiClient } from './gemini';
 import {
+  answerFrames,
+  answerGemini,
   collect,
   collectFrames,
-  expectTurn,
   fixture,
   frame,
+  recordedStreamText,
   request,
   signal,
   streamRequest,
 } from './gemini.test-support';
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe('Gemini streamed messages', () => {
   const firstPart = {
@@ -42,8 +43,7 @@ describe('Gemini streamed messages', () => {
   ];
   const usage = { type: 'usage', inputTokens: 118, outputTokens: 24 };
   it('emits text deltas and final usage', async () => {
-    const replay = fixture('gemini/text.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('gemini/text.json');
     expectTurn(
       await collect(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' }), signal()),
     ).toEqual([
@@ -68,8 +68,24 @@ describe('Gemini streamed messages', () => {
     'acceptance-parallel.json',
     'acceptance-split-arguments.json',
   ])('returns parallel function calls and preserves the first thought signature: %s', async (name) => {
-    const replay = fixture(`gemini/${name}`);
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture(`gemini/${name}`);
+    expectTurn(
+      await collect(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' }), signal()),
+    ).toEqual([
+      ...calls,
+      usage,
+      {
+        type: 'done',
+        stop: 'toolCalls',
+        native: { provider: 'gemini', message: { role: 'model', parts: [firstPart, secondPart] } },
+      },
+    ]);
+  });
+
+  it('assembles parallel function calls from a stream cut every 7 characters, mid-line and mid-frame', async () => {
+    const chunks =
+      recordedStreamText('gemini/acceptance-parallel.json').match(/[\s\S]{1,7}/g) ?? [];
+    answerGemini(({ request }) => sseResponse(chunks, 200, request.signal));
     expectTurn(
       await collect(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' }), signal()),
     ).toEqual([
@@ -84,8 +100,7 @@ describe('Gemini streamed messages', () => {
   });
 
   it('skips malformed SSE lines and retains the complete function call', async () => {
-    const replay = fixture('gemini/acceptance-malformed-line.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('gemini/acceptance-malformed-line.json');
     const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
     const events = await collect(client, signal());
     expectTurn(events).toEqual([
@@ -120,8 +135,7 @@ describe('Gemini streamed messages', () => {
   });
 
   it('builds a model text message shaped like a text-only turn', async () => {
-    const replay = fixture('gemini/max-tokens.json');
-    vi.stubGlobal('fetch', replay.fetch);
+    fixture('gemini/max-tokens.json');
     const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
     const done = (await collect(client, signal())).at(-1);
     if (done?.type !== 'done') throw new Error('Missing done event');
@@ -132,7 +146,6 @@ describe('Gemini streamed messages', () => {
 
   it('sends the signed assistant turn unchanged with the key only in the Gemini header', async () => {
     const replay = fixture('gemini/acceptance-parallel.json');
-    vi.stubGlobal('fetch', replay.fetch);
     const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
     const user = client.userMessage('Set the chart title');
     const tools = assistantTools().filter((tool) => tool.name === 'text_set');
@@ -176,14 +189,14 @@ describe('Gemini streamed messages', () => {
       },
     ]);
     expect(
-      replay.requests
+      (await replay.sent())
         .slice(1)
         .map(({ headers }) =>
           Object.entries(headers).filter(([, value]) => value.includes('test-key')),
         ),
     ).toEqual([[['x-goog-api-key', 'test-key']]]);
     expect(
-      replay.requests.slice(1).map(({ url, method, headers, body }) => ({
+      (await replay.sent()).slice(1).map(({ url, method, headers, body }) => ({
         host: new URL(url).host,
         path: new URL(url).pathname.endsWith('/models/gemini-3.8-flash:streamGenerateContent'),
         alt: new URL(url).searchParams.get('alt'),
@@ -249,7 +262,6 @@ describe('Gemini streamed messages', () => {
 
 it('assigns distinct IDs to idless Gemini calls and returns those IDs in function responses', async () => {
   const replay = fixture('gemini/acceptance-no-id.json');
-  vi.stubGlobal('fetch', replay.fetch);
   const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
   const one = await collect(client, signal());
   const two = await collect(client, signal());
@@ -322,7 +334,7 @@ it('assigns distinct IDs to idless Gemini calls and returns those IDs in functio
       },
     },
   ]);
-  const sent = replay.requests[2];
+  const sent = (await replay.sent())[2];
   expect(sent.body).toMatchObject({
     contents: [
       {
@@ -349,13 +361,7 @@ it('preserves signed thoughts and additional native fields through the lazy fact
     ],
     continuationToken: 'opaque-token',
   };
-  const contents: unknown[] = [];
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const outgoing = new Request(input, init);
-    const body = await outgoing.json();
-    contents.push(body.contents);
-    return sseResponse([frame({ candidates: [{ content: native, finishReason: 'STOP' }] })]);
-  });
+  const sent = answerFrames([frame({ candidates: [{ content: native, finishReason: 'STOP' }] })]);
   const client = await createModelClient('gemini', { key: 'test-key' });
   const expected: TurnEvent[] = [
     { type: 'text', delta: 'Done.' },
@@ -369,14 +375,15 @@ it('preserves signed thoughts and additional native fields through the lazy fact
   expect(await collectFrames(client, { ...streamRequest, messages: [done.native] })).toEqual(
     expected,
   );
-  expect(contents).toEqual([[], [native]]);
+  expect((await sent.sent()).map(({ body }) => (body as { contents: unknown }).contents)).toEqual([
+    [],
+    [native],
+  ]);
 });
 
 it('skips empty text deltas while preserving the empty native part', async () => {
   const native = { role: 'model', parts: [{ text: '' }, { text: 'Answer' }] };
-  vi.stubGlobal('fetch', async () =>
-    sseResponse([frame({ candidates: [{ content: native, finishReason: 'STOP' }] })]),
-  );
+  answerFrames([frame({ candidates: [{ content: native, finishReason: 'STOP' }] })]);
   expect(await collectFrames(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' }))).toEqual([
     { type: 'text', delta: 'Answer' },
     { type: 'usage', inputTokens: 0, outputTokens: 0 },
@@ -413,11 +420,9 @@ it.each([
       { finishReason: 'MALFORMED_FUNCTION_CALL', finishMessage: 'Invalid function arguments.' },
     ],
   });
-  vi.stubGlobal('fetch', async () =>
-    sseResponse([
-      `${prefix}data: ${multiline ? payload.replace(',"finishMessage"', ',\ndata: "finishMessage"') : payload}${suffix}`,
-    ]),
-  );
+  answerFrames([
+    `${prefix}data: ${multiline ? payload.replace(',"finishMessage"', ',\ndata: "finishMessage"') : payload}${suffix}`,
+  ]);
   await expect(
     collectFrames(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' })),
   ).rejects.toMatchObject({
@@ -428,15 +433,13 @@ it.each([
 });
 
 it('ignores comment-only and event-only frames between valid Gemini events', async () => {
-  vi.stubGlobal('fetch', async () =>
-    sseResponse([
-      ': keepalive\n\n',
-      'event: message\n\n',
-      frame({ candidates: [{ content: { role: 'model', parts: [{ text: 'Ready.' }] } }] }),
-      ': keepalive\r\n\r\n',
-      frame({ candidates: [{ finishReason: 'STOP' }] }),
-    ]),
-  );
+  answerFrames([
+    ': keepalive\n\n',
+    'event: message\n\n',
+    frame({ candidates: [{ content: { role: 'model', parts: [{ text: 'Ready.' }] } }] }),
+    ': keepalive\r\n\r\n',
+    frame({ candidates: [{ finishReason: 'STOP' }] }),
+  ]);
   expect(await collectFrames(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' }))).toEqual([
     { type: 'text', delta: 'Ready.' },
     { type: 'usage', inputTokens: 0, outputTokens: 0 },

@@ -2,6 +2,7 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { expect } from 'vitest';
 import { LOADED_SETS } from '../../test/fixtures/map-geographies';
+import { okResult } from '../../test/fixtures/operation-assertions';
 import { needsGeography } from '../geography/reference';
 import type { GeographyLookup } from '../geography/types';
 import { parseProject, type StudioProject, serializeProject } from '../project';
@@ -20,16 +21,14 @@ export function run(
   return applyOperation(project, { name, input }, { now: () => 0, newId: () => 'id', geography });
 }
 
-/** The project and label of an operation that must apply. */
+/** The shared okResult over this file's `run`, which adds the loaded map sets. */
 export function applied(
   project: StudioProject,
   name: OperationName,
   input: unknown,
   geography?: GeographyLookup,
 ): { project: StudioProject; label: string } {
-  const result = run(project, name, input, geography);
-  if (!result.ok) throw new Error(`${name} did not apply: ${result.message}`);
-  return result;
+  return okResult(run(project, name, input, geography), name);
 }
 
 export function regionKeys(project: StudioProject): unknown[] {

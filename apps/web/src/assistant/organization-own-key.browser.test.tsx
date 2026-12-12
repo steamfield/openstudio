@@ -11,6 +11,9 @@ import {
   warmAssistantPanel,
 } from '../test/assistant';
 import { accountsServer } from '../test/local-server';
+import { network } from '../test/network/browser';
+import { answerHosts, hostIn } from '../test/network/models';
+import { recordStudioExchanges, refuseRequests, STUDIO_V1 } from '../test/network/studio-server';
 import { enableAssistant, json, textFrames } from '../test/organization-assistant';
 import { renderStudio } from '../test/studio';
 import { forgetKey, keepKey, keyLines } from './keys/vault';
@@ -38,17 +41,11 @@ afterEach(async () => {
 
 it('uses an own endpoint only after Change provider and returns to the workspace across reopen', async () => {
   const { server, studio } = await setup();
-  const real = globalThis.fetch;
-  const endpoint: string[] = [];
-  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-    if (!String(input).startsWith('http://assistant.test/')) return real(input, init);
-    endpoint.push(init?.method ?? 'GET');
-    return Promise.resolve(
-      init?.method === 'POST'
-        ? sseResponse(textFrames('Hello.', 1, 1))
-        : Response.json({ data: [{ id: 'test-model' }] }),
-    );
-  });
+  const { requests: endpoint } = answerHosts(hostIn('assistant.test'), (request) =>
+    request.method === 'POST'
+      ? sseResponse(textFrames('Hello.', 1, 1))
+      : Response.json({ data: [{ id: 'test-model' }] }),
+  );
   await open(studio);
   await connectOwnEndpoint(studio);
   let menu = await openProviderMenu(studio);
@@ -57,7 +54,7 @@ it('uses an own endpoint only after Change provider and returns to the workspace
     .toHaveTextContent('Custom endpointCustom endpoint, this tab onlyChange providerForget key');
   await studio.userEvent.keyboard('{Escape}');
   await send(studio);
-  expect(endpoint).toEqual(['GET', 'GET', 'POST']);
+  expect(endpoint.map(({ method }) => method)).toEqual(['GET', 'GET', 'POST']);
   expect((await server.provider.requests()).filter(({ path }) => path === CHAT)).toEqual([]);
   await close(studio);
   await open(studio);
@@ -187,18 +184,13 @@ it('keeps the remembered own-key model after choosing another workspace provider
     ).status,
   ).toBe(200);
   writeModelChoice('anthropic', 'claude-opus-5-5');
-  const real = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
-    String(input).startsWith('https://api.anthropic.com/')
-      ? Promise.resolve(
-          Response.json({
-            data: [{ id: 'claude-opus-5-5', display_name: 'Own Claude', created_at: '2026-01-01' }],
-            has_more: false,
-            first_id: null,
-            last_id: null,
-          }),
-        )
-      : real(input, init),
+  answerHosts(hostIn('api.anthropic.com'), () =>
+    Response.json({
+      data: [{ id: 'claude-opus-5-5', display_name: 'Own Claude', created_at: '2026-01-01' }],
+      has_more: false,
+      first_id: null,
+      last_id: null,
+    }),
   );
   await open(studio);
   await studio.getByRole('button', { name: 'Model: Workspace Claude', exact: true }).click();
@@ -228,18 +220,10 @@ it('keeps the workspace connection when reopening signed out with a remembered o
     baseUrl: 'http://assistant.test/v1',
     hostname: location.hostname,
   });
-  const statuses: number[] = [];
-  const real = globalThis.fetch;
-  const endpoint: string[] = [];
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    if (!String(input).startsWith('http://assistant.test/')) {
-      const response = await real(input, init);
-      if (String(input).endsWith('/_studio/v1/assistant')) statuses.push(response.status);
-      return response;
-    }
-    endpoint.push(String(input));
-    return Promise.resolve(Response.json({ data: [{ id: 'test-model' }] }));
-  });
+  const exchanges = recordStudioExchanges();
+  const { requests: endpoint } = answerHosts(hostIn('assistant.test'), () =>
+    Response.json({ data: [{ id: 'test-model' }] }),
+  );
   const studio = await renderStudio();
   await open(studio);
   let menu = await openProviderMenu(studio);
@@ -259,7 +243,9 @@ it('keeps the workspace connection when reopening signed out with a remembered o
     .toHaveTextContent(
       `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.00No weekly limit. 0 tokens. The week starts again Monday 00:00 UTC.Change provider`,
     );
-  expect(statuses).toEqual([200, 401]);
+  expect(
+    exchanges.filter(({ path }) => path === '/_studio/v1/assistant').map(({ status }) => status),
+  ).toEqual([200, 401]);
   expect(endpoint).toEqual([]);
 });
 
@@ -295,19 +281,11 @@ it('keeps first-run setup without an off notice on a fresh workspace allowing ow
 
 it('keeps an own connection after failed workspace settings and forgets it back to the workspace', async () => {
   const { studio } = await setup();
-  const real = globalThis.fetch;
-  let unavailable = false;
-  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-    if (String(input).startsWith('http://assistant.test/'))
-      return Promise.resolve(Response.json({ data: [{ id: 'test-model' }] }));
-    if (unavailable && String(input).endsWith('/_studio/v1/assistant'))
-      return Promise.resolve(new Response(null, { status: 500 }));
-    return real(input, init);
-  });
+  answerHosts(hostIn('assistant.test'), () => Response.json({ data: [{ id: 'test-model' }] }));
   await open(studio);
   await connectOwnEndpoint(studio);
   await changeProvider(studio);
-  unavailable = true;
+  network.use(refuseRequests('GET', (path) => path === `${STUDIO_V1}/assistant`, { status: 500 }));
   await studio.getByRole('button', { name: "Use this workspace's assistant", exact: true }).click();
   await expect
     .element(
@@ -319,7 +297,7 @@ it('keeps an own connection after failed workspace settings and forgets it back 
   await studio.getByRole('button', { name: 'Cancel', exact: true }).click();
   let menu = await openProviderMenu(studio);
   await expect.element(menu.getByText('Custom endpoint', { exact: true })).toBeVisible();
-  unavailable = false;
+  network.resetHandlers();
   await menu.getByRole('button', { name: 'Forget key', exact: true }).click();
   await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
   menu = await openProviderMenu(studio);
@@ -329,12 +307,7 @@ it('keeps an own connection after failed workspace settings and forgets it back 
 
 it('keeps an own-key choice on its host when another workspace opens in this tab', async () => {
   const { studio } = await setup();
-  const real = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
-    String(input).startsWith('http://assistant.test/')
-      ? Promise.resolve(Response.json({ data: [{ id: 'test-model' }] }))
-      : real(input, init),
-  );
+  answerHosts(hostIn('assistant.test'), () => Response.json({ data: [{ id: 'test-model' }] }));
   await open(studio);
   await connectOwnEndpoint(studio);
   await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();

@@ -1,31 +1,20 @@
 /** Gemini adapter key checks and model listing. */
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ReplayFetch } from '../../test/sse';
+import { network } from '@openstudio/test-network/node';
+import { logRequests } from '@openstudio/test-network/request-log';
+import { HttpResponse, http } from 'msw';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ProviderError } from '../model-client';
 import { PROVIDERS } from '../providers';
 import { createGeminiClient } from './gemini';
 import { fixture, signal } from './gemini.test-support';
 
-function replayJson(replay: ReplayFetch): typeof fetch {
-  return async (input, init) => {
-    const response = await replay.fetch(input, init);
-    return new Response(response.body, {
-      status: response.status,
-      headers: { 'content-type': 'application/json' },
-    });
-  };
-}
-
-afterEach(() => vi.unstubAllGlobals());
-
 describe('gemini model discovery', () => {
   it('checks the key at the models endpoint using the provider header', async () => {
-    const replay = fixture('gemini/acceptance-models.json');
-    vi.stubGlobal('fetch', replayJson(replay));
+    const replay = fixture('gemini/acceptance-models.json', { contentType: 'application/json' });
     const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
     await expect(client.checkKey(signal())).resolves.toBeUndefined();
     expect(
-      replay.requests.map(({ url, method, headers, body }) => ({
+      (await replay.sent()).map(({ url, method, headers, body }) => ({
         host: new URL(url).host,
         path: new URL(url).pathname.endsWith('/models'),
         hasKey: new URL(url).searchParams.has('key'),
@@ -46,8 +35,7 @@ describe('gemini model discovery', () => {
   });
 
   it('lists only available tested models', async () => {
-    const replay = fixture('gemini/acceptance-models.json');
-    vi.stubGlobal('fetch', replayJson(replay));
+    fixture('gemini/acceptance-models.json', { contentType: 'application/json' });
     const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
     await expect(client.listModels(signal())).resolves.toEqual([
       { id: 'gemini-3.8-flash', label: expect.any(String), tested: true },
@@ -59,9 +47,14 @@ it.each([
   'checkKey',
   'listModels',
 ] as const)('%s preserves network causes and preflight abort reasons', async (method) => {
+  // Allowed exception to faking the network with MSW: this proves the adapter passes on the very
+  // TypeError the transport threw, and MSW's `HttpResponse.error()` builds its own error instead.
   const cause = new TypeError('Connection lost');
   vi.stubGlobal('fetch', async () => {
     throw cause;
+  });
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
   });
   const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
   const failed = client[method](signal());
@@ -79,36 +72,37 @@ it.each([
 });
 
 it('discovers all pages at the configured endpoint and keeps tested generation models in profile order', async () => {
-  const urls: string[] = [];
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const outgoing = new Request(input, init);
-    urls.push(outgoing.url);
-    const pageToken = new URL(outgoing.url).searchParams.get('pageToken');
-    return Response.json(
-      pageToken
-        ? {
-            models: [
-              {
-                name: 'models/gemini-3.8-flash',
-                displayName: 'Flash',
-                supportedGenerationMethods: ['generateContent'],
-              },
-              { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['embedContent'] },
-            ],
-          }
-        : {
-            models: [
-              {
-                name: 'models/gemini-4-neon',
-                displayName: 'Neon',
-                supportedGenerationMethods: ['generateContent'],
-              },
-              { name: 'models/untested', supportedGenerationMethods: ['generateContent'] },
-            ],
-            nextPageToken: 'next',
-          },
-    );
-  });
+  const origin = 'https://gemini.example';
+  network.use(
+    http.get(`${origin}/*`, ({ request }) => {
+      const pageToken = new URL(request.url).searchParams.get('pageToken');
+      return HttpResponse.json(
+        pageToken
+          ? {
+              models: [
+                {
+                  name: 'models/gemini-3.8-flash',
+                  displayName: 'Flash',
+                  supportedGenerationMethods: ['generateContent'],
+                },
+                { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['embedContent'] },
+              ],
+            }
+          : {
+              models: [
+                {
+                  name: 'models/gemini-4-neon',
+                  displayName: 'Neon',
+                  supportedGenerationMethods: ['generateContent'],
+                },
+                { name: 'models/untested', supportedGenerationMethods: ['generateContent'] },
+              ],
+              nextPageToken: 'next',
+            },
+      );
+    }),
+  );
+  const log = logRequests(network, (url) => url.origin === origin);
   const client = createGeminiClient(PROVIDERS.gemini, {
     key: 'test-key',
     baseUrl: 'https://gemini.example',
@@ -118,7 +112,7 @@ it('discovers all pages at the configured endpoint and keeps tested generation m
     { id: 'gemini-4-neon', label: 'Neon', tested: true },
   ]);
   expect(
-    urls.map((url) => {
+    (await log.sent()).map(({ url }) => {
       const parsed = new URL(url);
       return {
         origin: parsed.origin,
