@@ -636,30 +636,39 @@ test('the match line names the regions an unmatched place likely meant, with the
   );
 });
 
-test('map.assignRegion takes a region by name or code, and refuses an unknown or shared name with the ids to use', async () => {
+/** Sends one `map.assignRegion` call for the misspelled place on chart-1 and returns its outcome. */
+async function assignPensylvania(featureId: string) {
   const client = await clientWithLoader(createMemoryStore(), loadGeography);
-  const csv = 'State,Rate\nPensylvania,9.1\nOhio,7.3';
   await client.callTool({
     name: 'create_chart',
-    arguments: { csv, type: 'choropleth', geography: 'us-states', image: false },
+    arguments: {
+      csv: 'State,Rate\nPensylvania,9.1\nOhio,7.3',
+      type: 'choropleth',
+      geography: 'us-states',
+      image: false,
+    },
   });
-  const assign = async (featureId: string) =>
-    outcome(
-      await client.callTool({
-        name: 'change_chart',
-        arguments: {
-          id: 'chart-1',
-          image: false,
-          operations: [{ name: 'map.assignRegion', input: { place: 'Pensylvania', featureId } }],
-        },
-      }),
-    );
+  return outcome(
+    await client.callTool({
+      name: 'change_chart',
+      arguments: {
+        id: 'chart-1',
+        image: false,
+        operations: [{ name: 'map.assignRegion', input: { place: 'Pensylvania', featureId } }],
+      },
+    }),
+  );
+}
 
-  expect(await assign('Pennsylvana')).toEqual({
+test('map.assignRegion refuses an unknown region name with an id and name to use', async () => {
+  expect(await assignPensylvania('Pennsylvana')).toEqual({
     isError: true,
     text: 'Call 1 (map.assignRegion): US states has no region “Pennsylvana”. Use a region id or name from this geography, for example "Pennsylvania" or "42".',
   });
-  const named = await assign('PA');
+});
+
+test('map.assignRegion takes a region by its code and matches every place', async () => {
+  const named = await assignPensylvania('PA');
   expect(named.text.split('\n\n').slice(0, 1)).toEqual(['Match “Pensylvania” to Pennsylvania']);
   expect(named.text.split('\n\n').at(-1)).toBe(
     'Matched 2 of 2 places; 0 not matched; 0 matching more than one region.',
@@ -883,6 +892,7 @@ test('change_chart sizes symbols by a column with the operation’s undo label, 
     scale: { domain: [0, 9], range: [0, 20] },
   });
 
+  // render_chart draws the sized map the steps above saved, so this stays one chain.
   const svg = textOf(
     await client.callTool({ name: 'render_chart', arguments: { id: 'chart-1', format: 'svg' } }),
   );
@@ -971,13 +981,19 @@ test('a symbol map moved onto regions with a set that will not load names the ca
   expect(await stored(folder, 'chart-1')).toBe(before);
 });
 
-test('change_chart swaps a symbol map’s coordinate columns and refuses a text column for latitude', async () => {
+/** A client over a folder holding a coordinate symbol map of `SYMBOLS_CSV` on US states as chart-1. */
+async function savedSymbolMap() {
   const { folder, store } = await folderStore();
   const client = await clientWithLoader(store, loadGeography);
   await client.callTool({
     name: 'create_chart',
     arguments: { csv: SYMBOLS_CSV, type: 'symbolMap', geography: 'us-states', image: false },
   });
+  return { client, folder };
+}
+
+test('change_chart swaps a symbol map’s coordinate columns', async () => {
+  const { client, folder } = await savedSymbolMap();
   const swapped = await client.callTool({
     name: 'change_chart',
     arguments: {
@@ -992,7 +1008,10 @@ test('change_chart swaps a symbol map’s coordinate columns and refuses a text 
     { field: 'Lon', type: 'quantitative' },
     { field: 'Lat', type: 'quantitative' },
   ]);
+});
 
+test('change_chart refuses a text column for a symbol map’s latitude and saves nothing', async () => {
+  const { client, folder } = await savedSymbolMap();
   const before = await stored(folder, 'chart-1');
   const refused = await client.callTool({
     name: 'change_chart',
@@ -1020,6 +1039,7 @@ test('render_chart names symbols no column labels Symbol N of M, and saves no su
       image: false,
     },
   });
+  // render_chart draws the sized map the steps above saved, so this stays one chain.
   const svg = textOf(
     await client.callTool({ name: 'render_chart', arguments: { id: 'chart-1', format: 'svg' } }),
   );
