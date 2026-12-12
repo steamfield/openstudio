@@ -6,7 +6,7 @@
  *     bun packages/geography/src/names/generate-tables.ts atlas-order > packages/geography/src/names/atlas-order.ts
  *     bunx biome format --write packages/geography/src/names
  *
- * `sets-regressions.test.ts` fails when either table no longer agrees with the atlas.
+ * `counties.test.ts` and `europe.test.ts` fail when either table no longer agrees with the atlas.
  */
 import type { BundledGeographyId } from '@openstudio/core/geography/types';
 import type { GeometryCollection, Topology } from 'topojson-specification';

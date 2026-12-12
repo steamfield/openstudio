@@ -1,6 +1,6 @@
 /**
  * Which of Sum and Average the Match section offers first for a value column. The wiring from a
- * table's cells through format inference to the buttons is `match-regressions.browser.test.tsx`.
+ * table's cells through format inference to the buttons is `match-places-report.browser.test.tsx`.
  */
 
 import { describe, expect, it } from 'vitest';

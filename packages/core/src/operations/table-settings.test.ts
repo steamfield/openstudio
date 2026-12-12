@@ -1,4 +1,4 @@
-/** Regressions for table-wide operations found in review. */
+/** Table-wide operations: the cases found in review. */
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';

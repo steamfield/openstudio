@@ -1,4 +1,4 @@
-/** Regressions for the "Show as" fit found in review. */
+/** The "Show as" fit: the cases found in review. */
 import { type ColumnConfig, isTableSpec, type TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';

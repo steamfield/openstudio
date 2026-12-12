@@ -6,7 +6,7 @@
  * a region-placed map's `Region id` column stays out of everything an author or reader sees, and
  * the `map.setSymbols` operation. Operations run through the real `applyOperation`. Core may not
  * import `@openstudio/geography`, so the loaded sets are the small hand-written ones in
- * `test/fixtures/map-geographies.ts`. This file reads like `maps.test.ts`, its choropleth sibling.
+ * `test/fixtures/map-geographies.ts`. This file reads like `maps.test-support.ts`, its choropleth sibling.
  */
 import type { DataRow } from '@opendata-ai/openchart-core';
 import {

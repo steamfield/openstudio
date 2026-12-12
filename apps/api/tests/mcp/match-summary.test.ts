@@ -1,7 +1,7 @@
 /**
  * The wording of the match line an agent reads, over reports shaped as core's matcher returns
  * them for US states and US counties. Which places match is core's; the end-to-end line through
- * `check_chart` on real boundaries is in `map-regressions.test.ts`.
+ * `check_chart` on real boundaries is in `map-boundary-loading.test.ts` and the other `map-*.test.ts` files.
  */
 import { expect, test } from 'bun:test';
 import type { MatchReport } from '@openstudio/core/geography/types';

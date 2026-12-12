@@ -5,7 +5,7 @@
  * `renderStudio`; the Choropleth tile and the picker have their own tests.
  *
  * Wording comes from core where core writes it (`data-checks/place-checks.ts`,
- * `operations/map-regressions.test.ts`) and from `plans/design/mocks/MapMatch.dc.html` otherwise.
+ * `operations/map-refusals.test.ts`) and from `plans/design/mocks/MapMatch.dc.html` otherwise.
  * A map whose boundaries will not load is in `match-load-failure.browser.test.tsx`.
  */
 import { GEOGRAPHIES } from '@openstudio/geography/catalog';

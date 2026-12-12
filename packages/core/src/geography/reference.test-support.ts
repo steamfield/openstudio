@@ -138,7 +138,7 @@ export const tableProject = newProject({
   columns: [{ key: 'State' }, { key: 'Rate' }],
 } satisfies TableSpec);
 
-/** Saved-form cases `reference.test.ts` does not reach: maps naming no geography, and the extra refusals. */
+/** Saved-form cases the other reference tests do not reach: maps naming no geography, and the extra refusals. */
 
 /** Two one-degree squares as a TopoJSON topology, the shape `loadGeography` returns. */
 export const TOPOLOGY_SAVED = {

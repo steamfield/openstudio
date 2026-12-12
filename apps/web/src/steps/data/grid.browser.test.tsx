@@ -444,7 +444,7 @@ test('deleting a selected range of rows from the row menu removes them as "Delet
   expect(await sourceRows(studio)).toEqual([before[0], ...before.slice(4)]);
 });
 
-/** Regressions for the Data grid's lane: the chart catches up with edits made while the canvas is hidden. */
+/** The Data grid's lane: the chart catches up with edits made while the canvas is hidden. */
 describe('edits made on the Data step while the canvas is hidden', () => {
   const OBSERVATIONS = 'country,value\nJapan,84.7\nBrazil,75.8';
 

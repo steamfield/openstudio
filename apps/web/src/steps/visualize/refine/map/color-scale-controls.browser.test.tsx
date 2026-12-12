@@ -1,5 +1,5 @@
 /**
- * Regressions for Refine's Color section beyond the board's screens: a Value change that drops
+ * Refine's Color section beyond the board's screens: a Value change that drops
  * the scale, a measure with no values, the limits of steps and palettes, what the Midpoint field
  * offers, and refusals shown where the control is.
  */

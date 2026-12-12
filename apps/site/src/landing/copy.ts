@@ -1,7 +1,7 @@
 /**
  * The landing page's words: the hero, every section heading in page order, and the
  * run section's tabs. Sections read their heading from here, so the page's outline
- * is one list; tests/build.test.ts checks the built page against it.
+ * is one list; tests/build/build-site-pages.test.ts checks the built page against it.
  */
 
 import { site } from '../config';

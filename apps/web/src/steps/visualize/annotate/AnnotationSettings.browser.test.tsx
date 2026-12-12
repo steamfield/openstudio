@@ -70,7 +70,7 @@ test('phone choices explain their effects and Hide undoes as one step', async ()
     .toBeVisible();
 });
 
-/** Regressions for refused anchors and chart-specific placement help. */
+/** Refused anchors and chart-specific placement help. */
 describe('refused anchors and chart-specific placement help', () => {
   test('restoring the saved numeric anchor clears its refusal on Enter', async () => {
     const project = annotatedProject();

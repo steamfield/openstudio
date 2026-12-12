@@ -1,7 +1,7 @@
 /**
  * Verifies how a markdown reply reads: `ReplyText` rendered alone in the panel's type and width.
  * The conversation's wiring of a streamed reply into this component is
- * `conversation.browser.test.tsx`'s.
+ * the `conversation-*.browser.test.tsx` files'.
  */
 import '@opendata-ai/openchart-core/styles.css';
 import '../styles/app.css';

@@ -1,0 +1,223 @@
+# Test map
+
+Where every test lives. Find a feature in the first table, open the folders it names, then search inside them by the behavior's visible text or operation name. To add a test, put it in the folder that already covers the feature, at the layer `.claude/rules/testing.md` picks.
+
+`scripts/test-layout.test.ts` keeps this page true: it fails when a folder holds tests and is missing from "Every folder", when a listed folder holds none, when a test file passes 500 lines, or when two test files in one app or package share a name (unless each is named for the module beside it).
+
+## How files are laid out
+
+- In `packages/*/src`, `apps/web/src` and `apps/site/src` a test sits beside the module or component it covers and is named for it: `operations/columns.ts` is tested in `operations/columns-*.test.ts`, `ui/Dialog.tsx` in `ui/Dialog.browser.test.tsx`. Editor flows that drive the whole app sit in the folder of the feature whose screen they use.
+- `apps/api/tests`, `apps/site/tests`, `apps/site/e2e` and `e2e` hold only tests, grouped one folder per domain (`e2e` stays flat, with domain prefixes).
+- No test file is over 500 lines. A feature with more cases has several files that share its name as a prefix, one per group of behaviors: `assistant-session-edits`, `assistant-session-keys`, `assistant-session-recovery`. Search for the prefix to see them all.
+- Setup that several of a feature's files share is in `<feature>.test-support.ts(x)` beside them. Harness helpers shared across features are in `apps/web/src/test/`, `apps/api/tests/helpers/`, `apps/site/src/test/`, `e2e/support/` and `packages/core/test/`.
+- There are no `*-regressions` files. A case found in review goes in the feature's own file.
+
+Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under `apps/api` and `scripts`), `*.browser.test.tsx` is Vitest in Chromium, `*.spec.ts` is Playwright against a build. `docs/testing.md` has the commands.
+
+## Find tests by feature
+
+| Feature | Node | Browser | Server (`bun test`) | Playwright |
+| --- | --- | --- | --- | --- |
+| Import, paste and reading cells | `packages/core/src/import`, `packages/core/src/reading`, `packages/core/src/table` | `apps/web/src/steps/data`, `apps/web/src/library` | | `e2e/studio.spec.ts`, `e2e/xlsx-upload.spec.ts` |
+| Operations, the recipe and undo | `packages/core/src/operations`, `packages/core/src/recipe`, `packages/core/src/refine`, `packages/core/src` (history, project), `apps/web/src/editor/state` | `apps/web/src/editor`, `apps/web/src/editor/commands`, `apps/web/src/steps/data`, `apps/web/src/steps/visualize/*` | | |
+| Chart types and the gallery | `packages/core/src/chart-types` | `apps/web/src/steps/visualize/chart-type`, `apps/web/src/editor/canvas` | | |
+| Refine, Annotate and Layout | `packages/core/src/refine`, `packages/core/src/operations` (`refine-*`, `annotat*`, `axis-*`) | `apps/web/src/steps/visualize/refine`, `.../annotate`, `.../layout` | | |
+| Maps and boundaries | `packages/core/src/geography`, `packages/core/src/operations` (`map-*`), `packages/geography/src`, `packages/geography/test` | `apps/web/src/steps/visualize/refine/map`, `apps/web/src/charts` (`geography-*`), `packages/mount/src` (`map-*`) | `apps/api/tests/mcp` (`map-*`, `uploaded-*`) | `e2e/maps.spec.ts` |
+| The canvas and preview | `packages/core/src` (`canvas-edit`, `spec-kind`) | `apps/web/src/editor/canvas`, `packages/mount/src` | | |
+| Library, saving and storage | `packages/library/src`, `packages/library/test`, `apps/web/src/store`, `packages/core/src/project-format` | `apps/web/src/library`, `apps/web/src/charts` | `apps/api/tests/file-store`, `apps/api/tests/http-store`, `apps/api/tests/backup` | `e2e/library.spec.ts`, `e2e/local-mode.spec.ts`, `e2e/backup.spec.ts` |
+| Autosave, live sync and outside changes | `apps/web/src/editor/state` | `apps/web/src/editor` (`autosave-*`, `live-*`, `outside-change-*`), `apps/web/src/charts` (`chart-session-*`, `events-stream`) | `apps/api/tests/events` | `e2e/two-tabs.spec.ts`, `e2e/local-mode.spec.ts` |
+| Publish: image, embed and data | `packages/embed/src`, `packages/embed/test`, `packages/core/src` (`embed-*`, `export-options*`, `shipped-data`), `packages/core/src/render-report` | `apps/web/src/steps/publish`, `apps/web/src/editor/commands` (`image-export-*`, `embed-maps`) | | `e2e/embed.spec.ts`, `e2e/embed-themes.spec.ts`, `e2e/table-export.spec.ts` |
+| Themes and fonts | `packages/core/src/theme`, `apps/web/src/store` (`theme-contract`) | `apps/web/src/theme-editor`, `apps/web/src/themes` | `apps/api/tests/theme-store`, `apps/api/tests/theme-routes`, `apps/api/tests/http-theme-store` | `e2e/themes.spec.ts`, `e2e/theme-files.spec.ts` |
+| The assistant | `packages/assistant/src`, `packages/assistant/src/adapters`, `packages/assistant/eval`, `packages/core/src/assistant` | `apps/web/src/assistant`, `apps/web/src/admin/assistant` | `apps/api/tests/assistant-proxy` | `e2e/assistant-*.spec.ts` |
+| Find public data (OpenData) | `packages/core/src/opendata`, `apps/web/src/opendata` (`client-*`, `tools-*`) | `apps/web/src/opendata`, `apps/web/src/assistant` (`find-data-*`) | | `e2e/opendata-connect.spec.ts` |
+| MCP server | | | `apps/api/tests/mcp` | |
+| Accounts, members and admin | | `apps/web/src/accounts`, `apps/web/src/admin`, `apps/web/src/library/account-menu` | `apps/api/tests/accounts`, `apps/api/tests/routes/accounts`, `apps/api/tests/pages`, `apps/api/tests/presence` | `e2e/accounts.spec.ts`, `e2e/account-pages.spec.ts`, `e2e/account-menu.spec.ts` |
+| Local server, CLI and release | | | `apps/api/tests/cli`, `apps/api/tests/local-mode`, `apps/api/tests/http`, `apps/api/tests/release`, `apps/api/tests/docker` | `e2e/local-mode.spec.ts` |
+| Shared UI components | | `apps/web/src/ui` | | |
+| Site, docs and landing demos | `apps/site/src/lib`, `apps/site/tests` | `apps/site/src/components`, `apps/site/src/demo`, `apps/site/src/docs-demos` | | `apps/site/e2e`, `e2e/docs-demo-labels.spec.ts` |
+| Import and folder rules | `packages/*/src/*-boundary.test.ts`, `apps/web/src/test` (`folder-boundary`, `workspace-boundary`), `apps/site/src/site-boundary.test.ts` | | `apps/api/tests/boundaries` | |
+
+## Every folder
+
+### packages/core (node)
+
+| Folder | Covers |
+| --- | --- |
+| `packages/core/src` | Root modules: the project and its fidelity, history and undo, documents, new charts, prepare, embed documents, export options, shipped data, number formats, spec kinds, canvas edits, axis ticks, annotation placement, and `core-boundary` (core imports none of our packages). |
+| `packages/core/src/assistant` | The assistant's context, the `compute_rows` tool, figure checks, withheld columns, suggestions, find-data, the transcript and tool schemas. |
+| `packages/core/src/assistant/tool-specs` | Operation tool schemas for the refine and structure groups. |
+| `packages/core/src/chart-types` | The chart-type registry, assignment, carry-over, derive, the gallery and suggestions, bars, lines, columns, choropleth (`maps-*`) and symbol maps (`symbol-map-*`). |
+| `packages/core/src/evaluation` | Assistant evaluation cases and their runner. |
+| `packages/core/src/geography` | Matching places to regions and Region id keys, map data checks (`data-checks-*`), attaching and saving bundled boundaries (`reference-*`), the feature index and shipped keys. |
+| `packages/core/src/import` | Importing delimited and pasted tables, and import limits. |
+| `packages/core/src/opendata` | OpenData SQL query outlines and data-origin refusals. |
+| `packages/core/src/operations` | Every operation, one family per file prefix: `map-*`, `columns-*`, `annotat*`, `axis-*`, `refine-*`, `recipe-*`, `should-*`, `source-*`, `table-*`, chart type, layout, publish, plus `apply` and refusals. |
+| `packages/core/src/project-format` | Parsing, migrating (v1, render) and saving project files, annotation ids, data origin and source reading. |
+| `packages/core/src/reading` | Reading cells and columns: dates, numbers, alternatives, column detection, summary and usage. |
+| `packages/core/src/recipe` | Recipe steps and the runner: filter, stack, sort, summarize, parser and legacy steps. |
+| `packages/core/src/recipe/kinds` | The step-kind registry and the derive kind. |
+| `packages/core/src/refine` | Refine controls, category order, label examples, orientation, readers and round trips. |
+| `packages/core/src/render-report` | The text report of a render: layout, validation, text and panels, sizes and symbol-map warnings. |
+| `packages/core/src/table` | Table columns, cell fit, image links and phone fit. |
+| `packages/core/src/theme` | Built-in themes, the chart theme, theme files, locales and theme checks. |
+| `packages/core/test` | The JSON-pointer helper and the theme sample sheet. |
+| `packages/core/test/fixtures` | The Refine project fixtures stay valid. |
+
+### Other packages (node unless marked)
+
+| Folder | Covers |
+| --- | --- |
+| `packages/assistant/src` | The reply loop (`loop-*`: streaming and abort, suggestions and operations, refusals, unknown tools, `compute_rows`, limits, candidates and find-data modes), the proxy client, schema lowering and the package's import boundary. |
+| `packages/assistant/src/adapters` | The OpenAI chat, Anthropic messages and Gemini adapters: errors, finish reasons, streaming, models and keys, recorded streams. |
+| `packages/assistant/test` | Provider list, the scripted client and SSE replay helpers. |
+| `packages/assistant/eval` | The model-evaluation CLI: case files, patch specs, review commands and runner, `run-model-case` and the report. |
+| `packages/geography/src` | Loading bundled boundary sets (US counties, Europe), name tables and the names index, arc subsets, uploaded boundaries and the package's import boundary. |
+| `packages/geography/test` | Matching places against real boundary sets end to end: columns, match rate, near matches, warnings, uploaded projects and a full choropleth. |
+| `packages/library/src` | Chart and theme stores over HTTP and in memory, the wire format and errors, events, derived meta, locations and thumbnails. `packages/library/test` holds the shared store contracts the stores run (`describe-chart-store.ts`, `describe-theme-store.ts`). |
+| `packages/mount/src` | Browser: `mountVisualization` for charts, tables and maps: drawing and export, dark mode, selection focus, map kinds, region focus and names, size key, upload fit. |
+| `packages/embed/src` | Browser: the embed runtime (charts and tables, maps, display options, height) and the loader. |
+| `packages/embed/test` | The built embed folder: manifest, hashes and gzip budgets. |
+
+### apps/web (browser unless the file is `*.test.ts`)
+
+| Folder | Covers |
+| --- | --- |
+| `apps/web/src/accounts` | The accounts API client, the signed-in account hook and the accounts server's sessions and proxy isolation. |
+| `apps/web/src/admin` | Member and invite administration. |
+| `apps/web/src/admin/assistant/settings` | Admin assistant settings: catalogs, keys, model allowances, policy refusals. |
+| `apps/web/src/admin/assistant/usage` | Assistant usage views, limits and refusals. |
+| `apps/web/src/admin/system` | The system admin screen: storage sizes, backup refresh and refusals. |
+| `apps/web/src/app` | The app shell: routes, lazy surfaces, preload reload and startup failures. |
+| `apps/web/src/assistant` | The assistant panel and session (`assistant-session-*`: edits, copy, connection, keys, requests, recovery, autosave), conversation, setup card, organization keys, candidates, new-chart suggestions and find-data (`find-data-*`). |
+| `apps/web/src/assistant/keys` | The key vault, OpenRouter sign-in and the OpenData key. |
+| `apps/web/src/charts` | Chart sessions (`chart-session-*`: open and save, failures, outside and agent changes), the chart lock, bootstrap, import and backup, library events and the events stream, and loading boundaries (`geography-*`). |
+| `apps/web/src/editor` | Editor-wide flows: autosave, outside and live changes, notices, navigation and leaving a chart, viewer and local mode, storage full, undo shortcuts, the top bar and panel layout. |
+| `apps/web/src/editor/canvas` | The chart preview: zoom, resize, selection, focus, observations, the repeats banner, renderer identity and symbol names. |
+| `apps/web/src/editor/commands` | Running operations and commands: `one-path` (the single writer), the assistant call, boundary presses, image export of maps, embed maps, importing, repeat fixes and the seeded theme. |
+| `apps/web/src/editor/state` | The editor reducer (Node): document, UI and saving, assistant, per-chart reset, boundaries attached, selectors and source data. |
+| `apps/web/src/library` | The library and new-chart screens, backup of projects and themes, import, thumbnails, notices and locked charts. |
+| `apps/web/src/library/account-menu` | The account menu: password, tokens and assistant usage. |
+| `apps/web/src/opendata` | The OpenData client and host tools (Node, `client-*`, `tools-*`), Find public data (`find-data-screen-*`, `find-data-search-*`), connecting and sandbox links. |
+| `apps/web/src/steps` | The shared text field and field options used by every step. |
+| `apps/web/src/steps/data` | The Data step: import dialog, xlsx, paste, the grid, columns, the recipe and its wording, filters, stacking, cell errors, refusals and waiting controls. |
+| `apps/web/src/steps/data/grid` | Grid selection. |
+| `apps/web/src/steps/publish` | The Publish step: Embed (`EmbedSection*`), Image (`ImageSection*`), Get the data, checks and alt text, export errors, uploaded fonts and fixing with the assistant. |
+| `apps/web/src/steps/visualize/annotate` | The Annotate tab: notes, placement tools, tooltips, text and source. |
+| `apps/web/src/steps/visualize/chart-type` | The Chart type tab: the gallery, Columns and Values, the geography picker, uploaded boundaries and the symbol-map picker. |
+| `apps/web/src/steps/visualize/layout` | The Layout tab: theme, dark mode and output. |
+| `apps/web/src/steps/visualize/refine` | The Refine tab: axes, labels, bars, lines, colors, sorting, legend, table columns and the format builder. |
+| `apps/web/src/steps/visualize/refine/map` | Refine for maps: the Color, Match, Symbols, Readers and Geography sections. |
+| `apps/web/src/steps/visualize/refine/map/match` | Match helpers (Node). |
+| `apps/web/src/store` | The IndexedDB chart and theme stores, capacity and the store contract (Node). |
+| `apps/web/src/styles` | Design rules over the app's CSS. |
+| `apps/web/src/test` | The harness's own checks and repo-wide checks: folder and workspace import rules, unique test names, workspace versions, refusal agreement, the CSP and embed assets, the local server and `renderStudio` seeding. |
+| `apps/web/src/theme-editor` | The theme editor: editing, brand, fonts, the import dialog, conflicts, apply to all and typography. |
+| `apps/web/src/themes` | The theme library, server themes, theme assets, backup and events. |
+| `apps/web/src/ui` | Shared UI components: dialogs, menus, inputs, grids, overlays, palettes and status. |
+
+### apps/api (`bun test`)
+
+| Folder | Covers |
+| --- | --- |
+| `apps/api/src` | Error and logging helpers beside their source. |
+| `apps/api/tests/accounts` | Accounts mode's clock, streams, stream pruning and the shared fixture. |
+| `apps/api/tests/accounts/attribution` | Attributed chart writes: authors, the attributed store, assistant records, events, maps, pruning and purge races. |
+| `apps/api/tests/accounts/config` | Accounts configuration: the database, start lines and the process. |
+| `apps/api/tests/accounts/identity` | Users, sessions, setup, password rules, backoff and input checks. |
+| `apps/api/tests/accounts/links` | Invite links, invite revocation and agent tokens. |
+| `apps/api/tests/accounts/member-scope` | What a member's MCP tools can reach. |
+| `apps/api/tests/accounts/mode` | The server in accounts mode: charts, events, the guard, routes, pages, OpenAPI, MCP links, sign-out and logging. |
+| `apps/api/tests/assistant-proxy` | The assistant proxy's keyring and usage week. |
+| `apps/api/tests/assistant-proxy/settings` | Proxy settings: access, catalogs, keys, limits, policy, requests and validation. |
+| `apps/api/tests/assistant-proxy/turn` | A proxied turn: streams, lifecycle, concurrency, refusals, error logging, usage limits and reports. |
+| `apps/api/tests/backup` | Backup and restore: the command, routes, snapshots, streams, holds and recovery. |
+| `apps/api/tests/boundaries` | Probes the server's Biome import-rule plugin. |
+| `apps/api/tests/cli` | The CLI: arguments, startup, lifecycle, asset checks, the local token and folder failures. |
+| `apps/api/tests/db` | Database migrations and the Better Auth schema. |
+| `apps/api/tests/deploy` | The publish configuration. |
+| `apps/api/tests/docker` | The Docker image (outside the gate, `bun run test:docker`). |
+| `apps/api/tests/docs` | Docs that name CLI flags match the CLI. |
+| `apps/api/tests/events` | The events stream: writes, the stream, the folder watcher and lifecycle. |
+| `apps/api/tests/file-store` | The file chart store: the folder lock, large uploads, origins, review and assistant files. |
+| `apps/api/tests/helpers` | The harness's process and polling helpers. |
+| `apps/api/tests/http` | The public HTTP contract through `app.request()` and the real server on a socket. |
+| `apps/api/tests/http-store` | The HTTP chart store contract over the file store, and keepalive. |
+| `apps/api/tests/http-theme-store` | The HTTP theme store contract over the file theme store. |
+| `apps/api/tests/local-mode` | Local mode: guards, assets, the dev proxy and the token flag. |
+| `apps/api/tests/logs` | Log files: requests, rotation and arguments. |
+| `apps/api/tests/mcp` | The MCP server: chart tools (`chart-tools-*`), change tools, maps (`map-*`, `uploaded-*`), rendering, transport, guards, budgets and protocol versions. |
+| `apps/api/tests/pages` | The server-rendered pages: sign-in, setup, invite, reset, fonts and styles. |
+| `apps/api/tests/presence` | Who has a chart open: the route, member scope and the presence list. |
+| `apps/api/tests/public-mode` | Public mode: config, startup, sign-in and rate limits. |
+| `apps/api/tests/release` | The packed npm package and binaries (outside the gate, `bun run test:release`). |
+| `apps/api/tests/routes` | Chart and assistant routes and the admin requirement. |
+| `apps/api/tests/routes/accounts` | Account routes: members, invites, profile, tokens and their contract. |
+| `apps/api/tests/system` | The system routes: status, storage and the guard. |
+| `apps/api/tests/theme-routes` | Theme routes: validation, preconditions, fonts, OpenAPI and file safety. |
+| `apps/api/tests/theme-store` | The file theme store: integrity, lifetimes, publishing and workspace settings. |
+
+### apps/site
+
+| Folder | Covers |
+| --- | --- |
+| `apps/site/e2e` | Playwright on the built site: analytics, blog figures, docs home, landing maps, the phone landing, layout shift and resting fit, routes, search, the walkthrough. Helpers in `apps/site/e2e/support`. |
+| `apps/site/tests/build` | Acceptance over `dist/`: docs pages, site pages, blog, CSP and analytics in the build. |
+| `apps/site/tests/docs` | Docs guides, island records and the reference pages. |
+| `apps/site/tests/walkthrough` | The walkthrough's build and Markdown. |
+| `apps/site/src` | `site-boundary`: the site imports the studio packages only through `src/lib/studio-*.ts`. |
+| `apps/site/src/components/blog` | The blog post list. |
+| `apps/site/src/components/blog/demos` | Blog figure demos: embed comparisons, stills, toggles and vision figures. |
+| `apps/site/src/components/docs/home` | The docs home charts and data. |
+| `apps/site/src/components/landing/agents` | Landing: the agents section. |
+| `apps/site/src/components/landing/annotate` | Landing: the annotate demo (stacked, pinned, highlight, note drag, keyboard). |
+| `apps/site/src/components/landing/data` | Landing: the data demo (chart, paste, stacked docking and controls, contract). |
+| `apps/site/src/components/landing/desk` | Landing: the hero desk (stacked, pinned keyboard, title and chart, demo contract). |
+| `apps/site/src/components/landing/hero` | Landing: the hero. |
+| `apps/site/src/components/landing/maps` | Landing: the maps section. |
+| `apps/site/src/components/landing/publish` | Landing: the publish section (widths, narrow column). |
+| `apps/site/src/components/landing/refine` | Landing: the refine demo (stacked docking and focus, pinned, contract). |
+| `apps/site/src/components/landing/tables` | Landing: the tables section. |
+| `apps/site/src/components/landing/themes` | Landing: the themes section. |
+| `apps/site/src/components/shared` | Shared components: the published figure and the install command. |
+| `apps/site/src/content` | Content collection schemas. |
+| `apps/site/src/demo` | The demo registry and blog islands. |
+| `apps/site/src/demo/editor-look` | The editor lookalike components the demos draw with, one file per component. |
+| `apps/site/src/demo/player` | The demo player: captions, hover, scripts and scrolling. |
+| `apps/site/src/demo/react` | Demo React islands: controls, frames, stills, notes, gates and the walkthrough island (`WalkthroughIsland-*`). |
+| `apps/site/src/demo/react/pinned-chart` | The pinned chart layout. |
+| `apps/site/src/demo/state` | Demo state: field binding, history and the demo project. |
+| `apps/site/src/demo/test` | The pointer player on the fixture island (`demo-pointer-*`: playback, restarts, captions, dock, press and drag, chapters, input, seeking, offscreen replay) and the playbar. |
+| `apps/site/src/demo/test/fixture` | The fixture island and the landing and takeover harnesses. |
+| `apps/site/src/docs-demos` | Hydration of the docs demos. |
+| `apps/site/src/docs-demos/add-data/check-columns` | Docs demo: check columns. |
+| `apps/site/src/docs-demos/add-data/find-public-data` | Docs demo: find public data. |
+| `apps/site/src/docs-demos/add-data/paste-a-table` | Docs demo: paste a table. |
+| `apps/site/src/docs-demos/add-data/shape-your-data` | Docs demo: shape your data. |
+| `apps/site/src/docs-demos/add-data/upload-a-file` | Docs demo: upload a file. |
+| `apps/site/src/docs-demos/assistant/ask-the-assistant` | Docs demo: ask the assistant. |
+| `apps/site/src/docs-demos/get-started` | Docs demo: get started. |
+| `apps/site/src/docs-demos/make-the-chart/axes-labels-sorting` | Docs demo: axes, labels and sorting. |
+| `apps/site/src/docs-demos/make-the-chart/choose-a-chart-type` | Docs demo: choose a chart type. |
+| `apps/site/src/docs-demos/make-the-chart/highlight-and-color` | Docs demo: highlight and color. |
+| `apps/site/src/docs-demos/make-the-chart/maps` | Docs demo: make a map. |
+| `apps/site/src/docs-demos/make-the-chart/notes-and-text` | Docs demo: notes and text. |
+| `apps/site/src/docs-demos/make-the-chart/tables` | Docs demo: tables. |
+| `apps/site/src/docs-demos/share/embed-on-your-site` | Docs demo: embed on your site. |
+| `apps/site/src/docs-demos/share/export-an-image` | Docs demo: export an image. |
+| `apps/site/src/docs-demos/style/use-a-theme` | Docs demo: use a theme. |
+| `apps/site/src/integrations` | The CSP integration. |
+| `apps/site/src/lib` | Site logic: analytics (`analytics-*`), consent, blog, docs, Markdown, search index, OG images and the studio bridges (`studio-*`). |
+| `apps/site/src/lib/search` | Search state, ranking, groups and shortcuts. |
+| `apps/site/src/scripts` | Reader scroll. |
+| `apps/site/src/scripts/inline` | Inline style hashing for OpenChart. |
+| `apps/site/src/scripts/motion` | Motion scripts and page-height refresh. |
+| `apps/site/src/styles` | Design tokens. |
+| `apps/site/src/test` | The site's browser setup and its network-hold test list. |
+
+### Root
+
+| Folder | Covers |
+| --- | --- |
+| `e2e` | Playwright against the built editor: journeys and browser boundaries (accounts, assistant, backup, embed, library, local mode, maps, themes, two tabs, uploads). Helpers in `e2e/support`. |
+| `scripts` | The deploy assembly, the Vitest duration sequencer, the timing report and this layout check. |
+| `.claude/hooks` | The guard that asks before a branch switch in the primary checkout. |

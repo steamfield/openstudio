@@ -1,4 +1,4 @@
-/** Regressions for assistant privacy, drafting input and interrupted replies. */
+/** Assistant privacy, drafting input and interrupted replies. */
 import Ajv from 'ajv';
 import { expect, it } from 'vitest';
 import { fixture, withRows } from '../../test/assistant-fixtures';

@@ -11,5 +11,5 @@ parse the project before `parseProject`.
 [../app.ts](../app.ts) mounts these routers and publishes `/openapi.json`.
 [../router.ts](../router.ts) supplies the shared validation hook.
 
-`../../tests/routes/` checks chart operations and `../../tests/http-contract.test.ts`
+`../../tests/routes/` checks chart operations and `../../apps/api/tests/http/http-contract.test.ts`
 checks the document, envelopes and logging through the real app.

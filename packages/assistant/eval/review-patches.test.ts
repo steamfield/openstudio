@@ -1,4 +1,4 @@
-/** Regressions for patch writes, figure sources, indexed refusals and area tool enforcement. */
+/** Patch writes, figure sources, indexed refusals and area tool enforcement. */
 import { readFileSync } from 'node:fs';
 import type { ModelEvaluationCase } from '@openstudio/core/evaluation/model-case';
 import { applyOperations } from '@openstudio/core/operations/apply';

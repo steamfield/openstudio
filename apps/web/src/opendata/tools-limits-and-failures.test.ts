@@ -1,5 +1,5 @@
 /**
- * Regressions for the find-data host tools and the result importer that the contract tests leave
+ * Limits and failures of the find-data host tools and the result importer that the contract tests leave
  * open: OpenData failures the model can work around, the metadata cap's edge, rows the importer
  * refuses, the preview row cap, value types beyond numbers and text, and zoneless timestamps read
  * as UTC. OpenData's network is faked; the client and

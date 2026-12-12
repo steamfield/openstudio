@@ -3,7 +3,7 @@
  * reveal gate and the landing page's legacy-hash forwarder, and the cascade layer
  * order style. astro.config.mjs passes these
  * to Astro's CSP, which hashes only the scripts and styles it bundles itself;
- * tests/build.test.ts fails on an inline script or style whose hash is missing from
+ * tests/build/build-blog-csp-analytics.test.ts fails on an inline script or style whose hash is missing from
  * a page's policy.
  */
 import { createHash } from 'node:crypto';

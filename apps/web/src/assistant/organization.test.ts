@@ -1,6 +1,6 @@
 /**
  * Checks the workspace assistant's client in Node: model identity, the settings notices, and
- * the transport's token refresh. The panel showing a notice is `organization.browser.test.tsx`'s.
+ * the transport's token refresh. The panel showing a notice is in the `organization-*.browser.test.tsx` files.
  */
 import type { OrganizationAssistant } from '@openstudio/assistant/proxy-wire';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';

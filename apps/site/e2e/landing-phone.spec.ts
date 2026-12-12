@@ -32,7 +32,7 @@ async function advanceFrames(page: Page, frames: number) {
 
 /**
  * Plays the demo on the page clock, half a second of frames per poll, until `target` shows.
- * Opens the page with the clock installed, as `landing-shift.spec.ts` does, so a run takes
+ * Opens the page with the clock installed, as `support/landing-shift.ts` does, so a run takes
  * as long as the steps the test asks for rather than the demo's real-time pacing.
  */
 async function playUntilVisible(page: Page, target: Locator) {

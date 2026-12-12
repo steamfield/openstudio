@@ -3,7 +3,7 @@
  * and `readModelChoice` treats a missing store as no choice, so every case runs against a stubbed
  * `Storage`; without it the rows expecting no choice would pass whatever the parser did.
  * The picker ignoring a stored model its provider no longer lists is
- * `no-auto-run.browser.test.tsx`'s.
+ * the `no-auto-run-*.browser.test.tsx` files'.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { readModelChoice, writeModelChoice } from './model-choice';
