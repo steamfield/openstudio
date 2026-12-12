@@ -42,6 +42,7 @@ These rules apply to anyone adding or changing tests here, people and agents ali
 ## Keep it small and fast
 
 - One case per rule, branch or contract, plus one near miss per kind of false positive. Don't repeat a case across viewports or browsers unless the behavior differs there.
+- One test, one behavior. A test that walks through several independent behaviors (edit five fields, then undo each) is several tests: split it so each case sets up what it needs, asserts its whole result and names its behavior, and a failure says which one broke. Keep steps in one test only when a later step depends on state an earlier step left, and say so in a comment. A browser test that takes more than a few seconds on its own is the usual sign; it is also what times out first on a loaded CI runner.
 - Name each test for the behavior ("Undo after a failed draw restores the title"), not the function.
 - No new `.skip`, `.only`, `test.fixme`, `biome-ignore` or `@ts-expect-error`. The exception is the existing per-project `test.skip(info.project.name ...)` filter in Playwright specs.
 
