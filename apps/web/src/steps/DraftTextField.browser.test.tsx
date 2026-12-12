@@ -1,5 +1,4 @@
 /** Live text must survive blur and navigation before the next animation frame. */
-import { act } from 'react';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { goToTab } from '../test/data-step';
 import { documentTrigger } from '../test/document-menu';
@@ -14,6 +13,13 @@ function holdAnimationFrames() {
   });
 }
 
+/** The document menu button once the chart's title is `title`. */
+function documentMenu(studio: Awaited<ReturnType<typeof renderStudio>>, title: string) {
+  return studio
+    .getByRole('banner')
+    .getByRole('button', { name: `${title}, document menu`, exact: true });
+}
+
 test('leaving Annotate before the next frame saves the last typed text', async () => {
   const studio = await renderStudio({ hash: '#/visualize/annotate' });
   const title = studio.getByRole('textbox', { name: 'Title', exact: true });
@@ -24,9 +30,10 @@ test('leaving Annotate before the next frame saves the last typed text', async (
   const dataStep = whenVisible(studio.getByRole('button', { name: 'Import data', exact: true }));
   location.hash = location.hash.replace('/visualize/annotate', '/data');
   await dataStep;
-  await act(async () => {});
   expect(title.query()).toBeNull();
-  // Check the unmount flush before any waiting command can run the held frame.
+  // The unmount flush commits after the Data step draws. Observe it without advancing the held
+  // frame, which only a waiting command would run.
+  await whenVisible(documentMenu(studio, 'Last keystroke'));
   expect(documentTrigger(studio).element()).toHaveAccessibleName('Last keystroke, document menu');
   await goToTab(studio, 'Annotate');
   await expect.element(title).toHaveValue('Last keystroke');
@@ -45,8 +52,8 @@ test('blurring before the next frame keeps the committed title visible', async (
   holdAnimationFrames();
   title.element().focus();
   await studio.userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}Fresh title{Tab}');
-  await act(async () => {});
   // Blur must commit before a waiting assertion can advance the held frame.
+  await whenVisible(documentMenu(studio, 'Fresh title'));
   expect(title.element()).toHaveValue('Fresh title');
   expect(documentTrigger(studio).element()).toHaveAccessibleName('Fresh title, document menu');
   expect((await readChartDocument(studio)).chrome?.title).toBe('Fresh title');

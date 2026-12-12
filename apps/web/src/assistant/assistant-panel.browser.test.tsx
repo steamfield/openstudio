@@ -831,6 +831,10 @@ it('Continue disappears after remounting the saved limit transcript', async () =
   const saved = await store.get(chart.id);
   if (!saved?.assistant) throw new Error('Expected saved transcript');
   await studio.rerender(<p>Reopening the saved chart</p>);
+  // The app unmounts only once this placeholder commits, so the next render mounts afresh.
+  await expect
+    .element(studio.getByText('Reopening the saved chart', { exact: true }))
+    .toBeVisible();
   history.replaceState(null, '', hash);
   await studio.rerender(<App />);
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();

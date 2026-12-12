@@ -149,6 +149,8 @@ test('every stored chart type label maps to its own sketch and unknown labels ma
       ))}
     </div>,
   );
+  // render returns before React commits on its production build; read once every sketch is drawn.
+  await expect.poll(() => reference.container.querySelectorAll('svg').length).toBe(cases.length);
   const expected = Array.from(reference.container.querySelectorAll('svg'), (svg) => svg.outerHTML);
   const actual: { label: string; drawing: string }[] = [];
   for (const { label } of cases) {

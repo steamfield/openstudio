@@ -17,8 +17,11 @@ const PRODUCTION_NODE_ENV = { 'process.env.NODE_ENV': JSON.stringify('production
  * hook order) stays on one CI shard through the variable.
  */
 function reactBuild(environment: NodeJS.ProcessEnv): UserConfig {
-  if (environment[REACT_DEV_VARIABLE] === '1') return {};
+  // Each mode prebundles React differently, so each keeps its own optimizer cache; one shared
+  // cache would be rebuilt on every switch, and two runs in different modes would overwrite it.
+  if (environment[REACT_DEV_VARIABLE] === '1') return { cacheDir: '.vite/react-development' };
   return {
+    cacheDir: '.vite/react-production',
     // Source modules and prebundled dependencies each read NODE_ENV through their own define,
     // and Vite picks the JSX dev runtime from its mode, which Vitest keeps at "test".
     define: PRODUCTION_NODE_ENV,
@@ -46,10 +49,10 @@ export const projects = [
         },
       },
       define: { 'process.env.VIRT_ON': JSON.stringify('1') },
-      // vitest-browser-react loads react-dom/client after the first scan. On a cold optimizer
+      // vitest-browser-react and the tests load react-dom after the first scan. On a cold optimizer
       // cache (CI, or any config change) Vite then re-optimizes and reloads the test page
       // mid-run, and the reloaded files fail with "Vitest failed to find the current suite".
-      optimizeDeps: { include: ['react-dom/client'] },
+      optimizeDeps: { include: ['react-dom', 'react-dom/client'] },
       test: {
         name: 'web-browser',
         include: ['src/**/*.browser.test.tsx'],

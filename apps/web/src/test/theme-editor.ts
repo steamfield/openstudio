@@ -4,7 +4,6 @@ import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { withTheme } from '@openstudio/core/theme/chart-theme';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import type { ThemeStore } from '@openstudio/library/theme-types';
-import { act } from 'react';
 import { expect, onTestFinished, vi } from 'vitest';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { openThemeStore } from '../store/open-theme-store';
@@ -201,12 +200,15 @@ export function holdFileReads(name: string) {
     reads.push(read);
     return read;
   });
+  // The spy goes even when a read fails, so a failing test never holds the next test's reads.
+  // Callers wait on what the released reads change on the page, so no commit is forced here.
   const release = async () => {
-    await act(async () => {
-      resume();
+    resume();
+    try {
       await Promise.all(reads);
-    });
-    spy.mockRestore();
+    } finally {
+      spy.mockRestore();
+    }
   };
   onTestFinished(release);
   return release;

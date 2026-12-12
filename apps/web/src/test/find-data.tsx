@@ -291,6 +291,8 @@ export async function renderFindDataSession({
     store,
     async reopen() {
       await rendered.rerender(<p>Chart closed</p>);
+      // The app unmounts only once this placeholder commits, so the next render mounts afresh.
+      await expect.element(rendered.getByText('Chart closed', { exact: true })).toBeVisible();
       current = undefined;
       await rendered.rerender(screen(id));
       await expect

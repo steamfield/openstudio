@@ -8,9 +8,10 @@ import type {
   ReaderSelection,
 } from '@opendata-ai/openchart-core';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { createRef, useState } from 'react';
+import { createRef, type ReactNode, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { cleanup, render } from 'vitest-browser-react/pure';
+import { cleanup, type RenderResult, render } from 'vitest-browser-react/pure';
 import { Preview, type PreviewHandle } from './Preview';
 
 const bars: ChartSpec = {
@@ -24,6 +25,18 @@ const bars: ChartSpec = {
   ],
   encoding: { x: { field: 'value', type: 'quantitative' }, y: { field: 'name', type: 'nominal' } },
 };
+
+/**
+ * Rerenders `view` as its own commit. Production React batches back-to-back rerenders into one
+ * update, and this case needs the callback swap committed before the interaction changes.
+ */
+async function rerenderCommitted(view: RenderResult, ui: ReactNode) {
+  let rerendered: Promise<void> = Promise.resolve();
+  flushSync(() => {
+    rerendered = view.rerender(ui);
+  });
+  await rerendered;
+}
 
 function ReaderPreview({ interaction }: { interaction: 'read' | 'select' | 'edit' }) {
   const [selection, setSelection] = useState<ReaderSelection>({
@@ -126,9 +139,11 @@ test('placement tools use the latest callback and the engine disarms once on lea
       onPlacementToolChange={before}
     />,
   );
+  await expect.element(view.getByRole('img').first()).toBeVisible();
   ref.current?.setPlacementTool({ type: 'range', axis: 'x' });
   expect(before).not.toHaveBeenCalled();
-  await view.rerender(
+  await rerenderCommitted(
+    view,
     <Preview
       darkMode="off"
       ref={ref}
@@ -139,7 +154,8 @@ test('placement tools use the latest callback and the engine disarms once on lea
       onPlacementToolChange={after}
     />,
   );
-  await view.rerender(
+  await rerenderCommitted(
+    view,
     <Preview
       darkMode="off"
       ref={ref}

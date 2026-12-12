@@ -193,6 +193,8 @@ it.each([
     const route = parseAppRoute(location.hash);
     if (route.name !== 'chart') throw new Error('Expected chart');
     await studio.rerender(<p>Left for OpenData</p>);
+    // The app unmounts only once this placeholder commits, so the next render mounts afresh.
+    await expect.element(studio.getByText('Left for OpenData', { exact: true })).toBeVisible();
     savedOpenDataReturn(route.id);
     await studio.rerender(<App />);
   } else {
@@ -302,6 +304,8 @@ it('choosing a model preserves the question, waits, remembers it across forget a
   await forgetProvider(studio);
   await keepKey('openrouter', 'model-key', { remember: false });
   await studio.rerender(<p>Reloading</p>);
+  // The app unmounts only once this placeholder commits, so the next render mounts afresh.
+  await expect.element(studio.getByText('Reloading', { exact: true })).toBeVisible();
   history.replaceState({ findData: FIND_REQUEST }, '', location.href);
   await studio.rerender(<App />);
   await waiting(studio, model, LABEL);
@@ -401,6 +405,8 @@ it('same-tab OpenRouter return waits with the original question and no selected 
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected chart');
   await studio.rerender(<p>Left for OpenRouter</p>);
+  // The app unmounts only once this placeholder commits, so the next render mounts afresh.
+  await expect.element(studio.getByText('Left for OpenRouter', { exact: true })).toBeVisible();
   sessionStorage.setItem(
     FIND_DATA_RESUME_KEY,
     JSON.stringify({ chartId: route.id, request: FIND_REQUEST }),
@@ -705,6 +711,10 @@ it('a kept endpoint without a model choice restores an explicit choice prompt', 
   localStorage.removeItem(CHOICE_KEY);
   await keepKey('custom', 'model-test-key', { remember: false, baseUrl: MODEL_BASE });
   await studio.rerender(<p>Reloading the kept endpoint</p>);
+  // The app unmounts only once this placeholder commits, so the next render mounts afresh.
+  await expect
+    .element(studio.getByText('Reloading the kept endpoint', { exact: true }))
+    .toBeVisible();
   await studio.rerender(<App />);
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   const composer = studio.getByRole('region', { name: 'Assistant request', exact: true });
