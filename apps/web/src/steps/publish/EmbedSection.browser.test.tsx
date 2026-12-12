@@ -73,7 +73,7 @@ function readDocument(files: Record<string, Uint8Array>): EmbedDocument {
   return JSON.parse(page.getElementById('openstudio-chart')?.textContent ?? 'null');
 }
 
-test('Publish makes Download embed primary and disables both embed actions while making the folder', async () => {
+test('Publish lists Checks, Embed and Image, with Download embed as the one primary action', async () => {
   const studio = await renderStudio({ project: newProject(chart) });
   const primary = getComputedStyle(
     await studio.getByRole('button', { name: 'Proceed', exact: true }).findElement(),
@@ -83,6 +83,7 @@ test('Publish makes Download embed primary and disables both embed actions while
     .getByRole('link', { name: /^Publish/ })
     .click();
   const aside = studio.getByRole('complementary', { name: 'Publish', exact: true });
+  await expect.element(download(studio)).toBeEnabled();
   expect(
     aside
       .getByRole('heading')
@@ -93,7 +94,13 @@ test('Publish makes Download embed primary and disables both embed actions while
   const image = studio.getByRole('button', { name: 'Export image', exact: true });
   await expect.element(image).toBeEnabled();
   expect(getComputedStyle(await image.findElement()).backgroundColor).not.toBe(primary);
+});
+
+test('Making the embed folder disables every export action, across leaving Publish, until the zip lands', async () => {
+  const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  const image = studio.getByRole('button', { name: 'Export image', exact: true });
   const local = embed(studio).getByRole('button', { name: 'Test locally', exact: true });
+  await expect.element(download(studio)).toBeEnabled();
   const original = window.fetch.bind(window);
   let release = () => {};
   const pending = new Promise<void>((resolve) => {
@@ -133,6 +140,15 @@ test('Publish makes Download embed primary and disables both embed actions while
   await expect.element(download(studio)).toBeEnabled();
   await expect.element(local).toBeEnabled();
   await expect.element(image).toBeEnabled();
+});
+
+test('An image export disables both embed actions until the image lands', async () => {
+  const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  const image = studio.getByRole('button', { name: 'Export image', exact: true });
+  const local = embed(studio).getByRole('button', { name: 'Test locally', exact: true });
+  await expect.element(download(studio)).toBeEnabled();
+  await expect.element(local).toBeEnabled();
+  const files = captureProjectDownloadBytes();
   let finishImage = () => {};
   const readyPromise = new Promise<FontFaceSet>((resolve) => {
     finishImage = () => resolve(document.fonts);
@@ -148,8 +164,9 @@ test('Publish makes Download embed primary and disables both embed actions while
   finishImage();
   await expect
     .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
-    .toEqual(['rates-growth.zip', 'rates-growth.png']);
+    .toEqual(['rates-growth.png']);
   await expect.element(download(studio)).toBeEnabled();
+  await expect.element(local).toBeEnabled();
 });
 
 for (const kind of ['chart', 'map'] as const) {
@@ -516,11 +533,17 @@ test('An unpublished column the chart reads refuses Download embed and Test loca
     .not.toBeInTheDocument();
   const local = embed(studio).getByRole('button', { name: 'Test locally', exact: true });
   await local.click();
-  expect(open.mock.calls).toEqual([]);
   await expect.element(local).toHaveAccessibleDescription(message);
   await download(studio).click();
   await expect.element(download(studio)).toHaveAccessibleDescription(message);
-  expect(files).toEqual([]);
+  // The refusal shows at render, so the waits above can't see a wrongly started export.
+  // An image export shares the one-export-at-a-time lock, so its file lands only after
+  // any export the refused presses started, and nothing before it means nothing started.
+  await studio.getByRole('button', { name: 'Export image', exact: true }).click();
+  await expect
+    .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
+    .toEqual(['rates-growth.png']);
+  expect(open.mock.calls).toEqual([]);
   expect(log.mock.calls).toEqual([]);
 });
 
