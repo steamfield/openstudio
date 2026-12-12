@@ -23,8 +23,8 @@ function sourceFiles(directory: string): string[] {
   return readdirSync(path.join(ROOT, directory), { withFileTypes: true }).flatMap((entry) => {
     const file = `${directory}/${entry.name}`;
     if (entry.isDirectory()) return sourceFiles(file);
-    // Browser tests and their fixtures can construct specs or inspect exported rows.
-    return /\.tsx?$/.test(file) && !/\.(?:test|browser)\.tsx?$/.test(file) ? [file] : [];
+    // Tests, their support files and fixtures can construct specs or inspect exported rows.
+    return /\.tsx?$/.test(file) && !/\.(?:test|browser|test-support)\.tsx?$/.test(file) ? [file] : [];
   });
 }
 
