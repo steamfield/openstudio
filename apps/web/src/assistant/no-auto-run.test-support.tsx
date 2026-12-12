@@ -3,6 +3,7 @@
 import { expect, onTestFinished, vi } from 'vitest';
 import { type buildFindDataChart, DATASET, QUESTION, RESULT } from '../test/find-data';
 import { modelText } from '../test/network/custom-model';
+import { answerHosts, KEYED_PROVIDER_HOSTS } from '../test/network/providers';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { connectedResponse } from '../test/opendata-connect';
 import { forgetKey } from './keys/vault';
@@ -22,16 +23,8 @@ export function network() {
 }
 
 export function listedNetwork() {
-  const original = globalThis.fetch;
   const bodies: unknown[] = [];
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init);
-    if (
-      !['openrouter.ai', 'api.anthropic.com', 'generativelanguage.googleapis.com'].includes(
-        new URL(request.url).hostname,
-      )
-    )
-      return original(input, init);
+  answerHosts(KEYED_PROVIDER_HOSTS, async (request) => {
     if (request.url.endsWith('/auth/keys')) return Response.json({ key: 'model-key' });
     if (request.method === 'GET') {
       if (request.url.includes('generativelanguage'))
@@ -62,6 +55,7 @@ export function listedNetwork() {
   onTestFinished(async () => {
     for (const provider of ['openrouter', 'anthropic', 'gemini'] as const)
       await forgetKey(provider);
+    // The tests that use this also stub `open` and spy on the console and storage.
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });

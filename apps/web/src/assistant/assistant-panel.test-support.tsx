@@ -1,7 +1,8 @@
 /** Shared helpers for the assistant panel browser tests: opening the panel, replaying recorded replies and the stop and failure fixtures. */
 
 import { type RecordedExchange, sseResponse } from '@openstudio/assistant/test/sse';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
+import { answerHosts, hostIn } from '../test/network/providers';
 import { renderStudio } from '../test/studio';
 
 export const encoder = new TextEncoder();
@@ -12,17 +13,10 @@ export async function panel(
     Response.json({ data: [{ id: 'test-model' }] }),
   remember = false,
 ) {
-  const original = globalThis.fetch;
   const bodies: unknown[] = [];
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (
-      !request.url.startsWith('http://assistant.test/') &&
-      !request.url.startsWith('https://openrouter.ai/')
-    )
-      return original(input, init);
+  answerHosts(hostIn('assistant.test', 'openrouter.ai'), async (request, sent) => {
     if (request.method === 'GET') return models();
-    bodies.push(await request.json());
+    bodies.push(sent.body);
     const next = responses.shift();
     if (!next) throw new Error('No recorded provider response remains.');
     return next();
