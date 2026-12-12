@@ -2415,7 +2415,9 @@ describe('chaptered demos', () => {
     await expect.element(region.getByText(droppedFile.name, { exact: true })).toBeVisible();
     await status(region, 'done');
     expect(seen(region)).toEqual(view({ ...START, saved: droppedFile.name }));
-    expect(transfers).toEqual([{ kind: 'drop', payload: droppedFile, pressed: true, arrived: true }]);
+    expect(transfers).toEqual([
+      { kind: 'drop', payload: droppedFile, pressed: true, arrived: true },
+    ]);
     expect(trace).toEqual(['reset', `drop:${JSON.stringify(droppedFile)}`]);
     expect(events).toEqual([]);
   });
