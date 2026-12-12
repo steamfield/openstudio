@@ -12,7 +12,7 @@ Run from `apps/site/` after `bun install --frozen-lockfile` at the repository ro
 | --- | --- |
 | `bun run dev` | Astro dev server on 4321 (no search index; build and preview to try search) |
 | `bun run check` | The workspace `tsc` over `.ts` and `.tsx`, then `astro check` over `.astro` (through `tsconfig.astro.json`) |
-| `bun run build` | Static build into `dist/`, then the acceptance tests in `tests/build.test.ts` over it |
+| `bun run build` | Static build into `dist/`, then the acceptance tests in `tests/` (`tests/build/`, `tests/docs/`, `tests/walkthrough/`) over it |
 | `bun run preview` | Serve `dist/` |
 | `bun run e2e` | Playwright against `dist/`, building first when `dist/index.html` is missing |
 | `bunx vitest run --project site <file>` | One unit test file, from the repository root |
@@ -36,7 +36,7 @@ src/layouts/           BaseLayout (head, CSP-hashed inline scripts, analytics), 
 src/pages/             landing, docs and their .md exports, blog, llms files, social cards, robots, 404
 src/scripts/           browser code: theme, copy buttons, outline spy; inline/ holds the scripts that run before paint
 src/integrations/      pagefind.ts writes dist/pagefind/ at the end of every build
-tests/build.test.ts    acceptance tests over dist/
+tests/                 acceptance tests over dist/, by domain: build/ (the built pages, CSP and analytics), docs/, walkthrough/; helpers/ and fixtures/ are shared
 e2e/                   Playwright and axe
 ```
 
@@ -45,8 +45,8 @@ e2e/                   Playwright and axe
 - To dock an island, pass `dock` to `useDemo`, render `<DemoPlaybar>` last in the chart's block, and render the panel's `<DemoControl>` only while `!player.docked`, so the island keeps one demo control. Test captions with `recordBarCaptions` from `src/demo/test/landing-demo.ts`. The contract is in `src/demo/react/use-demo.ts`.
 - Nothing lists pages by hand. A repository doc becomes a page when its frontmatter declares `section` (and `slug`, `order`); navigation, pager, Markdown exports, `llms.txt`, sitemap and social cards derive from the collections. Contributor docs (`docs/architecture.md`, `docs/testing.md`, `docs/authoring.md`, `docs/mcp-architecture.md`) stay unpublished; links to them go to GitHub.
 - `src/lib/collection.ts` is the only `astro:content` import outside routes. `src/lib/analytics.ts` is the only `posthog-js` import.
-- Only components named in `src/demo/registry.ts` hydrate. A docs page hydrates exactly the islands of the demos its MDX names with `<Walkthrough demo="...">` (zero until a page uses one), and `src/docs-demos/**` metadata modules (the `.ts` files) import no React, GSAP or DOM-only module; `tests/build.test.ts` and `src/site-boundary.test.ts` enforce both. A blog post hydrates nothing unless its MDX places a figure (`<BlogFigure figure={...} />`, `<AnnotateTry />` from `src/components/blog/demos/`, contract in `figure-types.ts`), and then only islands registered as `blog` kind plus `PublishFrame` and `AnnotateDemo`.
-- No third-party script runs. Astro's `security.csp` writes a CSP meta tag that hashes every script and style it emits; scripts and styles written `is:inline` are hashed through `src/scripts/inline/hashes.ts`. Add an inline script or style there or the browser blocks it; `tests/build.test.ts` fails on one without its hash. Style attributes are allowed (Shiki colors code with them).
+- Only components named in `src/demo/registry.ts` hydrate. A docs page hydrates exactly the islands of the demos its MDX names with `<Walkthrough demo="...">` (zero until a page uses one), and `src/docs-demos/**` metadata modules (the `.ts` files) import no React, GSAP or DOM-only module; `tests/build/` and `src/site-boundary.test.ts` enforce both. A blog post hydrates nothing unless its MDX places a figure (`<BlogFigure figure={...} />`, `<AnnotateTry />` from `src/components/blog/demos/`, contract in `figure-types.ts`), and then only islands registered as `blog` kind plus `PublishFrame` and `AnnotateDemo`.
+- No third-party script runs. Astro's `security.csp` writes a CSP meta tag that hashes every script and style it emits; scripts and styles written `is:inline` are hashed through `src/scripts/inline/hashes.ts`. Add an inline script or style there or the browser blocks it; `tests/build/build-blog-csp-analytics.test.ts` fails on one without its hash. Style attributes are allowed (Shiki colors code with them).
 - PostHog loads nothing from its CDN (`disable_external_dependency_loading`). An extension it needs, such as web vitals, is imported into the bundle in `analytics.ts`.
 - Colors are tokens in both theme blocks of `src/styles/global.css`. Motion uses `@steamfield/ui/reveal` roles; without JavaScript or under reduced motion nothing starts hidden.
 - Component stylesheets (such as `landing/desk/desk.css`) are Tailwind: `@reference` global.css, then `@apply` inside `@layer components`, with a plain declaration only where no utility exists. The `site-browser` Vitest project runs `@tailwindcss/vite` as the build does, and a browser test imports `src/styles/global.css` (and the fonts its section loads) so an island lays out at its real size.

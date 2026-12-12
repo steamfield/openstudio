@@ -345,7 +345,7 @@ test('stops after a decline on another steamfield.io site, on the next page load
   await page.goto(`${siteURL}${DOC}`);
   await page.goBack();
   // A fresh load: Playwright's Chromium runs with the back-forward cache off, so the
-  // restored-page path is covered by analytics.test.ts's pageshow tests instead.
+  // restored-page path is covered by analytics-capture.test.ts's pageshow tests instead.
   const since = Date.now();
   await searchPastHeatmapFlush(page, sent);
   expect(named(sent, '$snapshot', since)).toEqual([]);

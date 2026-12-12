@@ -1,6 +1,6 @@
 /**
  * A stand-in for posthog-js's client, shared by tests that need the real analytics
- * module to talk to an SDK they control (`analytics.test.ts` for late or failing loads).
+ * module to talk to an SDK they control (`analytics-init.test.ts` for late or failing loads).
  */
 
 import type { PostHog } from 'posthog-js';

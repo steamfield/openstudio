@@ -1,6 +1,6 @@
 /**
  * The blog posts a production build publishes, read from `src/content/blog` the way
- * `tests/build.test.ts` does: every post not marked `draft: true`. Specs derive their
+ * `tests/build/` does: every post not marked `draft: true`. Specs derive their
  * post and tag pages from it, so they follow whatever the author has approved and
  * still run when nothing is published yet.
  */

@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Window } from 'happy-dom';
 import { afterEach, describe, expect, it } from 'vitest';
-import { demoEntry } from '../src/demo/registry';
+import { demoEntry } from '../../src/demo/registry';
 
 const CONTENT = 'src/content/docs';
 let window = new Window();
