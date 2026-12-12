@@ -3,14 +3,11 @@
 import { Database } from 'bun:sqlite';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { constants, existsSync, rmSync, statSync } from 'node:fs';
-import { access, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { existsSync, rmSync, statSync } from 'node:fs';
+import { readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
-import { newProject, serializeProject } from '@openstudio/core/project';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { recordFor } from '@openstudio/library/chart-record';
 import { type DestinationStream, multistream } from 'pino';
 import {
   accountsDependencies,
@@ -18,7 +15,6 @@ import {
   openAccountsDatabase,
 } from './accounts/bootstrap';
 import type { AccountsDeps } from './accounts/deps';
-import { defaultThemeId, setDefaultThemeId } from './accounts/workspace-settings';
 import { type AppOptions, createApp, type OperationsDeps } from './app';
 import type { AssetSource } from './assets';
 import { createAttribution } from './attribution/attribution';
@@ -27,12 +23,15 @@ import { runBackupCommand } from './backup-command';
 import { backupDirectory, backupKeyPath } from './backup-format';
 import { type LocalArgs, mcpOrigin, parseLocalArgs, UsageError } from './cli/args';
 import { editorUrl, startLines } from './cli/banner';
+import { checkAssets } from './cli/check-assets';
 import { folderFailure } from './cli/folder-failure';
+import { localToken } from './cli/local-token';
 import { NewerDatabaseError } from './db/migrate';
-import { createFileStore, type FileStore } from './file-store/file-store';
+import type { FileStore } from './file-store/file-store';
 import { type FolderLock, FolderLockedError, takeFolderLock } from './file-store/folder-lock';
 import { watchCharts } from './file-store/watch';
 import { FONT_FACES } from './fonts';
+import { openAccountsThemeStore, openLocalStore } from './local-store';
 import { openLogFiles } from './log-files';
 import { createLogger, type Logger } from './logging';
 import { createRenderDeps } from './mcp/render';
@@ -40,29 +39,10 @@ import type { Site } from './public-url';
 import { purgeExpiredCharts } from './retention';
 import { startServer } from './server';
 import { readDiskSpace, storageWarning } from './system';
-import { createFileThemeStore, type FileThemeStore } from './theme-store/file-theme-store';
-import { readOrCreateToken } from './token';
+import type { FileThemeStore } from './theme-store/file-theme-store';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RETENTION_MS = 30 * DAY_MS;
-
-/** Opens the folder store with recorded creation times for index recovery.
- * @throws Filesystem and database errors when the store cannot be opened.
- */
-function openLocalStore(folder: string, logger: Logger, db?: Database): Promise<FileStore> {
-  return createFileStore(folder, {
-    logger,
-    now: Date.now,
-    createdAtFor: db ? createAttribution(db, { logger }).createdAtFor : undefined,
-    seed: async (store) => {
-      const project = newProject(structuredClone(revenueSpec));
-      await store.put(
-        { meta: recordFor(project, null, Date.now()), body: serializeProject(project) },
-        { expectedRevision: null },
-      );
-    },
-  });
-}
 
 function isRunning(pid: number): boolean {
   try {
@@ -85,23 +65,6 @@ function openEditor(url: string): void {
   // Browser opening is optional: a missing opener leaves the printed URL usable.
   child.on('error', () => child.unref());
   child.unref();
-}
-
-/**
- * Returns no shared token in accounts mode, OPENSTUDIO_TOKEN when set, or the folder's token.
- * @throws {UsageError} When the folder token cannot be read or created.
- */
-async function localToken(args: LocalArgs, folder: string): Promise<string> {
-  if (args.accounts) return '';
-  return (
-    args.tokenValue ??
-    (await readOrCreateToken(folder).catch((error: unknown) => {
-      throw new UsageError(
-        `Cannot read ${join(folder, '.openstudio/token')}. Delete it or fix its permissions.`,
-        { cause: error },
-      );
-    }))
-  );
 }
 
 /** Prints the listening server's addresses and opens the editor only in local mode. */
@@ -212,8 +175,9 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
     failureLogger = logger;
 
     db = openAccountsDatabase(folder, args.accounts, Database);
-    store = await openLocalStore(folder, logger, db).catch((error: unknown) =>
-      folderFailure(args.folder, error),
+    let accounts: AccountsDeps | undefined;
+    store = await openLocalStore(folder, { logger, accounts: () => accounts, db }).catch(
+      (error: unknown) => folderFailure(args.folder, error),
     );
     await store.purge(Date.now() - RETENTION_MS);
     await warnDiskSpace(folder, logger);
@@ -222,7 +186,6 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
     const site = args.publicUrl
       ? { ...args.publicUrl, trustProxy: args.trustProxy === true }
       : undefined;
-    let accounts: AccountsDeps | undefined;
     let accountStart: Parameters<typeof startLines>[0]['accounts'];
     if (args.accounts && site && db) {
       createAttribution(db, { logger }).prune(
@@ -243,15 +206,9 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       accounts.backupKey = randomBytes(32).toString('hex');
       secrets.push(accounts.backupKey);
       accountStart = await accountsStartState(accounts, secrets);
-      const accountsDb = db;
-      themes = await createFileThemeStore(folder, {
-        now: Date.now,
-        defaults: {
-          get: () => defaultThemeId(accountsDb),
-          set: (id) => setDefaultThemeId(accountsDb, id),
-        },
-        logger,
-      }).catch((error: unknown) => folderFailure(args.folder, error));
+      themes = await openAccountsThemeStore(folder, accounts, logger).catch((error: unknown) =>
+        folderFailure(args.folder, error),
+      );
     }
     const assets: AppOptions['assets'] =
       args.devProxy === undefined ? localAssets(embedded) : { devProxy: args.devProxy };
@@ -483,17 +440,6 @@ function openBackupDatabase(path: string): Database | null {
   } catch (error) {
     db.close();
     throw error;
-  }
-}
-
-async function checkAssets(path: string): Promise<void> {
-  try {
-    await access(join(path, 'index.html'), constants.R_OK);
-  } catch (error) {
-    throw new UsageError(
-      `Editor files not found at ${path}. Run bun run build or set OPENSTUDIO_ASSETS.`,
-      { cause: error },
-    );
   }
 }
 

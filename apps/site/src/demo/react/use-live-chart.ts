@@ -11,6 +11,10 @@
  * selected part, because mount reads the selection color (the page's accent)
  * only when it mounts.
  *
+ * A chart or map draws a spec only once the faces its SVG text uses have loaded:
+ * OpenChart measures text when it draws, and nothing it drew in a fallback face
+ * would be measured again. A table's text is HTML and reflows by itself.
+ *
  * The host's size is the island's: the data demo gives it no height, as the
  * embed runtime does, so OpenChart draws the figure as tall as its chrome
  * needs; the hero desk, refine and annotate give it a fixed one. Either way the
@@ -31,6 +35,7 @@ import {
   type SupportedSpec,
 } from '../../lib/studio-demo';
 import { whenEntranceEnded } from '../player/stage';
+import { facesLoaded } from './spec-fonts';
 
 /** Whether the live chart has drawn the current spec, is still to, or failed to draw. */
 export type LiveChartState = 'waiting' | 'drawn' | 'failed';
@@ -208,14 +213,30 @@ export function useLiveChart(
       return;
     }
     if (!ready) return;
-    renderingSpec.current = spec;
     drawing.current = true;
-    if (chart.current?.kind === kindOf(spec)) {
-      chart.current.update(spec);
+    const draw = () => {
+      renderingSpec.current = spec;
+      if (chart.current?.kind === kindOf(spec)) {
+        chart.current.update(spec);
+        return;
+      }
+      chart.current?.destroy();
+      chart.current = mountChart(element, spec);
+    };
+    // A table's text is HTML and reflows by itself once its face loads.
+    const loading = kindOf(spec) === 'table' ? null : facesLoaded(spec);
+    if (!loading) {
+      draw();
       return;
     }
-    chart.current?.destroy();
-    chart.current = mountChart(element, spec);
+    // A newer spec or an unmount while the faces load makes this spec's draw stale.
+    let current = true;
+    void loading.then(() => {
+      if (current) draw();
+    });
+    return () => {
+      current = false;
+    };
   }, [host, ready, spec, release, mountChart]);
 
   useEffect(

@@ -175,6 +175,8 @@ async function open(page: Page, siteURL: string): Promise<Traffic> {
   });
   // On the context, so a page's last batch, sent as it unloads, is caught too.
   await page.context().route(`${host}/**`, (route) => servePostHog(route, traffic));
+  // Before the first page, so every page's timers run on the clock `delivered` steps.
+  await page.clock.install();
   await page.goto(`${siteURL}/`);
   return traffic;
 }
@@ -189,12 +191,25 @@ test.use({
   },
 });
 
-// posthog-js sends in batches every few seconds, and buffers web vitals for longer.
-const delivery = { timeout: 15_000 };
+// posthog-js sends its queue every 3 s and heatmaps every 5 s. Each poll of `delivered`
+// moves the page's clock on by this much, so those timers fire on the test's steps
+// rather than after seconds of real waiting.
+const CLOCK_STEP_MS = 2_000;
+
+/** Polls `read`, stepping the page clock before each read so posthog-js's send timers fire. */
+function delivered<T>(page: Page, read: () => T) {
+  return expect.poll(async () => {
+    await page.clock.runFor(CLOCK_STEP_MS);
+    return read();
+  });
+}
 
 const banner = (page: Page) => page.getByRole('region', { name: 'Analytics consent' });
 const named = (sent: Sent[], event: string, since = 0) =>
   sent.filter((item) => item.event === event && item.at >= since);
+// The page each pageview counted, in the order they arrived.
+const pageviews = (sent: Sent[], since = 0) =>
+  named(sent, '$pageview', since).map((view) => view.properties.$current_url);
 
 // Opens the real site search dialog and types a query that produces "No results for …"
 // in the masked status element, so tests verify real masking on both input and status.
@@ -208,14 +223,35 @@ async function searchFor(page: Page, query: string) {
   await page.getByRole('button', { name: 'Close' }).click();
 }
 
-// Uses the site: runs a search and visits a docs page.
-async function useSite(page: Page, siteURL: string) {
-  await page.goto(`${siteURL}/`);
+// posthog-js's heatmaps send what they buffered on this interval (its default).
+const HEATMAP_FLUSH_MS = 5_000;
+
+/**
+ * Searches, runs the page clock past the heatmap flush, then opens and closes search again
+ * and waits for both Close clicks to arrive. A heatmap flushed before the second Close is
+ * queued ahead of it, so once that click arrives, any heatmap the search left has arrived.
+ */
+async function searchPastHeatmapFlush(page: Page, sent: Sent[]) {
+  const since = Date.now();
   await searchFor(page, typed);
-  await page.goto(`${siteURL}${DOC}`);
-  // Leaving the page flushes what posthog-js buffers: heatmaps and web vitals.
-  await page.goto(`${siteURL}/`);
+  await page.clock.runFor(HEATMAP_FLUSH_MS);
+  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await delivered(page, () =>
+    named(sent, '$autocapture', since).filter((click) => click.properties.$el_text === 'Close'),
+  ).toHaveLength(2);
 }
+
+// Uses the site: searches the landing page, then visits a docs page, which flushes the
+// landing page's web vitals as it unloads.
+async function useSite(page: Page, siteURL: string, sent: Sent[]) {
+  await page.goto(`${siteURL}/`);
+  await searchPastHeatmapFlush(page, sent);
+  await page.goto(`${siteURL}${DOC}`);
+}
+
+/** The landing page and the docs page `useSite` visits, both counted. */
+const visited = (siteURL: string) => expect.arrayContaining([`${siteURL}/`, `${siteURL}${DOC}`]);
 
 test('counts a cookieless visitor without recordings or heatmaps, and sends web vitals', async ({
   page,
@@ -223,9 +259,9 @@ test('counts a cookieless visitor without recordings or heatmaps, and sends web 
 }) => {
   const { sent, scripts, violations } = await open(page, siteURL);
   await expect(banner(page)).toBeVisible();
-  await useSite(page, siteURL);
-  await expect.poll(() => named(sent, '$pageview').length, delivery).toBeGreaterThan(1);
-  await expect.poll(() => named(sent, '$web_vitals').length, delivery).toBeGreaterThan(0);
+  await useSite(page, siteURL, sent);
+  await delivered(page, () => pageviews(sent)).toEqual(visited(siteURL));
+  await delivered(page, () => named(sent, '$web_vitals').length).toBeGreaterThan(0);
   for (const vitals of named(sent, '$web_vitals')) {
     expect(vitals.properties).toMatchObject({ site: 'openstudio', $cookieless_mode: true });
   }
@@ -239,11 +275,8 @@ test('counts a cookieless visitor without recordings or heatmaps, and sends web 
 test('records nothing and keeps no heatmaps after Decline', async ({ page, siteURL }) => {
   const { sent } = await open(page, siteURL);
   await banner(page).getByRole('button', { name: 'Decline' }).click();
-  await useSite(page, siteURL);
-  await expect.poll(() => named(sent, '$pageview').length, delivery).toBeGreaterThan(1);
-  // Web vitals are the last thing a leaving page flushes, so once one arrives, any heatmap
-  // that was going to be sent has been too.
-  await expect.poll(() => named(sent, '$web_vitals').length, delivery).toBeGreaterThan(0);
+  await useSite(page, siteURL, sent);
+  await delivered(page, () => pageviews(sent)).toEqual(visited(siteURL));
   expect(named(sent, '$snapshot')).toEqual([]);
   expect(named(sent, '$$heatmap')).toEqual([]);
 });
@@ -257,9 +290,9 @@ test('sends heatmaps after Accept but never a recording, and no typed search tex
   await page.goto(`${siteURL}/`);
   await searchFor(page, typed);
   // Staying on the page: heatmaps are sent on their own timer.
-  await expect.poll(() => named(sent, '$$heatmap').length, delivery).toBeGreaterThan(0);
+  await delivered(page, () => named(sent, '$$heatmap').length).toBeGreaterThan(0);
   await page.goto(`${siteURL}${DOC}`);
-  await expect.poll(() => named(sent, '$web_vitals').length, delivery).toBeGreaterThan(0);
+  await delivered(page, () => named(sent, '$web_vitals').length).toBeGreaterThan(0);
   // The remote config turns recording on; the site's own config keeps it off.
   expect(named(sent, '$snapshot')).toEqual([]);
   expect(JSON.stringify(sent)).not.toContain(typed.split(' ')[0]);
@@ -276,9 +309,9 @@ test('autocapture counts clicks and sends no typed text', async ({ page, siteURL
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Docs', exact: true })
     .click({ modifiers: ['ControlOrMeta'] });
-  await expect
-    .poll(() => named(sent, '$autocapture').map((click) => click.properties.$el_text), delivery)
-    .toEqual(expect.arrayContaining(['Close', 'Docs']));
+  await delivered(page, () =>
+    named(sent, '$autocapture').map((click) => click.properties.$el_text),
+  ).toEqual(expect.arrayContaining(['Close', 'Docs']));
   for (const click of named(sent, '$autocapture')) {
     expect(click.properties).toMatchObject({
       site: 'openstudio',
@@ -302,7 +335,7 @@ test('stops after a decline on another steamfield.io site, on the next page load
   await page.goto(`${siteURL}/`);
   await searchFor(page, typed);
   // Heatmaps flow before the decline.
-  await expect.poll(() => named(sent, '$$heatmap').length, delivery).toBeGreaterThan(0);
+  await delivered(page, () => named(sent, '$$heatmap').length).toBeGreaterThan(0);
   // The sibling's Decline: sf-consent becomes denied and PostHog's consent cookie goes.
   const { hostname } = new URL(siteURL);
   await context.addCookies([{ name: 'sf-consent', value: 'denied', domain: hostname, path: '/' }]);
@@ -314,11 +347,7 @@ test('stops after a decline on another steamfield.io site, on the next page load
   // A fresh load: Playwright's Chromium runs with the back-forward cache off, so the
   // restored-page path is covered by analytics.test.ts's pageshow tests instead.
   const since = Date.now();
-  await searchFor(page, typed);
-  await page.goto(`${siteURL}${DOC}`);
-  await expect.poll(() => named(sent, '$pageview', since).length, delivery).toBeGreaterThan(0);
-  // The flush sentinel: see the Decline test above.
-  await expect.poll(() => named(sent, '$web_vitals', since).length, delivery).toBeGreaterThan(0);
+  await searchPastHeatmapFlush(page, sent);
   expect(named(sent, '$snapshot', since)).toEqual([]);
   expect(named(sent, '$$heatmap', since)).toEqual([]);
 });

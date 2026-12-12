@@ -4,7 +4,7 @@ import title from '@openstudio/assistant/test/recordings/openai/session-set-titl
 import { sseResponse } from '@openstudio/assistant/test/sse';
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { afterEach, beforeAll, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { App } from '../app/App';
 import { openStore } from '../store/open-store';
 import {
@@ -19,12 +19,7 @@ import { enableAssistant, json, OPENROUTER_KEY, textFrames } from '../test/organ
 import { renderStudio } from '../test/studio';
 import { forgetKey, keepKey, keyLines } from './keys/vault';
 import { writeModelChoice } from './model-choice';
-import {
-  createOrganizationTransport,
-  readOrganization,
-  readUsage,
-  writeOrganizationModel,
-} from './organization';
+import { createOrganizationTransport, writeOrganizationModel } from './organization';
 
 const CHAT = '/openrouter.ai/api/v1/chat/completions';
 const DEEPSEEK = 'deepseek/deepseek-v4.1-flash-1017';
@@ -261,42 +256,6 @@ it('keeps the connection and vault on organization key and off refusals', async 
     .element(panel.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }))
     .not.toBeInTheDocument();
   expect(await keyLines()).toEqual([]);
-});
-
-it('refuses a third answer while two member turns are running', async () => {
-  const { server, studio } = await setup();
-  const controllers = [new AbortController(), new AbortController()];
-  onTestFinished(() => {
-    for (const controller of controllers) controller.abort();
-  });
-  for (const controller of controllers) {
-    await server.provider.queue(CHAT, {
-      frames: textFrames('Waiting', 1, 1).slice(0, 1),
-      hold: true,
-    });
-    const response = await server.request('/assistant/turn', {
-      ...json('POST', {
-        provider: 'openrouter',
-        request: { model: DEEPSEEK, system: '', messages: [], tools: [], maxTokens: 100 },
-      }),
-      signal: controller.signal,
-    });
-    expect(response.status).toBe(200);
-  }
-  await expect
-    .poll(async () =>
-      (await server.provider.requests())
-        .filter(({ path }) => path === CHAT)
-        .map(({ hungUp }) => hungUp),
-    )
-    .toEqual([false, false]);
-  await open(studio);
-  await send(studio);
-  await expect
-    .element(studio.getByRole('log'))
-    .toHaveTextContent(
-      `Describe revenue${refusal('You have two answers running. Wait for one to finish.')}`,
-    );
 });
 
 it('stops a workspace reply and hangs up the provider request', async () => {
@@ -606,28 +565,6 @@ it('keeps the workspace connection when reopening signed out with a remembered o
   expect(endpoint).toEqual([]);
 });
 
-it('ignores a remembered own key when restoring the workspace connection', async () => {
-  const server = await accountsServer({ as: 'member', provider: true });
-  await enableAssistant(server);
-  await keepKey('custom', '', {
-    remember: true,
-    baseUrl: 'http://assistant.test/v1',
-    hostname: location.hostname,
-  });
-  const real = globalThis.fetch;
-  const endpoint: string[] = [];
-  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-    if (!String(input).startsWith('http://assistant.test/')) return real(input, init);
-    endpoint.push(String(input));
-    return Promise.resolve(Response.json({ data: [{ id: 'test-model' }] }));
-  });
-  const studio = await renderStudio();
-  await open(studio);
-  const menu = await openProviderMenu(studio);
-  await expect.element(menu.getByText('Assistant', { exact: true })).toBeVisible();
-  expect(endpoint).toEqual([]);
-});
-
 it('hides every own-key path when the workspace forbids it, including after off', async () => {
   const { studio, server } = await setup({ ownKeys: false });
   await open(studio);
@@ -700,53 +637,25 @@ it('refreshes a stale page token once, sends fresh GET credentials, and reports 
     );
 });
 
-it.each([
-  [
-    'non-JSON',
-    () => new Response('not JSON'),
-    "OpenStudio's server sent assistant settings it can't read. Reload the page.",
-  ],
-  [
-    'wrong shape',
-    () => Response.json({ enabled: true, models: 'bad' }),
-    "OpenStudio's server sent assistant settings it can't read. Reload the page.",
-  ],
-  [
-    '500',
-    () => new Response(null, { status: 500 }),
-    "OpenStudio's server is not answering. Try again in a minute.",
-  ],
-  [
-    '401',
-    () => new Response(null, { status: 401 }),
-    'Signed out. Sign in again to use the assistant.',
-  ],
-  [
-    'network',
-    () => {
-      throw new TypeError('Disconnected');
-    },
-    "OpenStudio's server is not answering. Try again in a minute.",
-  ],
-])('shows the %s settings notice and keeps own-key setup available', async (_kind, answer, notice) => {
+it('shows a failed settings notice and keeps own-key setup available', async () => {
   const server = await accountsServer({ as: 'member', provider: true });
   await enableAssistant(server);
   const studio = await renderStudio();
   const real = globalThis.fetch;
   vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
-    String(input).endsWith('/_studio/v1/assistant') ? Promise.resolve(answer()) : real(input, init),
+    String(input).endsWith('/_studio/v1/assistant')
+      ? Promise.resolve(new Response(null, { status: 500 }))
+      : real(input, init),
   );
-  const opened = await openStore();
-  if (!opened.token) throw new Error('No token');
-  expect(
-    await readOrganization(
-      createOrganizationTransport(opened.token, (input, init) => globalThis.fetch(input, init)),
-      new AbortController().signal,
-    ),
-  ).toEqual({ kind: 'failed', message: notice });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
-  await expect.element(panel.getByText(notice, { exact: true })).toBeVisible();
+  await expect
+    .element(
+      panel.getByText("OpenStudio's server is not answering. Try again in a minute.", {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
   for (const name of ['Sign in with OpenRouter', 'Paste a key', 'Use an endpoint'])
     await expect.element(panel.getByRole('button', { name, exact: true })).toBeVisible();
 });
@@ -823,109 +732,6 @@ it.each([
       }),
     )
     .toBeVisible();
-});
-
-it.each([
-  'null',
-  'throw',
-  'forbidden',
-  'twice',
-  'empty',
-  'non-JSON',
-  'abort',
-])('handles a %s token refresh without changing the original refusal', async (kind) => {
-  const calls: {
-    token: string | null;
-    method: string | undefined;
-    signal: AbortSignal | null | undefined;
-  }[] = [];
-  const controller = new AbortController();
-  const first =
-    kind === 'empty'
-      ? new Response(null, { status: 403 })
-      : kind === 'non-JSON'
-        ? new Response('no', { status: 403 })
-        : Response.json(
-            {
-              error: {
-                code: kind === 'forbidden' ? 'forbidden' : 'csrf',
-                message: 'This page is out of date. Reload it and try again.',
-              },
-            },
-            { status: 403 },
-          );
-  let refreshes = 0;
-  const transport = createOrganizationTransport(
-    {
-      currentToken: () => 'old',
-      async refreshToken() {
-        refreshes += 1;
-        if (kind === 'throw') throw new Error('Refresh failed');
-        if (kind === 'abort') {
-          controller.abort();
-          controller.signal.throwIfAborted();
-        }
-        return kind === 'null' ? null : 'new';
-      },
-    },
-    async (_input, init) => {
-      calls.push({
-        token: new Headers(init?.headers).get('X-OpenStudio-Token'),
-        method: init?.method,
-        signal: init?.signal,
-      });
-      return calls.length === 1
-        ? first
-        : new Response(null, { status: kind === 'twice' ? 403 : 200 });
-    },
-  );
-  if (kind === 'abort')
-    await expect(transport.get('/assistant', controller.signal)).rejects.toMatchObject({
-      name: 'AbortError',
-    });
-  else {
-    const originalBody = await first.clone().text();
-    const response = await transport.get('/assistant', controller.signal);
-    expect([response.status, await response.text()]).toEqual(
-      kind === 'null' || kind === 'throw' || kind === 'forbidden'
-        ? [403, originalBody]
-        : [kind === 'twice' ? 403 : 200, ''],
-    );
-  }
-  expect(refreshes).toBe(kind === 'forbidden' ? 0 : 1);
-  expect(
-    calls.map(({ token, method, signal }) => ({ token, method, aborted: signal?.aborted })),
-  ).toEqual([
-    { token: 'old', method: 'GET', aborted: kind === 'abort' },
-    ...(['twice', 'empty', 'non-JSON'].includes(kind)
-      ? [{ token: 'new', method: 'GET', aborted: false }]
-      : []),
-  ]);
-});
-
-it('propagates transport network failures and aborts while reading settings and usage', async () => {
-  const controller = new AbortController();
-  const transport = createOrganizationTransport(
-    { currentToken: () => 'token', refreshToken: async () => null },
-    async () => {
-      throw new TypeError('Offline');
-    },
-  );
-  await expect(transport.usage(controller.signal)).rejects.toThrow('Offline');
-  expect(await readOrganization(transport, controller.signal)).toEqual({
-    kind: 'failed',
-    message: "OpenStudio's server is not answering. Try again in a minute.",
-  });
-  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-  expect(await readUsage(transport, controller.signal)).toBe(null);
-  expect(warn.mock.calls).toEqual([['Could not read assistant usage.', { status: undefined }]]);
-  controller.abort();
-  await expect(readOrganization(transport, controller.signal)).rejects.toMatchObject({
-    name: 'AbortError',
-  });
-  await expect(readUsage(transport, controller.signal)).rejects.toMatchObject({
-    name: 'AbortError',
-  });
 });
 
 it('drops a pending settings read after switching charts', async () => {

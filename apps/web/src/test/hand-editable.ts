@@ -4,12 +4,13 @@ import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import type { OperationCall, OperationName } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { afterEach, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { forgetKey } from '../assistant/keys/vault';
 import { type ChangeSection, changeSection } from '../editor/change-section';
 import { ASSISTANT_HOST, connectEndpoint, recordedReply } from './assistant';
 import { afterChange } from './hand-editable-after';
 import { beforeChange } from './hand-editable-before';
-import type { Check } from './hand-editable-checks';
+import { type Check, SECOND_PASS } from './hand-editable-checks';
 import { seed } from './hand-editable-seeds';
 import { renderStudio } from './studio';
 import { sectionHead } from './visualize-step';
@@ -128,16 +129,16 @@ async function checkMark(studio: Studio, checks: Check[]) {
   const clear = studio.getByRole('button', { name: 'Clear the mark', exact: true });
   await expect.element(clear).toHaveLength(1);
   const first = checks[0];
-  const heading = studio.getByRole('heading', { name: / Clear the mark$/ });
-  await expect
-    .element(heading.getByRole('button', { name: 'Clear the mark', exact: true }))
-    .toBeVisible();
-  const buttons = heading.getByRole('button');
-  await expect.element(buttons).toHaveLength(2);
-  const trigger = buttons.nth(0);
-  await expect.element(trigger).toHaveAttribute('aria-expanded', 'true');
-  const title = trigger.element().textContent?.trim();
+  const heading = studio
+    .getByRole('heading')
+    .filter({ has: page.getByRole('button', { name: 'Clear the mark', exact: true }) });
+  await expect.element(clear).toBeVisible();
+  await expect.element(heading.getByRole('button')).toHaveLength(2);
+  // A marked head hides its summary, so the heading's text is the section title alone.
+  const title = heading.element().textContent?.trim();
   if (!title) throw new Error('The marked section has no heading.');
+  const trigger = heading.getByRole('button', { name: title, exact: true });
+  await expect.element(trigger).toHaveAttribute('aria-expanded', 'true');
   const section = studio.getByRole('group', { name: title, exact: true });
   const scope = first?.scope;
   const sameSection =
@@ -151,7 +152,10 @@ async function checkMark(studio: Studio, checks: Check[]) {
   await expect.element(trigger).toHaveAttribute('aria-controls', section.element().id);
 }
 
-/** Registers one real-browser case per operation in a destination control table. */
+/**
+ * Registers one real-browser case per operation in a destination control table. Rows in
+ * `SECOND_PASS` also press the change again from another Visualize tab and re-check.
+ */
 export function describeHandEditable(checks: Partial<Record<OperationName, Check[]>>) {
   afterEach(async () => {
     await forgetKey('custom');
@@ -166,7 +170,7 @@ export function describeHandEditable(checks: Partial<Record<OperationName, Check
     await afterChange(studio, operation);
     for (const check of expected) await checkControl(studio, check);
     if (hasSection) await checkMark(studio, expected);
-    if (operation === 'document.rename') return;
+    if (!SECOND_PASS.has(operation)) return;
     await studio.getByRole('link', { name: 'Visualize', exact: true }).click();
     const tab = studio.getByRole('tab', { name: 'Layout', exact: true });
     await expect.element(tab).toBeVisible();

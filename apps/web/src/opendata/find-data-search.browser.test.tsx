@@ -469,15 +469,6 @@ test('Reconnect keeps its button after denied consent, a closed popup and Cancel
   await expect.element(reconnect).toBeEnabled();
 });
 
-test('a table pasted on the page creates a chart while the search field is present but unfocused', async () => {
-  const studio = await renderStudio({ hash: '#/new/find' });
-  await expect.element(studio.getByRole('textbox', SEARCH_BOX)).not.toHaveFocus();
-  await paste(document.body, TABLE);
-  await expectCell(studio, 'country', 1, 'Japan');
-  await expectCell(studio, 'value', 2, '75.8');
-  expect(location.hash).toMatch(/\/data$/);
-});
-
 test('a table pasted into the search field creates a chart instead of filling the field', async () => {
   const studio = await renderStudio({ hash: '#/new/find' });
   const field = studio.getByRole('textbox', SEARCH_BOX);

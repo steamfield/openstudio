@@ -1,8 +1,35 @@
 /** Configures Node and Chromium editor tests with the real server commands and proxy. */
 import { playwright } from '@vitest/browser-playwright';
+import type { UserConfig } from 'vite';
 import { defineConfig, defineProject, mergeConfig } from 'vitest/config';
+import type { BrowserCommand } from 'vitest/node';
 import { localServerCommands, localServerProxy } from './src/test/local-server-commands';
 import vite from './vite.config';
+
+/** Set to `1` to run the browser tests on development React, as one CI shard does. */
+const REACT_DEV_VARIABLE = 'VITEST_REACT_DEV';
+
+const PRODUCTION_NODE_ENV = { 'process.env.NODE_ENV': JSON.stringify('production') };
+
+/**
+ * Compiles React's production build for the browser tests unless `VITEST_REACT_DEV` is `1`.
+ * Production React cuts the run by about a quarter. It has no `act()`, so `renderStudio`
+ * waits for the app to mount itself. Development React (warnings for keys, unknown props and
+ * hook order) stays on one CI shard through the variable.
+ */
+function reactBuild(environment: NodeJS.ProcessEnv): UserConfig {
+  // Each mode prebundles React differently, so each keeps its own optimizer cache; one shared
+  // cache would be rebuilt on every switch, and two runs in different modes would overwrite it.
+  if (environment[REACT_DEV_VARIABLE] === '1') return { cacheDir: '.vite/react-development' };
+  return {
+    cacheDir: '.vite/react-production',
+    // Source modules and prebundled dependencies each read NODE_ENV through their own define,
+    // and Vite picks the JSX dev runtime from its mode, which Vitest keeps at "test".
+    define: PRODUCTION_NODE_ENV,
+    optimizeDeps: { rolldownOptions: { transform: { define: PRODUCTION_NODE_ENV } } },
+    oxc: { jsx: { development: false } },
+  };
+}
 
 /** Editor test projects with isolated per-request server routing in Chromium. */
 export const projects = [
@@ -11,7 +38,7 @@ export const projects = [
     test: { name: 'web-node', environment: 'node', include: ['src/**/*.test.ts'] },
   }),
   defineProject(
-    mergeConfig(vite, {
+    mergeConfig(mergeConfig(vite, reactBuild(process.env)), {
       // React Aria's Virtualizer renders every row when NODE_ENV is "test" unless VIRT_ON is
       // set, and reads `process`, which the browser lacks. The Data grid's tests need the
       // virtualized grid the app ships.
@@ -23,10 +50,10 @@ export const projects = [
         },
       },
       define: { 'process.env.VIRT_ON': JSON.stringify('1') },
-      // vitest-browser-react loads react-dom/client after the first scan. On a cold optimizer
+      // vitest-browser-react and the tests load react-dom after the first scan. On a cold optimizer
       // cache (CI, or any config change) Vite then re-optimizes and reloads the test page
       // mid-run, and the reloaded files fail with "Vitest failed to find the current suite".
-      optimizeDeps: { include: ['react-dom/client'] },
+      optimizeDeps: { include: ['react-dom', 'react-dom/client'] },
       test: {
         name: 'web-browser',
         include: ['src/**/*.browser.test.tsx'],
@@ -42,7 +69,17 @@ export const projects = [
         testTimeout: 30_000,
         browser: {
           enabled: true,
-          commands: localServerCommands,
+          commands: {
+            ...localServerCommands,
+            // Chromium's media setting is otherwise fixed for the run; this reaches matchMedia
+            // and CSS @media rules alike. `apps/web/src/test/reduced-motion.ts` wraps it.
+            emulateReducedMotion: (async (
+              { page },
+              reducedMotion: 'reduce' | 'no-preference' | null,
+            ) => {
+              await page.emulateMedia({ reducedMotion });
+            }) satisfies BrowserCommand<['reduce' | 'no-preference' | null]>,
+          },
           provider: playwright(),
           instances: [{ browser: 'chromium' }],
           headless: true,

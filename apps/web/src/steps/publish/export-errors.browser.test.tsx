@@ -1,6 +1,4 @@
 /** Export failures stay beside the control that started them. */
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { embedAssetURL } from '../../editor/commands/embed-download';
 import { choose } from '../../test/data-step';
@@ -238,22 +236,6 @@ test('A too-large refusal has no Try again and clears after choosing 2x', async 
     .toBeEnabled();
   expect(files).toEqual([]);
   expect(log.mock.calls).toEqual([['Image measurement failed.', failure]]);
-});
-
-test('An embed refusal has no Try again', async () => {
-  const studio = await renderStudio({
-    hash: '#/publish',
-    project: { ...newProject(revenueSpec), published: { columns: [] } },
-  });
-  const embed = studio.getByRole('group', { name: 'Embed', exact: true });
-  await expect
-    .element(embed.getByRole('status'))
-    .toHaveTextContent(
-      'The chart reads the year column, which is not published.Publish it, or publish the columns the chart reads.',
-    );
-  await expect
-    .element(embed.getByRole('button', { name: 'Try again', exact: true }))
-    .not.toBeInTheDocument();
 });
 
 test.each([

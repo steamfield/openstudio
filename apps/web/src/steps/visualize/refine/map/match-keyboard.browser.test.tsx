@@ -127,23 +127,11 @@ test('Put back moves focus to the next place left off the map', async () => {
     .toHaveFocus();
 });
 
-test('Sum takes the Several rows group away and moves focus to the match summary', async () => {
+test('A combine press takes the Several rows group away and moves focus to the match summary', async () => {
   const studio = await renderStudio({ project: await statesMap(TABLES.partly) });
   const refine = inspector(studio);
 
   await pressFromKeyboard(studio, 'Sum');
-
-  await expect
-    .element(refine.getByRole('heading', { name: /^Several rows/ }))
-    .not.toBeInTheDocument();
-  await expect.element(refine.getByRole('status')).toHaveFocus();
-});
-
-test('Average takes the Several rows group away and moves focus to the match summary', async () => {
-  const studio = await renderStudio({ project: await statesMap(TABLES.partly) });
-  const refine = inspector(studio);
-
-  await pressFromKeyboard(studio, 'Average');
 
   await expect
     .element(refine.getByRole('heading', { name: /^Several rows/ }))

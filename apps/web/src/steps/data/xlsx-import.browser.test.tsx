@@ -135,17 +135,13 @@ test('in the import dialog, Replace data keeps the design and takes the chosen s
     .toBeVisible();
 });
 
-test.each([
-  'Escape',
-  'Cancel',
-] as const)('dismissing "Which sheet?" with %s on the new-chart screen imports nothing', async (how) => {
+test('dismissing "Which sheet?" with Cancel on the new-chart screen imports nothing', async () => {
   const studio = await renderStudio({ hash: '#/new' });
   await drop(studio, 'Choose a file', workbookFile(SHEETS));
   const picker = sheetPicker(studio);
   await expect.element(picker).toBeVisible();
 
-  if (how === 'Escape') await studio.userEvent.keyboard('{Escape}');
-  else await picker.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await picker.getByRole('button', { name: 'Cancel', exact: true }).click();
 
   await expect.element(picker).not.toBeInTheDocument();
   expect(location.hash).toBe('#/new');
@@ -164,18 +160,14 @@ test.each([
     .toBe(1);
 });
 
-test.each([
-  'Escape',
-  'Cancel',
-] as const)('dismissing "Which sheet?" with %s in the import dialog leaves it open with no file and no error', async (how) => {
+test('dismissing "Which sheet?" with Escape in the import dialog leaves it open with no file and no error', async () => {
   const studio = await renderStudio({ hash: '#/data', project: newProject(salesChart) });
   const dialog = await openImport(studio);
   await drop(studio, 'Choose a local file', workbookFile(SHEETS));
   const picker = sheetPicker(studio);
   await expect.element(picker).toBeVisible();
 
-  if (how === 'Escape') await studio.userEvent.keyboard('{Escape}');
-  else await picker.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await studio.userEvent.keyboard('{Escape}');
 
   await expect.element(picker).not.toBeInTheDocument();
   await expect.element(dialog).toBeVisible();

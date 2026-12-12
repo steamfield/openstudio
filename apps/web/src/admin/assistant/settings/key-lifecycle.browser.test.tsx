@@ -1,5 +1,5 @@
 /** Covers unreadable and removed provider credentials through the real server. */
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { accountsServer } from '../../../test/local-server';
 import { enableAssistant, json, OPENROUTER_KEY } from '../../../test/organization-assistant';
@@ -7,7 +7,8 @@ import { savedKeyDate } from '../../../test/saved-key-date';
 import { renderStudio } from '../../../test/studio';
 import { openRouterModels } from './catalog-fixture';
 
-test('an unreadable key warns without requesting a catalog, and replacing it loads models', async () => {
+/** Starts a workspace whose saved OpenRouter key this server can no longer decrypt. */
+async function unreadableKey() {
   const server = await accountsServer({ provider: true });
   await enableAssistant(server);
   await server.restart({ env: { OPENSTUDIO_SECRET: 'b'.repeat(64) } });
@@ -17,7 +18,16 @@ test('an unreadable key warns without requesting a catalog, and replacing it loa
     if (String(input).includes('/admin/assistant/catalog/')) catalogs.push(String(input));
     return send(input, init);
   };
+  onTestFinished(() => {
+    globalThis.fetch = send;
+  });
   const studio = await renderStudio({ hash: '#/admin/assistant' });
+  const row = studio.getByRole('listitem', { name: 'OpenRouter', exact: true });
+  return { server, studio, row, catalogs };
+}
+
+test('an unreadable key warns and requests no catalog', async () => {
+  const { server, studio, row, catalogs } = await unreadableKey();
   await expect
     .element(studio.getByText("The OpenRouter key can't be decrypted", { exact: true }))
     .toBeVisible();
@@ -29,7 +39,6 @@ test('an unreadable key warns without requesting a catalog, and replacing it loa
       ),
     )
     .toBeVisible();
-  const row = studio.getByRole('listitem', { name: 'OpenRouter', exact: true });
   await expect
     .poll(() => row.element().textContent)
     .toBe(`OpenRouterCan't be decrypted ${await savedKeyDate(server)}Replace keyRemove`);
@@ -37,6 +46,11 @@ test('an unreadable key warns without requesting a catalog, and replacing it loa
     '/openrouter.ai/api/v1/key',
   ]);
   expect(catalogs).toEqual([]);
+});
+
+test('replacing an unreadable key saves it and loads the catalog', async () => {
+  const { server, studio, row, catalogs } = await unreadableKey();
+  await expect.element(row.getByText(/^Can't be decrypted /)).toBeVisible();
   await server.provider.queue('/openrouter.ai/api/v1/key', { status: 200, json: { data: {} } });
   await server.provider.queue('/openrouter.ai/api/v1/models', {
     status: 200,

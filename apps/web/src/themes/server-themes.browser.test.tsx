@@ -15,12 +15,17 @@ import { saveStatus } from '../test/autosave';
 import { goToStep } from '../test/data-step';
 import { woff2Bytes } from '../test/fonts';
 import { accountsServer } from '../test/local-server';
+import { sharedAccountsServer } from '../test/shared-server';
 import { renderStudio } from '../test/studio';
 import { builtInRows, drop, herald, themeRows } from '../test/theme-editor';
 import { themeFileInput } from '../test/theme-import';
 import { themeCopySettled } from './browser-theme-copy';
 
 const ledger: StudioTheme = { ...structuredClone(herald), id: 'ledger', name: 'Ledger' };
+// Tests that leave server themes unchanged share these two servers; tests that save a theme,
+// set a default or sign out start their own with accountsServer().
+const emptyServer = sharedAccountsServer();
+const heraldServer = sharedAccountsServer([herald]);
 
 function record(theme: StudioTheme, revision = 1) {
   return {
@@ -103,7 +108,7 @@ it('copies both browser themes, keeps the server default empty and remembers the
 });
 
 it('declines without changing the server and keeps the offer gone after remount', async () => {
-  const server = await accountsServer();
+  const server = await emptyServer();
   const studio = await renderStudio({ hash: '#/themes/clarity', themes: { stored: [herald] } });
   await expect
     .element(studio.getByRole('region', { name: 'Browser theme copy' }))
@@ -145,7 +150,7 @@ it('copies collisions beside the server theme and reports identical themes with 
 });
 
 it('offers no copy when this browser has no stored themes', async () => {
-  const server = await accountsServer();
+  const server = await emptyServer();
   const studio = await renderStudio({ hash: '#/themes/clarity' });
   await ready(studio);
   expect(await studio.getByRole('button', { name: 'Copy themes', exact: true }).elements()).toEqual(
@@ -350,7 +355,7 @@ it.each([
   'unavailable',
   'newer',
 ])('offers no copy and does not settle when browser IndexedDB is %s', async (problem) => {
-  const server = await accountsServer();
+  const server = await emptyServer();
   if (problem === 'unavailable') {
     const original = IDBFactory.prototype.open;
     const spy = vi.spyOn(IDBFactory.prototype, 'open').mockImplementation(function (
@@ -377,33 +382,10 @@ it.each([
   expect(await commands.accountsThemes(server.key)).toEqual({ themes: [], defaultId: null });
 });
 
-it.each([
-  {
-    status: 507,
-    code: 'insufficient_storage',
-    message: 'Disk full',
-    expected: (host: string) => `The theme was not saved. ${host} is out of disk space.`,
-  },
-  {
-    status: 503,
-    code: 'unavailable',
-    message: 'No response',
-    expected: (host: string) => `${host} is not answering. Try again in a moment.`,
-  },
-  {
-    status: 401,
-    code: 'signed_out',
-    message: 'Signed out. Sign in again to save.',
-    expected: (_host: string) => 'Signed out. Sign in again to save.',
-  },
-])('words a refused server theme save for HTTP $status', async ({
-  status,
-  code,
-  message,
-  expected,
-}) => {
-  const server = await accountsServer();
-  await commands.accountsPutTheme(server.key, herald);
+// The 503 and 401 wordings are pinned by refusal-agreement.test.ts and the library's store
+// tests; the font-save and Layout tests below show them through the same notices.
+it('words a refused server theme save for HTTP 507', async () => {
+  const server = await heraldServer();
   const send = globalThis.fetch;
   onTestFinished(() => {
     globalThis.fetch = send;
@@ -411,7 +393,16 @@ it.each([
   globalThis.fetch = (input, init) =>
     String(input).endsWith('/themes/herald') && init?.method === 'PUT'
       ? Promise.resolve(
-          Response.json({ error: { code, message, requestId: 'save-refused' } }, { status }),
+          Response.json(
+            {
+              error: {
+                code: 'insufficient_storage',
+                message: 'Disk full',
+                requestId: 'save-refused',
+              },
+            },
+            { status: 507 },
+          ),
         )
       : send(input, init);
   const studio = await renderStudio({ hash: '#/themes/herald' });
@@ -419,7 +410,7 @@ it.each([
   await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
   await expect
     .element(studio.getByRole('region', { name: 'Theme notices', exact: true }))
-    .toHaveTextContent(expected(server.folder));
+    .toHaveTextContent(`The theme was not saved. ${server.folder} is out of disk space.`);
   expect(await commands.accountsThemes(server.key)).toEqual({
     themes: [record(herald)],
     defaultId: null,
@@ -427,12 +418,11 @@ it.each([
 });
 
 it('words a missing theme and unused-theme deletion for the server', async () => {
-  const server = await accountsServer();
+  const server = await heraldServer();
   const studio = await renderStudio({ hash: '#/themes/missing' });
   await expect
     .element(studio.getByText(`This theme is not on ${server.folder}.`, { exact: true }))
     .toBeVisible();
-  await commands.accountsPutTheme(server.key, herald);
   location.hash = '#/themes/herald';
   await expect
     .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
@@ -507,7 +497,7 @@ it('keeps the browser offer after copying is refused by the signed-out server', 
 });
 
 it('does not settle after a browser database upgrade prevents every theme from being backed up', async () => {
-  const server = await accountsServer();
+  const server = await emptyServer();
   const studio = await renderStudio({ hash: '#/themes/clarity', themes: { stored: [herald] } });
   await expect
     .element(studio.getByRole('button', { name: 'Copy themes', exact: true }))
@@ -553,8 +543,7 @@ it.each([
 });
 
 it('settles without an offer when every browser theme is already on the server unchanged', async () => {
-  const server = await accountsServer();
-  await commands.accountsPutTheme(server.key, herald);
+  const server = await heraldServer();
   const studio = await renderStudio({ hash: '#/themes/clarity', themes: { stored: [herald] } });
   await ready(studio);
   expect(await studio.getByRole('button', { name: 'Copy themes', exact: true }).elements()).toEqual(
@@ -614,8 +603,7 @@ it.each([
   false,
   true,
 ])('words an imported server theme collision with changed settings: %s', async (changed) => {
-  const server = await accountsServer();
-  await commands.accountsPutTheme(server.key, herald);
+  const server = await heraldServer();
   const studio = await renderStudio({ hash: '#/themes/herald' });
   await studio.getByRole('button', { name: 'Import', exact: true }).click();
   const dialog = studio.getByRole('dialog', { name: 'Import theme', exact: true });
@@ -701,8 +689,7 @@ it('words a refused uploaded-font save and asset read for the server', async () 
 });
 
 it('keeps the folder-change refusal after a theme action refreshes the server tag', async () => {
-  const server = await accountsServer();
-  await commands.accountsPutTheme(server.key, herald);
+  const server = await heraldServer();
   const send = globalThis.fetch;
   let changed = false;
   onTestFinished(() => {

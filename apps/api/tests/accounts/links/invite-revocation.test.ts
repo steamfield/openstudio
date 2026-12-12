@@ -48,7 +48,12 @@ for (const action of ['removed', 'demoted']) {
       inviteHtml(issued.code, { role: 'admin', inviter: 'Bea' }),
     );
     if (action === 'removed') removeMember(f.deps.db, creator.id, f.deps.sessions.accessChanged);
-    else changeRole(f.deps.db, creator.id, 'member', f.deps.sessions.accessChanged);
+    else
+      changeRole(
+        { db: f.deps.db, accessChanged: f.deps.sessions.accessChanged, now: f.deps.clock.now },
+        creator.id,
+        'member',
+      );
 
     await expectPage(await f.get(path), 410, unusableHtml('invite'));
     await expectPage(

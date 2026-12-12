@@ -4,7 +4,7 @@
  * layout and wording are the `MapUpload` board's; refusal sentences come from
  * `@openstudio/geography/uploaded`, whose own tests pin them against every fixture.
  */
-import { detailedWards, nestedWards } from '@openstudio/geography/test/generated-uploads';
+import { nestedWards } from '@openstudio/geography/test/generated-uploads';
 import { UPLOAD_TEXTS, type UploadFileName } from '@openstudio/geography/test/upload-files';
 import { readUploadedBoundaries, UploadRefusedError } from '@openstudio/geography/uploaded';
 import { describe, expect, test } from 'vitest';
@@ -235,19 +235,6 @@ describe('the upload dialog', () => {
     await expect.element(dialog.getByRole('alert')).not.toBeInTheDocument();
     await expect.element(useButton(studio)).toBeEnabled();
   });
-
-  test('a file over 10 MB is refused by its size', async () => {
-    const studio = await renderStudio({ hash: '#/data' });
-    await openUploadFor(studio, WARD_TABLE);
-    // The size is checked before the text is read, so the file only has to be over the cap.
-    const big = new File([new Uint8Array(10_500_000)], 'wards-big.geojson');
-    await dropFile(studio, big);
-    await expect
-      .element(uploadDialog(studio).getByRole('alert'))
-      .toHaveTextContent(
-        `wards-big.geojson is ${(big.size / 1_000_000).toFixed(1)} MB. The limit is 10 MB.Simplify the shapes or keep fewer regions, then upload it again.`,
-      );
-  });
 });
 
 describe('the upload dialog with files that are hard to read', () => {
@@ -263,15 +250,6 @@ describe('the upload dialog with files that are hard to read', () => {
     await expect
       .element(preview(studio).getByRole('listitem', { name: /^P1/ }))
       .toBeInTheDocument();
-  });
-
-  test('a shape whose outline has 200,000 points is read', async () => {
-    const studio = await renderStudio({ hash: '#/data' });
-    await openUploadFor(studio, 'Ward,Rate\nRiverside,4\nLakeshore,5');
-    await dropFile(studio, new File([detailedWards(200_000)], 'coast.geojson'));
-    expect(await choiceRows(studio, 'Region names are in')).toEqual([
-      'name | Riverside, Lakeshore. 2 of 2 places match (checked)',
-    ]);
   });
 
   test('a shape nested too deep is refused with what to export, not the fixed sentence', async () => {

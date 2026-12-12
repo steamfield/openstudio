@@ -6,7 +6,7 @@ import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { COARSE_POINTER_QUERY, demoEntry } from '../../../demo';
-import { describeDemo } from '../../../demo/test/describe-demo';
+import { describeDemo, recordDemoAnalytics } from '../../../demo/test/describe-demo';
 import {
   advanceDemoClock,
   browserMatches,
@@ -15,8 +15,6 @@ import {
   rowsOf,
 } from '../../../demo/test/landing-demo';
 import { END_SORT, energyTable, TABLES_SCRIPT } from '../../../landing/tables';
-import { initAnalytics } from '../../../lib/analytics';
-import { fakeSdk } from '../../../lib/analytics.test-support';
 import { staticSvg } from '../../../lib/studio-demo';
 import { TablesDemo } from './TablesDemo';
 import { end } from './table-states';
@@ -93,10 +91,7 @@ describeDemo(demoEntry('landing/tables'), {
 });
 
 it('reports tables play and pause with its registered analytics id', async () => {
-  const sdk = fakeSdk();
-  await initAnalytics({ key: 'phc_tables_test', site: 'openstudio' }, sdk.load);
-  sdk.fireLoaded();
-  sdk.calls.length = 0;
+  const sdk = await recordDemoAnalytics();
   holdClock();
   await render(<Island />);
   const root = page.getByRole('region', { name: LABEL, exact: true });

@@ -92,14 +92,6 @@ export async function choose(scope: Page | Locator, label: string, option: strin
   await expect(listbox).toBeHidden();
 }
 
-/** Presses "Close <title>" in the open dialog, if one is open, and waits for it to close. */
-export async function closeDialog(page: Page): Promise<void> {
-  const close = page.getByRole('dialog').getByRole('button', { name: /^Close / });
-  if (!(await close.first().isVisible())) return;
-  await close.first().click();
-  await expect(close).toHaveCount(0);
-}
-
 /** Seeds the former draft key before bootstrap on the first real page load. */
 export async function seedLegacyDraft(page: Page, raw: string): Promise<void> {
   await page.addInitScript(([key, value]) => {

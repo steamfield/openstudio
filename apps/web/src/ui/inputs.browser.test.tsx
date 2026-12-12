@@ -230,7 +230,9 @@ test('Dropzone chooses multiple files in order', async () => {
       onFiles={(files) => received.push(files.map((file) => file.name))}
     />,
   );
-  // FileTrigger exposes its native input only through the chooser button.
+  // FileTrigger exposes its native input only through the chooser button, so wait for the
+  // button before reaching for the input beside it.
+  await view.getByRole('button', { name: 'Choose a file', exact: true }).findElement();
   const input = view.container.querySelector('input[type="file"]');
   if (!(input instanceof HTMLInputElement)) throw new Error('Missing file chooser input');
   await userEvent.upload(input, [

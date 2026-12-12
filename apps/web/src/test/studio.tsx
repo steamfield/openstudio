@@ -8,7 +8,7 @@ import type { ThemeRecord } from '@openstudio/library/theme-types';
 import { deleteDB } from 'idb';
 import { expect, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { cleanup, render } from 'vitest-browser-react/pure';
+import { cleanup, type RenderResult, render } from 'vitest-browser-react/pure';
 import { App } from '../app/App';
 import { chartHash, DEFAULT_ROUTE, parseAppRoute } from '../app/routes';
 import { LIBRARY_DB, openStore } from '../store/open-store';
@@ -34,6 +34,20 @@ function setHash(hash: string): void {
   const url = new URL(location.href);
   url.hash = hash;
   history.replaceState(null, '', url);
+}
+
+/**
+ * Waits until the app has mounted and opened its library. Production React has no `act()`, so
+ * `render` returns before the first commit, when the opening notice is not on the page yet.
+ * Every route draws a top bar (`banner`) or, for the specimen and the error screens, a `main`
+ * region, and neither exists while the library or the chart is still opening.
+ */
+async function waitForMountedApp(studio: RenderResult): Promise<void> {
+  const landmark = studio.getByRole('banner').or(studio.getByRole('main')).first();
+  await expect.element(landmark).toBeInTheDocument();
+  await expect
+    .element(studio.getByText('Opening your charts', { exact: true }))
+    .not.toBeInTheDocument();
 }
 
 /** Mounts the real app over an isolated library seeded with the supplied charts. */
@@ -86,9 +100,7 @@ export async function renderStudio({
     await page.viewport(viewport.width, viewport.height);
 
   const studio = await render(<App />);
-  await expect
-    .element(studio.getByText('Opening your charts', { exact: true }))
-    .not.toBeInTheDocument();
+  await waitForMountedApp(studio);
   await document.fonts.ready;
   return { ...studio, userEvent, ...(local ? { local } : {}) };
 }

@@ -773,6 +773,103 @@ describe('createAssistantSession', () => {
     ]);
   });
 
+  describe('early-ending note after undo and redo', () => {
+    const FAILING_REQUEST = 'Set the title and add an empty note';
+    const NEXT_REQUEST = 'Anything else?';
+    const FAILURE =
+      'annotation_add kept failing; its last error was: Enter text for the annotation.';
+    const UNDONE_NOTE = `[This reply ended before it finished: ${FAILURE}. These changes were applied, then the author undid them: Set the title to “Temporary change”.]`;
+    const KEPT_NOTE = `[This reply ended before it finished: ${FAILURE}. These changes were applied and kept: Set the title to “Temporary change”.]`;
+
+    /** Sends a request whose reply sets the title, then repeats one refusal, and waits for it. */
+    async function failedReply() {
+      const initial = newProject(structuredClone(revenueSpec));
+      const harness = liveEditorDeps(initial);
+      let chatTurn = 0;
+      const { requests } = stubProviderFetch((request, signal) => {
+        if (request.url.endsWith('/models'))
+          return replayExchange(modelsRecording.exchanges[0], signal);
+        chatTurn += 1;
+        if (chatTurn <= 2)
+          return replayExchange(twiceFailedRecording.exchanges[chatTurn - 1], signal);
+        return sseResponse(
+          [
+            `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'Nothing to do.' }, finish_reason: null }] })}\n\n`,
+            'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+          ],
+          200,
+          signal,
+        );
+      });
+      const session = await connectedSession(harness);
+      session.send(FAILING_REQUEST);
+      await expect.poll(() => session.view().running).toBe(false);
+      const reply = session.view().transcript.entries[1];
+      expect(session.view().undoReplyId).toBe(reply?.id);
+      expect(harness.state().history.present.spec.chrome?.title).toBe('Temporary change');
+      return { initial, harness, session, replyId: reply?.id ?? '', requests };
+    }
+
+    /** Sends the next request and returns the messages it sent after the system prompt. */
+    async function nextMessages(
+      session: AssistantSession,
+      requests: CapturedRequest[],
+    ): Promise<unknown[]> {
+      session.send(NEXT_REQUEST);
+      await expect.poll(() => session.view().running).toBe(false);
+      const chats = requests.filter((request) => request.method === 'POST');
+      expect(chats).toHaveLength(3);
+      return (chats[2]?.body as { messages: unknown[] }).messages.slice(1);
+    }
+
+    /** The editor's Undo or Redo, followed by the change notice `useAssistant` sends the session. */
+    function stepEditorHistory(
+      harness: ReturnType<typeof liveEditorDeps>,
+      session: AssistantSession,
+      type: 'undone' | 'redone',
+    ): void {
+      harness.dispatch({ type });
+      session.editorChanged();
+    }
+
+    it('Undo on a failed reply tells the next request its changes were undone', async () => {
+      const { initial, harness, session, replyId, requests } = await failedReply();
+      expect(session.undo(replyId)).toBe(true);
+      expect(harness.state().history.present).toEqual(initial);
+      expect(await nextMessages(session, requests)).toEqual([
+        { role: 'user', content: userText(initial, FAILING_REQUEST) },
+        { role: 'assistant', content: UNDONE_NOTE },
+        { role: 'user', content: userText(initial, NEXT_REQUEST) },
+      ]);
+    });
+
+    it('the editor’s Undo on a failed reply retires its Undo and tells the next request its changes were undone', async () => {
+      const { initial, harness, session, requests } = await failedReply();
+      stepEditorHistory(harness, session, 'undone');
+      expect(harness.state().history.present).toEqual(initial);
+      expect(session.view().undoReplyId).toBeUndefined();
+      expect(await nextMessages(session, requests)).toEqual([
+        { role: 'user', content: userText(initial, FAILING_REQUEST) },
+        { role: 'assistant', content: UNDONE_NOTE },
+        { role: 'user', content: userText(initial, NEXT_REQUEST) },
+      ]);
+    });
+
+    it('redoing an undone failed reply tells the next request its changes were kept', async () => {
+      const { initial, harness, session, replyId, requests } = await failedReply();
+      const failedProject = harness.state().history.present;
+      expect(session.undo(replyId)).toBe(true);
+      expect(harness.state().history.present).toEqual(initial);
+      stepEditorHistory(harness, session, 'redone');
+      expect(harness.state().history.present).toBe(failedProject);
+      expect(await nextMessages(session, requests)).toEqual([
+        { role: 'user', content: userText(initial, FAILING_REQUEST) },
+        { role: 'assistant', content: KEPT_NOTE },
+        { role: 'user', content: userText(failedProject, NEXT_REQUEST) },
+      ]);
+    });
+  });
+
   it('keeps the reply’s changes, shows the fixed sentence, and logs once without key, body or rows on unexpected failure', async () => {
     await deleteDB(KEYS_DATABASE);
     const initial = newProject(structuredClone(revenueSpec));
@@ -1056,20 +1153,11 @@ describe('createAssistantSession', () => {
     expect(sent?.headers.authorization).toBe(`Bearer ${TEST_KEY}`);
   });
 
-  it('ignores empty requests, refuses sends in viewer mode, applies suggestions, and treats malformed stored records as none', async () => {
+  it('treats a malformed stored record as no record and warns once with its error class', async () => {
     await deleteDB(KEYS_DATABASE);
     const warnings = vi.spyOn(console, 'warn').mockImplementation(() => {});
     onTestFinished(() => warnings.mockRestore());
-
     const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
-    let chatTurn = 0;
-    const { requests } = stubProviderFetch((request, signal) => {
-      if (request.url.endsWith('/models'))
-        return replayExchange(modelsRecording.exchanges[0], signal);
-      const exchange = suggestTitleRecording.exchanges[chatTurn];
-      chatTurn += 1;
-      return replayExchange(exchange, signal);
-    });
 
     const malformed = JSON.parse('{"sendRows":"Private malformed value"}') as AssistantRecord;
     const session = createAssistantSession({
@@ -1085,20 +1173,33 @@ describe('createAssistantSession', () => {
     expect(warnings.mock.calls).toEqual([
       ['Could not read the chart assistant record.', { errorClass: 'AssistantRecordError' }],
     ]);
+  });
 
-    await session.connect({
-      provider: 'custom',
-      key: TEST_KEY,
-      baseUrl: CUSTOM_BASE_URL,
-      model: TEST_MODEL,
-      remember: false,
+  it('ignores a request of only whitespace without sending anything', async () => {
+    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const { requests } = stubProviderFetch((request, signal) => {
+      if (request.url.endsWith('/models'))
+        return replayExchange(modelsRecording.exchanges[0], signal);
+      throw new Error(`Unexpected request: ${request.url}`);
     });
+    const session = await connectedSession(harness);
 
     const requestsBeforeEmpty = requests.length;
     session.send('   \n\t  ');
     expect(session.view().running).toBe(false);
     expect(session.view().transcript).toEqual({ entries: [] });
     expect(requests.length).toBe(requestsBeforeEmpty);
+  });
+
+  it('applying a suggested title sets it and clears the suggestions', async () => {
+    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    let chatTurn = 0;
+    stubProviderFetch((request, signal) => {
+      if (request.url.endsWith('/models'))
+        return replayExchange(modelsRecording.exchanges[0], signal);
+      return replayExchange(suggestTitleRecording.exchanges[chatTurn++], signal);
+    });
+    const session = await connectedSession(harness);
 
     session.send('Suggest a title');
     await expect.poll(() => session.view().running).toBe(false);
@@ -1109,6 +1210,17 @@ describe('createAssistantSession', () => {
     session.applySuggestion('Revenue by company');
     expect(harness.state().history.present.spec.chrome?.title).toBe('Revenue by company');
     expect(session.view().suggestions).toBeUndefined();
+  });
+
+  it('a viewer tab is read-only and refuses to send', async () => {
+    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const { requests } = stubProviderFetch((request, signal) => {
+      if (request.url.endsWith('/models'))
+        return replayExchange(modelsRecording.exchanges[0], signal);
+      throw new Error(`Unexpected request: ${request.url}`);
+    });
+    const session = await connectedSession(harness);
+    expect(session.view().readOnly).toBe(false);
 
     harness.dispatch({ type: 'chartLockLost' });
     expect(session.view().readOnly).toBe(true);

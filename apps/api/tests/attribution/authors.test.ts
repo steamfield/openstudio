@@ -36,7 +36,7 @@ test('names follow rename and removal while the author row stores only ids and t
   await f.put(f.browsers.ada, body);
   f.clock.time = 2000;
   await f.put(f.browsers.bea, body, '"1"');
-  renameMember(f.deps.db, f.bea.id, 'Bea Lind');
+  renameMember(f.deps.db, f.bea.id, 'Bea Lind', f.deps.clock.now);
   const base = await f.rawMeta();
   const createdBy = { id: f.ada.id, name: 'Ada' };
   await reads(f, { ...base, createdBy, updatedBy: { id: f.bea.id, name: 'Bea Lind' } });

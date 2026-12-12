@@ -91,19 +91,28 @@ test('library rows name their creators and editors, then name a removed member a
     .toBe('River levelsLine chartCreated by AdaEdited just now by Ada');
 });
 
-test('member and agent writes update the preview and replace Ada’s own Undo label', async () => {
-  const server = await accountsServer();
+/** Opens Rainfall and saves Ada's own title, so the next outside write replaces her Undo label. */
+async function adaTitled(server: Server) {
   const studio = await openRainfall(server);
   await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
   await studio.getByRole('textbox', { name: 'Title', exact: true }).fill('Ada’s title');
   await studio.userEvent.tab();
   await expect.element(undo(studio)).toHaveAccessibleDescription('Set the title to “Ada’s title”');
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+  return studio;
+}
 
+test('a member’s write updates the preview and replaces Ada’s own Undo label', async () => {
+  const server = await accountsServer();
+  const studio = await adaTitled(server);
   await beaTitle(server, 'Bea’s title');
   await expect.element(preview(studio).getByText('Bea’s title', { exact: true })).toBeVisible();
   await expect.element(undo(studio)).toHaveAccessibleDescription('Change by Bea');
+});
 
+test('an agent’s write updates the preview and replaces Ada’s own Undo label', async () => {
+  const server = await accountsServer();
+  const studio = await adaTitled(server);
   expect(
     await server.as(server.accounts.member.email).mcp('change_chart', {
       id: 'rainfall',
@@ -124,6 +133,8 @@ test('conflict notices name the saved editor and time, including after Bea renam
   const field = studio.getByRole('textbox', { name: 'Title', exact: true });
   const notice = studio.getByRole('region', { name: 'Notification' });
   holdAutosave();
+  // The second conflict follows the first on purpose: it shows the renamed editor's new name is
+  // read again rather than reused from the earlier notice.
   for (const [name, before, saved] of [
     ['Bea', 'Rainfall', 'Bea’s first save'],
     ['Bea Lind', 'Bea’s first save', 'Bea’s second save'],

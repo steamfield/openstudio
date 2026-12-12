@@ -3,7 +3,8 @@
  * region name, browser preferences answered through `matchMedia`, the player's
  * clock held and moved on by hand, and a walk through a script that resolves
  * each target the way the player does, at the moment the script reaches it,
- * and acts on it as a reader would.
+ * and acts on it as a reader would. The stacked islands share the reads of
+ * their pinned chart, docked captions and phone still.
  */
 import { expect, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
@@ -56,6 +57,87 @@ export function currentCaption(bar: Locator): string | undefined {
   const caption = recorded.captions()[0];
   recorded.stop();
   return caption;
+}
+
+/** The pinned duplicate chart, which sits outside the island's accessibility tree. */
+export function pinnedChart(): Locator {
+  return page.getByRole('region', { name: 'Pinned chart', includeHidden: true });
+}
+
+/** Only the pinned duplicate's drawing, so the full chart can't satisfy an assertion about the pin. */
+export function pinnedDrawing(): Locator {
+  return pinnedChart().getByRole('img', { name: /^\w[\w ]* chart showing /, includeHidden: true });
+}
+
+/** Scrolls the page so `element`'s top sits `top` px below the viewport's, moving no focus. */
+export function scrollTopTo(element: Locator, top: number): void {
+  window.scrollTo({
+    top: window.scrollY + element.element().getBoundingClientRect().top - top,
+    behavior: 'instant',
+  });
+}
+
+/**
+ * The bar captions while the script types `text` into the field labelled `field`: the cleared
+ * field's label, then one caption per character, skipping those that end in a space (the bar
+ * trims them into the caption before).
+ */
+export function typedCaptions(field: string, text: string): string[] {
+  return [
+    field,
+    ...Array.from(text, (_, index) => `${field} ${text.slice(0, index + 1)}`).filter(
+      (caption) => !caption.endsWith(' '),
+    ),
+  ];
+}
+
+/**
+ * Records a docked run from now on: every caption the bar shows, and every distinct value of
+ * `offset` (the stage's top inside the island) read at each change to the bar. Both stop when the
+ * test finishes.
+ */
+export function recordDockedRun(bar: Locator, offset: () => number) {
+  const captions = recordBarCaptions(bar);
+  const offsets = new Set([offset()]);
+  const observer = new MutationObserver(() => offsets.add(offset()));
+  observer.observe(bar.element(), { childList: true, characterData: true, subtree: true });
+  onTestFinished(() => {
+    captions.stop();
+    observer.disconnect();
+  });
+  return { captions: captions.captions, offsets: () => [...offsets] };
+}
+
+/** A drawing's laid-out width and height and its viewBox height. */
+function drawingSize(svg: SVGSVGElement) {
+  const box = svg.getBoundingClientRect();
+  return { width: box.width, height: box.height, intrinsicHeight: svg.viewBox.baseVal.height };
+}
+
+/** A drawing's size (`drawingSize`) and the computed sizes of its texts, sorted. */
+export function drawingBox(svg: SVGSVGElement) {
+  return {
+    ...drawingSize(svg),
+    type: [...svg.querySelectorAll('text')].map((text) => getComputedStyle(text).fontSize).sort(),
+  };
+}
+
+/**
+ * Checks a live phone chart against the server's phone still across the 40rem breakpoint: at 375
+ * by 667 it reads as `still` did (read with `read` before the server markup left the page), grows
+ * past the breakpoint at 768, and returns to exactly the phone reading. `live` reads the island's
+ * current drawing.
+ */
+export async function expectPhoneBoxAcross40rem<Reading extends { height: number }>(
+  still: Reading,
+  live: () => SVGSVGElement,
+  read: (svg: SVGSVGElement) => Reading,
+): Promise<void> {
+  await expect.poll(() => read(live())).toEqual(still);
+  await page.viewport(768, 900);
+  await expect.poll(() => read(live()).height).toBeGreaterThan(still.height);
+  await page.viewport(375, 667);
+  await expect.poll(() => read(live())).toEqual(still);
 }
 
 /** Finishes a docked run in steps that preserve each caption and its rendered target. */

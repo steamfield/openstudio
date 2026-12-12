@@ -92,46 +92,54 @@ test('Social card PNG at 2x includes notes and downloads at the captioned size',
     .toBeVisible();
 });
 
-test('Chart only removes title and footer while transparent SVG keeps legible axis labels', async () => {
+const CHROME_TEXT = [
+  'Amazon pulls away from its peers',
+  'Annual revenue, 2019–2024 · $ billions',
+  'Source: Company annual reports (SEC 10-K filings)',
+  'Rounded example data; fiscal-year reporting periods differ.',
+];
+function svgText(svg: Document) {
+  return Array.from(svg.querySelectorAll('text'), (node) => node.textContent);
+}
+/** The computed fill of the exported revenue axis title, drawn in this page. */
+function axisFill(svg: Document) {
+  const drawn = document.importNode(svg.documentElement, true);
+  document.body.append(drawn);
+  try {
+    const axis = Array.from(drawn.querySelectorAll('text')).find(
+      (node) => node.textContent === 'Revenue · $ billions',
+    );
+    if (!axis) throw new Error('The exported image has no revenue axis title.');
+    return getComputedStyle(axis).fill;
+  } finally {
+    drawn.remove();
+  }
+}
+test('Chart only removes the title and footer text from the exported SVG', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   await pressChoice(studio, 'Format', 'SVG');
   const before = await exportedSvg(studio);
-  const text = (svg: Document) =>
-    Array.from(svg.querySelectorAll('text'), (node) => node.textContent);
-  expect(text(before)).toContain('Amazon pulls away from its peers');
-  expect(text(before)).toContain('Rounded example data; fiscal-year reporting periods differ.');
+  expect(svgText(before)).toContain('Amazon pulls away from its peers');
+  expect(svgText(before)).toContain('Rounded example data; fiscal-year reporting periods differ.');
   const section = studio.getByRole('group', { name: 'Image', exact: true });
   await section.getByText('Chart only, without title and footer', { exact: true }).click();
-  await pressChoice(studio, 'Background', 'Transparent');
   const after = await exportedSvg(studio);
-  const expected = text(before).filter(
-    (value) =>
-      ![
-        'Amazon pulls away from its peers',
-        'Annual revenue, 2019–2024 · $ billions',
-        'Source: Company annual reports (SEC 10-K filings)',
-        'Rounded example data; fiscal-year reporting periods differ.',
-      ].includes(value ?? ''),
+  expect(svgText(after)).toEqual(
+    svgText(before).filter((value) => !CHROME_TEXT.includes(value ?? '')),
   );
-  expect(text(after)).toEqual(expected);
-  const axisFill = (svg: Document) => {
-    const drawn = document.importNode(svg.documentElement, true);
-    document.body.append(drawn);
-    try {
-      const axis = Array.from(drawn.querySelectorAll('text')).find(
-        (node) => node.textContent === 'Revenue · $ billions',
-      );
-      if (!axis) throw new Error('The exported image has no revenue axis title.');
-      return getComputedStyle(axis).fill;
-    } finally {
-      drawn.remove();
-    }
-  };
-  const themeFill = axisFill(before);
+});
+test('a transparent SVG keeps the theme’s legible axis label fill', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  await pressChoice(studio, 'Format', 'SVG');
+  const themeFill = axisFill(await exportedSvg(studio));
   expect(themeFill).toMatch(/^rgb\(/);
   expect(themeFill).not.toBe('rgb(255, 255, 255)');
-  expect(axisFill(after)).toBe(themeFill);
-  await pressChoice(studio, 'Format', 'PNG');
+  await pressChoice(studio, 'Background', 'Transparent');
+  expect(axisFill(await exportedSvg(studio))).toBe(themeFill);
+});
+test('a transparent PNG leaves its corner pixel fully transparent', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  await pressChoice(studio, 'Background', 'Transparent');
   const files = captureImages();
   await imageButton(studio).click();
   await expect.poll(() => files.length, RENDERED_DOWNLOAD).toBe(1);

@@ -5,35 +5,19 @@
  * demo), the column types and suggested charts core gives it, and the picked
  * chart; and a tab with the editor's public-data search. The server render is
  * the script's end state: the edited Donut with title, subtitle and source,
- * drawn here at build time by `staticSvg` at both desktop paper widths (DATA_STILLS)
- * and the two stacked heights,
+ * drawn here at build time at both desktop paper widths and the two phone papers
+ * (`dataStills`),
  * so readers without JavaScript see what the script ends on. The frame enters as
  * `scale-in-media`.
  */
-import { DATA_PHONE_HEIGHT, DATA_STILLS, dataCopy } from '../../../landing/data';
-import { staticSvg } from '../../../lib/studio-demo';
+import { dataCopy } from '../../../landing/data';
 import SectionHead from '../../shared/SectionHead.astro';
 import { endDataProject } from './data-state';
-import { DATA_PHONE_STILL, DataDemo } from './DataDemo';
+import { DataDemo } from './DataDemo';
+import { dataStills } from './data-stills';
 import '../../shared/chart-fonts';
 
-const project = endDataProject();
-const stills = DATA_STILLS.map(({ id, width, height }) => ({
-  id,
-  svg: staticSvg(project, { width, height, idPrefix: `data-${id}` }),
-}));
-const phone = staticSvg(project, {
-  width: DATA_PHONE_STILL.width,
-  height: DATA_PHONE_STILL.height,
-  chromeLayout: 'subtract',
-  idPrefix: 'data-phone',
-});
-const compactPhone = staticSvg(project, {
-  width: DATA_PHONE_STILL.width,
-  height: DATA_PHONE_HEIGHT,
-  chromeLayout: 'subtract',
-  idPrefix: 'data-compact-phone',
-});
+const stills = dataStills(endDataProject());
 ---
 
 <section id="data" class="landing-section" aria-labelledby="data-title">
@@ -43,8 +27,6 @@ const compactPhone = staticSvg(project, {
       <div data-motion="scale-in-media">
         <DataDemo client:visible>
           {stills.map(({ id, svg }) => <div data-still={id} set:html={svg} />)}
-          <div data-still="phone" set:html={phone} />
-          <div data-still="compact-phone" set:html={compactPhone} />
         </DataDemo>
       </div>
     </div>

@@ -29,18 +29,11 @@ const refusal =
   'This file is not a PNG or SVG logo, or it is over 200 KB. Upload a PNG or SVG up to 200 KB.';
 const source = 'Source: Company annual reports (SEC 10-K filings)';
 
-test('a built-in Brand is read-only, and its copy saves and reloads every brand field', async () => {
+// A built-in's read-only Brand fields are asserted with the rest of its controls in
+// theme-editor.browser.test.tsx ("a built-in opens read-only with every editing control disabled").
+test('a copy of a built-in saves and reloads every brand field', async () => {
   holdThemeTime();
   const studio = await renderStudio({ hash: '#/themes/clarity' });
-  await expect
-    .element(studio.getByRole('button', { name: 'Brand No logo', exact: true }))
-    .toBeVisible();
-  for (const name of ['Height', 'Logo description', 'Source prefix'])
-    await expect.element(studio.getByRole('textbox', { name, exact: true })).toBeDisabled();
-  await expect.element(select(studio, 'Position')).toBeDisabled();
-  await expect
-    .element(studio.getByRole('button', { name: 'Choose logo', exact: true }))
-    .not.toBeInTheDocument();
   await studio.getByRole('button', { name: 'Duplicate to edit', exact: true }).click();
   await expect
     .element(studio.getByRole('textbox', { name: 'Name', exact: true }))

@@ -91,3 +91,43 @@ test('the sign-out page succeeds when an extra authoritative resolve would fail'
   sessionRead.mockRestore();
   expect(await deps.sessions.resolve(new Headers({ cookie: browser.cookie }))).toBeNull();
 });
+
+test('a GET with the cookie of a signed-out session gets the complete signed_out envelope', async () => {
+  const { deps, browser } = await fixture();
+  const app = createApp({
+    mode: 'accounts',
+    accounts: deps,
+    site: deps.site,
+    token: 'unused',
+    folder: '/charts',
+    version: 'test',
+    store: createMemoryStore(),
+    assets: { embedded: new Map() },
+    logger: createLogger('silent'),
+  });
+  const send = (path: string, init: RequestInit = {}) =>
+    app.request(`${deps.site.origin}${path}`, {
+      ...init,
+      headers: {
+        host: deps.site.host,
+        origin: deps.site.origin,
+        cookie: browser.cookie,
+        'x-request-id': 'signed-out-library',
+      },
+    });
+  const before = await send('/_studio/v1/charts');
+  expect(before.status).toBe(200);
+  const signedOut = await send('/sign-out', { method: 'POST' });
+  expect([signedOut.status, signedOut.headers.get('location')]).toEqual([303, '/sign-in']);
+  const refused = await send('/_studio/v1/charts');
+  expect([refused.status, await refused.json()]).toEqual([
+    401,
+    {
+      error: {
+        code: 'signed_out',
+        message: 'Signed out. Sign in again to save.',
+        requestId: 'signed-out-library',
+      },
+    },
+  ]);
+});

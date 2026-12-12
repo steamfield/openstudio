@@ -45,6 +45,7 @@ function fixture(secure = false) {
     auth,
     backoff,
     sessions,
+    now: () => Date.now(),
     advance: (ms: number) => {
       setSystemTime(Date.now() + ms);
     },
@@ -182,7 +183,7 @@ test('removed member cannot use a still-signed cached session after accessChange
 test('changed role is visible immediately within the cookie cache window', async () => {
   const deps = await signed(false, SESSION_CACHE_SECONDS * 1000);
   expect((await deps.sessions.resolve(deps.request))?.member).toEqual(deps.member);
-  changeRole(deps.db, deps.member.id, 'admin', deps.sessions.accessChanged);
+  changeRole({ ...deps, accessChanged: deps.sessions.accessChanged }, deps.member.id, 'admin');
   expect((await deps.sessions.resolve(deps.request))?.member).toEqual({
     ...deps.member,
     role: 'admin',

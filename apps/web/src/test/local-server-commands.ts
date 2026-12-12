@@ -1,6 +1,7 @@
 /** Node commands and per-server HTTP routing for real local and accounts browser fixtures. */
 import { spawn } from 'node:child_process';
 import { lstat, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import type { IncomingMessage } from 'node:http';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import type { ServerTag } from '@openstudio/library/location';
@@ -31,6 +32,7 @@ const providers = new Map<string, FakeProvider>();
 const servers = new Map<string, LocalServer>();
 const routes = new Map<string, LocalServer>();
 const pageRequests = new WeakSet<object>();
+const requestServers = new WeakMap<object, LocalServer>();
 const sessions = new Map<string, Map<string, AccountSession[]>>();
 const memberSessions = new Map<string, Map<string, Promise<AccountSession>>>();
 const agentTokens = new Map<string, Map<string, Promise<string>>>();
@@ -64,7 +66,7 @@ async function accountsSignIn(
     .filter(({ name }) => name.toLowerCase() === 'set-cookie')
     .map(({ value }) => value.split(';')[0]?.replace(cookiePrefix(server), ''))
     .join('; ');
-  const page = await context.request.get(new URL('/_studio/__accounts-page', origin).href, {
+  const page = await context.request.get(new URL('/_studio/__served-page', origin).href, {
     headers: { 'X-OpenStudio-Token': key },
     maxRedirects: 0,
   });
@@ -482,7 +484,7 @@ export const localServerCommands = {
   >,
 };
 
-/** Routes the session tag in a proxied accounts page to the server that rendered it. */
+/** Routes the tag in a proxied editor page to the server that rendered it. */
 function registerPageTag(response: NodeJS.ReadableStream, server: LocalServer) {
   let page = '';
   response.on('data', (chunk: Buffer) => {
@@ -491,22 +493,37 @@ function registerPageTag(response: NodeJS.ReadableStream, server: LocalServer) {
   response.on('end', () => {
     const content = page.match(/<meta name="openstudio-server" content="([^"]*)">/)?.[1];
     const tag: ServerTag | null = content ? JSON.parse(content.replace(/&quot;/g, '"')) : null;
-    if (tag?.mode === 'accounts') routes.set(tag.token, server);
+    if (tag) routes.set(tag.token, server);
   });
 }
 
-/** Selects each request by key or session tag and isolates the browser jar's accounts cookies. */
+/**
+ * The server a proxied request belongs to: by its key or session tag, or, for a page request
+ * that carries only cookies (the account menu's sign-out), by the one accounts server whose
+ * prefixed session cookies it sends.
+ */
+function serverOfRequest(request: IncomingMessage): LocalServer | undefined {
+  const token = request.headers['x-openstudio-token'];
+  if (typeof token === 'string') return routes.get(token) ?? servers.get(token);
+  const names = (request.headers.cookie ?? '')
+    .split(';')
+    .map((cookie) => cookie.trim().split('=')[0] ?? '');
+  const owners = [...servers.values()].filter(
+    (server) => server.accounts && names.some((name) => name.startsWith(cookiePrefix(server))),
+  );
+  return owners.length === 1 ? owners[0] : undefined;
+}
+
+/** Selects each request's server and isolates the browser jar's accounts cookies. */
 export const localServerProxy: ProxyOptions = {
   target: 'http://127.0.0.1',
   configure(proxy) {
     proxy.on('proxyRes', (response, request) => {
-      const token = request.headers['x-openstudio-token'];
-      const server =
-        typeof token === 'string' ? (routes.get(token) ?? servers.get(token)) : undefined;
-      // A CSRF refresh reads a new tag from the page; route that tag to the same server. The
-      // body is read here as it streams to the browser, which can only send the new tag after it
-      // has received the whole page.
-      if (server?.accounts && pageRequests.has(request)) registerPageTag(response, server);
+      const server = requestServers.get(request);
+      // A token or CSRF refresh reads a new tag from the page; route that tag to the same server.
+      // The body is read here as it streams to the browser, which can only send the new tag after
+      // it has received the whole page.
+      if (server && pageRequests.has(request)) registerPageTag(response, server);
       if (server?.accounts && response.headers['set-cookie'])
         response.headers['set-cookie'] = response.headers['set-cookie'].map((cookie) =>
           cookie.replace(/^([^=]+)=/, `${cookiePrefix(server)}$1=`),
@@ -516,14 +533,14 @@ export const localServerProxy: ProxyOptions = {
       if ('code' in error && error.code === 'ECONNREFUSED') response.destroy(error);
     });
     proxy.before('web', 'stream', (request, response, options) => {
-      const token = request.headers['x-openstudio-token'];
-      const server =
-        typeof token === 'string' ? (routes.get(token) ?? servers.get(token)) : undefined;
+      const server = serverOfRequest(request);
       if (!server) {
         response.writeHead(503);
         response.end('No local test server matches this request.');
         return true;
       }
+      // The cookie rewrite below removes what found the server, so the response looks it up here.
+      requestServers.set(request, server);
       if (server.accounts) {
         request.headers.cookie = (request.headers.cookie ?? '')
           .split(';')
@@ -531,10 +548,10 @@ export const localServerProxy: ProxyOptions = {
           .filter((cookie) => cookie.startsWith(cookiePrefix(server)))
           .map((cookie) => cookie.slice(cookiePrefix(server).length))
           .join('; ');
-        if (request.url?.startsWith('/_studio/__accounts-page')) {
-          pageRequests.add(request);
-          request.url = '/index.html';
-        }
+      }
+      if (request.url?.startsWith('/_studio/__served-page')) {
+        pageRequests.add(request);
+        request.url = '/index.html';
       }
       request.headers.origin = server.publicOrigin;
       request.headers.host = new URL(server.origin).host;

@@ -23,12 +23,21 @@ function Example() {
     />
   );
 }
-it('shows the editor’s named controls, address, code choices and downloadable columns', async () => {
-  await render(<Example />);
+const IFRAME_SNIPPET = (height: number) =>
+  `Embed codeCopy<iframe src="https://example.com/charts/more-trips-each-year/index.html" title="More &quot;trips&quot; &amp; journeys" width="100%" height="${height}" style="border:0"></iframe>`;
+
+/** Fills the site address and picks Iframe code, as a reader of the demo would. */
+async function iframeAtAddress() {
   await userEvent.fill(
     page.getByRole('textbox', { name: 'Site address', exact: true }),
     'https://example.com/charts',
   );
+  await page.getByRole('radiogroup', { name: 'Code' }).getByText('Iframe', { exact: true }).click();
+  await expect.element(page.getByRole('radio', { name: 'Iframe', exact: true })).toBeChecked();
+}
+
+it('offers Download embed and Copy, with Test locally disabled', async () => {
+  await render(<Example />);
   await expect
     .element(page.getByRole('button', { name: 'Download embed', exact: true }))
     .toBeEnabled();
@@ -36,19 +45,26 @@ it('shows the editor’s named controls, address, code choices and downloadable 
     .element(page.getByRole('button', { name: 'Test locally', exact: true }))
     .toHaveAttribute('aria-disabled', 'true');
   await expect.element(page.getByRole('button', { name: 'Copy', exact: true })).toBeEnabled();
-  await page.getByRole('radiogroup', { name: 'Code' }).getByText('Iframe', { exact: true }).click();
-  await expect.element(page.getByRole('radio', { name: 'Iframe', exact: true })).toBeChecked();
+});
+
+it('Iframe code uses the site address, the escaped title and the rounded-up height', async () => {
+  await render(<Example />);
+  await iframeAtAddress();
   await expect
     .element(page.getByRole('region', { name: 'Embed code' }))
-    .toHaveTextContent(
-      'Embed codeCopy<iframe src="https://example.com/charts/more-trips-each-year/index.html" title="More &quot;trips&quot; &amp; journeys" width="100%" height="322" style="border:0"></iframe>',
-    );
+    .toHaveTextContent(IFRAME_SNIPPET(322));
+});
+
+it('Get the data checks every column and adds the data link row to the iframe height', async () => {
+  await render(<Example />);
+  await iframeAtAddress();
+  await expect
+    .element(page.getByRole('region', { name: 'Embed code' }))
+    .toHaveTextContent(IFRAME_SNIPPET(322));
   await page.getByText('Get the data', { exact: true }).click();
   await expect
     .element(page.getByRole('region', { name: 'Embed code' }))
-    .toHaveTextContent(
-      'Embed codeCopy<iframe src="https://example.com/charts/more-trips-each-year/index.html" title="More &quot;trips&quot; &amp; journeys" width="100%" height="348" style="border:0"></iframe>',
-    );
+    .toHaveTextContent(IFRAME_SNIPPET(348));
   const columns = page.getByRole('group', { name: 'Columns readers can download' });
   expect(
     columns
@@ -62,6 +78,13 @@ it('shows the editor’s named controls, address, code choices and downloadable 
     { name: 'Year', checked: true },
     { name: 'Trips', checked: true },
   ]);
+});
+
+it('the last downloadable column stays checked and explains why', async () => {
+  await render(<Example />);
+  await page.getByText('Get the data', { exact: true }).click();
+  const columns = page.getByRole('group', { name: 'Columns readers can download' });
+  await expect.element(columns.getByRole('checkbox', { name: 'Year', exact: true })).toBeEnabled();
   await columns.getByText('Trips', { exact: true }).click();
   await expect.element(columns.getByRole('checkbox', { name: 'Year', exact: true })).toBeDisabled();
   await expect

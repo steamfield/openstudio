@@ -3,7 +3,8 @@
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { openDB, unwrap } from 'idb';
-import { act } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
 import { App } from '../app/App';
@@ -285,19 +286,6 @@ async function readyCsv(studio: Studio) {
   return finishExport(studio, 'Download data', 'Your CSV export is ready.');
 }
 
-test("A finished export's notice closes itself after 3 seconds", async () => {
-  const studio = await renderStudio({ hash: '#/publish' });
-  captureProjectDownload();
-  holdClock();
-  await readyCsv(studio);
-  // No waiting commands between the boundary checks: those advance held timers.
-  await act(() => vi.advanceTimersByTimeAsync(2999));
-  expect(notice(studio).query()).not.toBeNull();
-  await act(() => vi.advanceTimersByTimeAsync(1));
-  expect(notice(studio).query()).toBeNull();
-  expect(notifications(studio).element().textContent).toBe('');
-});
-
 test("A failed export's inline feedback stays until retried", async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {
@@ -312,7 +300,7 @@ test("A failed export's inline feedback stays until retried", async () => {
   await expect
     .element(alert.getByText('The data could not be downloaded.', { exact: true }))
     .toBeVisible();
-  await advanceClock(3000);
+  advanceClock(3000);
   expect(alert.query()).not.toBeNull();
   click.mockRestore();
   captureProjectDownload();
@@ -362,19 +350,32 @@ async function pressExport(studio: Studio, message: string) {
   const appeared = whenVisible(title, title.query());
   await studio.userEvent.keyboard('{Enter}');
   await appeared;
-  await act(async () => {});
+  flushEffects();
   expect(title.element()).toBeVisible();
 }
 
-async function advanceClock(milliseconds: number) {
-  await act(() => vi.advanceTimersByTimeAsync(milliseconds));
+/**
+ * Runs the effects of React's last commit now, such as the one that arms a notice countdown.
+ * React flushes an earlier commit's effects before any new commit, so a synchronous commit of a
+ * scratch root runs them without a wait that would advance the held clock.
+ */
+function flushEffects() {
+  const scratch = createRoot(document.createElement('div'));
+  flushSync(() => scratch.render(null));
+  scratch.unmount();
+}
+
+/** Steps the held clock with pending effects run first and the updates it fires committed. */
+function advanceClock(milliseconds: number) {
+  flushEffects();
+  flushSync(() => vi.advanceTimersByTime(milliseconds));
 }
 
 test.each([
   'PNG',
   'SVG',
   'embed',
-] as const)('A finished %s export notice closes after 3 seconds', async (format) => {
+] as const)('A finished %s export notice closes after 3 seconds and empties the live region', async (format) => {
   const studio = await renderStudio({ hash: '#/publish' });
   captureProjectDownload();
   if (format === 'SVG') {
@@ -389,10 +390,11 @@ test.each([
     format === 'embed' ? 'Download embed' : 'Export image',
     format === 'embed' ? 'Your embed is ready.' : `Your ${format} export is ready.`,
   );
-  await advanceClock(2999);
+  advanceClock(2999);
   expect(notice(studio).query()).not.toBeNull();
-  await advanceClock(1);
+  advanceClock(1);
   expect(notice(studio).query()).toBeNull();
+  expect(notifications(studio).element().textContent).toBe('');
 });
 
 test.each([
@@ -403,20 +405,20 @@ test.each([
   captureProjectDownload();
   holdClock();
   await readyCsv(studio);
-  await advanceClock(1000);
+  advanceClock(1000);
   if (interaction === 'hover') await notice(studio).hover();
   else
-    await act(() =>
+    flushSync(() =>
       notice(studio).getByRole('button', { name: 'Dismiss notification' }).element().focus(),
     );
-  await advanceClock(5000);
+  advanceClock(5000);
   expect(notice(studio).query()).not.toBeNull();
   if (interaction === 'hover') await studio.getByRole('banner').hover();
   else
-    await act(() =>
+    flushSync(() =>
       studio.getByRole('button', { name: 'Download data', exact: true }).element().focus(),
     );
-  await advanceClock(2000);
+  advanceClock(2000);
   expect(notice(studio).query()).toBeNull();
 });
 
@@ -425,11 +427,11 @@ test('A second export restarts the notice countdown', async () => {
   captureProjectDownload();
   holdClock();
   await readyCsv(studio);
-  await advanceClock(2000);
+  advanceClock(2000);
   await pressExport(studio, 'Your CSV export is ready.');
-  await advanceClock(2999);
+  advanceClock(2999);
   expect(notice(studio).query()).not.toBeNull();
-  await advanceClock(1);
+  advanceClock(1);
   expect(notice(studio).query()).toBeNull();
 });
 
@@ -438,7 +440,7 @@ test('An older export timer leaves a newer failure visible', async () => {
   captureProjectDownload();
   holdClock();
   await readyCsv(studio);
-  await advanceClock(2000);
+  advanceClock(2000);
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {
     throw new Error('Download blocked');
   });
@@ -450,6 +452,6 @@ test('An older export timer leaves a newer failure visible', async () => {
   await expect
     .element(failure.getByText('The data could not be downloaded.', { exact: true }))
     .toBeVisible();
-  await advanceClock(3000);
+  advanceClock(3000);
   expect(failure.query()).not.toBeNull();
 });

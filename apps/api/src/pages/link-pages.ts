@@ -168,7 +168,12 @@ async function finishLink(
       });
     } else {
       await setPassword(
-        { db: deps.db, auth: deps.auth, accessChanged: deps.sessions.accessChanged },
+        {
+          db: deps.db,
+          auth: deps.auth,
+          accessChanged: deps.sessions.accessChanged,
+          now: deps.clock.now,
+        },
         current.userId,
         values.password ?? '',
       );

@@ -4,6 +4,7 @@ import { annotationRow } from '../../test/annotate-step';
 import { details, pinObservation } from '../../test/canvas-step';
 import { goToStep } from '../../test/data-step';
 import { annotatedProject } from '../../test/fixtures/annotate-projects';
+import { emulateReducedMotion } from '../../test/reduced-motion';
 import { renderStudio } from '../../test/studio';
 import { chooseSample, preview, type Studio } from '../../test/visualize-step';
 
@@ -49,6 +50,17 @@ test('Replay on Refine plays the entrance in the current chart container', async
   await expect.poll(() => chart.querySelector('.oc-animate')).not.toBeNull();
   expect(chart.querySelector('.oc-selection-overlay')).toBeNull();
   await replayWithPinnedEvidence(studio);
+});
+
+test('Replay plays the entrance for a reader who asks for reduced motion', async () => {
+  const studio = await renderStudio();
+  const chart = await preview(studio).findElement();
+  await expect.poll(() => chart.querySelector('.oc-animate')).toBeNull();
+  // Set after the opening draw has settled, so the check starts from a chart with no entrance
+  // running.
+  await emulateReducedMotion();
+  await studio.getByRole('button', { name: 'Replay', exact: true }).click();
+  await expect.poll(() => chart.querySelector('.oc-animate')).not.toBeNull();
 });
 
 test('Replay on a table still plays its entrance', async () => {

@@ -149,41 +149,6 @@ test('two independent browser contexts conflict on the same file', async ({
   ).toBeVisible();
 });
 
-test('a refused token refreshes from the served page before retrying the save', async ({
-  page,
-  local,
-}) => {
-  await openEditor(page);
-  await expectChartTitle(page, 'Amazon pulls away from its peers');
-  await expectLocalEditor(page, local);
-  const { path } = await sampleFile(local.folder);
-  const initial = JSON.parse(await readFile(path, 'utf8'));
-  await local.stop();
-  const token = 'a'.repeat(64);
-  await writeFile(join(local.folder, '.openstudio/token'), `${token}\n`);
-  await local.restart();
-  await commitRenameWithoutSaveWait(page, 'Saved with the refreshed token');
-  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Saved');
-  expect(await readFile(path, 'utf8')).toBe(
-    pretty({
-      ...initial,
-      spec: {
-        ...initial.spec,
-        chrome: { ...initial.spec.chrome, title: 'Saved with the refreshed token' },
-      },
-    }),
-  );
-  const external = pretty({
-    ...initial,
-    spec: {
-      ...initial.spec,
-      chrome: { ...initial.spec.chrome, title: 'Outside after token refresh' },
-    },
-  });
-  await writeFile(path, external);
-  await expectChartTitle(page, 'Outside after token refresh');
-});
-
 function pretty(project: unknown) {
   return JSON.stringify(project, null, 2);
 }

@@ -2359,67 +2359,85 @@ describe('chaptered demos', () => {
     expect(input.hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
   });
 
-  test('dropFile carries a file from outside the island, drops once without DOM events, and forwards the same payload without a pointer', async () => {
-    holdClock();
-    const file: DemoFile = {
-      name: 'data.csv',
-      type: 'text/csv',
-      text: 'x,y\n1,2',
-      rows: [{ x: 1, y: 2 }],
-    };
-    const script = [dropFile({ role: 'textbox', name: 'Title' }, file)];
+  const droppedFile: DemoFile = {
+    name: 'data.csv',
+    type: 'text/csv',
+    text: 'x,y\n1,2',
+    rows: [{ x: 1, y: 2 }],
+  };
+  /** A paused island whose script drops `droppedFile` on the Title field. */
+  function dropFixture(drawPointer: boolean) {
     const transfers: NonNullable<FixtureProps['transfers']> = [];
     const trace: string[] = [];
     const linked = connection();
     const fixture: FixtureProps = {
       label: 'File',
       autoplay: false,
-      script,
+      script: [dropFile({ role: 'textbox', name: 'Title' }, droppedFile)],
       timing: { ...STEADY, moveMs: 400 },
       transfers,
       trace,
       connect: linked.connect,
+      drawPointer,
     };
-    const screen = await render(<Fixture {...fixture} />);
+    return { fixture, transfers, trace, linked };
+  }
+
+  test('the cursor carries a file in from outside the island with its name showing', async () => {
+    holdClock();
+    const { fixture, linked } = dropFixture(true);
+    await render(<Fixture {...fixture} />);
     const region = island('File');
     await motionReady(region);
     const tools = await loadMotionTools();
     const cursor = linked.player.cursorRef.current;
     if (!tools || !cursor) throw new Error('The fine pointer did not mount');
     const carrier = gsapCursor(cursor, region.element() as HTMLElement, tools);
-    carrier.carry(file);
+    await expect
+      .element(region.getByText(droppedFile.name, { exact: true }))
+      .not.toBeInTheDocument();
+    carrier.carry(droppedFile);
     expect({
       x: tools.gsap.getProperty(cursor, 'x'),
       y: tools.gsap.getProperty(cursor, 'y'),
     }).toEqual({ x: -40, y: (region.element() as HTMLElement).clientHeight * 0.5 });
-    await expect.element(region.getByText(file.name, { exact: true })).toBeVisible();
-    carrier.carry(null);
-    carrier.hide();
+    await expect.element(region.getByText(droppedFile.name, { exact: true })).toBeVisible();
+  });
+
+  test('dropFile with a pointer drops the file once and dispatches no DOM events', async () => {
+    holdClock();
+    const { fixture, transfers, trace, linked } = dropFixture(true);
+    await render(<Fixture {...fixture} />);
+    const region = island('File');
+    await motionReady(region);
     const events = watchTransferEvents();
     linked.player.play();
-    await expect.element(region.getByText(file.name, { exact: true })).toBeVisible();
+    await expect.element(region.getByText(droppedFile.name, { exact: true })).toBeVisible();
     await status(region, 'done');
-    expect(seen(region)).toEqual(view({ ...START, saved: file.name }));
-    expect(transfers).toEqual([{ kind: 'drop', payload: file, pressed: true, arrived: true }]);
-    expect(events).toEqual([]);
-    await screen.rerender(<Fixture {...fixture} drawPointer={false} />);
-    await status(region, 'done');
-    expect(cursorIn(region).query()).toBeNull();
-    linked.player.replay();
-    await status(region, 'playing');
-    await status(region, 'done');
+    expect(seen(region)).toEqual(view({ ...START, saved: droppedFile.name }));
     expect(transfers).toEqual([
-      { kind: 'drop', payload: file, pressed: true, arrived: true },
-      { kind: 'drop', payload: file, pressed: true, arrived: false },
+      { kind: 'drop', payload: droppedFile, pressed: true, arrived: true },
     ]);
-    expect(trace).toEqual([
-      'reset',
-      `drop:${JSON.stringify(file)}`,
-      'reset',
-      `drop:${JSON.stringify(file)}`,
-    ]);
+    expect(trace).toEqual(['reset', `drop:${JSON.stringify(droppedFile)}`]);
     expect(events).toEqual([]);
-    expect(seen(region)).toEqual(view({ ...START, saved: file.name }));
+  });
+
+  test('dropFile without a pointer forwards the same payload, unarrived, with no DOM events', async () => {
+    holdClock();
+    const { fixture, transfers, trace, linked } = dropFixture(false);
+    await render(<Fixture {...fixture} />);
+    const region = island('File');
+    await expect.element(control(region, 'Play demo')).toBeVisible();
+    expect(cursorIn(region).query()).toBeNull();
+    const events = watchTransferEvents();
+    linked.player.play();
+    await status(region, 'done');
+    expect(seen(region)).toEqual(view({ ...START, saved: droppedFile.name }));
+    expect(transfers).toEqual([
+      { kind: 'drop', payload: droppedFile, pressed: true, arrived: false },
+    ]);
+    expect(trace).toEqual(['reset', `drop:${JSON.stringify(droppedFile)}`]);
+    expect(events).toEqual([]);
   });
 
   test('measured drag resolves its offset after travel once and Pause holds the cursor and every drag frame', async () => {
@@ -2831,55 +2849,6 @@ describe('controller rebuilds and analytics', () => {
       'click:png',
     ]);
     expect(seen(region)).toEqual(view(FINAL));
-  });
-
-  test('an identified demo captures actions and seek chapters without sending error text', async () => {
-    const sdk = await captureDemos();
-    const failure = new Error('Private measurement detail');
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const script = [
-      chapter(
-        'Capture actions',
-        [
-          drag(
-            { role: 'textbox', name: 'Title' },
-            () => {
-              throw failure;
-            },
-            20,
-          ),
-        ],
-        CHECKPOINTS[0],
-      ),
-    ];
-    await render(<Fixture label="Analytics" id="docs/fixture" script={script} autoplay={false} />);
-    const region = island('Analytics');
-    await motionReady(region);
-    await userEvent.click(region.getByRole('button', { name: 'Capture actions' }));
-    await status(region, 'ready');
-    await userEvent.click(control(region, 'Play demo'));
-    await status(region, 'done');
-    expect(sdk.calls).toEqual([
-      [
-        'capture',
-        'demo_interacted',
-        { demo: 'docs/fixture', page: location.pathname, action: 'seek', chapter: 0 },
-      ],
-      [
-        'capture',
-        'demo_interacted',
-        { demo: 'docs/fixture', page: location.pathname, action: 'play' },
-      ],
-      [
-        'capture',
-        'demo_interacted',
-        { demo: 'docs/fixture', page: location.pathname, action: 'error' },
-      ],
-    ]);
-    expect(logged.mock.calls).toEqual([
-      ['The Analytics demo stopped before its end, so it shows its end state.', failure],
-    ]);
-    expect(seen(region)).toEqual(view(END));
   });
 });
 

@@ -28,14 +28,15 @@ const HEADING = 'Next step';
 const SENTENCE =
   'The assistant can suggest charts with a title and description, or you can choose a chart type in Visualize.';
 const CHOOSE_SENTENCE = 'Choose a chart type in Visualize.';
+const RENT_TABLE = 'State,Rent\nIllinois,1200\nWisconsin,1000';
 const EXAMPLES = [
   'Show Rent by State as a bar chart',
   'Write a title and description that say what the data shows',
 ];
 
-it('clears the composer after Use and guides empty chat with local examples, route choices and Suggest charts', async () => {
+it('Use this data clears the composer and leaves the empty chat guidance', async () => {
   await findDataKeys();
-  const model = stubFindDataModel([...proposalAnswers(), ...candidates()]);
+  stubFindDataModel([...proposalAnswers()]);
   openData();
   const studio = await buildFindDataChart();
   await sendFindData(studio);
@@ -66,14 +67,39 @@ it('clears the composer after Use and guides empty chat with local examples, rou
       .elements()
       .map((button) => button.textContent),
   ).toEqual(['Suggest charts', 'Choose a chart type', ...EXAMPLES]);
-  const sent = structuredClone(model.bodies);
+});
+
+/** Opens the assistant on a rent table's Data step, where the empty chat shows its guidance. */
+async function rentGuidance() {
+  const studio = await renderStudio({ project: newChartFromText(RENT_TABLE), hash: '#/data' });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  const request = panel.getByRole('textbox', { name: 'Request', exact: true });
+  const next = panel.getByRole('region', { name: 'Next step', exact: true });
+  await expect
+    .poll(() => next.element().textContent)
+    .toBe(
+      `${HEADING}${SENTENCE}Suggest chartsChoose a chart typeOr ask for something specific${EXAMPLES.join('')}`,
+    );
+  return { studio, panel, request, next };
+}
+
+it('an example request fills and focuses the composer without sending', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([]);
+  const { request, next } = await rentGuidance();
   for (const example of EXAMPLES) {
     await next.getByRole('button', { name: example, exact: true }).click();
     await expect.element(request).toHaveValue(example);
     await expect.element(request).toHaveFocus();
-    expect(model.bodies).toEqual(sent);
   }
-  await request.fill('Keep this chat draft');
+  expect(model.bodies).toEqual([]);
+});
+
+it('Choose a chart type opens the Chart type tab and drops Suggest charts from the guidance', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([]);
+  const { studio, next } = await rentGuidance();
   await next.getByRole('button', { name: 'Choose a chart type', exact: true }).click();
   await expect
     .element(studio.getByRole('tab', { name: 'Chart type', exact: true }))
@@ -87,17 +113,33 @@ it('clears the composer after Use and guides empty chat with local examples, rou
     .toBe(
       `${HEADING}${CHOOSE_SENTENCE}Choose a chart typeOr ask for something specific${EXAMPLES.join('')}`,
     );
+  expect(model.bodies).toEqual([]);
+});
+
+it('a chat draft survives Choose a chart type and moving between steps', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([]);
+  const { studio, request, next } = await rentGuidance();
+  await request.fill('Keep this chat draft');
+  await next.getByRole('button', { name: 'Choose a chart type', exact: true }).click();
+  await expect
+    .element(studio.getByRole('tab', { name: 'Chart type', exact: true }))
+    .toHaveAttribute('aria-selected', 'true');
   await expect.element(request).toHaveValue('Keep this chat draft');
   await studio.getByRole('link', { name: /^Publish/ }).click();
   await expect.element(next).toBeVisible();
   await studio.getByRole('link', { name: 'Data', exact: true }).click();
   await expect.element(request).toHaveValue('Keep this chat draft');
-  expect(model.bodies).toEqual(sent);
+  expect(model.bodies).toEqual([]);
+});
+
+it('Suggest charts sends the saved chart with its request and lists the suggested charts', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel(candidates());
+  const { panel, request, next } = await rentGuidance();
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected chart route');
-  // Read the chart through its public store, including the rows the accepted data plan wrote.
   const { store } = await openStore();
-  await expect.poll(async () => (await store.get(route.id))?.body !== undefined).toBe(true);
   const saved = await store.get(route.id);
   if (!saved) throw new Error('Expected saved chart');
   await next.getByRole('button', { name: 'Suggest charts', exact: true }).click();
@@ -111,7 +153,7 @@ it('clears the composer after Use and guides empty chat with local examples, rou
   ).toEqual(['ComparisonCompares companies', 'RankingRanks companies', 'TableLists companies']);
   await expect.element(next).not.toBeInTheDocument();
   await expect.element(request).toHaveValue('');
-  expect(model.bodies[3].messages.filter(({ role }) => role === 'user')).toEqual([
+  expect(model.bodies[0].messages.filter(({ role }) => role === 'user')).toEqual([
     {
       role: 'user',
       content: buildTurnMessage(

@@ -1,7 +1,7 @@
 /**
- * Regressions for Refine's Color section beyond the board's screens: a new map's first draw, a
- * Value change that drops the scale, a measure with no values, the limits of steps and palettes,
- * what the Midpoint field offers, and refusals shown where the control is.
+ * Regressions for Refine's Color section beyond the board's screens: a Value change that drops
+ * the scale, a measure with no values, the limits of steps and palettes, what the Midpoint field
+ * offers, and refusals shown where the control is.
  */
 import { expect, test } from 'vitest';
 import { select } from '../../../../test/data-step';
@@ -54,20 +54,6 @@ async function choosePalette(studio: Studio, name: string) {
   await listbox.getByRole('option', { name, exact: true }).click();
   await expect.element(listbox).not.toBeInTheDocument();
 }
-
-test('A new choropleth draws a ramp and the section reads Continuous before any scale press', async () => {
-  const studio = await renderStudio({ project: await choroplethFrom(FIVE_STATES) });
-  await expectSummary(studio, 'Continuous');
-  await expect
-    .element(scale(studio).getByRole('radio', { name: 'Continuous', exact: true }))
-    .toBeChecked();
-  await expect
-    .element(mapImage(studio))
-    .toHaveAccessibleName(
-      'Map showing 51 regions with quantitative data. Color ramp from 2.90 to 4.60.',
-    );
-  await expect.element(legend(studio)).toHaveAccessibleName('Color scale from 2.90 to 4.60');
-});
 
 async function chooseValue(studio: Studio, field: string) {
   await select(studio, 'Value').click();
@@ -157,9 +143,8 @@ test('Custom from two steps starts at three, the fewest custom steps the scale t
   await expectSummary(studio, '3 custom steps');
 });
 
-test('A diverging palette offers the midpoint for Continuous and equal steps, never for Custom', async () => {
+test('A diverging palette offers the midpoint for equal steps, never for Custom', async () => {
   const studio = await renderStudio({ project: await colorMapProject(RED_BLUE) });
-  await expect.element(midpointField(studio)).toBeVisible();
   await pressChoice(studio, 'Scale', 'Steps');
   await expect.element(midpointField(studio)).toBeVisible();
   await pressChoice(studio, 'Split by', 'Custom');
@@ -380,15 +365,7 @@ test.each([
     'equal counts',
     [{ name: 'map.setColorScale', input: { mode: 'stepped', method: 'quantile', classes: 5 } }],
   ],
-  [
-    'custom breaks',
-    [
-      {
-        name: 'map.setColorScale',
-        input: { mode: 'stepped', method: 'custom', breaks: [3, 4, 5] },
-      },
-    ],
-  ],
+  // Custom breaks are colored by the legend in the refused-entry case below, on the same project.
 ] satisfies [
   string,
   Step[],

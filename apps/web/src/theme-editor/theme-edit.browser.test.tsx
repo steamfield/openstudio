@@ -316,6 +316,23 @@ test('name changes leave all four existing drawings undisturbed', async () => {
   const sheet = await studio
     .getByRole('region', { name: 'Theme sheet', exact: true })
     .findElement();
+  // Each drawing mounts, plays its entrance and redraws once its fonts load on its own schedule,
+  // well after the line strokes appear. OpenChart marks a drawing that still owes that font
+  // redraw `data-oc-fonts-state="pending"`, so the rename is watched only once all four are
+  // drawn, none owes a redraw and no entrance animation is left to finish.
+  const previews = ['Line', 'Bar', 'Map', 'Table'];
+  await expect
+    .poll(async () => {
+      const drawn = [];
+      for (const name of previews) {
+        const region = await studio
+          .getByRole('region', { name: `${name} preview`, exact: true })
+          .findElement();
+        if (region.querySelector('[data-oc-fonts-state="ready"] :is(svg, table)')) drawn.push(name);
+      }
+      return { drawn, animating: sheet.getAnimations({ subtree: true }).length };
+    }, RENDERED_DOWNLOAD)
+    .toEqual({ drawn: previews, animating: 0 });
   const changes: string[] = [];
   const observer = new MutationObserver((records) =>
     changes.push(...records.map((record) => record.type)),

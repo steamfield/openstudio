@@ -191,7 +191,7 @@ test('A partly matched map shows its count, then the duplicate and unmatched pla
   await expect.element(region(studio, 'Pennsylvania: no data')).toBeVisible();
 });
 
-test('Choosing a region for an unmatched place matches it, searchable by name, and Undo unmatches it', async () => {
+test('Choosing a region for an unmatched place matches it, searchable by name, Undo unmatches it and Redo matches it again', async () => {
   const studio = await renderStudio({ project: await statesMap(TABLES.unmatched) });
   const refine = inspector(studio);
   await expect.element(refine.getByText('3 of 6 places matched.', { exact: true })).toBeVisible();
@@ -212,6 +212,11 @@ test('Choosing a region for an unmatched place matches it, searchable by name, a
   await expect.element(refine.getByText('3 of 6 places matched.', { exact: true })).toBeVisible();
   await expect.element(refine.getByText('Pennsylvnia', { exact: true })).toBeVisible();
   await expect.element(region(studio, 'Pennsylvania: no data')).toBeVisible();
+
+  await studio.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect.element(refine.getByText('4 of 6 places matched.', { exact: true })).toBeVisible();
+  await expect.element(refine.getByText('Pennsylvnia', { exact: true })).not.toBeInTheDocument();
+  await expect.element(region(studio, 'Pennsylvania: 3.80')).toBeVisible();
 });
 
 test('A region whose own place was left off the map can still be chosen for another place', async () => {

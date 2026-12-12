@@ -128,7 +128,7 @@ describe('Use a theme', () => {
       expect(view.read()).toEqual(before);
     }
   });
-  it('sets each dark mode and locale, then restores the theme default with core’s labels', async () => {
+  it('each dark mode choice is checked, named in Undo and draws the chart in its theme', async () => {
     preferReducedMotion();
     const view = await mount();
     for (const [name, value] of [
@@ -158,6 +158,10 @@ describe('Use a theme', () => {
             : ['light'],
         );
     }
+  });
+  it('a locale formats the chart, and the theme default brings back core’s labels', async () => {
+    preferReducedMotion();
+    const view = await mount();
     await view.root.getByRole('button', { name: /Output locale$/ }).click();
     await view.root.getByRole('option', { name: 'French (France)', exact: true }).click();
     expect(view.read()).toEqual({
@@ -166,6 +170,7 @@ describe('Use a theme', () => {
       undo: 'Set output locale to French (France)',
     });
     await expect.element(view.root.getByText('100,0', { exact: true }).last()).toBeVisible();
+    // The theme default is checked against the French labels the step before left.
     await view.root.getByRole('button', { name: /Output locale$/ }).click();
     await view.root
       .getByRole('option', { name: 'Theme default (English (United States))', exact: true })
@@ -176,6 +181,10 @@ describe('Use a theme', () => {
       undo: 'Use the theme’s locale',
     });
     await expect.element(view.root.getByText('100.0', { exact: true }).last()).toBeVisible();
+  });
+  it('Edit themes leaves the walkthrough and the page where they are', async () => {
+    preferReducedMotion();
+    const view = await mount();
     const before = { state: view.read(), href: location.href };
     await view.root.getByRole('link', { name: 'Edit themes', exact: true }).click({ force: true });
     expect({ state: view.read(), href: location.href }).toEqual(before);

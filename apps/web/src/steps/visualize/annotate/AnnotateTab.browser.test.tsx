@@ -23,55 +23,86 @@ async function addCallout(studio: Studio) {
   await addTypedNote(studio, { kind: 'Text', anchors: ['2022-01-01', '300'], text: 'Peak year' });
 }
 
-test('each text field updates live and commits one undoable edit on blur, preserving the other edits', async () => {
+const CHROME_EDITS = [
+  { label: 'Title', key: 'title', text: 'A new title' },
+  { label: 'Description', key: 'subtitle', text: 'A new description' },
+  { label: 'Notes', key: 'footer', text: 'A new note' },
+  { label: 'Source name', key: 'source', text: 'A new source' },
+  { label: 'Byline', key: 'byline', text: 'A new byline' },
+] as const;
+type ChromeEdit = (typeof CHROME_EDITS)[number];
+
+// Each case edits a field after the one above it, so every undo is checked against an earlier
+// edit in its own undo step. Two edits per case rather than one chain of all five keeps each case
+// inside the test timeout on a loaded CI runner, where every edit and undo redraws the chart and
+// takes about two seconds on development React.
+const FOLLOWING_EDITS = CHROME_EDITS.slice(1).map((later, index) => ({
+  name: later.label,
+  earlierName: CHROME_EDITS[index].label,
+  earlier: CHROME_EDITS[index] as ChromeEdit,
+  later,
+}));
+
+/** Fills a text field, checks the chart draws it live and still draws it once blur commits it. */
+async function editLive(studio: Studio, { label, text }: ChromeEdit) {
+  const rendered = preview(studio).getByText(text, { exact: true });
+  await textField(studio, label).fill(text);
+  await expect.element(rendered).toBeVisible();
+  await studio.userEvent.tab();
+  await expect.element(rendered).toBeVisible();
+}
+
+test.each(
+  FOLLOWING_EDITS,
+)('$name updates live and commits one undoable edit on blur, preserving the $earlierName edit', async ({
+  earlier,
+  later,
+}) => {
   const studio = await renderStudio({ hash: annotate });
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   const chart = preview(studio);
-  const chrome = {
-    title: 'A new title',
-    subtitle: 'A new description',
-    footer: 'A new note',
-    source: 'A new source',
-    byline: 'A new byline',
-  };
-  const edits = [
-    ['Title', chrome.title],
-    ['Description', chrome.subtitle],
-    ['Notes', chrome.footer],
-    ['Source name', chrome.source],
-    ['Byline', chrome.byline],
-  ] as const;
+  const drawn = (edit: ChromeEdit) => chart.getByText(edit.text, { exact: true });
 
   await expect.element(undo).toBeDisabled();
-  for (const [label, text] of edits) {
-    const rendered = chart.getByText(text, { exact: true });
-    await textField(studio, label).fill(text);
-    await expect.element(rendered).toBeVisible();
-    await studio.userEvent.tab();
-    await expect.element(rendered).toBeVisible();
-  }
-  for (const [, text] of edits) {
-    await expect.element(chart.getByText(text, { exact: true })).toBeVisible();
-  }
+  await editLive(studio, earlier);
+  await editLive(studio, later);
+  await expect.element(drawn(earlier)).toBeVisible();
+  expect((await readDocument(studio)).chrome).toMatchObject({
+    [earlier.key]: earlier.text,
+    [later.key]: later.text,
+  });
+
+  await undo.click();
+  await expect.element(drawn(later)).not.toBeInTheDocument();
+  await expect.element(drawn(earlier)).toBeVisible();
+  await undo.click();
+  await expect.element(drawn(earlier)).not.toBeInTheDocument();
+  await expect.element(undo).toBeDisabled();
+});
+
+test('alt text commits one undoable edit on blur, preserving the Byline edit', async () => {
+  const studio = await renderStudio({ hash: annotate });
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  const chart = preview(studio);
+  const byline = CHROME_EDITS[4];
+
+  await expect.element(undo).toBeDisabled();
+  await editLive(studio, byline);
   await textField(studio, 'Alt text').fill('Revenue for five companies');
   await studio.userEvent.tab();
   await expect
     .element(chart.getByRole('img', { name: 'Revenue for five companies', exact: true }))
     .toBeVisible();
   expect(await readDocument(studio)).toMatchObject({
-    chrome,
+    chrome: { byline: byline.text },
     a11y: { description: 'Revenue for five companies' },
   });
+
   await undo.click();
   await expect.element(textField(studio, 'Alt text')).toHaveValue('');
-
-  for (const [index, [, text]] of [...edits.entries()].reverse()) {
-    await undo.click();
-    await expect.element(chart.getByText(text, { exact: true })).not.toBeInTheDocument();
-    for (const [, retained] of edits.slice(0, index)) {
-      await expect.element(chart.getByText(retained, { exact: true })).toBeVisible();
-    }
-  }
+  await expect.element(chart.getByText(byline.text, { exact: true })).toBeVisible();
+  await undo.click();
+  await expect.element(chart.getByText(byline.text, { exact: true })).not.toBeInTheDocument();
   await expect.element(undo).toBeDisabled();
 });
 
@@ -104,7 +135,7 @@ test('a text anchor on a numeric axis is refused', async () => {
   await expect.element(studio.getByText('No notes yet.', { exact: true })).toBeVisible();
 });
 
-test('Text fields show their guidance and summary and clear back to Title alone', async () => {
+test('Text fields show their guidance under a summary of the filled fields', async () => {
   const studio = await renderStudio({ hash: annotate });
   await expect
     .element(sectionHead(studio, 'Text Title, description, notes and 1 more'))
@@ -126,12 +157,20 @@ test('Text fields show their guidance and summary and clear back to Title alone'
       }),
     )
     .toBeVisible();
+});
+
+test('Clearing every field but Title shortens the Text summary to Title alone', async () => {
+  const studio = await renderStudio({ hash: annotate });
+  await expect
+    .element(sectionHead(studio, 'Text Title, description, notes and 1 more'))
+    .toBeVisible();
   for (const name of ['Description', 'Notes', 'Source name', 'Byline', 'Alt text']) {
     await textField(studio, name).fill('');
     await studio.userEvent.tab();
   }
   await expect.element(sectionHead(studio, 'Text Title')).toBeVisible();
 });
+
 test('authored alt text replaces the preview label and clearing it restores the generated label', async () => {
   const studio = await renderStudio({ hash: annotate });
   const generated = preview(studio).getByRole('img', {

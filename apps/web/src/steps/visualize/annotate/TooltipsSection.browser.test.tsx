@@ -13,7 +13,8 @@ async function addColumn(studio: Studio, field: string) {
   await studio.getByRole('button', { name: 'Add a column', exact: true }).click();
   await studio.getByRole('menu').getByRole('menuitem', { name: field, exact: true }).click();
 }
-test('columns, label and format edits each leave one undo step and removing the last restores Default', async () => {
+/** Opens Tooltips on the revenue sample and adds year then revenue, as an author would. */
+async function yearAndRevenueTooltip() {
   const studio = await renderStudio({ hash: '#/visualize/annotate' });
   const head = sectionHead(studio, 'Tooltips Default');
   await expect.element(head).toHaveAttribute('aria-expanded', 'false');
@@ -21,9 +22,22 @@ test('columns, label and format edits each leave one undo step and removing the 
   await addColumn(studio, 'year');
   await addColumn(studio, 'revenue');
   await expect.element(sectionHead(studio, 'Tooltips year and revenue')).toBeVisible();
-  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  return { studio, undo: studio.getByRole('button', { name: 'Undo', exact: true }) };
+}
+function revenueField(studio: Studio, part: 'label' | 'format') {
+  return studio.getByRole('textbox', { name: `revenue ${part} in the tooltip`, exact: true });
+}
+test('adding columns names them in the section head and the undo step', async () => {
+  const { studio, undo } = await yearAndRevenueTooltip();
   await expect.element(undo).toHaveAccessibleDescription('Show year and revenue in tooltips');
-  const label = studio.getByRole('textbox', { name: 'revenue label in the tooltip', exact: true });
+  expect(chartOf(await readDocument(studio))?.encoding.tooltip).toEqual([
+    { field: 'year', type: 'temporal' },
+    { field: 'revenue', type: 'quantitative' },
+  ]);
+});
+test('a tooltip label edit is one undo step that Undo and Redo move between', async () => {
+  const { studio, undo } = await yearAndRevenueTooltip();
+  const label = revenueField(studio, 'label');
   await label.fill('Revenue ($bn)');
   await studio.userEvent.tab();
   await expect.element(undo).toHaveAccessibleDescription('Show year and revenue in tooltips');
@@ -35,16 +49,18 @@ test('columns, label and format edits each leave one undo step and removing the 
   await expect.element(label).toHaveValue('revenue');
   await studio.getByRole('button', { name: 'Redo', exact: true }).click();
   await expect.element(label).toHaveValue('Revenue ($bn)');
-  const format = studio.getByRole('textbox', {
-    name: 'revenue format in the tooltip',
-    exact: true,
-  });
-  await format.fill(',.0f');
+});
+test('a tooltip format edit is saved on its column', async () => {
+  const { studio } = await yearAndRevenueTooltip();
+  await revenueField(studio, 'format').fill(',.0f');
   await studio.userEvent.tab();
   expect(chartOf(await readDocument(studio))?.encoding.tooltip).toEqual([
     { field: 'year', type: 'temporal' },
-    { field: 'revenue', type: 'quantitative', title: 'Revenue ($bn)', format: ',.0f' },
+    { field: 'revenue', type: 'quantitative', format: ',.0f' },
   ]);
+});
+test('removing each column is its own undo step and removing the last restores Default', async () => {
+  const { studio, undo } = await yearAndRevenueTooltip();
   await studio.getByRole('button', { name: 'Remove year from the tooltip', exact: true }).click();
   await expect.element(undo).toHaveAccessibleDescription('Show revenue in tooltips');
   await studio

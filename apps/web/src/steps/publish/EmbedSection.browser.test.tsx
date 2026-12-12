@@ -73,7 +73,7 @@ function readDocument(files: Record<string, Uint8Array>): EmbedDocument {
   return JSON.parse(page.getElementById('openstudio-chart')?.textContent ?? 'null');
 }
 
-test('Publish makes Download embed primary and disables both embed actions while making the folder', async () => {
+test('Publish lists Checks, Embed and Image, with Download embed as the one primary action', async () => {
   const studio = await renderStudio({ project: newProject(chart) });
   const primary = getComputedStyle(
     await studio.getByRole('button', { name: 'Proceed', exact: true }).findElement(),
@@ -83,6 +83,7 @@ test('Publish makes Download embed primary and disables both embed actions while
     .getByRole('link', { name: /^Publish/ })
     .click();
   const aside = studio.getByRole('complementary', { name: 'Publish', exact: true });
+  await expect.element(download(studio)).toBeEnabled();
   expect(
     aside
       .getByRole('heading')
@@ -93,7 +94,13 @@ test('Publish makes Download embed primary and disables both embed actions while
   const image = studio.getByRole('button', { name: 'Export image', exact: true });
   await expect.element(image).toBeEnabled();
   expect(getComputedStyle(await image.findElement()).backgroundColor).not.toBe(primary);
+});
+
+test('Making the embed folder disables every export action, across leaving Publish, until the zip lands', async () => {
+  const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  const image = studio.getByRole('button', { name: 'Export image', exact: true });
   const local = embed(studio).getByRole('button', { name: 'Test locally', exact: true });
+  await expect.element(download(studio)).toBeEnabled();
   const original = window.fetch.bind(window);
   let release = () => {};
   const pending = new Promise<void>((resolve) => {
@@ -133,6 +140,15 @@ test('Publish makes Download embed primary and disables both embed actions while
   await expect.element(download(studio)).toBeEnabled();
   await expect.element(local).toBeEnabled();
   await expect.element(image).toBeEnabled();
+});
+
+test('An image export disables both embed actions until the image lands', async () => {
+  const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  const image = studio.getByRole('button', { name: 'Export image', exact: true });
+  const local = embed(studio).getByRole('button', { name: 'Test locally', exact: true });
+  await expect.element(download(studio)).toBeEnabled();
+  await expect.element(local).toBeEnabled();
+  const files = captureProjectDownloadBytes();
   let finishImage = () => {};
   const readyPromise = new Promise<FontFaceSet>((resolve) => {
     finishImage = () => resolve(document.fonts);
@@ -148,8 +164,9 @@ test('Publish makes Download embed primary and disables both embed actions while
   finishImage();
   await expect
     .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
-    .toEqual(['rates-growth.zip', 'rates-growth.png']);
+    .toEqual(['rates-growth.png']);
   await expect.element(download(studio)).toBeEnabled();
+  await expect.element(local).toBeEnabled();
 });
 
 for (const kind of ['chart', 'map'] as const) {
@@ -269,24 +286,6 @@ test('A table fallback decodes at twice the reference width and reflects its fir
       `<iframe src="https://YOUR-SITE/rates-growth/index.html" title="Rates &amp; growth" width="100%" height="${Math.ceil(png.height / 2)}" style="border:0"></iframe>`,
     );
   png.close();
-});
-
-test('An unpublished column the chart reads refuses inline and downloads nothing', async () => {
-  const studio = await renderStudio({
-    hash: '#/publish',
-    project: { ...newProject(chart), published: { columns: ['Year'] } },
-  });
-  const files = captureProjectDownloadBytes();
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-  onTestFinished(() => log.mockRestore());
-  await download(studio).click();
-  await expect
-    .element(download(studio))
-    .toHaveAccessibleDescription(
-      'The chart reads the Rate column, which is not published. Publish it, or publish the columns the chart reads.',
-    );
-  expect(files).toEqual([]);
-  expect(log.mock.calls).toEqual([]);
 });
 
 test('A manifest 404 shows one embed failure, no partial zip, and permits retry', async () => {
@@ -501,11 +500,14 @@ test('Initial table export keeps every row when pagination is off', async () => 
   expect(texts).toEqual(['NAME', 'Alpha', 'Beta', 'Gamma']);
 });
 
-test('Test locally refuses an unpublished column without opening a tab', async () => {
+test('An unpublished column the chart reads refuses Download embed and Test locally with no output', async () => {
   const studio = await renderStudio({
     hash: '#/publish',
     project: { ...newProject(chart), published: { columns: ['Year'] } },
   });
+  const files = captureProjectDownloadBytes();
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => log.mockRestore());
   const open = vi.spyOn(window, 'open');
   onTestFinished(() => {
     for (const result of open.mock.results) if (result.type === 'return') result.value?.close();
@@ -515,6 +517,15 @@ test('Test locally refuses an unpublished column without opening a tab', async (
     'The chart reads the Rate column, which is not published. Publish it, or publish the columns the chart reads.';
   await expect.element(download(studio)).toHaveAccessibleDescription(message);
   await expect
+    .element(embed(studio).getByRole('status'))
+    .toHaveTextContent(
+      'The chart reads the Rate column, which is not published.Publish it, or publish the columns the chart reads.',
+    );
+  // A refusal can't succeed on a resend, so it offers no retry.
+  await expect
+    .element(embed(studio).getByRole('button', { name: 'Try again', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
     .element(embed(studio).getByRole('region', { name: 'Embed code' }))
     .not.toBeInTheDocument();
   await expect
@@ -522,8 +533,18 @@ test('Test locally refuses an unpublished column without opening a tab', async (
     .not.toBeInTheDocument();
   const local = embed(studio).getByRole('button', { name: 'Test locally', exact: true });
   await local.click();
-  expect(open.mock.calls).toEqual([]);
   await expect.element(local).toHaveAccessibleDescription(message);
+  await download(studio).click();
+  await expect.element(download(studio)).toHaveAccessibleDescription(message);
+  // The refusal shows at render, so the waits above can't see a wrongly started export.
+  // An image export shares the one-export-at-a-time lock, so its file lands only after
+  // any export the refused presses started, and nothing before it means nothing started.
+  await studio.getByRole('button', { name: 'Export image', exact: true }).click();
+  await expect
+    .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
+    .toEqual(['rates-growth.png']);
+  expect(open.mock.calls).toEqual([]);
+  expect(log.mock.calls).toEqual([]);
 });
 
 test('Leaving the chart cancels a pending download without a later zip or error notice', async () => {
@@ -765,7 +786,8 @@ test('Site address fills both snippets, survives reopening the app and clears to
     .element(snippets)
     .toHaveTextContent(responsive('https://graphics.example.org/charts'));
   // Recreate all app state while keeping the browser's storage, as a reload does.
-  await studio.rerender(null);
+  await studio.rerender(<p>Reloading</p>);
+  await expect.element(studio.getByText('Reloading', { exact: true })).toBeVisible();
   await studio.rerender(<App />);
   await expect.element(address).toHaveValue('https://graphics.example.org/charts');
   await expect

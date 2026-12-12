@@ -9,7 +9,12 @@ import {
   recipe,
   showData,
 } from '../test/data-step';
-import { documentTrigger, SAMPLE_TITLE, typeDocumentName } from '../test/document-menu';
+import {
+  captureProjectDownload,
+  documentTrigger,
+  SAMPLE_TITLE,
+  typeDocumentName,
+} from '../test/document-menu';
 import { renderStudio } from '../test/studio';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
@@ -136,6 +141,21 @@ test('a custom pixel width sizes the chart paper and clears the selected preset'
   await expect.poll(() => paper.getBoundingClientRect().width).toBe(500);
 });
 
+test('a Phone round trip restores the Tablet drawing, its last year label included', async () => {
+  const studio = await renderStudio();
+  const widths = studio.getByRole('radiogroup', { name: 'Preview width' });
+  const paper = await preview(studio).findElement();
+  const viewBox = () => paper.querySelector('svg')?.getAttribute('viewBox');
+  await expect.element(widths.getByRole('radio', { name: 'Tablet' })).toBeChecked();
+  await expect.poll(viewBox).toMatch(/^0 0 768 [\d.]+$/);
+  const tablet = viewBox();
+  await widths.getByText('Phone', { exact: true }).click();
+  await expect.poll(viewBox).toMatch(/^0 0 320 [\d.]+$/);
+  await widths.getByText('Tablet', { exact: true }).click();
+  await expect.poll(viewBox).toBe(tablet);
+  await expect.element(preview(studio).getByText('2024', { exact: true })).toBeVisible();
+});
+
 test('Preview through 2021 filters the chart and labels the preview', async () => {
   const studio = await renderStudio();
   const chart = preview(studio);
@@ -152,6 +172,51 @@ test('Preview through 2021 filters the chart and labels the preview', async () =
   await expect.element(lastValue).not.toBeInTheDocument();
   await expect.element(chart.getByText('$470', { exact: true })).toBeVisible();
   await expect.element(yearSelect(studio)).toHaveTextContent('2021');
+});
+
+/** The revenue sample as its CSV download writes it: every company and year. */
+const REVENUE_CSV = [
+  'year,revenue,company',
+  '2019-01-01,280,Amazon',
+  '2020-01-01,386,Amazon',
+  '2021-01-01,470,Amazon',
+  '2022-01-01,514,Amazon',
+  '2023-01-01,574,Amazon',
+  '2024-01-01,638,Amazon',
+  '2019-01-01,268,Apple',
+  '2020-01-01,296,Apple',
+  '2021-01-01,378,Apple',
+  '2022-01-01,387,Apple',
+  '2023-01-01,387,Apple',
+  '2024-01-01,396,Apple',
+  '2019-01-01,161,Alphabet',
+  '2020-01-01,182,Alphabet',
+  '2021-01-01,257,Alphabet',
+  '2022-01-01,283,Alphabet',
+  '2023-01-01,307,Alphabet',
+  '2024-01-01,350,Alphabet',
+  '2019-01-01,135,Microsoft',
+  '2020-01-01,153,Microsoft',
+  '2021-01-01,185,Microsoft',
+  '2022-01-01,204,Microsoft',
+  '2023-01-01,228,Microsoft',
+  '2024-01-01,262,Microsoft',
+  '2019-01-01,71,Meta',
+  '2020-01-01,86,Meta',
+  '2021-01-01,118,Meta',
+  '2022-01-01,117,Meta',
+  '2023-01-01,135,Meta',
+  '2024-01-01,164,Meta',
+].join('\n');
+
+test('Preview through 2021 leaves every year in the downloaded CSV', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  await choose2021(studio);
+  await expect.element(yearSelect(studio)).toHaveTextContent('2021');
+  const files = captureProjectDownload();
+  await studio.getByRole('button', { name: 'Download data', exact: true }).click();
+  await expect.poll(() => files.length).toBe(1);
+  expect(await files[0].text).toBe(REVENUE_CSV);
 });
 
 test('entering Annotate clears the year filter', async () => {

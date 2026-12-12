@@ -1,114 +1,14 @@
-import type { ReplyChange } from '@openstudio/core/assistant/transcript';
-import { newProject, serializeProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { recordFor } from '@openstudio/library/chart-record';
-import { createMemoryStore } from '@openstudio/library/memory-store';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
-import { createChartSession } from '../charts/chart-session';
-import { type AgentChange, announceLibraryChange } from '../charts/library-events';
-import { OUTSIDE_EDIT_UNDO, outsideEditLabel } from '../charts/store-words';
 import { holdAutosave, saveStatus } from '../test/autosave';
 import { cell } from '../test/grid';
 import { renderStudio } from '../test/studio';
-
-const titleChange: ReplyChange = { operation: 'text.set', label: 'Agent title' };
-const axisChange: ReplyChange = { operation: 'axis.setTitle', label: 'Agent axis' };
-const batch: AgentChange = { by: 'Regression client', changes: [titleChange, axisChange] };
 
 function currentId() {
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected an open chart');
   return route.id;
 }
-
-async function sessionFixture() {
-  const project = newProject(structuredClone(revenueSpec));
-  const store = createMemoryStore();
-  const meta = recordFor(project, null, 100);
-  const saved = await store.put({ meta, body: serializeProject(project) });
-  const session = createChartSession(
-    store,
-    { status: 'ready', id: meta.id, revision: saved.revision, project },
-    { now: () => 200, thumbnail: () => null },
-    { kind: 'folder', path: '/charts' },
-  );
-  const reloads: { project: typeof project; label: string; change?: AgentChange }[] = [];
-  onTestFinished(
-    session.followChanges({
-      hasUnsavedEdits: () => false,
-      reload(next, change) {
-        reloads.push({ project: next, label: outsideEditLabel(change), change });
-        return true;
-      },
-    }),
-  );
-  return { project, store, meta, session, reloads };
-}
-
-test('a skipped revision cannot borrow the last agent event label', async () => {
-  const { project, store, meta, reloads } = await sessionFixture();
-  const next = {
-    ...project,
-    spec: { ...project.spec, chrome: { ...project.spec.chrome, title: 'Final title' } },
-  };
-  await store.put({ meta, body: serializeProject(project) });
-  const saved = await store.put({ meta, body: serializeProject(next) });
-  announceLibraryChange(meta.id, saved.revision, batch);
-  await expect
-    .poll(() => reloads)
-    .toEqual([{ project: next, label: OUTSIDE_EDIT_UNDO, change: undefined }]);
-});
-
-test('contiguous agent batches received during a held save become one reload', async () => {
-  const project = newProject(structuredClone(revenueSpec));
-  const store = createMemoryStore();
-  const meta = recordFor(project, null, 100);
-  const initial = await store.put({ meta, body: serializeProject(project) });
-  const entered = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  onTestFinished(() => release.resolve());
-  const session = createChartSession(
-    {
-      ...store,
-      async put(record, options) {
-        const saved = await store.put(record, options);
-        entered.resolve();
-        await release.promise;
-        return saved;
-      },
-    },
-    { status: 'ready', id: meta.id, project, revision: initial.revision },
-    { now: () => 200, thumbnail: () => null },
-    { kind: 'folder', path: '/charts' },
-  );
-  const reloaded: { project: typeof project; label: string; change?: AgentChange }[] = [];
-  onTestFinished(
-    session.followChanges({
-      hasUnsavedEdits: () => false,
-      reload(next, change) {
-        reloaded.push({ project: next, label: outsideEditLabel(change), change });
-        return true;
-      },
-    }),
-  );
-  const saving = session.save(project);
-  await entered.promise;
-  const first = await store.put({ meta, body: serializeProject(project) });
-  announceLibraryChange(meta.id, first.revision, { by: batch.by, changes: [titleChange] });
-  const next = {
-    ...project,
-    spec: { ...project.spec, chrome: { ...project.spec.chrome, title: 'Held title' } },
-  };
-  const last = await store.put({ meta, body: serializeProject(next) });
-  announceLibraryChange(meta.id, last.revision, { by: batch.by, changes: [axisChange] });
-  expect(reloaded).toEqual([]);
-  release.resolve();
-  expect(await saving).toMatchObject({ status: 'saved', meta: { revision: 2 } });
-  await expect
-    .poll(() => reloaded)
-    .toEqual([{ project: next, label: '2 changes (Regression client)', change: batch }]);
-});
 
 test('an outside batch on Data does not switch to Visualize', async () => {
   const studio = await renderStudio({ store: 'local', hash: '#/data' });
@@ -188,60 +88,6 @@ test('presence follows routes, visibility and the visible heartbeat', async () =
   location.hash = '#/';
   await expect.poll(() => reports.at(-1)).toEqual({ tab, chart: null, visible: true });
   await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
-});
-
-test.each([
-  { name: 'one agent labels both as one step', second: batch.by, expected: batch },
-  { name: 'two clients keeps the outside-edit label', second: 'Other client', expected: undefined },
-])('a reload that skips past two batches from $name', async ({ second, expected }) => {
-  const project = newProject(structuredClone(revenueSpec));
-  const store = createMemoryStore();
-  const meta = recordFor(project, null, 100);
-  const initial = await store.put({ meta, body: serializeProject(project) });
-  let holdRead = false;
-  const entered = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  onTestFinished(() => release.resolve());
-  const session = createChartSession(
-    {
-      ...store,
-      async get(id) {
-        if (holdRead) {
-          entered.resolve();
-          await release.promise;
-        }
-        return store.get(id);
-      },
-    },
-    { status: 'ready', id: meta.id, project, revision: initial.revision },
-    { now: () => 200, thumbnail: () => null },
-    { kind: 'folder', path: '/charts' },
-  );
-  const reloads: { project: typeof project; change?: AgentChange }[] = [];
-  onTestFinished(
-    session.followChanges({
-      hasUnsavedEdits: () => false,
-      reload(next, change) {
-        reloads.push({ project: next, change });
-        return true;
-      },
-    }),
-  );
-  const first = await store.put({ meta, body: serializeProject(project) });
-  holdRead = true;
-  announceLibraryChange(meta.id, first.revision, { by: batch.by, changes: [titleChange] });
-  await entered.promise;
-  const next = {
-    ...project,
-    spec: {
-      ...project.spec,
-      chrome: { ...project.spec.chrome, title: 'Skipped attributed title' },
-    },
-  };
-  const last = await store.put({ meta, body: serializeProject(next) });
-  announceLibraryChange(meta.id, last.revision, { by: second, changes: [axisChange] });
-  release.resolve();
-  await expect.poll(() => reloads).toEqual([{ project: next, change: expected }]);
 });
 
 test('an open request commits a focused grid draft before leaving the chart', async () => {

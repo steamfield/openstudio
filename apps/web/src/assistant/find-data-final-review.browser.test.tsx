@@ -85,39 +85,6 @@ it('shows expiry outside the paste disclosure and clears it after reconnecting',
   await expect.element(panel.getByRole('alert')).not.toBeInTheDocument();
 });
 
-it('displays a no-match reply, keeps OpenData connected and lets the author ask differently', async () => {
-  await findDataKeys();
-  const reply = 'This dataset has no city-level rents. Try asking about states.';
-  const model = stubFindDataModel([() => modelText(reply), ...proposalAnswers()]);
-  network();
-  const studio = await buildFindDataChart();
-  await sendFindData(studio);
-  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
-  await expect.element(panel.getByText(reply, { exact: true })).toBeVisible();
-  await expect
-    .element(panel.getByText('OpenData and Custom endpoint connected', { exact: true }))
-    .toBeVisible();
-  await expect
-    .element(panel.getByRole('button', { name: 'Disconnect', exact: true }))
-    .not.toBeInTheDocument();
-  await expect
-    .element(panel.getByRole('link', { name: 'Sign up for OpenData (free) to use this data' }))
-    .not.toBeInTheDocument();
-  await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toBeVisible();
-  await expect
-    .element(panel.getByRole('textbox', { name: 'Describe what you want to show', exact: true }))
-    .not.toBeInTheDocument();
-  await panel.getByRole('button', { name: 'Ask differently', exact: true }).click();
-  await panel.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect.element(panel.getByRole('button', { name: USE_DATA_COPY })).toBeEnabled();
-  expect(model.bodies[1].messages).toEqual([
-    ...model.bodies[0].messages,
-    { role: 'assistant', content: reply },
-    { role: 'user', content: QUESTION },
-  ]);
-  await expect.element(panel.getByText(reply, { exact: true })).not.toBeInTheDocument();
-});
-
 it('clears a rejected pasted key before showing model setup', async () => {
   await findDataKeys({ openData: false, model: false });
   network();
@@ -337,6 +304,9 @@ it.each([
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected a chart route');
   await studio.rerender(<p>Leaving for model sign-in</p>);
+  await expect
+    .element(studio.getByText('Leaving for model sign-in', { exact: true }))
+    .toBeVisible();
   sessionStorage.setItem(
     FIND_DATA_RESUME_KEY,
     kind === 'malformed'
@@ -532,7 +502,7 @@ it('keeps stored OpenData connection metadata and reconnection controls after a 
     .toBeEnabled();
 });
 
-it('continues the no-match conversation with a rephrased question', async () => {
+it('a no-match reply keeps OpenData connected and continues with a rephrased question', async () => {
   await findDataKeys();
   const reply = 'No city-level data fits. Ask about states instead.';
   const rephrase = 'Compare rents across states since 2015';
@@ -542,6 +512,18 @@ it('continues the no-match conversation with a rephrased question', async () => 
   await sendFindData(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect.element(panel.getByText(reply, { exact: true })).toBeVisible();
+  await expect
+    .element(panel.getByText('OpenData and Custom endpoint connected', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(panel.getByRole('button', { name: 'Disconnect', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(panel.getByRole('link', { name: 'Sign up for OpenData (free) to use this data' }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(panel.getByRole('textbox', { name: 'Describe what you want to show', exact: true }))
+    .not.toBeInTheDocument();
   const input = panel.getByRole('textbox', { name: 'Request', exact: true });
   await expect.element(input).toBeEnabled();
   expect(
@@ -566,4 +548,5 @@ it('continues the no-match conversation with a rephrased question', async () => 
     { role: 'assistant', content: reply },
     { role: 'user', content: rephrase },
   ]);
+  await expect.element(panel.getByText(reply, { exact: true })).not.toBeInTheDocument();
 });

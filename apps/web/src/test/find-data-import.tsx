@@ -76,6 +76,8 @@ export async function renderFindDataImportSession(project: StudioProject) {
     project,
     async reopen() {
       await rendered.rerender(<p>Closed</p>);
+      // The app unmounts only once this placeholder commits, so the next render mounts afresh.
+      await expect.element(rendered.getByText('Closed', { exact: true })).toBeVisible();
       current = undefined;
       await rendered.rerender(screen());
       await expect
