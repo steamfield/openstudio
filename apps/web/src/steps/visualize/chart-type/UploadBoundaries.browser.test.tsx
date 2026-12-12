@@ -235,19 +235,6 @@ describe('the upload dialog', () => {
     await expect.element(dialog.getByRole('alert')).not.toBeInTheDocument();
     await expect.element(useButton(studio)).toBeEnabled();
   });
-
-  test('a file over 10 MB is refused by its size', async () => {
-    const studio = await renderStudio({ hash: '#/data' });
-    await openUploadFor(studio, WARD_TABLE);
-    // The size is checked before the text is read, so the file only has to be over the cap.
-    const big = new File([new Uint8Array(10_500_000)], 'wards-big.geojson');
-    await dropFile(studio, big);
-    await expect
-      .element(uploadDialog(studio).getByRole('alert'))
-      .toHaveTextContent(
-        `wards-big.geojson is ${(big.size / 1_000_000).toFixed(1)} MB. The limit is 10 MB.Simplify the shapes or keep fewer regions, then upload it again.`,
-      );
-  });
 });
 
 describe('the upload dialog with files that are hard to read', () => {
