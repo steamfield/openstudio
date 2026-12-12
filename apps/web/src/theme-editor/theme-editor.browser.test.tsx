@@ -41,11 +41,13 @@ test('lists built-ins and stored themes with their live chart usage', async () =
     ]);
   await expectNotices(studio, []);
 });
-test('built-ins disable editing and duplicate immediately into an editable copy', async () => {
-  holdThemeTime();
+test('a built-in opens read-only with every editing control disabled', async () => {
   const studio = await renderStudio({ hash: '#/themes/broadsheet' });
   await expect
     .element(studio.getByText('Broadsheet is built in and opens read-only.', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Brand No logo', exact: true }))
     .toBeVisible();
   const settings = studio.getByRole('complementary', { name: 'Theme settings', exact: true });
   await expect.element(studio.getByText('Read-only', { exact: true })).toBeVisible();
@@ -128,6 +130,12 @@ test('built-ins disable editing and duplicate immediately into an editable copy'
   await expect
     .element(studio.getByRole('button', { name: 'Save theme', exact: true }))
     .not.toBeInTheDocument();
+  await expectNotices(studio, []);
+});
+test('Duplicate to edit opens a stored, editable copy of a built-in with its name focused', async () => {
+  holdThemeTime();
+  const studio = await renderStudio({ hash: '#/themes/broadsheet' });
+  await expect.element(studio.getByRole('textbox', { name: 'Name', exact: true })).toBeDisabled();
   await studio.getByRole('button', { name: 'Duplicate to edit', exact: true }).click();
   await expect.poll(() => location.hash).toBe('#/themes/copy-of-broadsheet');
   await expect
