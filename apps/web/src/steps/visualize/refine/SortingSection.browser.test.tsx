@@ -51,6 +51,8 @@ async function expectSort(
   await expectRows(studio, rows);
 }
 test('Name, Value and Reverse each rewrite the full order', async () => {
+  // One chain on purpose: each Reverse acts on the sort before it, and each switch checks that
+  // the reversed state the step before left is cleared (Value reversed to Name, Name reversed to Data).
   const studio = await renderStudio();
   await chooseSample(studio, 'A clear comparison');
   await expect.element(sectionHead(studio, 'Sorting Data order')).toBeVisible();
