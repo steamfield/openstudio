@@ -179,6 +179,7 @@ Scaffold: c8c7d0da
 Demo: hand-editable, describeDemo and server-themes run faster with the same assertions.
 Depends on: phase 1
 Scaffold: c8c7d0da
+Tag: test-consolidation-phase-3
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
