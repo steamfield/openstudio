@@ -1,8 +1,12 @@
 /** Checks that an accounts server stamps account writes and chart writes with its one clock. */
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, onTestFinished, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { ClockConflictError, createApp } from '../../src/app';
+import { openLocalStore } from '../../src/local-store';
 import { createLogger } from '../../src/logging';
 import {
   accountsDeps,
@@ -48,9 +52,14 @@ const app = createApp(appOptions);
 function send(
   who: Browser,
   path: string,
-  { method, body, type = 'application/json' }: { method: string; body: string; type?: string },
+  {
+    method,
+    body,
+    type = 'application/json',
+    app: target = app,
+  }: { method: string; body: string; type?: string; app?: typeof app },
 ) {
-  return app.request(`${deps.site.origin}/_studio/v1${path}`, {
+  return target.request(`${deps.site.origin}/_studio/v1${path}`, {
     method,
     headers: {
       host: deps.site.host,
@@ -100,11 +109,25 @@ test("a role change, a rename and a password change stamp the accounts clock's t
   ]);
 });
 
-test("a chart write stamps the accounts clock's time", async () => {
+test("a chart write to the folder store stamps the accounts clock's time", async () => {
+  // Production's chart store: the folder's file store, opened as main.ts opens it with the accounts
+  // clock and database, which accounts mode wraps in the attributed store for each member.
+  const folder = await mkdtemp(join(tmpdir(), 'openstudio-clock-'));
+  const store = await openLocalStore(folder, {
+    logger: createLogger('silent'),
+    now: deps.clock.now,
+    db: deps.db,
+  });
+  onTestFinished(async () => {
+    await store.close();
+    await rm(folder, { recursive: true, force: true });
+  });
+  const folderApp = createApp({ ...appOptions, store });
   const response = await send(ada, '/charts/chart-1', {
     method: 'PUT',
     body: chartFixture().body,
     type: 'text/plain',
+    app: folderApp,
   });
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ createdAt: FIXED, updatedAt: FIXED });
