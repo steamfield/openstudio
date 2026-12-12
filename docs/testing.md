@@ -49,6 +49,15 @@ For local tests, `studio.local` exposes `request(path, init)`, `readFile(path)`,
 
 Start with `const studio = await renderStudio()`. Query by role and name with `studio.getByRole(...)`, send keyboard input with `studio.userEvent`, and use `await expect.element(locator)` to wait for the UI to update.
 
+### Harness
+
+The `web-browser` project runs on React's production build. `render` and `rerender` return before React commits, so wait on an element (`renderStudio` waits for the app's banner or main landmark) before reading, and wait for a placeholder or landmark between two `rerender` calls that must each commit. `VITEST_REACT_DEV=1` selects the development build, which CI's Vitest shard 1 uses; run a file that way when a failure only shows there.
+
+`sharedAccountsServer(themes)` in `apps/web/src/test/shared-server.ts` gives a file one accounts server instead of one per test. Call its returned function first in the test body, before `renderStudio` and before replacing `fetch`. Only tests that leave the server's charts, themes and members as they found them may share it; it fails the test that changed them. Sign-out tests keep their own server.
+
+CI shards Vitest by recorded duration (`scripts/vitest-sequencer.ts`, tested by `scripts/vitest-sequencer.test.ts` in `test:site` and CI's site job). The weights are in `scripts/vitest-durations.json`; a missing file gets its project's median. Refresh them from a CI run's `vitest-shard-*.json` reports with `bun scripts/refresh-vitest-durations.ts <reports>`. Wall-clock timings print `TIMING` lines that `bun run report:timings` collects; they never fail a test.
+
+
 Install Chromium with `bunx playwright install chromium`. `bun run test` runs the `core`, `assistant`, `library`, `geography`, `mount`, `embed`, `site`, `site-browser`, `site-browser-network`, `web-node` and `web-browser` projects. Run one browser file headless, or open Chromium and watch it rerun on edits.
 
 ```sh

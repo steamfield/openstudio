@@ -9,7 +9,7 @@ import type { SupportedSpec } from '../../lib/studio-demo';
 const TEXT_WEIGHTS = [400, 500, 600, 700] as const;
 
 /** Each font stack `spec` draws SVG text in: its theme's family, or OpenChart's, and each chrome element's. */
-export function textStacks(spec: SupportedSpec): string[] {
+function textStacks(spec: SupportedSpec): string[] {
   const theme = 'theme' in spec ? spec.theme : undefined;
   const stacks = [
     theme?.fonts?.family ?? DEFAULT_THEME.fonts.family,
@@ -24,7 +24,7 @@ export function textStacks(spec: SupportedSpec): string[] {
  *
  * @throws Whatever `document.fonts.check` throws other than a SyntaxError.
  */
-export function fontLoaded(font: string): boolean {
+function fontLoaded(font: string): boolean {
   try {
     return document.fonts.check(font);
   } catch (error) {
