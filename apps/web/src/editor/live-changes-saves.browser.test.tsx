@@ -10,7 +10,7 @@ import { announceLibraryChange, onLibraryChange } from '../charts/library-events
 import { holdAutosave, saveStatus } from '../test/autosave';
 import { renameDocument } from '../test/document-menu';
 import { network } from '../test/network/browser';
-import { forward, localRoute } from '../test/network/local-server';
+import { forwardToServer, localRoute } from '../test/network/studio-server';
 import { renderStudio } from '../test/studio';
 import { expectTooltip } from '../test/tooltip';
 import {
@@ -122,7 +122,7 @@ test('an outside event during an in-flight save waits for the save to settle bef
       'PUT',
       () => intercept,
       async ({ request }) => {
-        const response = await forward(request);
+        const response = await forwardToServer(request);
         responseReady.resolve();
         await release.promise;
         return response;
@@ -189,7 +189,7 @@ test('a write whose response was lost is saved on reconnect without another revi
       () => loseResponse,
       async ({ request }) => {
         loseResponse = false;
-        const response = await forward(request);
+        const response = await forwardToServer(request);
         await response.body?.cancel();
         return HttpResponse.error();
       },
@@ -247,10 +247,10 @@ test('a conditional PUT conflict adopts an identical project that already landed
         const stale = request.clone();
         const headers = new Headers(request.headers);
         headers.set('If-Match', '*');
-        const landed = await forward(request, headers);
+        const landed = await forwardToServer(request, headers);
         statuses.push(landed.status);
         await landed.body?.cancel();
-        const refused = await forward(stale);
+        const refused = await forwardToServer(stale);
         statuses.push(refused.status);
         return refused;
       },

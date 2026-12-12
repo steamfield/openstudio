@@ -7,7 +7,12 @@ import { openStore } from '../store/open-store';
 import { saveStatus } from '../test/autosave';
 import { renameDocument } from '../test/document-menu';
 import { network } from '../test/network/browser';
-import { forward, isPageRequest, localRoute, requestPath } from '../test/network/local-server';
+import {
+  forwardToServer,
+  isPageRequest,
+  localRoute,
+  requestPath,
+} from '../test/network/studio-server';
 import { renderStudio } from '../test/studio';
 import { createChartSession, openChart } from './chart-session';
 import { LIBRARY_CHANNEL, onLibraryChange, onStoreReconnect } from './library-events';
@@ -29,7 +34,7 @@ function observeFailure(method: string) {
       method,
       () => true,
       async ({ request }) => {
-        const response = await forward(request);
+        const response = await forwardToServer(request);
         if (response.status === 500)
           failures.push({ status: response.status, body: await response.clone().json() });
         return response;
@@ -187,7 +192,7 @@ function refreshConnection(differentFolder = false, trigger: 'stream' | 'save' =
           if (!content) throw new Error('Expected the local server tag.');
           const headers = new Headers(request.headers);
           headers.set('X-OpenStudio-Token', JSON.parse(content).token);
-          return forward(request, headers);
+          return forwardToServer(request, headers);
         }
       },
     ),

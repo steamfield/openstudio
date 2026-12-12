@@ -13,17 +13,17 @@ import { holdAutosave, saveStatus } from '../test/autosave';
 import { cell } from '../test/grid';
 import { network } from '../test/network/browser';
 import {
-  forward,
+  forwardToServer,
   jsonBody,
-  LOCAL_API_PATH,
   localRoute,
   type PresenceReport,
   requestPath,
-} from '../test/network/local-server';
+  STUDIO_V1,
+} from '../test/network/studio-server';
 import { renderStudio } from '../test/studio';
 import { change, chartId, currentId, title, titleChange } from './outside-change.test-support';
 
-const PRESENCE_PATH = `${LOCAL_API_PATH}/presence`;
+const PRESENCE_PATH = `${STUDIO_V1}/presence`;
 
 test('an open request for this tab saves the current chart before navigating', async () => {
   const reports: {
@@ -41,13 +41,13 @@ test('an open request for this tab saves the current chart before navigating', a
       '*',
       (path) =>
         path === PRESENCE_PATH ||
-        (leavingId !== null && path.includes(`${LOCAL_API_PATH}/charts/${leavingId}`)),
+        (leavingId !== null && path.includes(`${STUDIO_V1}/charts/${leavingId}`)),
       async ({ request }) => {
         const body =
           tracing && request.method === 'PUT' && requestPath(request) === PRESENCE_PATH
             ? await jsonBody<PresenceReport>(request)
             : null;
-        const response = await forward(request);
+        const response = await forwardToServer(request);
         if (body && response.ok) reports.push({ body, keepalive: request.keepalive });
         if (leavingId && request.method === 'PUT' && requestPath(request) !== PRESENCE_PATH) {
           started.resolve();
@@ -100,13 +100,13 @@ test('the latest of two open requests during a held save is the chart that opens
       '*',
       (path) =>
         path === PRESENCE_PATH ||
-        (leavingId !== null && path.includes(`${LOCAL_API_PATH}/charts/${leavingId}`)),
+        (leavingId !== null && path.includes(`${STUDIO_V1}/charts/${leavingId}`)),
       async ({ request }) => {
         const body =
           tracing && request.method === 'PUT' && requestPath(request) === PRESENCE_PATH
             ? await jsonBody<PresenceReport>(request)
             : null;
-        const response = await forward(request);
+        const response = await forwardToServer(request);
         if (body && response.ok) reports.push({ body, keepalive: request.keepalive });
         if (leavingId && request.method === 'PUT' && requestPath(request) !== PRESENCE_PATH) {
           started.resolve();
@@ -182,11 +182,11 @@ test('Back leaves during a held save and the unmount save still lands', async ()
   network.use(
     localRoute(
       'PUT',
-      (path) => leavingId !== null && path.includes(`${LOCAL_API_PATH}/charts/${leavingId}`),
+      (path) => leavingId !== null && path.includes(`${STUDIO_V1}/charts/${leavingId}`),
       async ({ request }) => {
         started.resolve();
         await release.promise;
-        return forward(request);
+        return forwardToServer(request);
       },
     ),
   );
@@ -238,9 +238,9 @@ test.each([
   network.use(
     localRoute(
       'PUT',
-      (path) => leavingId !== null && path.includes(`${LOCAL_API_PATH}/charts/${leavingId}`),
+      (path) => leavingId !== null && path.includes(`${STUDIO_V1}/charts/${leavingId}`),
       async ({ request }) => {
-        const response = await forward(request);
+        const response = await forwardToServer(request);
         started.resolve();
         await release.promise;
         return response;
@@ -308,7 +308,7 @@ test('pageshow waits for the pagehide withdrawal before restoring the selected c
           started.resolve();
           await release.promise;
         }
-        const response = await forward(request);
+        const response = await forwardToServer(request);
         if (response.ok) landed.push(body);
         return response;
       },
@@ -403,7 +403,7 @@ test.each([
           await release.promise;
           return response;
         }
-        const response = await forward(request);
+        const response = await forwardToServer(request);
         if (response.ok) successful.push(body);
         return response;
       },

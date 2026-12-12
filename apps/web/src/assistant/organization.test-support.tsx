@@ -52,8 +52,8 @@ export function traffic(): StudioExchange[] {
   // editor opened, which the tests that call this never counted; leave those requests out.
   const requests = recordStudioExchanges((path) => !path.startsWith('/_studio/v1/charts/'));
   network.use(
-    http.all('https://openrouter.ai/*', async ({ request }) => {
-      requests.push(await exchangeOf(request, 500));
+    http.all('https://openrouter.ai/*', ({ request }) => {
+      requests.push(exchangeOf(request, 500));
       return HttpResponse.json(
         { error: { message: 'Unexpected direct browser request.' } },
         { status: 500 },

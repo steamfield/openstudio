@@ -5,7 +5,7 @@ import { expect, onTestFinished } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { onLibraryChange, onStoreReconnect } from '../charts/library-events';
 import { network } from '../test/network/browser';
-import { forward, LOCAL_API_PATH, localRoute, requestPath } from '../test/network/local-server';
+import { forwardToServer, localRoute, requestPath, STUDIO_V1 } from '../test/network/studio-server';
 import type { renderStudio } from '../test/studio';
 
 export type Studio = Awaited<ReturnType<typeof renderStudio>>;
@@ -70,7 +70,7 @@ export function traceRequests(
   network.use(
     localRoute(
       '*',
-      (path) => path.startsWith(`${LOCAL_API_PATH}/`),
+      (path) => path.startsWith(`${STUDIO_V1}/`),
       async ({ request }) => {
         const path = requestPath(request);
         const method = request.method;
@@ -86,7 +86,7 @@ export function traceRequests(
         }
         let found = false;
         try {
-          const response = await forward(request);
+          const response = await forwardToServer(request);
           found = response.ok;
           if (tracing) await afterResponse(request);
           return response;
