@@ -18,36 +18,23 @@ async function client() {
   return createAccountsApi({ base: location.origin, fetch: globalThis.fetch, token });
 }
 
-test('Ada reads profiles and members, manages tokens and invites, and resets an added member', async () => {
-  const server = await accountsServer();
+const ADA = { name: 'Ada', email: 'ada@example.org', role: 'admin' } as const;
+const BEA = { name: 'Bea', email: 'bea@example.org', role: 'member' } as const;
+
+test('Ada reads her profile and the complete member list', async () => {
+  await accountsServer();
   const api = await client();
   const me = await api.me();
-  expect(me).toEqual({
-    id: expect.any(String),
-    name: 'Ada',
-    email: 'ada@example.org',
-    role: 'admin',
-    workspace: 'Metro Desk',
-  });
-  const members = await api.listMembers();
-  expect(members).toEqual([
-    {
-      id: me.id,
-      name: 'Ada',
-      email: 'ada@example.org',
-      role: 'admin',
-      createdAt: expect.any(Number),
-      lastActiveAt: expect.any(Number),
-    },
-    {
-      id: expect.any(String),
-      name: 'Bea',
-      email: 'bea@example.org',
-      role: 'member',
-      createdAt: expect.any(Number),
-      lastActiveAt: null,
-    },
+  expect(me).toEqual({ id: expect.any(String), ...ADA, workspace: 'Metro Desk' });
+  expect(await api.listMembers()).toEqual([
+    { id: me.id, ...ADA, createdAt: expect.any(Number), lastActiveAt: expect.any(Number) },
+    { id: expect.any(String), ...BEA, createdAt: expect.any(Number), lastActiveAt: null },
   ]);
+});
+
+test('a created token is listed until it is revoked', async () => {
+  await accountsServer();
+  const api = await client();
   expect(await api.listTokens()).toEqual([]);
   const created = await api.createToken({ name: 'Claude', expiresAt: null });
   expect(created).toEqual({
@@ -63,6 +50,12 @@ test('Ada reads profiles and members, manages tokens and invites, and resets an 
   expect(await api.listTokens()).toEqual([created.info]);
   expect(await api.revokeToken(created.info.id)).toBeUndefined();
   expect(await api.listTokens()).toEqual([]);
+});
+
+test('a created invite is listed until revoked, and its revoked link answers 410', async () => {
+  const server = await accountsServer();
+  const api = await client();
+  const me = await api.me();
   expect(await api.listInvites()).toEqual([]);
   const invite = await api.createInvite({ email: 'cy@example.org', role: 'admin' });
   expect(invite).toEqual({
@@ -86,7 +79,13 @@ test('Ada reads profiles and members, manages tokens and invites, and resets an 
   expect(
     await server.useLink(invite.url, { name: 'Cy', password: server.accounts.member.password }),
   ).toEqual({ status: 410, location: null });
+});
 
+test('an added member can be promoted, reset once by link, and removed', async () => {
+  const server = await accountsServer();
+  const api = await client();
+  const before = await api.listMembers();
+  // One member's lifecycle: each step acts on the member the step before it left.
   const credentials = await server.addMember({
     name: 'Cara',
     email: 'cara@example.org',
@@ -98,10 +97,10 @@ test('Ada reads profiles and members, manages tokens and invites, and resets an 
   });
   const withCara = await api.listMembers();
   const cara = withCara.find((member) => member.email === credentials.email);
-  if (!cara) throw new Error('The invited member was not listed.');
+  if (!cara) throw new Error('The added member was not listed.');
   expect(withCara).toEqual([
-    { ...members[0], lastActiveAt: expect.any(Number) },
-    members[1],
+    { ...before[0], lastActiveAt: expect.any(Number) },
+    before[1],
     {
       id: cara.id,
       name: 'Cara',
@@ -132,9 +131,26 @@ test('Ada reads profiles and members, manages tokens and invites, and resets an 
   });
   expect(await api.removeMember(cara.id)).toBeUndefined();
   expect(await api.listMembers()).toEqual([
-    { ...members[0], lastActiveAt: expect.any(Number) },
-    members[1],
+    { ...before[0], lastActiveAt: expect.any(Number) },
+    before[1],
   ]);
+});
+
+test('an invite for a malformed or already used email is refused with its field error', async () => {
+  await accountsServer();
+  const api = await client();
+  await expect(api.createInvite({ email: 'bea', role: 'member' })).rejects.toEqual(
+    new AccountError('Enter an email address like dana@example.org.', 'invalid_input', 'email'),
+  );
+  await expect(api.createInvite({ email: 'bea@example.org', role: 'member' })).rejects.toEqual(
+    new AccountError('Someone on this server already uses that email.', 'email_taken'),
+  );
+  expect(await api.listInvites()).toEqual([]);
+});
+
+test('a short new password is refused on the new-password field', async () => {
+  const server = await accountsServer();
+  const api = await client();
   await expect(
     api.changePassword({ current: server.accounts.admin.password, next: 'short' }),
   ).rejects.toMatchObject({
@@ -143,12 +159,12 @@ test('Ada reads profiles and members, manages tokens and invites, and resets an 
     field: 'next',
     message: 'Use a password of at least 12 characters.',
   });
-  await expect(api.createInvite({ email: 'bea', role: 'member' })).rejects.toEqual(
-    new AccountError('Enter an email address like dana@example.org.', 'invalid_input', 'email'),
-  );
-  await expect(api.createInvite({ email: 'bea@example.org', role: 'member' })).rejects.toEqual(
-    new AccountError('Someone on this server already uses that email.', 'email_taken'),
-  );
+});
+
+test('changing the password keeps Ada signed in', async () => {
+  const server = await accountsServer();
+  const api = await client();
+  const me = await api.me();
   expect(
     await api.changePassword({
       current: server.accounts.admin.password,
@@ -221,6 +237,8 @@ test('reads System status and takes a portable backup with their exact statuses'
 });
 
 test('round trips every assistant API method with whole responses and statuses', async () => {
+  // One chain on purpose: the catalog needs the stored key, the policy's default model needs
+  // the allowed list, and the usage report's 0.5 limit comes from that policy.
   const server = await accountsServer({ provider: true });
   const { api, statuses } = await observedClient();
   const weekStart =
