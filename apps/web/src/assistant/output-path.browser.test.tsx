@@ -101,6 +101,8 @@ function archiveWithoutKey(bytes: Uint8Array, names: string[]) {
 }
 
 test('the key stays out of projects, downloads, storage and console output', async () => {
+  // One property over every output on purpose: the console check spans all of them, and each
+  // surface alone would repeat the connected reply (about 0.8 s) that makes up most of the cost.
   const logs = captureConsole();
   const { studio } = await connected();
   await documentTrigger(studio).click();
