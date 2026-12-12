@@ -1,0 +1,189 @@
+/** Exercises a failed assistant reply: kept changes, Try again, Undo and try again, and New conversation. */
+
+import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
+import twiceFailed from '@openstudio/assistant/test/recordings/openai/session-twice-failed.json';
+import { sseResponse } from '@openstudio/assistant/test/sse';
+import { afterEach, expect, it, vi } from 'vitest';
+import { forgetProvider } from '../test/assistant';
+import {
+  delta,
+  editorHistoryButton,
+  historyOf,
+  lastUserContent,
+  panel,
+  replay,
+  STOP_FRAME,
+} from './assistant-panel.test-support';
+import { forgetKey } from './keys/vault';
+
+/** A reply that sets the title, then gets the same empty-note refusal twice. */
+const FAILING_REPLY = [replay(twiceFailed.exchanges[0]), replay(twiceFailed.exchanges[1])];
+
+/** The early-ending note for the failed reply once its change is undone. */
+const UNDONE_NOTE =
+  '[This reply ended before it finished: annotation_add kept failing; its last error was: Enter text for the annotation.. These changes were applied, then the author undid them: Set the title to “Temporary change”.]';
+
+/** The history a request after the undone failed reply should send. */
+function undoneHistory(firstBody: unknown): unknown {
+  return [
+    ...(historyOf(firstBody) as unknown[]),
+    { role: 'user', content: lastUserContent(firstBody) },
+    { role: 'assistant', content: UNDONE_NOTE },
+  ];
+}
+
+async function failedReply(after: (() => Response)[] = []) {
+  const studio = await panel([...FAILING_REPLY, ...after]);
+  await studio.request.fill('Set the title and add an empty note');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  return studio;
+}
+
+afterEach(async () => {
+  await forgetKey('custom');
+  await forgetKey('openrouter');
+  vi.restoreAllMocks();
+});
+
+it('a failed reply keeps its change and shows the plain sentence, what was kept, the exact refusal and retries', async () => {
+  const studio = await failedReply([() => sseResponse([delta('Nothing to do.'), STOP_FRAME])]);
+  await expect
+    .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
+    .toBeVisible();
+  const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
+  await expect
+    .element(reply)
+    .toHaveTextContent(
+      'Set the title to “Temporary change”It couldn’t finish: a chart change kept failing.The changes above are kept as one step you can undo.DetailsEnter text for the annotation.Try againUndo and try againUndo',
+    );
+  const details = reply.getByRole('button', { name: 'Details', exact: true });
+  await expect.element(details).toHaveAttribute('aria-expanded', 'false');
+  await expect
+    .element(reply.getByText('Enter text for the annotation.', { exact: true }))
+    .not.toBeVisible();
+  await details.click();
+  await expect.element(details).toHaveAttribute('aria-expanded', 'true');
+  await expect
+    .element(reply.getByText('Enter text for the annotation.', { exact: true }))
+    .toBeVisible();
+  await expect.element(studio.request).not.toHaveFocus();
+  // The canvas toolbar's Undo reaches the session through useAssistant, which retires the
+  // reply's Undo and rewrites the note the next request carries.
+  await editorHistoryButton(studio, 'Undo').click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(reply.getByRole('button', { name: 'Undo', exact: true }))
+    .not.toBeInTheDocument();
+  await studio.request.fill('Anything else?');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  expect(studio.bodies).toHaveLength(3);
+  expect(historyOf(studio.bodies[2])).toEqual(undoneHistory(studio.bodies[0]));
+});
+
+it('Try again sends the same request on top of the kept change', async () => {
+  const studio = await failedReply([() => sseResponse([delta('Added nothing.'), STOP_FRAME])]);
+  await studio.log.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  await expect
+    .element(studio.log.getByRole('article', { name: 'Your request' }).nth(1))
+    .toHaveTextContent('Set the title and add an empty note');
+  await expect
+    .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
+    .toBeVisible();
+  expect(studio.bodies).toHaveLength(3);
+  // The project it describes now has the kept title, so the request differs from the first.
+  expect(lastUserContent(studio.bodies[2])).not.toEqual(lastUserContent(studio.bodies[0]));
+  expect(lastUserContent(studio.bodies[2])).toContain('Temporary change');
+  // The settled retry has no error, so the failed reply's buttons are gone.
+  await expect
+    .element(studio.log.getByRole('button', { name: 'Try again', exact: true }))
+    .not.toBeInTheDocument();
+});
+
+it('Undo and try again reverts the kept change and resends the request with the undo in its history', async () => {
+  const studio = await failedReply([() => sseResponse([delta('Added nothing.'), STOP_FRAME])]);
+  await studio.log.getByRole('button', { name: 'Undo and try again', exact: true }).click();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  await expect
+    .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
+    .not.toBeInTheDocument();
+  expect(studio.bodies).toHaveLength(3);
+  // The same text on the same starting project builds the same request as the first send.
+  expect(lastUserContent(studio.bodies[2])).toEqual(lastUserContent(studio.bodies[0]));
+  expect(historyOf(studio.bodies[2])).toEqual(undoneHistory(studio.bodies[0]));
+});
+
+it('a failed reply offers no retry once the key is forgotten, and its kept change stays', async () => {
+  const studio = await failedReply();
+  const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
+  await expect.element(reply.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+  await forgetProvider(studio);
+  await expect
+    .element(studio.getByRole('heading', { name: 'Connect again', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(reply)
+    .toHaveTextContent(
+      'Set the title to “Temporary change”It couldn’t finish: a chart change kept failing.The changes above are kept.DetailsEnter text for the annotation.',
+    );
+  await expect
+    .element(reply.getByRole('button', { name: 'Try again', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(reply.getByRole('button', { name: 'Undo and try again', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
+    .toBeVisible();
+});
+
+it('New conversation clears the transcript and the model history but keeps the chart edits', async () => {
+  const second = title.exchanges.map(
+    (exchange) => () =>
+      sseResponse(
+        exchange.events.map(({ frame }) =>
+          frame
+            .replaceAll('Assistant title', 'Second title')
+            .replaceAll('Updated the title.', 'Updated again.'),
+        ),
+        exchange.status,
+      ),
+  );
+  const studio = await panel([...title.exchanges.map(replay), ...second], undefined, true);
+  const options = studio.getByRole('button', { name: 'Assistant options', exact: true });
+  await options.click();
+  await expect
+    .element(studio.getByRole('menuitem', { name: 'New conversation', exact: true }))
+    .not.toBeInTheDocument();
+  await studio.userEvent.keyboard('{Escape}');
+  await studio.request.fill('First');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent('FirstUpdated the title.Set the title to “Assistant title”Undo');
+  const firstReplyRequests = studio.bodies.length;
+
+  await options.click();
+  await studio.getByRole('menuitem', { name: 'New conversation', exact: true }).click();
+  await expect.element(studio.log.getByRole('article')).not.toBeInTheDocument();
+  await expect.element(studio.request).toHaveFocus();
+  await expect
+    .element(studio.getByRole('button', { name: 'Assistant title, document menu', exact: true }))
+    .toBeVisible();
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await studio.getByRole('link', { name: 'Assistant title', exact: true }).click();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect.element(studio.request).toBeEnabled();
+  await expect.element(studio.log.getByRole('article')).not.toBeInTheDocument();
+
+  await studio.request.fill('Second');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent('SecondUpdated again.Set the title to “Second title”Undo');
+  expect(historyOf(studio.bodies[firstReplyRequests])).toEqual(historyOf(studio.bodies[0]));
+});
