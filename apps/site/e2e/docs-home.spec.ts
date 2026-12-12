@@ -1,7 +1,7 @@
 /**
  * The docs home in a real browser: axe in both themes once the whole page has
  * scrolled past, the area row's jumps, and no sideways scroll at phone widths.
- * The build test (tests/build.test.ts) checks its links and headings.
+ * The build test (tests/build/) checks its links and headings.
  */
 import { expect, type Page } from '@playwright/test';
 import { pageViolations } from './axe';

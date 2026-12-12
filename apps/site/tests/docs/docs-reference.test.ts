@@ -1,7 +1,7 @@
 // Acceptance tests over dist/ for the two Reference lists generated from core: the
 // operations page and the chart types page, in HTML and in their Markdown exports.
 // Every docs page's title, export, search entry and links are checked in
-// build.test.ts over DOC_PAGES. `bun run build` runs these after `astro build`.
+// build.test-support.ts's DOC_PAGES (tests/build/). `bun run build` runs these after `astro build`.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { assistantTools } from '@openstudio/core/assistant/tools';
@@ -9,13 +9,13 @@ import { CHART_TYPE_METADATA, GALLERY_GROUPS } from '@openstudio/core/chart-type
 import { operations } from '@openstudio/core/operations/registry';
 import { Window } from 'happy-dom';
 import { afterAll, describe, expect, it } from 'vitest';
-import { site } from '../src/config';
+import { site } from '../../src/config';
 import {
   NOT_OPEN_TO_AGENTS,
   operationCountSentence,
   partsMarkdown,
   textParts,
-} from '../src/lib/studio-operations';
+} from '../../src/lib/studio-operations';
 
 const read = (path: string) => readFileSync(join('dist', path), 'utf8');
 const window = new Window();

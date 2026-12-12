@@ -1,14 +1,14 @@
 // Acceptance tests over dist/ for the docs pages written for the site, by area
 // (plans/deliver-landing-site.md, Docs table): each page builds with its title as
 // its heading under its area and section, and is searchable under its area. The Markdown
-// exports and links of every docs page are checked in build.test.ts over DOC_PAGES.
+// exports and links of every docs page are checked in build.test-support.ts's DOC_PAGES (tests/build/).
 // `bun run build` runs them after `astro build`.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { Window } from 'happy-dom';
 import { afterAll, describe, expect, it } from 'vitest';
-import { docsAreas } from '../src/config';
+import { docsAreas } from '../../src/config';
 
 /** The Use OpenStudio pages the site writes itself, by page id, with the title each must show. */
 const USE_PAGES: Record<string, string> = {

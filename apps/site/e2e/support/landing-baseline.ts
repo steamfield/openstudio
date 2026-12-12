@@ -634,7 +634,8 @@ async function inventory() {
           true,
         );
         const landing =
-          directory === 'components/landing' || file === 'test/fixture/landing.browser.test.tsx';
+          directory === 'components/landing' ||
+          file === 'test/fixture/landing-harness.browser.test.tsx';
         lines.push(
           'Tests registered by `demo/test/describe-demo.ts` (counts inside the shared callback; helper assertions remain outside these counts):',
           '',

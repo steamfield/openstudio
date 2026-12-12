@@ -4,9 +4,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Window } from 'happy-dom';
 import { afterAll, describe, expect, it } from 'vitest';
-import { site } from '../src/config';
-import { demoEntry } from '../src/demo/registry';
-import { AREA_AUDIENCE } from '../src/lib/docs';
+import { site } from '../../src/config';
+import { demoEntry } from '../../src/demo/registry';
+import { AREA_AUDIENCE } from '../../src/lib/docs';
 
 const read = (path: string) => readFileSync(join('dist', path), 'utf8');
 
