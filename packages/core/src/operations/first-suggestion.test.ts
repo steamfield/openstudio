@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../../test/fixtures/operation-assertions';
+import { pastedProject } from '../../test/generate/charts';
+import { timeSeriesTable } from '../../test/generate/tables-series';
 import { readAssignment } from '../chart-types/assign';
 import { chartTypeDef } from '../chart-types/registry';
 import { newChartFromText } from '../new-chart';
 import { updateSpec } from '../project';
 
 describe('First suggestion', () => {
-  it('opens pasted year, company and revenue as a Line grouped by company', () => {
-    const project = newChartFromText(
-      'year,company,revenue\n2024-01-01,A,1\n2024-01-01,B,2\n2024-01-02,A,3\n2024-01-02,B,4',
-    );
+  it('opens pasted year, place and value as a Line grouped by place', () => {
+    const table = timeSeriesTable({ entityCount: 2, yearCount: 5 });
+    const project = pastedProject(table);
     const result = run(project, 'chartType.applyFirstSuggestion', {});
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error(result.message);
@@ -17,18 +18,11 @@ describe('First suggestion', () => {
     if (!def) throw new Error('Missing line');
     expect(result).toEqual({
       ok: true,
-      project: updateSpec(
-        project,
-        def.build(project.spec, { labels: ['year'], values: ['revenue'], groupBy: ['company'] }),
-      ),
+      project: updateSpec(project, def.build(project.spec, table.roles)),
       label: 'Change chart type to Line',
     });
     expect(result.project.chartType).toBe('line');
-    expect(readAssignment(result.project.spec)).toEqual({
-      labels: ['year'],
-      values: ['revenue'],
-      groupBy: ['company'],
-    });
+    expect(readAssignment(result.project.spec)).toEqual(table.roles);
   });
 
   it('refuses when Bar, Column and Donut all fail to build repeated categories', () => {
