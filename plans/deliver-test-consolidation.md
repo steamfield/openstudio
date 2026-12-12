@@ -358,6 +358,8 @@ Lanes 5/a and 5/c add Vitest, node or `bun test` cases for moved Playwright case
 - Final review, phase 5: one block, the hidden-chart viewBox read in data-edits cannot fail (the hidden chart doesn't redraw and the read is synchronous); plus reduced motion faked through `matchMedia` instead of emulated, `restartWithToken`'s fixed token can collide across workers and `request()` keeps the old token, `report:timings` prints nothing when a TIMING line is missing, three orphaned e2e helpers, and the embed keep-list line. All taken in the fix round.
 - Final fix (stills): `dataStills(project)` in `data/data-stills.ts` draws the four data stills for Data.astro and the test; built index.html byte-identical before and after; the 40rem check now fails when the compact still reverts to 316 px.
 
+- Final fix (web): the hidden-chart viewBox read deleted (export and persistence checks cover the case); reduced motion emulated through an `emulateReducedMotion` browser command (`page.emulateMedia`) instead of a `matchMedia` spy, failing under a reduced-motion guard in `replay()`; `restartWithToken()` generates a random token and `request()` uses the current one; `replay`, `previewThrough` and `closeDialog` removed from e2e support.
+
 ## Follow-ups
 - No test covers a Visualize consumer mounting with a mark already set (a Visualize change pressed from the Data step, which unmounts Visualize). The hand-editable second pass never reached that path, because Visualize tabs force-mount.
 - `mcp.now` is still a separate clock for MCP tool writes in accounts mode. Production defaults agree (both Date.now), so only tests can diverge; fold it into the app clock when next touching the MCP options.
