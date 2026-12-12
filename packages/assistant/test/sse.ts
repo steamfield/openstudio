@@ -1,11 +1,10 @@
 /**
  * SSE and HTTP recording replay for provider adapter tests: `replayRecording` is an MSW handler for
- * the Node test network, `replayFetch` the older stubbed `fetch` (still used by tests not yet
- * moved to MSW).
+ * the Node test network, and `sseResponse` builds the streamed response it and other handlers
+ * answer with.
  */
 
 import { type HttpHandler, http } from 'msw';
-import type { FetchTransport } from '../src/model-client';
 
 /** One captured SSE frame (or HTTP error body) inside a recorded exchange. */
 export interface RecordedEvent {
@@ -34,20 +33,6 @@ export interface Recording {
   source?: 'documented';
   docs?: string;
   exchanges: RecordedExchange[];
-}
-
-/** Outbound request captured by `replayFetch`. */
-export interface RecordedRequest {
-  url: string;
-  method: string;
-  headers: Record<string, string>;
-  body: unknown;
-}
-
-/** Stubbed `fetch` paired with the recorded requests it received. */
-export interface ReplayFetch {
-  fetch: FetchTransport;
-  readonly requests: RecordedRequest[];
 }
 
 function abortError(signal: AbortSignal): Error {
@@ -98,54 +83,6 @@ export function sseResponse(
     status,
     headers: { 'content-type': contentTypeFor(frames, status) },
   });
-}
-
-/**
- * Creates a `fetch` implementation that replays each exchange in `recording` in order,
- * preserving frame boundaries and recording every outbound URL, headers and parsed JSON body.
- * @throws {Error} Never on construction; calling `fetch` beyond the recorded exchanges throws an error naming the exchange count.
- */
-export function replayFetch(recording: Recording): ReplayFetch {
-  const requests: RecordedRequest[] = [];
-  let nextExchange = 0;
-
-  const stubFetch: FetchTransport = async (input, init) => {
-    const request = new Request(input, init);
-    if (request.signal.aborted) throw abortError(request.signal);
-
-    const headers: Record<string, string> = {};
-    request.headers.forEach((value, name) => {
-      headers[name.toLowerCase()] = value;
-    });
-
-    const rawBody =
-      request.method === 'GET' || request.method === 'HEAD' ? '' : await request.text();
-    let body: unknown;
-    if (rawBody.length > 0) {
-      try {
-        body = JSON.parse(rawBody);
-      } catch {
-        body = rawBody;
-      }
-    }
-    requests.push({ url: request.url, method: request.method, headers, body });
-
-    if (nextExchange >= recording.exchanges.length) {
-      throw new Error(
-        `Replay fetch exhausted: received request ${nextExchange + 1}, but recording has ${recording.exchanges.length} exchange(s).`,
-      );
-    }
-
-    const exchange = recording.exchanges[nextExchange];
-    nextExchange += 1;
-    return sseResponse(
-      exchange.events.map((event) => event.frame),
-      exchange.status,
-      request.signal,
-    );
-  };
-
-  return { fetch: stubFetch, requests };
 }
 
 /** How `replayRecording` answers, beyond the recording itself. */
