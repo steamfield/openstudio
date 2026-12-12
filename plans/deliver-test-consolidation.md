@@ -184,7 +184,7 @@ Scaffold: c8c7d0da
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/web/src/test/hand-editable.ts, apps/web/src/test/hand-editable-checks.ts | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-3a | |
 | b | M | apps/site/src/demo/test/describe-demo.ts | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-3b | |
-| c | M | apps/web/src/themes/server-themes.browser.test.tsx, apps/web/src/test/shared-server.ts | plans/test-suite-consolidation.md | | opus | pending | | |
+| c | M | apps/web/src/themes/server-themes.browser.test.tsx, apps/web/src/test/shared-server.ts | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-3c | |
 
 #### Lane 3/a brief (hand-editable)
 
