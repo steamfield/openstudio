@@ -1,6 +1,6 @@
 # Test layout and map
 
-> **Status:** Landing on `deliver/test-layout`. Progress: six lanes merged, references rewritten, map and layout check in; Linux CI-sharded run and gate next.
+> **Status:** Done, merged to main on 2026-12-12. Six lanes merged, references rewritten, map and layout check in, cap raised to 800 lines; five flaky tests root-caused (attribution poll, preview sample race, mount and embed wait pin, zoom gridline hover, long-table picker paste); the six-shard Linux run (12,063 tests) and the gate (10 of 10) are green.
 > **Date:** 2026-12-12
 
 ## Goal
