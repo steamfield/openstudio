@@ -35,6 +35,10 @@ function browserProject(
         'react-dom/client',
         'vitest-browser-react',
         '@steamfield/ui/react/agent-demo',
+        'msw',
+        'msw/experimental',
+        '@mswjs/interceptors/fetch',
+        '@mswjs/interceptors/XMLHttpRequest',
       ],
     },
     // Tailwind as the site build runs it, so the islands' @apply styles lay them out in tests too.

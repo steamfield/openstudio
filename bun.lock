@@ -99,6 +99,8 @@
       "devDependencies": {
         "@astrojs/check": "^0.9.12",
         "@axe-core/playwright": "^4.14.0",
+        "@mswjs/interceptors": "catalog:",
+        "@openstudio/test-network": "workspace:*",
         "@playwright/test": "catalog:",
         "@testing-library/dom": "^10.4.2",
         "@testing-library/jest-dom": "^8.0.0",
@@ -107,6 +109,7 @@
         "@types/react-dom": "catalog:",
         "@vitest/browser-playwright": "catalog:",
         "happy-dom": "^21.0.4",
+        "msw": "catalog:",
         "pagefind": "^1.6.0",
         "typescript": "npm:@typescript/typescript6@^6.0.2",
         "vite": "catalog:",
