@@ -224,6 +224,7 @@ Scaffold: 468bbf36
 | b | M | apps/web/src/assistant/, apps/web/src/steps/data/, apps/web/src/steps/publish/, apps/web/src/library/, apps/web/src/opendata/, apps/web/src/admin/ | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-4b | |
 | c | M | apps/api/tests/, apps/api/src/main.ts, apps/api/src/local-store.ts | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-4c | |
 | d | M | apps/site/src/components/landing/, apps/site/src/demo/, apps/site/src/docs-demos/ | plans/test-suite-consolidation.md | | opus | merged | deliver/test-consolidation-4d | |
+| e | M | apps/web/src/assistant/assistant-session.browser.test.tsx, apps/web/src/assistant/next-step.browser.test.tsx, apps/web/src/assistant/output-path.browser.test.tsx, apps/web/src/assistant/conversation.browser.test.tsx, apps/web/src/accounts/api.browser.test.tsx, apps/web/src/steps/visualize/annotate/TooltipsSection.browser.test.tsx, apps/web/src/steps/visualize/refine/SortingSection.browser.test.tsx, apps/web/src/steps/visualize/refine/LabelsSection.browser.test.tsx, apps/web/src/theme-editor/theme-editor.browser.test.tsx, apps/web/src/theme-editor/theme-brand.browser.test.tsx, apps/web/src/steps/publish/EmbedSection.browser.test.tsx, apps/web/src/steps/publish/ImageSection.browser.test.tsx, apps/web/src/steps/data/recipe-list.browser.test.tsx, apps/web/src/opendata/find-data-screen.browser.test.tsx, apps/web/src/admin/assistant/settings/models.browser.test.tsx, apps/web/src/admin/members.browser.test.tsx, apps/web/src/themes/theme-library-write.test.ts, apps/site/src/demo/editor-look/EmbedPanel.browser.test.tsx, apps/site/src/demo/test/demo-pointer.browser.test.tsx, apps/site/src/docs-demos/style/use-a-theme/use-a-theme.browser.test.tsx, apps/api/tests/theme-routes/routes.test.ts | plans/test-suite-consolidation.md | | opus | running | deliver/test-consolidation-4e | |
 
 Lanes edit test files only inside their folders.
 #### Lane 4/a brief (editor and visualize duplicates)
@@ -260,6 +261,33 @@ Lanes edit test files only inside their folders.
 - Oversized tests (user direction: a test doing too much work is an anti-pattern): in your folders, find tests that string several independent behaviors together, starting from the appendix "single tests over 8 s" and then any other test whose body walks through more than one behavior. Split each into focused cases, each setting up what it needs and asserting its whole result, named for its behavior. Keep a chain in one test only where a later step depends on state an earlier step left (say so in a comment). The split must keep every assertion (inventory before and after) and each new case must fail under a product break for its behavior. A test that is slow for one behavior's inherent cost stays whole; say which you kept and why.
 - Common rules: the RFC appendix (section "Appendix: findings by area") is the list; line numbers there are from 8e1a31b8 and drift, and phases 2 and 3 already moved some rows, so match by test name and skip any row already gone (say which). For each duplicate: list everything it asserts, add what the keeper lacks to the keeper, see each added assertion fail under a product break (name the line), then delete the duplicate. A row the appendix marks "optional" is your call; say what you chose. Edit test files only, inside your folders; a product change or a file outside them is a stop-and-report. Filtered runs only: each touched file once after the change, and each changed keeper alone with `-t`. Report the file count and the test count before and after for your folders.
 
+
+#### Lane 4/e brief (multi-behavior tests found by the repo-wide sweep)
+
+- Goal: apply "One test, one behavior" to the candidates a read-only sweep found after lanes 4/a to 4/d (about 7,150 tests read by signal, about 65 by body). Split each test that joins independent behaviors into one case per behavior, each with its own setup, its whole-result assertions and a behavior name. Keep a chain whole only where a later step depends on state an earlier step left, with a comment saying which.
+- Strong candidates (split unless reading the body shows a real dependency; say which):
+  - `assistant-session` "ignores empty requests, refuses sends in viewer mode, applies suggestions, and treats malformed stored records as none": four behaviors.
+  - `accounts/api` "Ada reads profiles and members, manages tokens and invites, and resets an added member": profile and members, tokens, invites, member lifecycle, invite refusals, password change. Invites' link feeding `useLink` can be set up per case. Also read "round trips every assistant API method" in the same file and judge it.
+  - `next-step` "clears the composer after Use and guides empty chat…": composer cleared, example buttons, Choose a chart type, draft across navigation, Suggest charts.
+  - `TooltipsSection` "columns, label and format edits each leave one undo step…": the rule's own example.
+  - `theme-editor` "built-ins disable editing and duplicate immediately…" and `theme-brand` "a built-in Brand is read-only, and its copy saves and reloads…": read-only inventory and Duplicate are separate.
+  - `routes.test.ts` (theme routes) "local mode does not mount themes and accounts OpenAPI lists all eight theme operations": two apps, two behaviors.
+  - `EmbedPanel` (site editor-look) "shows the editor's named controls, address, code choices and downloadable columns".
+  - `demo-pointer` "dropFile carries a file from outside the island, drops once without DOM events, and forwards the same payload without a pointer".
+- Weaker candidates (read each and decide; split only where the behaviors are independent and the split costs less than a couple of seconds of repeated setup; say why for each you keep):
+  - `SortingSection` "Name, Value and Reverse each rewrite the full order" (the Reverse steps lean on the sort before them).
+  - `EmbedSection` "Publish makes Download embed primary and disables both embed actions while making the folder".
+  - `ImageSection` "Chart only removes title and footer while transparent SVG keeps legible axis labels".
+  - `recipe-list` "derive steps move within the tail and removing thinning restores the source rows".
+  - `find-data-screen` "ten rows show full and sparse summaries, and keyboard selection updates the full detail".
+  - `output-path` "the key stays out of projects, downloads, storage and console output" (one property over many surfaces; `test.each` over surfaces is one option).
+  - `LabelsSection` "Donut labels offer format, prefix and suffix".
+  - `models` "search by name and id, filter and allow shown models, then persist the complete policy in list order".
+  - `theme-library-write.test.ts` "saves without embedded data, returns complete metadata and announces only successful writes" and "imports assets by their bytes, replaces at the planned revision, copies, and round-trips exports".
+  - `members` "shared filters narrow invites, replace unmatched members, and Clear filter restores rows and focus".
+  - `use-a-theme` "sets each dark mode and locale, then restores the theme default with core's labels".
+  - `conversation` "two change links, then Undo" (name approximate; find it by those steps).
+- Each split: list the old test's assertions and the new case holding each; see each new case fail under a product break for its behavior (name the line) and pass alone with `-t`. Test files only; a product change is stop-and-report. Filtered runs only, each touched file once.
 
 ### Phase 5: Playwright moves
 
