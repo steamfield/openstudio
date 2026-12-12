@@ -219,7 +219,7 @@ describe('replayRecording and sseResponse', () => {
       body: JSON.stringify({ turn: 1 }),
     });
     expect(first.status).toBe(200);
-    expect(await first.text()).toBe(frames(0).join(''));
+    expect(await readChunks(first)).toEqual(frames(0));
 
     const second = await fetch(`${OPENROUTER_BASE}/chat/completions`, {
       method: 'POST',
@@ -227,16 +227,7 @@ describe('replayRecording and sseResponse', () => {
       body: JSON.stringify({ turn: 2 }),
     });
     expect(second.status).toBe(200);
-    expect(await second.text()).toBe(frames(1).join(''));
-
-    // Over the network MSW's interception may merge chunks, so the chunking is checked on the
-    // response `replayRecording` builds each exchange from.
-    for (const exchange of recording.exchanges) {
-      const exchangeFrames = exchange.events.map((event) => event.frame);
-      expect(await readChunks(sseResponse(exchangeFrames, exchange.status))).toEqual(
-        exchangeFrames,
-      );
-    }
+    expect(await readChunks(second)).toEqual(frames(1));
   });
 
   it('throws an error naming the exchange count when called beyond the recorded exchanges', async () => {

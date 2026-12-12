@@ -29,15 +29,26 @@ export async function collect(
   return events;
 }
 
+function loadRecording(path: string): Recording {
+  return JSON.parse(
+    readFileSync(new URL(`../../test/recordings/${path}`, import.meta.url), 'utf8'),
+  );
+}
+
+/** The stream text of the first exchange of a recording, with its frame boundaries removed. */
+export function recordedStreamText(path: string): string {
+  return loadRecording(path)
+    .exchanges[0].events.map((event) => event.frame)
+    .join('');
+}
+
 /**
  * Answers every Anthropic request with the exchanges of a recording under `test/recordings/`, in
  * order, for the rest of the test.
  * @returns The log of what the adapter sent to Anthropic.
  */
 export function fixture(path: string, options?: ReplayOptions): RequestLog {
-  const recording: Recording = JSON.parse(
-    readFileSync(new URL(`../../test/recordings/${path}`, import.meta.url), 'utf8'),
-  );
+  const recording = loadRecording(path);
   network.use(replayRecording(`${ANTHROPIC_ORIGIN}/*`, recording, options));
   return logAnthropic(network);
 }

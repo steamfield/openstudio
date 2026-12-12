@@ -14,6 +14,7 @@ import {
   collectFrames,
   fixture,
   frame,
+  recordedStreamText,
   request,
   signal,
   streamRequest,
@@ -49,6 +50,19 @@ describe('Anthropic streamed messages', () => {
     'acceptance-malformed-line.json',
   ])('assembles split arguments and retains the signed thinking block: %s', async (name) => {
     fixture(`anthropic/${name}`);
+    const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
+    expectTurn(await collect(client, signal())).toEqual([
+      tool,
+      usage,
+      { type: 'done', stop: 'toolCalls', native: { provider: 'anthropic', message: signed } },
+    ]);
+  });
+
+  it('assembles the signed turn from a stream cut every 7 characters, mid-line and mid-frame', async () => {
+    const size = 7;
+    const text = recordedStreamText('anthropic/tool-call-thinking.json');
+    const chunks = text.match(new RegExp(`[^]{1,${size}}`, 'g')) ?? [];
+    answerAnthropic(() => sseResponse(chunks));
     const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
     expectTurn(await collect(client, signal())).toEqual([
       tool,

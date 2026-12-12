@@ -79,7 +79,9 @@ export function sseResponse(
   const encoder = new TextEncoder();
   let index = 0;
   const body = new ReadableStream<Uint8Array>({
-    pull(controller) {
+    async pull(controller) {
+      // Yield a macrotask between chunks so a network client reads them one at a time.
+      if (index > 0) await new Promise((resolve) => setTimeout(resolve, 1));
       if (signal?.aborted) {
         controller.error(abortError(signal));
         return;
