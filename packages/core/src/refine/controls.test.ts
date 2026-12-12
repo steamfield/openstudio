@@ -1,15 +1,22 @@
-/** Refine declarations and the shared type guard. */
+/** Regression coverage for Refine control read-back. */
+import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';
 import { run } from '../../test/fixtures/operation-assertions';
-import { ratesTable } from '../../test/fixtures/phase-3-projects';
+import { rates, ratesTable } from '../../test/fixtures/phase-3-projects';
 import { refineProject } from '../../test/fixtures/refine-projects';
 import { deriveChartType } from '../chart-type';
 import { CHART_TYPE_METADATA } from '../chart-types/metadata';
 import { OperationRefusedError } from '../operations/types';
 import { newProject, updateSpec } from '../project';
 import { chartOf } from '../spec-kind';
-import { refineOf, requireRefineOperation, SECTION_ORDER, SETTING_NAMES } from './controls';
+import {
+  REFINE_CONTROLS,
+  refineOf,
+  requireRefineOperation,
+  SECTION_ORDER,
+  SETTING_NAMES,
+} from './controls';
 
 describe('Refine declarations', () => {
   it('orders sections independently of declaration order', () => {
@@ -102,5 +109,19 @@ describe('Refine declarations', () => {
     });
     const changed = run(project, 'colors.setField', { field: 'company' });
     expect(changed.ok).toBe(true);
+  });
+});
+
+describe('Refine controls regressions', () => {
+  it('reads an empty title from a hidden axis', () => {
+    const control = REFINE_CONTROLS['axis.setTitle'];
+    const chart: ChartSpec = {
+      ...rates,
+      encoding: {
+        ...rates.encoding,
+        y: { field: 'Rate', type: 'quantitative', axis: false },
+      },
+    };
+    expect(control.read(chart, { axis: 'y', title: 'old' })).toEqual({ axis: 'y', title: '' });
   });
 });

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CompositionError, RepeatedObservationsError } from '../composition';
 import { chartOf } from '../spec-kind';
 import { deriveType } from './derive';
+import { lineBehaviors } from './lines';
 
 const spec = {
   mark: 'line',
@@ -23,9 +24,8 @@ const spec = {
   watermark: false,
   animation: false,
 } satisfies ChartSpec;
-const viewport = { width: 640, height: 480, onWarn: () => {} };
 
-import { lineBehaviors } from './lines';
+const viewport = { width: 640, height: 480, onWarn: () => {} };
 
 describe('Lines and areas', () => {
   it.each([
@@ -162,5 +162,26 @@ describe('Lines and areas', () => {
       { field: 'category', type: 'ordinal' },
       { field: 'other', type: 'ordinal' },
     ]);
+  });
+});
+
+describe('switching from stacked area', () => {
+  it.each([
+    'line',
+    'area',
+  ] as const)('%s clears stacking while keeping the measure format', (id) => {
+    const stacked: ChartSpec = {
+      mark: 'area',
+      data: [{ year: '2024', series: 'A', value: 12 }],
+      encoding: {
+        x: { field: 'year', type: 'ordinal' },
+        y: { field: 'value', type: 'quantitative', stack: 'zero', format: ',.0f' },
+        color: { field: 'series', type: 'nominal' },
+      },
+    };
+    const chart = chartOf(
+      lineBehaviors[id].build(stacked, { labels: ['year'], values: ['value'] }),
+    );
+    expect(chart?.encoding.y).toEqual({ field: 'value', type: 'quantitative', format: ',.0f' });
   });
 });
