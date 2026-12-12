@@ -1,12 +1,12 @@
-/** Checks that an accounts server stamps account writes and chart writes with its one clock. */
+/** Checks that an accounts server stamps account, chart and theme writes with its one clock. */
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { ClockConflictError, createApp } from '../../src/app';
-import { openLocalStore } from '../../src/local-store';
+import { openAccountsThemeStore, openLocalStore } from '../../src/local-store';
 import { createLogger } from '../../src/logging';
 import {
   accountsDeps,
@@ -16,6 +16,7 @@ import {
   setUp,
   signIn,
 } from '../helpers/accounts';
+import { record } from '../theme-store/fixtures';
 
 // A minute behind the real time: realistic for Better Auth, which reads Date.now for its own
 // session dates, and far enough from it that a write on the real clock shows.
@@ -111,11 +112,11 @@ test("a role change, a rename and a password change stamp the accounts clock's t
 
 test("a chart write to the folder store stamps the accounts clock's time", async () => {
   // Production's chart store: the folder's file store, opened as main.ts opens it with the accounts
-  // clock and database, which accounts mode wraps in the attributed store for each member.
+  // and their database, which accounts mode wraps in the attributed store for each member.
   const folder = await mkdtemp(join(tmpdir(), 'openstudio-clock-'));
   const store = await openLocalStore(folder, {
     logger: createLogger('silent'),
-    now: deps.clock.now,
+    accounts: () => deps,
     db: deps.db,
   });
   onTestFinished(async () => {
@@ -131,6 +132,37 @@ test("a chart write to the folder store stamps the accounts clock's time", async
   });
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ createdAt: FIXED, updatedAt: FIXED });
+});
+
+test("a theme write to the folder's theme store stamps the accounts clock's time", async () => {
+  // Opened as main.ts opens it in accounts mode. A theme's stored time is the store's own stamp:
+  // the client sends updatedAt, and the index records when the body was written.
+  const folder = await mkdtemp(join(tmpdir(), 'openstudio-clock-themes-'));
+  const themes = await openAccountsThemeStore(folder, deps, createLogger('silent'));
+  onTestFinished(async () => {
+    await themes.close();
+    await rm(folder, { recursive: true, force: true });
+  });
+  const themeApp = createApp({ ...appOptions, themes });
+  // A create sends If-None-Match, so this skips send()'s If-Match wildcard, which themes refuse.
+  const response = await themeApp.request(`${deps.site.origin}/_studio/v1/themes/herald`, {
+    method: 'PUT',
+    headers: {
+      host: deps.site.host,
+      origin: deps.site.origin,
+      cookie: ada.cookie,
+      'x-openstudio-token': ada.csrf,
+      'content-type': 'application/json',
+      'if-none-match': '*',
+    },
+    body: JSON.stringify({ body: record().body, updatedAt: 100 }),
+  });
+  expect(response.status).toBe(200);
+  expect(JSON.parse(await readFile(join(folder, '.openstudio/themes.json'), 'utf8'))).toEqual({
+    version: 1,
+    themes: { herald: { revision: 1, updatedAt: 100, storedAt: FIXED } },
+    assets: {},
+  });
 });
 
 test('refuses a second clock in accounts mode', () => {
