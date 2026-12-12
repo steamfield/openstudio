@@ -91,7 +91,7 @@ jobs:
         working-directory: apps/site
         run: bun run check
       - name: Test the deploy assembly
-        run: bun test scripts/assemble-deploy.test.ts scripts/vitest-sequencer.test.ts
+        run: bun test scripts/assemble-deploy.test.ts scripts/vitest-sequencer.test.ts scripts/report-timings.test.ts
       # As production: Workers Builds sets the branch and the key (README, Deployment). The
       # key is a probe; every test stubs PostHog's hosts.
       - name: Build the deploy
