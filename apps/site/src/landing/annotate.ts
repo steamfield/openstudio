@@ -66,7 +66,7 @@ export const ANNOTATE_SOURCE = {
 
 /** The section's words: the lede and the Annotate fields, in the editor's labels. */
 export const annotateCopy = {
-  lede: 'Highlight one series and the rest turn gray. Click Amazon’s 2024 point to pin a note to it, then drag the note anywhere: its connector follows.',
+  lede: 'Make one line stand out, then pin a note to the point that matters. Drag the note away from Amazon’s 2024 figure and the connector follows.',
   panelLabel: 'Annotate',
   highlightLabel: 'Highlight',
   notesHeading: 'Notes',

@@ -50,7 +50,7 @@ export const REFINE_SOURCE = {
 
 /** The section's words: the lede and the panel beside the chart, in the editor's own labels. */
 export const refineCopy = {
-  lede: 'Click the title, an axis or a line, and the fields for that part appear. Each change is one step you can undo.',
+  lede: 'Select a title, axis or line to see just the controls for that part. Try changing the title here, then undo the edit.',
   panelLabel: 'Fields for the selected part',
   nothingSelected: 'Click the title, an axis or a line on the chart.',
   titleField: 'Title',

@@ -31,12 +31,14 @@ import {
   demoControls,
   dockedDesk,
   drawnTitle,
+  FINAL_CHART_NAME,
   failChartMeasurement,
   phoneDesk,
   scrollTabsTo,
   seen,
   showChart,
   showInspector,
+  titlePattern,
   touchPointer,
 } from './desk.test-support';
 import { endDesk } from './desk-state';
@@ -107,7 +109,7 @@ describe('the pinned hero chart', () => {
     await page.viewport(1280, 900);
     desk.element().style.width = '900px';
     await expect.element(pinnedChart()).not.toBeInTheDocument();
-    await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(DESK_TITLE));
+    await expect.element(chart(desk)).toHaveAccessibleName(FINAL_CHART_NAME);
     desk.element().style.width = '335px';
     await page.viewport(375, 812);
     scrollTabsTo(desk, 282);
@@ -206,11 +208,7 @@ describe('the pinned hero chart', () => {
     await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS);
     await expect.element(pinnedChart()).toBeVisible();
     await expect.poll(chartHeight).toBe(120);
-    await expect
-      .element(
-        pinnedDrawing().getByText(/^Amazon\s*now\s*outsells\s*Apple\s*and\s*Meta\s*combined$/),
-      )
-      .toBeVisible();
+    await expect.element(pinnedDrawing().getByText(titlePattern(DESK_TITLE))).toBeVisible();
     expect(document.activeElement).toBe(field.element());
     const box = pinnedChart().element().getBoundingClientRect();
     const title = field.element().getBoundingClientRect();
@@ -233,11 +231,7 @@ describe('the pinned hero chart', () => {
       .toBe(
         `Line chart showing ${DESK_TITLE}X from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
       );
-    await expect
-      .element(
-        pinnedDrawing().getByText(/^Amazon\s*now\s*outsells\s*Apple\s*and\s*Meta\s*combinedX$/),
-      )
-      .toBeVisible();
+    await expect.element(pinnedDrawing().getByText(titlePattern(`${DESK_TITLE}X`))).toBeVisible();
     await page.viewport(360, 640);
     await expect.poll(chartHeight).toBe(256);
     await userEvent.keyboard('{Tab}');

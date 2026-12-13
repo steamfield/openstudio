@@ -364,6 +364,9 @@ describe('the hero desk', () => {
       </section>,
     );
     const desk = region('Entering desk');
+    const invitation = desk.getByText('Try a headline in Refine.', { exact: true });
+    await expect.element(desk.getByText('Revenue, 2019–2024', { exact: true })).toBeVisible();
+    await expect.element(invitation).not.toBeVisible();
     await expect.element(desk.getByText(LIVE_UNAVAILABLE_TEXT)).toBeVisible();
     await expect.element(desk.getByRole('button', { name: NOTHING_TO_UNDO })).toBeDisabled();
     await expect.element(drawnTitle(desk, SAMPLE_TITLE)).toBeVisible();
@@ -378,6 +381,8 @@ describe('the hero desk', () => {
         }),
       )
       .toBeInTheDocument();
+    await expect.element(invitation).toBeVisible();
+    await expect.element(desk.getByText(LIVE_UNAVAILABLE_TEXT)).not.toBeInTheDocument();
     expect(desk.element().hasAttribute('data-revealed')).toBe(false);
     expect(chartSize(desk)).toEqual({ width: size.width, height: size.height });
     expect(frames.length).toBeGreaterThan(0);

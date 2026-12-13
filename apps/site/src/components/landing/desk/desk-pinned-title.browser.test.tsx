@@ -43,6 +43,7 @@ import {
   showChart,
   showInspector,
   stillsHtml,
+  titlePattern,
 } from './desk.test-support';
 import { HeroDesk } from './HeroDesk';
 
@@ -291,11 +292,7 @@ describe('the pinned hero chart', () => {
       desk.element().getBoundingClientRect().width - 2,
     );
     expect(pinnedChart().element().getAttribute('aria-hidden')).toBe('true');
-    await expect
-      .element(
-        pinnedDrawing().getByText(/^Amazon\s*now\s*outsells\s*Apple\s*and\s*Meta\s*combined$/),
-      )
-      .toBeVisible();
+    await expect.element(pinnedDrawing().getByText(titlePattern(DESK_TITLE))).toBeVisible();
     await userEvent.click(desk.getByRole('textbox', { name: 'Title' }));
     await userEvent.fill(desk.getByRole('textbox', { name: 'Title' }), 'Pinned title');
     await expect.element(pinnedDrawing().getByText('Pinned title')).toBeVisible();
@@ -306,11 +303,7 @@ describe('the pinned hero chart', () => {
     await userEvent.click(
       desk.getByRole('button', { name: 'Undo: Set the title to “Pinned titleXY”' }),
     );
-    await expect
-      .element(
-        pinnedDrawing().getByText(/^Amazon\s*now\s*outsells\s*Apple\s*and\s*Meta\s*combined$/),
-      )
-      .toBeVisible();
+    await expect.element(pinnedDrawing().getByText(titlePattern(DESK_TITLE))).toBeVisible();
     await expect.element(desk.getByRole('textbox', { name: 'Title' })).toHaveValue(DESK_TITLE);
   });
 

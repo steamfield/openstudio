@@ -20,7 +20,7 @@
   }
 
   .landing-start-text {
-    @apply lg:col-span-5;
+    @apply lg:col-span-7;
   }
 
   .landing-start-heading {
@@ -28,7 +28,7 @@
   }
 
   .landing-start-lede {
-    @apply text-ink-2 mt-6 max-w-[30rem] text-lg leading-relaxed;
+    @apply text-ink-2 mt-6 max-w-[30rem] text-lg leading-relaxed text-pretty;
   }
 
   .landing-start-actions {

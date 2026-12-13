@@ -82,7 +82,7 @@ export const THEME_DEMOS: readonly ThemeDemo[] = [
 
 /** The section's lede, beside its heading. */
 export const THEMES_LEDE =
-  'A theme sets the fonts, colors and spacing of every chart that uses it. Themes are saved in each browser, so you share one as a file that everyone on the desk imports.';
+  'Set the fonts, colors and spacing once, then share the theme file with your desk. Try the same electricity figures in three different styles.';
 
 /**
  * The widths each theme is drawn at. `narrow` fits a 390px phone's column and

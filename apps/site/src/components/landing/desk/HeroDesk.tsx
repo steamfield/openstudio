@@ -37,6 +37,7 @@ import {
   DESK_STILLS,
   type DeskChartType,
   type DeskTabId,
+  deskCopy,
 } from '../../../landing/desk';
 import { highlightedSeries, seriesNames, titleOf } from '../../../lib/studio-data';
 import { demoContext, specFor } from '../../../lib/studio-demo';
@@ -138,74 +139,87 @@ export function HeroDesk({ children, timing }: HeroDeskProps) {
   const showStill = chart.state !== 'drawn';
 
   return (
-    <div ref={root} className="desk" style={DESK_HEIGHTS}>
-      <div ref={paper} className="desk-paper" data-motion-part>
-        {showStill ? (
-          <DemoStill variant="desk" state={isStartDesk(state.history.project) ? 'start' : 'end'}>
-            {children}
-          </DemoStill>
-        ) : null}
-        <div className="desk-chart-slot" data-drawn={chart.state === 'drawn' ? '' : undefined}>
-          <div ref={host} className="desk-chart" />
+    <>
+      <p className="desk-caption">
+        <span>{deskCopy.period}</span>
+        <span className={showStill ? 'invisible' : undefined}>{deskCopy.invitation}</span>
+      </p>
+      <div ref={root} className="desk" style={DESK_HEIGHTS}>
+        <div ref={paper} className="desk-paper" data-motion-part>
+          {showStill ? (
+            <DemoStill variant="desk" state={isStartDesk(state.history.project) ? 'start' : 'end'}>
+              {children}
+            </DemoStill>
+          ) : null}
+          <div className="desk-chart-slot" data-drawn={chart.state === 'drawn' ? '' : undefined}>
+            <div ref={host} className="desk-chart" />
+          </div>
+          <StillNote failed={chart.state === 'failed'} className="desk-still-note" />
+          <DemoPlaybar player={player} />
         </div>
-        <StillNote failed={chart.state === 'failed'} className="desk-still-note" />
-        <DemoPlaybar player={player} />
+        <div
+          ref={side}
+          className="desk-side"
+          style={docked ? inspectorStyle : undefined}
+          inert={!hydrated}
+        >
+          <DeskInspector
+            tab={tab}
+            chartType={state.project.chartType}
+            draft={draft}
+            selecting={selecting}
+            series={series}
+            highlighted={highlighted}
+            refusal={state.refusal}
+            undoLabel={state.undoLabel}
+            canUndo={state.undoLabel !== null}
+            control={
+              !player.docked ? <DemoControl player={player} className="desk-control" /> : null
+            }
+            onTab={setTab}
+            onChartType={(choice: DeskChartType) => {
+              state.apply({ name: 'chartType.choose', input: { type: choice.type } });
+              setSelecting(false);
+            }}
+            onTitleClick={() => {
+              if (player.playing) setSelecting(true);
+            }}
+            onDraft={(text) => {
+              state.draft('title', text);
+              // Returning to the committed value leaves the previous Undo step available.
+              if (text === titleOf(state.history.project)) state.commit('title');
+              setSelecting(false);
+            }}
+            onCommitTitle={() => {
+              state.commit('title');
+              setSelecting(false);
+            }}
+            onHighlight={(name, on) => {
+              state.apply((project) => {
+                const current = highlightedSeries(project);
+                const values = seriesNames(project).filter((candidate) =>
+                  candidate === name ? on : current.includes(candidate),
+                );
+                return { name: 'colors.setHighlight', input: { values } };
+              });
+              setSelecting(false);
+            }}
+            onUndo={() => {
+              state.undo();
+              setSelecting(false);
+            }}
+          />
+        </div>
+        <DemoPointer player={player} />
+        {compact ? (
+          <PinnedChart
+            label="pinned hero desk"
+            spec={compact}
+            height={pinnedHeight}
+            sideRef={side}
+          />
+        ) : null}
       </div>
-      <div
-        ref={side}
-        className="desk-side"
-        style={docked ? inspectorStyle : undefined}
-        inert={!hydrated}
-      >
-        <DeskInspector
-          tab={tab}
-          chartType={state.project.chartType}
-          draft={draft}
-          selecting={selecting}
-          series={series}
-          highlighted={highlighted}
-          refusal={state.refusal}
-          undoLabel={state.undoLabel}
-          canUndo={state.undoLabel !== null}
-          control={!player.docked ? <DemoControl player={player} className="desk-control" /> : null}
-          onTab={setTab}
-          onChartType={(choice: DeskChartType) => {
-            state.apply({ name: 'chartType.choose', input: { type: choice.type } });
-            setSelecting(false);
-          }}
-          onTitleClick={() => {
-            if (player.playing) setSelecting(true);
-          }}
-          onDraft={(text) => {
-            state.draft('title', text);
-            // Returning to the committed value leaves the previous Undo step available.
-            if (text === titleOf(state.history.project)) state.commit('title');
-            setSelecting(false);
-          }}
-          onCommitTitle={() => {
-            state.commit('title');
-            setSelecting(false);
-          }}
-          onHighlight={(name, on) => {
-            state.apply((project) => {
-              const current = highlightedSeries(project);
-              const values = seriesNames(project).filter((candidate) =>
-                candidate === name ? on : current.includes(candidate),
-              );
-              return { name: 'colors.setHighlight', input: { values } };
-            });
-            setSelecting(false);
-          }}
-          onUndo={() => {
-            state.undo();
-            setSelecting(false);
-          }}
-        />
-      </div>
-      <DemoPointer player={player} />
-      {compact ? (
-        <PinnedChart label="pinned hero desk" spec={compact} height={pinnedHeight} sideRef={side} />
-      ) : null}
-    </div>
+    </>
   );
 }

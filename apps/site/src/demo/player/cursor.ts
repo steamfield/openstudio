@@ -1,7 +1,7 @@
 /**
  * The drawn pointer travels to controls and dips for a press on every pointer.
  * It can also hold a press and glide for a drag, through pressDown, dragBy and release.
- * GSAP moves only the cursor, never the island or its chart. Coordinates are
+ * GSAP moves only the cursor and its press ring, never the island or its chart. Coordinates are
  * measured against its containing block so it tracks targets as the page scrolls.
  * When no arrow is mounted, silentCursor keeps the same pace on the clock.
  */
@@ -66,6 +66,8 @@ export function gsapCursor(
   { gsap }: { gsap: typeof Gsap },
 ): CursorMover {
   let current: gsap.core.Animation | null = null;
+  let pulse: gsap.core.Animation | null = null;
+  const ring = island.querySelector<HTMLElement>('[data-demo-press]');
   let placed = false;
   const chip = cursor.querySelector<HTMLElement>('[data-demo-file]');
   let grip = { x: 0, y: 0 };
@@ -75,6 +77,27 @@ export function gsapCursor(
     x: Number(gsap.getProperty(cursor, 'x')),
     y: Number(gsap.getProperty(cursor, 'y')),
   });
+
+  // The ring can finish during the next move without delaying the click.
+  const showPress = (signal: AbortSignal) => {
+    if (!ring || signal.aborted) return;
+    pulse?.kill();
+    pulse = gsap
+      .timeline()
+      .fromTo(
+        ring,
+        { ...tip(), scale: 0.28, autoAlpha: 1 },
+        { scale: 1, duration: 0.4, ease: 'power2.out' },
+      )
+      .to(ring, { autoAlpha: 0, duration: 0.34, ease: 'none' }, 0.06);
+  };
+
+  const clearPress = () => {
+    if (!ring || !pulse) return;
+    pulse.kill();
+    pulse = null;
+    gsap.set(ring, { autoAlpha: 0, immediateRender: true });
+  };
 
   const down = (seconds: number) =>
     gsap.to(cursor, { scale: PRESSED_SCALE, duration: seconds, ease: 'power1.in' });
@@ -90,6 +113,7 @@ export function gsapCursor(
       }
       current = animation;
       const abort = () => {
+        clearPress();
         animation.kill();
         reject(abortError());
       };
@@ -130,10 +154,12 @@ export function gsapCursor(
       return play(gsap.to(cursor, { ...to, duration: ms / 1000, ease: 'power2.inOut' }), signal);
     },
     press(ms, signal) {
+      showPress(signal);
       const half = ms / 2000;
       return play(gsap.timeline().add(down(half)).add(up(half)), signal);
     },
     async pressDown(ms, signal) {
+      showPress(signal);
       await play(down(ms / 1000), signal);
       grip = tip();
     },
@@ -145,15 +171,18 @@ export function gsapCursor(
     },
     pause() {
       current?.pause();
+      pulse?.pause();
     },
     resume() {
       current?.resume();
+      pulse?.resume();
     },
     hide() {
       if (chip) {
         chip.hidden = true;
         chip.textContent = '';
       }
+      clearPress();
       current?.kill();
       current = null;
       gsap.set(cursor, { autoAlpha: 0 });

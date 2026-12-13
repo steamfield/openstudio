@@ -66,7 +66,7 @@ export const DATA_EXAMPLE_SEARCHES: readonly string[] = [
 
 /** Labels and supporting text for the data island. */
 export const dataCopy = {
-  lede: 'Paste rows from a spreadsheet and the editor reads each column’s type and suggests charts that fit. Or search public tables from agencies like the Census Bureau and BLS.',
+  lede: 'Paste your rows and OpenStudio suggests charts that fit the columns. Need figures for a story? Search tables from the Census Bureau, BLS and other public sources.',
   tabsLabel: 'Ways to start',
   pasteTab: 'Paste a table',
   searchTab: 'Search public data',

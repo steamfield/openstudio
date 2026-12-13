@@ -7,9 +7,7 @@ describe('headlineWords', () => {
   it('splits the headline into indexed words that join back to it', () => {
     const words = headlineWords(landingCopy.headline);
     expect(words).toEqual(
-      ['A', 'chart', 'and', 'table', 'editor', 'for', 'newsroom', 'graphics', 'desks'].map(
-        (word, index) => ({ word, index }),
-      ),
+      ['A', 'chart', 'editor', 'for', 'newsrooms'].map((word, index) => ({ word, index })),
     );
     expect(words.map((entry) => entry.word).join(' ')).toBe(landingCopy.headline);
   });

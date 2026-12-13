@@ -351,3 +351,40 @@ test('stops after a decline on another steamfield.io site, on the next page load
   expect(named(sent, '$snapshot', since)).toEqual([]);
   expect(named(sent, '$$heatmap', since)).toEqual([]);
 });
+
+// The key-enabled build presents the consent banner on the first visit.
+for (const viewport of [
+  { width: 320, height: 640 },
+  { width: 375, height: 667 },
+]) {
+  test(`at ${viewport.width}px both hero actions are clear of the consent banner`, async ({
+    page,
+    siteURL,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page, siteURL);
+    await expect(banner(page)).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const hero = page.getByRole('region', { name: /newsroom/i });
+    // A classic scrollbar consumes 15px on Linux. Exercise that width on
+    // machines with overlay scrollbars too, without narrowing the viewport.
+    if (viewport.width === 320) {
+      await page.evaluate(() => {
+        document.documentElement.style.maxWidth = 'calc(100vw - 15px)';
+      });
+      const primary = hero.getByRole('link', { name: 'Open the editor', exact: true });
+      const secondary = hero.getByRole('link', { name: 'Run it yourself', exact: true });
+      expect((await secondary.boundingBox())?.y).toBe((await primary.boundingBox())?.y);
+    }
+    const top = await banner(page).evaluate((node) => node.getBoundingClientRect().top);
+    for (const name of ['Open the editor', 'Run it yourself']) {
+      const action = hero.getByRole('link', { name, exact: true });
+      await expect(action).toBeInViewport({ ratio: 1 });
+      expect(
+        await action.evaluate((node) => node.getBoundingClientRect().bottom),
+        name,
+      ).toBeLessThanOrEqual(top);
+    }
+  });
+}

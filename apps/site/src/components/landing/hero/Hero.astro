@@ -37,13 +37,16 @@ const delay = (ms: number) => `--sf-reveal-delay: ${ms}ms`;
         ))}
       </h1>
       <p class="landing-lede" data-motion="lift-sm" style={delay(after)}>{landingCopy.lede}</p>
-      <p class="landing-hero-actions" data-motion="lift-sm" style={delay(after + 80)}>
-        <a class="btn btn-primary" href={site.editorUrl}>Open the editor</a>
-        <a class="btn" href="#run">Run it yourself</a>
-      </p>
+      <div class="landing-hero-entry" data-motion="lift-sm" style={delay(after + 80)}>
+        <p class="landing-hero-actions">
+          <a class="btn btn-primary" href={site.editorUrl}>Open the editor</a>
+          <a class="btn" href="#run">Run it yourself</a>
+        </p>
+        <p class="landing-hero-access">{landingCopy.access}</p>
+      </div>
       <p class="landing-hero-license" data-motion="lift-sm" style={delay(after + 160)}>
         {site.license} licensed, built on <a href={site.openchartUrl}>OpenChart</a>.
-        {" "}{landingCopy.license}
+        {" "}{landingCopy.disclosure.map((part) => typeof part === 'string' ? part : <a href={part.href}>{part.text}</a>)}
       </p>
     </div>
     <Desk delayMs={after} />

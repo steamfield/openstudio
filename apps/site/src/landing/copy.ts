@@ -40,24 +40,28 @@ export type RunOption = {
 };
 
 export const landingCopy = {
-  headline: 'A chart and table editor for newsroom graphics desks',
-  lede: 'Import a spreadsheet, click any part of the chart to change it, and export a PNG, an SVG or an embed that runs without a server. It’s free and open source: use it here without an account, or run your own copy.',
-  license:
-    'Files you import stay in your browser, unless you ask the assistant, which sends the chart to your AI provider.',
+  headline: 'A chart editor for newsrooms',
+  lede: 'Turn your spreadsheet into a chart, table or map ready for publication.',
+  access: 'OpenStudio is free and open source. No sign-up.',
+  disclosure: [
+    'Imported files stay in your browser. The assistant sends ',
+    { text: 'chart settings and column summaries', href: '/docs/assistant/what-is-sent-where/' },
+    ' to your AI provider.',
+  ] satisfies LinkedCopyPart[],
   headings: {
     data: 'Paste a table, or search public data',
     refine: 'Click any part of the chart to change it',
     annotate: 'Highlight a series and add notes',
-    tables: 'Make a table instead of a chart',
+    tables: 'Let readers search and sort a table',
     maps: 'Turn a column of place names into a map',
-    agents: 'Ask the assistant in the editor, or connect your own agent',
+    agents: 'Edit with the assistant or your own agent',
     themes: 'Set your house style in a theme',
     publish: 'Check it at phone width, then export',
     run: 'Where to run OpenStudio',
     start: 'Make your next chart in OpenStudio',
   } satisfies Record<LandingSectionId, string>,
   runLede:
-    'The hosted editor keeps charts in your browser, and the same editor is a folder of static files you can serve from any host.',
+    'Use the editor here or serve the same files on your own site. Either way, your charts are saved in your browser.',
   runDeveloper: [
     'Rendering charts from your own code? ',
     { text: 'OpenChart', href: site.openchartUrl },
@@ -72,7 +76,7 @@ export const landingCopy = {
       id: 'browser',
       label: 'In the browser',
       action: { kind: 'link', href: site.editorUrl, text: editorHost },
-      note: 'Your charts are saved in this browser. Back up all downloads them as a zip.',
+      note: 'Choose Back up all to download a ZIP of your charts.',
     },
     {
       id: 'host',
@@ -85,5 +89,5 @@ export const landingCopy = {
     },
   ] satisfies RunOption[],
   startLede:
-    'The editor is free and runs in your browser. Paste a table or pick a sample and start editing. You don’t need an account.',
+    'Choose New chart and paste a few rows from your spreadsheet. Or follow the bike-share guide to export a PNG.',
 };

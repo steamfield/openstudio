@@ -30,12 +30,12 @@ export const EMBED_FILES: readonly EmbedFile[] = [
 
 /** The section's words. */
 export const publishCopy = {
-  lede: 'The preview redraws the chart at Phone, Tablet and Desktop width, or any width between as you drag its edge, as a reader’s screen would. The PNG, SVG and CSV below are the files the editor exports for this chart.',
+  lede: 'See how the labels fit on a phone, a tablet or a desktop. Download the actual PNG, SVG or CSV for this chart to check the result yourself.',
   widthGroup: 'Preview width',
   frameLabel: 'Chart preview',
   resizeLabel: 'Custom width',
   customLabel: 'Custom',
-  downloadsHeading: 'Export',
+  downloadsHeading: 'Download the life expectancy example',
   downloadsNote: (width: number, scale: number) =>
     `Drawn at ${width} pixels wide, the PNG at ${scale === 2 ? 'twice' : `${scale} times`} that.`,
   downloadLabel: (format: string) => `Download ${format.toUpperCase()}`,
@@ -43,7 +43,7 @@ export const publishCopy = {
   embedText:
     'The Embed export is a folder of static files. Upload it to your CMS or web server and paste its snippet into the article. To fix a published chart, export it again and replace the folder.',
   docsLink: 'Read the Publish and embed guide',
-  notYet: 'Not yet: hosted publishing.',
+  notYet: 'OpenStudio doesn’t host the embed for you.',
 };
 
 /** How far the pointer drags the frame's edge from Phone: out to about 640 px, a large phone held sideways. */

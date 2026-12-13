@@ -34,6 +34,7 @@ import {
   colorMap,
   demoControls,
   dockedDesk,
+  FINAL_CHART_NAME,
   SAMPLE_TITLE,
   scrollTabsTo,
   seen,
@@ -142,7 +143,7 @@ describe('the stacked hero desk', () => {
     const origin = run.offsets();
     showChart(desk);
     await playUntil(bar.getByRole('button', { name: 'Replay demo' }), { stepMs: 20 });
-    await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(DESK_TITLE));
+    await expect.element(chart(desk)).toHaveAccessibleName(FINAL_CHART_NAME);
     expect(run.captions()).toEqual([
       '',
       'Grouped column',
@@ -328,6 +329,6 @@ describe('the stacked hero desk', () => {
     await expect
       .element(desk.getByRole('button', { name: 'Undo: Highlight Amazon' }))
       .toBeVisible();
-    await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(DESK_TITLE));
+    await expect.element(chart(desk)).toHaveAccessibleName(FINAL_CHART_NAME);
   });
 });
