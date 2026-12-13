@@ -351,3 +351,30 @@ test('stops after a decline on another steamfield.io site, on the next page load
   expect(named(sent, '$snapshot', since)).toEqual([]);
   expect(named(sent, '$$heatmap', since)).toEqual([]);
 });
+
+// The key-enabled build presents the consent banner on the first visit.
+for (const viewport of [
+  { width: 320, height: 640 },
+  { width: 375, height: 667 },
+]) {
+  test(`at ${viewport.width}px both hero actions are clear of the consent banner`, async ({
+    page,
+    siteURL,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page, siteURL);
+    await expect(banner(page)).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const top = await banner(page).evaluate((node) => node.getBoundingClientRect().top);
+    const hero = page.getByRole('region', { name: /newsroom/i });
+    for (const name of ['Open the editor', 'Run it yourself']) {
+      const action = hero.getByRole('link', { name, exact: true });
+      await expect(action).toBeInViewport({ ratio: 1 });
+      expect(
+        await action.evaluate((node) => node.getBoundingClientRect().bottom),
+        name,
+      ).toBeLessThanOrEqual(top);
+    }
+  });
+}
