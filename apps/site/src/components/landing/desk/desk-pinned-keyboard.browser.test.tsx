@@ -18,7 +18,13 @@ import { COARSE_POINTER_QUERY, PINNED_KEYBOARD_SETTLE_MS } from '../../../demo';
 import { holdClock, pinnedChart, pinnedDrawing } from '../../../demo/test/landing-demo';
 import { DESK_TITLE } from '../../../landing/desk';
 import { chartSvg } from '../../../test/chart-svg';
-import { phoneDesk, scrollTabsTo, showInspector, touchPointer } from './desk.test-support';
+import {
+  phoneDesk,
+  scrollTabsTo,
+  showInspector,
+  titlePattern,
+  touchPointer,
+} from './desk.test-support';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -80,11 +86,7 @@ describe('the pinned hero chart', () => {
     await userEvent.click(highlight.getByText('Apple', { exact: true }));
     await expect.element(desk.getByRole('checkbox', { name: 'Highlight Apple' })).toBeChecked();
     await expect.poll(values).toEqual(['$268', '$296', '$378', '$387', '$387', '$396']);
-    await expect
-      .element(
-        pinnedDrawing().getByText(/^Amazon\s*now\s*outsells\s*Apple\s*and\s*Meta\s*combined$/),
-      )
-      .toBeVisible();
+    await expect.element(pinnedDrawing().getByText(titlePattern(DESK_TITLE))).toBeVisible();
     await pinnedChart().screenshot({ path: '../../../../../../.vitest/hero-seven-labels.png' });
   });
 

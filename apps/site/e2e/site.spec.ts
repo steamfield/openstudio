@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { site } from '../src/config';
 import { LANDING_SECTION_IDS, landingCopy } from '../src/landing/copy';
+import { DESK_TITLE } from '../src/landing/desk';
 import { pageViolations } from './axe';
 import { sidewaysOverflow } from './layout';
 import { samplePostPages } from './posts';
@@ -157,6 +158,42 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+test('the first screen includes the revenue graphic and a way to try it', async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize(isMobile ? { width: 375, height: 667 } : { width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.context().addCookies([
+    {
+      name: 'sf-consent',
+      value: 'denied',
+      url: new URL('/', test.info().project.use.baseURL).href,
+    },
+  ]);
+  await page.goto('/');
+  const hero = page.getByRole('region', { name: landingCopy.headline });
+  const invitation = hero.getByText('Try a headline in Refine.');
+  await expect(invitation).toBeVisible();
+  await expect(invitation).toBeInViewport();
+  await expect(hero.getByText('Revenue, 2019–2024', { exact: true })).toBeInViewport();
+  await expect(hero).toContainText('Asking the assistant sends your chart to your AI provider.');
+  await page.evaluate(() => document.fonts.ready);
+  const drawing = hero.getByRole('img', { name: /Line chart showing/ });
+  // Include enough of the drawing to see data below its headline and legend.
+  const visible = () =>
+    drawing.evaluate((element) => {
+      const box = (element.closest('svg') ?? element).getBoundingClientRect();
+      return Math.min(box.bottom, window.innerHeight) - box.top;
+    });
+  await expect.poll(visible).toBeGreaterThanOrEqual(isMobile ? 150 : 300);
+  if (!isMobile) {
+    await expect(hero.getByRole('tab', { name: 'Refine' })).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(drawing).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test("the hero's two buttons lead to the editor and the run section", async ({ page }) => {
   await page.goto('/');
   const hero = page.getByRole('region', { name: landingCopy.headline });
@@ -195,9 +232,29 @@ test('the docs page outline marks the heading being read', async ({ page }, info
   await expect(docker).not.toHaveAttribute('aria-current', 'location');
 });
 
-// The header holds the section links, search, the theme toggle and the editor
-// button; on a phone it drops the star button (under 640px) and the editor button
-// and wordmark text (under 480px) to fit.
+// At 480 the editor link joins the header, at 640 search expands and at 768
+// the star link appears. Check both pointer sizes with the site's actual fonts.
+test('the header controls fit as the navigation expands', async ({ page }) => {
+  await page.goto('/');
+  const header = page.getByRole('banner');
+  const toggle = header.getByRole('button', { name: 'Dark theme' });
+  await expect(toggle).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [480, 640, 768]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(toggle).toBeInViewport({ ratio: 1 });
+    const editor = header.getByRole('link', { name: 'Open the editor' });
+    await expect(editor).toBeVisible();
+    expect(
+      await editor.evaluate((link) => link.scrollHeight <= link.clientHeight),
+      String(width),
+    ).toBe(true);
+    const star = header.getByRole('link', { name: /^Star\b/, includeHidden: true });
+    if (width < 768) await expect(star).toBeHidden();
+    else await expect(star).toBeVisible();
+  }
+});
+
 for (const width of [360, 390]) {
   test(`at ${width}px the header fits, the hero buttons are full size, and no page scrolls sideways`, async ({
     page,
@@ -276,6 +333,14 @@ test.describe('without JavaScript', () => {
     await expect(page.locator('h1')).toBeVisible();
     const hero = page.getByRole('region', { name: landingCopy.headline });
     await expect(hero.getByRole('link', { name: 'Open the editor' })).toBeVisible();
+    await expect(hero.getByText('Revenue, 2019–2024', { exact: true })).toBeVisible();
+    await expect(hero.getByText('Try a headline in Refine.')).toBeHidden();
+    await expect(hero.getByRole('img', { name: `Line chart showing ${DESK_TITLE}` })).toBeVisible();
+    await expect(hero).toContainText('OpenStudio is free and open source. No sign-up.');
+    await expect(hero.getByRole('link', { name: 'OpenChart' })).toHaveAttribute(
+      'href',
+      site.openchartUrl,
+    );
     for (const section of await landingSections(page)) {
       await section.scrollIntoViewIfNeeded();
       await expect(section).toHaveCSS('opacity', '1');

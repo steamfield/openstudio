@@ -3,9 +3,9 @@
  * The site header: the animated mark and wordmark, the main links (Docs, `site.nav`, then
  * the GitHub star button), the outlined "Open the editor" button, the search control and the theme toggle, over one hairline
  * rule. The toggle stays hidden until site.ts wires it, the search trigger until
- * search.ts does. To fit a 360px screen: under 640px the star button hides (the
- * footer keeps one) and the nav gap tightens to 12px; under 480px the wordmark
- * text is visually hidden and the home link keeps its name from `aria-label`.
+ * search.ts does. The editor link appears at 480px, the wordmark
+ * at 544px, the full search box at 640px and the star link at 768px. Leave
+ * room for touch controls and the star count before widening the gaps.
  */
 import { GitHubStarButton } from '@steamfield/ui/react/github-star';
 import Search from '../components/search/Search.astro';
@@ -24,16 +24,16 @@ const isCurrent = (href: string) => href.startsWith('/') && path.startsWith(href
 ---
 
 <header class="border-line border-b">
-  <div class="page-container flex h-14 items-center gap-4 sm:gap-6">
+  <div class="page-container flex h-14 items-center gap-4 lg:gap-6">
     <a
       href="/"
       aria-label={`${site.name} home`}
       class="text-ink flex shrink-0 items-center gap-2 no-underline"
     >
       <BrandMarkAnimated class="size-5" />
-      <span class="text-lead font-bold tracking-tight max-[480px]:sr-only">{site.name}</span>
+      <span class="text-lead font-bold tracking-tight max-[544px]:sr-only">{site.name}</span>
     </a>
-    <nav aria-label="Main" class="ml-auto flex items-center gap-3 text-sm sm:gap-6">
+    <nav aria-label="Main" class="ml-auto flex items-center gap-3 text-sm lg:gap-6">
       {links.map((link) => (
         <a
           href={link.href}
@@ -47,7 +47,7 @@ const isCurrent = (href: string) => href.startsWith('/') && path.startsWith(href
         variant="compact"
         repo={site.repoName}
         stars={stars}
-        className="max-sm:hidden"
+        className="max-md:hidden"
       />
       <a href={site.editorUrl} class="btn btn-sm max-[480px]:hidden">Open the editor</a>
     </nav>

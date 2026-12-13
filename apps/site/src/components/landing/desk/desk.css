@@ -19,6 +19,16 @@
     @apply @container min-w-0;
   }
 
+  .desk-caption {
+    @apply text-caption text-ink-2 mb-2 flex leading-5 max-w-[40.75rem] flex-wrap justify-between gap-x-2;
+  }
+
+  @container (min-width: 56.25rem) {
+    .desk-caption {
+      @apply max-w-[56.25rem];
+    }
+  }
+
   /* relative places the demo pointer against the island. */
   .desk {
     @apply border-line-strong bg-panel relative grid max-w-[40.75rem] min-w-0 grid-cols-[minmax(0,1fr)] items-start border;

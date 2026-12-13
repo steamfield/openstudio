@@ -13,7 +13,7 @@ import { OPENDATA_DATASET_URL, OPENDATA_SOURCE, worldEnergyShare } from './opend
 
 /** The section's lede, beside its heading. */
 export const agentsLede =
-  'The assistant in the editor changes a chart with the same operations as its controls, and everything it changes in one reply is one step on the Undo button. In local mode, Claude Code or any other MCP client makes the same changes to the charts in a folder on your computer.';
+  'Ask the assistant to find data or edit a chart. You can undo an entire reply in one step. In local mode, Claude Code or another MCP client can edit charts in a folder on your computer.';
 
 export const agentsPortability = [
   'Every chart is an ',

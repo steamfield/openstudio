@@ -38,6 +38,8 @@ export const SLOW_TYPING: Partial<DemoTiming> = { ...FAST_TIMING, perCharacterMs
 
 export const SAMPLE_TITLE = 'Amazon pulls away from its peers';
 
+export const FINAL_CHART_NAME = `Line chart showing ${DESK_TITLE} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`;
+
 export const SERIES = ['Amazon', 'Apple', 'Alphabet', 'Microsoft', 'Meta'];
 
 /** The sample's own series colors, before anything is highlighted. */
@@ -94,9 +96,13 @@ export function chart(desk: Locator): Locator {
 }
 
 /** The whole drawn title, allowing SVG line breaks between words to omit a space. */
-export function drawnTitle(desk: Locator, title: string): Locator {
+export function titlePattern(title: string): RegExp {
   const words = title.split(' ').map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  return chart(desk).getByText(new RegExp(`^${words.join('\\s*')}$`));
+  return new RegExp(`^${words.join('\\s*')}$`);
+}
+
+export function drawnTitle(desk: Locator, title: string): Locator {
+  return chart(desk).getByText(titlePattern(title));
 }
 
 /** `color` as the browser computes it, so a hex and an rgb() of one color compare equal. */
@@ -173,7 +179,7 @@ export async function playedDesk(label = 'Hero desk') {
   await playUntil(desk.getByRole('button', { name: 'Replay demo' }));
   await expect.element(desk.getByRole('button', { name: 'Replay demo' })).toBeVisible();
   // The script's last redraw has drawn: the chart names the title the script typed.
-  await expect.element(chart(desk)).toHaveAccessibleName(new RegExp(DESK_TITLE));
+  await expect.element(chart(desk)).toHaveAccessibleName(FINAL_CHART_NAME);
   // OpenChart's highlight transition has finished: Amazon keeps its color and the rest are muted.
   await expect
     .poll(async () => {

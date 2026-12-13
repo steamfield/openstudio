@@ -42,7 +42,7 @@ export const TABLES_SOURCE = {
 
 /** The section's words. */
 export const tablesCopy = {
-  lede: 'Readers search the rows and sort by any column. The 2024 column draws each share as a bar.',
+  lede: 'Which energy source gained the most ground? Sort by the change in share, or search for “fossil” to compare oil, coal and gas.',
 };
 
 /** The accessible names of the table's controls, as OpenChart labels them. */
