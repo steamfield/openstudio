@@ -63,7 +63,7 @@
     }
 
     .landing-hero-license {
-      @apply col-span-full max-w-none;
+      @apply col-span-full max-w-none text-balance;
     }
   }
 

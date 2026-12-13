@@ -177,7 +177,12 @@ test('the first screen includes the revenue graphic and a way to try it', async 
   await expect(invitation).toBeVisible();
   await expect(invitation).toBeInViewport();
   await expect(hero.getByText('Revenue, 2019–2024', { exact: true })).toBeInViewport();
-  await expect(hero).toContainText('Asking the assistant sends your chart to your AI provider.');
+  await expect(hero).toContainText(
+    'The assistant sends chart settings and column summaries to your AI provider.',
+  );
+  await expect(
+    hero.getByRole('link', { name: 'chart settings and column summaries' }),
+  ).toHaveAttribute('href', '/docs/assistant/what-is-sent-where/');
   await page.evaluate(() => document.fonts.ready);
   const drawing = hero.getByRole('img', { name: /Line chart showing/ });
   // Include enough of the drawing to see data below its headline and legend.

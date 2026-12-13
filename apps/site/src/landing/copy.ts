@@ -43,8 +43,11 @@ export const landingCopy = {
   headline: 'A chart editor for newsrooms',
   lede: 'Turn your spreadsheet into a chart, table or map ready for publication.',
   access: 'OpenStudio is free and open source. No sign-up.',
-  license:
-    'Imported files stay in your browser. Asking the assistant sends your chart to your AI provider.',
+  disclosure: [
+    'Imported files stay in your browser. The assistant sends ',
+    { text: 'chart settings and column summaries', href: '/docs/assistant/what-is-sent-where/' },
+    ' to your AI provider.',
+  ] satisfies LinkedCopyPart[],
   headings: {
     data: 'Paste a table, or search public data',
     refine: 'Click any part of the chart to change it',
