@@ -98,6 +98,7 @@ Existing Astro components own their markup and Tailwind styles. No new public AP
 ### Phase 1: Put an editable headline and chart in reach (MVP)
 
 Scaffold: f07eb05a
+Tag: landing-polish-phase-1
 
 Demo: Build apps/site, open / at 1280 × 800 and 375 × 667, switch to Refine during playback, edit Title and undo. Reload with reduced motion, then without JavaScript.
 
@@ -161,10 +162,13 @@ Before execution read .claude/rules/testing.md, docs/test-map.md, docs/testing.m
 - 2026-12-13. Phase 1. Chose “No sign-up” so the full assurance fits a 360px screen. Set the small caption on a 20px line. The previous inherited leading added a fractional pixel above the playbar. Used a single title matcher for the pinned SVG tests so the dollar sign is literal across line breaks. The closing paragraph and links now have seven columns available.
 - On the original and updated builds at 640px, the Star link clipped, the editor button wrapped and the theme button extended past the viewport. At 480 the editor button also wrapped. Adjusted the shared header breakpoints only, preserving the controls, links, footer and search sizes. Widened the plan ownership row for this, the closing width, pinned chart tests and built layout checks.
 - Original build failed the new small-screen button, first-screen and caption checks. Changed individual builds to restore the old laptop stacking, omit the provider disclosure and expose the invitation before hydration. All three checks failed as intended. Altering the server title broke the played/still comparison. Exposing the invitation during failure broke both paper tests. Restored the intended behavior and reran. The header check caught wrapped button text at 480 on desktop and touch.
-- Measured after fonts and a live draw with reduced motion. Chart top at 375 and 390 is 471px. At 1280 it is 443px. At 1440 the desk still fits beside the headline. In motion the 375 view shows the upper line above the docked bar and the 390 view shows all of the plot. Changed Title, committed and used Undo on 375, 390, 1280 and 1440. Verified the pinned chart and focused field together at a reduced keyboard height.
+- Measured after fonts and a live draw with reduced motion. Chart top at 375 and 390 is 471px. At 1280 it was 443px before the privacy clarification and is now 463px. At 1440 the desk still fits beside the headline. In motion the 375 view shows the upper line above the docked bar and the 390 view shows all of the plot. Changed Title, committed and used Undo on 375, 390, 1280 and 1440. Verified the pinned chart and focused field together at a reduced keyboard height.
 - The baseline distributed gate passed. The first changed snapshot caught a temporary site build directory and one timing failure in an existing demo telemetry test. Repeated with the temporary copy gone. The first layout check needed an exact caption locator because the SVG subtitle includes the same words, and a visibility wait because the chart draws after hydration.
 
 - A 360px page test sometimes waited at the top of the page. In three of 20 direct attempts the browser resolved the server SVG and React removed it before the test read its box. A detached SVG reports y=0. The shared Playwright scroll helper now resolves the graphic again if the drawing was disconnected or has no height. No change to the product’s scroll behavior or timeouts.
+
+- Phase 1 Astra review found no blockers. Accepted the suggestion to explain which details the assistant shares and link the existing guide. The old copy failed the new assertion. The new link and copy passed on desktop and phone. Balanced the two lines on laptops.
+- Gate coverage for this phase was assembled from reruns. All nine non-site jobs passed together. The remote site machine retained a build probe in its sync directory. Removed only that run’s stale copy and verified the layout check there. The local site build, all browser cases including the corrected phone suite, 23 routes and five embed checks passed across runs. The final gate will run against both phases together.
 
 ## Follow-ups
 
