@@ -86,5 +86,5 @@ export const landingCopy = {
     },
   ] satisfies RunOption[],
   startLede:
-    'On a laptop, choose New chart and paste cells from your spreadsheet. Or follow the bike-share example to make your first PNG.',
+    'Choose New chart and paste a few rows from your spreadsheet. Or follow the bike-share guide to export a PNG.',
 };
