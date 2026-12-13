@@ -104,6 +104,15 @@ function KnobFixture({ label }: { label: string }) {
   );
 }
 
+// Let the browser resolve both rgb() and color-mix() into a pixel.
+function paintAlpha(color: string) {
+  const context = document.createElement('canvas').getContext('2d');
+  if (!context) throw new Error('Could not measure the press color.');
+  context.fillStyle = color;
+  context.fillRect(0, 0, 1, 1);
+  return context.getImageData(0, 0, 1, 1).data[3];
+}
+
 function pressRing(region: Locator) {
   return region.getByRole('img', { name: 'Demo press', includeHidden: true });
 }
@@ -249,6 +258,12 @@ describe('the pointer press and drag', () => {
     await pressByKeyboard(control(region, 'Pause demo'));
     const held = paintedRing(ring);
     expect(held).not.toBeNull();
+    const style = getComputedStyle(ring);
+    expect(Number.parseFloat(style.borderTopWidth)).toBeGreaterThan(0);
+    expect(paintAlpha(style.borderTopColor)).toBe(255);
+    const wash = paintAlpha(style.backgroundColor);
+    expect(wash).toBeGreaterThan(0);
+    expect(wash).toBeLessThan(255);
     await advanceDemoClock(600);
     expect(paintedRing(ring)).toEqual(held);
     await pressByKeyboard(control(region, 'Play demo'));
