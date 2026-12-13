@@ -366,8 +366,18 @@ for (const viewport of [
     await open(page, siteURL);
     await expect(banner(page)).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    const top = await banner(page).evaluate((node) => node.getBoundingClientRect().top);
     const hero = page.getByRole('region', { name: /newsroom/i });
+    // A classic scrollbar consumes 15px on Linux. Exercise that width on
+    // machines with overlay scrollbars too, without narrowing the viewport.
+    if (viewport.width === 320) {
+      await page.evaluate(() => {
+        document.documentElement.style.maxWidth = 'calc(100vw - 15px)';
+      });
+      const primary = hero.getByRole('link', { name: 'Open the editor', exact: true });
+      const secondary = hero.getByRole('link', { name: 'Run it yourself', exact: true });
+      expect((await secondary.boundingBox())?.y).toBe((await primary.boundingBox())?.y);
+    }
+    const top = await banner(page).evaluate((node) => node.getBoundingClientRect().top);
     for (const name of ['Open the editor', 'Run it yourself']) {
       const action = hero.getByRole('link', { name, exact: true });
       await expect(action).toBeInViewport({ ratio: 1 });

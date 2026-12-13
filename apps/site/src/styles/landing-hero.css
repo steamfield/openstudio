@@ -27,11 +27,14 @@
   }
 
   .landing-hero-actions {
-    @apply flex flex-wrap gap-3;
+    @apply flex flex-wrap gap-3 max-[375px]:gap-2;
   }
 
-  .landing-hero-actions .btn {
-    @apply max-[360px]:px-3;
+  /* Let the labels share the available space even with a classic scrollbar. */
+  @media (width < 375px) {
+    .landing-hero-actions .btn {
+      @apply grow justify-center px-2;
+    }
   }
 
   .landing-hero-access {
