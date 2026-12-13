@@ -126,13 +126,15 @@ Test cases, after the first visual pass settles dimensions per .claude/rules/ux-
 
 ### Phase 2: Make simulated presses visible
 
+Scaffold: 281eeb67
+
 Depends on: phase 1
 
 Demo: Play the hero and the draggable annotation with a mouse and on touch. Interrupt a press and try a docs walkthrough.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/site/src/demo/player/cursor.ts, apps/site/src/demo/react/DemoPointer.tsx, apps/site/src/demo/styles/demo-pointer.css | contracts, apps/site/src/demo/player/run-script.ts, apps/site/src/demo/player/controller.ts | apps/site/src/demo/test/demo-pointer-press-drag.browser.test.tsx | gpt-6.3-astra | pending | | The ring shows each press and clears reliably. |
+| a | M | apps/site/src/demo/player/cursor.ts, apps/site/src/demo/react/DemoPointer.tsx, apps/site/src/demo/styles/demo-pointer.css, apps/site/src/demo/test/demo-pointer-press-drag.browser.test.tsx | contracts, apps/site/src/demo/player/run-script.ts, apps/site/src/demo/player/controller.ts | apps/site/src/demo/test/demo-pointer-press-drag.browser.test.tsx | gpt-6.3-astra | merged | deliver/landing-polish | The ring shows each press and clears reliably. |
 
 #### Lane a brief
 
