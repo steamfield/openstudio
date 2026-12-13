@@ -15,14 +15,18 @@ async function scrollChartTo(section: Locator, offset = 400) {
   const chart = section
     .getByRole('img', { name: /chart showing|table:|range plot showing/i })
     .first();
-  await chart.evaluate(
-    (element, top) =>
-      window.scrollTo({
-        top: window.scrollY + (element.closest('svg') ?? element).getBoundingClientRect().top - top,
-        behavior: 'instant',
-      }),
-    offset,
-  );
+  // Hydration can replace the still between resolving the locator and reading
+  // the SVG. A detached graphic measures at zero, leaving the demo offstage.
+  await expect
+    .poll(() =>
+      chart.evaluate((element, top) => {
+        const box = (element.closest('svg') ?? element).getBoundingClientRect();
+        if (!element.isConnected || !box.height) return false;
+        window.scrollTo({ top: window.scrollY + box.top - top, behavior: 'instant' });
+        return true;
+      }, offset),
+    )
+    .toBe(true);
 }
 
 /** Each 16 ms step returns to the browser, so React commits between frames. */
