@@ -6,7 +6,7 @@ Started: 2026-12-12. Timebox: none. Landing branch: deliver/landing-polish.
 Base: b2952b0c634c6f95d935a52f85c4cd7ad23930f9. Worktree: .claude/worktrees/landing-polish.
 Gate: `bun run gate` (time once after approval). Filtered tests: `bun run test -- --project site apps/site/src/components/landing/hero`. Typecheck: `bun run typecheck && bun run check:site`.
 Runner: plain commands from the worktree root. Worktree setup: `bun install --frozen-lockfile`.
-Status: Reviewed by a GPT-6.3 Astra devil’s advocate. Approved with the Hallmark scope adjustment in the log. Use GPT-6.3 Astra exclusively, including all reviews. The user requested merge, cleanup and deployment after verification.
+Status: Done. Both phases implemented after user approval. GPT-6.3 Astra performed the devil’s advocate, phase, final and follow-up reviews. The user authorized merge, cleanup and deployment.
 
 ## Spec
 
@@ -127,6 +127,7 @@ Test cases, after the first visual pass settles dimensions per .claude/rules/ux-
 ### Phase 2: Make simulated presses visible
 
 Scaffold: 281eeb67
+Tag: landing-polish-phase-2
 
 Depends on: phase 1
 
@@ -171,6 +172,14 @@ Before execution read .claude/rules/testing.md, docs/test-map.md, docs/testing.m
 
 - Phase 1 Astra review found no blockers. Accepted the suggestion to explain which details the assistant shares and link the existing guide. The old copy failed the new assertion. The new link and copy passed on desktop and phone. Balanced the two lines on laptops.
 - Gate coverage for this phase was assembled from reruns. All nine non-site jobs passed together. The remote site machine retained a build probe in its sync directory. Removed only that run’s stale copy and verified the layout check there. The local site build, all browser cases including the corrected phone suite, 23 routes and five embed checks passed across runs. The final gate will run against both phases together.
+
+- Phase 2. The ring is a sibling of the arrow. It expands at the original press point and fades over 400 ms, without extending the action. The same pause, resume and hide paths apply to both. Checked the click on a phone and a desktop, an annotation pickup and a docs walkthrough. On the actual page the ring center aligned with the tip at its one-pixel inset. Pausing and then taking over exposed a stale ring under a frozen animation clock. Forcing the hide to apply immediately fixed the case.
+- Five pointer checks and all 278 demo browser checks passed. Final Astra review found no blockers and suggested checking that the ring has visible paint. Added a paused-frame check for a solid edge and translucent center. Removing each style or shifting the center failed the relevant test independently, all five passed again after restoration, and the follow-up Astra review confirmed the fix.
+- Checked the assembled deploy with external requests intercepted. In Chromium and WebKit the two actions cleared consent at 320, 375, 390, 640, 1280 and 1440 and the page had no horizontal overflow. Switching to reduced motion removed the pointer mid-press. Verified the tab order, the disclosure link, creating a chart from pasted data through Saved, and the closing guide link. The 101 static build checks and five embed checks passed.
+
+- The combined gate passed all nine non-site jobs. The site job caught a 13px consent overlap on Linux at 320px, where a classic scrollbar takes 15px and the secondary link wrapped. Kept the buttons 44px tall and let their padding share the remaining row. Added the scrollbar case to the banner test, saw it fail and pass locally, and checked both builds in Linux Chromium. Both actions now clear the banner by 42.75px there. Both accepted a trial click without scrolling at nine widths from 320 through 1440.
+
+- Final verification. The complete site job passed after the narrow layout change (34 assembly and harness cases, 101 static build tests, 123 browser tests and 23 deployment route checks). Both typechecks and lint passed. Lint still reports the two existing CSS warnings for hidden controls. The separate six-shard Linux run had one timeout clicking View JSON in an unchanged map editor test. All 12 tests in that file passed on the same host with the same development React setting on retry, without changes. The repository gate also passed both Vitest halves. Rebuilt on the original Linux host and rechecked both consent widths, both header cases and both first-screen cases. All six passed.
 
 ## Follow-ups
 
