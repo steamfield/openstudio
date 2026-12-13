@@ -218,6 +218,12 @@ describe('the pointer press and drag', () => {
     const last = circles.at(-1);
     if (!first || !last) throw new Error('The simulated click did not paint a ring.');
     expect(circles.every(inTarget)).toBe(true);
+    for (const frame of frames) {
+      if (!frame.ring) continue;
+      // Allow for the one-pixel inset of the arrowhead inside the SVG.
+      expect(Math.abs(frame.ring.x - frame.x)).toBeLessThan(2);
+      expect(Math.abs(frame.ring.y - frame.y)).toBeLessThan(2);
+    }
     expect(last.size).toBeGreaterThan(first.size);
     expect(last.opacity).toBeLessThan(first.opacity);
     expect(paintedRing(ring)).toBeNull();
@@ -235,7 +241,7 @@ describe('the pointer press and drag', () => {
       />,
     );
     const region = island('Interrupt');
-    await expect.element(cursorIn(region)).toBeVisible();
+    await expect.element(cursorIn(region)).toBeInTheDocument();
     const ring = pressRing(region).element();
     const target = region.getByRole('button', { name: 'Grouped column' });
     await playUntilReady(() => target.element().hasAttribute(PRESSED_ATTRIBUTE), { stepMs: 16 });

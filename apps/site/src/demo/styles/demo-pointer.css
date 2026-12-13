@@ -12,6 +12,11 @@
     @apply pointer-events-none invisible absolute top-0 left-0 z-2 origin-[1px_1px];
   }
 
+  /* The arrow tip sits one pixel inside its box. Center the ring on it. */
+  .demo-press {
+    @apply border-accent bg-accent/15 pointer-events-none invisible absolute top-px left-px z-2 -m-5 size-10 rounded-full border-2;
+  }
+
   .demo-pointer svg {
     @apply block overflow-visible;
   }
