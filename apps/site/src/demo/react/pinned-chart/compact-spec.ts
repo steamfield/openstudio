@@ -38,8 +38,7 @@ export function compactSpec(spec: SupportedSpec, height: number): SupportedSpec 
 
 /**
  * Names the series in a legend above the plot, since end labels beside the lines take a third of
- * a phone's width. For the phone chart at rest; the shorter chart pinned over a keyboard keeps its
- * end labels, which need no rows of their own.
+ * a phone's width. Use it where the compact drawing has room for legend rows.
  */
 export function legendForEndLabels(spec: SupportedSpec): SupportedSpec {
   if ('type' in spec) return spec;
