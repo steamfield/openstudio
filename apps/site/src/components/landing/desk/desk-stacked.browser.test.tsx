@@ -271,6 +271,32 @@ describe('the stacked hero desk', () => {
     await expectPhoneBoxAcross40rem(phone, () => chartSvg(chart(desk).element()), drawingBox);
   });
 
+  test('the narrow tablet chart clears the playbar and inspector in portrait and landscape', async () => {
+    const desk = await dockedDesk(592, { width: 640, height: 960 });
+    showChart(desk);
+    const layout = () => {
+      const paper = chartSvg(chart(desk).element()).getBoundingClientRect();
+      const bar = desk
+        .getByRole('group', { name: 'Demo controls' })
+        .element()
+        .getBoundingClientRect();
+      const tabs = desk
+        .getByRole('tablist', { name: 'Inspector' })
+        .element()
+        .getBoundingClientRect();
+      return {
+        height: paper.height,
+        fits:
+          paper.bottom <= bar.top &&
+          bar.bottom <= tabs.top &&
+          bar.bottom - paper.top <= innerHeight,
+      };
+    };
+    await expect.poll(layout).toEqual({ height: 571, fits: true });
+    await page.viewport(844, 390);
+    await expect.poll(layout).toEqual({ height: 288, fits: true });
+  });
+
   test('stacked panels reserve the taller height and keep inactive controls hidden from readers and target resolution', async () => {
     const desk = await dockedDesk();
     // Take over before the paper enters view: the Refine click below scrolls it in, and the

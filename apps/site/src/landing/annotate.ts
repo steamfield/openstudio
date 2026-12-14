@@ -12,8 +12,8 @@ import type { NoteOffset } from '../lib/studio-annotate';
 /** Core's sample the section draws: annual revenue for five companies, 2019 to 2024. */
 export const ANNOTATE_SAMPLE = 'line';
 
-/** Fixed phone chart height, leaving room for the playbar and fields. */
-export const ANNOTATE_PHONE_HEIGHT = 240;
+/** Phone still height. The live chart and its slot adapt to the available screen height. */
+export const ANNOTATE_PHONE_HEIGHT = 264;
 
 /**
  * The full chart's host and drawing heights. A live draw of this chart adds the room its

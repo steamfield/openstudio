@@ -22,7 +22,7 @@ it('server-renders the end-state line chart at both still sizes with its axis ti
       })),
     ).toEqual([
       { name, box: `0 0 335 ${REFINE_PHONE_HEIGHT}` },
-      { name, box: '0 0 880 440' },
+      { name, box: '0 0 880 536' },
     ]);
     // The phone still names every series in a legend; the desktop one labels the lines' ends.
     const series = ['Oil', 'Natural Gas', 'Coal', 'Renewables', 'Nuclear'];

@@ -14,7 +14,6 @@ import { playUntil, recordDockedRun, typedCaptions } from '../../../demo/test/la
 import {
   DATA_EDITED_CSV,
   DATA_EDITS,
-  DATA_PHONE_HEIGHT,
   DATA_PICK,
   DATA_SAMPLE_CSV,
   DATA_SOURCE,
@@ -64,7 +63,7 @@ describe('the stacked data demo', () => {
       .element(demo.getByRole('textbox', { name: 'Paste a table', exact: true }))
       .toHaveValue(csv);
     if (fixed) {
-      expect(reservedHeight).toBe(DATA_PHONE_HEIGHT);
+      expect(reservedHeight).toBe(400);
       await expect.poll(() => chartSize(demo).height).toBe(reservedHeight);
     } else await expect.poll(() => chartSize(demo).height).not.toBe(reservedHeight);
     await expect

@@ -28,8 +28,8 @@ export const DATA_STILLS = [
   { id: 'narrow', width: 316, height: 574 },
 ] as const;
 
-/** Fixed phone chart height, leaving room for the playbar and fields. */
-export const DATA_PHONE_HEIGHT = 280;
+/** Phone still height. The live chart and its slot adapt to the available screen height. */
+export const DATA_PHONE_HEIGHT = 312;
 
 /** The two seats cells the pointer replaces, one typed value at a time. */
 export const DATA_EDITS = [

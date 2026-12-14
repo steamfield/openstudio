@@ -173,7 +173,13 @@
     @apply hidden;
   }
 
-  @container (min-width: 39.625rem) {
+  /* Use the wide drawing as soon as the paper can accommodate it. Scaling
+     the narrow portrait drawing up at tablet widths pushes the fields away. */
+  @container (min-width: 34rem) {
+    .data-still {
+      --data-still-height: var(--data-wide-height);
+    }
+
     .data-still [data-still="wide"] {
       @apply block;
     }
@@ -228,18 +234,11 @@
   }
   /* One chart-sized box serves the still and the live renderer. */
   @media (width < 64rem) {
-    .data-still [data-still="phone"] {
-      display: block;
-    }
-
-    .data-still :is([data-still="wide"], [data-still="narrow"]) {
-      display: none;
-    }
-
     .data-demo[data-reserving] .data-paper {
       --data-paper-inset: calc(--spacing(4) + 1px);
       --data-chart-room: min(
         var(--data-chart-height),
+        max(18rem, 100svh - 7rem),
         calc(
           (100cqi - 2 * var(--data-paper-inset)) *
           var(--data-chart-height) /
@@ -256,38 +255,52 @@
     }
 
     .data-demo[data-reserving] .data-still {
-      height: var(--data-chart-room);
+      --data-still-height: var(--data-chart-room);
     }
 
     .data-still [data-still] {
       height: 100%;
     }
-
-    .data-still svg {
-      height: 100%;
-    }
   }
 
   @media (width < 40rem) {
+    .data-still [data-still="phone"] {
+      display: block;
+    }
+
+    .data-still :is([data-still="wide"], [data-still="narrow"]) {
+      display: none;
+    }
     .data-demo .data-paper,
     .data-demo[data-reserving] .data-paper {
-      --data-chart-room: var(--data-phone-height);
-      --data-still-height: var(--data-phone-height);
+      --data-chart-room: min(25rem, var(--data-phone-height) + max(0px, 100svh - 42rem));
+      --data-still-height: var(--data-chart-room);
       display: grid;
       min-height: 0;
     }
 
     .data-demo :is(.data-chart, .data-still) {
       grid-area: 1 / 1;
-      height: var(--data-phone-height);
+      height: var(--data-chart-room);
     }
 
-    .data-still [data-still="phone"] {
-      display: none;
+    .data-paste {
+      @apply gap-y-4;
     }
 
-    .data-still [data-still="compact-phone"] {
-      display: block;
+    .data-fields {
+      @apply gap-2;
+    }
+
+    /* The taller drawing includes the subtitle and source that fit here. */
+    @media (height < 47rem) {
+      .data-still [data-still="phone"] {
+        display: none;
+      }
+
+      .data-still [data-still="compact-phone"] {
+        display: block;
+      }
     }
   }
 }
