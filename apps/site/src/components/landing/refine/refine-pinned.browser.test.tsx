@@ -65,6 +65,21 @@ describe('the pinned refine fields', () => {
     await expect.element(pinnedDrawing().getByText('World', { exact: true })).toBeVisible();
     await userEvent.keyboard('X');
     await expect.element(pinnedDrawing().getByText('WorldX', { exact: true })).toBeVisible();
+    const drawing = pinnedDrawing();
+    const legend = pinnedChart().getByRole('group', { name: 'Chart legend', includeHidden: true });
+    const series = ['Oil', 'Natural Gas', 'Coal', 'Renewables', 'Nuclear'];
+    const axisTop = drawing
+      .getByText('WorldX', { exact: true })
+      .element()
+      .getBoundingClientRect().top;
+    const aboveAxis = series.filter(
+      (name) =>
+        legend.getByText(name, { exact: true }).element().getBoundingClientRect().bottom <= axisTop,
+    );
+    expect(aboveAxis).toEqual(series);
+    const box = chartSvg(drawing.element()).getBoundingClientRect();
+    const lastTick = drawing.getByText('2022', { exact: true }).element().getBoundingClientRect();
+    expect(lastTick.right).toBeGreaterThan(box.right - 24);
     await userEvent.keyboard('{Enter}');
     await island
       .getByRole('button', { name: 'Undo: Set the vertical axis title to “WorldX”' })

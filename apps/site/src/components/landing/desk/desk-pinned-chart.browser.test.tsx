@@ -197,9 +197,21 @@ describe('the pinned hero chart', () => {
       behavior: 'instant',
     });
     await page.viewport(360, 400);
-    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
     await expect.poll(chartHeight).toBe(200);
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    await expect.element(field).toHaveFocus();
+    // Leaving Title cancels keyboard alignment. Keep focus through the resize
+    // until the field has moved under the shorter pin, then tab to the checkbox.
     await page.viewport(360, 320);
+    await expect
+      .poll(() => ({
+        height: chartHeight(),
+        gap: Math.round(
+          field.element().getBoundingClientRect().top -
+            pinnedChart().element().getBoundingClientRect().bottom,
+        ),
+      }))
+      .toEqual({ height: 120, gap: 8 });
     await userEvent.keyboard('{Tab}');
     await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toHaveFocus();
     await expect.poll(chartHeight).toBe(120);

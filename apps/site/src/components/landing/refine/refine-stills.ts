@@ -1,5 +1,5 @@
 /** Build-time stills shared by Refine.astro and its browser tests. */
-import { demoStills, legendForEndLabels } from '../../../demo';
+import { demoStills } from '../../../demo';
 import { REFINE_CHART_SIZES, REFINE_PHONE_HEIGHT } from '../../../landing/refine';
 import { specFor, staticSvg } from '../../../lib/studio-demo';
 import { compactSpec } from './compact-spec';
@@ -10,7 +10,7 @@ export function refineStills() {
   const { project } = refineEnd().history;
   const phoneProject = {
     ...project,
-    spec: legendForEndLabels(compactSpec(specFor(project), REFINE_PHONE_HEIGHT)),
+    spec: compactSpec(specFor(project), REFINE_PHONE_HEIGHT, 'phone'),
   };
   return demoStills(REFINE_CHART_SIZES.drawn).map(({ id, width, height }) => ({
     id,

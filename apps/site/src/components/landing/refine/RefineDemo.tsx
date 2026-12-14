@@ -15,7 +15,6 @@ import {
   bindField,
   DemoDesk,
   type DemoHandlers,
-  legendForEndLabels,
   type PartTarget,
   PHONE_QUERY,
   STACKED_QUERY,
@@ -110,9 +109,12 @@ export function RefineDemo({ children }: { children?: ReactNode }) {
     setSelected(part);
   };
   const spec = useMemo(() => specFor(refine.project), [refine.project]);
-  const compact = useCallback((height: number) => compactSpec(spec, height), [spec]);
+  const compact = useCallback(
+    (height: number) => compactSpec(spec, height, phone ? 'phone' : 'tablet'),
+    [spec, phone],
+  );
   const mainSpec = useMemo(
-    () => (phone ? legendForEndLabels(compact(REFINE_PHONE_HEIGHT)) : spec),
+    () => (phone ? compact(REFINE_PHONE_HEIGHT) : spec),
     [phone, compact, spec],
   );
   // The part the chart last reported or was told, so a selection made on the chart isn't sent back.
