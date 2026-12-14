@@ -105,6 +105,13 @@
 }
 
 @layer base {
+  /* Inline chart previews pair two var() fallbacks for each paint. An initial
+     value selects its fallback, an empty one suppresses it (also for opacity). */
+  :root {
+    --still-light: initial;
+    --still-dark: ;
+  }
+
   /* The head script sets .dark or .light on <html> before paint. */
   .dark {
     --color-canvas: #0e0f10;
@@ -124,6 +131,8 @@
     --brand-point: #f9be78;
     --brand-arc: #d771a4;
     --brand-area: #22d3ee;
+    --still-light: ;
+    --still-dark: initial;
     color-scheme: dark;
   }
 
@@ -147,6 +156,8 @@
       --brand-point: #f9be78;
       --brand-arc: #d771a4;
       --brand-area: #22d3ee;
+      --still-light: ;
+      --still-dark: initial;
       color-scheme: dark;
     }
   }

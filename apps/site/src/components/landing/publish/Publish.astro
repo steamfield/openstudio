@@ -28,8 +28,8 @@ const project = sampleProject(PUBLISH_SAMPLE);
 // Phone, Tablet, Desktop; MissingPresetError names the file if core loses one.
 const widths = await previewFrames(project);
 const [, , desktop] = widths;
-const fallback = await measuredSvg(project, { width: desktop.width, idPrefix: 'publish' });
-const phoneOptions: StaticSvgOptions = { width: widths[0].width, height: widths[0].height, chromeLayout: 'subtract', idPrefix: 'publish-phone' };
+const fallback = await measuredSvg(project, { width: desktop.width, darkMode: 'page', idPrefix: 'publish' });
+const phoneOptions: StaticSvgOptions = { width: widths[0].width, height: widths[0].height, chromeLayout: 'subtract', darkMode: 'page', idPrefix: 'publish-phone' };
 const phone = await measuredSvg(project, phoneOptions);
 const downloads = await publishDownloads(project);
 const folder = embedFolderName(project);

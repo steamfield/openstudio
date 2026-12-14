@@ -15,7 +15,7 @@ export type DataStill = { id: string; svg: string };
 export function dataStills(project: StudioProject): DataStill[] {
   const desktop = DATA_STILLS.map(({ id, width, height }) => ({
     id,
-    svg: staticSvg(project, { width, height, idPrefix: `data-${id}` }),
+    svg: staticSvg(project, { width, height, darkMode: 'page', idPrefix: `data-${id}` }),
   }));
   // The phone stills leave room for the chart's chrome inside their paper height.
   const phones = [
@@ -24,6 +24,7 @@ export function dataStills(project: StudioProject): DataStill[] {
   ].map(({ id, size }) => ({
     id,
     svg: staticSvg(project, {
+      darkMode: 'page',
       width: size.width,
       height: size.height,
       chromeLayout: 'subtract',

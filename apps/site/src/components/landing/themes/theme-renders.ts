@@ -37,6 +37,7 @@ function themeInputFor(demo: ThemeDemo): unknown {
  */
 export async function themeRenders(
   width: number = THEME_RENDER_WIDTHS.narrow,
+  darkMode: StaticSvgOptions['darkMode'] = 'off',
 ): Promise<ThemeRender[]> {
   const chart = sampleProject(themesChart);
   return Promise.all(
@@ -53,6 +54,7 @@ export async function themeRenders(
       const id = demo.kind === 'built-in' ? demo.id : demo.file.id;
       const options: StaticSvgOptions = {
         width,
+        darkMode,
         idPrefix: `theme-${id}-${width}`,
         ...(width === THEME_RENDER_WIDTHS.narrow ? { height: 400, chromeLayout: 'subtract' } : {}),
       };

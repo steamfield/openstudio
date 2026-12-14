@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { site } from '../src/config';
+import { NOTE_TEXT } from '../src/landing/annotate';
 import { LANDING_SECTION_IDS, landingCopy } from '../src/landing/copy';
 import { DESK_TITLE } from '../src/landing/desk';
 import { pageViolations } from './axe';
@@ -86,12 +87,56 @@ test('a docs page with the phone menu passes axe with no console errors', async 
   await expectAccessible(page, INTRO, 'light');
 });
 
+// Before the islands load, the built page must paint its own charts, including the
+// phone-specific drawings. Read the visible paper, including the agents' nested SVG.
+async function chartPapers(page: Page) {
+  return page
+    .getByRole('img', { name: /chart showing|Table:|Map showing|Range plot showing/i })
+    .evaluateAll((images) =>
+      images.map((image) => {
+        const paper = [...(image.closest('svg')?.querySelectorAll('rect[fill]') ?? [])].find(
+          (rect) => rect.getBoundingClientRect().width > 0,
+        );
+        return paper && getComputedStyle(paper).fill;
+      }),
+    );
+}
+
+test.describe('landing page without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('every chart preview follows the system theme before a live draw', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/');
+    // Hero through Agents use OpenChart's default paper, followed by the three
+    // named themes (Loud always uses purple), then Publish.
+    const papers = (standard: string, broadsheet: string) => [
+      ...Array<string>(7).fill(standard),
+      broadsheet,
+      standard,
+      'rgb(30, 11, 58)',
+      standard,
+    ];
+    expect(await chartPapers(page)).toEqual(papers('rgb(9, 9, 11)', 'rgb(18, 24, 31)'));
+    await page.emulateMedia({ colorScheme: 'light' });
+    expect(await chartPapers(page)).toEqual(papers('rgb(255, 255, 255)', 'rgb(255, 253, 249)'));
+  });
+});
+
 test('the theme choice persists from the landing page to the docs', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
+  // Annotate is still below the fold. Its preview must follow the explicit choice
+  // before the live chart can take over, even with a light system preference.
+  const note = page
+    .getByRole('region', { name: landingCopy.headings.annotate })
+    .getByText(NOTE_TEXT, { exact: true })
+    .filter({ visible: true });
+  await expect(note).toHaveCSS('fill', 'rgb(51, 51, 51)');
   const toggle = page.getByRole('button', { name: 'Dark theme' });
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(note).toHaveCSS('fill', 'rgb(209, 213, 219)');
   await page.goto(INTRO);
   await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 });

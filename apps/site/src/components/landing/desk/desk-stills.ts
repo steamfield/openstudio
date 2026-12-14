@@ -23,7 +23,7 @@ export function deskStills() {
             chromeLayout: 'subtract',
             width,
             height,
-            darkMode: 'off',
+            darkMode: 'page',
             idPrefix: `desk-${state}-${id}`,
           },
         ),
