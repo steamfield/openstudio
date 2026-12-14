@@ -254,7 +254,7 @@
     /* Compact fields keep both resting tabs filled at the same tight height. */
     @container (width < 56.25rem) {
       .desk-still svg {
-        height: 100%;
+        @apply h-full!;
       }
 
       .desk-field {
@@ -287,12 +287,24 @@
         width: auto;
       }
     }
-    @container (40.75rem <= width < 56.25rem) {
+  }
+
+  /* A definite height keeps the live SVG inside the paper, including the
+     tablet widths between the phone layout and the full-width desk. */
+  @media (40rem <= width < 64rem) {
+    @container (34rem <= width < 56.25rem) {
       .desk-chart-slot,
       .desk-still {
-        height: auto;
-        aspect-ratio: 600 / 571;
-        max-height: var(--desk-height-wide);
+        height: clamp(18rem, 100svh - 7rem, var(--desk-height-wide));
+        aspect-ratio: auto;
+      }
+
+      .desk-still [data-still="narrow"] {
+        @apply hidden;
+      }
+
+      .desk-still [data-still="wide"] {
+        @apply block;
       }
     }
   }
@@ -303,6 +315,17 @@
       height: var(--desk-phone-height);
       max-height: none;
       aspect-ratio: auto;
+    }
+
+    /* Recover space around the taller touch controls without shrinking them. */
+    @media (pointer: coarse) {
+      .desk-panel {
+        @apply gap-2 py-2;
+      }
+
+      .desk-foot {
+        @apply py-2;
+      }
     }
 
     .desk-still [data-still="phone"] {

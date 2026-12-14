@@ -200,7 +200,7 @@ describe('the data demo', () => {
     const server = showServerRender('Tight phone paper');
     expect(chartSize(server)).toEqual({
       width: expect.closeTo(chartWidth, 1),
-      height: DATA_PHONE_HEIGHT,
+      height: 400,
     });
   });
 
@@ -259,11 +259,11 @@ describe('the data demo', () => {
         })
         .toEqual({
           width: still.width,
-          height: still.id === 'narrow' ? DATA_PHONE_HEIGHT : still.height,
+          height: still.id === 'narrow' ? 400 : still.height,
         });
       expect(chartSize(server)).toEqual({
         width: still.width,
-        height: still.id === 'narrow' ? DATA_PHONE_HEIGHT : still.height,
+        height: still.id === 'narrow' ? 400 : still.height,
       });
       expect(drawnTexts(demo)).toEqual(drawnTexts(server));
     }

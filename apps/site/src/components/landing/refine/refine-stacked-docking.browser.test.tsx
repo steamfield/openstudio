@@ -97,6 +97,38 @@ describe('the stacked refine desk', () => {
     await expectPhoneBoxAcross40rem(phone, () => chartSvg(chart.element()), drawingBox);
   });
 
+  it('spends extra phone height on the plotted lines and shows the full headline', async () => {
+    await page.viewport(390, 676);
+    preferReducedMotion();
+    await render(
+      <div style={{ paddingInline: 20 }}>
+        <Island label="Responsive plot" />
+      </div>,
+    );
+    const island = region('Responsive plot');
+    await expect.element(island.getByRole('table')).toBeInTheDocument();
+    const chart = island.getByRole('img', { name: /^Line chart showing/ });
+    const read = () => {
+      const y = (tick: string) =>
+        chart.getByText(tick, { exact: true }).element().getBoundingClientRect().y;
+      const title = chart.getByText(/^Renewables reached/).element();
+      return {
+        title: title.closest('text')?.textContent?.replace(/\s/g, ''),
+        height: chartSvg(chart.element()).getBoundingClientRect().height,
+        span: y('10') - y('30'),
+      };
+    };
+    const title = REFINE_TITLE.replace(/\s/g, '');
+    await expect.poll(read).toEqual({ title, height: 340, span: expect.any(Number) });
+    const short = read();
+    expect(short.span).toBeGreaterThan(90);
+    await page.viewport(390, 844);
+    await expect.poll(() => read().height).toBe(416);
+    expect(read().span).toBeGreaterThan(short.span + 40);
+    await page.viewport(390, 676);
+    await expect.poll(read).toEqual(short);
+  });
+
   it('keeps the phone inspector filled at one height for text, Highlight and a cleared selection', async () => {
     await page.viewport(375, 812);
     preferReducedMotion();

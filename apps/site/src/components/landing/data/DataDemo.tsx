@@ -72,11 +72,11 @@ export type DataDemoProps = {
   timing?: Partial<DemoTiming>;
 };
 
-/** The smaller phone still shares its paper width with the measured desktop stills. */
+/** The taller phone still uses the same width as the narrow desktop still. */
 export const DATA_PHONE_STILL = { ...DATA_STILLS[1], height: 500 };
 
 /**
- * The compact still a phone shows below 40rem, drawn at the paper's inner width on a 375px phone
+ * The compact still for shorter phones, drawn at the paper's inner width on a 375px phone
  * (less the page's and the paper's insets). OpenChart sets the title's size from the width it
  * draws at, so a still drawn wider than the live chart would set a larger title than the live
  * chart that replaces it.
@@ -84,6 +84,7 @@ export const DATA_PHONE_STILL = { ...DATA_STILLS[1], height: 500 };
 export const DATA_COMPACT_PHONE_STILL = { width: 301, height: DATA_PHONE_HEIGHT };
 
 const PAPER_STYLE: CSSProperties & Record<`--data-${string}`, string> = {
+  '--data-wide-height': `${DATA_STILLS[0].height}px`,
   '--data-phone-height': `${DATA_PHONE_HEIGHT}px`,
   '--data-chart-width': `${DATA_PHONE_STILL.width}px`,
   '--data-chart-height': `${DATA_PHONE_STILL.height}px`,

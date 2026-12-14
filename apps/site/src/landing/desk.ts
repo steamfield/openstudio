@@ -21,8 +21,8 @@ export const DESK_STILLS = [
   { id: 'narrow', width: 298, height: 661 },
 ] as const;
 
-/** Fixed phone chart height, leaving room for the playbar and fields. */
-export const DESK_PHONE_HEIGHT = 200;
+/** Keep the phone paper stable when the keyboard resizes the viewport under the Title field. */
+export const DESK_PHONE_HEIGHT = 264;
 
 /** The title the script types over the sample's own. */
 export const DESK_TITLE = 'Amazon topped $600 billion in 2024';

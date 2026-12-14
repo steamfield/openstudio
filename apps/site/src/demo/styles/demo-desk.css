@@ -48,6 +48,23 @@
     @apply h-(--demo-drawn-narrow) sm:h-(--demo-drawn-wide);
   }
 
+  /* Bound the wide chart and its preview together. Annotate adds its own
+     chrome outside the host, so subtract the same amount from both heights. */
+  @media (width >= 64rem) {
+    .demo-desk .demo-stage {
+      --demo-trim: max(0px, var(--demo-host-wide) - max(27.5rem, 65svh));
+      --demo-still-height: calc(var(--demo-drawn-wide) - var(--demo-trim));
+    }
+
+    .demo-desk .demo-chart {
+      --demo-host-height: calc(var(--demo-host-wide) - var(--demo-trim));
+    }
+
+    .demo-desk .demo-fallback {
+      height: var(--demo-still-height);
+    }
+  }
+
   .demo-footer {
     @apply lg:col-span-12;
   }
@@ -151,8 +168,10 @@
     }
 
     .demo-desk .demo-stage {
-      --demo-chart-height: var(--demo-phone-height);
-      --demo-still-height: var(--demo-phone-height);
+      /* The base sizes leave room for each inspector and playbar on a short
+         phone. Spend extra height on the plot without chasing browser chrome. */
+      --demo-chart-height: min(26rem, var(--demo-phone-height) + max(0px, 100svh - 42rem));
+      --demo-still-height: var(--demo-chart-height);
       --demo-stacked-overflow: 0px;
     }
 
@@ -162,6 +181,14 @@
 
     .demo-desk .demo-fallback svg {
       width: 100%;
+    }
+
+    .demo-fields:has(.demo-fieldset[role="radiogroup"]) .demo-field:not(.demo-fieldset) {
+      @apply grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3;
+    }
+
+    .demo-field .demo-error {
+      @apply col-span-full;
     }
 
     .demo-panel:has(.demo-fieldset[role="radiogroup"]) {
@@ -181,8 +208,10 @@
     .demo-desk .demo-stage {
       --demo-chart-height: min(
         var(--demo-drawn-wide),
-        calc(100cqi * var(--demo-drawn-wide) / var(--demo-still-wide-width))
+        max(18.75rem, 100svh - 6rem),
+        max(45svh, 100cqi * var(--demo-drawn-wide) / var(--demo-still-wide-width))
       );
+      --demo-still-height: var(--demo-chart-height);
       --demo-stacked-overflow: 0px;
     }
 

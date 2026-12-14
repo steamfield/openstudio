@@ -17,14 +17,14 @@ export const REFINE_SETUP_CALLS: readonly OperationCall[] = [
   { name: 'colors.setHighlight', input: { values: ['Renewables'] } },
 ];
 
-/** Fixed phone chart height, leaving room for the playbar and fields. */
-export const REFINE_PHONE_HEIGHT = 260;
+/** Phone still height. The live chart and its slot adapt to the available screen height. */
+export const REFINE_PHONE_HEIGHT = 336;
 
 /** The desk's chart heights. OpenChart draws this chart as tall as its host. */
 export const REFINE_CHART_SIZES: ChartSizes = {
   phone: REFINE_PHONE_HEIGHT,
-  host: { narrow: 400, wide: 440 },
-  drawn: { narrow: 400, wide: 440 },
+  host: { narrow: 400, wide: 536 },
+  drawn: { narrow: 400, wide: 536 },
 };
 
 /** The title the pointer types, true to the sample: renewables were 13.9% of the mix in 2022. */

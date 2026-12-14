@@ -27,8 +27,15 @@ beforeEach(async () => {
 });
 
 /** Each named target covers the drawn text or series it selects. */
-function targetsCoverParts(island: Locator, title: string, horizontalTicks: readonly string[]) {
+function targetsCoverParts(island: Locator, title: string) {
   const chart = chartTitled(island, title);
+  // A wrapped title can also have a line reading “2022”. Only the years
+  // sharing the first tick's baseline belong to the horizontal axis.
+  const firstYear = chart.getByText('2015', { exact: true }).element().getBoundingClientRect();
+  const ticks = chart
+    .getByText(/^\d{4}$/)
+    .elements()
+    .filter((year) => Math.abs(year.getBoundingClientRect().bottom - firstYear.bottom) < 1);
   const parts: [string, Locator[]][] = [
     [
       'Select the title',
@@ -42,10 +49,7 @@ function targetsCoverParts(island: Locator, title: string, horizontalTicks: read
       'Select the vertical axis',
       ['10', '20', '30'].map((tick) => chart.getByText(tick, { exact: true })),
     ],
-    [
-      'Select the horizontal axis',
-      horizontalTicks.map((tick) => chart.getByText(tick, { exact: true })),
-    ],
+    ['Select the horizontal axis', ticks.map((tick) => page.elementLocator(tick))],
     ...['Oil', 'Natural Gas', 'Coal', 'Renewables', 'Nuclear'].map(
       (series): [string, Locator[]] => [
         `Select ${series}`,
@@ -69,10 +73,7 @@ function targetsCoverParts(island: Locator, title: string, horizontalTicks: read
     };
   });
   return {
-    horizontalTicks: chart
-      .getByText(/^\d{4}$/)
-      .elements()
-      .map((tick) => tick.textContent),
+    horizontalTicks: ticks.map((tick) => tick.textContent),
     targets,
   };
 }
@@ -207,9 +208,7 @@ describe('the stacked refine desk', () => {
       horizontalTicks,
       targets: expectedTargets,
     };
-    await expect
-      .poll(() => targetsCoverParts(island, REFINE_TITLE, horizontalTicks))
-      .toEqual(expected);
+    await expect.poll(() => targetsCoverParts(island, REFINE_TITLE)).toEqual(expected);
     const chart = chartTitled(island, REFINE_TITLE);
     const chartBox = chartSvg(chart.element()).getBoundingClientRect();
     const barBox = island
@@ -237,7 +236,6 @@ describe('the stacked refine desk', () => {
         targetsCoverParts(
           island,
           'Renewables are growing across the entire world primary energy mix',
-          horizontalTicks,
         ),
       )
       .toEqual(expected);
