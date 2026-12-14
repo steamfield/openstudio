@@ -24,7 +24,7 @@ import '../../shared/chart-fonts';
 const project = choroplethProject(await loadBoundaries(MAP_GEOGRAPHY));
 const stills = (['narrow', 'wide'] as const).map((id) => ({
   id,
-  svg: mapStill(staticSvg(project, { ...MAP_SIZES[id], idPrefix: `maps-${id}` })),
+  svg: mapStill(staticSvg(project, { ...MAP_SIZES[id], darkMode: 'page', idPrefix: `maps-${id}` })),
 }));
 ---
 

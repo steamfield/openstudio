@@ -22,8 +22,8 @@ const AGENT_DOCS = '/docs/agents/connect-an-agent/';
 
 const last = buildAgentSession().turns.at(-1);
 if (!last) throw new AgentSessionError('The agents demo session has no turns.');
-const still = staticSvg(last.end.project, { width: 720, height: 416, idPrefix: 'agents-chart' });
-const phone = staticSpecSvg(stackedSpec(last.end.project, STILL_WIDTHS.narrow), { width: STILL_WIDTHS.narrow, height: 416, idPrefix: 'agents-phone' });
+const still = staticSvg(last.end.project, { width: 720, height: 416, darkMode: 'page', idPrefix: 'agents-chart' });
+const phone = staticSpecSvg(stackedSpec(last.end.project, STILL_WIDTHS.narrow), { width: STILL_WIDTHS.narrow, height: 416, darkMode: 'page', idPrefix: 'agents-phone' });
 // One image role describes both drawings; the SVG viewport follows the chart's box.
 const imageRole = still.match(/role="img" aria-label="[^"]*"/)?.[0];
 if (!imageRole) throw new AgentSessionError('The agents chart has no image description.');

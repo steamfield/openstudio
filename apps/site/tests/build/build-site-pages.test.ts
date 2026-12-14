@@ -17,7 +17,7 @@ import {
 } from '../../src/landing/agents';
 import { type LinkedCopyPart, landingCopy } from '../../src/landing/copy';
 import { PUBLISH_SAMPLE } from '../../src/landing/publish';
-import { sampleProject } from '../../src/lib/studio-demo';
+import { type StaticSvgOptions, sampleProject } from '../../src/lib/studio-demo';
 import { measuredSvg, previewFrames } from '../../src/lib/studio-export';
 import {
   absolute,
@@ -383,7 +383,7 @@ describe('landing demo kit output', () => {
   it('renders the measured Desktop and Phone stills that Publish.astro supplies', async () => {
     const project = sampleProject(PUBLISH_SAMPLE);
     const [phone, , desktop] = await previewFrames(project);
-    const phoneOptions = {
+    const phoneOptions: StaticSvgOptions = {
       width: phone.width,
       height: phone.height,
       chromeLayout: 'subtract',

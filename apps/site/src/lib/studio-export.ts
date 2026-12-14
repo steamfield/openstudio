@@ -27,7 +27,7 @@ import { shippedData } from '@openstudio/core/shipped-data';
 import { builtInTheme } from '@openstudio/core/theme/built-in';
 import { parseTheme } from '@openstudio/core/theme/parse';
 import type { StudioTheme, ThemeInput } from '@openstudio/core/theme/types';
-import { type StudioProject, specFor, staticSvg } from './studio-demo';
+import { type StaticSvgOptions, type StudioProject, specFor, staticSvg } from './studio-demo';
 
 export type { StudioTheme, ThemeInput };
 
@@ -118,7 +118,7 @@ function chartFonts(): Promise<{
  */
 export async function measuredSvg(
   project: StudioProject,
-  options: { width: number; idPrefix?: string },
+  options: StaticSvgOptions,
 ): Promise<string> {
   const { measure } = await chartFonts();
   const family = resolveTheme(project.spec.theme).fonts.family;

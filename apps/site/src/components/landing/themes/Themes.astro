@@ -18,8 +18,8 @@ import './theme-fonts';
 if (THEME_DEMOS.length !== THEME_SLOT_COUNT) throw new ThemeSlotCountError(THEME_DEMOS.length);
 
 const [narrow, wide] = await Promise.all([
-  themeRenders(THEME_RENDER_WIDTHS.narrow),
-  themeRenders(THEME_RENDER_WIDTHS.wide),
+  themeRenders(THEME_RENDER_WIDTHS.narrow, 'page'),
+  themeRenders(THEME_RENDER_WIDTHS.wide, 'page'),
 ]);
 
 /** A render's height over its width, read from its viewBox. */

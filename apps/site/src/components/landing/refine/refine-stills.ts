@@ -15,6 +15,7 @@ export function refineStills() {
   return demoStills(REFINE_CHART_SIZES.drawn).map(({ id, width, height }) => ({
     id,
     svg: staticSvg(id === 'narrow' ? phoneProject : project, {
+      darkMode: 'page',
       width,
       height: id === 'narrow' ? REFINE_PHONE_HEIGHT : height,
       idPrefix: `refine-${id}`,

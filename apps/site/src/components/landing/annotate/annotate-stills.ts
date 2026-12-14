@@ -15,6 +15,7 @@ export function annotateStills() {
   return demoStills(ANNOTATE_STILL_SIZES.drawn).map(({ id, width, height }) => ({
     id,
     svg: staticSvg(id === 'narrow' ? phoneProject : project, {
+      darkMode: 'page',
       width,
       height: id === 'narrow' ? ANNOTATE_PHONE_HEIGHT : height,
       idPrefix: `annotate-${id}`,

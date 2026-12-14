@@ -17,7 +17,7 @@ import '../../shared/chart-fonts';
 
 const stills = demoStills().map(({ id, width }) => ({
   id,
-  svg: staticSvg(END_PROJECT, { width, idPrefix: `tables-${id}` }),
+  svg: staticSvg(END_PROJECT, { width, darkMode: 'page', idPrefix: `tables-${id}` }),
 }));
 ---
 

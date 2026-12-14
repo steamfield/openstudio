@@ -76,7 +76,8 @@ export interface StaticSvgOptions {
   height?: number;
   /** Whether the chart's chrome fits inside the requested height. */
   chromeLayout?: ChartSpec['chromeLayout'];
-  darkMode?: StaticRenderOptions['darkMode'];
+  /** 'page' is for inline previews that inherit the site's theme. Downloads keep fixed colors. */
+  darkMode?: StaticRenderOptions['darkMode'] | 'page';
   /** A unique XML id prefix when several figures share a page. */
   idPrefix?: string;
   measureText?: StaticRenderOptions['measureText'];
@@ -101,11 +102,34 @@ export function staticSpecSvg(
   spec: SupportedSpec,
   options: Omit<StaticSvgOptions, 'chromeLayout'>,
 ): string {
-  return renderStaticSVG(spec, {
-    width: options.width,
-    height: options.height,
-    darkMode: options.darkMode ?? 'off',
-    idPrefix: options.idPrefix,
-    measureText: options.measureText,
-  });
+  const { darkMode = 'off', ...size } = options;
+  if (darkMode !== 'page') return renderStaticSVG(spec, { ...size, darkMode });
+  const light = renderStaticSVG(spec, { ...size, darkMode: 'off' });
+  const dark = renderStaticSVG(spec, { ...size, darkMode: 'force' });
+  return pageColors(light, dark, options.idPrefix);
+}
+
+/**
+ * Keep one drawing (especially one set of map boundaries) and one accessible name.
+ * OpenChart changes colors and table bar opacity in place. Compare all intervening
+ * markup so a layout change in a future renderer can't silently mispair paints.
+ * The page supplies the two switches in global.css before the first paint.
+ */
+function pageColors(light: string, dark: string, id?: string): string {
+  const paints = /(#[\da-f]{6}\b|rgba?\([^)]+\)|(?<=fill-opacity=")[\d.]+)/gi;
+  const parts = (svg: string) =>
+    svg
+      .replace(/ data-theme="(?:light|dark)"/, '')
+      .replace('class="oc-map oc-dark"', 'class="oc-map"')
+      .split(paints);
+  const day = parts(light);
+  const night = parts(dark);
+  if (day.length !== night.length || day.some((part, i) => i % 2 === 0 && part !== night[i])) {
+    throw new Error(`The light and dark drawings of ${id ?? 'the preview'} differ beyond paint.`);
+  }
+  return day
+    .map((part, i) =>
+      part === night[i] ? part : `var(--still-light, ${part}) var(--still-dark, ${night[i]})`,
+    )
+    .join('');
 }
