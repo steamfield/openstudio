@@ -24,7 +24,7 @@ export interface EmbedManifest {
   loader: string;
   entry: string;
   styles: string;
-  files: { path: string; bytes: number; gzip: number }[];
+  files: { path: string; bytes: number; gzip: number; sequenceOnly?: boolean }[];
 }
 
 /** A font written into fonts/ and fonts.css. */
@@ -105,7 +105,13 @@ export function embedFolder(input: EmbedFolderInput): EmbedFolder {
   const fontsCSS = input.fonts
     .map((font, index) => {
       const family = JSON.stringify(font.family);
-      return `@font-face { font-family: ${family}; font-weight: ${font.weight}; font-style: ${font.style}; src: url("${input.assetURL?.(`fonts/font-${index + 1}.woff2`, font.bytes) ?? `font-${index + 1}.woff2`}") format("woff2"); font-display: swap; }`;
+      const rule = `@font-face { font-family: ${family}; font-weight: ${font.weight}; font-style: ${font.style}; src: url("${input.assetURL?.(`fonts/font-${index + 1}.woff2`, font.bytes) ?? `font-${index + 1}.woff2`}") format("woff2"); font-display: swap; }`;
+      // Match the chart's first family during measurement without shipping another font.
+      return chart.sequence &&
+        font.family === 'Inter' &&
+        !input.fonts.some((f) => f.family === 'Inter Variable')
+        ? `${rule}\n${rule.replace('font-family: "Inter";', 'font-family: "Inter Variable";')}`
+        : rule;
     })
     .join('\n');
   const page = `<!doctype html>
@@ -120,7 +126,7 @@ ${input.contentSecurityPolicy ? `<meta http-equiv="Content-Security-Policy" cont
 ${chart.getTheData && input.csv !== undefined ? `<link rel="alternate" type="text/csv" href="${html(input.assetURL?.('data.csv', input.csv) ?? 'data.csv')}">\n` : ''}</head>
 <body>
 <!-- Serve this page over HTTP to load the chart runtime. -->
-<div id="openstudio-embed"><img src="${html(input.assetURL?.('fallback.png', fallback.bytes) ?? 'fallback.png')}" alt="${html(chart.alt)}" width="${Math.round(fallback.width)}" height="${Math.ceil(fallback.height)}"></div>
+<div id="openstudio-embed"><img src="${html(input.assetURL?.('fallback.png', fallback.bytes) ?? 'fallback.png')}" alt="${html(chart.alt)}" width="${Math.round(fallback.width)}" height="${Math.ceil(fallback.height)}">${chart.sequence ? `<ol aria-label="Chart steps">${chart.sequence.steps.map((step) => `<li>${step.atMs / 1000} s · ${html(step.name ?? step.id)}</li>`).join('')}</ol>` : ''}</div>
 <script type="application/json" id="openstudio-chart">${inlineJSON(chart)}</script>
 <script type="module" src="${html(runtimeURL(input.entry))}"></script>
 </body>

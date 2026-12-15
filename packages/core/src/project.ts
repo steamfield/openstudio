@@ -83,7 +83,7 @@ export function parseProject(text: string): StudioProject {
   const project = parseEnvelope(value);
   if (project.columns !== undefined) checkColumnMeta(project.columns);
   if (project.sourceReading !== undefined) checkSourceReading(project.sourceReading);
-  if (!envelope || (value.version !== 2 && value.version !== 3)) return project;
+  if (!envelope || value.version === 1) return project;
   return { ...project, spec: checkedPreparedSpec(project, project.recipe) };
 }
 

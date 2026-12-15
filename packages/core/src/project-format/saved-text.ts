@@ -12,15 +12,16 @@ import type { StudioProjectV2 } from './types';
 export const MAX_PROJECT_BYTES = 20_000_000;
 
 /** The newest format version this build writes and reads. */
-export const LATEST_FORMAT_VERSION = 3;
+export const LATEST_FORMAT_VERSION = 4;
 
 /**
  * The format version a project is saved at. A map's saved shape is one builds before maps cannot
  * read (placeholder boundaries, no `Region id` values, `points.data: []` meaning the map's own
  * rows), so a project with a `geography` is version 3 and an older build refuses it as newer
- * instead of misdrawing it. Every other project stays version 2, which older builds still read.
+ * instead of misdrawing it. Sequences need v4. Every other project stays version 2, which older builds still read.
  */
-export function savedFormatVersion(project: StudioProjectV2): 2 | 3 {
+export function savedFormatVersion(project: StudioProjectV2): 2 | 3 | 4 {
+  if (project.sequence !== undefined) return 4;
   return project.geography === undefined ? 2 : 3;
 }
 

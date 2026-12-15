@@ -20,7 +20,11 @@ export const MEASURED_GZIP_BYTES: Record<string, number> = {
   'runtime/map.js': 406,
   'runtime/openchart-vanilla.js': 136,
   'runtime/openchart.css': 10256,
-  'runtime/runtime.js': 262791,
+  // OpenChart 9.18.0 includes headless sequence preparation in the shared engine.
+  // The player and controls are separate chunks in sequence downloads only.
+  'runtime/runtime.js': 290945,
+  'runtime/sequence.js': 10092,
+  'runtime/controls.js': 960,
   'runtime/simulation-worker.js': 6466,
   'runtime/table.js': 692,
   'runtime/table-export.js': 4237,

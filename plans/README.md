@@ -68,18 +68,19 @@ Every spec has up to three documents. The product plan (`NN-*.md`) says what to 
 | 14 | [Live data](14-live-data.md) | not written | not written | none yet | Product plan only |
 | 15 | [Teams and collaboration](15-teams-and-collaboration.md) | not written | not written | none yet | Product plan only |
 | 16 | [API, CLI and MCP](16-api-and-automation.md) | [local mode RFC](technical/16-local-mode.md) (phase 1 part); the rest not written | [sprint-local-mode.md](sprint-local-mode.md) (local mode), [sprint-mcp.md](sprint-mcp.md) (MCP) | `LocalMode` | Local mode (RFC phases 1a, 1b, 2) merged to main 2026-12-01; MCP (RFC phase 3) merged to main 2026-12-02 |
-| 17 | [Stories and scrollytelling](17-stories-and-scrollytelling.md) | not written | not written | none yet | Product plan only |
+| 17 | [Stories and scrollytelling](17-stories-and-scrollytelling.md) | not written | not written | Steps (planned) | Reader-driven formats on the step model in 29 |
 | 18 | [Flow, race and seat charts](18-flow-network-and-animated-templates.md) | not written | not written | none yet | Product plan only |
 | 19 | [AI assistant](19-ai-assistant.md) | [RFC](technical/19-ai-assistant.md) | not written | `Assistant`, `AssistantNewChart` | Done, merged to main 2026-12-01; polish pass (model picker, dockable panels, chat progress, recoverable errors, change reveal) landed 2026-12-02 |
 | 20 | [Project format and chart operations](20-project-format-and-operations.md) | in the execution plan | [sprint-operations-library.md](sprint-operations-library.md) | `Data`, `Publish`, `PublishHosted`, `DataRecipe`, `PublishVariants` | Done |
 | 21 | [OpenChart engine work](21-openchart-engine-work.md) | each item's shape is in the consuming RFC's Engine work section | items land in tryopendata/openchart | `Selected`, `RefineHighlight`, `AnnotateVariants`, `ThemeType` | Ongoing |
 | 22 | [Import from Datawrapper](22-import-from-datawrapper.md) | not written | not written | none yet | Product plan only |
-| 23 | [Animated chart changes](23-animated-chart-changes.md) | in the plan (OpenChart work) | lands in tryopendata/openchart | none | Plan only (2026-12-01) |
+| 23 | [Animated chart changes](23-animated-chart-changes.md) | in the plan (OpenChart work) | lands in tryopendata/openchart | none | Ordinary updates, partly implemented in OpenChart 9.17.0 |
 | 24 | [OpenData discovery](24-opendata-data-discovery.md) | in the product plan | [delivery plan](deliver-opendata-discovery.md) | none | Done (follow-up done: [sprint plan](sprint-new-chart.md), find-data route, one composer, no automatic runs) |
 | 25 | [Derived data](25-derived-data.md) | [RFC](technical/25-derived-data.md) | [deliver-derived-data.md](deliver-derived-data.md) | `DataDerive` (phase 4, not drawn) | Done (2026-12-05): summary periods, derived steps, `recipe.derive`, assistant and MCP; OpenChart 9.11.0 released |
 | 26 | [One Docker image on GHCR you can host](26-docker-image-and-self-hosting.md) | not written | not written | none needed | Built and merged to main 2026-12-08 ([deliver-docker-image.md](deliver-docker-image.md)); `v0.1.0` not yet released |
 | 27 | [Docs for two readers, and a shared demo kit](27-docs-and-demos/README.md) | in the phase documents (`27-docs-and-demos/01` to `05`) | not written | `DocsWalkthrough` on the [landing site canvas](https://claude.ai/artifact/FnkgFqSzrxoLthyRL5n94d) (approved 2026-12-06) | Phases 1 to 7 built (2026-12-07); tester session open |
 | 28 | [Publishing to Cloudflare, and the public demo on a self-hosted server](28-publishing-to-cloudflare.md) | in the spec (Architecture); it is also RFC 13's technical design | not written | `PublishHosted`; `RequestAccess`, `AdminRequests` and a browser-only `Publish` variant needed | Ready for execution planning 2026-12-11 (two devil's-advocate reviews folded in), rewritten after the user's decisions (self-hosted first, demo on `prod-local` with invited publishers and request access, R2 at `cdn.steamfield.io`, Workers Free); the devil's-advocate review of the first draft is folded in. Demo stays at studio.steamfield.io behind a routing Worker (decided 2026-12-11). Open: the Tunnel's origin hostname, where reports go |
+| 29 | [Timed chart sequences](29-timed-chart-sequences.md) | not written | not written | Steps dialog | First implementation against OpenChart 9.18.0 for timed playback and the shared step model |
 
 History, not plans to execute: `sprint-phase2.md`, `sprint-phase3.md` and `sprint-phase1-lane-brief.txt` are sections and briefs from the editor-shell sprint. `architecture-refactor-brief.md` and `error-handling-brief.md` are the briefs for work merged on 2026-11-29; `error-handling-brief.md` still defines the error model RFCs cite.
 
@@ -275,7 +276,8 @@ Order: 04, 05, 06, 07 in sequence (05's phase 1 can start before 04 finishes), w
 
 | Spec | What it delivers | Size | Depends on |
 | --- | --- | --- | --- |
-| [17 Stories and scrollytelling](17-stories-and-scrollytelling.md) | Step-based stories from one chart | L | 07, 11, 13 |
+| [29 Timed chart sequences](29-timed-chart-sequences.md) | Author and play a timed sequence on one chart | L | 07, 11, 16 (MCP), 19, 20, 21 |
+| [17 Stories and scrollytelling](17-stories-and-scrollytelling.md) | Slideshow and scroll navigation on the same steps | L | 07, 11, 13, 21, 29 (shared steps) |
 | [18 Flow, race and seat charts](18-flow-network-and-animated-templates.md) | Sankey, bar chart race, treemap, tile map, parliament | L | 04, 05, 08, 11, 21 |
 
 ## Rules that apply to every spec

@@ -1,4 +1,5 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import type { EmbedManifest } from '@openstudio/core/embed-folder';
 import { newProject } from '@openstudio/core/project';
 import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { strFromU8, unzipSync } from 'fflate';
@@ -82,11 +83,11 @@ test('The embed download contains only the two selected CSV columns', async () =
     .poll(() => downloads.map(({ name }) => name), RENDERED_DOWNLOAD)
     .toEqual(['rates.zip', 'rates.zip']);
   const offFiles = unzipSync(await downloads[1].bytes);
-  const manifest = await (await fetch(embedAssetURL('files.json'))).json();
+  const manifest: EmbedManifest = await (await fetch(embedAssetURL('files.json'))).json();
   expect(Object.keys(offFiles).sort()).toEqual(
     [
       'index.html',
-      ...manifest.files.map(({ path }: { path: string }) => path),
+      ...manifest.files.filter((file) => !file.sequenceOnly).map(({ path }) => path),
       'fonts/fonts.css',
       'fonts/font-1.woff2',
       'fallback.png',
@@ -200,11 +201,11 @@ test('Deleting the only offered column turns the switch off and removes CSV from
     .poll(() => downloads.map(({ name }) => name), RENDERED_DOWNLOAD)
     .toEqual(['rates.zip']);
   const files = unzipSync(await downloads[0].bytes);
-  const manifest = await (await fetch(embedAssetURL('files.json'))).json();
+  const manifest: EmbedManifest = await (await fetch(embedAssetURL('files.json'))).json();
   expect(Object.keys(files).sort()).toEqual(
     [
       'index.html',
-      ...manifest.files.map(({ path }: { path: string }) => path),
+      ...manifest.files.filter((file) => !file.sequenceOnly).map(({ path }) => path),
       'fonts/fonts.css',
       'fonts/font-1.woff2',
       'fallback.png',

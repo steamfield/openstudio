@@ -6,6 +6,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
 import { filteredPublication, ratesTable } from '../test/fixtures/phase-3-projects';
+import { monthlyRates, springSequence } from '../test/generate/sequence';
 import { EmbedRefusedError, embedDocument } from './embed-document';
 import { ProjectFormatError } from './errors';
 import { attachGeography } from './geography/attach';
@@ -466,4 +467,25 @@ it('embeds the real boundaries and matched rows once the map is attached', () =>
     { State: 'California', Rate: 5.4, [REGION_KEY_FIELD]: '06' },
     { State: 'Texas', Rate: 4.2, [REGION_KEY_FIELD]: '48' },
   ]);
+});
+
+it('removes unreferenced sequence notes and refuses a point predicate on a withheld column', () => {
+  const project = monthlyRates();
+  const sequence = springSequence();
+  sequence.annotations?.push({
+    type: 'text',
+    id: 'draft',
+    text: 'Private draft',
+    x: '2024-01-01',
+    y: 42,
+  });
+  sequence.steps[0].spec.annotations?.push({ ref: 'draft', visible: false });
+  const published = embedDocument({ ...project, sequence }, { runtime: 'test', width: 640 });
+  expect(published.sequence).toEqual(springSequence());
+  const point = sequence.annotations?.find((note) => note.id === 'low');
+  if (!point || !('point' in point) || !('and' in point.point)) throw Error('Missing April note');
+  point.point.and.push({ field: 'Secret', valid: false });
+  expect(() => embedDocument({ ...project, sequence }, { runtime: 'test', width: 640 })).toThrow(
+    EmbedRefusedError,
+  );
 });

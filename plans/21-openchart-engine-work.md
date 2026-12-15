@@ -71,7 +71,10 @@ The work, in the order the other specs need it:
 | A PNG path that runs without a browser | 13, 14, 16 | RFC 13 |
 | Static rendering for Sankey and graph | 13, 16, 18 | RFC 18 |
 | Hierarchy layouts: treemap first, then sunburst and circle packing | 18 | RFC 18 |
-| Confirm the story runtime animates every step change RFC 17 lists | 17 | RFC 17 |
+| Verify ordinary chart updates against the 9.17.0 baseline and fill transition gaps in [23](23-animated-chart-changes.md) | 23, 29 | Only the line, axis and annotation subset gates 29 |
+| [#210](https://github.com/tryopendata/openchart/issues/210) landed in 9.18.0 with the portable spec in OpenChart core and resolution of views, domains and point anchors in the headless engine ([29](29-timed-chart-sequences.md#where-the-work-belongs)) | 29, 17 | Step previews and reports |
+| OpenChart vanilla 9.18.0 drives the intro, axis motion and annotation exits from one clock ([#210](https://github.com/tryopendata/openchart/issues/210)). Verify exact durations and seeking back after completion ([29](29-timed-chart-sequences.md#what-works-today)) | 29 | Timed line chart |
+| Confirm reader-driven jumps reach each independent target in [17](17-stories-and-scrollytelling.md), including reverse scroll | 17 | Story formats |
 
 #### Entry point
 

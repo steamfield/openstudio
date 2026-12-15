@@ -65,7 +65,9 @@ export async function exportImage(
     () =>
       downloadImageFile(
         state.history.present,
-        selectPreviewSpec(selectSpec(state), state.previewYear),
+        state.history.present.sequence
+          ? selectSpec(state)
+          : selectPreviewSpec(selectSpec(state), state.previewYear),
         options,
         retryPreviewWidth ?? state.previewWidth,
         deps.chartExports.signal,

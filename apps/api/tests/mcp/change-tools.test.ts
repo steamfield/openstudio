@@ -3,6 +3,7 @@ import { expect, spyOn, test } from 'bun:test';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { parseProject, serializeProject } from '@openstudio/core/project';
 import { fixture } from '@openstudio/core/test/assistant-fixtures';
+import { monthlyRates, springSequence } from '@openstudio/core/test/generate/sequence';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { applyAndSave } from '../../src/mcp/change-tools';
 import { saveChart } from '../../src/mcp/chart-target';
@@ -466,4 +467,45 @@ test('the saved batch retains each call label and target for subsequent editor f
   const saved = await store.get('chart-1');
   if (!saved) throw new Error('Missing chart');
   expect(parseProject(saved.body)).toEqual(parseProject(serializeProject(titled.project)));
+});
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s checks a sequence against a revision before writing it once', async (era) => {
+  const { client, context, store } = await mcpClient({ era });
+  try {
+    const project = monthlyRates();
+    const id = 'rates';
+    await saveChart(context, id, project, { expectedRevision: null });
+    const before = await store.get(id);
+    const sequence = springSequence();
+    const operations = [{ name: 'sequence.set', input: { sequence } }];
+    const call = async (name: string, args: Record<string, unknown>) =>
+      clean(await client.callTool({ name, arguments: args }));
+    const proposal = { id, revision: 1, operations };
+    const preview = await call('check_chart', proposal);
+    expect(preview.isError).toBeFalsy();
+    expect(JSON.stringify(preview.content)).toContain('zoom 7000–8000 ms');
+    expect(await call('change_chart', { id, operations })).toEqual({
+      ...textResult('Read the chart first and supply its id and revision for sequence changes.'),
+      isError: true,
+    });
+    expect(await store.get(id)).toEqual(before);
+    const write = await call('change_chart', { ...proposal, image: false });
+    expect(write).toEqual(
+      await writeResult(context, {
+        id,
+        revision: 2,
+        labels: ['Create sequence'],
+        project: { ...project, sequence },
+      }),
+    );
+    const saved = await store.get(id);
+    expect(parseProject(saved?.body ?? '')).toEqual({ ...project, sequence });
+    expect((await call('change_chart', proposal)).isError).toBe(true);
+    expect(await store.get(id)).toEqual(saved);
+  } finally {
+    await client.close();
+  }
 });

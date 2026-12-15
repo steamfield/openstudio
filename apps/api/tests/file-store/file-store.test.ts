@@ -180,7 +180,7 @@ test('damaged, newer and linked files list exact reasons; linked targets are nev
   const folder = await temp();
   const store = await open(folder);
   const broken = '{';
-  const newer = JSON.stringify({ ...parseProject(chartFixture().body), version: 4 });
+  const newer = JSON.stringify({ ...parseProject(chartFixture().body), version: 5 });
   await fs.writeFile(chartPath(folder, 'broken'), broken);
   await fs.writeFile(chartPath(folder, 'newer'), newer);
   const target = join(folder, 'private.json');

@@ -2,7 +2,7 @@
 import type { MountedVisualization } from './index';
 import type { CreateRenderer } from './renderer';
 
-type Kind = MountedVisualization['kind'];
+type Kind = MountedVisualization['kind'] | 'sequence';
 const renderers: Partial<Record<Kind, CreateRenderer>> = {};
 const loading: Partial<Record<Kind, Promise<CreateRenderer>>> = {};
 
@@ -11,7 +11,13 @@ export function loadRenderer(kind: Kind): CreateRenderer | Promise<CreateRendere
   const loaded = renderers[kind];
   if (loaded) return loaded;
   return (loading[kind] ??= (
-    kind === 'table' ? import('./table') : kind === 'map' ? import('./map') : import('./chart')
+    kind === 'sequence'
+      ? import('./sequence')
+      : kind === 'table'
+        ? import('./table')
+        : kind === 'map'
+          ? import('./map')
+          : import('./chart')
   ).then(
     (module) => {
       renderers[kind] = module.createRenderer;

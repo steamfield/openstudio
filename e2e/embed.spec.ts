@@ -1,9 +1,11 @@
+import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { EmbedManifest } from '@openstudio/core/embed-folder';
 import { bigTechRevenue } from '@openstudio/core/samples/data/big-tech-revenue';
 import { expect } from '@playwright/test';
 import {
+  folderOf,
   drawingOf,
   drift,
   embedChart,
@@ -12,6 +14,7 @@ import {
   underPath,
 } from './support/embed';
 import { downloadOf, textOf } from './support/fixtures';
+import { goToStep } from './support/shell';
 
 for (const host of [
   { name: 'subpath', prefix: '/news/charts', directoryIndex: true },
@@ -226,4 +229,116 @@ test('OpenChart stylesheet declarations win over the embed page inline fallback'
   await page.reload();
   await expect(chart).toBeVisible();
   expect(await tracking()).not.toBe('-.022em');
+});
+
+// Boundary: save in the library, reload the editor and serve the real downloaded ZIP independently.
+test('retimed Zoom survives reload and matches the downloaded sequence at eight seconds', async ({
+  page,
+  serve,
+}) => {
+  const project = execFileSync(
+    'bun',
+    [
+      '-e',
+      `
+      import { monthlyRates, springSequence } from '@openstudio/core/test/generate/sequence';
+      import { saveChart } from './apps/api/src/mcp/chart-target';
+      import { mcpClient } from './apps/api/tests/helpers/mcp-client';
+
+      const { client, context, store } = await mcpClient({ era: 'modern' });
+      try {
+        const base = monthlyRates();
+        const id = 'rates';
+        const chart = { ...base, spec: { ...base.spec, animation: true } };
+        const { revision } = await saveChart(context, id, chart, { expectedRevision: null });
+        const sequence = { ...springSequence(), start: 'manual' };
+        const operations = [{ name: 'sequence.set', input: { sequence } }];
+        for (const name of ['check_chart', 'change_chart']) {
+          const result = await client.callTool({ name, arguments: { id, revision, operations } });
+          if (result.isError) throw new Error(JSON.stringify(result.content));
+        }
+        process.stdout.write((await store.get(id)).body);
+      } finally {
+        await client.close();
+      }
+      `,
+    ],
+    { encoding: 'utf8' },
+  );
+  expect(JSON.parse(project).version).toBe(4);
+  await page.goto('./#/');
+  await page.getByRole('link', { name: 'New chart', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Your data', exact: true }).fill(project);
+  await page.getByRole('button', { name: 'Create chart', exact: true }).click();
+  await goToStep(page, 'Visualize');
+  const open = page.getByRole('button', { name: 'Steps', exact: true });
+  await open.click();
+  const dialog = page.getByRole('dialog', { name: 'Sequence steps' });
+  await dialog.getByRole('button', { name: 'Zoom to spring' }).click();
+  await dialog.getByLabel('Start in seconds', { exact: true }).fill('7.5');
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByText('7.5–8.5 s', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Saved');
+  await page.reload();
+  await open.click();
+  await expect(dialog.getByText('7.5–8.5 s', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('10–10.9 s', { exact: true })).toBeVisible();
+  await dialog.getByRole('radiogroup', { name: 'Chart width' }).getByText('Phone').click();
+  await dialog.getByRole('button', { name: 'Zoom to spring' }).click();
+  await expect(dialog.getByText('April low', { exact: true })).toBeVisible();
+  const seek = dialog.getByLabel('Sequence time value', { exact: true });
+  await seek.fill('8');
+  await page.keyboard.press('Enter');
+  await expect(seek).toHaveValue('8');
+  const plot = dialog.locator('svg').filter({ hasText: 'Monthly rates' });
+  await expect.poll(async () => (await plot.getAttribute('viewBox'))?.split(' ')[2]).toBe('320');
+  const frame = async (chart: import('@playwright/test').Locator) =>
+    chart.evaluate((svg) => ({
+      lines: [...svg.querySelectorAll('path')].map((path) => [
+        path.getAttribute('d'),
+        getComputedStyle(path).stroke,
+        getComputedStyle(path).opacity,
+      ]),
+      labels: [...svg.querySelectorAll('text')].map((label) => [
+        label.textContent,
+        label.getAttribute('transform'),
+        getComputedStyle(label).opacity,
+      ]),
+      bands: [...svg.querySelectorAll('rect')].map((band) => [
+        band.getAttribute('x'),
+        band.getAttribute('width'),
+        getComputedStyle(band).opacity,
+      ]),
+    }));
+  const middle = await frame(plot);
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await goToStep(page, 'Publish');
+  const download = await downloadOf(page, () =>
+    page.getByRole('button', { name: 'Download embed', exact: true }).click(),
+  );
+  const { files, slug } = await folderOf(download);
+  const origin = await serve(files);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(origin + '/' + slug + '/index.html');
+  const slider = page.getByRole('slider', { name: 'Sequence time' });
+  await expect(slider).toBeVisible();
+  await slider.evaluate((el: HTMLInputElement) => {
+    el.value = '8000';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const reader = page.locator('svg').filter({ hasText: 'Monthly rates' });
+  await expect(page.getByRole('status')).toHaveText('Zoom to spring');
+  await expect.poll(() => frame(reader)).toEqual(middle);
+  await page.getByRole('button', { name: 'Replay' }).click();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await expect(slider).toHaveValue('10900', { timeout: 20000 });
+  await expect(page.getByLabel('South: line with 12 data points', { exact: true })).toBeVisible();
+  await expect(page.getByText('April low', { exact: true })).toHaveCount(0);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(slider).toBeHidden();
+  await page.getByRole('button', { name: 'Previous step' }).click();
+  await expect(page.getByRole('status')).toHaveText('Zoom to spring');
+  await expect(page.getByText('April low', { exact: true })).toBeVisible();
 });

@@ -9,7 +9,14 @@ import type {
   EditTransaction,
   ElementRef,
   ReaderSelection,
+  SequenceSpec,
 } from '@opendata-ai/openchart-core';
+import type {
+  ChartSequenceController,
+  SequenceSnapshot,
+} from '@opendata-ai/openchart-vanilla/sequence';
+export type { ChartSequenceController, SequenceSnapshot };
+
 import type { ExportFont } from '@opendata-ai/openchart-vanilla';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { watchDraws } from './draws';
@@ -19,6 +26,8 @@ import type { CreateRenderer, Renderer } from './renderer';
 
 /** How a mounted visualization behaves and whom it tells about draws, edits and selection. */
 export interface MountOptions {
+  /** A companion for this read-only mount. A new document gets a fresh mount. */
+  sequence?: SequenceSpec;
   /** The initial dark mode; change it with setDarkMode. */
   darkMode: DarkMode;
   /** Charts: read, select or edit. Tables: 'select' is column select. Maps: read only. */
@@ -57,6 +66,7 @@ export interface MountedVisualization {
   readonly kind: 'chart' | 'table' | 'map';
   /** The drawn chart's layout for the design review; null for tables, maps and before a draw. */
   readonly layout: ChartLayout | null;
+  readonly sequence?: ChartSequenceController | null;
   /**
    * Redraws with a new spec without remounting or replaying. On failure destroys the renderer and
    * reports through onError; the next good spec mounts fresh. @throws Never.
@@ -116,7 +126,7 @@ export function mountVisualization(
   const signals = watchDraws(container, {
     ...options,
     read: () => (renderer ? { layout: renderer.layout, ...size() } : null),
-    remeasure: kind === 'table' ? undefined : () => attempt(() => redraw()),
+    remeasure: kind === 'table' ? undefined : () => attempt(remeasure),
   });
   const { drawn, failed } = signals;
   const attempt = (action: () => void) => {
@@ -143,6 +153,12 @@ export function mountVisualization(
   const redraw = (updateOptions?: { selectedElement?: ElementRef | null }) => {
     run((renderer) => renderer.update(structuredClone(current), updateOptions));
   };
+  // A spec update replaces OpenChart's sequence controller. Layout changes must
+  // keep its playhead and all subscribers, including after a delayed font load.
+  const remeasure = () => {
+    if (options.sequence && renderer?.drawn.kind === 'chart') renderer.drawn.instance.resize();
+    else redraw();
+  };
   const mount = () => {
     if (!create || destroyed) return;
     options.onInspect?.({ preview: null, pinned: [], announcement: '' });
@@ -163,7 +179,7 @@ export function mountVisualization(
     pendingTool = null;
     if (kind === 'table') drawn();
   };
-  const loaded = loadRenderer(kind);
+  const loaded = loadRenderer(kind === 'chart' && options.sequence ? 'sequence' : kind);
   if (typeof loaded === 'function') {
     create = loaded;
     attempt(mount);
@@ -175,11 +191,19 @@ export function mountVisualization(
   }
   const visualization: MountedVisualization = {
     kind,
+    get sequence() {
+      const drawn = renderer?.drawn;
+      return drawn?.kind === 'chart' ? drawn.instance.sequence : null;
+    },
     get layout() {
       return renderer?.layout ?? null;
     },
     update(spec, updateOptions) {
       attempt(() => {
+        if (options.sequence && spec === current && !updateOptions && renderer) {
+          remeasure();
+          return;
+        }
         current = spec;
         if (updateOptions && 'selectedElement' in updateOptions)
           selectedElement = updateOptions.selectedElement;
@@ -248,7 +272,7 @@ export function mountVisualization(
       });
     },
     whenDrawn() {
-      return signals.wait(() => redraw());
+      return signals.wait(remeasure);
     },
     size,
     async export(request) {

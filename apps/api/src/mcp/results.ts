@@ -6,6 +6,7 @@ import type { OperationResult } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { formatReport } from '@openstudio/core/render-report/format';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
+import { sequenceReport } from '@openstudio/core/sequence';
 import { chartPath } from '@openstudio/library/chart-link';
 import { statusFor } from '@openstudio/library/wire';
 import { stdSerializers } from 'pino';
@@ -84,7 +85,7 @@ export function reportParts(
   report: ReturnType<typeof measuredReport>,
 ): string[] {
   const match = matchSummary(project);
-  return match === undefined ? [formatReport(report)] : [formatReport(report), match];
+  return [formatReport(report), match ?? '', sequenceReport(project)].filter(Boolean);
 }
 
 /**

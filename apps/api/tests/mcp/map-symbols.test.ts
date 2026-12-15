@@ -142,7 +142,7 @@ test('change_chart sizes symbols by a column with the operation’s undo label, 
     // 20 × √(5 / 9): Austin's area is 5/9 of Boston's.
     { radius: '14.907', label: 'Austin' },
   ]);
-  expect(svg).toContain('<g class="oc-map-points">');
+  expect(svg).toContain('<g class="oc-map-points" role="list">');
 });
 
 test('check_chart and read_chart on a coordinate symbol map report no match line and no join warnings', async () => {

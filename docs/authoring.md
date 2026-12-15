@@ -56,11 +56,19 @@ Chart-to-chart composition and the suggestions under **What do you want to show?
 
 Map joins leave ambiguous observations uncolored and explain the join problem. A duplicate never silently wins. Missing observations remain distinct from measured zeroes. A choropleth or symbol map names one of four bundled boundary sets (world countries, US states, US counties, Europe countries) or an uploaded GeoJSON or TopoJSON file, and the editor matches a column of place names or codes to its regions. It shows what did not match and never guesses: it may offer a likely region as a button, but you assign a place to a region or leave it off. The editor does not geocode or infer a geography from place names. An upload is saved in the chart with each shape's drawing and up to five fields that could name a region, and is drawn in a projection chosen from the shapes' extent; a file that cannot make a map (too large, damaged, nested too deep, projected, with no polygons or no region names) is refused with what to change.
 
+## Timed chart sequences
+
+On a line chart with dates on X and a series field on color, open **Visualize → Layout → Appearance → Create sequence**. Choose Draw or Fade and set the intro duration. Press **Create**, then **Add step**. Highlight a range, focus on a line and fit its Y axis, zoom to dates with an optional point label, or return to the base chart. Each new step starts with the previous framing. Return clears the overrides.
+
+Use **Steps** in the toolbar to reopen the editor. Select a step to see its settled chart. Set its start in seconds from the beginning. Later starts stay fixed unless you turn on **Move following steps too**. The slider previews a moment without changing the file. Check Phone before downloading the embed. Motion off and reduced motion allow instant navigation.
+
+**Download project** preserves the steps. **Download embed** includes the interactive player. Images and plain OpenChart JSON use the base chart independently of the playhead.
+
 ## Preview and inspect
 
 Canvas width is a target capped by available space. The **Preview width** presets (Phone 320px, Tablet 768px, Desktop 1280px) and the pixel field help check the same document at different widths. Replacing the source clears obsolete pending field choices.
 
-**Replay** in the canvas toolbar runs the chart's entrance animation again, so you can judge the motion without reloading. Below the `lg` breakpoint the inline preview controls (width, **Edit chart elements** and **Preview through year**) move into a **Preview options** popover at the end of the toolbar; Undo, Redo and Replay stay in the row.
+**Replay** in the canvas toolbar plays the sequence or runs the chart's entrance animation again, so you can judge the motion without reloading. Below the `lg` breakpoint the inline preview controls (width, **Edit chart elements** and **Preview through year**) move into a **Preview options** popover at the end of the toolbar; Undo, Redo and Replay stay in the row.
 
 The chart supports hover previews, pinning up to two observations, arrow-key navigation, Enter to pin, and Escape to clear. Pinned observations are listed under **Observation details**. Map and table activation pins one observation, cleared when the document changes. Aggregate groups are identified explicitly. A selection without persistent identity does not silently survive a data revision.
 
@@ -72,7 +80,7 @@ Suggestions on the Chart type tab use chosen field roles and deterministic rules
 
 | Output | Preserves |
 | --- | --- |
-| Document menu → **Download project** | A version 2 `.studio.json` (version 3 for a map) with the source rows and metadata, recipe, chart type, OpenChart spec and published-data policy |
+| Document menu → **Download project** | A version 2 `.studio.json` (version 3 for a map, version 4 for a sequence) with the source rows and metadata, recipe, chart type, OpenChart spec and published-data policy |
 | Document menu → **View JSON** → **Download JSON** | The OpenChart spec and the data it uses |
 | Data step → **Download** → **Source data as CSV** or **as JSON** | Complete source rows |
 | Publish step → **Download data** | The published columns from all prepared rows, independent of the year preview and table pagination |

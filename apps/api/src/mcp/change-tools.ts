@@ -23,7 +23,8 @@ import {
 import type { StudioProject } from '@openstudio/core/project';
 import { StaleWriteError } from '@openstudio/library/errors';
 import { readLiveChart, resolveChartId, saveChart } from './chart-target';
-import { operationFailure, writeResult } from './results';
+import { measuredReport } from './render';
+import { operationFailure, reportParts, textResult, writeResult } from './results';
 import { rowsText } from './rows-csv';
 import type { ToolContext } from './run';
 
@@ -163,8 +164,34 @@ async function savedResult(
   });
 }
 
+/** Resolve a proposed batch against exactly the version read by the agent. */
+async function previewChanges(
+  context: ToolContext,
+  id: string,
+  calls: OperationCall[],
+  revision: number | undefined,
+): Promise<CallToolResult> {
+  const current = await readLiveChart(context, id);
+  if (current.revision !== revision)
+    throw new StaleWriteError(
+      'The chart has changed. Read it again with read_chart.',
+      current.record.meta,
+    );
+  const applied = await applyCalls(current.project, calls, context);
+  if (!applied.ok) return operationFailure(applied.failure, context.logger, applied.call);
+  const project = await context.boundaries.attachedCopy(applied.project);
+  return textResult(
+    'Preview only. No changes saved.',
+    ...reportParts(project, measuredReport(project, context.render)),
+  );
+}
+
 /** Only the opt-in assistant operation set can be called through change_chart. */
-export async function changeChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
+export async function changeChart(
+  input: unknown,
+  context: ToolContext,
+  preview = false,
+): Promise<CallToolResult> {
   try {
     const value = readObject(input, []);
     const options = writeOptions(value);
@@ -186,7 +213,16 @@ export async function changeChart(input: unknown, context: ToolContext): Promise
         );
       calls.push({ name: tool.operation, input: readObject(item, 'input') });
     }
-    const id = resolveChartId({ id: readOptional(value, 'id', readString) }, context);
+    const suppliedId = readOptional(value, 'id', readString);
+    if (
+      (preview || calls.some((c) => c.name.startsWith('sequence.'))) &&
+      (!suppliedId || options.revision === undefined)
+    )
+      throw new OperationInputError(
+        'Read the chart first and supply its id and revision for sequence changes.',
+      );
+    const id = resolveChartId({ id: suppliedId }, context);
+    if (preview) return previewChanges(context, id, calls, options.revision);
     const saved = await applyAndSave(context, id, calls, options);
     return saved.ok
       ? savedResult(context, id, saved, options.image)

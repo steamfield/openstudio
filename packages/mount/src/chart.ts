@@ -10,6 +10,7 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
   let current = chartOf(spec);
   if (!current) throw new Error('The visualization requires a chart spec.');
   const chart = createChart(container, current, {
+    sequence: options.binding,
     darkMode: options.darkMode,
     interaction: options.interaction,
     selectionColor: options.selectionColor,
@@ -19,6 +20,10 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
     onDeselect: options.onDeselect,
     onPlacementToolChange: options.onPlacementToolChange,
   });
+  if (options.binding && !chart.sequence) {
+    chart.destroy();
+    throw new Error('The sequence does not fit this chart. Check its steps and data.');
+  }
   let reader: ReaderController | null = null;
   let readerGeneration = 0;
   const stopReader = () => {
@@ -80,7 +85,8 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
       reader?.clear();
     },
     replay() {
-      chart.replayEntrance();
+      if (chart.sequence) chart.sequence.replay();
+      else chart.replayEntrance();
     },
     setDarkMode(mode) {
       chart.setTheme({ darkMode: mode });

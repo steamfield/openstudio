@@ -138,6 +138,9 @@ export { refineChecks } from './fixtures/hand-editable-refine-checks';
 
 /** The other destination control cases. */
 export const otherChecks: Partial<Record<OperationName, Check[]>> = {
+  'sequence.set': [{ role: 'button', name: 'Edit steps', value: 'Edit steps' }],
+  'sequence.edit': [{ role: 'button', name: 'Edit steps', value: 'Edit steps' }],
+  'sequence.remove': [{ role: 'button', name: 'Create sequence', value: 'Create sequence' }],
   'chartType.choose': [
     { role: 'row', name: 'Bar', scope: { role: 'grid', name: /^Bars(?: |$)/ }, value: true },
   ],

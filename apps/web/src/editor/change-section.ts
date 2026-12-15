@@ -36,6 +36,7 @@ const AREA_PLACE: Readonly<Record<string, ChangePlace>> = {
   data: { route: { name: 'data' } },
   document: { route: null },
   labels: { route: { name: 'visualize', tab: 'refine' }, section: 'labels' },
+  sequence: { route: { name: 'visualize', tab: 'layout' }, section: 'appearance' },
   layout: { route: { name: 'visualize', tab: 'layout' }, section: 'appearance' },
   legend: { route: { name: 'visualize', tab: 'refine' }, section: 'legend' },
   lines: { route: { name: 'visualize', tab: 'refine' }, section: 'lines' },

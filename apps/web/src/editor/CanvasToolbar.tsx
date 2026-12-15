@@ -6,6 +6,7 @@ import { type JSX, useId } from 'react';
 import { Button, NumberField, Segmented, type SegmentedOption, Select } from '../ui';
 import { useEditor } from './EditorProvider';
 import { HistoryButtons } from './HistoryButtons';
+import { SequenceLauncher } from './SequenceLauncher';
 import { deskHint } from './state/selectors';
 import { PREVIEW_WIDTH_RANGE } from './state/state';
 
@@ -102,13 +103,17 @@ function HeightControls({
 
 /** Undo, redo and replay. */
 function HistoryControls(): JSX.Element {
-  const { dispatch } = useEditor();
+  const { dispatch, state } = useEditor();
   return (
     <div className="flex items-center gap-1">
       <HistoryButtons />
-      <Button variant="ghost" onPress={() => dispatch({ type: 'replayed' })}>
-        Replay
-      </Button>
+      {state.history.present.sequence ? (
+        <SequenceLauncher toolbar />
+      ) : (
+        <Button variant="ghost" onPress={() => dispatch({ type: 'replayed' })}>
+          Replay
+        </Button>
+      )}
     </div>
   );
 }
@@ -141,7 +146,7 @@ function useShowYear(): boolean {
 
 /** Preview width, guidance, history and the preview year. @throws Never. */
 export function CanvasToolbar({ draftHeight }: { draftHeight?: number }): JSX.Element {
-  const { isChart, isTable, hasData, route } = useEditor();
+  const { isChart, isTable, hasData, route, state } = useEditor();
   const showYear = useShowYear();
   const captionId = useId();
   const reasonId = useId();
@@ -159,7 +164,13 @@ export function CanvasToolbar({ draftHeight }: { draftHeight?: number }): JSX.El
         <p className="type-caption flex flex-wrap gap-x-2 text-muted">
           {isChart && hasData && <span>{deskHint(route)}</span>}
           {isTable && <span id={reasonId}>{TABLE_HEIGHT_REASON}</span>}
-          {showYear && <span id={captionId}>{YEAR_CAPTION}</span>}
+          {showYear && (
+            <span id={captionId}>
+              {state.history.present.sequence
+                ? 'Steps and image exports use all years.'
+                : YEAR_CAPTION}
+            </span>
+          )}
         </p>
       )}
     </div>

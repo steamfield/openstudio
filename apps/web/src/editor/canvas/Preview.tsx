@@ -26,6 +26,9 @@ import type { PreviewHandle, PreviewProps } from './preview-contract';
 import { useControlledSelection } from './useControlledSelection';
 import { useTableColumnSelect } from './useTableColumnSelect';
 
+// Both mounts must measure chart labels with the same fonts and CSS reset.
+export const CHART_HOST_CLASSES = 'studio-chart font-chart';
+
 /** The supported spec guard and type used by preview callers. @throws Never. */
 export { isSupported, type SupportedSpec } from '@openstudio/core/spec-kind';
 /** Imperative preview controls. @throws Never. */
@@ -222,7 +225,8 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
       )}
       <div
         className={classes(
-          'studio-chart w-full min-w-0 min-h-0 font-chart',
+          CHART_HOST_CLASSES,
+          'w-full min-w-0 min-h-0',
           !('height' in spec && spec.height !== undefined) && 'data-[kind=map]:h-map',
         )}
         data-kind={kind}

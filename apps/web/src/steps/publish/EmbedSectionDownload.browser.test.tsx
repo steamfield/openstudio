@@ -62,14 +62,19 @@ for (const kind of ['chart', 'map'] as const) {
     const files = await folder(studio);
     for (const path of ['embed.js', 'runtime/runtime.js', 'runtime/openchart.css'])
       expect(files[`rates-growth/${path}`]).toBeDefined();
-    for (const { path } of manifest.files.filter(({ path }) => path.startsWith('runtime/'))) {
+    const ordinary = manifest.files.filter((file) => !file.sequenceOnly);
+    expect(manifest.files.filter((file) => file.sequenceOnly).map((file) => file.path)).toEqual([
+      expect.stringMatching(/^runtime\/controls-/),
+      expect.stringMatching(/^runtime\/sequence-/),
+    ]);
+    for (const { path } of ordinary.filter(({ path }) => path.startsWith('runtime/'))) {
       const served = new Uint8Array(await (await fetch(embedAssetURL(path))).arrayBuffer());
       expect(files[`rates-growth/${path}`]).toEqual(served);
     }
     expect(Object.keys(files).sort()).toEqual(
       [
         'index.html',
-        ...manifest.files.map(({ path }) => path),
+        ...ordinary.map(({ path }) => path),
         'fonts/fonts.css',
         'fonts/font-1.woff2',
         'fallback.png',

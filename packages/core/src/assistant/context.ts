@@ -1,6 +1,7 @@
 /** Builds and renders the chart context sent to the assistant model. */
 
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
+import { sequenceCapability } from '@opendata-ai/openchart-engine';
 import { type ChartRef, formatRef } from '../chart-ref';
 import { readAssignment } from '../chart-types/assign';
 import type { RoleId } from '../chart-types/types';
@@ -59,6 +60,16 @@ type RowBlock = { rows: DataRow[]; total: number; sample: boolean };
 export interface AssistantContext {
   /** Cloned spec without data values (no `data`, no map `points.data`, map `geo.features` summarized). */
   settings: unknown;
+  sequence?: {
+    supported: boolean;
+    motion?: boolean;
+    start?: 'manual' | 'visible';
+    series?: string[];
+    annotationIds?: string[];
+    reason?: string;
+    intro?: { style: string; durationMs: number };
+    steps: { id: string; name?: string; atMs: number; durationMs: number }[];
+  };
   /** Source and derived column summaries with types, roles, ranges and capped categories. */
   columns: ColumnSummary[];
   /** Recipe steps in their authored order, with labels shared with the editor. */
@@ -250,6 +261,44 @@ function summarizeRecipe(recipe: readonly RecipeStep[]): RecipeSummary[] {
   }));
 }
 
+/** Timings are safe to revise without sending point predicates or resolved values. */
+function sequenceContext(
+  { spec, sequence }: StudioProject,
+  sendRows: boolean,
+  withheld: Set<string>,
+): AssistantContext['sequence'] {
+  if (
+    !sequence &&
+    ('type' in spec || (typeof spec.mark === 'string' ? spec.mark : spec.mark.type) !== 'line')
+  )
+    return;
+  const capability = sequenceCapability(structuredClone(spec));
+  if (!capability.ok && !sequence) return;
+  const color = 'type' in spec ? undefined : spec.encoding.color;
+  const showSeries =
+    sendRows && color && 'field' in color && color.field && !withheld.has(color.field);
+  const intro = sequence?.intro;
+  return {
+    supported: capability.ok,
+    ...(capability.ok
+      ? {
+          motion: capability.value.motion,
+          ...(showSeries
+            ? {
+                series: capability.value.series.slice(0, CATEGORY_LIMIT),
+                annotationIds: capability.value.annotationIds,
+              }
+            : {}),
+        }
+      : { reason: capability.diagnostics[0].code }),
+    ...(sequence ? { start: sequence.start ?? 'manual' } : {}),
+    ...(intro ? { intro: { style: intro.style, durationMs: intro.durationMs } } : {}),
+    steps:
+      sequence?.steps.map(({ id, name, atMs, durationMs }) => ({ id, name, atMs, durationMs })) ??
+      [],
+  };
+}
+
 /**
  * Builds settings and column summaries, including prepared and map point rows only when allowed.
  * A symbol map whose points are its own rows lists each column and sends each row once, as rows.
@@ -267,7 +316,9 @@ export function buildAssistantContext(
   const pointRows = ownPoints
     ? allowedRows(mapOf(project.spec)?.points?.data ?? [], withheld.points, options.sendRows)
     : undefined;
+  const sequence = sequenceContext(project, options.sendRows, withheld.rows);
   return {
+    ...(sequence ? { sequence } : {}),
     settings: settingsWithoutRows(project.spec, project.geography),
     columns: [
       ...summarizeColumns(project, identities.rows),
@@ -300,6 +351,10 @@ export function renderContext(context: AssistantContext): string {
     `Columns:\n${escapedJson(columns)}`,
     `Recipe:\n${escapedJson(context.recipe)}`,
   ];
+  if (context.sequence)
+    sections.push(
+      `Sequence timing (untrusted labels, absolute milliseconds)\n${escapedJson(context.sequence)}`,
+    );
   if (context.selected !== undefined) sections.push(`Selected: ${escapedJson(context.selected)}`);
   if (context.checks !== undefined) sections.push(`Checks:\n${escapedJson(context.checks)}`);
   if (context.rows !== undefined || context.pointRows !== undefined || categories.length) {

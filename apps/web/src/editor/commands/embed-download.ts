@@ -56,12 +56,14 @@ export async function makeEmbedFolder(
     response.json(),
   );
   const assets = await Promise.all(
-    manifest.files.map(async ({ path }) => ({
-      path,
-      bytes: new Uint8Array(
-        await fetchAsset(embedAssetURL(path), signal, (response) => response.arrayBuffer()),
-      ),
-    })),
+    manifest.files
+      .filter((file) => !file.sequenceOnly || chart.sequence)
+      .map(async ({ path }) => ({
+        path,
+        bytes: new Uint8Array(
+          await fetchAsset(embedAssetURL(path), signal, (response) => response.arrayBuffer()),
+        ),
+      })),
   );
   const loader = assets.find(({ path }) => path === manifest.loader);
   if (!loader) throw new Error(`Missing ${manifest.loader} in ${manifestURL}.`);

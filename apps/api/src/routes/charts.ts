@@ -33,8 +33,11 @@ function savedBody(text: string): string {
     throw cause;
   }
   const sent = JSON.parse(text) as Record<string, unknown>;
-  // A map written by an earlier build at version 2 is stored at the version its shape needs.
-  const version = sent.version === 2 ? savedFormatVersion(project) : sent.version;
+  // Upgrade older envelopes carrying geography or a sequence before storing them.
+  const version =
+    sent.version === 2 || (sent.version === 3 && project.sequence)
+      ? savedFormatVersion(project)
+      : sent.version;
   if (withoutBundledGeometry(project) === project && sent.version === version) return text;
   // Strip the spec as the client wrote it, not as parsing normalized it.
   const { spec } = withoutBundledGeometry({ ...project, spec: sent.spec as StudioProject['spec'] });

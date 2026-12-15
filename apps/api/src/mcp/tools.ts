@@ -26,6 +26,9 @@ const write = {
   revision: z.number().int().positive().optional().describe('Refuse if this revision has changed.'),
   image: z.boolean().optional().describe('Include a PNG with the report (default true).'),
 };
+const operations = z
+  .array(z.strictObject({ name: z.string(), input: z.record(z.string(), z.unknown()) }))
+  .min(1);
 const data = {
   csv: z
     .string()
@@ -138,12 +141,10 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'change_chart',
     description:
-      'Apply operation calls in order as one all-or-nothing chart change. Use list_operations to find allowed calls; returns change labels, any notice, the new revision and a render report.',
+      'Apply operation calls in order as one all-or-nothing chart change. Sequence changes require id and revision from read_chart. Use list_operations for allowed calls and check_chart to preview the change before saving.',
     inputSchema: z.strictObject({
       ...write,
-      operations: z
-        .array(z.strictObject({ name: z.string(), input: z.record(z.string(), z.unknown()) }))
-        .min(1),
+      operations,
     }),
     handler: changeChart,
   },
@@ -184,8 +185,12 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'check_chart',
     description:
-      'Check a chart and return its text render report at chart size and Phone (320 x 400). Use this to inspect layout and warnings; chart size defaults to 768 x 480 and may differ from the live preview.',
-    inputSchema: z.strictObject(target),
+      'Check a chart and return its text render report at chart size and Phone (320 x 400). Supply operations with id and revision to preview an edit without saving. Sequence reports include settled timings and domains.',
+    inputSchema: z.strictObject({
+      ...target,
+      revision: write.revision,
+      operations: operations.optional(),
+    }),
     handler: checkChart,
   },
   {

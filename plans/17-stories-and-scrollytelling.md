@@ -1,16 +1,16 @@
 # 17. Stories and scrollytelling
 
-> **Status:** DRAFT
+> **Status:** DRAFT, aligned with [timed sequences](29-timed-chart-sequences.md) on 2026-12-14
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 3 (beyond Datawrapper)
-> **Depends on:** 07 (annotations), 11 (embed runtime), 13 (publishing), 21 (story runtime verification)
+> **Depends on:** 07 (annotations), 11 (embed runtime), 13 (publishing), 21 (story runtime verification), 29 (shared step model and editor)
 > **Size:** L
 > **Design boards:** none yet on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z). Add boards there before interface work starts.
 
 ## TL;DR
 
-Let an author turn one chart into a sequence of steps, each with a caption and a change to the chart, and publish it as a slideshow or as a scrolling story. This is Flourish's signature feature and Datawrapper has no equivalent. OpenChart already ships a story runtime, so the work is the authoring experience.
+Let readers move through a chart with Next, Previous or scroll. Each step has a caption and a target view. [Plan 29](29-timed-chart-sequences.md) supplies the shared steps and timed playback. This plan adds reader navigation, captions and page layout. [Plan 23](23-animated-chart-changes.md) covers how OpenChart animates ordinary updates.
 
 ## Problem
 
@@ -24,15 +24,13 @@ A chart in OpenStudio is a single frame. An author who wants to guide readers th
 
 ### Evidence
 
-- OpenStudio has no steps or sequences. The nearest thing is the "Preview through" slider, which reveals a time series up to a chosen date for the author only (`src/Workbench.tsx:115-141`, `:598-620`).
-- OpenChart ships `@opendata-ai/openchart-vanilla/story` with `createChartStory`, `createScrollDriver`, and `StorySpec`, `StoryStep` and `StorySpecPatch` types. The editor uses none of it.
-- Flourish stories are slide sequences across visualization states and are available on the free plan. Scrollytelling is limited to the quote-only Publisher plan and above.
-- Datawrapper has no stories or scrollytelling.
-- Custom scrollytelling is one of the most common requests newsroom developers get, and each one is a bespoke build (assumption from industry practice).
+- The editor has Replay and “Preview through year” in [CanvasToolbar](../apps/web/src/editor/CanvasToolbar.tsx). Neither saves a reader journey.
+- OpenChart 9.17.0 ships `createChartStory` and `createScrollDriver`. Its story patches accumulate. A later step that omits an earlier override would inherit it, so the shared base-relative views need an adapter or a new driver.
+- [Flourish](https://helpcenter.flourish.studio/hc/en-us/articles/8761559998351-Creating-a-story) demonstrates the duplicate-and-edit pattern. Demand for a scrolling format here still needs testing.
 
 ### Why now
 
-It is Phase 3 because it is not needed to replace Datawrapper. It comes first in Phase 3 because the runtime exists, the embed and publishing pipeline exists, and it is the feature where OpenStudio can clearly pass both incumbents: Flourish gates scrollytelling to its top plans.
+Timed charts give authors a way to save the views. A reporter can use those same views to let readers set their own pace. Prototype the reading experience alongside 29 and ship it once the common editor and embed path work.
 
 ## Solution
 
@@ -45,11 +43,11 @@ When my chart has more than one thing to say, I want to walk readers through it 
 
 ### Core experience
 
-Any chart can become a story. In the editor, a "Story" strip appears along the bottom of the canvas with the chart's steps as thumbnails. The first step is the chart as it is.
+On a supported chart, open **Steps** below the canvas. Choose **Slideshow** or **Scrolling story**. Start with the settled intro, then add, duplicate, reorder or delete steps as in [29](29-timed-chart-sequences.md). Write captions beside the selected view. Editing **Base chart** changes every view that follows the edited setting.
 
-To add a step the author presses "Add step", then changes the chart the way they normally would: highlight a series, add or remove an annotation, change the axis range, filter to some categories, or reveal the data up to a date. The step records what is different from the base chart. The author writes a caption for the step in a field beside the strip.
+Story formats extend the available view controls with highlight, category filters and a reveal through a date. Each step stores typed differences from the base. Copy the preceding view when adding a step. Selecting an existing step always shows the same target, including after a jump backwards.
 
-Clicking a thumbnail shows that step; a Play button runs through them with the transitions readers will see. Steps can be reordered, duplicated and deleted. A change made on the first step (a corrected title, a new color) flows to every step that did not override it.
+Use Next and Previous to preview a slideshow and scroll to preview the pinned page. Changing formats retains the same IDs, captions and timing. Timed mode ignores captions for navigation. Reader-driven formats ignore start times and use the destination transition duration. Flag incompatible steps before switching formats.
 
 In the Publish step the author chooses a format. Slideshow shows the chart with the caption and next and previous controls, and works in any embed. Scrolling story pins the chart while captions scroll past it, each one triggering its step; it is published as a standalone page and as an embed for CMSs that allow full-width blocks.
 
@@ -57,14 +55,14 @@ On a phone the scrolling story places captions over the lower part of the pinned
 
 #### Entry point
 
-"Add story steps" in the canvas toolbar opens the Story strip. A chart that already has steps shows the strip whenever it is open.
+Use **Steps** in the canvas toolbar. The same strip opens for a timed chart and a story. Format determines whether the inspector offers timing, captions or both.
 
 #### Happy path
 
 1. The author has a line chart of five countries. They press "Add step".
 2. They highlight one country and add an annotation at its peak. Caption: "Portugal's rate fell fastest after 2015."
 3. They add a third step, set the x axis to 2019 to 2024 and write a second caption.
-4. They press Play and watch the three steps animate.
+4. They preview all three views, then go back to check the second caption.
 5. In Publish they choose Scrolling story, publish, and paste the embed.
 
 #### Error states
@@ -72,7 +70,7 @@ On a phone the scrolling story places captions over the lower part of the pinned
 | Error | User sees | Recovery |
 | --- | --- | --- |
 | A step refers to a series or column that was later removed | The step is flagged in the strip with what is missing | Edit or delete the step |
-| A step changes something that cannot animate (a different chart type) | The step is allowed and marked "switches without transition" | Accept, or keep the type |
+| A story-only step cannot play in Timed | The step names the unsupported change | Keep this format or edit the step before switching |
 | New data arrives through live data and a step's annotation anchor no longer exists | The story is not republished; the owner is notified, as in RFC 14 | Fix the step |
 | The CMS column is too narrow for a scrolling story | The embed falls back to the slideshow layout below a set width | None needed |
 
@@ -81,7 +79,7 @@ On a phone the scrolling story places captions over the lower part of the pinned
 - Not a slide tool. No free-form layouts, images or text slides in v1.
 - Not a page builder. A story is one chart with steps.
 - Not video. Export to video or GIF is a Should.
-- Not audio narration or timed autoplay.
+- Audio narration is deferred. Timed playback belongs to [29](29-timed-chart-sequences.md).
 
 ## Research
 
@@ -102,10 +100,10 @@ Authors who know Flourish expect "capture this state as a slide". The model wort
 
 ### Must have (v1)
 
-- [ ] Story strip with add, reorder, duplicate and delete
+- [ ] Shared Steps strip from 29 with a caption field and format choice
 - [ ] Steps that record highlight, annotations, axis range, category filter and time cutoff as differences from the base chart
 - [ ] Caption per step
-- [ ] Play preview with the reader's transitions
+- [ ] Preview with the reader's navigation and transitions
 - [ ] Slideshow output in the embed and standalone page
 - [ ] Scrolling story output as a standalone page and embed, with a phone layout
 - [ ] Reduced-motion and no-script fallbacks
@@ -121,7 +119,7 @@ Authors who know Flourish expect "capture this state as a slide". The model wort
 ### Won't have (this version)
 
 - [ ] Text-only or image slides. That is a presentation tool; a story here is a chart with steps.
-- [ ] Audio, autoplay timing, branching. Each needs its own authoring interface and none serves the core job.
+- [ ] Audio or branching. Timed playback uses the driver in 29.
 - [ ] Multi-column story layouts. One pinned chart with scrolling captions is the layout readers already know.
 
 ## Success criteria
@@ -139,7 +137,7 @@ Authors who know Flourish expect "capture this state as a slide". The model wort
 | Assumption | Confidence | Validation plan |
 | --- | --- | --- |
 | OpenChart's story runtime supports the step changes listed under Must | Medium | Build one story by hand with `createChartStory` for each change type before designing the strip |
-| Authors understand "a step is a difference from the base" | Medium | Prototype test with five authors; the fallback is full snapshots per step |
+| Authors understand which settings follow the base | Medium | Prototype the shared inspector with five authors and test a base edit after reordering |
 
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
@@ -149,7 +147,6 @@ Authors who know Flourish expect "capture this state as a slide". The model wort
 
 ## Open questions
 
-- [ ] Does a story live inside a chart project, or is it its own library item that references charts? Inside the chart is simpler and matches v1 scope; a separate item is needed once stories span charts.
 - [ ] Should captions support links and emphasis, or plain text only?
 
 ## Handoff
@@ -161,20 +158,16 @@ Authors who know Flourish expect "capture this state as a slide". The model wort
 **Scope:** the Must have list above; the Won't have list is the boundary.
 **Success criteria:** authoring time, no developer, reader performance, robust base edits, fallbacks (targets in the table above).
 
-Where to start:
+Start with the shared `project.sequence` in [29](29-timed-chart-sequences.md). Keep the existing reserved `story` array opaque. Add captions keyed to the reserved `intro` ID and subsequent step IDs and extend the view schema with the story controls. Let the same operations, inspector and assistant edit them.
 
-1. Read the `StorySpec`, `StoryStep` and `StorySpecPatch` types in `@opendata-ai/openchart-vanilla/story` and build a three-step story by hand to learn what patches animate.
-2. Add an optional `story` section to the project envelope holding steps as patches against the base spec. Derive the patch for a step by diffing the edited spec against the base.
-3. Add an "editing step N" mode to the editor state so the existing controls write to the step's patch instead of the base.
-4. Extend the embed runtime from RFC 11 with a story entry that loads `createChartStory`, and a scroll entry using `createScrollDriver`, each loaded only for stories.
-5. Replace the "Preview through" slider with the time cutoff step change.
+The [division of work in 29](29-timed-chart-sequences.md#where-the-work-belongs) also applies here. Studio owns the captions and page layout. Map the index from `createScrollDriver` to the stable step ID and let OpenChart resolve and draw that view. Verify jumps in both directions against the resolved target, especially when a previous view hid a series. Never pass base-relative overrides straight to cumulative `StoryStep.spec`. Load reader navigation and pinned layout only for story output. Keep the temporary preview year separate from a saved time cutoff.
 
 Technical constraints: story code must not add weight to ordinary chart embeds.
 
-Dependencies: OpenChart's story module, annotations from RFC 07, the embed runtime from RFC 11, and publishing from RFC 13 for hosted stories.
+Use the shared model and editor in 29, OpenChart’s story module, annotations from 07, the embed runtime from 11 and publishing from 13 for hosted stories.
 
 ### For design (ce:design)
 
 Experience qualities: effortless, powerful.
 Reference products: Keynote's Magic Move for the authoring model, Flourish stories for transitions, The Pudding and Reuters Graphics for scrolling layouts.
-Key interactions: adding a step, the indication of which step is being edited, Play, and the phone layout of the scrolling story.
+Key interactions: adding a step, the indication of which step is being edited, reader navigation, and the phone layout of the scrolling story.

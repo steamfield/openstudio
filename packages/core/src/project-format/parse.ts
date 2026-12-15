@@ -3,7 +3,11 @@
  * envelope, dispatches on `version`, and keeps reserved and unknown fields.
  */
 
-import { type ValidationResult, validateSpec } from '@opendata-ai/openchart-engine';
+import {
+  type ValidationResult,
+  validateSequence,
+  validateSpec,
+} from '@opendata-ai/openchart-engine';
 import { deriveChartType } from '../chart-type';
 import { MAX_IMPORT_ROWS } from '../document';
 import { ImportRefusedError, ProjectFormatError } from '../errors';
@@ -11,6 +15,7 @@ import { STEP_KINDS } from '../recipe/kinds';
 import { isStepKind } from '../recipe/kinds/types';
 import { checkStepOrder } from '../recipe/order';
 import type { RecipeStep } from '../recipe/types';
+import { sequenceProblem } from '../sequence';
 import { isSupported, type SupportedSpec } from '../spec-kind';
 import { readAnnotationLists, withAnnotationIds } from './annotation-ids';
 import { checkProjectExtensions, isPlainObject, isPlainObjectList } from './fields';
@@ -121,6 +126,10 @@ function checkV2Fields(
     throw new ProjectFormatError(`The project's "writtenBy" field must be text.`);
   checkRecipe(recipe, writtenBy);
   checkProjectExtensions(project);
+  if (project.sequence !== undefined) {
+    const checked = validateSequence(project.sequence);
+    if (!checked.ok) throw new ProjectFormatError(sequenceProblem(checked.diagnostics[0]));
+  }
   readAnnotationLists(checkedSpec(validateSpec(project.spec)));
   checkSource(project);
 }
@@ -144,7 +153,7 @@ function readEnvelope(value: unknown): StudioProjectV2 {
   if (version === 1) return migrateV1(value);
   // Version 3 is version 2's shape with a map's saved form (`savedFormatVersion`); a version 2
   // file with a `geography`, written while maps were being built, reads the same way.
-  if (version === 2 || version === 3) {
+  if (version === 2 || version === 3 || version === 4) {
     checkV2Fields(value);
     return {
       ...value,
@@ -161,12 +170,12 @@ function readEnvelope(value: unknown): StudioProjectV2 {
 }
 
 /**
- * The in-memory (version 2) project `value` holds: a version 2 or 3 envelope with its chart type derived (unknown
+ * The in-memory (version 2) project `value` holds: a version 2, 3 or 4 envelope with its chart type derived (unknown
  * top-level keys and reserved fields kept verbatim), a version 1 envelope
  * migrated, or a plain OpenChart spec wrapped as a new project with a derived
  * `chartType`. Whatever the version, every annotation in the base chart and
  * its breakpoint overrides comes back with a usable id.
- * @throws NewerProjectError when `version` is above 3 or a newer writer saved unsupported recipe kinds or fields.
+ * @throws NewerProjectError when `version` is above 4 or a newer writer saved unsupported recipe kinds or fields.
  * @throws {ProjectUpgradeError} When a version 1 envelope fails to migrate.
  * @throws {ProjectFormatError} When the version, spec, or a project field is invalid.
  */

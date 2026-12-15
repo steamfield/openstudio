@@ -38,6 +38,9 @@ const EXPECTED_STRUCTURE_OPERATIONS = [
   'recipe.setFilter',
   'recipe.setSort',
   'recipe.stack',
+  'sequence.edit',
+  'sequence.remove',
+  'sequence.set',
   'table.setPhoneLayout',
   'table.setRowsPerPage',
   'table.setSearch',
@@ -269,7 +272,7 @@ const boundaries: Partial<Record<OperationName, Boundary[]>> = {
 };
 
 describe('structure tool specs', () => {
-  it('exposes the exact allowlist of 49 structure operations', () => {
+  it('exposes the exact allowlist of 52 structure operations', () => {
     expect(Object.keys(STRUCTURE_GROUP).sort()).toEqual([...EXPECTED_STRUCTURE_OPERATIONS]);
   });
 

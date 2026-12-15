@@ -1,6 +1,7 @@
 /** Assistant context: chart and table settings, map geometry stripping, empty contexts and transcript reply targeting. */
 import { expect, it } from 'vitest';
 import { fixture } from '../../test/assistant-fixtures';
+import { monthlyRates, springSequence } from '../../test/generate/sequence';
 import { dataTable } from '../../test/generate/tables-custom';
 import { prepareProject } from '../project';
 import { buildAssistantContext, renderContext } from './context';
@@ -297,4 +298,25 @@ it('strips comparison rows while keeping the other drawing and override settings
     recipe: [],
   });
   expect(project).toEqual(original);
+});
+
+it('offers sequence timing for revision with rows off, without anchors, fitted bounds or note text', () => {
+  const base = monthlyRates();
+  const sequence = springSequence();
+  const data = buildAssistantContext({ ...base, sequence }, { sendRows: false });
+  expect(data.sequence).toEqual({
+    supported: true,
+    motion: base.spec.animation !== false,
+    start: 'visible',
+    intro: { style: 'draw', durationMs: 1200 },
+    steps: sequence.steps.map(({ id, name, atMs, durationMs }) => ({ id, name, atMs, durationMs })),
+  });
+  expect(renderContext(data)).not.toContain('April low');
+  expect(buildAssistantContext(base, { sendRows: true }).sequence).toEqual({
+    supported: true,
+    motion: base.spec.animation !== false,
+    series: ['South', 'North', 'West'],
+    annotationIds: [],
+    steps: [],
+  });
 });

@@ -1,6 +1,8 @@
 /** The loaded OpenChart renderer and its kind-specific lifecycle. */
+
 import type { ChartLayout } from '@opendata-ai/openchart-core';
 import type { ChartInstance, GeoMapInstance, TableInstance } from '@opendata-ai/openchart-vanilla';
+import type { SequenceBinding } from '@opendata-ai/openchart-vanilla/sequence';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import type { MountedVisualization, MountOptions } from './index';
 
@@ -26,6 +28,7 @@ export interface Renderer {
 
 /** Host options plus signals for draws and failures raised by a renderer. */
 export interface RendererOptions extends MountOptions {
+  binding?: SequenceBinding;
   drawn(): void;
   failed(reason: unknown): void;
 }

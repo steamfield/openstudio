@@ -11,8 +11,10 @@ import {
 } from '@openstudio/core/export-options';
 import { readOptional, readString } from '@openstudio/core/operations/define';
 import { OperationInputError } from '@openstudio/core/operations/types';
+import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import { changeChart } from './change-tools';
 import { readLiveChart, resolveChartId } from './chart-target';
 import { renderRefusal } from './map-weight';
 import { measuredReport, pngResult } from './render';
@@ -20,6 +22,8 @@ import { agentInput, operationFailure, reportParts, textResult } from './results
 import type { ToolContext } from './run';
 
 export async function checkChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
+  if (isPlainObject(input) && input.operations !== undefined)
+    return changeChart(input, context, true);
   const id = resolveChartId({ id: readOptional(input, 'id', readString) }, context);
   const project = await attachedChart(context, id);
   return textResult(...reportParts(project, measuredReport(project, context.render)));

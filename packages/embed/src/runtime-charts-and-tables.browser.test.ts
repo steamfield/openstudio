@@ -1,3 +1,5 @@
+import { embedDocument } from '@openstudio/core/embed-document';
+import { monthlyRates, springSequence } from '@openstudio/core/test/generate/sequence';
 /** Reader behavior of the embed runtime for charts and tables: first draw, malformed documents, fallback height and failures after drawing. */
 import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import '@opendata-ai/openchart-vanilla/styles.css';
@@ -146,4 +148,27 @@ test('a failure after the first draw destroys the mount and deliberately keeps t
   media.mockRestore();
   await commands.setEmbedColorScheme('light');
   expect([...host.childNodes]).toEqual([fallback]);
+});
+
+test('the shipped sequence uses the saved timing and returns to the full chart', async () => {
+  const sequence = springSequence();
+  sequence.start = 'manual';
+  sequence.steps[2].atMs = 7500;
+  const chart = embedDocument({ ...monthlyRates(), sequence }, { runtime: 'test', width: 640 });
+  const { script } = inline(chart.spec);
+  script.textContent = JSON.stringify(chart);
+  await boot();
+  const next = page.getByRole('button', { name: 'Next step' });
+  await expect.element(next).toBeVisible();
+  for (const name of ['Intro', 'Mark spring', 'Only North', 'Zoom to spring']) {
+    await next.click();
+    await expect.element(page.getByRole('status')).toHaveTextContent(name);
+  }
+  await expect.element(page.getByText('April low', { exact: true })).toBeVisible();
+  await expect.element(page.getByRole('slider', { name: 'Sequence time' })).toHaveValue('8500');
+  await page.getByRole('button', { name: 'Show full chart' }).click();
+  await expect
+    .element(page.getByLabelText('South: line with 12 data points', { exact: true }))
+    .toBeVisible();
+  await expect.element(page.getByText('April low', { exact: true })).not.toBeInTheDocument();
 });

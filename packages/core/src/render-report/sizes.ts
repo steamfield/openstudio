@@ -2,7 +2,7 @@ import type { StudioProject } from '../project';
 import type { ReportSize } from './report';
 
 /** Chart dimensions followed by the phone check size. */
-export function reportSizes(project: StudioProject): ReportSize[] {
+export function reportSizes(project: Pick<StudioProject, 'spec'>): ReportSize[] {
   const { spec } = project;
   return [
     {

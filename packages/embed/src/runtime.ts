@@ -125,12 +125,14 @@ function addDataLink(root: Document, container: HTMLElement) {
 export async function startEmbed(root: Document = document): Promise<() => void> {
   let mounted: MountedVisualization | undefined;
   let heights: ReturnType<typeof postHeights> | undefined;
+  let stopControls = () => {};
   let stopTheme = () => {};
   let failed = false;
   const container = root.getElementById('openstudio-embed');
   const fallback = container ? [...container.childNodes] : [];
   const stage = root.createElement('div');
   const stop = () => {
+    stopControls();
     stopTheme();
     heights?.stop();
     mounted?.destroy();
@@ -138,6 +140,7 @@ export async function startEmbed(root: Document = document): Promise<() => void>
   const fail = (cause: unknown) => {
     if (failed) return;
     failed = true;
+    stopControls();
     stopTheme();
     mounted?.destroy();
     container?.replaceChildren(...fallback);
@@ -157,8 +160,17 @@ export async function startEmbed(root: Document = document): Promise<() => void>
     // at 320 px a choropleth's title and legend leave too little room and the draw fails.
     stage.style.cssText =
       'position:absolute;left:0;top:0;visibility:hidden;width:100%;height:auto;';
+    // Sequence endpoints are measured together. Resolve the page's chart fonts
+    // before OpenChart captures any of those layouts, even under manual start.
+    if (chart.sequence && !params.has('static')) {
+      const results = await Promise.allSettled([...root.fonts].map((face) => face.load()));
+      for (const result of results)
+        if (result.status === 'rejected')
+          console.warn('OpenStudio embed: font unavailable', result.reason);
+    }
     container.append(stage);
     mounted = mountVisualization(stage, chart.spec, {
+      sequence: params.has('static') ? undefined : chart.sequence,
       interaction: 'read',
       reader: false,
       darkMode: chart.darkMode,
@@ -179,6 +191,11 @@ export async function startEmbed(root: Document = document): Promise<() => void>
     if (failed) return stop;
     stage.style.cssText = 'width:100%;';
     container.replaceChildren(stage);
+    if (mounted.sequence) {
+      const { addControls } = await import('./controls');
+      if (failed) return stop;
+      stopControls = addControls(container, chart, mounted.sequence);
+    }
     if (chart.getTheData) {
       addDataLink(root, container);
       styleDataLink(container, stage, params.has('transparent'));

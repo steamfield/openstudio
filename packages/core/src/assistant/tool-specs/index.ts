@@ -19,6 +19,7 @@ import { mapScaleToolSpecs } from './map-scale';
 import { mapSymbolsToolSpecs } from './map-symbols';
 import { markToolSpecs } from './mark';
 import { recipeToolSpecs } from './recipe';
+import { sequenceToolSpecs } from './sequence';
 import { sortingToolSpecs } from './sorting';
 import { tableToolSpecs } from './table';
 import { tableColumnToolSpecs } from './table-column';
@@ -82,6 +83,7 @@ export const STRUCTURE_GROUP: ToolSpecs = mergeToolSpecs(
   textToolSpecs,
   tooltipToolSpecs,
   layoutToolSpecs,
+  sequenceToolSpecs,
   themeToolSpecs,
   documentToolSpecs,
 );

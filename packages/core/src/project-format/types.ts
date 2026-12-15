@@ -1,4 +1,4 @@
-import type { DataRow, FieldMetadata, TableSpec } from '@opendata-ai/openchart-core';
+import type { DataRow, FieldMetadata, SequenceSpec, TableSpec } from '@opendata-ai/openchart-core';
 import type { QueryParam } from '../assistant/find-data';
 import type { ChartTypeId } from '../chart-type';
 import type { GeographyRef } from '../geography/types';
@@ -108,6 +108,8 @@ export interface StudioProjectV2 {
   linkedSource?: Reserved;
   /** Where the source rows came from, when the assistant fetched them from OpenData. */
   dataOrigin?: DataOrigin;
+  /** A timed companion to the prepared chart, saved in envelope v4. */
+  sequence?: SequenceSpec;
   /** RFC 17 story steps. */
   story?: readonly Reserved[];
   /** RFC 18 named tables. */

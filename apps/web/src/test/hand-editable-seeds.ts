@@ -12,6 +12,7 @@ import type { RecipeStep } from '@openstudio/core/recipe/types';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { CITY_DETAILS } from '@openstudio/core/test/fixtures/symbol-map-tables';
 import { chartProject } from '@openstudio/core/test/generate/charts';
+import { monthlyRates, springSequence } from '@openstudio/core/test/generate/sequence';
 import { dataTable, tableSpec } from '@openstudio/core/test/generate/tables-custom';
 
 const seedTypes: Partial<
@@ -258,6 +259,9 @@ const SETUP_CALLS: Partial<Record<OperationName, OperationCall>> = {
 
 /** Builds a project where the accepted example produces an observable transition. */
 export function seed(operation: OperationName): StudioProject {
+  if (operation === 'sequence.set') return monthlyRates();
+  if (operation === 'sequence.edit' || operation === 'sequence.remove')
+    return { ...monthlyRates(), sequence: springSequence() };
   const type = seedTypes[operation] ?? 'line';
   const lineRows = [
     {

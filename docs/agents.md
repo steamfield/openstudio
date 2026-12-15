@@ -90,10 +90,30 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | `replace_data` | Swaps the source data, optionally mapping old column names to new ones. |
 | `list_operations` | The operations `change_chart` accepts and the input each one takes, by area. |
 | `compute_rows` | Summaries and derived values from the chart's rows, without changing the chart. At most 50 rows back. |
-| `check_chart` | The text render report at chart size and at Phone (320 wide, saved height or 400). |
+| `check_chart` | The text render report at chart size and at Phone (320 wide, saved height or 400). Include operations, id and revision to preview a change without saving. |
 | `render_chart` | A PNG (default) or SVG at a size preset or explicit size, light or dark. |
 
 Agents change charts with the same operations as the in-app assistant, and `change_chart` accepts only the ones the assistant may use. Anything the agent makes can be opened and edited by hand, and anything you make can be changed by the agent.
+
+## Author a timed sequence
+
+Start with `read_chart` and `list_operations` with `{"area":"sequence"}`. Use a temporal line chart with a color series. Check available series and dates before choosing the target. If the chart has a sequence, preserve its IDs and use `sequence.edit` for timing. Replacing it with `sequence.set` needs `replace: true`. Use `sequence.remove` only to discard the whole sequence and its temporary notes.
+
+For a new sequence, pass the [version 1 example](../plans/29-timed-chart-sequences.md#the-proposed-spec) as `input.sequence` to `sequence.set`. Each step starts from the base chart. Repeat the filter and fitted Y domain when zooming to keep the same line isolated. An empty step spec restores the base. Times are absolute milliseconds from playback start.
+
+To move an existing Zoom to 7.5 seconds and keep the next start fixed, substitute the chart ID and revision you read and send this to `check_chart`.
+
+```json
+{
+  "id": "rates",
+  "revision": 12,
+  "operations": [
+    {"name": "sequence.edit", "input": {"stepId": "zoom", "atMs": 7500}}
+  ]
+}
+```
+
+Check the settled series, bounds and times at chart and phone sizes. Send the same request to `change_chart` to save. A stale revision means you must reread the chart and compare the user's intervening edits. The PNG shows the base chart. Open **Steps** in the editor to inspect motion.
 
 ## Save derived data
 

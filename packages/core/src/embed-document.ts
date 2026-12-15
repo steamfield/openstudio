@@ -10,6 +10,8 @@ import {
   type GeoMapPointsLayer,
   type GeoMapSpec,
   generateAltText,
+  type SequencePoint,
+  type SequenceSpec,
 } from '@opendata-ai/openchart-core';
 import { ProjectFormatError } from './errors';
 import { imageTitle } from './export-options';
@@ -24,6 +26,8 @@ import {
 import { REGION_KEY_FIELD } from './geography/types';
 import { altTextOf } from './operations/alt-text';
 import type { StudioProject } from './project';
+import { transformWrites } from './recipe/transforms';
+import { playbackProblem } from './sequence';
 import { chartColumns, type ShippedData, shippedData } from './shipped-data';
 import { chartOf, mapOf, type SupportedSpec } from './spec-kind';
 import { darkModeOf } from './theme/dark-mode';
@@ -37,6 +41,7 @@ export interface EmbedDocument {
   title: string;
   alt: string;
   spec: SupportedSpec;
+  sequence?: SequenceSpec;
   darkMode: DarkMode;
   /** The reference width the fallback image was drawn at. */
   width: number;
@@ -181,6 +186,7 @@ export function embedDocument(project: StudioProject, input: EmbedDocumentInput)
   }
   const spec = shippedSpec(project, shipped);
   const chart = chartOf(spec);
+  const sequence = publishedSequence(project, spec);
   const title = imageTitle(project);
   const subtitle = text(spec.chrome?.subtitle);
   return {
@@ -192,8 +198,41 @@ export function embedDocument(project: StudioProject, input: EmbedDocumentInput)
       altTextOf(spec) ||
       (chart ? generateAltText(chart, spec.data) : [title, subtitle].filter(Boolean).join('. ')),
     spec,
+    ...(sequence ? { sequence } : {}),
     darkMode: darkModeOf(project),
     width: input.width,
     getTheData: Boolean(shipped.getTheData?.columns.length),
   };
+}
+
+/** Draft notes never leave the editor. Resolve point anchors again using only published rows. */
+function publishedSequence(project: StudioProject, spec: SupportedSpec): SequenceSpec | undefined {
+  if (!project.sequence) return;
+  const sequence = structuredClone(project.sequence);
+  const views = [sequence.intro?.spec, ...sequence.steps.map((s) => s.spec)];
+  if (sequence.annotations) {
+    const used = new Set(
+      views.flatMap(
+        (v) => v?.annotations?.filter((a) => a.visible !== false).map((a) => a.ref) ?? [],
+      ),
+    );
+    const drafts = new Set(sequence.annotations.filter((a) => !used.has(a.id)).map((a) => a.id));
+    sequence.annotations = sequence.annotations.filter((a) => used.has(a.id));
+    for (const view of views)
+      if (view?.annotations) view.annotations = view.annotations.filter((a) => !drafts.has(a.ref));
+  }
+  const available = new Set(spec.data.flatMap((row) => Object.keys(row)));
+  if (!('type' in spec)) {
+    for (const transform of spec.transform ?? [])
+      for (const { name } of transformWrites(transform)) available.add(name);
+  }
+  const checkPoint = (point: SequencePoint): void => {
+    if ('and' in point) point.and.forEach(checkPoint);
+    else if (!available.has(point.field)) throw new EmbedRefusedError(point.field);
+  };
+  for (const note of sequence.annotations ?? []) if ('point' in note) checkPoint(note.point);
+  const problem = playbackProblem(spec, sequence);
+  if (problem)
+    throw new ProjectFormatError(`Check the sequence against the published data. ${problem}`);
+  return sequence;
 }

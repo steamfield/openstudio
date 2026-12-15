@@ -80,12 +80,12 @@ test('a plain OpenChart spec opens with a derived chart type and annotation ids'
   ]);
 });
 
-test('a version 4 file with a writer explains the refusal and leaves the document unchanged', async () => {
+test('a version 5 file with a writer explains the refusal and leaves the document unchanged', async () => {
   const studio = await renderStudio();
   const before = await downloadProject(studio);
   const contents = JSON.stringify({
     ...JSON.parse(line),
-    version: 4,
+    version: 5,
     chartType: 'line',
     recipe: [],
     writtenBy: '0.4.0',

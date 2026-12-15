@@ -86,7 +86,13 @@ async function writeManifest(output) {
     const name = path.relative(output, file).split(path.sep).join('/');
     const bytes = await readFile(file);
     if (name.startsWith('runtime/')) hash.update(name).update('\0').update(bytes);
-    files.push({ path: name, bytes: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length });
+    const sequenceOnly = /^runtime\/(sequence|controls)-[\w-]+\.js$/.test(name);
+    files.push({
+      path: name,
+      ...(sequenceOnly ? { sequenceOnly: true } : {}),
+      bytes: bytes.length,
+      gzip: gzipSync(bytes, { level: 9 }).length,
+    });
   }
   await writeFile(
     path.join(output, 'files.json'),

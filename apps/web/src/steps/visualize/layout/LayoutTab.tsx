@@ -3,6 +3,7 @@ import { DARK_MODE_NAMES, DARK_MODES, darkModeOf } from '@openstudio/core/theme/
 import type { DarkModeSetting } from '@openstudio/core/theme/types';
 import type { JSX } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
+import { SequenceLauncher } from '../../../editor/SequenceLauncher';
 import { Field, Section, SectionMarkContext, Segmented, Select, Switch } from '../../../ui';
 import { useChangeMark } from '../useChangeMark';
 import { MOTION_OPTIONS, motionValue } from './motion';
@@ -39,9 +40,18 @@ export function LayoutTab(): JSX.Element {
               <Select
                 label="Motion"
                 options={MOTION_OPTIONS}
-                value={motionValue(chart)}
+                value={
+                  state.history.present.sequence && chart.animation === undefined
+                    ? 'default'
+                    : motionValue(chart)
+                }
                 onChange={(choice) => apply({ name: 'layout.setMotion', input: { choice } })}
               />
+            </Field>
+          )}
+          {chart && (
+            <Field label="Sequence">
+              <SequenceLauncher />
             </Field>
           )}
         </Section>

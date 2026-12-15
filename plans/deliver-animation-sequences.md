@@ -1,0 +1,57 @@
+# Plan: Finish timed chart sequences
+
+Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
+plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
+Started: 2026-12-15. Timebox: none. Landing branch: deliver/animation-sequences.
+Gate: `bun run gate` or `rr gate`. Filtered tests: `bun run test -- <file> -t <name>` or `bun test apps/api/tests/mcp`. Typecheck: `bun run typecheck`.
+Runner: plain commands for focused checks. Also run `rr vitest-ci` and MCP conformance before landing.
+Worktree setup: `bun install --frozen-lockfile`.
+
+## Spec
+
+[Plan 29](29-timed-chart-sequences.md) defines the product and records the Astra critique. The working first slice already spans a v4 project, the three operations, a steps dialog, MCP proposal checking and a downloadable player. This delivery takes that existing slice through revision, repair, verification and review. All land together because they share the same project, player and authoring contract. The base for the complete review is 5a1b598d.
+
+Scope covers the first release of timed, single-panel temporal line charts. Use the same ordered views and timestamps for both authoring paths. A person can see, change and recover the steps an agent made. OpenChart 9.18.0 owns resolution, seeking and rendering. Keep video, data-driven playback, stories, additional chart types and hosting with their respective plans. Record empirical studies separately from implementation checks. Only device measurements and actual participants can substantiate those results.
+
+## Contracts
+
+- The existing Studio operations remain the only writer. Extend sequence.edit by stable ID. Invalid edits and duplicate IDs yield typed refusals before a save. Protect hidden and identity fields before resolving predicates. Step edits use one undo label each. Zero-duration steps retain distinct starts.
+- The editor keeps uncommitted edits separate from playback. SequenceSteps owns the session, SequenceDraft creates views, SequenceViewEditor changes an existing view, and SequenceTiming edits timing. Use the shared chart mount. OpenChart supplies the responsive motion setting.
+- Tools share the existing apply and render boundaries. A proposal uses a copy at the inspected revision. Stale, unknown and unsupported targets give a recoverable error. Dropping or replacing part of a sequence requires an explicit edit.
+- Published text comes from the shipped chart and its published companion. Control errors stay visible, the base picture survives player failure, and closing or replacing a chart releases subscriptions.
+
+## Phases
+
+### Phase 1: Revise, inspect and publish the complete comparison
+
+Demo: Start from Monthly rates. Create the spring example, inspect the April point, delay Zoom from 7 to 7.5 seconds, undo, save, reload and compare the phone preview with the standalone download.
+Test cases: Cover the original 10.9 second flow, stale writes, hidden anchors, unsupported figures, malformed old envelopes, editing, copying, reordering and removing steps, instant playback, breakpoint motion, fallback text and step pictures. Exercise each added case alone against a real break and restore the behavior.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/api/src/mcp/, apps/api/tests/mcp/, docs/agents.md, docs/mcp-architecture.md | plan 29, render.ts | | opus | pending | | Agents can inspect an exact step and preview a proposed picture without a write |
+| b | M | packages/core/src/embed-folder.ts, packages/core/src/embed-folder.test.ts, packages/core/src/sequence-description.ts, packages/embed/src/, packages/mount/src/, apps/web/src/steps/publish/EmbedSection.tsx, apps/web/src/steps/publish/EmbedSectionDownload.browser.test.tsx | plan 29, runtime.ts | | opus | pending | | Readers see the comparison without motion and have working controls at each width |
+| c | M | apps/web/src/editor/SequenceDraft.tsx, apps/web/src/editor/SequenceViewEditor.tsx, apps/web/src/editor/SequenceNotes.tsx, apps/web/src/editor/SequencePoint.tsx, apps/web/src/editor/SequenceViewEditor.browser.test.tsx, apps/web/src/editor/sequence-view.ts, apps/web/src/editor/sequence-view.test.ts | plan 29, SequenceDraft.tsx | | opus | pending | | Authors can revise framing and repair a point without rewriting a chart |
+
+#### Lane a brief
+
+Use the real SDK and existing server render dependencies. Extend render_chart with stepId and optional operations, giving a settled SVG on a saved or proposed view. Require explicit id and revision for either. Use renderSequenceStepSVG and the requested dimensions, dark mode and bundled fonts. Keep ordinary renders and reports intact. Provide bounded read_chart inspection of a named step with its referenced notes so follow-up edits can preserve the rest. Respect redaction, the operation allowlist, revision checks and error envelopes. Test unknown, missing and stale inputs and matching saved and proposed SVG results. Mutations include saving a proposal and silently returning the base. Check a stale but otherwise legal sequence.edit instead of duplicate creation. Run bun test apps/api/tests/mcp and typecheck.
+
+#### Lane b brief
+
+Give readers a concise description of the shown series, date and scale changes, and visible notes in the live controls and the escaped HTML fallback. Use only the shipped companion. Check effective motion after resize and preference changes, handle command failures and tear down listeners. Test a motion-off compact breakpoint, explicit return, fallback and escaping. Mutations include ignoring compact motion and dropping the note. Reserve sufficient height for playback in both fixed iframe snippets. Keep ordinary documents byte-compatible. Run the embed, mount and embed-folder tests and typecheck.
+
+#### Lane c brief
+
+Keep the add flow and let authors choose a real observation for the selected line. Support an existing view editor with line selection, chart or fitted or custom y, full or zoomed dates, annotation visibility, edits and relinking. Use typed original values and preserve unrelated overrides, notes, timing and IDs. Cancel is a no-op. Shared notes can be changed everywhere or copied to this step. Use accessible controls, readable errors and one operation per accepted edit. Test by role including cancellation, repair and undo. Mutations include losing the existing window and editing shared notes unconditionally. Run the new browser test and typecheck.
+
+The landing branch owns review fixes, assistant safety and tool schemas, the editor session, playback and timing, step management, end-to-end checks, visual QA and the release record. It runs the gate over all changes.
+
+## Log
+
+- The earlier plan critique is recorded in plan 29. The first implementation and its tests predate this delivery. Preserve them as the working base.
+- The code and hands-on reviews reproduced hidden-field matching, a missing drafting check, an invalid legacy envelope, compact motion mismatches, inaccessible framing on reread, confusing point errors and a hard-to-find entry point.
+
+## Follow-ups
+
+- The five-author and five-reader studies, provider trials and a physical mid-range phone measurement require evidence separate from automated browser checks. Record actual coverage in plan 29.
