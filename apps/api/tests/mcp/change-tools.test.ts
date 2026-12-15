@@ -503,7 +503,32 @@ test.each([
     );
     const saved = await store.get(id);
     expect(parseProject(saved?.body ?? '')).toEqual({ ...project, sequence });
-    expect((await call('change_chart', proposal)).isError).toBe(true);
+    const stale = {
+      id,
+      revision: 1,
+      operations: [{ name: 'sequence.edit', input: { stepId: 'zoom', atMs: 7500 } }],
+    };
+    expect(await call('change_chart', stale)).toEqual({
+      ...textResult(
+        'This chart is at revision 2, not 1. Read it again with read_chart before changing it.',
+      ),
+      isError: true,
+    });
+    expect(await call('check_chart', stale)).toEqual({
+      ...textResult('The chart has changed. Read it again with read_chart.'),
+      isError: true,
+    });
+    const detail = await call('read_chart', { id, stepId: 'zoom' });
+    expect(detail).toEqual(
+      textResult(
+        JSON.stringify({
+          id,
+          revision: 2,
+          step: sequence.steps[2],
+          annotations: sequence.annotations,
+        }),
+      ),
+    );
     expect(await store.get(id)).toEqual(saved);
   } finally {
     await client.close();

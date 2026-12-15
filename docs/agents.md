@@ -113,7 +113,18 @@ To move an existing Zoom to 7.5 seconds and keep the next start fixed, substitut
 }
 ```
 
-Check the settled series, bounds and times at chart and phone sizes. Send the same request to `change_chart` to save. A stale revision means you must reread the chart and compare the user's intervening edits. The PNG shows the base chart. Open **Steps** in the editor to inspect motion.
+Check the settled series, bounds and times at chart and phone sizes. Send the same request to `change_chart` to save. A stale revision means you must reread the chart and compare the user's intervening edits. The PNG shows the base chart. To verify a proposed picture before saving, send the same request to `render_chart` with `"stepId":"zoom","format":"svg","size":"phone"` added. Omit `operations` to see the saved view at the inspected revision. Open **Steps** in the editor to inspect motion.
+
+For a repair, read `{"id":"rates","stepId":"zoom"}` through `read_chart`. The result includes the saved step and its referenced temporary notes. Check `sequence.valid` separately from chart support. In `sequence.edit`, omit unchanged fields. A supplied `spec` replaces the target's framing. A supplied `annotations` list writes just those IDs. Copy a shared note to a new ID and update its reference when only this step should change.
+
+| Intent | Input to `sequence.edit` |
+| --- | --- |
+| Duplicate a step and its preceding hold | `{"stepId":"zoom","duplicateAs":"detail"}` |
+| Move it before another step | `{"stepId":"detail","before":"focus"}` |
+| Move it to the end | `{"stepId":"detail","before":null}` |
+| Delete it and keep later starts fixed | `{"stepId":"detail","delete":true}` |
+| Insert a cut back to the base | `{"stepId":"overview","insert":true,"atMs":9000,"durationMs":0,"spec":{}}` |
+| Edit the entrance | `{"stepId":"intro","style":"fade","durationMs":1000}` |
 
 ## Save derived data
 

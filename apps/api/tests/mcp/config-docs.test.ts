@@ -9,7 +9,7 @@ test('render guidance describes the PNG cap for explicit dimensions too', async 
   try {
     const { tools } = await client.listTools();
     expect(tools.find(({ name }) => name === 'render_chart')?.description).toBe(
-      'Render a chart, table or map as PNG (default) or SVG, at a size preset or explicit dimensions in light or dark mode. Use PNG to judge the picture and SVG for exact inspection; PNG output always has a long edge of at most 1,568 px, including at explicit dimensions.',
+      'Render a chart, table or map as PNG (default) or SVG, at a size preset or explicit dimensions in light or dark mode. Use PNG to judge the picture and SVG for exact inspection; PNG output always has a long edge of at most 1,568 px, including at explicit dimensions. For a settled sequence SVG supply id, revision and stepId, optionally with proposed operations to preview without saving.',
     );
     const docs = await read('../../docs/mcp.md');
     expect(

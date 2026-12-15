@@ -97,7 +97,7 @@ export async function pngResult(
 }
 
 /** OpenChart omits the family argument for body text; restore the authored stack. */
-function measureFor(spec: SupportedSpec, measure: MeasureText): MeasureText {
+export function measureFor(spec: SupportedSpec, measure: MeasureText): MeasureText {
   const family = resolveTheme(spec.theme).fonts.family;
   return (text, size, weight, requested) => measure(text, size, weight, requested ?? family);
 }

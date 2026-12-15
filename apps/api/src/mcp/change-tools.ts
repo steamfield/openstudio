@@ -164,12 +164,14 @@ async function savedResult(
   });
 }
 
+type Preview = (project: StudioProject) => Promise<CallToolResult>;
+
 /** Resolve a proposed batch against exactly the version read by the agent. */
 async function previewChanges(
   context: ToolContext,
   id: string,
   calls: OperationCall[],
-  revision: number | undefined,
+  { revision, preview }: { revision?: number; preview: true | Preview },
 ): Promise<CallToolResult> {
   const current = await readLiveChart(context, id);
   if (current.revision !== revision)
@@ -180,6 +182,7 @@ async function previewChanges(
   const applied = await applyCalls(current.project, calls, context);
   if (!applied.ok) return operationFailure(applied.failure, context.logger, applied.call);
   const project = await context.boundaries.attachedCopy(applied.project);
+  if (typeof preview === 'function') return preview(project);
   return textResult(
     'Preview only. No changes saved.',
     ...reportParts(project, measuredReport(project, context.render)),
@@ -190,7 +193,7 @@ async function previewChanges(
 export async function changeChart(
   input: unknown,
   context: ToolContext,
-  preview = false,
+  preview: boolean | Preview = false,
 ): Promise<CallToolResult> {
   try {
     const value = readObject(input, []);
@@ -222,7 +225,7 @@ export async function changeChart(
         'Read the chart first and supply its id and revision for sequence changes.',
       );
     const id = resolveChartId({ id: suppliedId }, context);
-    if (preview) return previewChanges(context, id, calls, options.revision);
+    if (preview) return previewChanges(context, id, calls, { revision: options.revision, preview });
     const saved = await applyAndSave(context, id, calls, options);
     return saved.ok
       ? savedResult(context, id, saved, options.image)

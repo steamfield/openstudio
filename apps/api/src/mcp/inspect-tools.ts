@@ -1,5 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import type { CallToolResult } from '@modelcontextprotocol/server';
+import { renderSequenceStepSVG } from '@opendata-ai/openchart-vanilla/static';
 import { StaticPNGError } from '@opendata-ai/openchart-vanilla/static-png';
 import { computeRows, parseComputeInput } from '@openstudio/core/assistant/compute';
 import { assistantTools } from '@openstudio/core/assistant/tools';
@@ -11,13 +12,15 @@ import {
 } from '@openstudio/core/export-options';
 import { readOptional, readString } from '@openstudio/core/operations/define';
 import { OperationInputError } from '@openstudio/core/operations/types';
+import type { StudioProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
+import { sequenceProblem, sequenceWithheld } from '@openstudio/core/sequence';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { changeChart } from './change-tools';
 import { readLiveChart, resolveChartId } from './chart-target';
 import { renderRefusal } from './map-weight';
-import { measuredReport, pngResult } from './render';
+import { measuredReport, measureFor, pngResult } from './render';
 import { agentInput, operationFailure, reportParts, textResult } from './results';
 import type { ToolContext } from './run';
 
@@ -86,17 +89,32 @@ export async function listOperations(
 
 /** Render the published image spec at the requested viewport. */
 export async function renderChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
-  if (!context.render)
+  const render = context.render;
+  if (!render)
     return {
       ...textResult('Chart rendering is not available on this server.'),
       isError: true,
     };
-  const id = resolveChartId({ id: readOptional(input, 'id', readString) }, context);
-  const project = await attachedChart(context, id);
-  const { size, format, dark = false } = renderInput.parse(input);
-  const tooHeavy = renderRefusal(project);
-  if (tooHeavy)
-    return operationFailure({ ok: false, reason: 'refused', message: tooHeavy }, context.logger);
+  const request = renderInput.parse(input);
+  const { stepId, operations, revision } = request;
+  if ((operations || stepId || revision !== undefined) && (!request.id || revision === undefined))
+    return {
+      ...textResult('Supply the id and revision from read_chart to preview a step or change.'),
+      isError: true,
+    };
+  const id = resolveChartId(request, context);
+  const draw = (project: StudioProject) => renderProject(project, request, context, render);
+  if (operations) return changeChart(request, context, draw);
+  const current = await readLiveChart(context, id);
+  if (revision !== undefined && current.revision !== revision)
+    return {
+      ...textResult('The chart has changed. Read it again with read_chart.'),
+      isError: true,
+    };
+  return draw(await context.boundaries.attachedCopy(current.project));
+}
+
+function imageAtSize(project: StudioProject, size: z.infer<typeof renderInput>['size']) {
   const chartSize = reportSizes(project)[0];
   const preset = typeof size === 'string' ? SIZE_PRESETS.find(({ id }) => id === size) : undefined;
   const dimensions =
@@ -112,17 +130,56 @@ export async function renderChart(input: unknown, context: ToolContext): Promise
   };
   const source = typeof size === 'object' ? fixedSizeSpec(project.spec, size) : project.spec;
   const spec = imageSpec(source, options);
+  return { spec, dimensions };
+}
+
+async function renderProject(
+  project: StudioProject,
+  { size, format, dark = false, stepId }: z.infer<typeof renderInput>,
+  context: ToolContext,
+  render: NonNullable<ToolContext['render']>,
+): Promise<CallToolResult> {
+  const tooHeavy = renderRefusal(project);
+  if (tooHeavy)
+    return operationFailure({ ok: false, reason: 'refused', message: tooHeavy }, context.logger);
+  const { spec, dimensions } = imageAtSize(project, size);
   try {
-    const content: CallToolResult['content'] = context.render
+    const content: CallToolResult['content'] = render
       .fallbackFonts(spec)
       .map(({ wanted, drawn }) => ({
         type: 'text',
         text: `Drawn with ${drawn} in place of ${wanted}.`,
       }));
+    if (stepId) {
+      if (format === 'png')
+        return {
+          ...textResult('Choose SVG for a sequence step. PNG shows the base chart.'),
+          isError: true,
+        };
+      if (!project.sequence || sequenceWithheld(project))
+        return { ...textResult('Choose a sequence with visible data columns.'), isError: true };
+      const frame = renderSequenceStepSVG(
+        structuredClone(spec),
+        structuredClone(project.sequence),
+        stepId,
+        {
+          ...dimensions,
+          darkMode: dark ? 'force' : 'off',
+          measureText: measureFor(spec, render.measure),
+        },
+      );
+      if (!frame.ok)
+        return operationFailure(
+          { ok: false, reason: 'refused', message: sequenceProblem(frame.diagnostics[0]) },
+          context.logger,
+        );
+      content.push({ type: 'text', text: frame.value });
+      return { content };
+    }
     content.push(
       format === 'svg'
-        ? { type: 'text', text: context.render.svg(spec, dimensions, dark) }
-        : await pngResult(context.render, spec, dimensions, dark),
+        ? { type: 'text', text: render.svg(spec, dimensions, dark) }
+        : await pngResult(render, spec, dimensions, dark),
     );
     return { content };
   } catch (error) {
@@ -130,7 +187,14 @@ export async function renderChart(input: unknown, context: ToolContext): Promise
   }
 }
 
+export const operations = z
+  .array(z.strictObject({ name: z.string(), input: z.record(z.string(), z.unknown()) }))
+  .min(1);
+
 export const renderInput = z.strictObject({
+  revision: z.number().int().positive().optional(),
+  stepId: z.string().min(1).optional(),
+  operations: operations.optional(),
   id: z.string().optional().describe('Chart id; omit to use the open editor chart.'),
   size: z
     .union([

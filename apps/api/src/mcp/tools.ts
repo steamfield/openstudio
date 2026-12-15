@@ -13,6 +13,7 @@ import {
   checkChart,
   computeChartRows,
   listOperations,
+  operations,
   renderChart,
   renderInput,
 } from './inspect-tools';
@@ -26,9 +27,6 @@ const write = {
   revision: z.number().int().positive().optional().describe('Refuse if this revision has changed.'),
   image: z.boolean().optional().describe('Include a PNG with the report (default true).'),
 };
-const operations = z
-  .array(z.strictObject({ name: z.string(), input: z.record(z.string(), z.unknown()) }))
-  .min(1);
 const data = {
   csv: z
     .string()
@@ -114,8 +112,8 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'read_chart',
     description:
-      'Read a chart’s columns, settings, prepared rows and recipe, plus its revision and editor link. Use this before editing; identity and hidden columns are withheld and row output is bounded.',
-    inputSchema: z.strictObject(target),
+      'Read a chart’s columns, settings, prepared rows and recipe, plus its revision and editor link. Use this before editing; identity and hidden columns are withheld and row output is bounded. Supply stepId to read just one sequence destination and its referenced notes.',
+    inputSchema: z.strictObject({ ...target, stepId: z.string().min(1).optional() }),
     handler: readChart,
   },
   {
@@ -196,7 +194,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'render_chart',
     description:
-      'Render a chart, table or map as PNG (default) or SVG, at a size preset or explicit dimensions in light or dark mode. Use PNG to judge the picture and SVG for exact inspection; PNG output always has a long edge of at most 1,568 px, including at explicit dimensions.',
+      'Render a chart, table or map as PNG (default) or SVG, at a size preset or explicit dimensions in light or dark mode. Use PNG to judge the picture and SVG for exact inspection; PNG output always has a long edge of at most 1,568 px, including at explicit dimensions. For a settled sequence SVG supply id, revision and stepId, optionally with proposed operations to preview without saving.',
     inputSchema: renderInput,
     handler: renderChart,
   },

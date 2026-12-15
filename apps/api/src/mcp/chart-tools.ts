@@ -10,6 +10,7 @@ import { geographyNeededBy } from '@openstudio/core/operations/geography-needs';
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import { MAX_PROJECT_BYTES, type StudioProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
+import { sequenceWithheld } from '@openstudio/core/sequence';
 import { isChartId } from '@openstudio/library/chart-id';
 import { readLiveChart, resolveChartId, saveChart } from './chart-target';
 import { geographySummary } from './geography-summary';
@@ -90,6 +91,31 @@ export async function readChart(input: unknown, context: ToolContext): Promise<C
     const id = isPlainObject(input) && typeof input.id === 'string' ? input.id : undefined;
     const target = resolveChartId({ id }, context);
     const { project, revision } = await readLiveChart(context, target);
+    if (isPlainObject(input) && typeof input.stepId === 'string') {
+      const sequence = project.sequence;
+      const step =
+        input.stepId === 'intro' && sequence
+          ? { id: 'intro', atMs: 0, style: 'none', durationMs: 0, spec: {}, ...sequence.intro }
+          : sequence?.steps.find((s) => s.id === input.stepId);
+      if (!step || !sequence || sequenceWithheld(project))
+        return {
+          ...textResult(
+            'Choose an available step ID from read_chart. Hidden or identity columns cannot be inspected.',
+          ),
+          isError: true,
+        };
+      const refs = new Set(step.spec.annotations?.map((a) => a.ref));
+      const annotations = sequence.annotations?.filter((a) => refs.has(a.id)) ?? [];
+      const detail = JSON.stringify({ id: target, revision, step, annotations });
+      if (detail.length > 32000)
+        return {
+          ...textResult(
+            'This step exceeds the inspection limit. Open Steps in the editor to review its annotations.',
+          ),
+          isError: true,
+        };
+      return textResult(detail);
+    }
     return textResult(
       renderContext(buildAssistantContext(project, { sendRows: true })),
       geographySummary(project) ?? '',
