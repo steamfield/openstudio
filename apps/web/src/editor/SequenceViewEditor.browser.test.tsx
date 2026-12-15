@@ -25,3 +25,56 @@ test('edit the Zoom window without changing the timing or the April note, then u
   await edit.click();
   await expect.element(from).toHaveValue('2024-03-01');
 });
+
+test('relink a missing point using a real observation and preview its updated note', async () => {
+  const sequence = springSequence();
+  if (!sequence.annotations) throw Error('Missing notes');
+  sequence.annotations[1] = {
+    id: 'low',
+    type: 'text',
+    text: 'April low',
+    point: {
+      and: [
+        { field: 'Region', equal: 'North' },
+        { field: 'Date', equal: '2024-04-02' },
+      ],
+    },
+  };
+  const studio = await renderStudio({
+    hash: '#/visualize/layout',
+    project: { ...monthlyRates(), sequence },
+  });
+  await studio.getByRole('button', { name: 'Steps', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Sequence steps' });
+  await expect
+    .element(dialog.getByRole('alert'))
+    .toHaveTextContent(
+      'Zoom to spring needs a matching point. Open Edit view to relink the note or remove it.',
+    );
+  await dialog.getByRole('button', { name: 'Zoom to spring', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Edit view', exact: true }).click();
+  await dialog.getByRole('textbox', { name: 'Note text', exact: true }).fill('April reading');
+  await dialog.getByRole('combobox', { name: 'Point date', exact: true }).fill('2024-04');
+  await studio.getByRole('option', { name: /2024-04-01/ }).click();
+  await dialog.getByRole('button', { name: 'Save view', exact: true }).click();
+  await expect.element(dialog.getByText('April reading', { exact: true })).toBeVisible();
+  await expect.element(dialog.getByRole('alert')).not.toBeInTheDocument();
+});
+
+test('copy a shared band for one view without changing the original highlight', async () => {
+  const studio = await renderStudio({
+    hash: '#/visualize/layout',
+    project: { ...monthlyRates(), sequence: springSequence() },
+  });
+  await studio.getByRole('button', { name: 'Steps', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Sequence steps' });
+  const press = (name: string) => dialog.getByRole('button', { name, exact: true }).click();
+  await press('Zoom to spring');
+  await press('Edit view');
+  await dialog.getByRole('textbox', { name: 'Range label', exact: true }).fill('Detail only');
+  await press('Save view');
+  await expect.element(dialog.getByText('Detail only', { exact: true })).toBeVisible();
+  await press('Mark spring');
+  await expect.element(dialog.getByText('Spring', { exact: true })).toBeVisible();
+  await expect.element(dialog.getByText('Detail only', { exact: true })).not.toBeInTheDocument();
+});

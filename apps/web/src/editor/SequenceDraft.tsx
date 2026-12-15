@@ -4,11 +4,11 @@ import type {
   SequenceValue,
   SequenceViewSpec,
 } from '@opendata-ai/openchart-core';
-import { runTransforms } from '@opendata-ai/openchart-engine';
-import { chartOf } from '@openstudio/core/spec-kind';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { useState } from 'react';
 import { Button, Field, NumberField, Select, Switch, TextField } from '../ui';
 import { useEditor } from './EditorProvider';
+import { SequencePoint, useSequenceData } from './SequencePoint';
 
 const changes = [
   { value: 'range', label: 'Highlight range' },
@@ -18,27 +18,19 @@ const changes = [
 ] as const;
 type Change = (typeof changes)[number]['value'];
 
-function seriesValues(data: Record<string, unknown>[], field: string): SequenceValue[] {
-  const values = data
-    .map((row) => row[field])
-    .filter(
-      (v): v is SequenceValue =>
-        typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean',
-    );
-  return [...new Set(values)];
-}
-
 /** A new destination copies the prior view once. Cancelling never changes the chart. */
 export function SequenceDraft({
   sequence,
   series,
   finish,
+  preview,
 }: {
   sequence: SequenceSpec;
   series: string[];
   finish: (id?: string) => void;
+  preview: (call: TypedOperationCall, id: string) => string;
 }) {
-  const { spec, applyInDialog } = useEditor();
+  const { spec, applyInDialog, state } = useEditor();
   const last = sequence.steps.at(-1);
   const end = last ? last.atMs + last.durationMs : (sequence.intro?.durationMs ?? 0);
   const [name, setName] = useState('');
@@ -46,7 +38,8 @@ export function SequenceDraft({
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [note, setNote] = useState('');
-  const [date, setDate] = useState('');
+  const [date, setDate] = useState<SequenceValue>();
+  const data = useSequenceData(spec);
   const filter = last?.spec.transform?.[0].filter;
   const eligible = filter
     ? ('equal' in filter ? [filter.equal] : filter.oneOf).map(String)
@@ -56,13 +49,17 @@ export function SequenceDraft({
   const [at, setAt] = useState(last ? Math.max(end, last.atMs + 2000) : Math.max(end, 3000));
   const [duration, setDuration] = useState(800);
   const [error, setError] = useState('');
-  const add = () => {
-    const chart = chartOf(spec);
-    if (!chart) return;
-    const color = chart.encoding.color;
-    const field = color && 'field' in color ? color.field : undefined;
-    const x = chart.encoding.x?.field;
-    if (!field || !x) return;
+  const add = (inspect: boolean) => {
+    if (!data) return;
+    const { field, x } = data;
+    if ((kind === 'zoom' || kind === 'range') && !(Date.parse(from) < Date.parse(to))) {
+      setError('Enter a start date before the end date, using YYYY-MM-DD.');
+      return;
+    }
+    if (at < end || at === last?.atMs) {
+      setError(`Start after ${last?.name ?? 'the intro'} ends at ${end / 1000} s.`);
+      return;
+    }
     const id = crypto.randomUUID();
     const title = name.trim() || changes.find((option) => option.value === kind)?.label || id;
     const view: SequenceViewSpec = structuredClone(last?.spec ?? sequence.intro?.spec ?? {});
@@ -74,11 +71,7 @@ export function SequenceDraft({
     if (kind === 'range')
       anchor({ id: crypto.randomUUID(), type: 'range', x1: from, x2: to, label: title });
     if (kind === 'focus' || (kind === 'zoom' && note.trim())) {
-      const rows = runTransforms(
-        structuredClone(chart.data),
-        structuredClone(chart.transform ?? []),
-      );
-      const equal = seriesValues(rows, field).find((v) => String(v) === line);
+      const equal = data.series.get(line);
       if (equal === undefined) {
         setError('Choose a line in the current chart.');
         return;
@@ -89,6 +82,10 @@ export function SequenceDraft({
         if (fit) view.encoding.y = { scale: { domain: 'filtered', zero: false, nice: false } };
         else delete view.encoding.y;
       } else {
+        if (date === undefined) {
+          setError('Choose an observation for this line.');
+          return;
+        }
         anchor({
           id: crypto.randomUUID(),
           type: 'text',
@@ -103,18 +100,36 @@ export function SequenceDraft({
       }
     }
     if (kind === 'zoom') view.encoding = { ...view.encoding, x: { scale: { domain: [from, to] } } };
-    const next: SequenceSpec = {
-      ...sequence,
-      steps: [
-        ...sequence.steps,
-        { id, name: title, atMs: at, durationMs: duration, spec: kind === 'return' ? {} : view },
-      ],
+    const step = {
+      id,
+      name: title,
+      atMs: at,
+      durationMs: duration,
+      spec: kind === 'return' ? {} : view,
     };
-    if (annotations.length) next.annotations = [...(sequence.annotations ?? []), ...annotations];
-    const result = applyInDialog({
-      name: 'sequence.set',
-      input: { sequence: next, replace: true },
-    });
+    const notes = annotations.length ? { annotations } : {};
+    const call: TypedOperationCall = state.history.present.sequence
+      ? {
+          name: 'sequence.edit',
+          input: {
+            stepId: id,
+            insert: true,
+            name: title,
+            atMs: at,
+            durationMs: duration,
+            spec: step.spec,
+            ...notes,
+          },
+        }
+      : {
+          name: 'sequence.set',
+          input: { sequence: { ...sequence, steps: [step], ...notes } },
+        };
+    if (inspect) {
+      setError(preview(call, id));
+      return;
+    }
+    const result = applyInDialog(call);
     if (!result.ok) setError(result.message);
     else finish(id);
   };
@@ -185,20 +200,16 @@ export function SequenceDraft({
               value,
               label: value,
             }))}
-            onChange={setLine}
+            onChange={(value) => {
+              setLine(value);
+              setDate(undefined);
+            }}
           />
         </Field>
       )}
       {kind === 'focus' && <Switch label="Fit y axis to this line" value={fit} onChange={setFit} />}
-      {kind === 'zoom' && note.trim() && (
-        <Field label="Point date">
-          <TextField
-            label="Point date"
-            value={date}
-            onChange={setDate}
-            placeholder="As shown in Data"
-          />
-        </Field>
+      {kind === 'zoom' && note.trim() && data && (
+        <SequencePoint data={data} line={line} domain={[from, to]} date={date} change={setDate} />
       )}
       {error && (
         <p role="alert" className="type-caption text-danger">
@@ -207,7 +218,8 @@ export function SequenceDraft({
       )}
       <div className="flex justify-end gap-2">
         <Button onPress={() => finish()}>Cancel</Button>
-        <Button variant="primary" onPress={add}>
+        <Button onPress={() => add(true)}>Preview step</Button>
+        <Button variant="primary" onPress={() => add(false)}>
           Add
         </Button>
       </div>
