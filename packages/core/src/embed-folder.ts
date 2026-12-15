@@ -5,6 +5,7 @@
 import type { EmbedDocument } from './embed-document';
 import { fileName, imageTitle } from './export-options';
 import type { StudioProject } from './project';
+import { describeSequence } from './sequence-description';
 
 /** Height reserved when the data link needs its own row. */
 export const DATA_LINK_ROW_HEIGHT = 26;
@@ -87,6 +88,16 @@ function inlineJSON(value: EmbedDocument): string {
   );
 }
 
+// At 320 px the buttons, scrubber and description wrap onto separate rows.
+export const PLAYBACK_HEIGHT = 224;
+
+function sequenceList(chart: EmbedDocument) {
+  if (!chart.sequence) return '';
+  const { descriptions } = describeSequence(chart, chart.width);
+  const steps = [{ id: 'intro', name: 'Intro', atMs: 0 }, ...chart.sequence.steps];
+  return `<ol aria-label="Chart steps">${steps.map((step) => `<li>${step.atMs / 1000} s · ${html(step.name ?? step.id)} · ${html(descriptions.get(step.id) ?? '')}</li>`).join('')}</ol>`;
+}
+
 /** Builds the folder.
  * @throws {Error} When Get the data is on without CSV, or the manifest stylesheet is missing.
  */
@@ -126,7 +137,7 @@ ${input.contentSecurityPolicy ? `<meta http-equiv="Content-Security-Policy" cont
 ${chart.getTheData && input.csv !== undefined ? `<link rel="alternate" type="text/csv" href="${html(input.assetURL?.('data.csv', input.csv) ?? 'data.csv')}">\n` : ''}</head>
 <body>
 <!-- Serve this page over HTTP to load the chart runtime. -->
-<div id="openstudio-embed"><img src="${html(input.assetURL?.('fallback.png', fallback.bytes) ?? 'fallback.png')}" alt="${html(chart.alt)}" width="${Math.round(fallback.width)}" height="${Math.ceil(fallback.height)}">${chart.sequence ? `<ol aria-label="Chart steps">${chart.sequence.steps.map((step) => `<li>${step.atMs / 1000} s · ${html(step.name ?? step.id)}</li>`).join('')}</ol>` : ''}</div>
+<div id="openstudio-embed"><img src="${html(input.assetURL?.('fallback.png', fallback.bytes) ?? 'fallback.png')}" alt="${html(chart.alt)}" width="${Math.round(fallback.width)}" height="${Math.ceil(fallback.height)}">${sequenceList(chart)}</div>
 <script type="application/json" id="openstudio-chart">${inlineJSON(chart)}</script>
 <script type="module" src="${html(runtimeURL(input.entry))}"></script>
 </body>
@@ -147,7 +158,7 @@ ${chart.getTheData && input.csv !== undefined ? `<link rel="alternate" type="tex
     snippets: embedSnippets(
       slug,
       chart.title,
-      fallback.height,
+      fallback.height + (chart.sequence ? PLAYBACK_HEIGHT : 0),
       input.siteAddress,
       chart.getTheData,
     ),

@@ -1,6 +1,11 @@
 /** The portable folder, local preview and paste-in embed code. */
 import { EmbedRefusedError, embedDocument } from '@openstudio/core/embed-document';
-import { DATA_LINK_ROW_HEIGHT, embedSlug, embedSnippets } from '@openstudio/core/embed-folder';
+import {
+  DATA_LINK_ROW_HEIGHT,
+  embedSlug,
+  embedSnippets,
+  PLAYBACK_HEIGHT,
+} from '@openstudio/core/embed-folder';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
@@ -78,7 +83,9 @@ export function EmbedSection(): JSX.Element {
     measurement.fonts === themeFonts &&
     themeFonts !== null &&
     measurement.height !== undefined
-      ? measurement.height + (chart?.getTheData ? DATA_LINK_ROW_HEIGHT : 0)
+      ? measurement.height +
+        (chart?.sequence ? PLAYBACK_HEIGHT : 0) +
+        (chart?.getTheData ? DATA_LINK_ROW_HEIGHT : 0)
       : undefined;
   const failure: ExportFailure | undefined = standingRefusal
     ? { tone: 'warning', message: standingRefusal }

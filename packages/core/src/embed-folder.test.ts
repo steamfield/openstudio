@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { monthlyRates, springSequence } from '../test/generate/sequence';
 import { tableSpec } from '../test/generate/tables-custom';
 import { embedDocument } from './embed-document';
 import {
@@ -255,4 +256,22 @@ it('reads entry and stylesheet paths from the manifest and refuses a missing sty
   expect(() => embedFolder({ ...input, assetURL: () => 'blob:missing' })).toThrow(
     new Error('Missing runtime/theme-custom.css in runtime files.'),
   );
+});
+
+it('describes the published comparison without scripts and leaves room for controls', () => {
+  const input = folderInput();
+  const sequence = springSequence();
+  if (!sequence.annotations) throw Error('Missing notes');
+  Object.assign(sequence.annotations[1], { text: 'April <low>' });
+  input.document = embedDocument({ ...monthlyRates(), sequence }, { runtime: 'test', width: 640 });
+  const { files, snippets } = embedFolder(input);
+  const html = String(files[0].contents);
+  expect(html.match(/<li>.*?<\/li>/g)).toEqual([
+    '<li>0 s · Intro · All lines · Full chart</li>',
+    '<li>3 s · Mark spring · All lines · Spring</li>',
+    '<li>5 s · Only North · North · Y axis 41.2 to 58.8 · Spring</li>',
+    '<li>7 s · Zoom to spring · North · 2024-03-01 to 2024-06-01 · Y axis 41.2 to 58.8 · Spring · April &lt;low&gt;</li>',
+    '<li>10 s · Return to chart · All lines · Full chart</li>',
+  ]);
+  expect(snippets.iframe).toContain('height="621"');
 });

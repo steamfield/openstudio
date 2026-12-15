@@ -5,7 +5,7 @@ import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import '@opendata-ai/openchart-vanilla/styles.css';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { commands, page } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { boot, heights, inline } from './runtime.test-support';
 
 declare module 'vitest/browser' {
@@ -165,6 +165,14 @@ test('the shipped sequence uses the saved timing and returns to the full chart',
     await expect.element(page.getByRole('status')).toHaveTextContent(name);
   }
   await expect.element(page.getByText('April low', { exact: true })).toBeVisible();
+  await expect
+    .element(
+      page.getByText(
+        'North · 2024-03-01 to 2024-06-01 · Y axis 41.2 to 58.8 · Spring · April low',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
   await expect.element(page.getByRole('slider', { name: 'Sequence time' })).toHaveValue('8500');
   await page.getByRole('button', { name: 'Show full chart' }).click();
   await expect
@@ -192,4 +200,34 @@ test('controls switch to instant navigation at a motion-off compact breakpoint',
   await expect.element(page.getByRole('status')).toHaveTextContent('Intro');
   host.style.width = '640px';
   await expect.element(play).toBeVisible();
+});
+
+test('a paused zoom lets the reader inspect either settled endpoint', async () => {
+  const chart = embedDocument(
+    { ...monthlyRates(), sequence: { ...springSequence(), start: 'manual' } },
+    { runtime: 'test', width: 640 },
+  );
+  const { script } = inline(chart.spec);
+  script.textContent = JSON.stringify(chart);
+  await boot();
+  const next = page.getByRole('button', { name: 'Next step' });
+  for (const name of ['Intro', 'Mark spring', 'Only North', 'Zoom to spring']) {
+    await next.click();
+    await expect.element(page.getByRole('status')).toHaveTextContent(name);
+  }
+  const slider = page.getByRole('slider', { name: 'Sequence time' });
+  for (const side of ['before', 'after']) {
+    await expect.element(slider).toHaveValue('8000');
+    (slider.element() as HTMLInputElement).focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect.element(slider).toHaveValue('7999');
+    await page.getByRole('button', { name: `Inspect ${side}` }).click();
+    if (side === 'before') {
+      await expect.element(slider).toHaveValue('5800');
+      await expect.element(page.getByRole('status')).toHaveTextContent('Only North');
+      await next.click();
+    }
+  }
+  await expect.element(slider).toHaveValue('8000');
+  await expect.element(page.getByText('April low', { exact: true })).toBeVisible();
 });
