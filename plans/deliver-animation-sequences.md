@@ -2,7 +2,7 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
-Started: 2026-12-15. Timebox: none. Landing branch: deliver/animation-sequences.
+Status: Done for the timed line chart release. Started: 2026-12-15. Timebox: none. Landing branch: deliver/animation-sequences.
 Gate: `bun run gate` or `rr gate`. Filtered tests: `bun run test -- <file> -t <name>` or `bun test apps/api/tests/mcp`. Typecheck: `bun run typecheck`.
 Runner: plain commands for focused checks. Also run `rr vitest-ci` and MCP conformance before landing.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -24,6 +24,7 @@ Scope covers the first release of timed, single-panel temporal line charts. Use 
 
 ### Phase 1: Revise, inspect and publish the complete comparison
 Scaffold: da87b733ca5779288dda5d28ea200ea8358c2287
+Tag: animation-sequences-phase-1
 
 Demo: Start from Monthly rates. Create the spring example, inspect the April point, delay Zoom from 7 to 7.5 seconds, undo, save, reload and compare the phone preview with the standalone download.
 Test cases: Cover the original 10.9 second flow, stale writes, hidden anchors, unsupported figures, malformed old envelopes, editing, copying, reordering and removing steps, instant playback, breakpoint motion, fallback text and step pictures. Exercise each added case alone against a real break and restore the behavior.
@@ -62,6 +63,10 @@ The landing branch owns review fixes, assistant safety and tool schemas, the edi
 - The final checks also caught an unavailable chart that lost its explanation when the author chose None. Keep the capability diagnostic and disable creation. Removing a sequence now identifies its temporary annotations, preserves the base and offers a way back before the edit. Both cases failed before these changes.
 - Manual checks used the built editor. Dragging Zoom changed its start to 7.5 s. Undo restored 7 s. Play change settled at 8 s and Previous step returned to 5.8 s. Editing just the Zoom range left its earlier uses alone. Edit everywhere changed the range in all three views. Switching the note to fixed position kept April 1. Changing the motion preference live kept Next step working on the phone layout.
 - The release uses numeric date fields and a searchable observation picker, a shared ruler with named rows, and a dialog. See [remaining refinements](29-timed-chart-sequences.md#what-works-today) for the interaction sketches that go further.
+
+- Final verification on 2026-12-15 at 0ed66d58 passed all ten tasks in `rr gate`. The Linux host was busy with the site checks when the shard job requested the lock, so I used the same `scripts/vitest-ci-shards.sh` locally. All six shards passed, with 12,370 tests total. The embed build passed all five checks. The MCP conformance run matched the existing baseline, which includes known failures.
+- Exercised the ten [agent evaluation cases](29-timed-chart-sequences.md#repeatable-agent-evaluation) directly against both MCP versions. Each preview left the saved record unchanged. Each accepted edit advanced the revision by one and matched the expected project. Both overlap attempts left the chart untouched. No provider score is implied.
+- The author approved a local merge after review and verification. No remote push or deployment is part of this delivery.
 
 ## Follow-ups
 

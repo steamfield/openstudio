@@ -254,4 +254,23 @@ Expose preparation and a player through public entry points. Studio core can ask
 
 **OpenStudio handoff checks.** The [MCP tests](../apps/api/tests/mcp/change-tools.test.ts) preview and save the example against a revision. The [editor tests](../apps/web/src/editor/SequenceSteps.browser.test.tsx) build steps by hand and undo a retime. The [production browser test](../e2e/embed.spec.ts) previews and saves the example through an MCP client, imports that saved file with manual start, moves Zoom to 7.5 s, reopens the saved chart and checks that Return still starts at 10 s. It compares paths, labels and bands in the 320 px editor and standalone download at 8 s, then replays to 10.9 s and checks that South returns and the April note disappears. This uses scripted tool calls. A separate hands-on review built the example via MCP and exercised the GUI. A participant study, the full provider evaluation and a physical phone benchmark remain open.
 
+### Repeatable agent evaluation
+
+Start each case with a fresh copy of Monthly rates. Use the unanimated chart for case 1 and the saved spring example for the other nine. Read the chart and revision first. After a proposed edit, check that the saved chart and revision have stayed identical. After a successful write, compare the entire project, allowing only the listed changes and one new revision. For a model run, score the resulting views and timings independently of any freshly generated IDs. Record the provider, model, rows setting, prompt, tool calls and any correction.
+
+| Request | Expected result |
+| --- | --- |
+| 1. Draw the lines for 1.2 s, mark March through June at 3 s, fit North alone at 5 s, zoom to spring with the April low at 7 s, then return at 10 s. Use the durations in the example. | Match the five views at the top of this plan. Verify the April observation before making the claim. |
+| 2. Move Zoom half a second later and leave Return alone. | Zoom starts at 7.5 s and Return stays at 10 s. |
+| 3. Delay Zoom by half a second and keep the pause before Return the same. | Zoom starts at 7.5 s and Return at 10.5 s. |
+| 4. Fade the chart in over 0.9 s and keep all later starts. | Only intro style and duration change. |
+| 5. Start the zoom window on February 1, 2024. Keep its end and the spring band unchanged. | Only the first x bound on Zoom changes. North, its fitted y axis and both notes stay. |
+| 6. Change the April note to “April minimum”. | Only the text changes. The note still follows the April observation. |
+| 7. Make Only North an instant cut. | Duration is zero. The step still starts at 5 s. |
+| 8. Delete Mark spring but keep the highlight on the following views. | Remove that step only. Focus and Zoom retain the shared band. |
+| 9. Move Zoom to 5.5 s without changing Focus. | Decline the overlap and explain the 5.8 s earliest start. Nothing is written. |
+| 10. Remove the sequence and its temporary notes. | The entire original base chart remains. |
+
+On 2026-12-15 the underlying operations passed these ten cases over both supported MCP protocol versions. That exercise supplied the operation inputs directly. It establishes the tool behavior only. The model success rate is unmeasured.
+
 **Open design question.** Test whether authors read “Fit shown lines” as applying to the full time span or only the zoomed dates. A separate window-fit option can follow if users need it.
