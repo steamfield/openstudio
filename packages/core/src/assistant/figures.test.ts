@@ -188,3 +188,38 @@ it('checks reader-facing sequence prose without treating times or predicates as 
     '98998',
   );
 });
+
+it('checks a step ID as prose only when a new step displays it in place of a name', () => {
+  const source = { project: monthlyRates(), computed: [] };
+  const step = { id: 'High of 98998', atMs: 1000, durationMs: 300, spec: {} };
+  const set = (name?: string) =>
+    checkDraftingCall(
+      {
+        name: 'sequence.set',
+        input: { sequence: { version: 1, steps: [name ? { ...step, name } : step] } },
+      },
+      source,
+    );
+  const insert = (name?: string) =>
+    checkDraftingCall(
+      {
+        name: 'sequence.edit',
+        input: {
+          stepId: step.id,
+          insert: true,
+          atMs: step.atMs,
+          durationMs: step.durationMs,
+          spec: step.spec,
+          ...(name ? { name } : {}),
+        },
+      },
+      source,
+    );
+  expectRefusal(set(), '98998');
+  expectRefusal(insert(), '98998');
+  expect(set('Focus')).toEqual({ ok: true });
+  expect(insert('Focus')).toEqual({ ok: true });
+  expect(
+    checkDraftingCall({ name: 'sequence.edit', input: { stepId: step.id, atMs: 1100 } }, source),
+  ).toEqual({ ok: true });
+});

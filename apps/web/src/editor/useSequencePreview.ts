@@ -39,6 +39,19 @@ function inspect(project: StudioProject, preview: SequenceSpec, width: number) {
   return { motion, descriptions, warnings: [...warnings], problem: undefined };
 }
 
+/** At a shared boundary, seeking can show the next cut instead of the pinned step. */
+function showFrame(
+  player: ChartSequenceController,
+  sequence: SequenceSpec,
+  frame: SequenceSnapshot,
+) {
+  const { stepId, timeMs } = frame;
+  if (stepId === null) return player.showBase();
+  const step = sequence.steps.find((s) => s.id === stepId);
+  const end = step ? step.atMs + step.durationMs : (sequence.intro?.durationMs ?? 0);
+  return timeMs === end ? player.goTo(stepId) : player.seek(timeMs);
+}
+
 /** Remount on a document change. Width and reduced-motion changes keep the same player. */
 export function useSequencePreview(
   project: StudioProject,
@@ -52,6 +65,7 @@ export function useSequencePreview(
   const target = useRef<HTMLDivElement>(null);
   const controller = useRef<ChartSequenceController | null>(null);
   const startPlaying = useRef(replay);
+  const pending = useRef<{ sequence: SequenceSpec; frame: SequenceSnapshot } | null>(null);
   const stop = useRef<{ id: string; end: number } | null>(null);
   const media = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)'), []);
   const [reduced, setReduced] = useState(media.matches);
@@ -70,6 +84,12 @@ export function useSequencePreview(
     if (!player) return;
     const result = command(player);
     setError(result.ok ? '' : result.diagnostics[0].message);
+  };
+  // A preview replaces the player. Wait for the original to remount before restoring its frame.
+  const restore = (sequence: SequenceSpec, frame?: SequenceSnapshot) => {
+    if (!frame) return;
+    if (sequence === preview) run((p) => showFrame(p, sequence, frame));
+    else pending.current = { sequence, frame };
   };
   useEffect(() => {
     const host = target.current;
@@ -106,7 +126,12 @@ export function useSequencePreview(
           setStatus(state);
         });
         const id = selected.current;
-        if (startPlaying.current) {
+        const restoreFrame = pending.current;
+        pending.current = null;
+        if (restoreFrame?.sequence === preview) {
+          const result = showFrame(player, preview, restoreFrame.frame);
+          if (!result.ok) setError(result.diagnostics[0].message);
+        } else if (startPlaying.current) {
           startPlaying.current = false;
           if (!media.matches) {
             const start = player.replay();
@@ -151,5 +176,6 @@ export function useSequencePreview(
     motion: !reduced && motion,
     warnings,
     playChange,
+    restore,
   };
 }

@@ -7,9 +7,9 @@ type Data = NonNullable<ReturnType<typeof useSequenceData>>;
 
 /** The views that use a note, including an opening view that explicitly names it. */
 export function viewers(sequence: SequenceSpec, id: string) {
-  return [{ id: 'intro', name: 'Intro', spec: sequence.intro?.spec }, ...sequence.steps]
-    .filter((s) => s.spec?.annotations?.some((a) => a.ref === id && a.visible !== false))
-    .map((s) => s.name ?? s.id);
+  return [{ id: 'intro', name: 'Intro', spec: sequence.intro?.spec }, ...sequence.steps].filter(
+    (s) => s.spec?.annotations?.some((a) => a.ref === id && a.visible !== false),
+  );
 }
 
 /** A temporary note can be changed for this step or every destination that references it. */

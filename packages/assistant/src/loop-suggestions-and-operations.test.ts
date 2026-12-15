@@ -1,4 +1,5 @@
 /** `runReply` applying operation calls and emitting suggestions, with the labels, notices and snapshots the model sees back. */
+import { monthlyRates, springSequence } from '@openstudio/core/test/generate/sequence';
 import { describe, expect, it } from 'vitest';
 import { runReply } from './loop';
 import {
@@ -8,9 +9,11 @@ import {
   expectRequests,
   history,
   native,
+  REFUSAL_WARNING,
   request,
   setup,
   setupCheck,
+  toolResultsAfter,
   user,
 } from './loop.test-support';
 import type { NativeMessage, TurnEvent, TurnRequest } from './model-client';
@@ -321,4 +324,104 @@ describe('assistant reply loop', () => {
       changes: [{ operation: 'text.set', label: 'Set the title to “Annual revenue”' }],
     });
   });
+});
+
+function sequenceWithRate(rate: number, nested = false) {
+  const sequence = springSequence();
+  const note = sequence.annotations?.[1];
+  if (!note || !('point' in note) || !('and' in note.point)) throw Error('Missing April point');
+  const comparison = { field: 'Rate', equal: rate };
+  note.point.and.push(nested ? { and: [comparison] } : comparison);
+  return sequence;
+}
+
+it.each([
+  'sequence_set',
+  'sequence_edit',
+])('keeps correct and incorrect point guesses private for %s when row sharing is off', async (name) => {
+  const base = monthlyRates();
+  const initial = name === 'sequence_set' ? base : { ...base, sequence: springSequence() };
+  for (const rate of [42, 44]) {
+    const sequence = sequenceWithRate(rate, name === 'sequence_edit');
+    const input =
+      name === 'sequence_set'
+        ? { sequence }
+        : { stepId: 'zoom', annotations: sequence.annotations };
+    const s = setup(
+      [[call('check', name, input), done(1, 'toolCalls')], [done(2)]],
+      'Mark April',
+      initial,
+    );
+    s.options.sendRows = false;
+    const result = await runReply(s.options);
+    expect(toolResultsAfter(s, 1)).toEqual([
+      {
+        id: 'check',
+        name,
+        isError: true,
+        content: `${name} failed: Rows are not sent for this chart. Identify a point by its date and series only.${REFUSAL_WARNING}`,
+      },
+    ]);
+    expect(result.changes).toEqual([]);
+    expect(s.options.project()).toEqual(initial);
+  }
+});
+
+it.each([true, false])('allows point authoring and retiming with sendRows %s', async (sendRows) => {
+  const base = monthlyRates();
+  const sequence = sendRows ? sequenceWithRate(42) : springSequence();
+  const s = setup(
+    [
+      [call('set', 'sequence_set', { sequence }), done(1, 'toolCalls')],
+      [call('edit', 'sequence_edit', { stepId: 'zoom', atMs: 7500 }), done(2, 'toolCalls')],
+      [done(3)],
+    ],
+    'Mark April',
+    base,
+  );
+  s.options.sendRows = sendRows;
+  const result = await runReply(s.options);
+  const changed = structuredClone(sequence);
+  changed.steps[2].atMs = 7500;
+  expect(result.changes).toEqual([
+    { operation: 'sequence.set', label: 'Create sequence' },
+    { operation: 'sequence.edit', label: 'Move “Zoom to spring” to 7.5 s' },
+  ]);
+  expect(s.options.project()).toEqual({ ...base, sequence: changed });
+});
+
+it('allows a timing-only candidate to keep an existing value predicate when row sharing is off', async () => {
+  const project = { ...monthlyRates(), sequence: sequenceWithRate(42) };
+  const s = setup(
+    [
+      [
+        call('begin', 'start_candidate', {
+          title: 'Delayed zoom',
+          caption: 'Hold the focused view longer.',
+        }),
+        done(1, 'toolCalls'),
+      ],
+      [call('delay', 'sequence_edit', { stepId: 'zoom', atMs: 7500 }), done(2, 'toolCalls')],
+      [done(3)],
+    ],
+    'Delay the zoom',
+    project,
+  );
+  s.options.mode = 'candidates';
+  s.options.sendRows = false;
+  const result = await runReply(s.options);
+  const expected = structuredClone(project);
+  expected.sequence.steps[2].atMs = 7500;
+  expect(result.changes).toEqual([
+    { operation: 'sequence.edit', label: 'Move “Zoom to spring” to 7.5 s' },
+  ]);
+  expect(toolResultsAfter(s, 2)).toEqual([
+    {
+      id: 'delay',
+      name: 'sequence_edit',
+      content: 'Move “Zoom to spring” to 7.5 s',
+      isError: false,
+    },
+  ]);
+  expect(s.options.project()).toEqual(expected);
 });

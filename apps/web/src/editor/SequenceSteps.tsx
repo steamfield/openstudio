@@ -1,6 +1,7 @@
 import type { SequenceSpec } from '@opendata-ai/openchart-core';
 import { sequenceCapability } from '@opendata-ai/openchart-engine';
 import { applyOperation } from '@openstudio/core/operations/apply';
+import type { SequenceSnapshot } from '@openstudio/mount';
 import { useMemo, useRef, useState } from 'react';
 import { Button, Dialog, Field, Segmented, Slider, Switch } from '../ui';
 import { CHART_HOST_CLASSES } from './canvas/Preview';
@@ -22,7 +23,7 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
   const [moveFollowing, setMove] = useState(false);
   const [removing, setRemoving] = useState<SequenceSpec>();
   const [editing, setEditing] = useState<SequenceSpec>();
-  const [draft, setDraft] = useState<SequenceSpec>();
+  const [draft, setDraft] = useState<{ sequence: SequenceSpec; frame?: SequenceSnapshot }>();
   const [refusal, setRefusal] = useState('');
   const project = state.history.present;
   const { spec, sequence } = project;
@@ -37,7 +38,7 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
   );
   const capability = useMemo(() => sequenceCapability(structuredClone(spec)), [spec]);
   const firstStep = capability.ok && !sequence && intro.style === 'none';
-  const adding = draft === original && capability.ok;
+  const adding = draft?.sequence === original && capability.ok;
   const preview = adding && sample ? sample : original;
   const {
     run,
@@ -48,6 +49,7 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
     motion,
     warnings,
     playChange,
+    restore,
     description,
   } = useSequencePreview(project, preview, replay, selectedRef);
   const problem = capability.ok
@@ -56,7 +58,19 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
   const step = preview.steps.find(
     (s) => s.id === (adding && sample ? sample.steps.at(-1)?.id : selected),
   );
-  const revising = !!sequence && editing === sequence && !!step && capability.ok;
+  const openingView = {
+    id: 'intro',
+    name: 'Intro',
+    atMs: 0,
+    durationMs: preview.intro?.durationMs ?? 0,
+    spec: preview.intro?.spec ?? {},
+  };
+  const destination = selected === 'intro' ? openingView : step;
+  const revising = !!sequence && editing === sequence && !!destination && capability.ok;
+  const openView = () => {
+    run((p) => p.pause());
+    setEditing(sequence);
+  };
   const choose = (id: string | null) => {
     setMove(false);
     setRefusal('');
@@ -123,7 +137,7 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
               )}
               <Button onPress={close}>{sequence ? 'Done' : 'Cancel'}</Button>
               {firstStep ? (
-                <Button variant="primary" onPress={() => setDraft(preview)}>
+                <Button variant="primary" onPress={() => setDraft({ sequence: preview })}>
                   Add first step
                 </Button>
               ) : (
@@ -247,7 +261,7 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
         {revising ? (
           <SequenceViewEditor
             sequence={sequence}
-            step={step}
+            step={destination}
             series={capability.value.series}
             finish={() => setEditing(undefined)}
           />
@@ -269,7 +283,11 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
               finish={(id) => {
                 setDraft(undefined);
                 setSample(undefined);
-                choose(id ?? selected);
+                if (id) choose(id);
+                else {
+                  selectedRef.current = selected;
+                  restore(original, draft.frame);
+                }
               }}
             />
           </div>
@@ -284,10 +302,7 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
               </div>
             </div>
             <div className="grid max-h-60 overflow-auto divide-y divide-line border-y border-line">
-              {[
-                { id: 'intro', name: 'Intro', atMs: 0, durationMs: preview.intro?.durationMs ?? 0 },
-                ...preview.steps,
-              ].map((s) => (
+              {[openingView, ...preview.steps].map((s) => (
                 <div
                   key={s.id}
                   className={
@@ -313,7 +328,7 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
               <Button
                 onPress={() => {
                   run((p) => p.goTo(last?.id ?? 'intro'));
-                  setDraft(sequence);
+                  setDraft({ sequence, frame: status });
                 }}
               >
                 Add step
@@ -330,19 +345,18 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
                 step={step}
                 sequence={preview}
                 choose={choose}
-                openView={
-                  capability.ok
-                    ? () => {
-                        run((p) => p.pause());
-                        setEditing(sequence);
-                      }
-                    : undefined
-                }
+                openView={capability.ok ? openView : undefined}
                 moveFollowing={moveFollowing}
                 setMove={setMove}
               />
             ) : (
               <>
+                {sequence && selected === 'intro' && capability.ok && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="type-label-strong">Editing step · Intro</span>
+                    <Button onPress={openView}>Edit view</Button>
+                  </div>
+                )}
                 <Field label="Intro">
                   <Segmented
                     label="Intro"

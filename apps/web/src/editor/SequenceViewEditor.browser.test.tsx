@@ -78,3 +78,52 @@ test('copy a shared band for one view without changing the original highlight', 
   await expect.element(dialog.getByText('Spring', { exact: true })).toBeVisible();
   await expect.element(dialog.getByText('Detail only', { exact: true })).not.toBeInTheDocument();
 });
+
+test('repair a missing Intro point while preserving its view, style and duration, then undo', async () => {
+  const sequence = springSequence();
+  const opening = sequence.steps[2].spec;
+  sequence.intro = { style: 'fade', durationMs: 1200, spec: opening };
+  sequence.steps = [];
+  if (!sequence.annotations) throw Error('Missing notes');
+  sequence.annotations[1] = {
+    id: 'low',
+    type: 'text',
+    text: 'April low',
+    point: {
+      and: [
+        { field: 'Region', equal: 'North' },
+        { field: 'Date', equal: '2024-04-02' },
+      ],
+    },
+  };
+  const studio = await renderStudio({
+    hash: '#/visualize/layout',
+    project: { ...monthlyRates(), sequence },
+  });
+  await studio.getByRole('button', { name: 'Steps', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Sequence steps' });
+  const press = (name: string) => dialog.getByRole('button', { name, exact: true }).click();
+  const warning = 'Intro needs a matching point. Open Edit view to relink the note or remove it.';
+  await expect.element(dialog.getByRole('alert')).toHaveTextContent(warning);
+  await press('Intro');
+  await press('Edit view');
+  await expect.element(dialog.getByText('Edit view · Intro', { exact: true })).toBeVisible();
+  await dialog.getByRole('combobox', { name: 'Point date', exact: true }).fill('2024-04');
+  await studio.getByRole('option', { name: /2024-04-01/ }).click();
+  await press('Save view');
+  await expect
+    .element(
+      dialog.getByText(
+        'North · 2024-03-01 to 2024-06-01 · Y axis 41.2 to 58.8 · Spring · April low',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect.element(dialog.getByRole('radio', { name: 'Fade', exact: true })).toBeChecked();
+  await expect
+    .element(dialog.getByLabelText('Duration in seconds', { exact: true }))
+    .toHaveValue('1.2');
+  await expect.element(dialog.getByRole('alert')).not.toBeInTheDocument();
+  await press('Undo');
+  await expect.element(dialog.getByRole('alert')).toHaveTextContent(warning);
+});

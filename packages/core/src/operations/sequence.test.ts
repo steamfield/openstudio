@@ -1,6 +1,9 @@
 import { prepareSequence } from '@opendata-ai/openchart-engine';
 import { expect, it } from 'vitest';
+import { chartProject } from '../../test/generate/charts';
 import { monthlyRates, springSequence } from '../../test/generate/sequence';
+import { dataTable } from '../../test/generate/tables-custom';
+import { embedDocument } from '../embed-document';
 import { ProjectFormatError } from '../errors';
 import { parseProject, serializeProject } from '../project';
 import { sequenceReport } from '../sequence';
@@ -259,4 +262,152 @@ it('follows a corrected observation and asks the author to check the point note'
     { id: 'spring', label: 'Spring' },
     { id: 'low', text: 'April low', y: 44 },
   ]);
+});
+
+it('renames the series field in intro, step filters and nested point predicates', () => {
+  const original = springSequence();
+  original.intro = {
+    style: 'draw',
+    durationMs: 1200,
+    spec: { transform: [{ filter: { field: 'Region', oneOf: ['North', 'West'] } }] },
+  };
+  const expected = structuredClone(original);
+  if (!expected.intro?.spec?.transform || !expected.annotations)
+    throw Error('Missing intro or notes');
+  expected.intro.spec.transform[0].filter.field = 'Area';
+  for (const step of expected.steps)
+    if (step.spec.transform) step.spec.transform[0].filter.field = 'Area';
+  expected.annotations[1] = {
+    id: 'low',
+    type: 'text',
+    text: 'April low',
+    point: {
+      and: [
+        { field: 'Area', equal: 'North' },
+        { field: 'Date', equal: '2024-04-01' },
+      ],
+    },
+  };
+  const result = applyOperation(
+    { ...base, sequence: original },
+    { name: 'data.renameColumn', input: { column: 'Region', name: 'Area' } },
+    context,
+  );
+  if (!result.ok) throw Error(result.message);
+  expect([result.label, result.project.sequence]).toEqual(['Rename Region to Area', expected]);
+  expect(embedDocument(result.project, { runtime: 'test', width: 320 }).sequence).toEqual(expected);
+});
+
+it('renames a stacked series value in a selection and note without rewriting prose', () => {
+  const wide = chartProject('line', {
+    refine: 0,
+    table: dataTable(
+      [
+        { Date: '2024-03-01', North: 47, South: 117 },
+        { Date: '2024-04-01', North: 42, South: 112 },
+        { Date: '2024-05-01', North: 45, South: 115 },
+      ],
+      { roles: { labels: ['Date'], values: ['North', 'South'] } },
+    ),
+  });
+  const view = (line: string): typeof sequence => ({
+    version: 1,
+    annotations: [
+      {
+        type: 'text',
+        id: 'north',
+        text: 'North',
+        point: {
+          and: [
+            { field: 'Series', equal: line },
+            { field: 'Date', equal: '2024-04-01' },
+          ],
+        },
+      },
+    ],
+    steps: [
+      {
+        id: 'north',
+        name: 'North',
+        atMs: 1000,
+        durationMs: 800,
+        spec: {
+          transform: [{ filter: { field: 'Series', oneOf: [line] } }],
+          annotations: [{ ref: 'north' }],
+        },
+      },
+    ],
+  });
+  const result = applyOperation(
+    { ...wide, sequence: view('North') },
+    { name: 'data.renameColumn', input: { column: 'North', name: 'Northern' } },
+    context,
+  );
+  if (!result.ok) throw Error(result.message);
+  expect([result.label, result.project.sequence]).toEqual([
+    'Rename North to Northern',
+    view('Northern'),
+  ]);
+  expect(embedDocument(result.project, { runtime: 'test', width: 320 }).sequence).toEqual(
+    view('Northern'),
+  );
+});
+
+it('repairs a later broken view first without accepting a new bad target or publishing early', () => {
+  const source = base.source.filter((row) => row.Region !== 'North');
+  const removed = applyOperation(
+    project,
+    { name: 'data.editSource', input: { source, sourceFields: base.sourceFields } },
+    context,
+  );
+  if (!removed.ok) throw Error(removed.message);
+  const broken = removed.project;
+  const edit = (stepId: string, filter: string) =>
+    applyOperation(
+      broken,
+      {
+        name: 'sequence.edit',
+        input: { stepId, spec: { transform: [{ filter: { field: 'Region', equal: filter } }] } },
+      },
+      context,
+    );
+  const fixed = edit('zoom', 'West');
+  if (!fixed.ok) throw Error(fixed.message);
+  const expected = springSequence();
+  expected.steps[2].spec = { transform: [{ filter: { field: 'Region', equal: 'West' } }] };
+  expect(fixed).toEqual({
+    ok: true,
+    project: { ...broken, sequence: expected },
+    label: 'Edit “Zoom to spring”',
+  });
+  expect(() => embedDocument(fixed.project, { runtime: 'test', width: 320 })).toThrow(
+    /focus.*matches no visible series/,
+  );
+  expect(edit('zoom', 'Missing')).toMatchObject({ ok: false, reason: 'refused' });
+  expect(edit('return', 'Missing')).toMatchObject({ ok: false, reason: 'refused' });
+  const restored = applyOperation(
+    parseProject(serializeProject(fixed.project)),
+    { name: 'sequence.edit', input: { stepId: 'focus', delete: true } },
+    context,
+  );
+  if (!restored.ok) throw Error(restored.message);
+  expected.steps.splice(1, 1);
+  expect([restored.label, restored.project.sequence]).toEqual(['Delete “Only North”', expected]);
+  expected.annotations = expected.annotations?.slice(0, 1);
+  expect(embedDocument(restored.project, { runtime: 'test', width: 320 }).sequence).toEqual(
+    expected,
+  );
+  const deleted = applyOperation(
+    broken,
+    { name: 'sequence.edit', input: { stepId: 'focus', delete: true } },
+    context,
+  );
+  const left = springSequence();
+  left.steps.splice(1, 1);
+  expect(deleted).toEqual({
+    ok: true,
+    project: { ...broken, sequence: left },
+    label: 'Delete “Only North”',
+  });
+  expect(broken.sequence).toEqual(sequence);
 });

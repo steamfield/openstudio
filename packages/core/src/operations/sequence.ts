@@ -1,5 +1,5 @@
 /** Sequence operations share one validation path before a chart edit enters history. */
-import type { SequenceSpec, SequenceStep } from '@opendata-ai/openchart-core';
+import type { SequenceSpec, SequenceStep, SequenceViewSpec } from '@opendata-ai/openchart-core';
 import { validateSequence } from '@opendata-ai/openchart-engine';
 import type { StudioProject } from '../project';
 import { playbackProblem, sequenceProblem, sequenceWithheld } from '../sequence';
@@ -7,13 +7,43 @@ import { callInput, defineOperation, readBoolean, readOptional } from './define'
 import { fields, parseEdit, type StepEdit } from './sequence-edit';
 import { OperationInputError, OperationRefusedError } from './types';
 
-function checked(project: StudioProject, sequence: SequenceSpec): StudioProject {
+/**
+ * A data refresh can invalidate several independent destinations. Check the edited view
+ * and every user of a changed note together, keeping the full clock for validation.
+ * Other views resolve to the base only for this check. They stay intact in the file.
+ */
+function repairsView(project: StudioProject, next: SequenceSpec, edit: StepEdit): boolean {
+  if (
+    !project.sequence ||
+    edit.insert ||
+    !(edit.spec || edit.delete || edit.annotations) ||
+    sequenceWithheld(project) ||
+    !validateSequence(next).ok ||
+    !playbackProblem(project.spec, project.sequence)
+  )
+    return false;
+  const notes = new Set(edit.annotations?.map((note) => note.id));
+  const view = (id: string, spec: SequenceViewSpec = {}) =>
+    id === edit.stepId || spec.annotations?.some((a) => notes.has(a.ref)) ? spec : {};
+  const affected = ({ intro, steps, ...rest }: SequenceSpec): SequenceSpec => ({
+    ...rest,
+    ...(intro && { intro: { ...intro, spec: view('intro', intro.spec) } }),
+    steps: steps.map((s) => ({ ...s, spec: view(s.id, s.spec) })),
+  });
+  return (
+    !!playbackProblem(project.spec, affected(project.sequence)) &&
+    !playbackProblem(project.spec, affected(next))
+  );
+}
+
+function checked(project: StudioProject, sequence: SequenceSpec, edit?: StepEdit): StudioProject {
   if (sequenceWithheld({ ...project, sequence }))
     throw new OperationRefusedError(
       'Choose visible data columns for sequence filters and point notes.',
     );
   const problem = playbackProblem(project.spec, sequence);
-  if (problem) throw new OperationRefusedError(problem);
+  if (problem && !(edit && repairsView(project, sequence, edit)))
+    throw new OperationRefusedError(problem);
   return { ...project, sequence };
 }
 
@@ -125,7 +155,7 @@ function revise(project: StudioProject, edit: StepEdit) {
     for (const a of edit.annotations) notes.set(a.id, a);
     sequence.annotations = [...notes.values()];
   }
-  return checked(project, sequence);
+  return checked(project, sequence, edit);
 }
 
 /** Creation, targeted revision and removal are shared by all three authoring surfaces. */

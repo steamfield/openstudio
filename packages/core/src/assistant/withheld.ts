@@ -1,8 +1,10 @@
 /** Shared policy for columns whose values must stay in the browser. */
 import { pointKeyOnlyLabels } from '../geography/predicates';
 import { REGION_KEY_FIELD } from '../geography/types';
+import type { OperationCall } from '../operations/types';
 import type { StudioProject } from '../project';
-import { mapOf } from '../spec-kind';
+import { isPlainObject } from '../project-format/fields';
+import { chartOf, mapOf } from '../spec-kind';
 
 function rowIdentities(project: StudioProject): Set<string> {
   const names = new Set<string>();
@@ -48,4 +50,29 @@ export function withheldColumns(project: StudioProject): {
       points.add(name);
     }
   return { rows, points };
+}
+
+/**
+ * Without row sharing, an assistant can identify a point by date and series. Comparing a
+ * guessed measure would disclose its value through the success or failure of the edit.
+ * Inspect only supplied notes so retiming an existing sequence never tests its predicates.
+ */
+export function sequencePointNeedsRows(call: OperationCall, project: StudioProject): boolean {
+  if (call.name !== 'sequence.set' && call.name !== 'sequence.edit') return false;
+  if (!isPlainObject(call.input)) return false;
+  const supplied = call.name === 'sequence.set' ? call.input.sequence : call.input;
+  if (!isPlainObject(supplied) || !Array.isArray(supplied.annotations)) return false;
+  const encoding = chartOf(project.spec)?.encoding;
+  const color = encoding?.color;
+  const series = color && 'field' in color ? color.field : undefined;
+  const restricted = (point: unknown): boolean => {
+    if (!isPlainObject(point)) return false;
+    if (Array.isArray(point.and)) return point.and.some(restricted);
+    const field = point.field;
+    return (
+      typeof field === 'string' &&
+      (field === encoding?.y?.field || (field !== encoding?.x?.field && field !== series))
+    );
+  };
+  return supplied.annotations.some((note) => isPlainObject(note) && restricted(note.point));
 }

@@ -215,10 +215,12 @@ function draftingText(name: OperationName, input: unknown): string[] {
   if (name === 'text.set' && (input.key === 'source' || input.key === 'byline')) return [];
   if (name === 'sequence.set' || name === 'sequence.edit') {
     const sequence = isPlainObject(input.sequence) ? input.sequence : input;
-    const steps = Array.isArray(sequence.steps) ? sequence.steps : [sequence];
+    const names = Array.isArray(sequence.steps)
+      ? sequence.steps.flatMap((step) => (isPlainObject(step) ? [step.name ?? step.id] : []))
+      : [sequence.name ?? (sequence.insert ? sequence.stepId : undefined)];
     const notes = Array.isArray(sequence.annotations) ? sequence.annotations : [];
     return [
-      ...steps.flatMap((s) => (isPlainObject(s) ? [s.name] : [])),
+      ...names,
       ...notes.flatMap((a) => (isPlainObject(a) ? [a.text, a.label, a.subtitle] : [])),
     ].filter((value): value is string => typeof value === 'string');
   }

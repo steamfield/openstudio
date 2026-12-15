@@ -86,11 +86,7 @@ export function SequenceViewEditor({ sequence, step, series, finish }: SequenceV
       if (!visible(note.id) || sequence.annotations?.includes(note)) continue;
       const copy =
         !everywhere.has(note.id) &&
-        [sequence.intro, ...sequence.steps].some(
-          (s) =>
-            s !== step &&
-            s?.spec?.annotations?.some((a) => a.ref === note.id && a.visible !== false),
-        );
+        viewers(sequence, note.id).some((viewer) => viewer.id !== step.id);
       const id = copy ? crypto.randomUUID() : note.id;
       if (copy) for (const a of next.annotations ?? []) if (a.ref === note.id) a.ref = id;
       changed.push({ ...note, id });
@@ -206,7 +202,7 @@ export function SequenceViewEditor({ sequence, step, series, finish }: SequenceV
           {visible(note.id) && (
             <SequenceNote
               note={note}
-              shared={viewers(sequence, note.id)}
+              shared={viewers(sequence, note.id).map((s) => s.name ?? s.id)}
               all={everywhere.has(note.id)}
               changeAll={(all) => {
                 const next = new Set(everywhere);

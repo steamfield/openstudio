@@ -1,4 +1,5 @@
 /** The host-facing mount contract: lazy loading, in-place updates, recovery from a failed update, exports and maps drawn in views. */
+import { monthlyRates, springSequence } from '@openstudio/core/test/generate/sequence';
 import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import '@opendata-ai/openchart-core/styles.css';
 import type { TableSpec } from '@opendata-ai/openchart-core';
@@ -149,6 +150,78 @@ test('a failed update reports the engine message and a good update recovers with
   initiallyBad.update(bars);
   await initiallyBad.whenDrawn();
   expect(initialErrors.at(-1)).toBeNull();
+});
+
+test('a rejected sequence update clears the old chart until the point is restored', async () => {
+  const { spec } = monthlyRates();
+  const sequence = { ...springSequence(), start: 'manual' as const };
+  const errors: (string | null)[] = [];
+  const { mounted } = mount(
+    spec,
+    { sequence, onError: (message) => errors.push(message) },
+    { width: 640, height: 400 },
+  );
+  await mounted.whenDrawn();
+  const note = page.getByText('April low', { exact: true });
+  mounted.sequence?.goTo('zoom');
+  await expect.element(note).toBeVisible();
+
+  mounted.update({
+    ...spec,
+    data: spec.data.filter((row) => row.Region !== 'North' || row.Date !== '2024-04-01'),
+  });
+  const problem =
+    'zoom · annotations[1].point · Annotation "low" matches no plotted observation. · Check the transformed fields, series filter, axis limits and missing values.';
+  expect(errors.at(-1)).toBe(problem);
+  expect(mounted.sequence).toBeNull();
+  expect(mounted.layout).toBeNull();
+  await expect.element(note).not.toBeInTheDocument();
+  await expect(mounted.whenDrawn()).rejects.toThrow(problem);
+
+  mounted.update({ ...spec, chrome: { title: 'Restored rates' } });
+  await mounted.whenDrawn();
+  expect(errors.at(-1)).toBeNull();
+  await expect.element(page.getByText('Restored rates', { exact: true })).toBeVisible();
+  mounted.sequence?.goTo('zoom');
+  await expect.element(note).toBeVisible();
+});
+
+test('initially rejected playback reports the bad step and removes the base-only renderer', async () => {
+  const { spec } = monthlyRates();
+  const sequence = springSequence();
+  sequence.steps[2].spec.annotations = [{ ref: 'missing' }];
+  const { mounted } = mount(spec, { sequence });
+  await expect(mounted.whenDrawn()).rejects.toThrow(
+    'zoom · steps[2].spec.annotations[0].ref · Annotation "missing" is unavailable at this width. · Reference an active chart annotation or a sequence definition.',
+  );
+  expect(mounted.sequence).toBeNull();
+  expect(mounted.layout).toBeNull();
+});
+
+test('a layout warning on an accepted sequence update still shows the new chart', async () => {
+  const { spec } = monthlyRates();
+  const sequence = springSequence();
+  sequence.start = 'manual';
+  if (!sequence.annotations) throw Error('Missing notes');
+  sequence.annotations[1].responsive = 'hide';
+  const errors: string[] = [];
+  const { mounted } = mount(
+    spec,
+    {
+      sequence,
+      onError: (message) => {
+        if (message) errors.push(message);
+      },
+    },
+    { width: 320, height: 400 },
+  );
+  await mounted.whenDrawn();
+  mounted.update({ ...spec, chrome: { title: 'Updated rates' } });
+  await mounted.whenDrawn();
+  mounted.sequence?.goTo('zoom');
+  await expect.element(page.getByText('Updated rates', { exact: true })).toBeVisible();
+  await expect.element(page.getByText('Spring', { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
 });
 
 test('SVG export embeds supplied font faces and preserves all chart text', async () => {

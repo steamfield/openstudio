@@ -4,7 +4,7 @@
  * the new heading and calls this.
  */
 
-import type { DataRow, TableSpec } from '@opendata-ai/openchart-core';
+import type { DataRow, SequencePoint, SequenceSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { pointsShareMapRows } from './geography/predicates';
 import type { GeographyRef } from './geography/types';
 import { prepareProject, type StudioProject } from './project';
@@ -106,6 +106,41 @@ function renamedColumnMeta(
   return { ...withRenamedKey(columns ?? {}, rename), [rename.to]: entry };
 }
 
+/** Fold and stack keys carry column names as values. Other equality values are literal data. */
+function renamedSequence(
+  project: StudioProject,
+  sequence: SequenceSpec,
+  rename: Rename,
+): SequenceSpec {
+  const keys = new Set<string>();
+  for (const step of project.recipe)
+    if (step.kind === 'stack' && step.columns.includes(rename.from)) keys.add(step.key);
+  if (!('type' in project.spec)) {
+    for (const transform of project.spec.transform ?? [])
+      if ('fold' in transform && transform.fold.includes(rename.from))
+        keys.add(transform.as?.[0] ?? 'key');
+  }
+  const next = structuredClone(sequence);
+  function update(predicate: SequencePoint) {
+    if ('and' in predicate) {
+      predicate.and.forEach(update);
+      return;
+    }
+    if (keys.has(predicate.field)) {
+      if ('equal' in predicate && predicate.equal === rename.from) predicate.equal = rename.to;
+      if ('oneOf' in predicate)
+        predicate.oneOf = predicate.oneOf.map((value) =>
+          value === rename.from ? rename.to : value,
+        );
+    }
+    predicate.field = renamedName(predicate.field, rename);
+  }
+  for (const view of [next.intro, ...next.steps])
+    if (view?.spec?.transform) update(view.spec.transform[0].filter);
+  for (const note of next.annotations ?? []) if ('point' in note) update(note.point);
+  return next;
+}
+
 /** The published policy with the renamed column in its lists. */
 function renamedPolicy(policy: PublishedDataPolicy, rename: Rename): PublishedDataPolicy {
   const columns =
@@ -140,6 +175,7 @@ export function renameColumn(project: StudioProject, from: string, to: string): 
     source: project.source.map((row: DataRow) => withRenamedKey(row, rename)),
     columns: renamedColumnMeta(project.columns, rename),
     spec: renamedSpec(project.spec, rename),
+    ...(project.sequence && { sequence: renamedSequence(project, project.sequence, rename) }),
     ...(sourceFields && { sourceFields: withRenamedKey(sourceFields, rename) }),
     ...(sourceColumns && { sourceColumns: renamedTableColumns(sourceColumns, rename) }),
     ...(sourceKey !== undefined && { sourceKey: renamedName(sourceKey, rename) }),

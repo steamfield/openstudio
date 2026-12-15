@@ -243,3 +243,83 @@ test('choosing None on an unsupported chart keeps the explanation and blocks cre
   await expect.element(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
   expect(explanation.element().textContent).toBe(reason);
 });
+
+test.each([
+  'without a preview',
+  'after a preview',
+])('cancel Add step restores a scrubbed frame %s', async (mode) => {
+  const studio = await renderStudio({
+    hash: '#/visualize/layout',
+    project: { ...monthlyRates(), sequence: springSequence() },
+  });
+  await studio.getByRole('button', { name: 'Steps', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Sequence steps' });
+  const press = (name: string) => dialog.getByRole('button', { name, exact: true }).click();
+  const time = dialog.getByLabelText('Sequence time value', { exact: true });
+  await press('Zoom to spring');
+  await expect.element(time).toHaveValue('8');
+  await time.fill('7.5');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(time).toHaveValue('7.5');
+  await press('Add step');
+  await expect.element(time).toHaveValue('10.9');
+  if (mode === 'after a preview') {
+    await press('Preview step');
+    await expect.element(time).toHaveValue('12.8');
+  }
+  await press('Cancel');
+  await expect.element(time).toHaveValue('7.5');
+  await expect
+    .element(dialog.getByRole('button', { name: 'Zoom to spring', exact: true }))
+    .toHaveAttribute('aria-pressed', 'true');
+  await expect.element(dialog.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await expect.element(dialog.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+});
+
+test('cancel Add step keeps a pinned Zoom when an instant Return shares its endpoint', async () => {
+  const sequence = springSequence();
+  sequence.steps[3].atMs = 8000;
+  sequence.steps[3].durationMs = 0;
+  const studio = await renderStudio({
+    hash: '#/visualize/layout',
+    project: { ...monthlyRates(), sequence },
+  });
+  await studio.getByRole('button', { name: 'Steps', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Sequence steps' });
+  const press = (name: string) => dialog.getByRole('button', { name, exact: true }).click();
+  const note = dialog.getByText('April low', { exact: true });
+  await press('Zoom to spring');
+  await expect.element(note).toBeVisible();
+  await press('Add step');
+  await expect.element(note).not.toBeInTheDocument();
+  await press('Cancel');
+  await expect.element(note).toBeVisible();
+  await expect
+    .element(dialog.getByLabelText('Sequence time value', { exact: true }))
+    .toHaveValue('8');
+});
+
+test('cancel a preview from the base chart restores the base before Intro', async () => {
+  const studio = await renderStudio({
+    hash: '#/visualize/layout',
+    project: { ...monthlyRates(), sequence: springSequence() },
+  });
+  await studio.getByRole('button', { name: 'Steps', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Sequence steps' });
+  const press = (name: string) => dialog.getByRole('button', { name, exact: true }).click();
+  const time = dialog.getByLabelText('Sequence time value', { exact: true });
+  await press('Intro');
+  await expect.element(time).toHaveValue('1.2');
+  await press('Base chart');
+  await expect.element(time).toHaveValue('0');
+  await press('Add step');
+  await press('Preview step');
+  await expect.element(time).toHaveValue('12.8');
+  await press('Cancel');
+  await expect.element(time).toHaveValue('0');
+  await press('Next step');
+  await expect.element(time).toHaveValue('1.2');
+  await expect
+    .element(dialog.getByRole('button', { name: 'Intro', exact: true }))
+    .toHaveAttribute('aria-pressed', 'true');
+});

@@ -1,5 +1,6 @@
 /** Chart mounting, interaction and the optional observation reader. */
 import { createChart, type ReaderController } from '@opendata-ai/openchart-vanilla';
+import { sequenceProblem } from '@openstudio/core/sequence';
 import { chartOf } from '@openstudio/core/spec-kind';
 import type { CreateRenderer } from './renderer';
 
@@ -9,8 +10,15 @@ import type { CreateRenderer } from './renderer';
 export const createRenderer: CreateRenderer = (container, spec, options) => {
   let current = chartOf(spec);
   if (!current) throw new Error('The visualization requires a chart spec.');
+  let diagnostic: string | undefined;
+  const refusal = () =>
+    new Error(diagnostic ?? 'The sequence does not fit this chart. Check its steps and data.');
   const chart = createChart(container, current, {
     sequence: options.binding,
+    onSequenceDiagnostic(issue) {
+      diagnostic = sequenceProblem(issue);
+      console.warn(diagnostic);
+    },
     darkMode: options.darkMode,
     interaction: options.interaction,
     selectionColor: options.selectionColor,
@@ -22,7 +30,7 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
   });
   if (options.binding && !chart.sequence) {
     chart.destroy();
-    throw new Error('The sequence does not fit this chart. Check its steps and data.');
+    throw refusal();
   }
   let reader: ReaderController | null = null;
   let readerGeneration = 0;
@@ -54,7 +62,12 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
     update(spec, updateOptions) {
       const next = chartOf(spec);
       if (!next) throw new Error('The visualization requires a chart spec.');
+      // OpenChart reports both warnings and refusals. Only a refused spec update
+      // retains the previous controller. Let the mount discard that stale view.
+      const previous = chart.sequence;
+      diagnostic = undefined;
       chart.update(next);
+      if (previous && chart.sequence === previous) throw refusal();
       reader?.update(next);
       current = next;
       if (

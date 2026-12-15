@@ -106,7 +106,7 @@ export interface ReplyOptions {
    * that must fetch something first (a map's boundaries) returns a promise; the loop waits for it.
    */
   apply(call: OperationCall): ApplyOutcome | Promise<ApplyOutcome>;
-  /** Chart rows switch forwarded to `computeRows`. */
+  /** Whether row-level computations and point comparisons are allowed. */
   sendRows: boolean;
   signal: AbortSignal;
   onEvent(event: ReplyEvent): void;
