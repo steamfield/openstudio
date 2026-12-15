@@ -370,6 +370,8 @@ it.each([
 it.each([true, false])('allows point authoring and retiming with sendRows %s', async (sendRows) => {
   const base = monthlyRates();
   const sequence = sendRows ? sequenceWithRate(42) : springSequence();
+  const zoom = sequence.steps[2].spec;
+  if (sendRows) zoom.encoding = { ...zoom.encoding, y: { scale: { domain: [42, 100] } } };
   const s = setup(
     [
       [call('set', 'sequence_set', { sequence }), done(1, 'toolCalls')],
@@ -424,4 +426,62 @@ it('allows a timing-only candidate to keep an existing value predicate when row 
     },
   ]);
   expect(s.options.project()).toEqual(expected);
+});
+
+it.each([
+  'zoom',
+  'step',
+  'intro',
+  'insert',
+  'base',
+])('keeps Y-bound guesses private for %s with row sharing off', async (target) => {
+  const name = target === 'intro' || target === 'step' ? 'sequence_set' : 'sequence_edit';
+  for (const min of [42, 43]) {
+    const sequence = springSequence();
+    const initial = name === 'sequence_set' ? monthlyRates() : { ...monthlyRates(), sequence };
+    const zoom = sequence.steps[2].spec;
+    const y = { scale: { domain: [min, 100] as [number, number] } };
+    const spec = { ...zoom, encoding: { ...zoom.encoding, y } };
+    let input: unknown = { stepId: 'zoom', spec };
+    if (name === 'sequence_set') {
+      if (target === 'intro') sequence.intro = { style: 'draw', durationMs: 1200, spec };
+      else sequence.steps[2].spec = spec;
+      input = { sequence };
+    }
+    if (target === 'insert') {
+      input = {
+        stepId: 'detail',
+        insert: true,
+        atMs: 9000,
+        durationMs: 300,
+        spec: {
+          ...spec,
+          annotations: [],
+          encoding: { x: { scale: { domain: ['2024-04-01', '2024-04-02'] } }, y },
+        },
+      };
+    }
+    if (target === 'base') {
+      if ('type' in initial.spec || !initial.spec.encoding.y) throw Error('Missing Y axis');
+      initial.spec.encoding.y.scale = { domainMin: min, domainMax: 100 };
+      input = { stepId: 'zoom', spec: { ...zoom, encoding: { x: zoom.encoding?.x } } };
+    }
+    const s = setup(
+      [[call('check', name, input), done(1, 'toolCalls')], [done(2)]],
+      'Zoom to April',
+      initial,
+    );
+    s.options.sendRows = false;
+    const result = await runReply(s.options);
+    expect(toolResultsAfter(s, 1)).toEqual([
+      {
+        id: 'check',
+        name,
+        isError: true,
+        content: `${name} failed: Rows are not sent for this chart. Use an automatic Y axis and omit step limits or use the filtered domain.${REFUSAL_WARNING}`,
+      },
+    ]);
+    expect(result.changes).toEqual([]);
+    expect(s.options.project()).toEqual(initial);
+  }
 });

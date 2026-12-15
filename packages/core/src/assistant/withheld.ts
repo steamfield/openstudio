@@ -4,6 +4,7 @@ import { REGION_KEY_FIELD } from '../geography/types';
 import type { OperationCall } from '../operations/types';
 import type { StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
+import { authoredDomainOf } from '../refine/readers';
 import { chartOf, mapOf } from '../spec-kind';
 
 function rowIdentities(project: StudioProject): Set<string> {
@@ -52,17 +53,37 @@ export function withheldColumns(project: StudioProject): {
   return { rows, points };
 }
 
+function suppliesYLimits(step: unknown): boolean {
+  if (!isPlainObject(step) || !isPlainObject(step.spec)) return false;
+  const { encoding } = step.spec;
+  if (!isPlainObject(encoding) || !isPlainObject(encoding.y)) return false;
+  const { scale } = encoding.y;
+  return isPlainObject(scale) && Array.isArray(scale.domain);
+}
+
 /**
- * Without row sharing, an assistant can identify a point by date and series. Comparing a
- * guessed measure would disclose its value through the success or failure of the edit.
- * Inspect only supplied notes so retiming an existing sequence never tests its predicates.
+ * Even without notes, a narrow window tests whether a line crosses a guessed Y bound.
+ * Check inherited limits too, since a prior axis edit can change the base. Timing edits
+ * on automatic axes can keep existing point predicates and step limits unchanged.
  */
-export function sequencePointNeedsRows(call: OperationCall, project: StudioProject): boolean {
-  if (call.name !== 'sequence.set' && call.name !== 'sequence.edit') return false;
-  if (!isPlainObject(call.input)) return false;
+export function sequenceRowsRefusal(
+  call: OperationCall,
+  project: StudioProject,
+): string | undefined {
+  if (call.name !== 'sequence.set' && call.name !== 'sequence.edit') return;
+  if (!isPlainObject(call.input)) return;
   const supplied = call.name === 'sequence.set' ? call.input.sequence : call.input;
-  if (!isPlainObject(supplied) || !Array.isArray(supplied.annotations)) return false;
+  if (!isPlainObject(supplied)) return;
   const encoding = chartOf(project.spec)?.encoding;
+  if (
+    authoredDomainOf(encoding?.y) ||
+    (call.name === 'sequence.edit'
+      ? suppliesYLimits(supplied)
+      : suppliesYLimits(supplied.intro) ||
+        (Array.isArray(supplied.steps) && supplied.steps.some(suppliesYLimits)))
+  )
+    return 'Rows are not sent for this chart. Use an automatic Y axis and omit step limits or use the filtered domain.';
+  if (!Array.isArray(supplied.annotations)) return;
   const color = encoding?.color;
   const series = color && 'field' in color ? color.field : undefined;
   const restricted = (point: unknown): boolean => {
@@ -74,5 +95,6 @@ export function sequencePointNeedsRows(call: OperationCall, project: StudioProje
       (field === encoding?.y?.field || (field !== encoding?.x?.field && field !== series))
     );
   };
-  return supplied.annotations.some((note) => isPlainObject(note) && restricted(note.point));
+  if (supplied.annotations.some((note) => isPlainObject(note) && restricted(note.point)))
+    return 'Rows are not sent for this chart. Identify a point by its date and series only.';
 }

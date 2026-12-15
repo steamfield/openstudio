@@ -27,7 +27,7 @@ import {
 } from '@openstudio/core/assistant/suggest';
 import { toolOperation } from '@openstudio/core/assistant/tools';
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
-import { sequencePointNeedsRows } from '@openstudio/core/assistant/withheld';
+import { sequenceRowsRefusal } from '@openstudio/core/assistant/withheld';
 import { type OperationCall, OperationInputError } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import type { HostToolOutcome, ReplyEnding, ReplyOptions } from './loop';
@@ -190,11 +190,10 @@ async function runOperationTool(
   changes: ReplyChange[],
 ): Promise<ToolExecution> {
   const project = options.project();
-  if (!options.sendRows && sequencePointNeedsRows(call, project))
-    return {
-      ok: false,
-      message: 'Rows are not sent for this chart. Identify a point by its date and series only.',
-    };
+  if (!options.sendRows) {
+    const message = sequenceRowsRefusal(call, project);
+    if (message) return { ok: false, message };
+  }
   const figureCheck = checkDraftingCall(call, { project, computed });
   if (!figureCheck.ok) return { ok: false, message: figureCheck.message };
   const outcome = await options.apply(call);
