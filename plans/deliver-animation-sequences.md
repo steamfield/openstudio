@@ -58,6 +58,11 @@ The landing branch owns review fixes, assistant safety and tool schemas, the edi
 - Kept absolute starts as the stored time. Hold before is an alternative way to enter a start. Dragging, typing and tool calls all reach the same operation. Add step clearly appends after the last view. Insertion by ID and time is available through sequence.edit.
 - Verified that bypassing the stale-revision guard allowed a legal stale edit, and that changing the assistant example to 7.6 s broke the 7.5 s handoff assertion. Restored both and ran the cases individually. Starting without an intro, corrected values, draft cancellation and paused endpoint navigation each failed before implementation and passed afterwards.
 
+- The original code reviewer and hands-on reviewer returned findings before these fixes. The separate final Claude review could not authenticate. I reviewed the integration directly. On a multi-year chart, image measurement still followed the preview year while download used the full base. Both now call selectImageSource. Reverting only measurement made the test show a 448.09375 px height for a 426.140625 px chart. The original year-filtered image test also passes.
+- The final checks also caught an unavailable chart that lost its explanation when the author chose None. Keep the capability diagnostic and disable creation. Removing a sequence now identifies its temporary annotations, preserves the base and offers a way back before the edit. Both cases failed before these changes.
+- Manual checks used the built editor. Dragging Zoom changed its start to 7.5 s. Undo restored 7 s. Play change settled at 8 s and Previous step returned to 5.8 s. Editing just the Zoom range left its earlier uses alone. Edit everywhere changed the range in all three views. Switching the note to fixed position kept April 1. Changing the motion preference live kept Next step working on the phone layout.
+- The release uses numeric date fields and a searchable observation picker, a shared ruler with named rows, and a dialog. See [remaining refinements](29-timed-chart-sequences.md#what-works-today) for the interaction sketches that go further.
+
 ## Follow-ups
 
 - The five-author and five-reader studies, provider trials and a physical mid-range phone measurement require evidence separate from automated browser checks. Record actual coverage in plan 29.

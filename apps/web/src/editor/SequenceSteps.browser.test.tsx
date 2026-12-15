@@ -1,3 +1,4 @@
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { monthlyRates, springSequence } from '@openstudio/core/test/generate/sequence';
 import { expect, test } from 'vitest';
 import { renderStudio } from '../test/studio';
@@ -196,4 +197,49 @@ test('preview a draft on the chart and cancel it without committing a step', asy
   await expect.element(dialog.getByText('April low', { exact: true })).toBeVisible();
   await expect.element(dialog.getByText('10.9 s', { exact: true }).first()).toBeVisible();
   await expect.element(dialog.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+});
+
+test('removing a sequence names the temporary notes and waits for confirmation', async () => {
+  const studio = await renderStudio({
+    hash: '#/visualize/layout',
+    project: { ...monthlyRates(), sequence: springSequence() },
+  });
+  await studio.getByRole('button', { name: 'Steps', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Sequence steps' });
+  const press = (name: string) => dialog.getByRole('button', { name, exact: true }).click();
+  await press('Remove sequence');
+  await expect
+    .element(dialog.getByRole('alert'))
+    .toHaveTextContent(
+      'Remove all steps and these temporary annotations? Spring, April low. The base chart stays unchanged.',
+    );
+  await press('Keep sequence');
+  await press('Zoom to spring');
+  await expect.element(dialog.getByText('April low', { exact: true })).toBeVisible();
+  await press('Remove sequence');
+  await press('Confirm removal');
+  await expect.element(studio.getByRole('button', { name: 'Animate', exact: true })).toBeVisible();
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await studio.getByRole('button', { name: 'Steps', exact: true }).click();
+  await press('Zoom to spring');
+  await expect.element(dialog.getByText('April low', { exact: true })).toBeVisible();
+});
+
+test('choosing None on an unsupported chart keeps the explanation and blocks creation', async () => {
+  const studio = await renderStudio({
+    hash: '#/visualize/layout',
+    project: chartProject('bar', { refine: 0 }),
+  });
+  await studio.getByRole('button', { name: 'Create sequence', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Sequence steps' });
+  const explanation = dialog.getByRole('alert');
+  await expect
+    .element(explanation)
+    .toHaveTextContent(
+      'Sequence · Only single-panel line charts support sequences. Use a line mark without layers.',
+    );
+  const reason = explanation.element().textContent;
+  await dialog.getByText('None', { exact: true }).click();
+  await expect.element(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
+  expect(explanation.element().textContent).toBe(reason);
 });

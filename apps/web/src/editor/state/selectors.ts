@@ -101,6 +101,12 @@ export function selectPreviewSpec(spec: SupportedSpec, previewYear: string | nul
   };
 }
 
+/** A timed chart exports the base. Ordinary images follow the canvas year. */
+export function selectImageSource(state: EditorState, preview?: SupportedSpec): SupportedSpec {
+  if (state.history.present.sequence) return selectSpec(state);
+  return preview ?? selectPreviewSpec(selectSpec(state), state.previewYear);
+}
+
 /** How many checks failed; checks that could not run do not count. */
 export function selectFailedChecks(diagnostics: DesignDiagnostic[]): number {
   return diagnostics.filter((diagnostic) => diagnostic.status === 'failed').length;

@@ -18,8 +18,9 @@ const opening: Intro = { style: 'draw', durationMs: 1200 };
 
 /** Playback stays outside editor history. Replacing the project disposes the old clock. */
 export default function SequenceSteps({ replay, close }: { replay: boolean; close: () => void }) {
-  const { state, apply, applyInDialog } = useEditor();
+  const { state, applyInDialog } = useEditor();
   const [moveFollowing, setMove] = useState(false);
+  const [removing, setRemoving] = useState<SequenceSpec>();
   const [editing, setEditing] = useState<SequenceSpec>();
   const [draft, setDraft] = useState<SequenceSpec>();
   const [refusal, setRefusal] = useState('');
@@ -35,11 +36,23 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
     [sequence, intro],
   );
   const capability = useMemo(() => sequenceCapability(structuredClone(spec)), [spec]);
-  const firstStep = !sequence && intro.style === 'none';
+  const firstStep = capability.ok && !sequence && intro.style === 'none';
   const adding = draft === original && capability.ok;
   const preview = adding && sample ? sample : original;
-  const { run, target, status, error, problem, motion, warnings, playChange, description } =
-    useSequencePreview(project, preview, replay, selectedRef);
+  const {
+    run,
+    target,
+    status,
+    error,
+    problem: playbackIssue,
+    motion,
+    warnings,
+    playChange,
+    description,
+  } = useSequencePreview(project, preview, replay, selectedRef);
+  const problem = capability.ok
+    ? playbackIssue
+    : `Sequence · ${capability.diagnostics[0].message} ${capability.diagnostics[0].suggestion}`;
   const step = preview.steps.find(
     (s) => s.id === (adding && sample ? sample.steps.at(-1)?.id : selected),
   );
@@ -70,36 +83,62 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
       isOpen
       onOpenChange={close}
       actions={
-        !adding &&
-        !revising && (
+        sequence && removing === sequence && !adding && !revising ? (
           <>
-            {sequence && (
-              <Button
-                variant="ghost"
-                onPress={() => {
-                  if (apply({ name: 'sequence.remove', input: {} })) close();
-                }}
-              >
-                Remove sequence
-              </Button>
-            )}
-            <Button onPress={close}>{sequence ? 'Done' : 'Cancel'}</Button>
-            {firstStep ? (
-              <Button variant="primary" onPress={() => setDraft(preview)}>
-                Add first step
-              </Button>
-            ) : (
-              !sequence && (
-                <Button
-                  variant="primary"
-                  isDisabled={Boolean(problem)}
-                  onPress={() => save(preview)}
-                >
-                  Create
-                </Button>
-              )
-            )}
+            <p className="type-caption mr-auto max-h-28 overflow-auto" role="alert">
+              {sequence.annotations?.length
+                ? `Remove all steps and these temporary annotations? ${sequence.annotations.map((note) => (note.type === 'text' ? note.text : note.label || note.type)).join(', ')}.`
+                : 'Remove all steps?'}{' '}
+              The base chart stays unchanged.
+            </p>
+            <Button onPress={() => setRemoving(undefined)}>Keep sequence</Button>
+            <Button
+              variant="primary"
+              onPress={() => {
+                const result = applyInDialog({ name: 'sequence.remove', input: {} });
+                if (result.ok) close();
+                else {
+                  setRemoving(undefined);
+                  setRefusal(result.message);
+                }
+              }}
+            >
+              Confirm removal
+            </Button>
           </>
+        ) : (
+          !adding &&
+          !revising && (
+            <>
+              {sequence && (
+                <Button
+                  variant="ghost"
+                  onPress={() => {
+                    run((p) => p.pause());
+                    setRemoving(sequence);
+                  }}
+                >
+                  Remove sequence
+                </Button>
+              )}
+              <Button onPress={close}>{sequence ? 'Done' : 'Cancel'}</Button>
+              {firstStep ? (
+                <Button variant="primary" onPress={() => setDraft(preview)}>
+                  Add first step
+                </Button>
+              ) : (
+                !sequence && (
+                  <Button
+                    variant="primary"
+                    isDisabled={Boolean(problem)}
+                    onPress={() => save(preview)}
+                  >
+                    Create
+                  </Button>
+                )
+              )}
+            </>
+          )
         )
       }
     >

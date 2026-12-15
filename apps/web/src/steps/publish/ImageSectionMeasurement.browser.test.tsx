@@ -336,3 +336,37 @@ test('Choosing an image size shows that width in the preview, and other image op
     .toHaveValue('4000');
   await expect.element(width).toHaveValue('500');
 });
+
+test('a sequence measures and exports the full chart when previewing an earlier year', async () => {
+  const studio = await renderStudio({
+    hash: '#/publish',
+    project: {
+      ...newProject({ ...revenueSpec, chrome: { title: 'Revenue' } }),
+      sequence: { version: 1, intro: { style: 'draw', durationMs: 1200 }, steps: [] },
+    },
+  });
+  await choose(studio, 'Size', 'Phone');
+  await pressChoice(studio, 'Format', 'SVG');
+  const base = await exportedSvg(studio);
+  const caption = studio.getByText(/^320 by [0-9.]+ px$/);
+  await expect.element(caption).toBeVisible();
+  const size = caption.element().textContent ?? '';
+  // The caption measures CSS pixels, while the SVG viewBox retains fractional units.
+  expect(Number(size.split(' ')[2])).toBeCloseTo(
+    Number(base.documentElement.getAttribute('viewBox')?.split(' ')[3]),
+    1,
+  );
+  await select(studio, /Preview through year$/, '2021');
+  await expect.element(studio.getByText('Steps and image exports use all years.')).toBeVisible();
+  const after = await exportedSvg(studio);
+  const labels = (svg: Document) =>
+    Array.from(svg.querySelectorAll('text'), (node) => node.textContent);
+  expect(labels(after)).toEqual(labels(base));
+  expect(after.documentElement.getAttribute('viewBox')).toBe(
+    base.documentElement.getAttribute('viewBox'),
+  );
+  await expect.element(caption).toHaveTextContent(size);
+  await expect
+    .element(studio.getByText('Image uses the full base chart.', { exact: true }))
+    .toBeVisible();
+});

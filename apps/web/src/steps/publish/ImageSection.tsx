@@ -16,7 +16,7 @@ import type { ExportFailure } from '../../editor/commands/downloads';
 import { canEncodeWebp } from '../../editor/commands/image-export';
 import { splitNoticeMessage } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
-import { effectiveImageOptions } from '../../editor/state/selectors';
+import { effectiveImageOptions, selectImageSource } from '../../editor/state/selectors';
 import { Button, Checkbox, Field, Notice, NumberField, Section, Segmented, Select } from '../../ui';
 import { useImageMeasurement } from './useImageMeasurement';
 
@@ -50,7 +50,7 @@ export function ImageSection(): JSX.Element {
     error: measurementError,
     clearError: clearMeasurementError,
   } = useImageMeasurement(
-    previewSpec,
+    selectImageSource(state, previewSpec),
     options,
     // A preset with its own width measures the same at any preview width.
     imageSize(options).width ?? state.previewWidth,
@@ -203,6 +203,7 @@ export function ImageSection(): JSX.Element {
                 {vector ? measurement.width : Math.floor(measurement.width * scale)} by{' '}
                 {vector ? measurement.height : Math.floor(measurement.height * scale)} px
               </span>
+              {project.sequence && <span>Image uses the full base chart.</span>}
               <span className="truncate" title={name}>
                 {name}
               </span>

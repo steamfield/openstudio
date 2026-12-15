@@ -13,8 +13,8 @@ import type { ThemeStore } from '@openstudio/library/theme-types';
 import { downloadBlob } from '../../shared/download';
 import {
   effectiveImageOptions,
+  selectImageSource,
   selectIsTable,
-  selectPreviewSpec,
   selectSpec,
 } from '../state/selectors';
 import type { CommandDeps } from './commands';
@@ -65,9 +65,7 @@ export async function exportImage(
     () =>
       downloadImageFile(
         state.history.present,
-        state.history.present.sequence
-          ? selectSpec(state)
-          : selectPreviewSpec(selectSpec(state), state.previewYear),
+        selectImageSource(state),
         options,
         retryPreviewWidth ?? state.previewWidth,
         deps.chartExports.signal,
