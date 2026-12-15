@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { fixture, withRows } from '../../test/assistant-fixtures';
+import { monthlyRates, springSequence } from '../../test/generate/sequence';
 import { dataTable } from '../../test/generate/tables-custom';
 import { checkDraftingCall, checkFigures, DRAFTING_OPERATIONS, type FigureCheck } from './figures';
 
@@ -84,6 +85,8 @@ it('lists the operations carrying reader-facing prose', () => {
     'annotation.update',
     'axis.setTitle',
     `${'document'}.rename`,
+    'sequence.edit',
+    'sequence.set',
     'tableColumn.setHeading',
     'text.set',
     'text.setAltText',
@@ -163,4 +166,25 @@ it('rejects a neighboring computed percentage at integer percentage precision', 
   };
   expect(checkFigures('Rate was 3%', source)).toEqual({ ok: true });
   expectRefusal(checkFigures('Rate was 4%', source), '4%');
+});
+
+it('checks reader-facing sequence prose without treating times or predicates as claims', () => {
+  const project = monthlyRates();
+  const sequence = springSequence();
+  const check = () =>
+    checkDraftingCall({ name: 'sequence.set', input: { sequence } }, { project, computed: [] });
+  expect(check()).toEqual({ ok: true });
+  if (!sequence.annotations) throw Error('No annotations');
+  Object.assign(sequence.annotations[1], { text: 'April rate was 9999999' });
+  expectRefusal(check(), '9999999');
+  Object.assign(sequence.annotations[1], { text: 'April low' });
+  Object.assign(sequence.annotations[0], { label: 'New high 99229' });
+  expectRefusal(check(), '99229');
+  expectRefusal(
+    checkDraftingCall(
+      { name: 'sequence.edit', input: { stepId: 'zoom', name: 'High of 98998' } },
+      { project, computed: [] },
+    ),
+    '98998',
+  );
 });

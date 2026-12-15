@@ -312,6 +312,9 @@ it('offers sequence timing for revision with rows off, without anchors, fitted b
     steps: sequence.steps.map(({ id, name, atMs, durationMs }) => ({ id, name, atMs, durationMs })),
   });
   expect(renderContext(data)).not.toContain('April low');
+  const [trusted, untrusted] = renderContext(data).split('<data>\n');
+  expect(trusted).not.toContain('Zoom to spring');
+  expect(JSON.parse(untrusted.split('\n</data>')[0]).sequence).toEqual(data.sequence);
   expect(buildAssistantContext(base, { sendRows: true }).sequence).toEqual({
     supported: true,
     motion: base.spec.animation !== false,

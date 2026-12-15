@@ -4,6 +4,7 @@ import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
+import { monthlyRates, springSequence } from '@openstudio/core/test/generate/sequence';
 import { saveChart } from '../../src/mcp/chart-target';
 import { mcpClient } from '../helpers/mcp-client';
 import { expectedPNG, render } from './render.test-support';
@@ -111,4 +112,29 @@ test.each(['table', 'map'] as const)('render_chart draws a saved %s', async (kin
     content: [image],
     isError: undefined,
   });
+});
+
+test('renders the same settled Zoom SVG before and after saving without writing a preview', async () => {
+  const { client, context, store } = fixture;
+  const id = 'zoom-picture';
+  await saveChart(context, id, monthlyRates(), { expectedRevision: null });
+  const before = await store.get(id);
+  const operations = [{ name: 'sequence.set', input: { sequence: springSequence() } }];
+  const picture = (args: Record<string, unknown>) =>
+    client.callTool({
+      name: 'render_chart',
+      arguments: { id, format: 'svg', size: 'phone', stepId: 'zoom', ...args },
+    });
+  const proposed = await picture({ revision: 1, operations });
+  expect(proposed.isError).toBeFalsy();
+  expect(JSON.stringify(proposed.content)).toContain('April low');
+  expect(await store.get(id)).toEqual(before);
+  const saved = await client.callTool({
+    name: 'change_chart',
+    arguments: { id, revision: 1, operations, image: false },
+  });
+  expect(saved.isError).toBeFalsy();
+  expect(await picture({ revision: 2 })).toEqual(proposed);
+  expect((await picture({ revision: 1 })).isError).toBe(true);
+  expect((await picture({ revision: 2, stepId: 'return' })).content).not.toEqual(proposed.content);
 });

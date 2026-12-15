@@ -290,3 +290,9 @@ describe('project theme extensions', () => {
     expect(darkModeOf(read)).toBe('off');
   });
 });
+
+it('refuses a sequence smuggled into a version 1 migration', () => {
+  expect(() => parseProject(JSON.stringify({ ...line, sequence: { bad: true } }))).toThrow(
+    'Version 1 projects cannot contain a sequence.',
+  );
+});

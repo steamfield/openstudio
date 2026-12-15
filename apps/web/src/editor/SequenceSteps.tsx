@@ -13,6 +13,7 @@ import { CHART_HOST_CLASSES } from './canvas/Preview';
 import { useEditor } from './EditorProvider';
 import { HistoryButtons } from './HistoryButtons';
 import { SequenceDraft } from './SequenceDraft';
+import { SequenceViewEditor } from './SequenceViewEditor';
 
 type Intro = NonNullable<SequenceSpec['intro']>;
 const opening: Intro = { style: 'draw', durationMs: 1200 };
@@ -87,6 +88,7 @@ function Timing({ step }: { step: SequenceStep }) {
 /** Playback stays outside editor history. Replacing the project disposes the old clock. */
 export default function SequenceSteps({ replay, close }: { replay: boolean; close: () => void }) {
   const { state, apply, applyInDialog } = useEditor();
+  const [editing, setEditing] = useState<SequenceSpec>();
   const [draft, setDraft] = useState<SequenceSpec>();
   const [refusal, setRefusal] = useState('');
   const project = state.history.present;
@@ -154,6 +156,7 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
     };
   }, [project, spec, preview, problem]);
   const step = preview.steps.find((s) => s.id === selected);
+  const revising = !!sequence && editing === sequence && !!step && capability.ok;
   const choose = (id: string | null) => {
     selectedRef.current = id;
     setSelected(id);
@@ -178,7 +181,8 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
       isOpen
       onOpenChange={close}
       actions={
-        !adding && (
+        !adding &&
+        !revising && (
           <>
             {sequence && (
               <Button
@@ -257,7 +261,14 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
             Images use the full base chart. Interactive embeds include the sequence.
           </p>
         </div>
-        {adding ? (
+        {revising ? (
+          <SequenceViewEditor
+            sequence={sequence}
+            step={step}
+            series={capability.value.series}
+            finish={() => setEditing(undefined)}
+          />
+        ) : adding ? (
           <SequenceDraft
             sequence={draft}
             series={capability.value.series}
@@ -321,7 +332,10 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
               </p>
             )}
             {step ? (
-              <Timing key={step.id} step={step} />
+              <>
+                <Timing key={step.id} step={step} />
+                {capability.ok && <Button onPress={() => setEditing(sequence)}>Edit view</Button>}
+              </>
             ) : (
               <>
                 <Field label="Intro">

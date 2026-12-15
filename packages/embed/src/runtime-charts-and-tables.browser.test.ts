@@ -172,3 +172,24 @@ test('the shipped sequence uses the saved timing and returns to the full chart',
     .toBeVisible();
   await expect.element(page.getByText('April low', { exact: true })).not.toBeInTheDocument();
 });
+
+test('controls switch to instant navigation at a motion-off compact breakpoint', async () => {
+  const base = monthlyRates();
+  const spec = { ...base.spec, animation: true, overrides: { compact: { animation: false } } };
+  const chart = embedDocument(
+    { ...base, spec, sequence: { ...springSequence(), start: 'manual' } },
+    { runtime: 'test', width: 640 },
+  );
+  const { host, script } = inline(chart.spec);
+  host.style.width = '640px';
+  script.textContent = JSON.stringify(chart);
+  await boot();
+  const play = page.getByRole('button', { name: 'Play', exact: true });
+  await expect.element(play).toBeVisible();
+  host.style.width = '320px';
+  await expect.element(play).not.toBeInTheDocument();
+  await page.getByRole('button', { name: 'Next step' }).click();
+  await expect.element(page.getByRole('status')).toHaveTextContent('Intro');
+  host.style.width = '640px';
+  await expect.element(play).toBeVisible();
+});
