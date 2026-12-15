@@ -54,7 +54,7 @@ The landing branch owns review fixes, assistant safety and tool schemas, the edi
 - The earlier plan critique is recorded in plan 29. The first implementation and its tests predate this delivery. Preserve them as the working base.
 - The code and hands-on reviews reproduced hidden-field matching, a missing drafting check, an invalid legacy envelope, compact motion mismatches, inaccessible framing on reread, confusing point errors and a hard-to-find entry point.
 
-- The Claude implementation delegate could not authenticate and made no changes. I implemented all three groups in the delivery worktree, then checked each commit against its ownership list. The Model column records the planned assignment. No replacement provider was selected.
+- The Claude implementation delegate could not authenticate and made no changes. I implemented all three groups in the delivery worktree, then checked each commit against its ownership list. The Model column records the planned assignment. After the local merge the author approved Astra for the remaining review and fixes.
 - Accepted the review findings about privacy, legacy parsing, assistant checks, per-width motion, revision safety, hidden notes, timing, entry points and data repair. The editor uses a real observation picker so it can preserve typed dates and series values. A live draft can be previewed and cancelled before saving. A missing point keeps its ID while the author chooses a replacement.
 - Kept absolute starts as the stored time. Hold before is an alternative way to enter a start. Dragging, typing and tool calls all reach the same operation. Add step clearly appends after the last view. Insertion by ID and time is available through sequence.edit.
 - Verified that bypassing the stale-revision guard allowed a legal stale edit, and that changing the assistant example to 7.6 s broke the 7.5 s handoff assertion. Restored both and ran the cases individually. Starting without an intro, corrected values, draft cancellation and paused endpoint navigation each failed before implementation and passed afterwards.
@@ -67,6 +67,25 @@ The landing branch owns review fixes, assistant safety and tool schemas, the edi
 - Final verification on 2026-12-15 at 0ed66d58 passed all ten tasks in `rr gate`. The Linux host was busy with the site checks when the shard job requested the lock, so I used the same `scripts/vitest-ci-shards.sh` locally. All six shards passed, with 12,370 tests total. The embed build passed all five checks. The MCP conformance run matched the existing baseline, which includes known failures.
 - Exercised the ten [agent evaluation cases](29-timed-chart-sequences.md#repeatable-agent-evaluation) directly against both MCP versions. Each preview left the saved record unchanged. Each accepted edit advanced the revision by one and matched the expected project. Both overlap attempts left the chart untouched. No provider score is implied.
 - The author approved a local merge after review and verification. No remote push or deployment is part of this delivery.
+
+## Independent review of the merged release
+
+Astra reviewed the complete change from 5a1b598d through 8920e280. All eight findings reproduced. The first fixes are in bd1434c3.
+
+- With Send rows off, both correct and incorrect guesses about a measure now receive the same refusal before a point lookup. Date and series remain available. A timing-only edit can keep a previously authored predicate. The drafting check also checks an unnamed step’s displayed ID when creating or inserting it.
+- Source renames follow direct field references and series values introduced by a stack or fold. The series label can change without changing the text the author wrote.
+- A sequence with several missing targets accepts a repair of a broken view or its deletion while the rest remains a draft. In the MCP exercise, removing North broke Focus and Zoom. Revision 2 relinked Zoom to West. Publication and rendering still failed on Focus. Revision 3 repaired Focus. The 320 px SVG then showed “West in April” and the published sequence matched the saved one.
+- A rejected chart update reports the OpenChart diagnostic and releases the stale renderer. An accepted update with a layout warning keeps the new chart. The next valid update after a refusal mounts fresh.
+- Intro has the same view editor as later steps. Relinking an opening note preserves its timing and style. Cancelling an addition restores the paused 7.5 s frame, the base or a pinned endpoint even when an instant cut starts at that time.
+- The MCP test compares the entire Return SVG with the base after normalizing generated clip IDs. It checks all three series, neither temporary annotation and both invalid requests. Forcing all step requests to render Zoom and bypassing the missing revision check each made a regression fail.
+
+Astra’s recheck confirmed seven fixes. It also showed that changing Zoom’s lower Y limit from 42 to 43 still disclosed the April rate through a missing point. I reproduced this even without a note by inserting a one-day view. The engine needs a line or point inside the window.
+
+In 0f967a4a the in-app assistant checks manual Y limits before resolution when Send rows is off. That covers a limit inherited from the base after an axis edit. The editor still accepts manual limits. Each regression failed with the guard absent, then passed in isolation for Intro, creation with a bounded step, Zoom, insertion without a note and a bounded base. Both guesses now give the same message and leave the chart unchanged. The row-sharing test also exercises an allowed explicit bound.
+
+In a scripted assistant session each refused limit was followed by a fitted Zoom at 7.5 s. The resulting project matched the requested change. At 320 px the view showed just North and the Y domain was 41.2 to 58.8.
+
+Verification at 144cad1c passed all ten tasks in `rr gate` and all 12,392 tests in the six local CI shards. The boundary check initially matched a browser global in a comment. Rewording that comment cleared the check. During an overlapping run, the theme upload test matched three file inputs and the 9.9 MB geography upload test timed out. Both passed when the gate and shards ran separately. Neither test changed. The five embed build checks passed and the MCP conformance comparison matched the existing baseline of 26 failing checks.
 
 ## Follow-ups
 
