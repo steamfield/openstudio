@@ -62,7 +62,7 @@ function suppliesYLimits(step: unknown): boolean {
 }
 
 /**
- * Even without notes, a narrow window tests whether a line crosses a guessed Y bound.
+ * Even without notes, a narrow date range tests whether a line crosses a guessed Y bound.
  * Check inherited limits too, since a prior axis edit can change the base. Timing edits
  * on automatic axes can keep existing point predicates and step limits unchanged.
  */
