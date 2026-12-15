@@ -318,8 +318,34 @@ it('offers sequence timing for revision with rows off, without anchors, fitted b
   expect(buildAssistantContext(base, { sendRows: true }).sequence).toEqual({
     supported: true,
     motion: base.spec.animation !== false,
+    axes: {
+      xType: 'utc',
+      yType: 'linear',
+      domains: { x: [1704067200000, 1733011200000], y: [5, 130] },
+    },
     series: ['South', 'North', 'West'],
     annotationIds: [],
     steps: [],
   });
+});
+
+it('distinguishes supported charts from a broken point and shows the view only with permitted rows', () => {
+  const sequence = springSequence();
+  if (!sequence.annotations) throw Error('Missing notes');
+  sequence.annotations[1] = {
+    id: 'low',
+    type: 'text',
+    text: 'April low',
+    point: { and: [{ field: 'Date', equal: '2024-04-02' }] },
+  };
+  const project = { ...monthlyRates(), sequence };
+  const details = buildAssistantContext(project, { sendRows: true }).sequence;
+  expect(details).toMatchObject({
+    supported: true,
+    valid: false,
+    annotationIds: ['spring', 'low'],
+    views: sequence,
+  });
+  expect(details?.problem).toContain('zoom');
+  expect(buildAssistantContext(project, { sendRows: false }).sequence?.views).toBeUndefined();
 });

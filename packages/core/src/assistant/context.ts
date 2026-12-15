@@ -1,6 +1,6 @@
 /** Builds and renders the chart context sent to the assistant model. */
 
-import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
+import type { DataRow, FieldMetadata, SequenceSpec } from '@opendata-ai/openchart-core';
 import { sequenceCapability } from '@opendata-ai/openchart-engine';
 import { type ChartRef, formatRef } from '../chart-ref';
 import { readAssignment } from '../chart-types/assign';
@@ -11,6 +11,7 @@ import type { StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
 import { stepLabel } from '../recipe/labels';
 import type { RecipeStep } from '../recipe/types';
+import { playbackProblem, sequenceWithheld } from '../sequence';
 import type { SupportedSpec } from '../spec-kind';
 import { mapOf } from '../spec-kind';
 import { identityColumns, withheldColumns } from './withheld';
@@ -66,6 +67,15 @@ export interface AssistantContext {
     start?: 'manual' | 'visible';
     series?: string[];
     annotationIds?: string[];
+    axes?: {
+      xType: 'utc' | 'time';
+      yType: 'linear';
+      domains: { x: [number, number]; y: [number, number] };
+    };
+    valid?: boolean;
+    problem?: string;
+    views?: SequenceSpec;
+    viewsOmitted?: boolean;
     reason?: string;
     intro?: { style: string; durationMs: number };
     steps: { id: string; name?: string; atMs: number; durationMs: number }[];
@@ -262,11 +272,8 @@ function summarizeRecipe(recipe: readonly RecipeStep[]): RecipeSummary[] {
 }
 
 /** Timings are safe to revise without sending point predicates or resolved values. */
-function sequenceContext(
-  { spec, sequence }: StudioProject,
-  sendRows: boolean,
-  withheld: Set<string>,
-): AssistantContext['sequence'] {
+function sequenceContext(project: StudioProject, sendRows: boolean): AssistantContext['sequence'] {
+  const { spec, sequence } = project;
   if (
     !sequence &&
     ('type' in spec || (typeof spec.mark === 'string' ? spec.mark : spec.mark.type) !== 'line')
@@ -274,19 +281,40 @@ function sequenceContext(
     return;
   const capability = sequenceCapability(structuredClone(spec));
   if (!capability.ok && !sequence) return;
-  const color = 'type' in spec ? undefined : spec.encoding.color;
-  const showSeries =
-    sendRows && color && 'field' in color && color.field && !withheld.has(color.field);
+  const showSeries = sendRows && !sequenceWithheld(project);
+  const problem = showSeries && sequence ? playbackProblem(spec, sequence) : undefined;
+  const views = showSeries && sequence ? structuredClone(sequence) : undefined;
+  if (views?.annotations) {
+    const referenced = new Set(
+      [views.intro, ...views.steps].flatMap((s) => s?.spec?.annotations?.map((a) => a.ref) ?? []),
+    );
+    views.annotations = views.annotations.filter((a) => referenced.has(a.id));
+  }
   const intro = sequence?.intro;
   return {
     supported: capability.ok,
+    ...(views
+      ? {
+          valid: !problem,
+          ...(problem ? { problem } : {}),
+          ...(JSON.stringify(views).length <= 12000 ? { views } : { viewsOmitted: true }),
+        }
+      : {}),
     ...(capability.ok
       ? {
           motion: capability.value.motion,
           ...(showSeries
             ? {
                 series: capability.value.series.slice(0, CATEGORY_LIMIT),
-                annotationIds: capability.value.annotationIds,
+                axes: {
+                  xType: capability.value.xType,
+                  yType: capability.value.yType,
+                  domains: capability.value.domains,
+                },
+                annotationIds: [
+                  ...capability.value.annotationIds,
+                  ...(views?.annotations?.map((a) => a.id) ?? []),
+                ].slice(0, CATEGORY_LIMIT),
               }
             : {}),
         }
@@ -316,7 +344,7 @@ export function buildAssistantContext(
   const pointRows = ownPoints
     ? allowedRows(mapOf(project.spec)?.points?.data ?? [], withheld.points, options.sendRows)
     : undefined;
-  const sequence = sequenceContext(project, options.sendRows, withheld.rows);
+  const sequence = sequenceContext(project, options.sendRows);
   return {
     ...(sequence ? { sequence } : {}),
     settings: settingsWithoutRows(project.spec, project.geography),
@@ -351,14 +379,16 @@ export function renderContext(context: AssistantContext): string {
     `Columns:\n${escapedJson(columns)}`,
     `Recipe:\n${escapedJson(context.recipe)}`,
   ];
-  if (context.sequence)
-    sections.push(
-      `Sequence timing (untrusted labels, absolute milliseconds)\n${escapedJson(context.sequence)}`,
-    );
   if (context.selected !== undefined) sections.push(`Selected: ${escapedJson(context.selected)}`);
   if (context.checks !== undefined) sections.push(`Checks:\n${escapedJson(context.checks)}`);
-  if (context.rows !== undefined || context.pointRows !== undefined || categories.length) {
+  if (
+    context.rows !== undefined ||
+    context.pointRows !== undefined ||
+    categories.length ||
+    context.sequence
+  ) {
     const untrusted = {
+      ...(context.sequence ? { sequence: context.sequence } : {}),
       ...(context.rows === undefined ? {} : { rows: context.rows }),
       ...(context.pointRows === undefined ? {} : { pointRows: context.pointRows }),
       ...(categories.length ? { categories } : {}),

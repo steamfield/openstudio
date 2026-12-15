@@ -1,93 +1,25 @@
-import type { SequenceSpec, SequenceStep } from '@opendata-ai/openchart-core';
+import type { SequenceSpec } from '@opendata-ai/openchart-core';
 import { sequenceCapability } from '@opendata-ai/openchart-engine';
-import { playbackProblem, sequenceProblem } from '@openstudio/core/sequence';
-import { darkModeOf } from '@openstudio/core/theme/dark-mode';
-import {
-  type ChartSequenceController,
-  mountVisualization,
-  type SequenceSnapshot,
-} from '@openstudio/mount';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Dialog, Field, NumberField, Segmented, Slider, Switch } from '../ui';
+import { applyOperation } from '@openstudio/core/operations/apply';
+import { useMemo, useRef, useState } from 'react';
+import { Button, Dialog, Field, Segmented, Slider, Switch } from '../ui';
 import { CHART_HOST_CLASSES } from './canvas/Preview';
+import { OPERATION_CONTEXT } from './commands/run-operation';
 import { useEditor } from './EditorProvider';
 import { HistoryButtons } from './HistoryButtons';
 import { SequenceDraft } from './SequenceDraft';
+import { SequenceTimeline } from './SequenceTimeline';
+import { Seconds, SequenceTiming } from './SequenceTiming';
 import { SequenceViewEditor } from './SequenceViewEditor';
+import { useSequencePreview } from './useSequencePreview';
 
 type Intro = NonNullable<SequenceSpec['intro']>;
 const opening: Intro = { style: 'draw', durationMs: 1200 };
 
-function Seconds({
-  label,
-  value,
-  change,
-}: {
-  label: string;
-  value: number;
-  change: (ms: number) => void;
-}) {
-  return (
-    <Field label={label}>
-      <NumberField
-        label={`${label} in seconds`}
-        unit="s"
-        value={value / 1000}
-        step={0.001}
-        minValue={0}
-        isRequired
-        onChange={(n) => {
-          if (n !== null) change(Math.round(n * 1000));
-        }}
-      />
-    </Field>
-  );
-}
-
-function Timing({ step }: { step: SequenceStep }) {
-  const { applyInDialog } = useEditor();
-  const [moveFollowing, setMove] = useState(false);
-  const [problem, setProblem] = useState('');
-  const edit = (change: Partial<Pick<SequenceStep, 'atMs' | 'durationMs' | 'ease'>>) => {
-    const result = applyInDialog({
-      name: 'sequence.edit',
-      input: { stepId: step.id, moveFollowing, ...change },
-    });
-    setProblem(result.ok ? '' : result.message);
-  };
-  return (
-    <>
-      <p className="type-label-strong">Editing step · {step.name ?? step.id}</p>
-      <Seconds label="Start" value={step.atMs} change={(atMs) => edit({ atMs })} />
-      <Seconds
-        label="Duration"
-        value={step.durationMs}
-        change={(durationMs) => edit({ durationMs })}
-      />
-      <Field label="Easing">
-        <Segmented
-          label="Easing"
-          value={step.ease ?? 'smooth'}
-          options={[
-            { label: 'Smooth', value: 'smooth' },
-            { label: 'Gentle', value: 'gentle' },
-          ]}
-          onChange={(ease) => edit({ ease })}
-        />
-      </Field>
-      <Switch label="Move following steps too" value={moveFollowing} onChange={setMove} />
-      {problem && (
-        <p role="alert" className="type-caption text-danger">
-          {problem}
-        </p>
-      )}
-    </>
-  );
-}
-
 /** Playback stays outside editor history. Replacing the project disposes the old clock. */
 export default function SequenceSteps({ replay, close }: { replay: boolean; close: () => void }) {
   const { state, apply, applyInDialog } = useEditor();
+  const [moveFollowing, setMove] = useState(false);
   const [editing, setEditing] = useState<SequenceSpec>();
   const [draft, setDraft] = useState<SequenceSpec>();
   const [refusal, setRefusal] = useState('');
@@ -96,72 +28,29 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
   const [intro, setIntro] = useState<Intro>(opening);
   const [selected, setSelected] = useState<string | null>(null);
   const [phone, setPhone] = useState(false);
-  const [error, setError] = useState('');
-  const [status, setStatus] = useState<SequenceSnapshot>();
-  const target = useRef<HTMLDivElement>(null);
-  const controller = useRef<ChartSequenceController | null>(null);
-  const startPlaying = useRef(replay);
   const selectedRef = useRef(selected);
-  const preview = useMemo<SequenceSpec>(
+  const [sample, setSample] = useState<SequenceSpec>();
+  const original = useMemo<SequenceSpec>(
     () => sequence ?? { version: 1, intro, steps: [] },
     [sequence, intro],
   );
   const capability = useMemo(() => sequenceCapability(structuredClone(spec)), [spec]);
-  const adding = draft !== undefined && draft === sequence && capability.ok;
-  const problem = useMemo(() => {
-    return capability.ok
-      ? playbackProblem(spec, preview)
-      : sequenceProblem(capability.diagnostics[0]);
-  }, [spec, preview, capability]);
-  useEffect(() => {
-    const host = target.current;
-    if (!host || problem) return;
-    let active = true;
-    let unsubscribe = () => {};
-    setError('');
-    const mounted = mountVisualization(host, spec, {
-      darkMode: darkModeOf(project),
-      interaction: 'read',
-      reader: false,
-      sequence: { ...preview, start: 'manual' },
-      onError: (message) => {
-        if (active && message) setError(message);
-      },
-    });
-    void mounted.whenDrawn().then(
-      () => {
-        const player = mounted.sequence;
-        if (!active || !player) return;
-        controller.current = player;
-        unsubscribe = player.subscribe(setStatus);
-        if (startPlaying.current) {
-          startPlaying.current = false;
-          player.replay();
-        } else if (
-          selectedRef.current &&
-          (selectedRef.current === 'intro' ||
-            preview.steps.some((s) => s.id === selectedRef.current))
-        )
-          player.goTo(selectedRef.current);
-      },
-      (cause) => {
-        if (active) setError(cause.message);
-      },
-    );
-    return () => {
-      active = false;
-      unsubscribe();
-      controller.current = null;
-      mounted.destroy();
-    };
-  }, [project, spec, preview, problem]);
-  const step = preview.steps.find((s) => s.id === selected);
+  const firstStep = !sequence && intro.style === 'none';
+  const adding = draft === original && capability.ok;
+  const preview = adding && sample ? sample : original;
+  const { run, target, status, error, problem, motion, warnings, playChange, description } =
+    useSequencePreview(project, preview, replay, selectedRef);
+  const step = preview.steps.find(
+    (s) => s.id === (adding && sample ? sample.steps.at(-1)?.id : selected),
+  );
   const revising = !!sequence && editing === sequence && !!step && capability.ok;
   const choose = (id: string | null) => {
+    setMove(false);
+    setRefusal('');
     selectedRef.current = id;
     setSelected(id);
-    if (id) controller.current?.goTo(id);
-    else controller.current?.showBase();
+    if (!id || id === 'intro' || preview.steps.some((s) => s.id === id))
+      run((p) => (id ? p.goTo(id) : p.showBase()));
   };
   const save = (next: SequenceSpec) => {
     const result = applyInDialog({
@@ -172,8 +61,8 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
   };
   const last = preview.steps.at(-1);
   const duration = last ? last.atMs + last.durationMs : (preview.intro?.durationMs ?? 0);
-  const motion =
-    spec.animation !== false && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const index = preview.steps.findIndex((s) => s.id === status?.stepId);
+  const current = status?.stepId === null || !status ? -2 : index;
   return (
     <Dialog
       wide
@@ -195,10 +84,20 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
               </Button>
             )}
             <Button onPress={close}>{sequence ? 'Done' : 'Cancel'}</Button>
-            {!sequence && (
-              <Button variant="primary" isDisabled={Boolean(problem)} onPress={() => save(preview)}>
-                Create
+            {firstStep ? (
+              <Button variant="primary" onPress={() => setDraft(preview)}>
+                Add first step
               </Button>
+            ) : (
+              !sequence && (
+                <Button
+                  variant="primary"
+                  isDisabled={Boolean(problem)}
+                  onPress={() => save(preview)}
+                >
+                  Create
+                </Button>
+              )
             )}
           </>
         )
@@ -218,44 +117,89 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
             />
             <span className="type-data">{duration / 1000} s</span>
           </div>
-          {problem ? (
-            <p role="alert">{problem}</p>
-          ) : (
-            <div className="min-w-0 border border-line bg-panel">
-              <div
-                ref={target}
-                className={`${CHART_HOST_CLASSES} bg-canvas ${phone ? 'mx-auto w-80 max-w-full' : 'w-full'}`}
-              />
-            </div>
-          )}
+          {problem && !firstStep && <p role="alert">{problem}</p>}
+          {warnings.map((text) => (
+            <p key={text} className="type-caption">
+              {text}
+            </p>
+          ))}
+          <div className="min-w-0 border border-line bg-panel">
+            <div
+              ref={target}
+              className={`${CHART_HOST_CLASSES} bg-canvas ${phone ? 'mx-auto w-80 max-w-full' : 'w-full'}`}
+            />
+          </div>
+          {description && <p className="type-caption">{description}</p>}
           {error && <p role="alert">{error}</p>}
-          {!problem && motion && (
-            <div className="flex items-center gap-2">
-              <Button
-                variant={adding ? 'secondary' : 'primary'}
-                onPress={() =>
-                  status?.playing
-                    ? controller.current?.pause()
-                    : status?.ended
-                      ? controller.current?.replay()
-                      : controller.current?.play()
-                }
-              >
-                {status?.playing ? 'Pause' : status?.ended ? 'Replay' : 'Play'}
-              </Button>
-              <Slider
-                label="Sequence time"
-                value={(status?.timeMs ?? 0) / 1000}
-                unit="s"
-                minValue={0}
-                maxValue={duration / 1000}
-                step={0.001}
-                onChange={(s) => controller.current?.seek(Math.round(s * 1000))}
-              />
-            </div>
-          )}
-          {!motion && (
-            <p className="type-caption">Motion is off. Choose a step to see its settled view.</p>
+          {!problem && (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  isDisabled={current === -2 || adding || revising}
+                  onPress={() =>
+                    choose(current <= -1 ? null : (preview.steps[current - 1]?.id ?? 'intro'))
+                  }
+                >
+                  Previous step
+                </Button>
+                <Button
+                  isDisabled={current >= preview.steps.length - 1 || adding || revising}
+                  onPress={() =>
+                    choose(current === -2 ? 'intro' : (preview.steps[current + 1]?.id ?? null))
+                  }
+                >
+                  Next step
+                </Button>
+                {motion && (
+                  <>
+                    <Button
+                      variant={adding || revising ? 'secondary' : 'primary'}
+                      onPress={() =>
+                        run((p) =>
+                          status?.playing ? p.pause() : status?.ended ? p.replay() : p.play(),
+                        )
+                      }
+                    >
+                      {status?.playing ? 'Pause' : status?.ended ? 'Replay' : 'Play'}
+                    </Button>
+                    <Button onPress={() => playChange(step)}>
+                      {step ? 'Play change' : 'Play intro'}
+                    </Button>
+                    {status && !status.ended && status.timeMs > 0 && (
+                      <Button variant="ghost" onPress={() => run((p) => p.replay())}>
+                        Replay
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
+              {motion ? (
+                <Slider
+                  label="Sequence time"
+                  value={(status?.timeMs ?? 0) / 1000}
+                  unit="s"
+                  minValue={0}
+                  maxValue={duration / 1000}
+                  step={0.001}
+                  onChange={(s) => run((p) => p.seek(Math.round(s * 1000)))}
+                />
+              ) : (
+                <p className="type-caption">
+                  Motion is off. Choose a step to see its settled view.
+                </p>
+              )}
+              {sequence && sequence.steps.length > 0 && !adding && !revising && (
+                <SequenceTimeline
+                  sequence={sequence}
+                  duration={duration}
+                  selected={selected}
+                  choose={choose}
+                  time={status?.timeMs ?? 0}
+                  moveFollowing={moveFollowing}
+                  report={setRefusal}
+                />
+              )}
+            </>
           )}
           <p className="type-caption text-muted">
             Images use the full base chart. Interactive embeds include the sequence.
@@ -269,17 +213,27 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
             finish={() => setEditing(undefined)}
           />
         ) : adding ? (
-          <SequenceDraft
-            sequence={draft}
-            series={capability.value.series}
-            finish={(id) => {
-              setDraft(undefined);
-              if (id) {
+          <div className="grid content-start gap-2">
+            <p className="type-caption text-muted">
+              Appending after {original.steps.at(-1)?.name ?? original.steps.at(-1)?.id ?? 'Intro'}
+            </p>
+            <SequenceDraft
+              sequence={original}
+              series={capability.value.series}
+              preview={(call, id) => {
+                const result = applyOperation(project, call, OPERATION_CONTEXT);
+                if (!result.ok) return result.message;
                 selectedRef.current = id;
-                setSelected(id);
-              }
-            }}
-          />
+                setSample(result.project.sequence);
+                return '';
+              }}
+              finish={(id) => {
+                setDraft(undefined);
+                setSample(undefined);
+                choose(id ?? selected);
+              }}
+            />
+          </div>
         ) : (
           <div className="grid content-start gap-2">
             <div className="flex items-center justify-between">
@@ -319,7 +273,7 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
             {sequence && !problem && (
               <Button
                 onPress={() => {
-                  controller.current?.pause();
+                  run((p) => p.goTo(last?.id ?? 'intro'));
                   setDraft(sequence);
                 }}
               >
@@ -332,10 +286,22 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
               </p>
             )}
             {step ? (
-              <>
-                <Timing key={step.id} step={step} />
-                {capability.ok && <Button onPress={() => setEditing(sequence)}>Edit view</Button>}
-              </>
+              <SequenceTiming
+                key={step.id}
+                step={step}
+                sequence={preview}
+                choose={choose}
+                openView={
+                  capability.ok
+                    ? () => {
+                        run((p) => p.pause());
+                        setEditing(sequence);
+                      }
+                    : undefined
+                }
+                moveFollowing={moveFollowing}
+                setMove={setMove}
+              />
             ) : (
               <>
                 <Field label="Intro">
@@ -345,7 +311,7 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
                     options={[
                       { value: 'draw', label: 'Draw' },
                       { value: 'fade', label: 'Fade' },
-                      ...(sequence ? [{ value: 'none' as const, label: 'None' }] : []),
+                      { value: 'none', label: 'None' },
                     ]}
                     onChange={(style) => {
                       const next = {

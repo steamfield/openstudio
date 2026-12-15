@@ -150,7 +150,11 @@ function readEnvelope(value: unknown): StudioProjectV2 {
   if (!isPlainObject(value) || value.format !== 'openchart-studio') return wrapPlainSpec(value);
 
   const { version, writtenBy } = value;
-  if (version === 1) return migrateV1(value);
+  if (version === 1) {
+    if (value.sequence !== undefined)
+      throw new ProjectFormatError('Version 1 projects cannot contain a sequence.');
+    return migrateV1(value);
+  }
   // Version 3 is version 2's shape with a map's saved form (`savedFormatVersion`); a version 2
   // file with a `geography`, written while maps were being built, reads the same way.
   if (version === 2 || version === 3 || version === 4) {

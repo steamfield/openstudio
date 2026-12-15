@@ -101,7 +101,7 @@ export function applyOperation(
   const operation = operations[name];
   try {
     const parsed = operation.parse(input);
-    const ran = ranProject(operation.run(project, parsed, context));
+    let ran = ranProject(operation.run(project, parsed, context));
     if (
       name !== 'theme.apply' &&
       !sameJson(project.spec.theme, ran.project.spec.theme) &&
@@ -109,6 +109,17 @@ export function applyOperation(
     ) {
       const { ref: _ref, ...theme } = ran.project.theme;
       ran.project = { ...ran.project, theme };
+    }
+    if (
+      project.sequence &&
+      ran.project.sequence?.annotations?.some((note) => 'point' in note) &&
+      !sameJson(project.spec.data, ran.project.spec.data)
+    ) {
+      const warning = 'The data changed. Review the wording of point notes in Steps.';
+      ran = {
+        project: ran.project,
+        notice: 'notice' in ran ? `${ran.notice} ${warning}` : warning,
+      };
     }
     return (
       validationFailure(ran.project) ?? {

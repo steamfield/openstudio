@@ -161,6 +161,14 @@ export function describeHandEditable(checks: Partial<Record<OperationName, Check
     await afterChange(studio, operation);
     for (const check of expected) await checkControl(studio, check);
     if (hasSection) await checkMark(studio, expected);
+    if (operation === 'sequence.edit') {
+      await studio.getByRole('button', { name: 'Edit steps', exact: true }).click();
+      const dialog = studio.getByRole('dialog', { name: 'Sequence steps' });
+      await expect.element(dialog.getByText('7.5–8.5 s', { exact: true })).toBeVisible();
+      await dialog.getByRole('button', { name: 'Undo', exact: true }).click();
+      await expect.element(dialog.getByText('7–8 s', { exact: true })).toBeVisible();
+      await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+    }
     if (!SECOND_PASS.has(operation)) return;
     await studio.getByRole('link', { name: 'Visualize', exact: true }).click();
     const tab = studio.getByRole('tab', { name: 'Layout', exact: true });

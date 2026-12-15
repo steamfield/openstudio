@@ -126,16 +126,38 @@ export const sequenceToolSpecs: ToolSpecs = {
   },
   'sequence.edit': {
     description:
-      'Change one step by ID. Supply atMs, durationMs or ease. Later starts stay fixed unless moveFollowing shifts them by the change in end time.',
+      'Edit by stepId. Supply only changes. spec replaces this view relative to the base, annotations upserts temporary notes by ID, and moveFollowing preserves later holds. Use stepId intro for style and duration, insert true with a new ID for a new view, or one list action (duplicateAs a new ID, before a step ID or null for last, delete true).',
     input: {
-      ...object({ stepId: text, atMs: time, durationMs: time, ease, moveFollowing: flag }, [
-        'stepId',
-      ]),
+      ...object(
+        {
+          stepId: text,
+          name: text,
+          atMs: time,
+          durationMs: time,
+          ease,
+          moveFollowing: flag,
+          style: { type: 'string', enum: ['none', 'fade', 'draw'] },
+          spec: view,
+          annotations: list(note),
+          insert: { const: true },
+          duplicateAs: text,
+          before: { anyOf: [text, { type: 'null' }] },
+          delete: { const: true },
+        },
+        ['stepId'],
+      ),
       anyOf: [
-        { properties: { atMs: time }, required: ['atMs'] },
-        { properties: { durationMs: time }, required: ['durationMs'] },
-        { properties: { ease }, required: ['ease'] },
-      ],
+        'atMs',
+        'durationMs',
+        'ease',
+        'name',
+        'spec',
+        'annotations',
+        'style',
+        'duplicateAs',
+        'before',
+        'delete',
+      ].map((key) => ({ properties: { [key]: {} }, required: [key] })),
     },
     examples: {
       accepted: [

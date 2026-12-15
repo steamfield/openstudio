@@ -1,4 +1,4 @@
-import type { SequenceDiagnostic, SequenceSpec } from '@opendata-ai/openchart-core';
+import type { SequenceDiagnostic, SequencePoint, SequenceSpec } from '@opendata-ai/openchart-core';
 import { prepareSequence } from '@opendata-ai/openchart-engine';
 import { withheldColumns } from './assistant/withheld';
 import type { StudioProject } from './project';
@@ -18,17 +18,37 @@ export function playbackProblem(spec: SupportedSpec, sequence: SequenceSpec): st
   }
 }
 
+/** Refuse hidden predicates before resolution, so match errors cannot reveal private values. */
+export function sequenceWithheld(project: StudioProject): boolean {
+  const { spec, sequence } = project;
+  const hidden = withheldColumns(project).rows;
+  const privatePoint = (point: SequencePoint): boolean =>
+    'and' in point ? point.and.some(privatePoint) : hidden.has(point.field);
+  if (sequence?.annotations?.some((a) => 'point' in a && privatePoint(a.point))) return true;
+  if (
+    sequence &&
+    [sequence.intro, ...sequence.steps].some((s) =>
+      s?.spec?.transform?.some((t) => hidden.has(t.filter.field)),
+    )
+  )
+    return true;
+  return (
+    !('type' in spec) &&
+    [spec.encoding.x, spec.encoding.y, spec.encoding.color].some(
+      (channel) => channel && 'field' in channel && channel.field && hidden.has(channel.field),
+    )
+  );
+}
+
+function reportText(value: string) {
+  return JSON.stringify(value).slice(1, -1);
+}
+
 /** Settled views for an MCP inspection. Never include individual point coordinates. */
 export function sequenceReport(project: StudioProject): string {
   const { spec, sequence } = project;
   if (!sequence) return '';
-  const hidden = withheldColumns(project).rows;
-  if (
-    !('type' in spec) &&
-    [spec.encoding.x, spec.encoding.y, spec.encoding.color].some(
-      (field) => field && 'field' in field && field.field && hidden.has(field.field),
-    )
-  )
+  if (sequenceWithheld(project))
     return 'Sequence details withheld because the chart uses a hidden or identity column.';
   const lines: string[] = [];
   for (const size of reportSizes(project)) {
@@ -41,20 +61,20 @@ export function sequenceReport(project: StudioProject): string {
     for (const { id, atMs, endMs } of plan.value.schedule.intervals) {
       const target = plan.value.resolveStep(id);
       if (!target.ok) continue;
-      const { series, domains, annotations } = target.value;
+      const { series, domains, layout } = target.value;
       lines.push(
         [
-          `${id} ${atMs}–${endMs} ms`,
-          series.join(', '),
-          domains.x.map((d) => new Date(d).toISOString().slice(0, 10)).join('–'),
+          `${reportText(id)} ${atMs}–${endMs} ms`,
+          series.map(reportText).join(', '),
+          domains.x.map((d) => new Date(d).toISOString().replace(/T00:00:00\.000Z$/, '')).join('–'),
           `Y ${domains.y.join('–')}`,
-          annotations.map((a) => a.id).join(', '),
+          layout.annotations.flatMap((a) => (a.id ? [reportText(a.id)] : [])).join(', '),
         ]
           .filter(Boolean)
           .join(' · '),
       );
     }
-    lines.push(...plan.warnings.map(sequenceProblem));
+    lines.push(...plan.warnings.map((d) => reportText(sequenceProblem(d))));
   }
   const text = lines.join('\n');
   return text.length > 2400 ? `${text.slice(0, 2350)}… Read the sequence for all step IDs.` : text;

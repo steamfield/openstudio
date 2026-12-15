@@ -13,9 +13,9 @@ export function SequenceLauncher({ toolbar = false }: { toolbar?: boolean }) {
   return (
     <>
       <Button variant={toolbar ? 'ghost' : 'secondary'} onPress={() => setOpen('steps')}>
-        {toolbar ? 'Steps' : sequence ? 'Edit steps' : 'Create sequence'}
+        {toolbar ? (sequence ? 'Steps' : 'Animate') : sequence ? 'Edit steps' : 'Create sequence'}
       </Button>
-      {toolbar && (
+      {toolbar && sequence && (
         <Button variant="ghost" onPress={() => setOpen('play')}>
           Replay
         </Button>

@@ -104,12 +104,16 @@ function HeightControls({
 /** Undo, redo and replay. */
 function HistoryControls(): JSX.Element {
   const { dispatch, state } = useEditor();
+  const spec = state.history.present.spec;
+  const line =
+    !('type' in spec) &&
+    (typeof spec.mark === 'string' ? spec.mark : spec.mark.type) === 'line' &&
+    spec.encoding.x?.type === 'temporal';
   return (
     <div className="flex items-center gap-1">
       <HistoryButtons />
-      {state.history.present.sequence ? (
-        <SequenceLauncher toolbar />
-      ) : (
+      {(line || state.history.present.sequence) && <SequenceLauncher toolbar />}
+      {!state.history.present.sequence && (
         <Button variant="ghost" onPress={() => dispatch({ type: 'replayed' })}>
           Replay
         </Button>

@@ -185,3 +185,78 @@ it('edits one destination while preserving neighboring steps, rejects ambiguous 
     ).toMatchObject({ ok: false, reason: expect.stringMatching(/^(input|refused)$/) });
   }
 });
+
+it('exposes only actually drawn notes and preserves times within one day', () => {
+  const next = springSequence();
+  if (!next.annotations) throw Error('Missing notes');
+  next.annotations[1].responsive = 'hide';
+  const zoom = next.steps[2];
+  if (!zoom.spec.encoding?.x) throw Error('Missing domain');
+  zoom.spec.encoding.x.scale.domain = ['2024-03-01T04:30:00Z', '2024-06-01'];
+  const lines = sequenceReport({ ...base, sequence: next })
+    .split('\n')
+    .filter((line) => line.startsWith('zoom '));
+  expect(lines).toEqual([
+    'zoom 7000–8000 ms · North · 2024-03-01T04:30:00.000Z–2024-06-01 · Y 41.2–58.8 · spring, low',
+    'zoom 7000–8000 ms · North · 2024-03-01T04:30:00.000Z–2024-06-01 · Y 41.2–58.8 · spring',
+    String.raw`zoom · annotations[1] · Annotation \"low\" is hidden at this size. · Check the responsive annotation settings or allow more space.`,
+  ]);
+});
+it('inserts between existing times, revises the intro, and updates only the named note', () => {
+  const next = springSequence();
+  const added = { id: 'between', atMs: 4200, durationMs: 0, spec: {} };
+  next.steps.splice(1, 0, added);
+  expect(
+    applyOperation(
+      project,
+      {
+        name: 'sequence.edit',
+        input: { stepId: 'between', insert: true, atMs: 4200, durationMs: 0, spec: {} },
+      },
+      context,
+    ),
+  ).toEqual({ ok: true, project: { ...base, sequence: next }, label: 'Add “between”' });
+  next.steps.splice(1, 1);
+  next.intro = { style: 'fade', durationMs: 1300 };
+  if (!next.annotations) throw Error('Missing notes');
+  const repaired = { ...next.annotations[1], text: 'Correction' };
+  next.annotations[1] = repaired;
+  expect(
+    applyOperation(
+      project,
+      {
+        name: 'sequence.edit',
+        input: { stepId: 'intro', style: 'fade', durationMs: 1300, annotations: [repaired] },
+      },
+      context,
+    ),
+  ).toEqual({ ok: true, project: { ...base, sequence: next }, label: 'Edit intro' });
+});
+
+it('follows a corrected observation and asks the author to check the point note', () => {
+  const source = base.source.map((row) =>
+    row.Region === 'North' && row.Date === '2024-04-01' ? { ...row, Rate: 44 } : row,
+  );
+  const revised = applyOperation(
+    project,
+    { name: 'data.editSource', input: { source, sourceFields: base.sourceFields } },
+    context,
+  );
+  if (!revised.ok) throw Error(revised.message);
+  expect([revised.label, revised.notice, revised.project.sequence]).toEqual([
+    'Edit the data',
+    'The data changed. Review the wording of point notes in Steps.',
+    sequence,
+  ]);
+  const plan = prepareSequence(revised.project.spec, revised.project.sequence, {
+    width: 640,
+    height: 400,
+  });
+  if (!plan.ok) throw Error(plan.diagnostics[0].message);
+  const zoom = plan.value.resolveStep('zoom');
+  if (!zoom.ok) throw Error(zoom.diagnostics[0].message);
+  expect(zoom.value.annotations).toMatchObject([
+    { id: 'spring', label: 'Spring' },
+    { id: 'low', text: 'April low', y: 44 },
+  ]);
+});

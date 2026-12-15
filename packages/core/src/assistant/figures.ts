@@ -199,6 +199,8 @@ export const DRAFTING_OPERATIONS: readonly OperationName[] = [
   'annotation.add',
   'annotation.update',
   'axis.setTitle',
+  'sequence.set',
+  'sequence.edit',
   'tableColumn.setHeading',
   'text.set',
   'text.setAltText',
@@ -211,6 +213,15 @@ function draftingText(name: OperationName, input: unknown): string[] {
   if (typeof input === 'string') return [input];
   if (!isPlainObject(input)) return [];
   if (name === 'text.set' && (input.key === 'source' || input.key === 'byline')) return [];
+  if (name === 'sequence.set' || name === 'sequence.edit') {
+    const sequence = isPlainObject(input.sequence) ? input.sequence : input;
+    const steps = Array.isArray(sequence.steps) ? sequence.steps : [sequence];
+    const notes = Array.isArray(sequence.annotations) ? sequence.annotations : [];
+    return [
+      ...steps.flatMap((s) => (isPlainObject(s) ? [s.name] : [])),
+      ...notes.flatMap((a) => (isPlainObject(a) ? [a.text, a.label, a.subtitle] : [])),
+    ].filter((value): value is string => typeof value === 'string');
+  }
   if (name === 'tooltip.set')
     return Array.isArray(input.fields)
       ? input.fields.flatMap((field) =>

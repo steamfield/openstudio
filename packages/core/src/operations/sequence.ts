@@ -1,80 +1,134 @@
+/** Sequence operations share one validation path before a chart edit enters history. */
 import type { SequenceSpec, SequenceStep } from '@opendata-ai/openchart-core';
 import { validateSequence } from '@opendata-ai/openchart-engine';
 import type { StudioProject } from '../project';
-import { playbackProblem, sequenceProblem } from '../sequence';
-import {
-  callInput,
-  defineOperation,
-  readBoolean,
-  readNumber,
-  readObject,
-  readOneOf,
-  readOptional,
-  readString,
-} from './define';
+import { playbackProblem, sequenceProblem, sequenceWithheld } from '../sequence';
+import { callInput, defineOperation, readBoolean, readOptional } from './define';
+import { fields, parseEdit, type StepEdit } from './sequence-edit';
 import { OperationInputError, OperationRefusedError } from './types';
 
-type TimingEdit = {
-  stepId: string;
-  atMs?: number;
-  durationMs?: number;
-  ease?: SequenceStep['ease'];
-  moveFollowing?: boolean;
-};
-
-function fields(input: unknown, keys: string[]) {
-  const value = readObject(input, []);
-  for (const key of Object.keys(value))
-    if (!keys.includes(key)) throw new OperationInputError(`Unknown sequence field “${key}”.`);
-  return value;
-}
-function parseEdit(input: unknown): TimingEdit {
-  fields(input, ['stepId', 'atMs', 'durationMs', 'ease', 'moveFollowing']);
-  const stepId = readString(input, 'stepId');
-  const atMs = readOptional(input, 'atMs', readNumber);
-  const durationMs = readOptional(input, 'durationMs', readNumber);
-  const moveFollowing = readOptional(input, 'moveFollowing', readBoolean);
-  const ease = readOptional(input, 'ease', (obj, path) =>
-    readOneOf(obj, path, ['smooth', 'gentle']),
-  );
-  if (atMs === undefined && durationMs === undefined && !ease)
-    throw new OperationInputError('Supply a start, duration or easing.');
-  for (const v of [atMs, durationMs])
-    if (v !== undefined && (!Number.isSafeInteger(v) || v < 0))
-      throw new OperationInputError('Use whole, nonnegative milliseconds.');
-  return { stepId, atMs, durationMs, moveFollowing, ease };
-}
 function checked(project: StudioProject, sequence: SequenceSpec): StudioProject {
+  if (sequenceWithheld({ ...project, sequence }))
+    throw new OperationRefusedError(
+      'Choose visible data columns for sequence filters and point notes.',
+    );
   const problem = playbackProblem(project.spec, sequence);
   if (problem) throw new OperationRefusedError(problem);
   return { ...project, sequence };
 }
-function retime(project: StudioProject, edit: TimingEdit) {
-  const sequence = project.sequence;
-  const index = sequence?.steps.findIndex((s) => s.id === edit.stepId) ?? -1;
-  if (!sequence || index < 0) throw new OperationRefusedError('Choose an existing sequence step.');
-  const prior = sequence.steps[index];
+
+function arrange(sequence: SequenceSpec, index: number, edit: StepEdit): SequenceStep[] {
+  const introEnd = sequence.intro?.durationMs ?? 0;
+  const items = sequence.steps.map((step, i) => {
+    const previous = sequence.steps[i - 1];
+    return { step, hold: step.atMs - (previous ? previous.atMs + previous.durationMs : introEnd) };
+  });
+  const current = items[index];
+  if (edit.duplicateAs) {
+    const step = {
+      ...current.step,
+      id: edit.duplicateAs,
+      name: `${current.step.name ?? current.step.id} copy`,
+    };
+    items.splice(index + 1, 0, { step, hold: current.hold });
+  } else {
+    items.splice(index, 1);
+    const destination =
+      edit.before === null ? items.length : items.findIndex((item) => item.step.id === edit.before);
+    if (destination < 0) throw new OperationRefusedError('Choose a different step to move before.');
+    items.splice(destination, 0, current);
+  }
+  let end = introEnd;
+  let last = -1;
+  return items.map(({ step, hold }) => {
+    const atMs = Math.max(last + 1, end + hold);
+    last = atMs;
+    end = atMs + step.durationMs;
+    return { ...step, atMs };
+  });
+}
+
+function reviseSteps(sequence: SequenceSpec, edit: StepEdit) {
+  const { steps } = sequence;
+  const index = steps.findIndex((s) => s.id === edit.stepId);
+  if (edit.insert) {
+    if (index >= 0) throw new OperationRefusedError('Choose an unused ID for the new step.');
+    if (edit.atMs === undefined || edit.durationMs === undefined || !edit.spec)
+      throw new OperationInputError('Supply a start, duration and view for the new step.');
+    const added: SequenceStep = {
+      id: edit.stepId,
+      atMs: edit.atMs,
+      durationMs: edit.durationMs,
+      spec: edit.spec,
+    };
+    if (edit.name) added.name = edit.name;
+    if (edit.ease) added.ease = edit.ease;
+    return [...steps, added].sort((a, b) => a.atMs - b.atMs);
+  }
+  if (index < 0) throw new OperationRefusedError('Choose an existing sequence step.');
+  if (edit.delete) return steps.filter((_, i) => i !== index);
+  if (edit.duplicateAs || edit.before !== undefined) return arrange(sequence, index, edit);
+  const prior = steps[index];
   const next = {
     ...prior,
     atMs: edit.atMs ?? prior.atMs,
     durationMs: edit.durationMs ?? prior.durationMs,
   };
   if (edit.ease) next.ease = edit.ease;
-  const previous = sequence.steps[index - 1];
+  if (edit.name) next.name = edit.name;
+  if (edit.spec) next.spec = edit.spec;
+  const previous = steps[index - 1];
   const earliest = previous
     ? previous.atMs + Math.max(1, previous.durationMs)
     : (sequence.intro?.durationMs ?? 0);
   if (next.atMs < earliest)
-    throw new OperationRefusedError(`Set ${prior.id}.atMs to ${earliest} or later.`);
+    throw new OperationRefusedError(
+      `Start “${next.name ?? next.id}” at ${earliest / 1000} s (${earliest} ms) or later.`,
+    );
+  const following = steps[index + 1];
+  if (
+    !edit.moveFollowing &&
+    following &&
+    next.atMs + Math.max(1, next.durationMs) > following.atMs
+  ) {
+    const latest = following.atMs - Math.max(1, next.durationMs);
+    throw new OperationRefusedError(
+      `Finish before “${following.name ?? following.id}” at ${following.atMs / 1000} s. ${latest >= earliest ? `Start by ${latest / 1000} s` : 'Shorten the duration'} or move following steps too.`,
+    );
+  }
   const shift = next.atMs + next.durationMs - (prior.atMs + prior.durationMs);
-  const steps = sequence.steps.map((step, i) => {
-    if (i === index) return next;
-    if (i > index && edit.moveFollowing) return { ...step, atMs: step.atMs + shift };
-    return step;
-  });
-  return checked(project, { ...sequence, steps });
+  return steps.map((s, i) =>
+    i === index ? next : i > index && edit.moveFollowing ? { ...s, atMs: s.atMs + shift } : s,
+  );
 }
 
+function revise(project: StudioProject, edit: StepEdit) {
+  if (!project.sequence) throw new OperationRefusedError('Create a sequence first.');
+  const sequence = { ...project.sequence };
+  if (edit.stepId === 'intro') {
+    if (edit.delete || edit.duplicateAs || edit.before !== undefined)
+      throw new OperationRefusedError('Intro stays first. Set its style to none to skip it.');
+    const previous = sequence.intro?.durationMs ?? 0;
+    const style = edit.style ?? sequence.intro?.style ?? 'none';
+    const durationMs = edit.durationMs ?? (style === 'none' ? 0 : previous);
+    sequence.intro = {
+      ...sequence.intro,
+      style,
+      durationMs,
+      ...(edit.spec ? { spec: edit.spec } : {}),
+    };
+    if (edit.moveFollowing)
+      sequence.steps = sequence.steps.map((s) => ({ ...s, atMs: s.atMs + durationMs - previous }));
+  } else sequence.steps = reviseSteps(sequence, edit);
+  if (edit.annotations) {
+    const notes = new Map(sequence.annotations?.map((a) => [a.id, a]));
+    for (const a of edit.annotations) notes.set(a.id, a);
+    sequence.annotations = [...notes.values()];
+  }
+  return checked(project, sequence);
+}
+
+/** Creation, targeted revision and removal are shared by all three authoring surfaces. */
 export const sequenceOperations = [
   defineOperation({
     name: 'sequence.set',
@@ -96,15 +150,21 @@ export const sequenceOperations = [
   }),
   defineOperation({
     name: 'sequence.edit',
-    callInput: callInput<TimingEdit>(),
+    callInput: callInput<StepEdit>(),
     parse: parseEdit,
     label(edit, before) {
       const name = before.sequence?.steps.find((s) => s.id === edit.stepId)?.name ?? edit.stepId;
+      if (edit.stepId === 'intro') return 'Edit intro';
+      if (edit.insert) return `Add “${edit.name ?? edit.stepId}”`;
+      if (edit.delete) return `Delete “${name}”`;
+      if (edit.duplicateAs) return `Duplicate “${name}”`;
+      if (edit.before !== undefined) return `Reorder “${name}”`;
+      if (edit.name || edit.spec || edit.annotations) return `Edit “${name}”`;
       if (edit.atMs !== undefined)
         return `Move “${name}”${edit.moveFollowing ? ' and following steps' : ''} to ${edit.atMs / 1000} s`;
       return `Change timing for “${name}”`;
     },
-    run: retime,
+    run: revise,
   }),
   defineOperation({
     name: 'sequence.remove',

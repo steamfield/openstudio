@@ -23,15 +23,16 @@ Scope covers the first release of timed, single-panel temporal line charts. Use 
 ## Phases
 
 ### Phase 1: Revise, inspect and publish the complete comparison
+Scaffold: da87b733ca5779288dda5d28ea200ea8358c2287
 
 Demo: Start from Monthly rates. Create the spring example, inspect the April point, delay Zoom from 7 to 7.5 seconds, undo, save, reload and compare the phone preview with the standalone download.
 Test cases: Cover the original 10.9 second flow, stale writes, hidden anchors, unsupported figures, malformed old envelopes, editing, copying, reordering and removing steps, instant playback, breakpoint motion, fallback text and step pictures. Exercise each added case alone against a real break and restore the behavior.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/mcp/, apps/api/tests/mcp/, docs/agents.md, docs/mcp-architecture.md | plan 29, render.ts | | opus | pending | | Agents can inspect an exact step and preview a proposed picture without a write |
-| b | M | packages/core/src/embed-folder.ts, packages/core/src/embed-folder.test.ts, packages/core/src/sequence-description.ts, packages/embed/src/, packages/mount/src/, apps/web/src/steps/publish/EmbedSection.tsx, apps/web/src/steps/publish/EmbedSectionDownload.browser.test.tsx | plan 29, runtime.ts | | opus | pending | | Readers see the comparison without motion and have working controls at each width |
-| c | M | apps/web/src/editor/SequenceDraft.tsx, apps/web/src/editor/SequenceViewEditor.tsx, apps/web/src/editor/SequenceNotes.tsx, apps/web/src/editor/SequencePoint.tsx, apps/web/src/editor/SequenceViewEditor.browser.test.tsx, apps/web/src/editor/sequence-view.ts, apps/web/src/editor/sequence-view.test.ts | plan 29, SequenceDraft.tsx | | opus | pending | | Authors can revise framing and repair a point without rewriting a chart |
+| a | M | apps/api/src/mcp/, apps/api/tests/mcp/, docs/agents.md, docs/mcp-architecture.md | plan 29, render.ts | | opus | merged | deliver/animation-sequences | Agents can inspect an exact step and preview a proposed picture without a write |
+| b | M | packages/core/src/embed-folder.ts, packages/core/src/embed-folder.test.ts, packages/core/src/sequence-description.ts, packages/embed/src/, packages/mount/src/, apps/web/src/steps/publish/EmbedSection.tsx, apps/web/src/steps/publish/EmbedSectionDownload.browser.test.tsx | plan 29, runtime.ts | | opus | merged | deliver/animation-sequences | Readers see the comparison without motion and have working controls at each width |
+| c | M | apps/web/src/editor/SequenceDraft.tsx, apps/web/src/editor/SequenceViewEditor.tsx, apps/web/src/editor/SequenceNotes.tsx, apps/web/src/editor/SequencePoint.tsx, apps/web/src/editor/SequenceViewEditor.browser.test.tsx, apps/web/src/editor/sequence-view.ts, apps/web/src/editor/sequence-view.test.ts | plan 29, SequenceDraft.tsx | | opus | merged | deliver/animation-sequences | Authors can revise framing and repair a point without rewriting a chart |
 
 #### Lane a brief
 
@@ -51,6 +52,11 @@ The landing branch owns review fixes, assistant safety and tool schemas, the edi
 
 - The earlier plan critique is recorded in plan 29. The first implementation and its tests predate this delivery. Preserve them as the working base.
 - The code and hands-on reviews reproduced hidden-field matching, a missing drafting check, an invalid legacy envelope, compact motion mismatches, inaccessible framing on reread, confusing point errors and a hard-to-find entry point.
+
+- The Claude implementation delegate could not authenticate and made no changes. I implemented all three groups in the delivery worktree, then checked each commit against its ownership list. The Model column records the planned assignment. No replacement provider was selected.
+- Accepted the review findings about privacy, legacy parsing, assistant checks, per-width motion, revision safety, hidden notes, timing, entry points and data repair. The editor uses a real observation picker so it can preserve typed dates and series values. A live draft can be previewed and cancelled before saving. A missing point keeps its ID while the author chooses a replacement.
+- Kept absolute starts as the stored time. Hold before is an alternative way to enter a start. Dragging, typing and tool calls all reach the same operation. Add step clearly appends after the last view. Insertion by ID and time is available through sequence.edit.
+- Verified that bypassing the stale-revision guard allowed a legal stale edit, and that changing the assistant example to 7.6 s broke the 7.5 s handoff assertion. Restored both and ran the cases individually. Starting without an intro, corrected values, draft cancellation and paused endpoint navigation each failed before implementation and passed afterwards.
 
 ## Follow-ups
 
