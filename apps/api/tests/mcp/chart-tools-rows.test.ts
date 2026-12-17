@@ -140,7 +140,7 @@ test('row column names and sparse cells survive CSV serialization', async () => 
         revision: 1,
         labels: [`Created ${saved.meta.typeLabel} "${saved.meta.title}"`],
         notes: [
-          'Theme: "Clarity" (id "clarity"). To change themes, use Visualize > Layout in the editor. Select Broadsheet there.',
+          'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
           'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
         ],
         project: expected,
@@ -168,7 +168,7 @@ test('a row heading with whitespace before a brace remains tabular data', async 
         revision: 1,
         labels: ['Created Table "What does your data show?"'],
         notes: [
-          'Theme: "Clarity" (id "clarity"). To change themes, use Visualize > Layout in the editor. Select Broadsheet there.',
+          'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
           'No chart type fits these columns, so it stays a table.',
           'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
         ],

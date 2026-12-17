@@ -150,7 +150,7 @@ test('create_chart matches a county table on its County and State columns, so sa
     isError: undefined,
     text: [
       'Created Choropleth map "What does your data show?"',
-      'Theme: "Clarity" (id "clarity"). To change themes, use Visualize > Layout in the editor. Select Broadsheet there.',
+      'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
       'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
       'Chart: chart-1',
       'Revision: 1',

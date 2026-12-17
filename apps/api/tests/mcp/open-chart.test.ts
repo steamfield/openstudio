@@ -115,7 +115,7 @@ test.each([
 test.each([
   'modern',
   'legacy',
-] as const)('%s list_charts marks only the open chart', async (era) => {
+] as const)('%s list_charts marks only the visible target', async (era) => {
   const { app, client, context } = await mcpClient({ era });
   onTestFinished(() => client.close());
   await saveChart(context, 'chart-1', fixture('revenue'), { expectedRevision: null });
@@ -126,7 +126,7 @@ test.each([
   const listing =
     '2 charts\nchart-1  Amazon pulls away from its peers  Line chart  revision 1\nchart-2  Amazon pulls away from its peers  Line chart  revision 1';
   expect(before.content).toEqual(textResult(listing).content);
-  expect(after.content).toEqual(textResult(`${listing}  (open in the editor)`).content);
+  expect(after.content).toEqual(textResult(`${listing}  (visible in the editor)`).content);
 });
 
 test.each(
@@ -228,7 +228,7 @@ test.each([
     arguments: { csv: 'year,value\n2022,10\n2023,20', image: false },
   });
   expect(created.isError).not.toBe(true);
-  expect(JSON.stringify(created.content)).not.toContain('No editor tab is open');
+  expect(JSON.stringify(created.content)).not.toContain('No visible editor tab.');
   const barrier = await client.callTool({
     name: 'create_chart',
     arguments: { csv: 'year,value\n2022,10\n2023,20', open: false, image: false },

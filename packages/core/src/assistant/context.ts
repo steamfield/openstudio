@@ -63,7 +63,7 @@ type RowBlock = { rows: DataRow[]; total: number; sample: boolean };
 export interface AssistantContext {
   /** The only chart information sent while the recipe cannot run. */
   preparationProblem?: string;
-  /** Cloned spec without data values (no `data`, no map `points.data`, map `geo.features` summarized). */
+  /** Cloned spec without the theme definition or data values (no `data`, no map `points.data`, map `geo.features` summarized). */
   settings: unknown;
   sequence?: {
     supported: boolean;
@@ -128,12 +128,12 @@ function featureCount(features: unknown, objectKey?: string): number {
 }
 
 /**
- * The spec's settings without its rows. A map on a bundled boundary set shows the set's name where
- * the boundaries would be, never a count of them: the file holds a placeholder and an attached
- * copy holds the real geometry, and neither is the author's to read.
+ * Omit the rows and theme definition, which can contain a private logo.
+ * Name a bundled boundary set in place of geometry so the file's placeholder
+ * and the editor's attached copy give the same result.
  */
 function settingsWithoutRows(spec: SupportedSpec, geography: StudioProject['geography']): unknown {
-  const { data: _rows, ...settings } = structuredClone(spec);
+  const { data: _rows, theme: _theme, ...settings } = structuredClone(spec);
   if (!('type' in settings)) {
     if (settings.youDrawIt) delete settings.youDrawIt.comparisonLine;
     return settings;

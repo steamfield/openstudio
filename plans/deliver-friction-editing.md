@@ -19,15 +19,16 @@ The landing branch owns the shared chart-tools.ts receipts, their expected respo
 ## Phases
 
 ### Phase 1: Edit Central from the canvas and MCP
+Scaffold: 2d71ea73
 
 Demo: Start local mode using help, create the five branches, click Central, highlight and annotate, switch to Broadsheet, read the result and preview a source credit from a background tab.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/assistant/, packages/core/src/operations/annotate.ts, packages/core/src/operations/annotate.test.ts, packages/core/src/operations/annotation-input.test.ts, packages/core/src/operations/annotation-range.test.ts, packages/assistant/src/, apps/api/tests/mcp/change-tools-annotations.test.ts | RFC 07 | | opus | pending | | Axis-free text passes preview and commit |
-| b | M | apps/api/src/mcp/tools.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/src/mcp/change-tools.ts, apps/api/src/mcp/chart-target.ts, apps/api/src/mcp/operation-areas.ts, apps/api/tests/mcp/tools.test.ts, apps/api/tests/mcp/inspect-tools.test.ts, apps/api/tests/mcp/change-tools.test.ts, apps/api/tests/mcp/chart-tools-read.test.ts, apps/api/tests/mcp/open-chart.test.ts, apps/api/tests/mcp/chart-target.test.ts, apps/api/tests/presence/ | RFC 08 | | opus | pending | | Discovery and safe retargeting work |
-| c | M | apps/api/src/main.ts, apps/api/src/cli/, apps/api/tests/cli/ | RFC 08 | | opus | pending | | Both usage pages exit successfully |
-| d | M | packages/mount/src/, apps/web/src/editor/, apps/web/src/steps/visualize/refine/, apps/web/src/steps/visualize/annotate/, packages/embed/src/runtime-charts-and-tables.browser.test.ts | RFC 07, DESIGN.md | | opus | pending | | Central actions survive valid edits only |
+| a | M | packages/core/src/assistant/, packages/core/src/operations/annotate.ts, packages/core/src/operations/annotate.test.ts, packages/core/src/operations/annotation-input.test.ts, packages/core/src/operations/annotation-range.test.ts, packages/assistant/src/, apps/api/tests/mcp/change-tools-annotations.test.ts | RFC 07 | | opus | running | t3-editing-a | Axis-free text passes preview and commit |
+| b | M | apps/api/src/mcp/tools.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/src/mcp/change-tools.ts, apps/api/src/mcp/chart-target.ts, apps/api/src/mcp/operation-areas.ts, apps/api/tests/mcp/tools.test.ts, apps/api/tests/mcp/inspect-tools.test.ts, apps/api/tests/mcp/change-tools.test.ts, apps/api/tests/mcp/chart-tools-read.test.ts, apps/api/tests/mcp/open-chart.test.ts, apps/api/tests/mcp/chart-target.test.ts, apps/api/tests/presence/ | RFC 08 | | opus | running | t3-editing-b | Discovery and safe retargeting work |
+| c | M | apps/api/src/main.ts, apps/api/src/cli/, apps/api/tests/cli/ | RFC 08 | | opus | running | t3/cli-help-before-startup | Both usage pages exit successfully |
+| d | M | packages/mount/src/, apps/web/src/editor/, apps/web/src/steps/visualize/refine/, apps/web/src/steps/visualize/annotate/, packages/embed/src/runtime-charts-and-tables.browser.test.ts | RFC 07, DESIGN.md | | opus | running | t3-editing-d | Central actions survive valid edits only |
 
 #### Lane a brief
 

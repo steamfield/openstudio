@@ -22,6 +22,7 @@ import { chartLinkLine, operationFailure, textResult, thrownFailure, writeResult
 import { rowsText } from './rows-csv';
 import type { ToolContext } from './run';
 import { tableSummary } from './table-summary';
+import { themeSummary } from './theme-summary';
 
 /** True when a chart type is drawn on a boundary set: core lists a geography section to refine it. */
 const isBuiltOnGeography = (item: (typeof CHART_TYPE_METADATA)[number]) =>
@@ -85,7 +86,7 @@ export async function listCharts(input: unknown, context: ToolContext): Promise<
           .slice(0, 200)
           .map(
             (meta) =>
-              `${meta.id}  ${meta.title}  ${meta.typeLabel}  revision ${meta.revision}${meta.status === 'ok' ? '' : ` (${meta.status === 'damaged' ? 'damaged' : 'newer version'}: ${meta.statusReason})`}${meta.id === openChart ? '  (open in the editor)' : ''}`,
+              `${meta.id}  ${meta.title}  ${meta.typeLabel}  revision ${meta.revision}${meta.status === 'ok' ? '' : ` (${meta.status === 'damaged' ? 'damaged' : 'newer version'}: ${meta.statusReason})`}${meta.id === openChart ? '  (visible in the editor)' : ''}`,
           ),
         ...(charts.length > 200 ? [`and ${charts.length - 200} more; narrow with query.`] : []),
       ].join('\n'),
@@ -111,7 +112,9 @@ export async function readChart(input: unknown, context: ToolContext): Promise<C
         chartLinkLine(context.origin, target),
       );
     return textResult(
+      `Chart: ${target}`,
       renderContext(built),
+      themeSummary(project),
       tableSummary(project),
       publicationSummary(project),
       geographySummary(project) ?? '',
@@ -198,13 +201,12 @@ async function chooseInitialType(
 /** The notes a new chart's result carries about how it was made, before the editor note. */
 function createdNotes(
   input: Record<string, unknown>,
-  made: { fromJson: boolean; noSuggestion: boolean },
+  project: StudioProject,
+  noSuggestion: boolean,
 ): string[] {
   return [
-    ...(made.fromJson
-      ? []
-      : ['Theme: Clarity, as new charts start. Change it with the theme operations.']),
-    ...(made.noSuggestion ? ['No chart type fits these columns, so it stays a table.'] : []),
+    themeSummary(project),
+    ...(noSuggestion ? ['No chart type fits these columns, so it stays a table.'] : []),
     ...(input.type === undefined && input.geography !== undefined
       ? ['geography was ignored: set type to choropleth or symbolMap to make a map.']
       : []),
@@ -236,12 +238,14 @@ export async function createChart(raw: unknown, context: ToolContext): Promise<C
     }
     const id = context.newId();
     if (!isChartId(id)) throw new Error('The chart id generator returned an invalid id.');
-    const notes = createdNotes(input, { fromJson, noSuggestion });
+    const notes = createdNotes(input, project, noSuggestion);
     const measure = measureSummary(project, withheldColumns(project).rows);
     if (measure) notes.push(`Showing ${measure}`);
     const meta = await saveChart(context, id, project, { expectedRevision: null });
     if (input.open !== false && !context.requestOpen(id))
-      notes.push('No editor tab is open to show it; the Editor link below opens it.');
+      notes.push(
+        'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
+      );
     return await writeResult(context, {
       id,
       revision: meta.revision,

@@ -38,7 +38,7 @@ test.each([
         revision: 1,
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],
         notes: [
-          'Theme: "Clarity" (id "clarity"). To change themes, use Visualize > Layout in the editor. Select Broadsheet there.',
+          'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
           'Showing value by year.',
           'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
         ],
@@ -196,7 +196,7 @@ test('data with no suggestion stays a table', async () => {
         revision: 1,
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],
         notes: [
-          'Theme: "Clarity" (id "clarity"). To change themes, use Visualize > Layout in the editor. Select Broadsheet there.',
+          'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
           'No chart type fits these columns, so it stays a table.',
           'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
         ],
@@ -234,7 +234,7 @@ test('unbuildable first suggestions leave repeated categories as a table', async
         revision: 1,
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],
         notes: [
-          'Theme: "Clarity" (id "clarity"). To change themes, use Visualize > Layout in the editor. Select Broadsheet there.',
+          'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
           'No chart type fits these columns, so it stays a table.',
           'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
         ],
@@ -307,11 +307,13 @@ test('new charts request an editor open only when enabled and report the result'
       const saved = await store.get(id);
       if (!saved) throw new Error('Missing created chart');
       const notes = [
-        'Theme: "Clarity" (id "clarity"). To change themes, use Visualize > Layout in the editor. Select Broadsheet there.',
+        'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
         'No chart type fits these columns, so it stays a table.',
       ];
       if (index === 0)
-        notes.push('No visible editor tab. Bring the chart forward or use list_charts and supply its ID.');
+        notes.push(
+          'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
+        );
       expect(result).toEqual(
         await writeResult(context, {
           id,
@@ -376,6 +378,7 @@ test.each([
         revision: 1,
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],
         notes: [
+          'Theme: saved snapshot with no known reference. Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
           ...(type ? ['Showing value by name.'] : []),
           'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
         ],
