@@ -269,7 +269,10 @@ test('a refresh that brings back two spellings explains why the existing summary
   expect(textOf(checked).split('\n\n').at(-1)).toBe(expected);
 });
 
-test('hidden place cells stay out of match warnings, assignments and ignored places', async () => {
+test.each([
+  ['hidden', '7 source rows. 0 of 0 names matched. 0 regions with values.'],
+  ['identity', '7 source rows. 5 of 6 names matched. 3 regions with values.'],
+])('%s place cells stay out of match warnings, assignments and ignored places', async (policy, coverage) => {
   const { client, context } = await mcpClient({ era: 'legacy', loadGeography });
   cleanups.push(() => client.close());
   const map = await attachedChoropleth(
@@ -280,7 +283,10 @@ test('hidden place cells stay out of match warnings, assignments and ignored pla
     'hidden',
     {
       ...map,
-      columns: { ...map.columns, State: { hidden: true } },
+      // Identity values stay in prepared rows for matching. Hidden values are removed.
+      ...(policy === 'hidden'
+        ? { columns: { ...map.columns, State: { hidden: true } } }
+        : { sourceFields: { ...map.sourceFields, State: { role: 'identity' as const } } }),
       geography: {
         source: { kind: 'bundled', id: 'us-states' },
         match: { columns: ['State'], assign: { Private: '39' }, ignore: ['Secret'] },
@@ -291,7 +297,7 @@ test('hidden place cells stay out of match warnings, assignments and ignored pla
   const checked = await client.callTool({ name: 'check_chart', arguments: { id: 'hidden' } });
   expect(textOf(checked).split('\n\n').at(-1)).toBe(
     [
-      '7 source rows. 0 of 0 names matched. 0 regions with values.',
+      coverage,
       'Place names are withheld. Ask the author to review Match in Visualize → Refine.',
       'A map needs a column of places and a column of values.',
     ].join('\n'),
