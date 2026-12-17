@@ -46,6 +46,11 @@ Keep a validated pending request in the originating tab scoped to chart, library
 - Merged lane a at eb987e29. Existing index entries stay unchanged until saved. The store contract covers the first import and the API contract checks that the metadata field is optional. Removing the property from the OpenAPI schema failed its test.
 - Live anonymous search returned the ACS median income dataset. At 1024 and 1280 px I checked the setup notice and blocked Publish actions. I pasted a table into the same chart and downloaded its two rows as CSV.
 
+- I ran a real local server and opened an ACS dataset from anonymous search at 1024 px. At revision 1, both the open library and list_charts marked the draft as waiting. read_chart returned a pin and compute_rows refused. I filled it with two example rows via replace_data. At revision 2 the badge cleared without a reload, list_charts agreed and compute_rows returned both rows.
+- All 490 MCP tests passed. One of 1,542 editor and related tests tried to rename an empty chart through Annotate. I switched that setup to the document menu. All 16 tests in that file then passed. Typechecking, lint and test layout passed with the two existing site CSS warnings.
+- Both built redirect tests passed with simulated providers. The test now follows the accepted proposal through to the Data grid. Writing the simulated key to tab storage made it fail. The two-tab case failed on the old fresh-tab download and is pending integration with lane b.
+- The deployed drafts group passed the manual duplicate check. CI on 0204c1d5 missed a 55 ms demo caption. Commit 536cd61e on main gives React time to paint between simulated keystrokes. Five single-CPU Linux runs passed and suppressing the first caption still failed.
+
 ## Follow-ups
 
 - Verify signed-in cancellation and connection expiry against a configured service before marking the live path complete.

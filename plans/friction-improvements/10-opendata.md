@@ -6,6 +6,8 @@ Keep public-data setup resumable and preserve the distinction between an editabl
 
 ## QA 13
 
+**In progress** · The [delivery log](../deliver-friction-opendata.md) records the setup disclosure, library and agent status, output checks and recovery by import. The real browser and MCP server agreed before and after filling the draft. Private resume across reloads and signed-in cancellation and expiry still need verification.
+
 Explain the OpenData and model connections before "Use this dataset". Keep anonymous search and manual paste available. Maintain the [pending document](../../apps/web/src/opendata/pending-chart.ts), but treat its identity-only placeholder as waiting for data. Display "Waiting for data" in Charts and MCP and explain how to continue. Avoid counting the placeholder as an observation.
 
 Derive the pending state from a table with no authored source fields, using the same criterion as [first import](../../packages/core/src/operations/import-open-data.ts). A table filtered to zero results still has fields. Project that state into [library metadata](../../packages/library/src/types.ts) for both caller and server writers and through the wire to `list_charts`. Populate this field through `recordFor` and `deriveMeta` and pin both variants in `describeChartStore`. For legacy rows with no flag, keep the normal title and type with no readiness assertion. Derive status on opening and persist on the next normal save. Never call an unverified listing ready. Never load every chart body just to list a folder. Block reader output and empty calculations at the same command boundaries as [RFC 02](02-refresh.md). Enable them when a usable import succeeds.
