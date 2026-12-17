@@ -179,6 +179,8 @@ export interface AssistantSession {
    * Picking during a suggestion run cancels it and leaves the session idle immediately.
    */
   pickCandidate(index: number): boolean;
+  /** Hides the suggestion notice while keeping any completed choices. */
+  dismissCandidateError(): void;
   clearCandidates(): void;
   /**
    * Clears the transcript and the model's history so the next request starts a new conversation.
@@ -539,6 +541,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     preview: reply.preview,
     suggestCharts: candidatesController.suggestCharts,
     pickCandidate: candidatesController.pickCandidate,
+    dismissCandidateError: candidatesController.dismissCandidateError,
     clearCandidates: candidatesController.clearCandidates,
     newConversation,
     dispose,

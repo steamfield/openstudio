@@ -223,6 +223,9 @@ export function createSessionCandidates(host: CandidatesHost) {
   return {
     suggestCharts,
     pickCandidate,
+    dismissCandidateError() {
+      throw new Error('not implemented');
+    },
     clearCandidates,
     read: () => candidates,
     reset: () => {
