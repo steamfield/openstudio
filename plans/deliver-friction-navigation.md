@@ -49,3 +49,11 @@ The panel currently scrolls the tab row offscreen. The toolbar checks only the l
 ## Follow-ups
 
 QA 21 stays deferred until the editor supports phone authoring.
+
+## Evidence before integration
+
+The T3 isolated branches use the shared base 5ff3ec38. The landing branch holds the additional read-only tests at 00dfd2f7. Check ownership relative to the common base before merging each branch. The integrated run repeats both sets of tests.
+
+- The original Refine scroll moved Layout from y = 48 to y = −332 at 1280 × 800. The original toolbar offered Animate on a temporal line without a series field. The old MCP description omitted the entrance alternative. All three cases failed before the fixes.
+- The local MCP server reported the new requirements through both modern and legacy list_operations. A five-branch Bar refused sequence.set, previewed layout.setMotion with subtle and stayed at its original revision. A linked point missing from a saved sequence produced a playback warning on a supported chart. Import kept the layer on a separate layered line.
+- Before integration, 63 MCP cases, 1,346 core and assistant cases, 5 API documentation cases and 8 test-layout cases passed. The test map now includes the first Visualize-level test. The original editor produced the same project and PNG bytes after moving the inspector. Repeat the check after the UI changes.

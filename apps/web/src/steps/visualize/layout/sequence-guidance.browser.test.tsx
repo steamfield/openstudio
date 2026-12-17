@@ -9,7 +9,8 @@ test('a temporal line without a color series explains the missing field from the
   delete project.spec.encoding.color;
   const studio = await renderStudio({ project, hash: '#/visualize/refine' });
   const info = studio.getByRole('button', { name: 'Sequence info', exact: true });
-  (await info.findElement()).focus();
+  await expect.element(info).toBeVisible();
+  info.element().focus();
   await studio.userEvent.keyboard('{Enter}');
   const explanation = studio.getByRole('dialog', { name: 'Sequence requirements' });
   await expect
