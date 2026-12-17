@@ -55,7 +55,7 @@ export function FindDataScreen({ query, cache }: FindDataScreenProps) {
   const [chartAction, setChartAction] = useState<
     { kind: 'dataset'; ref: string } | { kind: 'paste' }
   >();
-  const startFromPaste = useStartFromPaste((buildProject, options) =>
+  const { startFromPaste, dialog } = useStartFromPaste((buildProject, options) =>
     start(() => {
       setChartAction({ kind: 'paste' });
       return buildProject();
@@ -185,6 +185,7 @@ export function FindDataScreen({ query, cache }: FindDataScreenProps) {
           />
         )}
       </main>
+      {dialog}
     </div>
   );
 }

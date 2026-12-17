@@ -17,7 +17,7 @@ import { workbookFile } from '../test/xlsx-fixture';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 const TITLE = 'Paste a table or drop a file';
-const COPY = 'Copy cells from a spreadsheet and paste them here, or anywhere on this page.';
+const COPY = 'Paste spreadsheet cells or an OpenData chart here or anywhere on this page.';
 const FOOT = 'Choose a fileCSVTSVXLSXJSONUp to 5 MB and 20,000 rowsCreate chart';
 
 /** Drops a real file on the chooser, outside the text field. */

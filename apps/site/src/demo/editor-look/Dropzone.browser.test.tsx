@@ -49,7 +49,7 @@ it('offers the editor’s file formats, limits and fixture chooser, keeping unus
     .element(group.getByRole('button', { name: 'Create chart' }))
     .toHaveAttribute('aria-disabled', 'true');
   expect(group.element().textContent).toBe(
-    'Paste a table or drop a fileCopy cells from a spreadsheet and paste them here, or anywhere on this page.Choose a fileCSVTSVXLSXJSONUp to 5 MB and 20,000 rowsCreate chartTry this in the editor.',
+    'Paste a table or drop a filePaste spreadsheet cells or an OpenData chart here or anywhere on this page.Choose a fileCSVTSVXLSXJSONUp to 5 MB and 20,000 rowsCreate chartTry this in the editor.',
   );
   await group.getByRole('button', { name: 'Choose a file', exact: true }).click();
   await expect

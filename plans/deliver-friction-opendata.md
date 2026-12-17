@@ -38,15 +38,16 @@ Provide isPendingData(project: StudioProject): boolean in core/pending-data.ts b
 Keep a validated pending request in the originating tab scoped to chart, library and owner. Connect the opening handoff, same-tab OAuth return and the Data step. Offer Resume or Discard on reopening. Clear on import, manual paste, discard, deletion and account loss. When unavailable, invalid or unverifiable, offer fresh search and import. Never automatically send a stored question on ordinary reopen. Keep sign-in callback continuation. Test reload-equivalent, wrong chart, account change, unavailable storage, successful import and discarded request, and run the existing find-data tests. Mutate scope, clear and validation. I own dataset disclosure, action buttons outside Data, cross-page tests and integration with the core predicate.
 
 ### Phase 2: Review OpenData handoffs and reopen the approved source
+Scaffold: dcca75bc
 Depends on: 1
 
 Demo: Replay the Census example through keyed rows and through a pasted chart. Compare the 12 observations and reader credit after reload. Inspect a reviewed data plan separately in Data and check the project, backup, CSV and embed.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/mcp/, apps/api/tests/mcp/ | QA 16 | | opus | pending | | One actionable error in both protocols, no partial save |
-| b | M | apps/web/src/assistant/, apps/web/src/opendata/, apps/web/src/steps/data/DataStep.tsx, apps/web/src/steps/data/DataOrigin.tsx, apps/web/src/steps/data/DataOrigin.browser.test.tsx | QA 16 | | opus | pending | | Exact proposal and saved source are inspectable |
-| c | M | packages/core/src/opendata/, packages/core/src/new-chart.ts, packages/core/src/new-chart.test.ts | QA 16 | | opus | pending | | Safe, validated chart snapshots preserve the drawing |
+| a | M | apps/api/src/mcp/, apps/api/tests/mcp/ | QA 16 | | opus | running | deliver/friction-opendata | One actionable error in both protocols, no partial save |
+| b | M | apps/web/src/assistant/, apps/web/src/opendata/, apps/web/src/steps/data/DataStep.tsx, apps/web/src/steps/data/DataOrigin.tsx, apps/web/src/steps/data/DataOrigin.browser.test.tsx | QA 16 | | opus | running | deliver/friction-opendata | Exact proposal and saved source are inspectable |
+| c | M | packages/core/src/opendata/, packages/core/src/new-chart.ts, packages/core/src/new-chart.test.ts | QA 16 | | opus | running | deliver/friction-opendata | Safe, validated chart snapshots preserve the drawing |
 
 #### Lane a brief
 

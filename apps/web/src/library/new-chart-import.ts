@@ -7,6 +7,7 @@ import { importDelimited } from '@openstudio/core/document';
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { tableFromCells } from '@openstudio/core/import/table';
 import { tableProject } from '@openstudio/core/new-chart';
+import { type ChartSnapshot, chartSnapshot } from '@openstudio/core/opendata/chart-result';
 import { MAX_PROJECT_BYTES, parseProject, type StudioProject } from '@openstudio/core/project';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import { isWorkbookFile, readDataFile, XLSX_MEDIA_TYPE } from '../charts/read-data-file';
@@ -27,8 +28,9 @@ export const CHART_IMPORT_TYPES = [
   JSON_MEDIA_TYPE,
 ];
 
-/** What a chosen file opens: a project, or a workbook's sheets to choose from. */
+/** What a chosen file opens: a project, a snapshot for review, or sheets to choose from. */
 export type ChartImport =
+  | { kind: 'snapshot'; snapshot: ChartSnapshot }
   | { kind: 'project'; project: StudioProject }
   | { kind: 'workbook'; sheets: WorkbookSheet[] };
 
@@ -85,9 +87,14 @@ export async function readChartImportFile(file: File, themes: ThemeStore): Promi
   }
   const contents = await readDataFile(file);
   if (contents.kind === 'workbook') return { kind: 'workbook', sheets: contents.sheets };
-  const project =
-    format === 'json'
-      ? parseJson(contents.text)
-      : tableProject(importDelimited(contents.text), (await defaultTheme(themes)) ?? undefined);
+  if (format === 'json') {
+    const snapshot = chartSnapshot(contents.text);
+    if (snapshot) return { kind: 'snapshot', snapshot };
+    return { kind: 'project', project: parseJson(contents.text) };
+  }
+  const project = tableProject(
+    importDelimited(contents.text),
+    (await defaultTheme(themes)) ?? undefined,
+  );
   return { kind: 'project', project };
 }

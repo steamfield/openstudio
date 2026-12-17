@@ -27,7 +27,7 @@ test('New chart opens the new-chart screen', async () => {
   await expect
     .element(box)
     .toHaveTextContent(
-      'Paste a table or drop a fileCopy cells from a spreadsheet and paste them here, or anywhere on this page.Choose a fileCSVTSVXLSXJSONUp to 5 MB and 20,000 rowsCreate chart',
+      'Paste a table or drop a filePaste spreadsheet cells or an OpenData chart here or anywhere on this page.Choose a fileCSVTSVXLSXJSONUp to 5 MB and 20,000 rowsCreate chart',
     );
   await expect
     .element(box.getByRole('textbox', { name: 'Your data' }))
@@ -41,7 +41,7 @@ test('New chart opens the new-chart screen', async () => {
   await expect.element(studio.getByRole('complementary', { name: 'Public data' })).toBeVisible();
   await expect.element(studio.getByRole('list', { name: 'Try a sample' })).toBeVisible();
   const anywhere = await box
-    .getByText('Copy cells from a spreadsheet and paste them here, or anywhere on this page.', {
+    .getByText('Paste spreadsheet cells or an OpenData chart here or anywhere on this page.', {
       exact: true,
     })
     .findElement();

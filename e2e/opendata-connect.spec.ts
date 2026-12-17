@@ -1,5 +1,12 @@
 /** OpenData handoff across a real external redirect and built callback page. */
 import { expect, test } from '@playwright/test';
+import { unzipSync } from 'fflate';
+import { downloadBackupZip } from './support/backup';
+import { downloadProject } from './support/documentMenu';
+import { folderOf } from './support/embed';
+import { downloadOf, textOf } from './support/fixtures';
+import { openLibrary } from './support/library';
+import { exportAs } from './support/publish';
 
 const key = `od_live_${'a1B2c3D4'.repeat(4)}`;
 const email = 'author@example.com';
@@ -68,8 +75,8 @@ test.describe('Same-tab redirect boundary: external connect page, built callback
                   function: {
                     name: 'propose_data',
                     arguments: JSON.stringify({
-                      sql: 'SELECT State, Rent FROM "hud/fair-market-rents" LIMIT 10',
-                      params: [],
+                      sql: 'SELECT State, Rent FROM "hud/fair-market-rents" WHERE Rent > ? LIMIT 10',
+                      params: [815],
                       title: 'Rent by state',
                       description: 'Rent in each state.',
                       dataset: 'hud/fair-market-rents',
@@ -121,8 +128,8 @@ test.describe('Same-tab redirect boundary: external connect page, built callback
       {
         authorization: `Bearer ${key}`,
         body: {
-          sql: 'SELECT State, Rent FROM "hud/fair-market-rents" LIMIT 10',
-          params: [],
+          sql: 'SELECT State, Rent FROM "hud/fair-market-rents" WHERE Rent > ? LIMIT 10',
+          params: [815],
           row_limit: 10000,
           response_format: 'columnar',
         },
@@ -137,6 +144,41 @@ test.describe('Same-tab redirect boundary: external connect page, built callback
     await expect
       .poll(() => page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage))))
       .toEqual({});
+
+    // Only the accepted result of this redirect should cross the reload into editable files.
+    await expect(page.getByRole('banner').getByRole('status')).toHaveText('Saved');
+    await page.reload();
+    await expect(page.getByRole('grid', { name: 'Data editor' })).toBeVisible();
+    const project = await downloadProject(page);
+    const url = 'https://tryopendata.ai/datasets/hud/fair-market-rents';
+    expect(project.dataOrigin).toEqual({
+      kind: 'opendata',
+      title: 'Rent by state',
+      sql: 'SELECT State, Rent FROM "hud/fair-market-rents" WHERE Rent > ? LIMIT 10',
+      params: [815],
+      datasets: ['hud/fair-market-rents'],
+      retrievedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+      url,
+    });
+    expect(JSON.stringify(project)).not.toContain(key);
+    const credit = { text: 'HUD', href: url };
+    expect(project.spec.chrome.source).toEqual(credit);
+    expect(await textOf(await exportAs(page, 'csv'))).toBe('State,Rent\nIllinois,1200\nIowa,900');
+    const { files, slug } = await folderOf(await downloadOf(page, () =>
+      page.getByRole('button', { name: 'Download embed', exact: true }).click(),
+    ));
+    const html = files.get(`/${slug}/index.html`)?.toString('utf8') ?? '';
+    const payload = /id="openstudio-chart">([\s\S]*?)<\/script>/.exec(html)?.[1];
+    expect(JSON.parse(payload ?? '{}').spec.chrome.source).toEqual(credit);
+    expect(html).not.toContain('SELECT State');
+    expect(html).not.toContain('dataOrigin');
+    expect(html).not.toContain(key);
+    await openLibrary(page);
+    const backup = await downloadBackupZip(page);
+    const savedCharts = Object.values(unzipSync(backup.bytes)).map(bytes =>
+      JSON.parse(Buffer.from(bytes).toString('utf8')),
+    );
+    expect(savedCharts.filter(chart => chart.dataOrigin)).toEqual([project]);
   });
 });
 

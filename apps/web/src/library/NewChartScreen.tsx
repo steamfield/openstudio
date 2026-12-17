@@ -29,8 +29,11 @@ async function fileProject(
   file: File,
   chooseSheet: SheetChoice['chooseSheet'],
   themes: ThemeStore,
+  review: ReturnType<typeof useStartFromPaste>['review'],
 ): Promise<StudioProject | null> {
   const opened = await readChartImportFile(file, themes);
+  if (opened.kind === 'snapshot')
+    return (await review(opened.snapshot)) ? opened.snapshot.project : null;
   if (opened.kind === 'project') return opened.project;
   const sheet = await chooseSheet(opened.sheets);
   return sheet && sheetProject(sheet, themes);
@@ -41,7 +44,7 @@ export function NewChartScreen() {
   const { themes } = useThemeStore();
   const { unavailableReason, start, pending, failure } = useStartChart();
   const { chooseSheet, sheetPicker } = useSheetChoice();
-  const startFromPaste = useStartFromPaste(start);
+  const { startFromPaste, review, dialog } = useStartFromPaste(start);
   usePagePaste(startFromPaste);
   return (
     <>
@@ -59,7 +62,7 @@ export function NewChartScreen() {
             pending={pending}
             onText={startFromPaste}
             onFile={(file) =>
-              void start(() => fileProject(file, chooseSheet, themes), {
+              void start(() => fileProject(file, chooseSheet, themes, review), {
                 get firstSuggestion() {
                   return importFormat(file) !== 'json';
                 },
@@ -88,6 +91,7 @@ export function NewChartScreen() {
         />
       </main>
       {sheetPicker}
+      {dialog}
     </>
   );
 }

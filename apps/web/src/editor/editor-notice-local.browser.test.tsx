@@ -25,7 +25,7 @@ test.each(locations)('the import dialog names where data stays (%s)', async (sto
   await expect
     .element(
       dialog.getByText(
-        `Paste CSV, TSV, an OpenChart spec, or a saved Studio project. JSON opens a new chart. CSV and TSV can replace data in the current design. Your data stays ${store ? 'on this computer' : 'in this browser'}.`,
+        `Paste CSV, TSV, an OpenData chart, an OpenChart spec or a Studio project. CSV and TSV can replace data in the current design. Your data stays ${store ? 'on this computer' : 'in this browser'}.`,
         { exact: true },
       ),
     )
