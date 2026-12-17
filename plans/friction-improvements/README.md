@@ -1,6 +1,6 @@
 # OpenStudio friction improvements
 
-Start with the revision guard in RFC 01 and the stale-data protection in RFC 02. An agent can approve the wrong draft today, and a freshly saved chart can still publish old figures. Both failures can survive a handoff without a visible error.
+The first two changes protect a handoff. RFC 01 checks the revision an agent actually inspected. RFC 02 keeps the last working picture available for editing while withholding figures until the recipe runs again.
 
 The [audit](../friction-report.md) records 26 QA findings and 10 product findings at `25141ca1`. It preserves the original expectations, replay data and [independent design review](../friction-report.md#product-and-design-review). These 11 proposals group the work by the decision an author or agent needs to make. The statuses below track implementation. Three independent reviewers checked the overall plan and the RFCs before implementation.
 
@@ -13,7 +13,7 @@ The size estimates cover the first change in each group. Small means a local cha
 | Start | RFC | Group status | First change | Why here |
 | ---: | --- | --- | --- | --- |
 | 1 | [01 · Check the right revision and frame](01-mcp-checks.md) | In progress | QA 10 · Small | A stale approval survives handoff. The revision guard is local to MCP. |
-| 2 | [02 · Replace data without publishing stale figures](02-refresh.md) | Planned | QA 1 · Medium | One broken filter can leave old figures in every output. Block stale results first, then add the larger replacement preview. |
+| 2 | [02 · Replace data without publishing stale figures](02-refresh.md) | In progress | QA 1 · Medium | One broken filter can leave old figures in every output. Block stale results first, then add the larger replacement preview. |
 | 3 | [07 · Keep highlights and notes on the right mark](07-marks.md) | Planned | Product 1 · Small | One type change can discard a finished callout. Start by preserving compatible anchors in core. |
 | 4 | [03 · Choose a file and see what it contains](03-publishing.md) | Planned | QA 9 · Small | The reader policy already exists. Showing it at download can prevent sharing hidden notes. |
 | 7 | [04 · Explain missing regions and repair duplicates](04-map-repair.md) | Planned | QA 5 · Small | Bad advice changes a survey result. Correct that first, then reuse the match report in Publish. |
@@ -35,7 +35,7 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 | ROI rank | Evidence | Surface | RFC | Outcome to verify | Status and evidence |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | [QA 10](../friction-report.md#10-a-stale-revision-passes-a-plain-mcp-check) | AX | [01](01-mcp-checks.md#qa-10) | Refuse stale checks and identify the inspected revision. | Done · Both MCP eras, stale after restore and live check at revision 2. |
-| 2 | [QA 1](../friction-report.md#1-a-failed-refresh-leaves-old-figures-in-exports-and-calculations) | UX + AX | [02](02-refresh.md#qa-1) | Flag stale rows on reopen, stop reader output and support a later repair. | Planned |
+| 2 | [QA 1](../friction-report.md#1-a-failed-refresh-leaves-old-figures-in-exports-and-calculations) | UX + AX | [02](02-refresh.md#qa-1) | Flag stale rows on reopen, stop reader output and support a later repair. | Done · Reopened a broken chart, restored Region from Area, downloaded 120 and 180 and computed 300 through MCP. Undo blocks output again. |
 | 3 | [Product 1](../friction-report.md#product-1) | UX + AX | [07](07-marks.md#product-1) | Keep Central first, highlighted and annotated when switching orientation. | Planned |
 | 4 | [QA 9](../friction-report.md#9-a-source-csv-can-send-hidden-notes-to-the-wrong-audience) | UX | [03](03-publishing.md#qa-9) | Identify hidden fields and generated IDs before a working CSV leaves Data. | Planned |
 | 5 | [QA 18](../friction-report.md#18-an-agent-cannot-tell-the-author-exactly-what-will-leave-the-project) | AX | [03](03-publishing.md#qa-18) | Let agents inspect the fields readers receive. | Planned |

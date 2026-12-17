@@ -42,9 +42,9 @@ Demo: Replay the loans refresh, reopen and repair Region from Area. The sum chan
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/assistant/, apps/api/src/mcp/, apps/api/tests/mcp/, apps/web/src/assistant/, packages/assistant/src/, packages/core/src/preparation.ts, packages/core/src/recipe/broken.test.ts, docs/agents.md | RFC 02 | | opus | merged | deliver/friction-first | Agent answers refuse stale data |
-| b | M | apps/web/src/editor/, apps/web/src/steps/publish/, apps/web/src/steps/data/DataToolbar.tsx, packages/core/src/embed-document.ts | RFC 02 | | opus | running | deliver/friction-first | Reader files and previews are guarded |
-| c | M | packages/core/src/replace-source.ts, apps/web/src/steps/data/ImportDialog.tsx, apps/web/src/steps/data/ReplacementColumns.tsx, apps/web/src/steps/data/broken-steps.browser.test.tsx, packages/core/src/operations/ | RFC 02 | | opus | running | deliver/friction-first | Reimport repairs a missing input |
+| a | M | packages/core/src/assistant/, apps/api/src/mcp/, apps/api/tests/mcp/, apps/web/src/assistant/, packages/assistant/src/, packages/core/src/preparation.ts, packages/core/src/recipe/broken.test.ts, docs/agents.md, plans/deliver-friction-first.md | RFC 02 | | opus | merged | deliver/friction-first | Agent answers refuse stale data |
+| b | M | apps/web/src/editor/, apps/web/src/steps/publish/, apps/web/src/steps/data/DataToolbar.tsx, apps/web/src/steps/data/RecipeList.tsx, packages/core/src/embed-document.ts, packages/core/src/embed-document.test.ts | RFC 02 | | opus | merged | deliver/friction-first | Reader files and previews are guarded |
+| c | M | packages/core/src/replace-source.ts, packages/core/src/replace-source.test.ts, apps/web/src/steps/data/ImportDialog.tsx, apps/web/src/steps/data/ReplacementColumns.tsx, apps/web/src/steps/data/broken-steps.browser.test.tsx, packages/core/src/operations/ | RFC 02 | | opus | merged | deliver/friction-first | Reimport repairs a missing input |
 
 #### Lane a brief
 
@@ -76,6 +76,10 @@ Demo: Change a sorted and annotated Bar to Column and back, then cancel a lossy 
 
 - The phase 1 review found two gaps. Shared the missing-ID refusal and target resolution across previews and plain inspections, and exercised pins and preview labels in both MCP eras. Sequence writes keep their separate message.
 - Phase 2 uses disjoint files on the landing branch so all three lanes test the same scaffold. The agent paths now pass 385 MCP tests and 25 isolated cases. Removing the guard, checking the saved chart before a repair or dropping the preview label each failed a targeted case.
+
+- Shared the missing-input choices across import and the resolver. Only headings are needed to check them. Excluded generated and reserved names, including a later stack output. Existing column settings survive when recorded. A field absent from saved source columns is appended on repair.
+- On the 1280 × 800 editor, the old picture stayed under a persistent notice. The first draft still showed zero checks, a stale row count and lost keyboard focus. Now the inspector says Paused, the row count is withheld and Enter on Review filter focuses the broken step. The notice wrapped without covering the controls. After mapping Area to Region and reloading, the CSV contained 120 and 180 and MCP computed 300.
+- Kept prepared downloads separate from reader projections to preserve the existing shippedData rule. All 1,868 focused checks and five embed build tests passed.
 
 ## Follow-ups
 
