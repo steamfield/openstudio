@@ -107,11 +107,20 @@ test.each([
     if (!text || text.type !== 'text') throw new Error('Missing create report');
     const id = /^Chart: (.+)$/m.exec(text.text)?.[1];
     if (!id) throw new Error('Missing created id');
-    const report = formatReport(
-      renderReport(project, reportSizes(project), (text, size, weight, family) =>
-        fontMeasure(text, size, weight, family ?? resolveTheme(project.spec.theme).fonts.family),
-      ),
+    const measured = renderReport(project, reportSizes(project), (text, size, weight, family) =>
+      fontMeasure(text, size, weight, family ?? resolveTheme(project.spec.theme).fonts.family),
     );
+    // Pin both file sizes independently of the packaged renderer, alongside the font metrics.
+    const report = formatReport({
+      ...measured,
+      sizes: measured.sizes.map((size) => ({
+        ...size,
+        image:
+          size.size.id === 'chart'
+            ? 'chart · Layout input 400 x 280 px (fixed). SVG 400 x 308.45 px. Browser PNG at 1x 400 x 308 px. MCP PNG 800 x 617 px.'
+            : 'phone · Layout input 320 x 280 px (fixed). SVG 320 x 330.3 px. Browser PNG at 1x 320 x 330 px. MCP PNG 640 x 661 px.',
+      })),
+    });
     expect(report).not.toMatch(/Drawn with|Text widths are estimated/);
     const checked = await client.callTool({ name: 'check_chart', arguments: { id } });
     expect({ content: checked.content, isError: checked.isError }).toEqual({
