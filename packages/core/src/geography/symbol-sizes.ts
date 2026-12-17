@@ -72,6 +72,7 @@ export function sizedPoints(
   return withSizeDomain({
     ...points,
     size: {
+      ...(points.size?.field === field && points.size.format && { format: points.size.format }),
       field,
       type: 'quantitative',
       scale: { ...scale, domain: [0, 1], range: range ? [range[0], range[1]] : kept },

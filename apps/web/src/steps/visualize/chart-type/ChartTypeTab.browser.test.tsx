@@ -504,3 +504,19 @@ test('a map tile warns before the geography picker and leaves the original chart
   await expect.element(picker).not.toBeInTheDocument();
   expect(await readDocument(studio)).toEqual(before);
 });
+
+test('changing the question clears the old suggestion refusal even when the tile returns', async () => {
+  const studio = await renderStudio();
+  await importData(studio, 'State,2023,2024\nMaryland,98461,101652\nUtah,91750,93421');
+  await goToTab(studio, 'Chart type');
+  await choose(studio, 'What do you want to show?', 'Comparison');
+  const suggested = tile(studio, 'Suggested for your data', 'Grouped bar');
+  await suggested.click();
+  await expect
+    .element(suggested.getByRole('alert'))
+    .toHaveTextContent('Grouped bar charts need Group by.');
+  await choose(studio, 'What do you want to show?', 'Distribution');
+  await choose(studio, 'What do you want to show?', 'Comparison');
+  await expect.element(suggested).toBeVisible();
+  await expect.element(suggested.getByRole('alert')).not.toBeInTheDocument();
+});

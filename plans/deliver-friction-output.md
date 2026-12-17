@@ -52,12 +52,16 @@ Depends on: phase 1
 
 Demo: Sum Trips, search Downtown, clear it and export the second page at Desktop and Phone.
 
+The scaffold supplies table/totals.ts for numeric candidates, operations/table-totals.ts for validated choices, and table/static-image.ts for image-only scope, size limits and SVG verification. A typed ProjectFormatError explains an incomplete image. A failed picture cannot undo a successful write.
+
+Test cases include a partial legacy selection, repeated fields, bad indexes, hidden and removed selected fields, empty search results, two-page sorting, PNG and SVG, priority fallback, the numeric first cell, the 200-link limit, a preflight refusal, measured overflow and a script-free fallback.
+
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/core/src/ | RFC 06 | | Codex | pending | | Total selection survives changes to the table |
 | b | M | apps/web/src/steps/visualize/refine/, packages/mount/, packages/embed/ | RFC 06 | | Codex | pending | | Select and read sums and alignment |
 | c | M | apps/web/src/editor/, apps/web/src/steps/publish/, e2e/ | RFC 06 | | Codex | pending | | Proof, image and fallback agree |
-| d | M | apps/api/, docs/agents.md | RFC 06 | | Codex | pending | | MCP reports selection and uses shared static export |
+| d | M | apps/api/, docs/agents.md, docs/authoring.md, apps/site/src/content/docs/make-the-chart/tables.mdx | RFC 06 | | Codex | pending | | MCP reports selection and uses shared static export |
 
 #### Lane a brief
 
@@ -100,6 +104,8 @@ Started from 056524ce. The three RFCs already received independent design and ar
 Phase 1 manual checks used the local editor at 1024, 1280 and 1536 px and its HTTP MCP. The 280 by 160 preview lost all five category labels. At 300 by 200 they fit. Both surfaces showed Trips by Neighborhood, Sales by Month and 2023 by State with 2024 available. Comparing the two years produced four marks. Undo restored Bar. Transformed charts show the assigned fields without guessing at original alternatives. A refresh keeps authored display formats because the file cannot distinguish those from a previously suggested format.
 
 The full run found a map accessibility check that still expected an unemployment rate without its unit. Updated the assertion to require the rate and percent sign. In a live table the values 92 and 0.92 both read 92.0% with the corresponding presets in Phone details, PNG and the extracted embed. The independent editor replay used the audit data. No outside participants were recruited.
+
+Phase 1 review found no blockers. Accepted all three follow-ups. Column comparisons now keep their orientation. A changed design question clears the previous refusal. Symbol size and color use source units on shared rows and preserve the format on a radius change. All three regression cases failed on the previous implementation and passed after the fixes. The full Vitest rerun before review passed all 12,563 tests.
 
 ## Follow-ups
 

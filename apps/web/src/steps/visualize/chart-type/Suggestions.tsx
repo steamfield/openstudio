@@ -50,7 +50,7 @@ export function Suggestions({
   const tiles = suggestionTiles(profile, current, inputSpec, question);
   return (
     <>
-      <QuestionPicker />
+      <QuestionPicker clear={commit.clear} />
       <section className="grid gap-2 px-3 pt-2 pb-3">
         <h2 className="type-label-strong text-ink">{SUGGESTIONS}</h2>
         <TypeTiles
@@ -75,7 +75,7 @@ export function Suggestions({
 }
 
 /** Narrows suggestions with editor state, without changing the saved chart. */
-function QuestionPicker() {
+function QuestionPicker({ clear }: { clear(): void }) {
   const { state, dispatch } = useEditor();
   return (
     <div className="px-3 pt-3">
@@ -84,12 +84,13 @@ function QuestionPicker() {
           label="What do you want to show?"
           options={QUESTION_OPTIONS}
           value={state.question ?? 'anything'}
-          onChange={(question) =>
+          onChange={(question) => {
+            clear();
             dispatch({
               type: 'questionChanged',
               question: question === 'anything' ? null : question,
-            })
-          }
+            });
+          }}
         />
       </Field>
     </div>

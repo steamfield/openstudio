@@ -25,6 +25,7 @@ export function ValuesPicker({
   propose,
 }: ColumnsSectionProps) {
   const type = deriveChartType(spec);
+  const comparison = type === 'column' ? 'grouped-column' : 'grouped-bar';
   const role = chartTypeDef(type)?.roles.find((role) => role.id === 'values');
   if (!role) return null;
   const columns = roleColumns(role, profile, assignment);
@@ -66,12 +67,13 @@ export function ValuesPicker({
         columns.includes(selected[0]) &&
         columns.length > 1 && (
           <CompareValues
+            name={chartTypeDef(comparison)!.name}
             columns={columns}
             current={selected[0]}
             onCompare={(values) =>
               propose({
                 name: 'chartType.choose',
-                input: { type: 'grouped-bar', assignment: { labels: assignment.labels, values } },
+                input: { type: comparison, assignment: { labels: assignment.labels, values } },
               })
             }
           />
@@ -82,10 +84,12 @@ export function ValuesPicker({
 
 /** Name the pair when unambiguous. Otherwise let the author pick which measure to add. */
 function CompareValues({
+  name,
   columns,
   current,
   onCompare,
 }: {
+  name: string;
   columns: string[];
   current: string;
   onCompare(values: string[]): void;
@@ -94,12 +98,12 @@ function CompareValues({
     return (
       <Button variant="ghost" wrap onPress={() => onCompare(columns)}>
         <span className="wrap-anywhere">
-          Compare {columns[0]} and {columns[1]} in Grouped bar
+          Compare {columns[0]} and {columns[1]} in {name}
         </span>
       </Button>
     );
   return (
-    <Field label="Compare with" help="Choose a second column to switch to Grouped bar.">
+    <Field label="Compare with" help={`Choose a second column to switch to ${name}.`}>
       <Select
         label="Compare with"
         options={columns

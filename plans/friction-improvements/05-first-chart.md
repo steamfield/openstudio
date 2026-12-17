@@ -31,3 +31,9 @@ In [Data](../../apps/web/src/steps/data/DataStep.tsx), show a preview of Visits 
 Give first-time authors the [branch assignment](../friction-report.md#the-assignment) and the starter example. Record which project opens, the measure they name, help requests and whether they reach four grouped marks. Compare with a fresh MCP creation and checked operation. Verify an intentional numeric label and a sheet of distinct sales values.
 
 Check 92 and 0.92 through table, Phone details, embed and PNG. Verify the dollar cue on the [monthly sheet](../friction-report.md#monthly-spreadsheet) and unchanged values in calculations. Test a hand-authored format after reopen. Verify the percent symbol appears exactly once.
+
+### Delivery checks
+
+On 2026-12-17, the editor and HTTP MCP replay both picked 2023 by State, offered 2024 and produced four marks after an explicit Grouped bar choice. Undo restored Bar. The routes sheet picked Trips, and the monthly sheet showed dollars. At 1024, 1280 and 1536 px the Data screen kept the assignment and separate sample action visible. The small preview needed 300 × 200 to keep the five branch labels legible.
+
+Phone details, the downloaded PNG and the extracted embed all displayed 92.0% for both 92 percentage points and a fraction of 0.92 with their respective presets. A saved format survives refresh. The project does not record who picked the format, so a refresh cannot safely replace it. This was a scripted and visual replay. First-time authors' help requests and preferences about samples still need participant research.

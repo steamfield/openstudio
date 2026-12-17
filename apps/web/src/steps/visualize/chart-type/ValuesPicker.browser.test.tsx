@@ -494,3 +494,22 @@ describe('empty selections and refused Values edits', () => {
     expect(await readDocument(studio)).toEqual(before);
   });
 });
+
+test('a Column comparison keeps the labels on the horizontal axis', async () => {
+  const studio = await renderStudio();
+  await importData(studio, states);
+  await goToTab(studio, 'Chart type');
+  await studio
+    .getByRole('grid', { name: 'Columns', exact: true })
+    .getByRole('row', { name: 'Column', exact: true })
+    .click();
+  await studio
+    .getByRole('button', { name: 'Compare 2023 and 2024 in Grouped column', exact: true })
+    .click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Change chart type to Grouped column');
+  const spec = chartOf(await readDocument(studio));
+  expect(spec?.encoding.x?.field).toBe('State');
+  await expect.element(values(studio)).toHaveTextContent('2023, 2024');
+});

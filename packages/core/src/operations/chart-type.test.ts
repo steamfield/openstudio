@@ -10,6 +10,7 @@ import { chartTypeDef } from '../chart-types/registry';
 import { CompositionError } from '../composition';
 import { REGION_KEY_FIELD } from '../geography/types';
 import { newProject, type StudioProject, updateSpec } from '../project';
+import { mapOf } from '../spec-kind';
 import { applyOperation } from './apply';
 import type { OperationName } from './types';
 
@@ -144,6 +145,39 @@ describe('Choosing between map types', () => {
       { City: 'DC', State: 'Washington DC', Lat: '38.9', Lon: '-77', Visits: '60' },
     ]),
   );
+
+  it('keeps recognized units for symbol size and color after restyling', () => {
+    const project = pastedProject(
+      dataTable([
+        { City: 'Austin', Lat: 30.27, Lon: -97.74, Rate: '92%', Sales: '$1,200' },
+        { City: 'Columbus', Lat: 39.96, Lon: -83, Rate: '80%', Sales: '$800' },
+      ]),
+    );
+    const symbols = apply(project, 'chartType.choose', {
+      type: 'symbolMap',
+      geography: 'us-states',
+    });
+    expect(symbols.label).toBe('Change chart type to Symbol map');
+    expect(mapOf(symbols.project.spec)?.points?.size).toMatchObject({
+      field: 'Rate',
+      format: '.1f%',
+    });
+    const edit = apply(symbols.project, 'map.setSymbols', {
+      radius: [2, 15],
+      color: { field: 'Sales' },
+    });
+    expect(edit.label).toBe('Set symbol radius to 2 to 15 px');
+    expect(mapOf(edit.project.spec)?.points).toMatchObject({
+      size: { field: 'Rate', format: '.1f%', scale: { range: [2, 15] } },
+      color: { field: 'Sales', format: 'currency' },
+    });
+    const resize = apply(edit.project, 'map.setSymbols', { sizeField: 'Sales' });
+    expect(resize.label).toBe('Size symbols by Sales');
+    expect(mapOf(resize.project.spec)?.points?.size).toMatchObject({
+      field: 'Sales',
+      format: 'currency',
+    });
+  });
 
   it('keeps the place fixes of symbols moved onto regions through a choropleth and back', () => {
     const symbols = apply(cities, 'chartType.choose', {

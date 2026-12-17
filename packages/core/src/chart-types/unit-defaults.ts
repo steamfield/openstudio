@@ -1,5 +1,6 @@
 /** Set display units when building a visualization. Never reinterpret a saved spec on read. */
-import type { EncodingChannel, TableSpec } from '@opendata-ai/openchart-core';
+import type { EncodingChannel, GeoMapPointsLayer, TableSpec } from '@opendata-ai/openchart-core';
+import { pointColorChannel } from '../geography/predicates';
 import type { StudioProject } from '../project';
 import { unitFormat } from '../reading/units';
 import { axisConfigOf } from '../refine/readers';
@@ -51,6 +52,16 @@ export function channelUnits(
   return !format && unit ? { ...channel, format: unit } : channel;
 }
 
+/** Only use source readings for symbols built from the project's own rows. */
+export function symbolUnits(points: GeoMapPointsLayer, readings: Readings): GeoMapPointsLayer {
+  const color = pointColorChannel(points);
+  return {
+    ...points,
+    ...(points.size && { size: channelUnits(points.size, readings) }),
+    ...(color && { color: channelUnits(color, readings) }),
+  };
+}
+
 /** Supply units once, after a build has chosen its final fields and orientation. */
 export function withUnitDefaults(
   spec: SupportedSpec,
@@ -61,6 +72,8 @@ export function withUnitDefaults(
     if (spec.type === 'table') {
       return { ...spec, columns: tableUnits(spec.columns, project.columns, project.sourceColumns) };
     }
+    if (spec.points && !spec.encoding.color)
+      return { ...spec, points: symbolUnits(spec.points, project.columns) };
     const { color } = spec.encoding;
     return color
       ? { ...spec, encoding: { ...spec.encoding, color: channelUnits(color, project.columns) } }
