@@ -90,6 +90,7 @@ export const annotationToolSpecs: ToolSpecs = {
     },
     examples: {
       accepted: [
+        { draft: { kind: 'text', x: '2024', y: '10', text: 'Peak' } },
         { draft: { kind: 'text', x: '8700', y: 'Central', text: '2,000 ahead of Valley' } },
         { draft: { kind: 'text', axis: 'x', x: '2024', y: '10', text: 'Peak' } },
         { draft: { kind: 'refline', axis: 'x', x: '2021-03-01', text: 'Launch' } },

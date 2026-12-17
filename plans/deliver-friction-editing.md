@@ -61,6 +61,13 @@ Pass onMarkClick through chart mount only when requested. Derive a unique mark f
 
 - Lane d shares branch fixtures and accessible locators between the state and browser suites. Accepted the two test helpers outside the initial file list.
 
+- At 1024 and 1280 px the inspector showed Central's actions after a click. Replayed highlight, exact note, descending sort, three Undo and Redo steps, Donut cancellation, rotation and reload. The saved note retained its ID and coordinates. With Text armed, a click kept focus in the inline editor and saved the clicked position on Central.
+- Fixed two issues found by hand. An unfinished note followed the author to the next category. A long branch name made both action buttons extend past the inspector. The field now resets per target. The 516 px group now fits its 295 px container, with the full category visible in the heading and the complete button names available to assistive technology.
+- The Opus review found no blockers. The selection now drops if a transform fails, the direct and picker highlights share value-color handling and Undo, and three route and assistant-state checks have separate cases. Added refusal cases for blank categories and generated IDs.
+- Kept the mount's single deselection callback. Clear worked on an ordinary one-color bar and after rotating a selected Bar to Column. The existing browser test protects that contract. Dispatching a second clear would hide a lost callback.
+- Checked the aggregate concern against OpenChart 9.18.1. With a field present, an encoding-level count drew the same two values and widths as the original Bar. A count transform produced 1 for each branch in both the drawing and prepared rows. The new test checks the transformed value. There is no shortcut for a value channel without a field.
+- The first gate exposed a mismatch in the assistant handoff. Its example for a Year and Rate line had changed to a horizontal branch note. Kept both examples, with an axis-free Peak note first for the line demonstration.
+
 ## Follow-ups
 
-None yet.
+OpenChart 9.18.1 cycles through chart parts with the keyboard but only sends the clicked datum on pointer activation. A keyboard author can use **Color by → Highlight → Highlighted bar** and **Annotate → Add with values**. Consider keyboard access to the same per-category shortcuts in Studio. No change to the engine's click semantics is required for this release.

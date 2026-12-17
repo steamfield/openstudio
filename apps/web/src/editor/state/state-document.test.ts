@@ -400,17 +400,25 @@ describe('editor state: the clicked mark', () => {
     expect([kept.selectedMark, dropped.selectedMark]).toEqual([central, null]);
   });
 
-  it('drops the mark when the author leaves Visualize or an assistant change is marked', () => {
-    const start = clicked();
-    expect([
-      run(start, { type: 'routeChanged', route: { name: 'visualize', tab: 'annotate' } })
-        .selectedMark,
-      run(start, { type: 'routeChanged', route: { name: 'publish' } }).selectedMark,
-      run(start, {
-        type: 'changeMarked',
-        change: { operation: 'text.set', key: 'k', replyId: 'r', changeIndex: 0 },
-      }).selectedMark,
-    ]).toEqual([central, null, null]);
+  it('keeps the clicked mark when moving to Annotate', () => {
+    const state = run(clicked(), {
+      type: 'routeChanged',
+      route: { name: 'visualize', tab: 'annotate' },
+    });
+    expect(state.selectedMark).toEqual(central);
+  });
+
+  it('drops the clicked mark when the author leaves Visualize', () => {
+    const state = run(clicked(), { type: 'routeChanged', route: { name: 'publish' } });
+    expect(state.selectedMark).toBeNull();
+  });
+
+  it('drops the clicked mark when revealing an assistant change', () => {
+    const state = run(clicked(), {
+      type: 'changeMarked',
+      change: { operation: 'text.set', key: 'k', replyId: 'r', changeIndex: 0 },
+    });
+    expect(state.selectedMark).toBeNull();
   });
 
   it('keeps the state when the same mark is clicked again', () => {

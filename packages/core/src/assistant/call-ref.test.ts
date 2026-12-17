@@ -167,6 +167,7 @@ const EXPECTED: Record<string, (ChartRef | undefined)[]> = {
     REF.annotation_new_note,
     REF.annotation_new_note,
     REF.annotation_new_note,
+    REF.annotation_new_note,
   ],
   'annotation.remove': [REF.annotation_note_1, REF.annotation_note_2],
   'text.setAltText': [undefined, undefined],

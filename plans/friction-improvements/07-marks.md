@@ -2,7 +2,7 @@
 
 [Execution order and status](README.md) · Product 1 · Product 2 · Product 9
 
-**In progress.** [Product 1](#product-1) is done. [Product 9](#product-9) passes the live preview and save checks. [Product 2](#product-2) is in progress.
+**Done.** [Editing delivery](../deliver-friction-editing.md) completed Products 2 and 9 after the first delivery preserved edits on rotation.
 
 Use Central's identity throughout the [branch assignment](../friction-report.md#the-assignment). A click, a text note and a chart rotation should keep referring to Central even when the first row is Lake.
 
@@ -22,7 +22,7 @@ Pass `onMarkClick` through [the chart mount](../../packages/mount/src/chart.ts).
 
 Only the editor preview opts into the callback. Keep the series as the mount's selected element and attach a transient category to that selection in the editor. Clear it on deselection, another series or a chart change. Reset it through [perChartReset](../../apps/web/src/editor/state/per-chart.ts) and revalidate after outside edits, Undo, Redo and mount updates. Cover the per-chart state contract. Verify the image mount and embed have no editing handler and that table and map interactions remain unchanged.
 
-Verified the placement focus fix in [OpenChart #214](https://github.com/tryopendata/openchart/issues/214) on 9.18.1. Selecting the intended mark in Studio remains open. OpenStudio owns the decision to anchor a branch note to its measured value. Offer a selected-mark action for that precise anchor while retaining ordinary free placement. A tooltip string or the nearest bar in the DOM is unreliable. For repeated labels or multiple series, require a unique target or present a choice. Keep generated identities out of notes and published files.
+Verified the placement focus fix in [OpenChart #214](https://github.com/tryopendata/openchart/issues/214) on 9.18.1. Studio now offers the clicked category in Refine. OpenStudio owns the decision to anchor a branch note to its measured value. Offer a selected-mark action for that precise anchor while retaining ordinary free placement. A tooltip string or the nearest bar in the DOM is unreliable. For repeated labels or multiple series, require a unique target or present a choice. Keep generated identities out of notes and published files.
 
 ## Product 9
 
@@ -41,3 +41,7 @@ Switch to Column and back, reopen and compare the rendered marks, note ID, text 
 ## Verification
 
 Ran the Product 9 call above in local mode on the five branches with Lake first. Chart and Phone previews showed the note and left revision 1 unchanged. Omitting `y` on the second call of a batch refused the entire batch. The valid note saved at revision 2. A stale rename against revision 1 failed. The same note passes through both MCP protocol versions. Core tests cover older calls that include an axis, line and range anchors, invalid axes, empty text and undo labels.
+
+With Lake first, clicked Central in the built editor at 1024 and 1280 px. **Highlight Central** picked out only Central. **Add note to Central** stored the anchor at 8,700 visits. After sorting, undoing and redoing all three edits, canceling Donut, rotating to Column and back and reloading, the note had the same ID, text and anchors. With Text armed, a click inside the bar focused free placement and stayed on Annotate.
+
+[Mark selection](../../apps/web/src/editor/state/selected-mark.ts) requires a single-series Bar or Column and one unambiguous category with a finite plotted value. A repeated or blank category and a generated identity get no shortcuts. The selection is temporary. Leaving Visualize clears it. The [browser tests](../../apps/web/src/steps/visualize/refine/MarkActions.browser.test.tsx) cover the choice, draft isolation, value colors and Undo. Existing keyboard navigation and general controls remain available. The [follow-up](../deliver-friction-editing.md#follow-ups) describes the limit on keyboard activation of a specific mark.

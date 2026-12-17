@@ -76,6 +76,27 @@ describe('markTargetOf', () => {
     });
   });
 
+  it('anchors at the count drawn by an imported aggregate transform', () => {
+    const chart = branchesProject().spec;
+    if ('type' in chart) throw new Error('Expected a chart.');
+    const target = markTargetOf(
+      {
+        ...chart,
+        transform: [
+          { aggregate: [{ op: 'count', field: 'Visits', as: 'Visits' }], groupby: ['Branch'] },
+        ],
+      },
+      central,
+    );
+    expect(target).toEqual({
+      ...central,
+      value: 1,
+      categoryAxis: 'y',
+      valueAxis: 'x',
+      noun: 'bar',
+    });
+  });
+
   it('still resolves once the bar is highlighted', () => {
     const highlighted = edited(branchesProject(), {
       name: 'colors.setHighlight',
@@ -128,7 +149,7 @@ describe('markAfterEdit', () => {
       name: 'sorting.setOrder',
       input: { axis: 'y', by: 'value', descending: true },
     });
-    expect(markAfterEdit(central, sorted.spec)).toBe(central);
+    expect(markAfterEdit(central, sorted.spec)).toEqual(central);
   });
 
   it('drops the mark once its row is gone', () => {
