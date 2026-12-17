@@ -1,9 +1,13 @@
 /** The Data step's source and prepared grids, recipe and samples. */
 
-import { sourceIdentityField } from '@openstudio/core/project';
+import { CHART_TYPE_LABELS } from '@openstudio/core/chart-type';
+import { measureSummary } from '@openstudio/core/chart-types/measure';
+import { type StudioProject, sourceIdentityField } from '@openstudio/core/project';
+import { thumbnailFor } from '@openstudio/library/thumbnail';
 import { type JSX, useImperativeHandle, useMemo, useState } from 'react';
 import { applyBatchResult, applyOperationResult } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
+import { svgDataUrl } from '../../shared/svg-data-url';
 import { Section } from '../../ui';
 import { StepFooter } from '../StepFooter';
 import { ColumnNotices } from './ColumnNotices';
@@ -53,9 +57,29 @@ function FindingData({ name }: { name: string }): JSX.Element {
   );
 }
 
-/** The Data step's controls and grids beside recipe and samples; while waiting, omit the table bar, grid, recipe and Proceed. A paste outside a cell opens the import. */
+/** Show the finished chart's assignment even when its drawing exceeds the thumbnail budget. */
+function CurrentChart({ project }: { project: StudioProject }): JSX.Element {
+  const { spec, chartType } = project;
+  const summary = useMemo(() => measureSummary(project), [project]);
+  const drawing = useMemo(() => {
+    // OpenChart drops category names below 200px tall. Keep them beside the values.
+    const svg = thumbnailFor(spec, { width: 300, height: 200 });
+    return svg && svgDataUrl(svg);
+  }, [spec]);
+  const kind = CHART_TYPE_LABELS[chartType];
+  return (
+    <figure aria-label="Current chart" className="grid gap-2 p-3">
+      <figcaption className="type-body-strong wrap-anywhere">{summary ?? kind}</figcaption>
+      {drawing && (
+        <img alt={kind} src={drawing} className="block aspect-[3/2] w-full object-contain" />
+      )}
+    </figure>
+  );
+}
+
+/** The Data grids beside the current chart, recipe and separate samples. */
 export function DataStep(): JSX.Element {
-  const { state, spec, brokenStepRef, reviewRecipeRef } = useEditor();
+  const { state, spec, hasData, stalePreparation, brokenStepRef, reviewRecipeRef } = useEditor();
   const [reviewing, setReviewing] = useState(false);
   useImperativeHandle(reviewRecipeRef, () => () => setReviewing(true), []);
   const focusRequest = useMemo(
@@ -88,15 +112,16 @@ export function DataStep(): JSX.Element {
       </div>
       <aside
         aria-label="Recipe and samples"
-        className="flex min-w-0 flex-col overflow-auto border-line-strong border-l"
+        className="flex min-w-0 flex-col border-line-strong border-l"
       >
-        <div className="grow">
+        <div className="min-h-0 grow overflow-auto">
+          {!waiting && hasData && !stalePreparation && <CurrentChart project={project} />}
           {!waiting && (
             <Section title="Recipe" meta={recipeMeta(project.recipe)} focusRequest={focusRequest}>
               <Recipe />
             </Section>
           )}
-          <Section title="Samples">
+          <Section title="Open a separate sample">
             <SampleList />
           </Section>
         </div>

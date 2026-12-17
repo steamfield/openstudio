@@ -5,16 +5,10 @@ import { selectActionVariant } from '../editor/state/selectors';
 import { Button } from '../ui';
 
 /**
- * The foot of each step's aside: "Back" and "Proceed" through Data, the four
- * Visualize tabs and Publish. Each press navigates, which pushes a history
- * entry, so the browser's back button undoes a Proceed. It is the last child of
- * the Data aside, the Visualize inspector and the Publish aside, and nothing
- * else renders a "Back" or "Proceed". Proceed is primary when `primaryAction`
- * is `proceed`, and secondary while another button or a render error leads.
- * Renders nothing when neither destination exists, as on the waiting Data step.
+ * Walk the steps and Visualize tabs in order. Data names its destination so
+ * authors can distinguish this path from Visualize, which resumes the last tab.
+ * The waiting Data step has no footer.
  */
-
-/** Back and Proceed for the current route. */
 export function StepFooter({ waiting = false }: { waiting?: boolean }): JSX.Element | null {
   const { route, navigate, hasData, primaryAction } = useEditor();
   const { back, proceed } = stepFooter(route, hasData, waiting);
@@ -28,7 +22,9 @@ export function StepFooter({ waiting = false }: { waiting?: boolean }): JSX.Elem
             variant={selectActionVariant(primaryAction, 'proceed')}
             onPress={() => navigate(proceed)}
           >
-            Proceed
+            {proceed.name === 'visualize' && proceed.tab === 'chart-type'
+              ? 'Choose chart type'
+              : 'Proceed'}
           </Button>
         </span>
       )}

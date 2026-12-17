@@ -139,7 +139,9 @@ it('keeps a pending run alive while the panel closes and reopens from the toolba
   await sendFindData(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect.element(panel.getByText('Checking rent by state.', { exact: true })).toBeVisible();
-  await expect.element(studio.getByRole('button', { name: 'Proceed' })).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('button', { name: 'Choose chart type', exact: true }))
+    .not.toBeInTheDocument();
   await expect
     .element(
       panel

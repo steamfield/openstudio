@@ -49,6 +49,8 @@ function series(project: StudioProject): unknown[][] {
 
 test('a replace that drops a stacked column keeps the last good rows until the step is remapped', async () => {
   const studio = await renderStudio({ hash: '#/data', project: stackedLines() });
+  const figure = studio.getByRole('figure', { name: 'Current chart' });
+  await expect.element(figure).toBeVisible();
   const before = await downloadProject(studio);
 
   await importData(studio, 'year,Microsoft,Alphabet\n2021,168,257', {});
@@ -63,6 +65,7 @@ test('a replace that drops a stacked column keeps the last good rows until the s
   await expect
     .element(recipeStep(studio, STACK_LABEL))
     .toMatchTextContent('Broken: Apple is missing');
+  await expect.element(figure).not.toBeInTheDocument();
   const replaced = await downloadProject(studio);
   expect(replaced.spec.data).toEqual(before.spec.data);
   // The recipe's row count follows the rows the chart keeps, not the recipe run on the new data.
@@ -79,6 +82,7 @@ test('a replace that drops a stacked column keeps the last good rows until the s
   const remapped = recipeStep(studio, 'Stacked 2 columns into company / revenue');
   await expect.element(remapped).toBeVisible();
   await expect.element(remapped).not.toMatchTextContent('Broken');
+  await expect.element(figure).toBeVisible();
   expect(series(await downloadProject(studio))).toEqual([
     ['2021', 'Microsoft', 168],
     ['2021', 'Alphabet', 257],
