@@ -5,7 +5,12 @@ import { expect, test } from 'vitest';
 import { tableSpec } from '../../test/generate/tables-custom';
 import { ProjectFormatError } from '../errors';
 import { tableOf } from '../spec-kind';
-import { staticImage, tableImageScope, verifyTableImage } from './static-image';
+import {
+  staticImage,
+  TableImageSizeError,
+  tableImageScope,
+  verifyTableImage,
+} from './static-image';
 
 const table = tableSpec(
   [
@@ -80,6 +85,7 @@ test('refuses an oversized image before drawing rows', () => {
     ...table,
     data: Array.from({ length: 500 }, (_, i) => ({ Stop: String(i), Trips: i })),
   };
+  expect(() => staticImage(oversized, 800)).toThrow(TableImageSizeError);
   expect(() => staticImage(oversized, 800)).toThrow(
     'Too many rows for a table image. Filter the table or download the reader CSV.',
   );
@@ -113,6 +119,7 @@ test('refuses a measured image that outgrows the minimum row estimate', () => {
     density: 'relaxed' as const,
     data: Array.from({ length: 330 }, (_, i) => ({ Stop: String(i), Trips: i })),
   };
+  expect(() => picture(spec, 800)).toThrow(TableImageSizeError);
   expect(() => picture(spec, 800)).toThrow(
     'The table image is too large. Filter the table or download the reader CSV.',
   );

@@ -47,7 +47,7 @@ export interface EmbedFolderInput {
   entry: string;
   styles: string;
   fonts: EmbedFont[];
-  fallback: { bytes: Uint8Array; width: number; height: number };
+  fallback: { bytes: Uint8Array; width: number; height: number; excerpt?: string };
   /** Present only when Get the data is on. */
   csv?: string;
   /** Where index.html loads runtime.js from; defaults to "runtime/". */
@@ -137,7 +137,7 @@ ${input.contentSecurityPolicy ? `<meta http-equiv="Content-Security-Policy" cont
 ${chart.getTheData && input.csv !== undefined ? `<link rel="alternate" type="text/csv" href="${html(input.assetURL?.('data.csv', input.csv) ?? 'data.csv')}">\n` : ''}</head>
 <body>
 <!-- Serve this page over HTTP to load the chart runtime. -->
-<div id="openstudio-embed"><img src="${html(input.assetURL?.('fallback.png', fallback.bytes) ?? 'fallback.png')}" alt="${html(chart.alt)}" width="${Math.round(fallback.width)}" height="${Math.ceil(fallback.height)}">${sequenceList(chart)}</div>
+<div id="openstudio-embed"><img src="${html(input.assetURL?.('fallback.png', fallback.bytes) ?? 'fallback.png')}" alt="${html(fallback.excerpt ? `${fallback.excerpt} ${chart.alt}` : chart.alt)}" width="${Math.round(fallback.width)}" height="${Math.ceil(fallback.height)}">${sequenceList(chart)}</div>
 <script type="application/json" id="openstudio-chart">${inlineJSON(chart)}</script>
 <script type="module" src="${html(runtimeURL(input.entry))}"></script>
 </body>

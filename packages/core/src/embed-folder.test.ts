@@ -275,3 +275,16 @@ it('describes the published comparison without scripts and leaves room for contr
   ]);
   expect(snippets.iframe).toContain('height="621"');
 });
+
+it('names a fallback excerpt before the full description without relabelling the live table', () => {
+  const input = folderInput();
+  input.fallback.excerpt = 'First 5 of 450 rows. No totals.';
+  expect(embedFolder(input).files[0].contents).toBe(
+    page(
+      JSON.stringify(input.document),
+      'runtime/',
+      'Rates',
+      'First 5 of 450 rows. No totals. Yearly rates',
+    ),
+  );
+});

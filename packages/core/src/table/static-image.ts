@@ -5,6 +5,9 @@ import { largestScale, MAX_IMAGE_DIMENSION } from '../export-options';
 import type { SupportedSpec } from '../spec-kind';
 import { totalChoices } from './totals';
 
+/** Only an oversized image can be replaced by a labelled excerpt in an embed. */
+export class TableImageSizeError extends ProjectFormatError {}
+
 // The tightest density uses 24px of content and 8px padding on each side.
 const MIN_ROW_HEIGHT = 40;
 
@@ -16,12 +19,12 @@ export function tableTooLarge(spec: TableSpec, width: number): boolean {
 
 /**
  * Prepare a copy of an image spec, including every prepared row in saved order.
- * @throws {ProjectFormatError} When even the tightest possible drawing is too large.
+ * @throws {TableImageSizeError} When even the tightest possible drawing is too large.
  */
 export function staticImage(spec: SupportedSpec, width: number): SupportedSpec {
   if (!('type' in spec) || spec.type !== 'table') return spec;
   if (tableTooLarge(spec, width))
-    throw new ProjectFormatError(
+    throw new TableImageSizeError(
       'Too many rows for a table image. Filter the table or download the reader CSV.',
     );
   const visible = new Set(staticColumns(spec, width));
@@ -75,6 +78,7 @@ export function tableImageScope(
 
 /**
  * Check OpenChart's emitted row groups before giving the drawing to a rasterizer.
+ * @throws {TableImageSizeError} When the measured bounds exceed the image limit.
  * @throws {ProjectFormatError} When the SVG missed a row or a visible column.
  */
 export function verifyTableImage(spec: TableSpec, width: number, svg: string): void {
@@ -82,7 +86,7 @@ export function verifyTableImage(spec: TableSpec, width: number, svg: string): v
   const w = Number(bounds?.[1]),
     h = Number(bounds?.[2]);
   if (w > MAX_IMAGE_DIMENSION || h > MAX_IMAGE_DIMENSION || !largestScale(w, h))
-    throw new ProjectFormatError(
+    throw new TableImageSizeError(
       'The table image is too large. Filter the table or download the reader CSV.',
     );
   const rows = svg.match(/ class="oc-table-row"/g)?.length ?? 0;
