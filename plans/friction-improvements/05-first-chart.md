@@ -2,6 +2,8 @@
 
 [Execution order and status](README.md) · QA 7 · QA 17 · QA 8 · Product 5
 
+**Done.** [Delivery checks](#delivery-checks) cover assignment, comparison, units and the Data preview.
+
 After import, show the author's own data and the measure OpenStudio chose. Make the same assignment visible to an agent before either starts styling the chart.
 
 ## QA 7

@@ -39,3 +39,9 @@ Give [column alignment](../../apps/web/src/steps/visualize/refine/ColumnAlignFie
 Use the [routes table](../friction-report.md#routes-table), hide Dispatcher and set page size five. Move to page two. At Desktop, compare the file with the proof for all eight routes and Trips 6,307. At Phone, verify the proof names omitted columns and that the downloaded image matches it. Check both priority and scroll layouts. Verify that the embed still pages five at a time and its fallback shows either all rows or the promised labeled excerpt. Check all supported static formats and an over-limit export.
 
 Select Trips only. Confirm no totals of 343, 718.0 or 29.30. Search Downtown in both editor and embed and verify "1 matching route" and 800 trips. Clear search to restore 6,307. Add a numeric field after choosing Trips, then hide, restore and rename Trips. Only the selected measure can total after reopening. Test zero matches and legacy documents. At 1536 by 960 and minimum inspector width, read and select Automatic, Left, Center and Right by pointer and keyboard.
+
+### Iframe and search checks
+
+The live iframe measures the initial page with its controls. The ZIP download does not need this measurement. At 768 px, the generated snippets reserved 537 px for eight routes and 487 px for 500 stops with five rows per page. The extracted pages measured 536.59 and 486.59 px. The full-table fallback or labeled excerpt has separate dimensions. A live MCP attempt to re-enable an empty totals choice left the saved revision unchanged.
+
+[OpenChart #216](https://github.com/tryopendata/openchart/issues/216) tracks an incorrect search announcement in the standalone renderer. Keep the Studio correction until the renderer announces the full match count.
