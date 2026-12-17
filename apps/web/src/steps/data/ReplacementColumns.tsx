@@ -1,7 +1,8 @@
 /**
  * The "Match replacement columns" section of the import dialog: one Select per existing field,
  * so a replace names which column of the new data feeds it. Used for pasted text and for a
- * chosen workbook sheet alike.
+ * chosen workbook sheet alike. A field fed by a column of another name is listed as
+ * "Use Area for Region" before the replace commits.
  */
 
 import type { JSX } from 'react';
@@ -9,7 +10,7 @@ import { Select } from '../../ui';
 
 /** Props for {@link ReplacementColumns}. */
 export interface ReplacementColumnsProps {
-  /** The existing fields that need a replacement column. */
+  /** The fields a replacement column can feed: current fields, then missing recipe inputs. */
   fields: string[];
   /** The columns the new data offers. */
   columns: string[];
@@ -27,6 +28,11 @@ export function ReplacementColumns({
   onMappingChange,
 }: ReplacementColumnsProps): JSX.Element {
   const options = columns.map((column) => ({ value: column, label: column }));
+  const chosen = (field: string) => mapping[field] ?? (columns.includes(field) ? field : null);
+  const renamed = fields.flatMap((field) => {
+    const column = chosen(field);
+    return column !== null && column !== field ? [[field, column] as const] : [];
+  });
   return (
     <fieldset className="grid gap-2">
       <legend className="type-label-strong text-ink">Match replacement columns</legend>
@@ -39,11 +45,18 @@ export function ReplacementColumns({
           key={field}
           label={field}
           options={options}
-          value={mapping[field] ?? (columns.includes(field) ? field : null)}
+          value={chosen(field)}
           placeholder="Choose replacement column"
           onChange={(column) => onMappingChange({ ...mapping, [field]: column })}
         />
       ))}
+      {renamed.length > 0 && (
+        <ul className="type-body grid gap-1">
+          {renamed.map(([field, column]) => (
+            <li key={field}>{`Use ${column} for ${field}`}</li>
+          ))}
+        </ul>
+      )}
     </fieldset>
   );
 }

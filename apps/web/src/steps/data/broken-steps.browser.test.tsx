@@ -12,7 +12,14 @@ import { pastedProject } from '@openstudio/core/test/generate/projects';
 import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { csvParse } from 'd3-dsv';
 import { expect, test } from 'vitest';
-import { choose, downloadProject, goToStep, importData, openImport } from '../../test/data-step';
+import {
+  choose,
+  downloadProject,
+  goToStep,
+  importData,
+  openImport,
+  select,
+} from '../../test/data-step';
 import { editCell } from '../../test/grid';
 import { notification, recipeStep, removeStep, stackColumns } from '../../test/recipe-controls';
 import { renderStudio } from '../../test/studio';
@@ -319,10 +326,56 @@ test('a reopened filter accepts a replacement column that restores its missing i
     .element(studio.getByRole('button', { name: 'Undo', exact: true }))
     .toHaveAccessibleDescription('Replace data');
   const restored = await downloadProject(studio);
-  expect(restored.sourceColumns?.map(({ key }) => key)).toEqual(['year', 'value', 'Region']);
-  expect(restored.spec.data.map(({ year, Region, value }) => [year, Region, value])).toEqual([
+  expect(restored.sourceColumns?.map(({ key }: { key: string }) => key)).toEqual([
+    'year',
+    'value',
+    'Region',
+  ]);
+  expect(
+    restored.spec.data.map(({ year, Region, value }: Record<string, unknown>) => [
+      year,
+      Region,
+      value,
+    ]),
+  ).toEqual([
     ['2024', 'West', 120],
     ['2026', 'West', 180],
   ]);
   await expect.element(recipeStep(studio, FILTER_LABEL)).not.toMatchTextContent('Broken');
+});
+
+test('a reopened filter stays broken when the replacement leaves its missing input unmatched', async () => {
+  const project = brokenFilterChart();
+  const studio = await renderStudio({ hash: '#/data', project });
+  const dialog = await openImport(studio);
+  await dialog
+    .getByRole('textbox', { name: 'Or paste data' })
+    .fill('year,Area,value\n2024,West,120\n2025,East,140\n2026,West,180');
+  await choose(studio, 'Import action', 'Replace data · keep this design', dialog);
+  const columns = dialog.getByRole('group', { name: 'Match replacement columns' });
+  await expect.element(select(columns, 'Region')).toHaveTextContent('Choose replacement column');
+  await expect.element(columns.getByRole('listitem')).not.toBeInTheDocument();
+  await dialog.getByRole('button', { name: 'Preview your data' }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect
+    .element(
+      notification(studio).getByText(
+        'The new data has no Region column. 1 recipe step is broken: remap or remove it.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(recipeStep(studio, FILTER_LABEL))
+    .toMatchTextContent('Broken: Region is missing');
+  const replaced = await downloadProject(studio);
+  expect(replaced.source.map(({ _rowId: _id, ...row }: Record<string, unknown>) => row)).toEqual([
+    { year: '2024', value: 120 },
+    { year: '2025', value: 140 },
+    { year: '2026', value: 180 },
+  ]);
+  expect(replaced.recipe).toEqual(project.recipe);
+  expect(replaced.spec.data).toEqual(
+    project.spec.data.map(({ Region: _gone, ...row }: Record<string, unknown>) => row),
+  );
 });

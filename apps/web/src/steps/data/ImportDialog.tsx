@@ -14,7 +14,8 @@ import { type ImportedData, importDelimited } from '@openstudio/core/document';
 import { ImportRefusedError, ProjectFormatError, type Result } from '@openstudio/core/errors';
 import { tableFromCells } from '@openstudio/core/import/table';
 import { isJsonDocument } from '@openstudio/core/new-chart';
-import { MAX_PROJECT_BYTES, type StudioProject } from '@openstudio/core/project';
+import { MAX_PROJECT_BYTES } from '@openstudio/core/project';
+import { replacementTargets } from '@openstudio/core/replace-source';
 import { type JSX, useMemo, useState } from 'react';
 import { useChartStore } from '../../app/StoreProvider';
 import { readDataFile, XLSX_MEDIA_TYPE } from '../../charts/read-data-file';
@@ -66,13 +67,6 @@ function isRefusal(error: unknown): error is Error {
   return error instanceof ImportRefusedError || error instanceof ProjectFormatError;
 }
 
-/** The document's fields a replacement has to supply, without the row identity. */
-function replaceableFields(project: StudioProject): string[] {
-  return [...new Set(project.source.flatMap(Object.keys))].filter(
-    (field) => project.sourceFields?.[field]?.role !== 'identity',
-  );
-}
-
 /**
  * Dialog "Start with your data", open while the editor's dialog is `import`. When it opens with
  * an `importDraft` (a paste on the Data step), the draft fills "Or paste data" and the action is
@@ -92,6 +86,10 @@ export function ImportDialog(): JSX.Element {
   const [held, setHeld] = useState<HeldSheet | null>(null);
   const parsedPreview = useMemo(() => previewDelimited(text), [text]);
   const replacementSource = held?.table ?? parsedPreview;
+  const targets = useMemo(
+    () => (mode === 'replace' ? replacementTargets(state.history.present) : []),
+    [mode, state.history.present],
+  );
 
   // Adjusting state during render, so the draft is in place on the dialog's first frame.
   if (state.importDraft !== adoptedDraft) {
@@ -226,7 +224,7 @@ export function ImportDialog(): JSX.Element {
         <Select label="Import action" options={MODE_OPTIONS} value={mode} onChange={changeMode} />
         {mode === 'replace' && replacementSource && (
           <ReplacementColumns
-            fields={replaceableFields(state.history.present)}
+            fields={targets}
             columns={Object.keys(replacementSource.fields)}
             mapping={mapping}
             onMappingChange={setMapping}
