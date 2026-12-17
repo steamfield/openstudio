@@ -1,24 +1,25 @@
 /** Presents the project's published-data policy under Checks. */
 
-import { publishedSentence, shippedData } from '@openstudio/core/shipped-data';
-import { type JSX, useMemo, useState } from 'react';
+import type { Publication, ReaderTable } from '@openstudio/core/embed-document';
+import { columnPhrase, publishedSentence } from '@openstudio/core/shipped-data';
+import { type JSX, useState } from 'react';
 import type { ExportFailure } from '../../editor/commands/downloads';
 import { splitNoticeMessage } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, Notice } from '../../ui';
 
-/** Props for the published-data sentence, which reads the project from the editor. */
-export type PublishedDataProps = Record<never, never>;
+function rowDescription(table: ReaderTable) {
+  return `${table.columns.length ? columnPhrase(table.columns) : 'no columns'}, ${table.rows} ${table.rows === 1 ? 'row' : 'rows'}`;
+}
 
 /** States which columns and rows leave with the chart. */
-export function PublishedData(_props: PublishedDataProps = {}): JSX.Element {
-  const { state, stalePreparation, downloadData } = useEditor();
-  const disabled = state.exporting || stalePreparation !== undefined;
+export function PublishedData({ publication }: { publication?: Publication }): JSX.Element {
+  const { state, downloadData } = useEditor();
+  const disabled = state.exporting || !publication;
   const project = state.history.present;
-  const sentence = useMemo(
-    () => (stalePreparation ? undefined : publishedSentence(shippedData(project))),
-    [project, stalePreparation],
-  );
+  const embed = publication?.embed;
+  const separate = embed instanceof Error || embed?.points;
+  const sentence = publication && publishedSentence(publication.shipped);
   const [feedback, setFeedback] = useState<{ project: typeof project; failure?: ExportFailure }>();
   const failure = feedback?.project === project ? feedback.failure : undefined;
   const message = failure ? splitNoticeMessage(failure.message) : undefined;
@@ -27,8 +28,26 @@ export function PublishedData(_props: PublishedDataProps = {}): JSX.Element {
     <fieldset aria-label="Published data" className="grid gap-2 p-3">
       {sentence && (
         <p className="type-body wrap-anywhere text-ink-2">
-          <strong className="type-body-strong text-ink">{sentence.lead}</strong> {sentence.text}
+          <strong className="type-body-strong text-ink">
+            {separate ? 'Publish CSV:' : sentence.lead}
+          </strong>{' '}
+          {separate && publication
+            ? `${rowDescription({
+                columns: publication.shipped.columns,
+                rows: publication.shipped.rows.length,
+              })}.`
+            : sentence.text}
         </p>
+      )}
+      {embed instanceof Error ? (
+        <p className="type-caption text-muted">Embed unavailable. Review the warning in Embed.</p>
+      ) : (
+        embed?.points && (
+          <p className="type-body wrap-anywhere text-ink-2">
+            {embed.table.rows > 0 && `Embed data includes ${rowDescription(embed.table)}. `}
+            Embed points: {rowDescription(embed.points)}.
+          </p>
+        )
       )}
       <div className="flex">
         <Button variant="text" isDisabled={disabled} onPress={run}>

@@ -112,7 +112,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'read_chart',
     description:
-      'Read a chart’s columns, settings, prepared rows and recipe, plus its revision and editor link. Use this before editing; identity and hidden columns are withheld and row output is bounded. Supply stepId to read just one sequence destination and its referenced notes.',
+      'Read a chart’s columns, settings, prepared rows, recipe and publication scope for CSV, embed and Get the data, plus its revision and editor link. Use this before editing; identity and hidden columns are withheld and row output is bounded. Supply stepId to read just one sequence destination and its referenced notes.',
     inputSchema: z.strictObject({ ...target, stepId: z.string().min(1).optional() }),
     handler: readChart,
   },
