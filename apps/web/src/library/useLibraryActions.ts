@@ -16,9 +16,9 @@ function chartLink(meta: ChartMeta): string {
   return `${location.origin}${location.pathname}${libraryChartHash(meta)}`;
 }
 
-/** Opens an existing chart at its default editor step. */
-export function openLibraryChart(chart: string | ChartMeta) {
-  location.hash = libraryChartHash(typeof chart === 'string' ? { id: chart } : chart);
+/** Opens an existing chart at its default editor step, or on Data while it waits for data. */
+export function openLibraryChart(chart: Pick<ChartMeta, 'id' | 'pendingData'>) {
+  location.hash = libraryChartHash(chart);
 }
 
 /** Runs row actions and keeps their notices available to the library screen. */

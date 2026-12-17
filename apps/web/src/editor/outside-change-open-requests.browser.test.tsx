@@ -1,13 +1,15 @@
 /** Exercises an agent's request to open a chart: saving first, held saves, navigation, Back and pageshow. */
 
 // Historical initial sample title is checked when an open request is ignored/cancelled.
+import { pendingTableProject } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
-import { newProject, parseProject } from '@openstudio/core/project';
+import { newProject, parseProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { chartTitle } from '@openstudio/library/chart-record';
-import { FOLDER_CHANGED_MESSAGE } from '@openstudio/library/errors';
-import { expect, onTestFinished, test } from 'vitest';
+import { FOLDER_CHANGED_MESSAGE, StoreStoppedError } from '@openstudio/library/errors';
+import { HttpResponse } from 'msw';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { claimChart } from '../charts/chart-lock';
 import { announceFolderChanged } from '../charts/library-events';
@@ -24,7 +26,14 @@ import {
   STUDIO_V1,
 } from '../test/network/studio-server';
 import { renderStudio } from '../test/studio';
-import { change, chartId, currentId, title, titleChange } from './outside-change.test-support';
+import {
+  change,
+  chartId,
+  currentId,
+  type Studio,
+  title,
+  titleChange,
+} from './outside-change.test-support';
 
 const PRESENCE_PATH = `${STUDIO_V1}/presence`;
 
@@ -441,4 +450,68 @@ test.each([
       ],
     },
   });
+});
+
+async function openFromAgent(studio: Studio, csv: string, name: string) {
+  if (!studio.local) throw new Error('Expected local server');
+  const id = chartId();
+  expect(await studio.local.mcp('create_chart', { csv, title: name, image: false })).toMatchObject({
+    result: { resultType: 'complete' },
+  });
+  await expect.element(title(studio, name)).toBeVisible();
+  expect(chartId()).not.toBe(id);
+  return parseAppRoute(location.hash);
+}
+
+test.each([
+  {
+    kind: 'a chart waiting for data',
+    csv: () => serializeProject(pendingTableProject('Rent by state')),
+    route: { name: 'data' },
+  },
+  {
+    kind: 'a chart with data',
+    csv: () => 'year,value\n2022,10\n2023,20',
+    route: { name: 'visualize', tab: 'refine' },
+  },
+])('an open request for $kind lands on its library step', async ({ csv, route }) => {
+  const studio = await renderStudio({ store: 'local' });
+  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+  const name = 'Rent by state';
+  expect(await openFromAgent(studio, csv(), name)).toEqual({
+    name: 'chart',
+    id: chartId(),
+    route,
+  });
+});
+
+test('an open request still opens the chart when its details cannot be read', async () => {
+  const studio = await renderStudio({ store: 'local' });
+  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+  const refused: string[] = [];
+  network.use(
+    localRoute(
+      'GET',
+      (path) => path.startsWith(`${STUDIO_V1}/charts/`) && path.endsWith('/meta'),
+      ({ request }) => {
+        refused.push(requestPath(request));
+        return HttpResponse.error();
+      },
+    ),
+  );
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const route = await openFromAgent(
+    studio,
+    serializeProject(pendingTableProject('Rent by state')),
+    'Rent by state',
+  );
+  expect(route).toEqual({
+    name: 'chart',
+    id: chartId(),
+    route: { name: 'visualize', tab: 'refine' },
+  });
+  expect(refused).toEqual([`${STUDIO_V1}/charts/${chartId()}/meta`]);
+  expect(errors.mock.calls).toEqual([
+    ['Could not read the requested chart.', expect.any(StoreStoppedError)],
+  ]);
 });
