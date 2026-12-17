@@ -1,20 +1,20 @@
 /** The find-data request's life in the editor: the opening handoff, tab storage and reopening. */
+
+import { isPendingData } from '@openstudio/core/pending-data';
 import { StoreFolderChangedError } from '@openstudio/library/errors';
 import type { StoreToken } from '@openstudio/library/served-request';
-import { type Dispatch, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type Dispatch, useEffect, useState } from 'react';
 import { useChartStore } from '../app/StoreProvider';
 import type { ChartSession } from '../charts/chart-session';
 import {
   forgetPendingRequest,
+  forgetPendingSearches,
   keepPendingRequest,
-  type PendingRead,
   type PendingScope,
   pendingScope,
   readPendingRequest,
 } from '../opendata/pending-request';
 import { FIND_DATA_STATE_KEY, type FindDataRequest, isFindDataRequest } from '../opendata/request';
-import { useEditor } from './EditorProvider';
-import { hasSourceColumns } from './state/source-data';
 import type { EditorAction, EditorState } from './state/state';
 
 /** This chart's tab-storage scope: undefined while it is worked out, null when unverifiable. */
@@ -22,9 +22,10 @@ function usePendingScope(chartId: string): PendingScope | null | undefined {
   const { location, token: credential } = useChartStore();
   const [scope, setScope] = useState<{ for: string; value: PendingScope | null }>();
   // Read on each render: a served store's token changes when its session is refreshed.
-  const token = currentToken(credential);
+  const token = chartId ? currentToken(credential) : null;
   const key = JSON.stringify([chartId, location, token]);
   useEffect(() => {
+    if (!chartId) return;
     let active = true;
     const owned = token === false ? Promise.resolve(null) : pendingScope(chartId, location, token);
     void owned.then(
@@ -67,7 +68,7 @@ export function useFindDataRequest(
   dispatch: Dispatch<EditorAction>,
   chartId: string,
   state: Pick<EditorState, 'findDataRequest' | 'history' | 'signedOut'>,
-): void {
+): PendingOffer {
   useEffect(() => {
     if (!session || !history.state?.[FIND_DATA_STATE_KEY]) return;
     const { [FIND_DATA_STATE_KEY]: request, ...rest } = history.state;
@@ -77,64 +78,39 @@ export function useFindDataRequest(
     dispatch({ type: 'assistantRequested', text: '', checks: [] });
   }, [session, dispatch]);
 
-  const scope = usePendingScope(chartId);
   const { findDataRequest: request, signedOut } = state;
-  const present = state.history.present;
-  const filled = useMemo(() => hasSourceColumns(present), [present]);
-  const previous = useRef<{ session: ChartSession | null; request: FindDataRequest | null }>({
-    session: null,
-    request: null,
-  });
+  const pending = session !== null && isPendingData(state.history.present);
+  const scope = usePendingScope(pending && !signedOut ? chartId : '');
+  const [saved, setSaved] = useState<{ scope: PendingScope; request: FindDataRequest }>();
   useEffect(() => {
-    const before = previous.current;
-    previous.current = { session, request };
     if (!session) return;
-    // A request that ends while its chart stays open was answered: an import, a paste or an
-    // accepted data plan, which may leave a chart that isn't a table without source columns.
-    const answered = before.session === session && before.request !== null && request === null;
-    if (filled || signedOut || answered) forgetPendingRequest(chartId);
-    else if (request && scope) keepPendingRequest(scope, request);
-  }, [session, chartId, scope, request, filled, signedOut]);
-}
-
-/** What the Data step offers for a draft that has no rows and no search under way. */
-export type PendingOffer =
-  | { kind: 'none' }
-  /** This tab kept the chart's search: resume it without sending, or discard it. */
-  | { kind: 'resume'; request: FindDataRequest; resume(): void; discard(): void }
-  /** Tab storage was refused, unreadable or not this owner's to verify: start a fresh search. */
-  | { kind: 'search' };
-
-/** Reads this chart's kept search when the chart reopens with no rows. */
-export function usePendingFindData(): PendingOffer {
-  const { chartId, state, dispatch } = useEditor();
-  const scope = usePendingScope(chartId);
-  const present = state.history.present;
-  const filled = useMemo(() => hasSourceColumns(present), [present]);
-  const active = state.findDataRequest !== null;
-  const [read, setRead] = useState<PendingRead>({ kind: 'none' });
-  useEffect(() => {
-    if (scope === undefined || filled || active) setRead({ kind: 'none' });
-    else setRead(scope ? readPendingRequest(scope) : { kind: 'unavailable' });
-  }, [scope, filled, active]);
-  const resume = useCallback(
-    (request: FindDataRequest) => {
-      dispatch({ type: 'findDataRequested', request });
+    if (signedOut) forgetPendingSearches();
+    else if (!pending) forgetPendingRequest(chartId);
+    else if (scope && request) keepPendingRequest(scope, request);
+    else if (scope) {
+      const read = readPendingRequest(scope);
+      setSaved(read.kind === 'found' ? { scope, request: read.request } : undefined);
+      return;
+    }
+    setSaved(undefined);
+  }, [session, chartId, scope, request, pending, signedOut]);
+  if (!pending || signedOut || request || !saved || saved.scope !== scope) return null;
+  return {
+    request: saved.request,
+    resume() {
+      dispatch({ type: 'findDataRequested', request: saved.request });
       dispatch({ type: 'assistantRequested', text: '', checks: [] });
     },
-    [dispatch],
-  );
-  const discard = useCallback(() => {
-    forgetPendingRequest(chartId);
-    setRead({ kind: 'none' });
-  }, [chartId]);
-  if (filled || active) return { kind: 'none' };
-  if (read.kind === 'found')
-    return {
-      kind: 'resume',
-      request: read.request,
-      resume: () => resume(read.request),
-      discard,
-    };
-  return read.kind === 'none' ? { kind: 'none' } : { kind: 'search' };
+    discard() {
+      forgetPendingRequest(chartId);
+      setSaved(undefined);
+    },
+  };
 }
+
+/** An optional, validated search that belongs to this draft in this tab. */
+export type PendingOffer = {
+  request: FindDataRequest;
+  resume(): void;
+  discard(): void;
+} | null;

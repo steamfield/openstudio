@@ -26,7 +26,7 @@ Demo: Start a dataset without connecting a model. Leave, reopen, resume or disca
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/core/src/pending-data.ts, packages/core/src/pending-data.test.ts, packages/library/, apps/api/src/file-store/, apps/api/src/schemas/, apps/api/src/mcp/chart-tools.ts, apps/api/tests/, apps/web/src/library/ | QA 13 | | opus | merged | t3/pending-data-list-status | Waiting survives listing and clears on save |
-| b | M | apps/web/src/opendata/, apps/web/src/assistant/, apps/web/src/editor/find-data-request.ts, apps/web/src/editor/state/state.ts, apps/web/src/editor/EditorProvider.tsx, apps/web/src/steps/data/DataStep.tsx, apps/web/src/charts/, apps/web/src/app/, apps/web/src/test/ | QA 13 | | opus | running | t3/opendata-pending-request | Requests return only to their owner |
+| b | M | apps/web/src/opendata/, apps/web/src/assistant/, apps/web/src/editor/find-data-request.ts, apps/web/src/editor/state/state.ts, apps/web/src/editor/EditorProvider.tsx, apps/web/src/steps/data/DataStep.tsx, apps/web/src/charts/, apps/web/src/app/, apps/web/src/test/ | QA 13 | | opus | merged | t3/opendata-pending-request | Requests return only to their owner |
 
 #### Lane a brief
 

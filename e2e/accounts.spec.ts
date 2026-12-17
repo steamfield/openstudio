@@ -99,3 +99,35 @@ async function writeHeaders(page: Page, origin: string): Promise<Record<string, 
   });
   return { Origin: origin, 'X-OpenStudio-Token': token };
 }
+
+// Boundary: a real account switch keeps the same tab storage and shared chart library.
+test('sign-out removes a private data search while leaving the shared draft for the next member', async ({
+  page, context, accounts,
+}) => {
+  await accounts.signIn(context, accounts.accounts.admin.email);
+  const dataset = { provider: 'hud', slug: 'fair-market-rents', name: 'HUD Fair Market Rents' };
+  await page.route('https://api.tryopendata.ai/v1/discover/batch', (route) =>
+    route.fulfill({ json: { datasets: [dataset], join_hints: [] } }),
+  );
+  await page.goto('/#/new/find');
+  const question = 'Rent estimates for an unpublished story';
+  await page.getByRole('textbox', { name: 'Search public data', exact: true }).fill(question);
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('button', { name: 'Use this dataset', exact: true }).click();
+  await expect(page).toHaveURL(/#\/chart\/[^/]+\/data$/);
+  const draft = page.url();
+  const stored = () => page.evaluate(() => JSON.stringify(sessionStorage));
+  await expect.poll(stored).toContain(question);
+  await page.reload();
+  await expect(page.getByRole('button', {name: 'Resume search'})).toBeVisible();
+  await page.goto('/#/');
+  await page.getByRole('button', { name: 'Ada', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
+  await expect(page).toHaveURL(`${accounts.origin}/sign-in`);
+  expect(await stored()).not.toContain(question);
+  await accounts.signIn(context, accounts.accounts.member.email);
+  await page.goto(draft);
+  await expect(page.getByRole('link', {name: 'Search public data', exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Resume search'})).toHaveCount(0);
+  await expect(page.getByRole('button', {name: 'Import data', exact: true})).toBeVisible();
+});

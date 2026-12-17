@@ -82,7 +82,9 @@ it('discarding the kept search does not offer it on the next reopen', async () =
     .element(studio.getByRole('button', { name: 'Import data', exact: true }))
     .toBeVisible();
   await expect.element(saved(studio)).not.toBeInTheDocument();
-  await expect.element(unavailable(studio)).not.toBeInTheDocument();
+  await expect
+    .element(unavailable(studio).getByRole('link', { name: 'Search public data' }))
+    .toBeVisible();
 });
 
 it('another empty draft in the same tab does not show the first draft’s search', async () => {
@@ -165,4 +167,32 @@ it('a search kept by one account is removed, unshown, when another account reads
   expect(readPendingRequest(first)).toEqual({ kind: 'none' });
   expect(JSON.stringify({ ...sessionStorage })).not.toContain('session-a');
   forgetPendingRequest('chart-1');
+});
+
+it.each([
+  'editor',
+  'library',
+])('deleting a draft from the %s forgets its search even after Undo', async (surface) => {
+  const { studio, id } = await startDraft();
+  await reopen(studio, id);
+  await expect.element(saved(studio)).toBeVisible();
+  if (surface === 'library') {
+    location.hash = '#/';
+    await studio.getByRole('button', { name: `Actions for ${DATASET.name}`, exact: true }).click();
+    await studio.getByRole('menuitem', { name: 'Delete chart', exact: true }).click();
+  } else {
+    await studio
+      .getByRole('button', { name: `${DATASET.name}, document menu`, exact: true })
+      .click();
+    await studio.getByRole('button', { name: 'Delete chart', exact: true }).click();
+  }
+  await expect.element(studio.getByText(`Deleted ${DATASET.name}.`, { exact: true })).toBeVisible();
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(studio.getByRole('link', { name: DATASET.name, exact: true })).toBeVisible();
+  location.hash = chartHash(id, { name: 'data' });
+  await expect
+    .element(unavailable(studio).getByRole('link', { name: 'Search public data' }))
+    .toBeVisible();
+  await expect.element(saved(studio)).not.toBeInTheDocument();
+  expect(JSON.stringify(sessionStorage)).not.toContain(QUESTION);
 });

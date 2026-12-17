@@ -29,7 +29,7 @@ import { AuthoringDrafts } from './AuthoringDrafts';
 import { useAutosave } from './autosave';
 import type { PreviewHandle, SupportedSpec } from './canvas/Preview';
 import { type CommandDeps, createCommands, type EditorCommands } from './commands/commands';
-import { useFindDataRequest } from './find-data-request';
+import { type PendingOffer, useFindDataRequest } from './find-data-request';
 import { useFirstSuggestion } from './first-suggestion';
 import { openLibrary, useOpenChart } from './open-chart';
 import { useUndoKeys } from './shortcuts';
@@ -70,6 +70,8 @@ export interface EditorProviderProps {
 
 /** Everything a component in the editor reads and calls, from {@link useEditor}. */
 export interface EditorApi extends EditorCommands {
+  /** The private data search offered on reopening an unfinished draft. */
+  pendingSearch: PendingOffer;
   /** The reducer's state. */
   state: EditorState;
   /** First families that are not bundled and themeAssets cannot resolve; feeds Publish’s fallback notice. */
@@ -336,11 +338,12 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
   );
   const commands = useMemo(() => createCommands(commandDeps), [commandDeps]);
   useFirstSuggestion(session, commands, state.history.present.spec);
-  useFindDataRequest(session, dispatch, chartId, state);
+  const pendingSearch = useFindDataRequest(session, dispatch, chartId, state);
   const derived = useDerivedValues(state, route);
   const api: EditorApi = {
     ...commands,
     ...derived,
+    pendingSearch,
     state,
     dispatch,
     chartId,

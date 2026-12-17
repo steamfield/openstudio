@@ -22,6 +22,7 @@ import {
 } from '@openstudio/core/history';
 import type { RepeatRetry } from '@openstudio/core/operations/repeat-fixes';
 import type { OperationName } from '@openstudio/core/operations/types';
+import { isPendingData } from '@openstudio/core/pending-data';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { tableOf } from '@openstudio/core/spec-kind';
@@ -30,7 +31,6 @@ import type { ChartPerson } from '@openstudio/library/chart-person';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
-
 import type { AgentChange } from '../../charts/library-events';
 import { outsideEditLabel } from '../../charts/store-words';
 import type { FindDataRequest } from '../../opendata/request';
@@ -40,7 +40,6 @@ import { overlayReducers } from './overlayReducers';
 import { perChartReset } from './per-chart';
 import { markAfterEdit, type SelectedMark } from './selected-mark';
 import { partAfterHistory, partReducers } from './selection';
-import { hasSourceColumns } from './source-data';
 import { selectionAfterHistory } from './table-column-selection';
 
 /** An assistant change the inspector reveals on its own, on the Visualize tab that holds it. */
@@ -609,7 +608,7 @@ const reducers: ActionReducers = {
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
   const reduce = reducers[action.type] as (state: EditorState, action: EditorAction) => EditorState;
   const next = reduce(state, action);
-  return next.findDataRequest !== null && hasSourceColumns(next.history.present)
+  return next.findDataRequest !== null && !isPendingData(next.history.present)
     ? { ...next, findDataRequest: null }
     : next;
 }

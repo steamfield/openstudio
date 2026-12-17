@@ -1,9 +1,9 @@
 /** The notice that links to the charts the author just duplicated or imported. */
 
 import type { ChartMeta } from '@openstudio/library/types';
-import { chartHash, DEFAULT_ROUTE } from '../app/routes';
 import type { RecentLibraryAddition } from '../charts/library-actions';
 import { Button, Notice } from '../ui';
+import { libraryChartHash } from './library-list';
 import { distinctTitle, SHORT_ID_LENGTH } from './title-collisions';
 
 /** The recent addition, the charts it can still link to, and the filter it controls. */
@@ -49,9 +49,9 @@ export function RecentAdditionNotice({
         className="max-h-40 overflow-y-auto p-1"
         aria-label={isImport ? 'Just imported charts' : 'Just duplicated chart'}
       >
-        {charts.map(({ id, title }) => (
+        {charts.map(({ id, title, pendingData }) => (
           <li key={id}>
-            <a href={chartHash(id, DEFAULT_ROUTE)} className="text-ink underline">
+            <a href={libraryChartHash({ id, pendingData })} className="text-ink underline">
               {distinctTitle(title, shortIds.get(id) ?? id.slice(0, SHORT_ID_LENGTH))}
             </a>
           </li>

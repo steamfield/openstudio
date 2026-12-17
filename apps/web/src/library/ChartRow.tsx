@@ -1,10 +1,9 @@
 /** A readable chart's thumbnail, link, edit time and actions. */
 
 import type { ChartMeta } from '@openstudio/library/types';
-import { chartHash, DEFAULT_ROUTE } from '../app/routes';
 import { Badge, Button, Menu } from '../ui';
 import { ChartThumb } from './ChartThumb';
-import { createdLabel, rowEditedLabel } from './library-list';
+import { createdLabel, libraryChartHash, rowEditedLabel } from './library-list';
 import { distinctTitle } from './title-collisions';
 
 const RECENT_BADGES = { duplicated: 'Just duplicated', imported: 'Just imported' } as const;
@@ -60,7 +59,7 @@ export function ChartRow({
       </div>
       <div className="grid min-w-0 gap-0.5">
         <a
-          href={chartHash(meta.id, DEFAULT_ROUTE)}
+          href={libraryChartHash(meta)}
           className="type-body-strong flex min-w-0 gap-1 text-ink hover:underline focus-visible:focus-ring"
           title={meta.title}
         >

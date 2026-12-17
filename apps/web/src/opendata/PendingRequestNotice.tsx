@@ -38,8 +38,8 @@ export function SearchAgain({ href }: { href: string }): JSX.Element {
     <section aria-label="Data search unavailable" className="flex flex-col gap-2 p-8">
       <h2 className="type-headline-small text-ink">This chart is waiting for data</h2>
       <p className="type-body-large max-w-measure text-ink-2">
-        The search that started this chart couldn't be restored in this tab. Search public data
-        again, or paste a table or choose Import data.
+        Paste a table or choose Import data to fill this chart. Searching public data starts a
+        separate chart.
       </p>
       <div className="flex gap-2">
         <Button href={href}>Search public data</Button>

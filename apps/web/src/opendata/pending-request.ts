@@ -4,7 +4,8 @@
  * to; an entry read under another owner or library is removed without being shown.
  */
 import type { StoreLocation } from '@openstudio/library/location';
-import { type FindDataRequest, isFindDataRequest } from './request';
+import { CONNECT_RESUME } from './connect-names';
+import { FIND_DATA_RESUME_KEY, type FindDataRequest, isFindDataRequest } from './request';
 
 const PREFIX = 'openstudio-opendata-pending:';
 
@@ -49,7 +50,7 @@ export async function pendingScope(
       : location.kind === 'folder'
         ? `folder:${location.path}`
         : `server:${location.host}`;
-  if (!token) return { chartId, library, owner: 'local' };
+  if (!token) return location.kind === 'server' ? null : { chartId, library, owner: 'local' };
   if (!globalThis.crypto?.subtle) return null;
   const digest = await crypto.subtle.digest(
     'SHA-256',
@@ -108,6 +109,16 @@ export function readPendingRequest(scope: PendingScope): PendingRead {
 export function forgetPendingRequest(chartId: string): void {
   try {
     sessionStorage.removeItem(PREFIX + chartId);
+  } catch (cause) {
+    if (!(cause instanceof DOMException)) throw cause;
+  }
+}
+
+/** Clear this session's private searches, including the two sign-in return paths. */
+export function forgetPendingSearches(): void {
+  try {
+    for (const key of [...pendingKeys(), CONNECT_RESUME, FIND_DATA_RESUME_KEY])
+      sessionStorage.removeItem(key);
   } catch (cause) {
     if (!(cause instanceof DOMException)) throw cause;
   }

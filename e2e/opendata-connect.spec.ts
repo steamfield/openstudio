@@ -186,3 +186,46 @@ test('a blocked search popup offers same-tab connection and returns to the curre
     { code: 'search-code', code_verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) },
   ]);
 });
+
+// Boundary: IndexedDB is shared by tabs. The question belongs only to the tab that chose the dataset.
+test('only the originating tab can resume a draft after reloading', async ({ page, context }) => {
+  await page.route('https://api.tryopendata.ai/v1/discover/batch', (route) =>
+    route.fulfill({ json: { datasets: [dataset], join_hints: [] } }),
+  );
+  await page.goto('./#/new/find');
+  const question = 'compare city rents with our internal budget';
+  await page.getByRole('textbox', { name: 'Search public data', exact: true }).fill(question);
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('button', { name: 'Use this dataset', exact: true }).click();
+  const connect = page.getByRole('button', { name: 'Connect OpenData', exact: true });
+  await expect(connect).toBeVisible();
+  const chartUrl = page.url();
+  await page.goto('./#/');
+  await expect(page.getByRole('link', { name: dataset.name, exact: true })).toBeVisible();
+
+  // window.open inherits a copy of sessionStorage, unlike an independent tab.
+  const popup = context.waitForEvent('page');
+  await page.evaluate((url) => { window.open(url); }, chartUrl);
+  const other = await popup;
+  await expect(other.getByRole('button', { name: 'Import data', exact: true })).toBeVisible();
+  await expect(other.getByRole('button', { name: /^Resume/ })).toHaveCount(0);
+  await expect(other.getByText(question, { exact: false })).toHaveCount(0);
+  await expect(other.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0);
+  await other.close();
+
+  await page.reload();
+  await page.getByRole('link', { name: dataset.name, exact: true }).click();
+  await expect(page).toHaveURL(chartUrl);
+  await page.getByRole('button', { name: 'Resume search', exact: true }).click();
+  await expect(connect).toBeVisible();
+  await page.getByRole('button', { name: 'Import data', exact: true }).click();
+  await page
+    .getByRole('textbox', { name: 'Or paste data' })
+    .fill('State,Rent\nIllinois,1200\nIowa,900');
+  await page.getByRole('button', { name: 'Replace data', exact: true }).click();
+  await expect(page.getByRole('grid', { name: 'Data editor' })).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => JSON.stringify(sessionStorage)))
+    .not.toContain(question);
+  await expect(page).toHaveURL(chartUrl);
+});

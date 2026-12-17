@@ -3,22 +3,22 @@
 import { ChartNotFoundError } from '@openstudio/library/errors';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { useEffect, useRef, useState } from 'react';
-import { chartHash, DEFAULT_ROUTE } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
 import { deleteChart, duplicateChart, restoreChart } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { downloadChartFile } from './library-download';
+import { libraryChartHash } from './library-list';
 import { reportLibraryDeletion, useLibraryNotice } from './useLibraryNotice';
 import { useLibraryRename } from './useLibraryRename';
 
 /** The chart's editor address on this page, without the page's query string or its secrets. */
-function chartLink(id: string): string {
-  return `${location.origin}${location.pathname}${chartHash(id, DEFAULT_ROUTE)}`;
+function chartLink(meta: ChartMeta): string {
+  return `${location.origin}${location.pathname}${libraryChartHash(meta)}`;
 }
 
 /** Opens an existing chart at its default editor step. */
-export function openLibraryChart(id: string) {
-  location.hash = chartHash(id, DEFAULT_ROUTE);
+export function openLibraryChart(chart: string | ChartMeta) {
+  location.hash = libraryChartHash(typeof chart === 'string' ? { id: chart } : chart);
 }
 
 /** Runs row actions and keeps their notices available to the library screen. */
@@ -58,13 +58,13 @@ export function useLibraryActions(store: ChartStore, refresh: () => void) {
   function duplicate(id: string) {
     return runAction('Could not duplicate the chart.', async (isCurrent) => {
       const copy = await duplicateChart(store, id, Date.now(), storeLocation);
-      if (isCurrent()) openLibraryChart(copy.id);
+      if (isCurrent()) openLibraryChart(copy);
     });
   }
 
-  function copyLink(id: string, name: string) {
+  function copyLink(meta: ChartMeta, name: string) {
     return runAction('Could not copy the link.', async (isCurrent) => {
-      await navigator.clipboard.writeText(chartLink(id));
+      await navigator.clipboard.writeText(chartLink(meta));
       if (isCurrent()) setCopiedLink(`Copied the link to ${name}.`);
     });
   }

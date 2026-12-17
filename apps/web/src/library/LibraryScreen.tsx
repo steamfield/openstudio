@@ -187,11 +187,11 @@ function ChartList({ charts, actions, shortIds, recent, filter }: ChartListProps
               attributed={attributed}
               shortId={shortIds.get(meta.id)}
               recent={recent?.ids.includes(meta.id) ? recent.kind : undefined}
-              onOpen={() => openLibraryChart(meta.id)}
+              onOpen={() => openLibraryChart(meta)}
               onDuplicate={() => void actions.duplicate(meta.id)}
               onRename={() => void actions.showRename(meta)}
               onCopyLink={() =>
-                void actions.copyLink(meta.id, distinctTitle(meta.title, shortIds.get(meta.id)))
+                void actions.copyLink(meta, distinctTitle(meta.title, shortIds.get(meta.id)))
               }
               onDownload={() => void actions.download(meta)}
               onDelete={() => void actions.remove(meta)}
