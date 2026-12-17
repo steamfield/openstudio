@@ -276,3 +276,48 @@ test('row serialization stops when UTF-8 values exceed its byte budget', async (
     await client.close();
   }
 });
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s keeps the published row schema precise for both data tools', async (era) => {
+  const { client } = await mcpClient({ era });
+  try {
+    const { tools } = await client.listTools();
+    for (const name of ['create_chart', 'replace_data']) {
+      expect(tools.find((tool) => tool.name === name)?.inputSchema.properties?.rows).toEqual({
+        description: 'Rows keyed by column name. Supply exactly one of csv or rows.',
+        type: 'array',
+        items: {
+          type: 'object',
+          propertyNames: { type: 'string' },
+          additionalProperties: { type: ['string', 'number', 'boolean', 'null'] },
+        },
+      });
+    }
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s gives one correction for a column of nested values without echoing its name', async (era) => {
+  const { client, store } = await mcpClient({ era });
+  try {
+    const rows = Array.from({ length: 12 }, () => ({
+      'private column': { text: 'private value' },
+    }));
+    const result = await client.callTool({ name: 'create_chart', arguments: { rows } });
+    expect(clean(result)).toEqual({
+      ...textResult(
+        'Input validation error: Invalid arguments for tool create_chart: rows: Row values must be text, finite numbers, booleans or null.',
+      ),
+      isError: true,
+    });
+    expect(await store.list({ includeDeleted: true })).toEqual([]);
+  } finally {
+    await client.close();
+  }
+});

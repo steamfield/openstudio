@@ -7,7 +7,7 @@ import {
 } from '@openstudio/core/assistant/compute-schema';
 import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
 import { BUNDLED_GEOGRAPHY_IDS } from '@openstudio/core/geography/types';
-import { isPlainObject } from '@openstudio/core/project-format/fields';
+import { isPlainObjectList } from '@openstudio/core/project-format/fields';
 import { changeChart, replaceData } from './change-tools';
 import { CHART_ID_DESCRIPTION } from './chart-target';
 import { createChart, listCharts, listChartTypes, readChart } from './chart-tools';
@@ -21,7 +21,7 @@ import {
   renderInput,
 } from './inspect-tools';
 import { operationAreas, unknownAreaMessage } from './operation-areas';
-import { KEYED_ROWS_MESSAGE } from './rows-csv';
+import { cellProblem, KEYED_ROWS_MESSAGE } from './rows-csv';
 import type { McpTool } from './run';
 
 const target = {
@@ -42,8 +42,10 @@ const data = {
   rows: z
     .preprocess(
       (value, ctx) => {
-        if (Array.isArray(value) && !value.every(isPlainObject)) {
-          ctx.addIssue({ code: 'custom', message: KEYED_ROWS_MESSAGE });
+        if (!Array.isArray(value)) return value;
+        const message = isPlainObjectList(value) ? cellProblem(value) : KEYED_ROWS_MESSAGE;
+        if (message) {
+          ctx.addIssue({ code: 'custom', message });
           return z.NEVER;
         }
         return value;

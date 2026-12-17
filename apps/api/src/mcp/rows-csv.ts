@@ -19,17 +19,23 @@ function checkCsvBytes(bytes: number): void {
     );
 }
 
+/** The first correction for an entire result, without echoing a field name or a value. */
+export function cellProblem(rows: Record<string, unknown>[]): string | undefined {
+  for (const row of rows) {
+    for (const value of Object.values(row)) {
+      if (
+        value != null &&
+        typeof value !== 'string' &&
+        typeof value !== 'boolean' &&
+        !Number.isFinite(value)
+      )
+        return 'Row values must be text, finite numbers, booleans or null.';
+    }
+  }
+  return undefined;
+}
+
 function csvCell(value: unknown, budget: { bytes: number }, heading = false): string {
-  if (
-    value !== undefined &&
-    value !== null &&
-    typeof value !== 'string' &&
-    typeof value !== 'number' &&
-    typeof value !== 'boolean'
-  )
-    throw new ImportRefusedError('Row values must be text, finite numbers, booleans or null.');
-  if (typeof value === 'number' && !Number.isFinite(value))
-    throw new ImportRefusedError('Row values must be text, finite numbers, booleans or null.');
   const text = String(value ?? '');
   const quoted = heading || /[",;\t\r\n]/.test(text);
   budget.bytes += encoder.encode(text).byteLength + (quoted ? 2 : 0);
@@ -45,6 +51,8 @@ export function rowsText(rows: unknown): string {
   if (rows.length === 0) throw new ImportRefusedError('Supply at least one row.');
   if (rows.length > MAX_IMPORT_ROWS)
     throw new ImportRefusedError('Studio accepts up to 20,000 rows.');
+  const problem = cellProblem(rows);
+  if (problem) throw new ImportRefusedError(problem);
   const columns = [...new Set(rows.flatMap(Object.keys))];
   const budget = {
     bytes: (rows.length + 1) * Math.max(0, columns.length - 1) + rows.length,
