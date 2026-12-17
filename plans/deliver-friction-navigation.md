@@ -19,6 +19,7 @@ Use OpenChart sequenceCapability on a clone of the current base spec. Keep the f
 ## Phases
 
 ### Phase 1: Reach chart settings and choose a supported animation
+Scaffold: 00dfd2f7
 
 Demo: Open a Bar, highlight Central and switch to Layout. Choose Broadsheet and see the Motion options. Open a line with dates and series and choose Animate.
 
@@ -30,8 +31,8 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/editor/TopBar.tsx, apps/web/src/editor/Shell.tsx, apps/web/src/ui/Tabs.tsx, apps/web/src/steps/visualize/VisualizeStep.tsx, apps/web/src/editor/panel-layout.browser.test.tsx, e2e/assistant-lazy.spec.ts | contracts, DESIGN.md | apps/web/src/editor/navigation.browser.test.tsx | opus | pending | | Docking, scroll and keyboard cases pass |
-| b | M | apps/web/src/editor/SequenceLauncher.tsx, apps/web/src/editor/CanvasToolbar.tsx, apps/web/src/editor/SequenceSteps.tsx, apps/web/src/steps/visualize/layout/LayoutTab.tsx, apps/web/src/editor/SequenceSteps.browser.test.tsx, apps/web/src/editor/SequenceLauncher.browser.test.tsx, apps/web/src/editor/SequenceViewEditor.browser.test.tsx | contracts, packages/core/src/sequence.ts | apps/web/src/editor/history.browser.test.tsx | opus | pending | | Supported, unsupported and saved paths pass |
+| a | M | apps/web/src/editor/TopBar.tsx, apps/web/src/editor/Shell.tsx, apps/web/src/ui/Tabs.tsx, apps/web/src/steps/visualize/VisualizeStep.tsx, apps/web/src/editor/panel-layout.browser.test.tsx, e2e/assistant-lazy.spec.ts | contracts, DESIGN.md | apps/web/src/editor/navigation.browser.test.tsx | opus | running | t3/arrange-panels-scroll | Docking, scroll and keyboard cases pass |
+| b | M | apps/web/src/editor/SequenceLauncher.tsx, apps/web/src/editor/CanvasToolbar.tsx, apps/web/src/editor/SequenceSteps.tsx, apps/web/src/steps/visualize/layout/LayoutTab.tsx, apps/web/src/editor/SequenceSteps.browser.test.tsx, apps/web/src/editor/SequenceLauncher.browser.test.tsx, apps/web/src/editor/SequenceViewEditor.browser.test.tsx | contracts, packages/core/src/sequence.ts | apps/web/src/editor/history.browser.test.tsx | opus | running | t3/sequence-capability-ui | Supported, unsupported and saved paths pass |
 
 #### Lane a brief
 

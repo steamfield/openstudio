@@ -143,9 +143,9 @@ The window is a top bar on a `line-strong` rule over the desk and up to two dock
 
 The editor is built for laptop screens and wider; below 1024px the window scrolls sideways.
 
-The top bar holds the mark and name, the chart's title as a document menu, the save state, the three steps, the Assistant and Inspector buttons, and the Layout menu. Each screen has one primary button. In the editor that is "Proceed" at the foot of the inspector; exporting and publishing live in the Publish step.
+The top bar holds the mark and name, the chart's title as a document menu, the save state, the three steps, the Assistant and Inspector buttons, and the Arrange panels menu. Each screen has one primary button. In the editor that is "Proceed" at the foot of the inspector; exporting and publishing live in the Publish step.
 
-Each panel docks to the left or right edge, as the author chooses in the Layout menu; when both share an edge the assistant is outermost. The inspector can be hidden. Both panels show while the desk keeps at least 560px; below that the open assistant takes the inspector's place. A panel's width is the author's, set with a splitter on its desk-facing edge, and the panel preferences are kept in the browser, not the chart.
+Each panel docks to the left or right edge, as the author chooses in the Arrange panels menu; when both share an edge the assistant is outermost. The inspector can be hidden. Both panels show while the desk keeps at least 560px; below that the open assistant takes the inspector's place. A panel's width is the author's, set with a splitter on its desk-facing edge, and the browser keeps the panel preferences. In Visualize the tab row stays in reach while the settings scroll. Layout holds chart appearance, including theme and motion.
 
 The section rule with ticks (`.os-rule-axis`) may open a page-level section such as the library's list. Use it at most once per page and never in the inspector.
 

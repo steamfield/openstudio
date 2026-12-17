@@ -106,8 +106,9 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/web/src/steps/data/grid` | Grid selection. |
 | `apps/web/src/steps/publish` | The Publish step: Embed (`EmbedSection*`), Image (`ImageSection*`), Get the data, checks and alt text, export errors, uploaded fonts and fixing with the assistant. |
 | `apps/web/src/steps/visualize/annotate` | The Annotate tab: notes, placement tools, tooltips, text and source. |
+| `apps/web/src/steps/visualize` | Switching Visualize tabs after scrolling the inspector. |
 | `apps/web/src/steps/visualize/chart-type` | The Chart type tab: the gallery, Columns and Values, the geography picker, uploaded boundaries and the symbol-map picker. |
-| `apps/web/src/steps/visualize/layout` | The Layout tab: theme, dark mode and output. |
+| `apps/web/src/steps/visualize/layout` | The Layout tab covers theme, dark mode, sequence requirements and output. |
 | `apps/web/src/steps/visualize/refine` | The Refine tab: axes, labels, bars, lines, mark actions, colors, sorting, legend, table columns and the format builder. |
 | `apps/web/src/steps/visualize/refine/map` | Refine for maps: the Color, Match, Symbols, Readers and Geography sections. |
 | `apps/web/src/steps/visualize/refine/map/match` | Match helpers and duplicate repair previews, including source edits and reader columns (Node). |
