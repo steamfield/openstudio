@@ -1,5 +1,5 @@
 /** React callbacks, selection and design review around the shared visualization mount. */
-import type { ElementRef } from '@opendata-ai/openchart-core';
+import type { ElementRef, MarkEvent } from '@opendata-ai/openchart-core';
 import { elementFromEdit } from '@openstudio/core/edit';
 import { isUnattached } from '@openstudio/core/geography/predicates';
 import type { BundledGeographyId } from '@openstudio/core/geography/types';
@@ -170,8 +170,19 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
       onDeselect(element) {
         actualSelection.current = null;
         if (kind === 'table') latest.current.onColumnSelect?.(null);
-        else if (element) latest.current.onDeselect?.(element);
+        else {
+          // OpenChart deselects before every replacing selection, so a mark ends with its selection.
+          latest.current.onMarkSelect?.(null);
+          if (element) latest.current.onDeselect?.(element);
+        }
       },
+      ...(current.onMarkSelect
+        ? {
+            onMarkClick({ datum }: MarkEvent) {
+              if (latest.current.mode !== 'read') latest.current.onMarkSelect?.(datum);
+            },
+          }
+        : {}),
       onPlacementToolChange: (tool) => latest.current.onPlacementToolChange?.(tool),
       onError: (message) => setError(message ?? ''),
       onDrawn({ layout }) {

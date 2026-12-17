@@ -6,6 +6,7 @@ import { canvasEditCall } from '@openstudio/core/canvas-edit';
 import { elementFromRef, refFromElement } from '@openstudio/core/chart-ref';
 import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 import { useEditor } from '../EditorProvider';
+import { markFromDatum } from '../state/selected-mark';
 import { samePart } from '../state/selection';
 import type { PreviewProps } from './preview-contract';
 import { routeSelection } from './selection-route';
@@ -33,7 +34,7 @@ export function useCanvasEdit(
 export function useCanvasParts(
   spec: SupportedSpec,
   previewSpec: SupportedSpec,
-): Pick<PreviewProps, 'onSelect' | 'onDeselect' | 'onDrawn' | 'selectedElement'> {
+): Pick<PreviewProps, 'onSelect' | 'onDeselect' | 'onMarkSelect' | 'onDrawn' | 'selectedElement'> {
   const { state, dispatch, route, navigate } = useEditor();
   return {
     selectedElement: state.selectedPart ? elementFromRef(state.selectedPart, spec) : null,
@@ -54,6 +55,13 @@ export function useCanvasParts(
     onDeselect(element) {
       const part = refFromElement(element, spec);
       if (part) dispatch({ type: 'partDeselected', part });
+    },
+    // A clicked bar or column keeps its series selected and offers its own actions on Refine.
+    onMarkSelect(datum) {
+      const mark = datum ? markFromDatum(spec, datum) : null;
+      dispatch({ type: 'markSelected', mark });
+      if (mark && route.name === 'visualize' && route.tab !== 'refine')
+        navigate({ name: 'visualize', tab: 'refine' });
     },
     onDrawn(layout) {
       if (previewSpec === spec) dispatch({ type: 'ticksReported', ticks: drawnTicksOf(layout) });

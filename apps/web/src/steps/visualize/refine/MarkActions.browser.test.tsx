@@ -1,0 +1,152 @@
+/** The clicked bar's own actions on Refine: Highlight it, note it, and keep both on the right bar. */
+import { expect, test } from 'vitest';
+import { bar, selectedMark } from '../../../test/branches';
+import { goToTab } from '../../../test/data-step';
+import { branchesProject } from '../../../test/fixtures/branches-projects';
+import { expectUndo, pressChoice, readChartDocument } from '../../../test/refine-controls';
+import { renderStudio } from '../../../test/studio';
+import { preview, readDocument, type Studio } from '../../../test/visualize-step';
+
+const NOTE = '2,000 ahead of Valley';
+
+async function clickCentral(studio: Studio, noun: 'bar' | 'column' = 'bar') {
+  await bar(studio, 'Central: 8.7k').click();
+  await expect
+    .element(selectedMark(studio, noun).getByText('Central', { exact: true }))
+    .toBeVisible();
+}
+
+async function noteCentral(studio: Studio, noun: 'bar' | 'column' = 'bar') {
+  const group = selectedMark(studio, noun);
+  await group.getByRole('textbox', { name: 'Note on Central', exact: true }).fill(NOTE);
+  await group.getByRole('button', { name: 'Add note to Central', exact: true }).click();
+  await expectUndo(studio, `Add the note “${NOTE}”`);
+}
+
+/** The vertical middle of a drawn element, in page pixels. */
+function middle(element: Element): number {
+  const box = element.getBoundingClientRect();
+  return box.top + box.height / 2;
+}
+
+test('Highlight Central highlights the clicked bar, not the first, and undoes and redoes alone', async () => {
+  const studio = await renderStudio({ project: branchesProject() });
+  await clickCentral(studio);
+  const highlight = selectedMark(studio).getByRole('button', {
+    name: 'Highlight Central',
+    exact: true,
+  });
+  await highlight.click();
+  await expectUndo(studio, 'Highlight Central');
+  await expect.element(highlight).toBeDisabled();
+  expect((await readChartDocument(studio)).encoding.color).toEqual({
+    field: 'Branch',
+    type: 'nominal',
+    legend: null,
+    highlight: ['Central'],
+  });
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect((await readChartDocument(studio)).encoding.color).toBeUndefined();
+  await studio.getByRole('button', { name: 'Redo', exact: true }).click();
+  expect((await readChartDocument(studio)).encoding.color).toEqual({
+    field: 'Branch',
+    type: 'nominal',
+    legend: null,
+    highlight: ['Central'],
+  });
+});
+
+test('after Central is highlighted, a click on Valley offers Valley and moves the highlight', async () => {
+  const studio = await renderStudio({ project: branchesProject() });
+  await clickCentral(studio);
+  await selectedMark(studio)
+    .getByRole('button', { name: 'Highlight Central', exact: true })
+    .click();
+  await expectUndo(studio, 'Highlight Central');
+  // Highlighted bars draw as named series, labeled with the series first, so this click selects the Valley series too.
+  await bar(studio, 'Valley, Valley: 6.7k').click();
+  await selectedMark(studio).getByRole('button', { name: 'Highlight Valley', exact: true }).click();
+  await expectUndo(studio, 'Highlight Valley');
+  expect((await readChartDocument(studio)).encoding.color).toEqual({
+    field: 'Branch',
+    type: 'nominal',
+    legend: null,
+    highlight: ['Valley'],
+  });
+});
+
+test('choosing Highlight under Color by starts on the clicked bar', async () => {
+  const studio = await renderStudio({ project: branchesProject() });
+  await clickCentral(studio);
+  await pressChoice(studio, 'Color by', 'Highlight');
+  await expectUndo(studio, 'Highlight Central');
+  expect((await readChartDocument(studio)).encoding.color).toEqual({
+    field: 'Branch',
+    type: 'nominal',
+    legend: null,
+    highlight: ['Central'],
+  });
+});
+
+test('Add note to Central anchors the note at its value and the note follows Central when sorted', async () => {
+  const studio = await renderStudio({ project: branchesProject() });
+  await clickCentral(studio);
+  await noteCentral(studio);
+  expect((await readChartDocument(studio)).annotations).toEqual([
+    { id: expect.any(String), type: 'text', x: 8700, y: 'Central', text: NOTE },
+  ]);
+  await expect
+    .element(selectedMark(studio).getByRole('textbox', { name: 'Note on Central', exact: true }))
+    .toHaveValue('');
+  const note = preview(studio).getByText(NOTE, { exact: true });
+  const central = bar(studio, 'Central: 8.7k');
+  const offset = () => Math.round(middle(note.element()) - middle(central.element()));
+  const before = { offset: offset(), central: middle(central.element()) };
+  await pressChoice(studio, 'Bar order', 'Value');
+  await expectUndo(studio, 'Sort the bars by value, largest first');
+  // Central moves to the top and its note moves with it, the same distance from the bar.
+  await expect.poll(() => middle(central.element())).toBeLessThan(before.central);
+  await expect.poll(offset).toBe(before.offset);
+  expect((await readChartDocument(studio)).annotations).toEqual([
+    { id: expect.any(String), type: 'text', x: 8700, y: 'Central', text: NOTE },
+  ]);
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expectUndo(studio, `Add the note “${NOTE}”`);
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect((await readChartDocument(studio)).annotations ?? []).toEqual([]);
+});
+
+test('a Column note on Central anchors the category across and the value up', async () => {
+  const studio = await renderStudio({ project: branchesProject('column') });
+  await clickCentral(studio, 'column');
+  await noteCentral(studio, 'column');
+  expect((await readChartDocument(studio)).annotations).toEqual([
+    { id: expect.any(String), type: 'text', x: 'Central', y: 8700, text: NOTE },
+  ]);
+});
+
+test('switching the clicked bar chart to Column keeps Central and swaps the note anchors', async () => {
+  const studio = await renderStudio({ project: branchesProject() });
+  await clickCentral(studio);
+  await goToTab(studio, 'Chart type');
+  await studio
+    .getByRole('grid', { name: 'Suggested for your data', exact: true })
+    .getByRole('row', { name: 'Column', exact: true })
+    .click();
+  await goToTab(studio, 'Refine');
+  await expect
+    .element(selectedMark(studio, 'column').getByText('Central', { exact: true }))
+    .toBeVisible();
+  await noteCentral(studio, 'column');
+  expect((await readChartDocument(studio)).annotations).toEqual([
+    { id: expect.any(String), type: 'text', x: 'Central', y: 8700, text: NOTE },
+  ]);
+});
+
+test('a clicked bar leaves the saved document untouched until an action runs', async () => {
+  const studio = await renderStudio({ project: branchesProject() });
+  const before = await readDocument(studio);
+  await clickCentral(studio);
+  expect(await readDocument(studio)).toEqual(before);
+  await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+});
