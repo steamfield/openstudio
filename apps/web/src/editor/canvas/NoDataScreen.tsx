@@ -1,17 +1,16 @@
 import type { JSX } from 'react';
 import { Button } from '../../ui';
 import { useEditor } from '../EditorProvider';
-import { selectActionVariant } from '../state/selectors';
+import { selectActionVariant, selectNoDataWords } from '../state/selectors';
 
 /** The no-data paper. */
 export function NoDataScreen(): JSX.Element {
-  const { navigate, primaryAction } = useEditor();
+  const { navigate, primaryAction, state } = useEditor();
+  const { title, body } = selectNoDataWords(state.history.present);
   return (
     <div className="flex min-h-75 flex-col items-start justify-center gap-3 p-8">
-      <h2 className="type-headline-small text-ink">Waiting for data</h2>
-      <p className="type-body-large max-w-measure text-ink-2">
-        Go to Data to continue setup, paste a table or import a file.
-      </p>
+      <h2 className="type-headline-small text-ink">{title}</h2>
+      <p className="type-body-large max-w-measure text-ink-2">{body}</p>
       <Button
         variant={selectActionVariant(primaryAction, 'goToData')}
         onPress={() => navigate({ name: 'data' })}

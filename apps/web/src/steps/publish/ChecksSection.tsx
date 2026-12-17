@@ -8,6 +8,7 @@ import { starterTitleWarning } from '@openstudio/core/starter-title';
 import { type JSX, type ReactNode, useId } from 'react';
 import { useKeyPresent } from '../../assistant/key-present';
 import { useEditor } from '../../editor/EditorProvider';
+import { selectChecksPause } from '../../editor/state/selectors';
 import { Button, Section } from '../../ui';
 import { checkContext, checkMessage } from './checks';
 import { useImageLinkCheck } from './useImageLinkCheck';
@@ -258,20 +259,17 @@ export function ChecksSection({
   automaticAltText,
   onOpenAnnotate,
 }: ChecksSectionProps): JSX.Element {
-  const { spec, state, dispatch, stalePreparation, hasData, mapChecks } = useEditor();
+  const { spec, state, dispatch, stalePreparation, mapChecks } = useEditor();
   const keyPresent = useKeyPresent();
   const canAsk = keyPresent && state.access !== 'viewer';
   const onAsk = (message: string) =>
     dispatch({ type: 'assistantRequested', text: message, checks: [message] });
-  if (stalePreparation)
+  const pause = selectChecksPause(state.history.present, stalePreparation);
+  if (pause)
     return (
       <section aria-label="Checks">
         <Section title="Checks" meta="Paused">
-          <p className="type-body text-ink-2">
-            {hasData
-              ? 'Repair the recipe to check the chart and see which rows readers will receive.'
-              : 'Add data before checking or publishing this chart.'}
-          </p>
+          <p className="type-body text-ink-2">{pause}</p>
         </Section>
         {children}
       </section>

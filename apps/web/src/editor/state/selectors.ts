@@ -144,6 +144,57 @@ export function selectHasData(project: StudioProject): boolean {
   return project.spec.data.length > 0 && !isPendingData(project);
 }
 
+/** What the canvas says when there are no rows to draw. */
+export interface NoDataWords {
+  /** The heading. */
+  title: string;
+  /** The sentence under it. */
+  body: string;
+}
+
+/**
+ * The canvas words with no rows to draw: a draft waiting for its first data continues setup, and a
+ * chart whose own rows prepare to none is not called a draft.
+ */
+export function selectNoDataWords(project: StudioProject): NoDataWords {
+  if (isPendingData(project))
+    return {
+      title: 'Waiting for data',
+      body: 'Go to Data to continue setup, paste a table or import a file.',
+    };
+  return {
+    title: 'No rows to draw',
+    body: 'Go to Data to change the steps, paste a table or import a file.',
+  };
+}
+
+/**
+ * The preparation problem the notice row shows: none for a draft waiting for its first data, whose
+ * prompt is on Data and the canvas, and `problem` for every other chart, with rows or without.
+ */
+export function selectRecipeNotice(
+  project: StudioProject,
+  problem: string | undefined,
+): string | undefined {
+  return isPendingData(project) ? undefined : problem;
+}
+
+/**
+ * Why Publish holds its checks, or undefined when they run: a waiting draft needs data, a broken
+ * recipe needs repair, and a chart whose rows prepare to none has nothing to check.
+ */
+export function selectChecksPause(
+  project: StudioProject,
+  problem: string | undefined,
+): string | undefined {
+  if (isPendingData(project)) return 'Add data before checking or publishing this chart.';
+  if (problem)
+    return 'Repair the recipe to check the chart and see which rows readers will receive.';
+  if (!selectHasData(project))
+    return 'The chart has no rows to check or publish. Change the steps on Data or import a table.';
+  return undefined;
+}
+
 /** Whether the browser is saving to memory or the latest write failure is still active. */
 export function selectSaveIsFailing(state: EditorState): boolean {
   return Boolean(state.unavailableReason) || state.saveFailureKind !== null;

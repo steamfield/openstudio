@@ -1,9 +1,13 @@
 // Historical revenue rows pin the sorted years, filtered rows and preview subtitle below.
 import type { ChartSpec, DesignDiagnostic } from '@opendata-ai/openchart-core';
-import { pendingTableProject } from '@openstudio/core/new-chart';
-import { newProject } from '@openstudio/core/project';
+import { importDelimited } from '@openstudio/core/document';
+import { pendingTableProject, tableProject } from '@openstudio/core/new-chart';
+import { newProject, prepareProject, type StudioProject } from '@openstudio/core/project';
+import type { RecipeStep } from '@openstudio/core/recipe/types';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { brokenFilterChart } from '@openstudio/core/test/fixtures/broken-recipe';
 import { chartProject } from '@openstudio/core/test/generate/charts';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { describe, expect, it } from 'vitest';
 import { type EditorRoute, stepFooter } from '../../app/routes';
 import { editorState } from '../../test/fixtures/editor-state-fixtures';
@@ -14,14 +18,17 @@ import {
   type PrimaryAction,
   selectActionVariant,
   selectCheckCount,
+  selectChecksPause,
   selectFailedChecks,
   selectHasData,
   selectIsChart,
   selectIsTable,
+  selectNoDataWords,
   selectNoticeOffersDownload,
   selectPreviewSpec,
   selectPrimaryAction,
   selectPublishLabel,
+  selectRecipeNotice,
   selectSaveBadge,
   selectSaveIsFailing,
   selectSelectedYear,
@@ -29,6 +36,43 @@ import {
   selectYears,
 } from './selectors';
 import { type EditorState, editorReducer, type SaveStatus } from './state';
+
+/*
+ * Charts with authored source fields and no prepared rows. `prepareProject` (which a data replace
+ * runs) can leave a chart so, but `validateSpec` refuses empty rows when a project is parsed or an
+ * operation applies, so the editor cannot open one to drive in a browser test.
+ */
+/** The Data filter that keeps the North rows, which the table below has none of. */
+const northOnly = {
+  id: 'north',
+  owner: 'data',
+  kind: 'filter',
+  match: 'all',
+  conditions: [{ column: 'Region', op: 'equals', value: 'North' }],
+} satisfies RecipeStep;
+
+/** "Regional sales", a table of Region, year and value whose working filter keeps no row. */
+function filteredToNone(): StudioProject {
+  const table = tableProject(
+    importDelimited(
+      dataTable([
+        { Region: 'West', year: '2024', value: '4' },
+        { Region: 'East', year: '2025', value: '6' },
+      ]).csv,
+    ),
+  );
+  const prepared = prepareProject(table, [northOnly]);
+  return {
+    ...prepared,
+    spec: { ...prepared.spec, chrome: { ...prepared.spec.chrome, title: 'Regional sales' } },
+  };
+}
+
+/** "Western sales" with its filter broken by a replace, saved when its last good rows were none. */
+function brokenWithNoRows(): StudioProject {
+  const broken = brokenFilterChart();
+  return { ...broken, spec: { ...broken.spec, data: [] } };
+}
 
 function stateOf(spec: SupportedSpec, overrides: Partial<EditorState> = {}): EditorState {
   return editorState(newProject(spec), overrides);
@@ -147,6 +191,10 @@ describe('editor selectors', () => {
     expect(selectHasData(newProject(revenueSpec))).toBe(true);
     expect(selectHasData(chartProject('table'))).toBe(true);
     expect(selectHasData(newProject({ ...revenueSpec, data: [] }))).toBe(false);
+  });
+
+  it('has no data when a non-pending table prepares to no rows', () => {
+    expect(selectHasData(filteredToNone())).toBe(false);
   });
 
   it.each<[string, Partial<EditorState>, boolean]>([
@@ -343,5 +391,62 @@ describe('Annotate canvas selectors', () => {
       expect(deskHint(route)).toBe(
         'Inspect values below. Open Annotate to edit text and notes on the chart.',
       );
+  });
+});
+
+describe('a chart with no rows', () => {
+  const WAITING = 'Waiting for data. Go to the Data step to continue setup or import a table.';
+  const BROKEN =
+    'Showing previous data. Filter needs Region. Repair the recipe before using these rows.';
+  const NO_ROWS = {
+    title: 'No rows to draw',
+    body: 'Go to Data to change the steps, paste a table or import a file.',
+  };
+
+  it('asks a waiting draft to continue setup', () => {
+    expect(selectNoDataWords(pendingTableProject('Rents'))).toEqual({
+      title: 'Waiting for data',
+      body: 'Go to Data to continue setup, paste a table or import a file.',
+    });
+  });
+
+  it.each([
+    ['a table whose filter keeps no row', filteredToNone()],
+    ['a chart saved with a broken step and no rows', brokenWithNoRows()],
+    ['a chart whose spec has no rows', newProject({ ...revenueSpec, data: [] })],
+  ])('does not call %s a setup draft', (_name, project) => {
+    expect(selectNoDataWords(project)).toEqual(NO_ROWS);
+  });
+
+  it('leaves the waiting prompt off the notice row', () => {
+    expect(selectRecipeNotice(pendingTableProject('Rents'), WAITING)).toBeUndefined();
+  });
+
+  it('keeps the repair notice for a broken step whatever rows are left', () => {
+    expect(selectRecipeNotice(brokenWithNoRows(), BROKEN)).toBe(BROKEN);
+  });
+
+  it.each<[string, () => ReturnType<typeof newProject>, string | undefined, string | undefined]>([
+    [
+      'a waiting draft',
+      () => pendingTableProject('Rents'),
+      WAITING,
+      'Add data before checking or publishing this chart.',
+    ],
+    [
+      'a broken step with no rows',
+      brokenWithNoRows,
+      BROKEN,
+      'Repair the recipe to check the chart and see which rows readers will receive.',
+    ],
+    [
+      'a working recipe with no rows',
+      filteredToNone,
+      undefined,
+      'The chart has no rows to check or publish. Change the steps on Data or import a table.',
+    ],
+    ['a chart with rows', () => newProject(revenueSpec), undefined, undefined],
+  ])('pauses checks on %s by its own reason', (_name, project, problem, pause) => {
+    expect(selectChecksPause(project(), problem)).toBe(pause);
   });
 });

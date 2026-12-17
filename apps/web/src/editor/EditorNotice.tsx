@@ -8,7 +8,11 @@ import { Button, Disclosure, Notice } from '../ui';
 import { useEditor } from './EditorProvider';
 import { RepeatFixes } from './RepeatFixes';
 import { StalePreparationNotice } from './StalePreparationNotice';
-import { selectActionVariant, selectNoticeOffersDownload } from './state/selectors';
+import {
+  selectActionVariant,
+  selectNoticeOffersDownload,
+  selectRecipeNotice,
+} from './state/selectors';
 import type { EditorNoticeAction, EditorNotice as EditorNoticeState } from './state/state';
 
 /** Shared appearance for notice actions that open another page. */
@@ -203,9 +207,8 @@ function ExportNoticeTimer({
 
 /** Announces new notices through a mounted status region or the visible alert. */
 export function EditorNotice(): JSX.Element {
-  const { state, stalePreparation, hasData } = useEditor();
-  // An empty draft has its own prompt on Data and the canvas, with no recipe to repair.
-  const recipeProblem = hasData ? stalePreparation : undefined;
+  const { state, stalePreparation } = useEditor();
+  const recipeProblem = selectRecipeNotice(state.history.present, stalePreparation);
   const { notice } = state;
   const { location } = useChartStore();
   const words = storeWords(location);
