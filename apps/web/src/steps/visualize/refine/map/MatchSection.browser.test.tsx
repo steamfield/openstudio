@@ -653,3 +653,16 @@ test('A conflicting summary cannot be applied and Review rows opens the source e
     .toBeChecked();
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 });
+
+test('Review repeated places focuses the year choice when most regions repeat', async () => {
+  const studio = await renderStudio({ project: await statesMap(TABLES.yearly), hash: '#/publish' });
+  await studio.getByRole('button', { name: 'Review repeated places', exact: true }).click();
+  await expect
+    .element(
+      inspector(studio).getByText(
+        'Each place has several rows, one for each Year. Keep one Year or combine them.',
+        { exact: true },
+      ),
+    )
+    .toHaveFocus();
+});
