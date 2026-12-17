@@ -9,7 +9,7 @@ test.describe('Same-tab redirect boundary: external connect page, built callback
   test('waits for Send after a blocked popup and one code exchange', async ({
     page,
   }) => {
-    const exchanges: unknown[] = [];
+    const exchanges: Array<{ code: string; code_verifier: string }> = [];
     const queries: unknown[] = [];
     await page.addInitScript(() => {
       window.open = () => null;
@@ -128,9 +128,15 @@ test.describe('Same-tab redirect boundary: external connect page, built callback
         },
       },
     ]);
-    expect(await page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage)))).toEqual(
-      {},
-    );
+    const saved = await page.evaluate(() => JSON.stringify(sessionStorage));
+    expect(saved).not.toContain(key);
+    expect(saved).not.toContain('single-use-code');
+    expect(saved).not.toContain(exchanges[0].code_verifier);
+    await panel.getByRole('button', { name: 'Use this data', exact: true }).click();
+    await expect(page.getByRole('grid', { name: 'Data editor' })).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage))))
+      .toEqual({});
   });
 });
 
