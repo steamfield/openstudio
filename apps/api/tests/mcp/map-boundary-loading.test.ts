@@ -394,6 +394,7 @@ test('create_chart with geography but no type says the geography was ignored and
       'Created Bar chart "What does your data show?"',
       'Theme: Clarity, as new charts start. Change it with the theme operations.',
       'geography was ignored: set type to choropleth or symbolMap to make a map.',
+      'Showing Rate by State.',
       'No editor tab is open to show it; the Editor link below opens it.',
       'Chart: chart-1',
       'Revision: 1',

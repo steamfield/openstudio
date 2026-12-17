@@ -121,7 +121,7 @@ test('create_chart inherits the measured report and PNG from writeResult', async
       content: [
         {
           type: 'text',
-          text: `Created ${record.meta.typeLabel} "Created"\n\nTheme: Clarity, as new charts start. Change it with the theme operations.\n\nNo editor tab is open to show it; the Editor link below opens it.\n\nChart: chart-1\n\nRevision: 1\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${formatReport(report)}`,
+          text: `Created ${record.meta.typeLabel} "Created"\n\nTheme: Clarity, as new charts start. Change it with the theme operations.\n\nShowing value by name.\n\nNo editor tab is open to show it; the Editor link below opens it.\n\nChart: chart-1\n\nRevision: 1\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${formatReport(report)}`,
         },
         await image(saved),
       ],

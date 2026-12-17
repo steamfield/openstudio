@@ -71,6 +71,47 @@ describe('Assignment', () => {
     });
   });
 
+  it.each([
+    ['Sales', 110, 120, 'Sales'],
+    ['Route', 7, 7, 'Route'],
+    ['Route', 7.5, 8.5, 'Route'],
+    ['Route ID', 7, 8, 'Trips'],
+    ['Route length', 110, 120, 'Route length'],
+  ] as const)('assigns %s (%s, %s) by heading and values', (heading, a, b, expected) => {
+    const routes = tableSpec([
+      { Name: 'River Grove', [heading]: a, Trips: 1200 },
+      { Name: 'Downtown', [heading]: b, Trips: 800 },
+    ]);
+    expect(autoAssign(definition('bar'), profileColumns(routes), routes.data)).toEqual({
+      labels: ['Name'],
+      values: [expected],
+    });
+  });
+
+  it('keeps the only numeric field even when it looks like an identifier', () => {
+    const routes = tableSpec([
+      { Name: 'West', Route: 7 },
+      { Name: 'East', Route: 8 },
+    ]);
+    expect(autoAssign(definition('bar'), profileColumns(routes), routes.data)).toEqual({
+      labels: ['Name'],
+      values: ['Route'],
+    });
+  });
+
+  it('respects an explicit numeric identifier as the measure', () => {
+    const routes = tableSpec([
+      { Name: 'West', Route: 7, Trips: 20 },
+      { Name: 'East', Route: 8, Trips: 40 },
+    ]);
+    expect(
+      autoAssign(definition('bar'), profileColumns(routes), routes.data, { values: ['Route'] }),
+    ).toEqual({
+      labels: ['Name'],
+      values: ['Route'],
+    });
+  });
+
   it('profiles visible columns in data order, excluding identity and row key', () => {
     // Keep these authored columns and their settings when reading the table.
     const spec: SupportedSpec = {

@@ -18,6 +18,7 @@ export async function createdResult(
     labels: [`Created ${meta.typeLabel} "${meta.title}"`],
     notes: [
       'Theme: Clarity, as new charts start. Change it with the theme operations.',
+      'Showing value by place.',
       'No editor tab is open to show it; the Editor link below opens it.',
     ],
     project,

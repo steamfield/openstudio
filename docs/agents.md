@@ -368,7 +368,7 @@ You can keep editing while the agent works. If the agent writes while your tab h
 
 Themes and uploaded fonts live in the browser, so the agent sees the theme names saved in each chart but not your theme library or uploaded font files. Pictures for a chart whose theme uses an uploaded font draw with a bundled font instead, and the report says which.
 
-A wide CSV given to `create_chart` charts only its first value column, the same first suggestion the editor makes. Ask the agent to add the other columns as series afterwards.
+For a wide CSV, check the “Showing” line from `create_chart` for the selected measure and other available numeric columns. Automatic selection favors measures over likely identifiers such as a route number. Bar takes one value. To compare two years in separate columns, preview `chartType.choose` with `{"type":"grouped-bar","assignment":{"labels":["State"],"values":["2023","2024"]}}`. For one observation per row, use `{"type":"grouped-bar","assignment":{"labels":["State"],"values":["Income"],"groupBy":["Period"]}}` with a text Period column.
 
 PNG pictures have a long edge of at most 1,568 px, whatever size is asked for, because that's the largest image Claude reads without downscaling. Ask for SVG when the agent needs exact geometry.
 

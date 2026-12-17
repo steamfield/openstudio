@@ -8,6 +8,7 @@ import { createFileStore } from '../../src/file-store/file-store';
 import { saveChart } from '../../src/mcp/chart-target';
 import { textResult, writeResult } from '../../src/mcp/results';
 import { mcpClient } from '../helpers/mcp-client';
+import { textOf } from '../helpers/mcp-results';
 import { tempFolder } from '../helpers/temp-folder';
 import { clean, createdResult, csv, normalizeIdentities } from './chart-tools.test-support';
 
@@ -38,6 +39,7 @@ test.each([
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],
         notes: [
           'Theme: Clarity, as new charts start. Change it with the theme operations.',
+          'Showing value by year.',
           'No editor tab is open to show it; the Editor link below opens it.',
         ],
         project,
@@ -373,13 +375,33 @@ test.each([
         id: 'chart-1',
         revision: 1,
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],
-        notes: ['No editor tab is open to show it; the Editor link below opens it.'],
+        notes: [
+          ...(type ? ['Showing value by name.'] : []),
+          'No editor tab is open to show it; the Editor link below opens it.',
+        ],
         project: expected,
       }),
     );
     const saved = await store.get('chart-1');
     if (!saved) throw new Error('Missing created chart');
     expect(parseProject(saved.body)).toEqual(parseProject(serializeProject(expected)));
+  } finally {
+    await client.close();
+  }
+});
+
+test('the creation receipt distinguishes the plotted year from the other available year', async () => {
+  const { client } = await mcpClient({ era: 'modern' });
+  try {
+    const receipt = await client.callTool({
+      name: 'create_chart',
+      arguments: { csv: 'State,2023,2024\nMaryland,98461,101652\nUtah,91750,93421', image: false },
+    });
+    expect(
+      textOf(receipt)
+        .split('\n\n')
+        .filter((line) => line.startsWith('Showing ')),
+    ).toEqual(['Showing 2023 by State. 2024 is available.']);
   } finally {
     await client.close();
   }

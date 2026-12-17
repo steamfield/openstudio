@@ -1,5 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
+import { withheldColumns } from '@openstudio/core/assistant/withheld';
+import { measureSummary } from '@openstudio/core/chart-types/measure';
 import { CHART_TYPE_METADATA, GALLERY_GROUPS } from '@openstudio/core/chart-types/metadata';
 import { ImportRefusedError } from '@openstudio/core/errors';
 import { BUNDLED_GEOGRAPHY_IDS } from '@openstudio/core/geography/types';
@@ -45,6 +47,10 @@ function typeLine(id: string): string {
   if (!item) throw new Error(`Missing chart type metadata: ${id}`);
   const roles = item.roles.map((role) => `${role.label} (${role.accepts.join(' or ')})`).join('; ');
   const line = `- ${id}: ${item.name}. Roles: `;
+  if (id === 'bar')
+    return `${line}${roles}. Choose one value. To compare measures, choose grouped-bar.`;
+  if (id === 'grouped-bar')
+    return `${line}${roles}. Use several values for wide data, or one value with groupBy for long data.`;
   if (!isBuiltOnGeography(item)) return `${line}${roles}`;
   const needs = MAP_NEEDS[id] ?? 'Needs geography:';
   return `${line}${roles || 'none'}. ${needs} ${orList([...BUNDLED_GEOGRAPHY_IDS])}.`;
@@ -228,8 +234,10 @@ export async function createChart(raw: unknown, context: ToolContext): Promise<C
     }
     const id = context.newId();
     if (!isChartId(id)) throw new Error('The chart id generator returned an invalid id.');
-    const meta = await saveChart(context, id, project, { expectedRevision: null });
     const notes = createdNotes(input, { fromJson, noSuggestion });
+    const measure = measureSummary(project, withheldColumns(project).rows);
+    if (measure) notes.push(`Showing ${measure}`);
+    const meta = await saveChart(context, id, project, { expectedRevision: null });
     if (input.open !== false && !context.requestOpen(id))
       notes.push('No editor tab is open to show it; the Editor link below opens it.');
     return await writeResult(context, {

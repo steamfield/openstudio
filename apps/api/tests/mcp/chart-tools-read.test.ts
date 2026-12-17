@@ -137,9 +137,9 @@ test.each([
   try {
     const expected = [
       'Bars',
-      '- bar: Bar. Roles: Labels (text or date); Values (number)',
+      '- bar: Bar. Roles: Labels (text or date); Values (number). Choose one value. To compare measures, choose grouped-bar.',
       '- stacked-bar: Stacked bar. Roles: Labels (text or date); Values (number); Group by (text)',
-      '- grouped-bar: Grouped bar. Roles: Labels (text or date); Values (number); Group by (text)',
+      '- grouped-bar: Grouped bar. Roles: Labels (text or date); Values (number); Group by (text). Use several values for wide data, or one value with groupBy for long data.',
       '- split-bars: Split bars. Roles: Labels (text or date); Values (number); Group by (text)',
       '- lollipop: Lollipop. Roles: Labels (text); Values (number); Group by (text)',
       '- dot: Dot plot. Roles: Labels (text); Values (number); Group by (text)',
