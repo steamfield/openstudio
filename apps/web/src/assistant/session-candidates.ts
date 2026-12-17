@@ -92,7 +92,9 @@ export function createSessionCandidates(host: CandidatesHost) {
         running: false,
         building: undefined,
         items: local ? [local] : [],
-        error: local ? `${reason} OpenStudio suggested a chart from your columns.` : reason,
+        error: local
+          ? `${reason} OpenStudio suggested a chart from your columns.`
+          : `${reason} OpenStudio couldn’t find a chart for these columns.`,
         tone: 'warning',
         ...(!local && { retry: 'tryAgain' }),
       });

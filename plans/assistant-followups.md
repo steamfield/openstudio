@@ -48,8 +48,19 @@ Plan review clarified the two lifecycles, refusal and label checks, the shared l
 
 The author requested merge, cleanup and push after verification. Base 536cd61e.
 
-## Follow-ups
 
 The default action also offers a locally generated gallery choice if the model hits its limit or finishes without a usable suggestion. It shows the reason and leaves the original chart untouched. Typed requests keep their existing tools for more involved transformations. The browser suite now prebundles the two Markdown table dependencies to prevent a reload on first use.
 
 Acceptance uses the existing replacement operation. If a mapped field went missing the author gets its refusal and can revise the proposal. A change to the project drops a pending replacement. Only an attachment of the same project's map boundaries is exempt.
+
+The final review requested coverage for returning to a populated chart after sign-in. The browser case verifies that the editor restores the request without a model call, leaves the original rows visible and waits for Send. The same review found that a metadata lookup could replace the author’s source credit. A plan for the same dataset now retains the existing credit text. When the chart has no credit, accepting OpenData still adds the required provider credit. A mixed request explains that the assistant left the other chart edits unapplied. New conversation drops a pending review. The sharing controls distinguish public previews from current chart rows.
+
+The follow-up review confirmed the fixes. Its concern about missing viewer coverage is covered by the existing “shows the editor import refusal” case in find-data-session-endings.browser.test.tsx. That test caught a silent early exit. The editor now returns its own viewer refusal again. The fallback for a text-only answer, dismissal while a reply runs and the same-source credit behavior all have regression cases.
+
+Manual check at 1280 by 900 used a saved EIA chart with four source rows from one year. The browser replayed a model handoff and fresh OpenData results from a real public query for three years in Alabama. The 12-row replacement was visible for review before acceptance. Accepting added a Year column, the default suggestion chose a grouped line chart in one response and two Undo actions recovered the four-row chart. The 319-pixel assistant panel kept wide Markdown tables within their own scrolling frame. The live model used in the report was not available for a latency comparison.
+
+Only chart operations in a mixed batch trigger the note about deferred edits. With no numeric column, the gallery can have no suggestion. A browser test checks the explanation, retry action and unchanged chart in that case.
+
+## Follow-ups
+
+Model latency still depends on the chosen provider. The default suggestion limit bounds the number of requests, not provider response time.

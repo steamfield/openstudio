@@ -558,3 +558,32 @@ it('dismissing a suggestion warning lets a running chat reply finish', async () 
     .toHaveTextContent('Which states are in the table?Illinois and Wisconsin.');
   await expect.element(dismiss).not.toBeInTheDocument();
 });
+
+it('a text-only table without a local suggestion offers retry and leaves the table intact', async () => {
+  await findDataKeys();
+  stubFindDataModel([() => modelText('No chart available.')]);
+  const studio = await renderStudio({
+    project: pastedProject(dataTable([{ State: 'Illinois' }, { State: 'Wisconsin' }])),
+    hash: '#/data',
+  });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await panel
+    .getByRole('region', { name: 'Next step' })
+    .getByRole('button', { name: 'Suggest charts' })
+    .click();
+  const section = panel.getByRole('region', { name: 'Chart suggestions' });
+  await expect
+    .element(
+      section.getByText(
+        'The model didn’t suggest a chart. OpenStudio couldn’t find a chart for these columns.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect.element(section.getByRole('button', { name: 'Try again' })).toBeEnabled();
+  await expect
+    .element(section.getByRole('group', { name: 'Suggested charts' }))
+    .not.toBeInTheDocument();
+  await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+});
