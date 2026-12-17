@@ -17,7 +17,17 @@ import { canEncodeWebp } from '../../editor/commands/image-export';
 import { splitNoticeMessage } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
 import { effectiveImageOptions, selectImageSource } from '../../editor/state/selectors';
-import { Button, Checkbox, Field, Notice, NumberField, Section, Segmented, Select } from '../../ui';
+import {
+  Button,
+  Checkbox,
+  Field,
+  Notice,
+  NumberField,
+  Section,
+  type SectionProps,
+  Segmented,
+  Select,
+} from '../../ui';
 import { useImageMeasurement } from './useImageMeasurement';
 
 /** Explains a measured raster limit, including a figure that exceeds the limit at 1x. */
@@ -35,7 +45,11 @@ function presetMeta(preset: SizePreset): string | undefined {
 }
 
 /** The image section; settings belong to the editor session, rather than the chart. */
-export function ImageSection(): JSX.Element {
+export function ImageSection({
+  focusRequest,
+}: {
+  focusRequest?: SectionProps['focusRequest'];
+}): JSX.Element {
   const { state, dispatch, isTable, previewSpec, hasData, stalePreparation, exportImage } =
     useEditor();
   const stored = state.imageOptions;
@@ -95,7 +109,7 @@ export function ImageSection(): JSX.Element {
       : undefined;
   const scale = vector ? 1 : options.scale;
   return (
-    <Section title="Image">
+    <Section title="Image" focusRequest={focusRequest}>
       <Field
         label="Format"
         help={

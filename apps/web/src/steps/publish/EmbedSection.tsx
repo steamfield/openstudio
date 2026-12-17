@@ -15,11 +15,26 @@ import { splitNoticeMessage } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
 import { readSiteAddress, writeSiteAddress } from '../../editor/state/browser-settings';
 import { selectActionVariant } from '../../editor/state/selectors';
-import { Button, CodeBlock, Field, Notice, Section, Segmented, TextField } from '../../ui';
+import {
+  Button,
+  CodeBlock,
+  Field,
+  Notice,
+  Section,
+  type SectionProps,
+  Segmented,
+  TextField,
+} from '../../ui';
 import { GetTheData } from './GetTheData';
 
 /** Uses the published spec, so neither preview-year nor image controls alter the embed. */
-export function EmbedSection({ publication }: { publication?: Publication }): JSX.Element {
+export function EmbedSection({
+  publication,
+  focusRequest,
+}: {
+  publication?: Publication;
+  focusRequest?: SectionProps['focusRequest'];
+}): JSX.Element {
   const {
     state,
     hasData,
@@ -117,7 +132,7 @@ export function EmbedSection({ publication }: { publication?: Publication }): JS
     }
   }
   return (
-    <Section title="Embed">
+    <Section title="Embed" focusRequest={focusRequest}>
       <p className="type-body text-ink-2">
         A folder to upload to your own site: the page, the chart’s data, the script, the fonts and a
         fallback image.

@@ -304,3 +304,26 @@ test('a broken recipe pauses Publish checks and the reader row count', async () 
     .element(checks(studio).getByText(/What leaves with the chart/))
     .not.toBeInTheDocument();
 });
+
+test('Publish shortcuts reopen collapsed exports and move keyboard focus to the requested output', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  const navigation = studio.getByRole('navigation', { name: 'Publish options' });
+  for (const title of ['Image', 'Embed']) {
+    const heading = studio.getByRole('button', { name: title, exact: true });
+    await heading.click();
+    await expect.element(heading).toHaveAttribute('aria-expanded', 'false');
+    const jump = navigation.getByRole('button', { name: `Go to ${title}` });
+    (await jump.findElement()).focus();
+    await studio.userEvent.keyboard('{Enter}');
+    await expect.element(heading).toHaveFocus();
+    await expect.element(heading).toHaveAttribute('aria-expanded', 'true');
+  }
+  await navigation.getByRole('button', { name: 'Go to Reader data' }).click();
+  await expect
+    .element(studio.getByRole('group', { name: 'Published data', exact: true }))
+    .toHaveFocus();
+  await studio.userEvent.keyboard('{Tab}');
+  await expect
+    .element(studio.getByRole('button', { name: 'Download data', exact: true }))
+    .toHaveFocus();
+});

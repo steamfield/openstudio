@@ -2,7 +2,7 @@
 
 import type { Publication, ReaderTable } from '@openstudio/core/embed-document';
 import { columnPhrase, publishedSentence } from '@openstudio/core/shipped-data';
-import { type JSX, useState } from 'react';
+import { type JSX, type RefObject, useState } from 'react';
 import type { ExportFailure } from '../../editor/commands/downloads';
 import { splitNoticeMessage } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
@@ -13,7 +13,13 @@ function rowDescription(table: ReaderTable) {
 }
 
 /** States which columns and rows leave with the chart. */
-export function PublishedData({ publication }: { publication?: Publication }): JSX.Element {
+export function PublishedData({
+  publication,
+  dataRef,
+}: {
+  publication?: Publication;
+  dataRef: RefObject<HTMLFieldSetElement | null>;
+}): JSX.Element {
   const { state, downloadData } = useEditor();
   const disabled = state.exporting || !publication;
   const project = state.history.present;
@@ -25,7 +31,12 @@ export function PublishedData({ publication }: { publication?: Publication }): J
   const message = failure ? splitNoticeMessage(failure.message) : undefined;
   const run = () => setFeedback({ project, failure: downloadData() });
   return (
-    <fieldset aria-label="Published data" className="grid gap-2 p-3">
+    <fieldset
+      ref={dataRef}
+      tabIndex={-1}
+      aria-label="Published data"
+      className="grid gap-2 p-3 focus-visible:focus-ring-inset"
+    >
       {sentence && (
         <p className="type-body wrap-anywhere text-ink-2">
           <strong className="type-body-strong text-ink">
