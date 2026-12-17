@@ -1,12 +1,10 @@
 /** Opens separate charts from imported projects, samples and copies. */
 
 import type { Result } from '@openstudio/core/errors';
-import { applyOperation } from '@openstudio/core/operations/apply';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { withTheme } from '@openstudio/core/theme/chart-theme';
 import type { StudioTheme } from '@openstudio/core/theme/types';
-import { chartTitle } from '@openstudio/library/chart-record';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { chartHash, type EditorRoute } from '../../app/routes';
@@ -127,17 +125,6 @@ export async function chooseSample(deps: CommandDeps, id: string): Promise<Start
   ).then((result) => showStartFailure(deps, result));
 }
 
-function nameCopy(project: StudioProject) {
-  return applyOperation(
-    project,
-    {
-      name: 'document.rename',
-      input: { title: `Copy of ${chartTitle(project.spec)}` },
-    },
-    { now: Date.now, newId: () => crypto.randomUUID() },
-  );
-}
-
 /** Opens a copy of the project the editor displays. */
 export async function duplicateOpenChart(deps: CommandDeps): Promise<void> {
   const { chart } = deps;
@@ -145,12 +132,7 @@ export async function duplicateOpenChart(deps: CommandDeps): Promise<void> {
   const destination = chartDestination(chart);
   // The menu can commit a typed title just before calling Duplicate.
   await Promise.resolve();
-  const copy = nameCopy(deps.getState().history.present);
-  if (!copy.ok) {
-    if ('cause' in copy) console.error('Could not name the chart copy.', copy.cause);
-    deps.dispatch({ type: 'noticeShown', message: copy.message, tone: 'danger' });
-    return;
-  }
+  const snapshot = deps.getState().history.present;
   await chart.flush();
-  showStartFailure(deps, await startDocument(destination, copy.project, chart.route));
+  showStartFailure(deps, await startDocument(destination, snapshot, chart.route));
 }

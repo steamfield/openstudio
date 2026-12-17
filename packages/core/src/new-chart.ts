@@ -6,6 +6,7 @@ import { type ImportedData, importDelimited } from './document';
 import { IDENTITY_KEY } from './import/table';
 import { newProject, parseProject, type StudioProject } from './project';
 import { isPercentFormat } from './reading/numbers';
+import { STARTER_TITLE } from './starter-title';
 import { withTheme } from './theme/chart-theme';
 import type { ThemeInput } from './theme/types';
 
@@ -61,7 +62,7 @@ export function tableProject(imported: ImportedData, theme?: ThemeInput): Studio
     ),
     pagination: { pageSize: 10 },
     chrome: {
-      title: 'What does your data show?',
+      title: STARTER_TITLE,
     },
   });
   const project = theme ? withTheme(born, theme) : born;

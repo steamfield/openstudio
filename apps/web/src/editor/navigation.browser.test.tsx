@@ -164,16 +164,19 @@ test('Duplicate copies the displayed chart after another tab saves a newer versi
   await documentTrigger(studio).click();
   await studio.getByRole('button', { name: 'Duplicate', exact: true }).click();
 
+  await expect.poll(chartPrefix).not.toBe(`#/chart/${route.id}`);
   await expect
     .element(
       studio.getByRole('button', {
-        name: `Copy of ${SAMPLE_TITLE}, document menu`,
+        name: `${SAMPLE_TITLE}, document menu`,
         exact: true,
       }),
     )
     .toBeVisible();
   await expectCell(studio, 'revenue', 1, '280');
-  expect(chartPrefix()).not.toBe(`#/chart/${route.id}`);
+  const copy = parseAppRoute(location.hash);
+  if (copy.name !== 'chart') throw new Error('Expected the copy to open.');
+  expect((await store.get(copy.id))?.body).toBe(displayed.body);
   expect(location.hash).toBe(`${chartPrefix()}/data`);
   expect(await store.list()).toHaveLength(2);
   expect(await store.get(route.id)).toEqual({ meta: otherMeta, body: otherBody });

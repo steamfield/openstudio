@@ -8,6 +8,7 @@ import {
 import { redoLabel as nextRedoLabel, undoLabel as nextUndoLabel } from '@openstudio/core/history';
 import { preparationProblem } from '@openstudio/core/preparation';
 import { mapOf } from '@openstudio/core/spec-kind';
+import { starterTitleWarning } from '@openstudio/core/starter-title';
 import {
   createContext,
   type Dispatch,
@@ -179,6 +180,7 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
   }, [project, stalePreparation]);
   const failedChecks =
     selectFailedChecks(diagnostics) +
+    (!stalePreparation && starterTitleWarning(spec) ? 1 : 0) +
     (mapChecks && mapChecks !== 'pending' ? mapChecks.issues.length : 0);
   const saveBadge = selectSaveBadge(state);
   const primaryAction = selectPrimaryAction(state, route);

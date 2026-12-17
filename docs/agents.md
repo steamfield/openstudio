@@ -86,6 +86,7 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | `list_charts` | Lists up to 200 charts, optionally filtered by title, and marks the default visible target. |
 | `read_chart` | Chart ID, revision, editor link, theme, columns, settings, prepared rows, recipe and publication details. Values in identity and hidden columns are withheld; their names and types are not. |
 | `create_chart` | Makes a chart from CSV text or rows, taking the first suggested type unless one is named, and asks the visible editor tab to open it. A map type also takes `geography`. |
+| `duplicate_chart` | Saves an editable copy of a specific chart revision, optionally applying changes to the copy. Returns links to both charts. |
 | `change_chart` | Applies a list of operation calls as one all-or-nothing change. |
 | `replace_data` | Previews or [replaces source data](#replace-source-data). A risky replacement requires confirmation against the chart ID and revision. |
 | `list_operations` | The operations `change_chart` accepts and the input each one takes, by area. |
@@ -94,6 +95,25 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | `render_chart` | A PNG (default) or SVG at a size preset or explicit size, light or dark. |
 
 Agents change charts with the same operations as the in-app assistant, and `change_chart` accepts only the ones the assistant may use. Anything the agent makes can be opened and edited by hand, and anything you make can be changed by the agent.
+
+## Make an alternate without changing the original
+
+Use `read_chart` to get the source ID and revision. Send both to `duplicate_chart`. Omit `operations` to keep the public title and all the chart settings. To try a different headline on the copy, send a batch like this one.
+
+```json
+{
+  "id": "branches",
+  "revision": 1,
+  "operations": [
+    {"name":"document.rename","input":{"title":"Central leads library visits"}}
+  ],
+  "image": false
+}
+```
+
+The new chart keeps the complete source, including hidden columns, in the same library. It keeps the recipe, publication choices, styling, map and sequence. The assistant conversation stays with the original. A library title is public. Readers see it in the chart, images and embeds. If the title still says “What does your data show?”, Publish and `check_chart` flag it for review. The author can keep it, edit it or clear it.
+
+If the source has changed when the server reads it, read it again before trying another copy. Edits made after that read stay with the original. A refused batch creates nothing. A saved copy has its own ID, revision and editor link, even when its picture fails. The active tab stays on the original. If the connection drops before you get the reply, check `list_charts` for a new copy before retrying. Two charts can have the same title.
 
 ## Preview a credit and a note
 
@@ -354,7 +374,7 @@ Geography: us-states (bundled boundaries, not stored in the file). Match columns
 
 ## What the agent sees after a write
 
-Every write (`create_chart`, `change_chart`, `replace_data`) answers with the change labels, a text report of what was drawn, and usually a PNG of the chart. The picture is left out when the agent passes `image: false`, when the chart can't be drawn, or when a map has more than 4,000 shapes or 4 MB of boundaries, which take the server too long to draw with every write (the report then ends with a sentence saying so; call `render_chart` to draw it). The change is saved either way. `render_chart` refuses a map past 10,000 shapes or 10 MB, the largest upload the editor accepts. The report is measured with the same fonts the picture uses, so its facts about wrapped titles and hidden labels match what's in the image. For the thinning example above, the write returns the label "Add the step “Derived: thinned to 250 points”" and the note "945 → 250 prepared rows". A trimmed example, with an illustrative chart id and colors:
+Each of `create_chart`, `change_chart` and `replace_data` answers with the change labels, a text report of what was drawn, and usually a PNG of the chart. The picture is left out when the agent passes `image: false`, when the chart can't be drawn, or when a map has more than 4,000 shapes or 4 MB of boundaries, which take the server too long to draw with every write (the report then ends with a sentence saying so; call `render_chart` to draw it). The change is saved either way. `render_chart` refuses a map past 10,000 shapes or 10 MB, the largest upload the editor accepts. The report is measured with the same fonts the picture uses, so its facts about wrapped titles and hidden labels match what's in the image. For the thinning example above, the write returns the label "Add the step “Derived: thinned to 250 points”" and the note "945 → 250 prepared rows". A trimmed example, with an illustrative chart id and colors:
 
 ```text
 Set the title to “Revenue grew in every region”
@@ -383,7 +403,9 @@ A check that has a fix prints it as `Advice:` with the changes it would make. Th
 
 ## What you see in the editor
 
-A chart the agent creates opens in your visible editor tab, and the tab follows later changes without a reload. Each agent write becomes an Undo step labelled with the change and the client, such as "Set the title to “Revenue grew in every region” (Claude Code)" or "3 changes (Claude Code)". When the tab catches up on several writes at once, they become one step, labelled with the client only when one client made all of them. On the Visualize step, the inspector section the change touched opens so you can see the setting it moved, unless you're typing in the inspector.
+By default, `create_chart` opens the chart in your visible editor tab, and the tab follows later changes without a reload. Each agent write becomes an Undo step labelled with the change and the client, such as "Set the title to “Revenue grew in every region” (Claude Code)" or "3 changes (Claude Code)". When the tab catches up on several writes at once, they become one step, labelled with the client only when one client made all of them. On the Visualize step, the inspector section the change touched opens so you can see the setting it moved, unless you're typing in the inspector.
+
+To check an edit after reopening the chart, choose **Last agent edit** from the chart title menu. The server remembers the revision and a short description of each change in the most recent agent batch. The client supplies its own name. A later manual edit leaves the summary available. Anyone with access to that chart can read it. It expires when the server restarts, the entry is evicted or the chart is deleted. Opening it makes no edits.
 
 When the agent omits the ID, the server looks for a chart in a visible editor tab. With two tabs visible, that is the one you most recently brought to the front or switched to another chart. Hidden tabs don't count, and a tab that stops reporting (closed, crashed, or asleep) drops out after a minute.
 

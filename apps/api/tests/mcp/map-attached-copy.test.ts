@@ -17,7 +17,7 @@ import {
   textOf,
   workspace,
 } from './map.test-support';
-import { MAP_CAPTIONS } from './map-loader.test-support';
+import { MAP_CAPTIONS, STARTER_CHECK } from './map-loader.test-support';
 import { expectedPNG } from './render.test-support';
 
 afterEach(async () => {
@@ -92,7 +92,7 @@ test('check_chart reports a map from the attached copy: keyed rows raise no unma
         'Chart: full',
         'Revision: 1',
         report,
-        ...frames,
+        ...frames.map((frame) => `${frame}\n${STARTER_CHECK}`),
         '3 source rows. 3 of 3 names matched. 3 regions with values.',
       ].join('\n\n'),
     },
@@ -104,7 +104,9 @@ test('check_chart reports a map from the attached copy: keyed rows raise no unma
         'Chart: partial',
         'Revision: 1',
         report,
-        ...frames.map((frame) => `${frame}\nMap warning: 1 data row(s) have no map key.`),
+        ...frames.map(
+          (frame) => `${frame}\nMap warning: 1 data row(s) have no map key.\n${STARTER_CHECK}`,
+        ),
         '4 source rows. 3 of 4 names matched. 3 regions with values.\n1 not matched (“Atlantis”). Fix them with map.assignRegion, or leave them off with map.ignorePlace.',
       ].join('\n\n'),
     },

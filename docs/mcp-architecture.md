@@ -21,7 +21,7 @@ agent ──POST /mcp──▶ guards ─▶ mcpRoutes ─▶ McpServer (per req
 
 The request passes the same guards as the rest of the server: Host (421 for a foreign one) and Origin checks, a JSON content type, and under `--token` a bearer token (403 without it, never the editor's cookie page). `mcpRoutes` in `apps/api/src/mcp/server.ts` then picks the protocol era, creates an `McpServer`, registers every tool in `MCP_TOOLS`, and hands the request to the SDK's transport.
 
-Every handler runs through `runTool` in `run.ts`, which times the call, catches anything thrown, and writes the one `mcp.tool` log record. The handlers themselves live in three modules grouped by what they do to a chart: `chart-tools.ts` (list, read, create), `change-tools.ts` (change, replace data) and `inspect-tools.ts` (operations list, compute, check, render).
+Every handler runs through `runTool` in `run.ts`, which times the call, catches anything thrown, and writes the one `mcp.tool` log record. The handlers themselves live in modules grouped by what they do to a chart: `chart-tools.ts` (list, read, create), `duplicate-chart.ts` (copy a revision), `change-tools.ts` (change, replace data) and `inspect-tools.ts` (operations list, compute, check, render).
 
 ## Stateless, on purpose
 
@@ -36,6 +36,8 @@ A normal `read_chart` reports the resolved chart ID even if the caller used the 
 Agents change charts only through core operations, the same ones the editor's controls and the in-app assistant call. `change_chart` takes a list of operation calls and applies them with `applyOperation`; if any call is refused, nothing is written. `change_chart` accepts only operations the assistant may use (`assistantTools()`). `replace_data` is the one tool that calls an operation outside that list, `data.replaceData`, with its own input checks.
 
 Saves go through `saveChart` in `chart-target.ts`, which mirrors the HTTP chart routes: a store that derives its own metadata gets the body only, and the others get `deriveMeta`. Every save names the revision it was based on. When the editor saved in between, the store refuses with `StaleWriteError`, and `applyAndSave` reads the chart again and applies the same calls once more. A second collision goes back to the agent as a refusal. If the agent passed an explicit `revision` that is already stale, it is refused at once, because the agent asked for that exact base.
+
+`duplicate_chart` pins a single source read. It applies the same allowed calls to that detached project and passes only the project body to the destination save, with `expectedRevision: null`. This is a snapshot. The store has no two-ID transaction, so later source edits can finish before the copy saves. There is no retry or request to open a tab.
 
 `applyReplacement` runs inside this retry loop. On each attempt it validates mapping targets against the live project, applies `data.replaceData` once in memory, and calls core's `reviewReplacement` on the actual result. A prepared map gets its bundled boundaries on a temporary copy for review. A broken recipe gets a diagnosis without inspecting stale rows. The agent sees redacted review notices in place of the editor's operation notice.
 
@@ -64,6 +66,8 @@ Fonts are the 17 WOFF2 files in `packages/fonts`, imported by `apps/api/src/font
 ## The editor follows the agent
 
 Two server pieces connect the agent to the editor tab: the change events and presence.
+
+A reviewer who missed a live event can read `GET /_studio/v1/charts/{id}/last-agent-edit` with the usual chart credentials. The file store retains one bounded summary per recent chart in memory. Only the saved revision, the client’s self-reported name and safe descriptions reach this endpoint. It never serializes the operation arguments, undo labels or assistant record. An empty result is `{"edit":null}`.
 
 Agent changes ride local mode's existing change events. `change_chart` and `replace_data` save with an `origin` carrying the client's name and each change's label and spec path; `create_chart` saves without one, since a new chart has no history to label. The file store emits the origin with the write. One tab per browser holds `GET /_studio/v1/events` and relays its events to the other tabs, and `apps/web/src/charts/events-stream.ts` hands each to the chart session. The session reloads the chart and calls `outsideChartChanged`, which records one Undo step labelled by `outsideEditLabel` (the change label, or "N changes", then the client name). `useOutsideReveal` in `Shell.tsx` opens the inspector section of the last change that names one, on the Visualize step and not while focus is in the inspector. A tab with unsaved edits skips the reload, and its own next save meets the newer revision. If the tab skipped past several writes in one reload, the step keeps the agent's label only when one client made all of them.
 

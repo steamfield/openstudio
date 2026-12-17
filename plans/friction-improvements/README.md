@@ -2,9 +2,9 @@
 
 ## Progress and next work
 
-**Next up** · [RFC 09, QA 20](09-drafts.md#qa-20) at rank 24. Make clear when a library edit changes the public title. The [editing delivery](../deliver-friction-editing.md) completed ranks 19–23 and 26. The [output delivery](../deliver-friction-output.md) completed ranks 11–15, 18, 27 and 28.
+**In progress** · [RFC 09](09-drafts.md) covers ranks 24, 25, 33 and 35 in the [drafts delivery](../deliver-friction-drafts.md). The [editing delivery](../deliver-friction-editing.md) completed ranks 19–23 and 26. The [output delivery](../deliver-friction-output.md) completed ranks 11–15, 18, 27 and 28.
 
-As of 2026-12-17, **26 of 36 findings are done**. Of the rest, eight are planned, Product 3 needs validation and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request. The [refresh delivery](02-refresh.md#verification) completed ranks 8–10.
+As of 2026-12-17, **26 of 36 findings are done**. Of the rest, four are in progress, five are planned and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request. The [refresh delivery](02-refresh.md#verification) completed ranks 8–10.
 
 | Completed | Verified behavior | Remaining work in this RFC |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ The size estimates cover the first change in each group. Small means a local cha
 | 11 | [05 · Show what the first chart measures](05-first-chart.md) | Done | QA 8 · Small | A supported format corrects the percentage preset. Then fix misleading roles in the starter chart. |
 | 14 | [06 · Make table images and totals reconcile](06-table-output.md) | Done | QA 3 · Medium | A cropped image can mislead readers. Column selection already exists in OpenChart, so Studio can ship it independently. |
 | 20 | [08 · Make agent setup and commands discoverable](08-agent-discovery.md) | Done | QA 22 · Small | Describing the available commands removes repeated trial calls. Most clients can recover today without losing work. |
-| 24 | [09 · Keep copies separate and review agent edits](09-drafts.md) | Planned | QA 20 · Small | Label public titles immediately. Faithful copies need more storage and access checks, and review history needs validation. |
+| 24 | [09 · Keep copies separate and review agent edits](09-drafts.md) | In progress | QA 20 · Small | Label public titles immediately. Faithful copies need more storage and access checks, and review history needs validation. |
 | 29 | [10 · Resume a public-data task and verify its source](10-opendata.md) | Planned | QA 13 · Medium | Setup can strand a draft. The signed-in path is unverified and query retention needs explicit consent. |
 | 31 | [11 · Keep editing controls within reach](11-editor-navigation.md) | Planned | Product 7 · Small | The two Layout controls and the sequence launcher cause detours. Keep the editor's laptop scope. |
 
@@ -74,8 +74,8 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 | 21 | [QA 25](../friction-report.md#25-a-background-editor-is-described-as-absent) | AX | [08](08-agent-discovery.md#qa-25) | Explain how to target a background chart safely. | Done · A pinned credit edit landed on the hidden chart after a tab switch. |
 | 22 | [QA 26](../friction-report.md#26-the-command-to-start-an-agent-session-has-no-built-in-help) | AX | [08](08-agent-discovery.md#qa-26) | Show local CLI help without starting the server. | Done · The local binary and npm entry agree on both help forms and an invalid flag. |
 | 23 | [Product 6](../friction-report.md#product-6) | AX | [08](08-agent-discovery.md#product-6) | Report the saved theme and offer an accurate path to Broadsheet. | Done · Applied Broadsheet in Layout and read its name and ID after reload. |
-| 24 | [QA 20](../friction-report.md#20-renaming-a-working-copy-changes-the-public-headline) | UX + AX | [09](09-drafts.md#qa-20) | Make public title edits explicit and catch the starter question. | Planned |
-| 25 | [Product 4](../friction-report.md#product-4) | UX + AX | [09](09-drafts.md#product-4) | Save an editable alternate without recreating it from sampled rows. | Planned |
+| 24 | [QA 20](../friction-report.md#20-renaming-a-working-copy-changes-the-public-headline) | UX + AX | [09](09-drafts.md#qa-20) | Make public title edits explicit and catch the starter question. | In progress |
+| 25 | [Product 4](../friction-report.md#product-4) | UX + AX | [09](09-drafts.md#product-4) | Save an editable alternate without recreating it from sampled rows. | In progress |
 | 26 | [Product 2](../friction-report.md#product-2) | UX | [07](07-marks.md#product-2) | Use the clicked branch for Highlight and Text. | Done · Clicked Central with Lake first, then verified the highlight and note after sorting, rotation and reload. |
 | 27 | [QA 24](../friction-report.md#24-right-alignment-is-clipped-at-the-default-inspector-width) | UX | [06](06-table-output.md#qa-24) | Fit all four alignment choices in the inspector. | Done |
 | 28 | [Product 5](../friction-report.md#product-5) | UX | [05](05-first-chart.md#product-5) | Show the imported chart and name where each action leads. | Done |
@@ -83,9 +83,9 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 | 30 | [QA 16](../friction-report.md#16-the-opendata-handoff-loses-the-recipe-for-reproducing-a-chart) | UX + AX | [10](10-opendata.md#qa-16) | Accept the OpenData handoff and distinguish credit from query history. | Planned |
 | 31 | [Product 7](../friction-report.md#product-7) | UX | [11](11-editor-navigation.md#product-7) | Distinguish panel arrangement from chart appearance. | Planned |
 | 32 | [Product 10](../friction-report.md#product-10) | UX | [11](11-editor-navigation.md#product-10) | Explain sequence eligibility before opening the dialog. | Planned |
-| 33 | [QA 23](../friction-report.md#23-a-successful-backup-restore-leaves-duplicate-titles-with-no-visible-origin) | UX | [09](09-drafts.md#qa-23) | Identify restored copies without overwriting later work. | Planned |
+| 33 | [QA 23](../friction-report.md#23-a-successful-backup-restore-leaves-duplicate-titles-with-no-visible-origin) | UX | [09](09-drafts.md#qa-23) | Identify restored copies without overwriting later work. | In progress |
 | 34 | [QA 15](../friction-report.md#15-the-same-public-series-can-imply-two-different-time-intervals) | UX + AX | [10](10-opendata.md#qa-15) | Explain missing years per series and preserve imported axis choices. | Planned |
-| 35 | [Product 3](../friction-report.md#product-3) | UX + AX | [09](09-drafts.md#product-3) | Let a reviewer identify the last agent batch after a manual edit. | Validate |
+| 35 | [Product 3](../friction-report.md#product-3) | UX + AX | [09](09-drafts.md#product-3) | Let a reviewer identify the last agent batch after a manual edit. | In progress |
 | n/a | [QA 21](../friction-report.md#21-at-a-narrow-width-the-next-step-can-be-off-screen) | UX | [11](11-editor-navigation.md#qa-21) | Verify access below 1024 px. | Deferred until the laptop minimum changes. |
 
 ## Shared decisions and dependencies

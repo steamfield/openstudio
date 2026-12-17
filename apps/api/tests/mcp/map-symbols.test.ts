@@ -14,6 +14,7 @@ import {
   LOAD_FAILURE,
   MAP_CAPTIONS,
   outcome,
+  STARTER_CHECK,
   stored,
   textOf,
   unreachable,
@@ -26,13 +27,14 @@ afterEach(async () => {
 
 const SYMBOLS_CSV = 'City,Lat,Lon,Visits\nAustin,30.27,-97.74,5\nBoston,42.36,-71.06,9';
 
-/** The chart and phone sections of a US states symbol map report: 51 regions and no warning. */
+/** The chart and phone sections of a US states symbol map report: 51 regions and no join warning. */
 const symbolSizes = MAP_CAPTIONS.map((size) =>
   [
     size,
     'title: "What does your data show?"; 1 line',
     'Legend: "Visits", "9", "2"',
     'Map: 51 regions',
+    STARTER_CHECK,
   ].join('\n'),
 ).join('\n\n');
 
@@ -315,6 +317,7 @@ test('region symbols in the same place keep both markers without choropleth repa
         'title: "What does your data show?"; 1 line',
         'Legend: "Visits", "14", "2"',
         'Map: 51 regions',
+        STARTER_CHECK,
       ].join('\n'),
     ),
     'Matched 3 of 3 places; 0 not matched; 0 matching more than one region.',

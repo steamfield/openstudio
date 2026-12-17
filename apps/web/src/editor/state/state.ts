@@ -197,7 +197,7 @@ export interface EditorState {
    * route leaves its Visualize tab, so returning never replays it.
    */
   changeReveal: ChangeReveal | null;
-  /** A pointer-selected Inspector input, consumed after its section opens. Never saved. */
+  /** An explicit request to focus an inspector input, consumed after its section opens. Never saved. */
   focusRequest: { key: string; field: string } | null;
   /** Stable ids of notes the canonical layout could not place. */
   unplaced: string[];

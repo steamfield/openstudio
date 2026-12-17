@@ -419,10 +419,10 @@ test(
       if (new URL(request.url()).pathname === '/_studio/v1/charts' && request.method() === 'GET')
         relists.push(request.url());
     });
-    await chooseLibraryAction(page, 'Outside in both tabs', 'Rename');
-    const rename = page.getByRole('dialog', { name: 'Rename chart', exact: true });
-    await rename.getByRole('textbox', { name: 'Name', exact: true }).fill('Saved by the first tab');
-    await rename.getByRole('button', { name: 'Rename', exact: true }).click();
+    await chooseLibraryAction(page, 'Outside in both tabs', 'Edit chart title');
+    const rename = page.getByRole('dialog', { name: 'Edit chart title', exact: true });
+    await rename.getByRole('textbox', { name: 'Readers see this title', exact: true }).fill('Saved by the first tab');
+    await rename.getByRole('button', { name: 'Save title', exact: true }).click();
     await expect(list(other)).toHaveText(['Saved by the first tab']);
     expect(relists).toEqual([`${local.origin}/_studio/v1/charts`]);
     await local.stop();

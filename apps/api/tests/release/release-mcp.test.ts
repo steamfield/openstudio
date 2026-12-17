@@ -19,7 +19,7 @@ beforeAll(async () => {
   expect(built.status).toBe(0);
 }, 120_000);
 
-test('the packed binary lists all ten MCP tools', async () => {
+test('the packed binary lists all eleven MCP tools', async () => {
   const folder = await harness.temp();
   const binary = join(folder, 'openstudio');
   await copyFile(
@@ -49,6 +49,7 @@ test('the packed binary lists all ten MCP tools', async () => {
       'check_chart',
       'compute_rows',
       'create_chart',
+      'duplicate_chart',
       'list_chart_types',
       'list_charts',
       'list_operations',

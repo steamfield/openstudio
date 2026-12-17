@@ -137,7 +137,7 @@ test.each([
   } else {
     await documentTrigger(studio).click();
     await studio.getByRole('button', { name: 'Duplicate', exact: true }).click();
-    title = `Copy of ${SAMPLE_TITLE}`;
+    await expect.poll(() => parseAppRoute(location.hash)).not.toEqual(before);
   }
   await goToStep(studio, 'Visualize');
   await expectTheme(studio, false, title);

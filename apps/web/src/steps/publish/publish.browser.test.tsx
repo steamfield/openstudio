@@ -1,6 +1,8 @@
 import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
+import { newChartFromText } from '@openstudio/core/new-chart';
 import { stockPerformance } from '@openstudio/core/samples/data/index';
 import { brokenFilterChart } from '@openstudio/core/test/fixtures/broken-recipe';
+import { applyOk } from '@openstudio/core/test/fixtures/operation-assertions';
 import { csvParseRows } from 'd3-dsv';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { editorOver } from '../../charts/geography-editor.test-support';
@@ -54,6 +56,45 @@ async function publishTable(studio: Studio) {
   await openSample(studio, 'The details matter');
   await step(studio, /^Publish(, \d+ checks?)?$/).click();
 }
+
+test('Edit chart title focuses Title after the suggested Bar switches to authoring mode', async () => {
+  const table = newChartFromText('Branch,Loans\nLake,5000\nCentral,8700\nValley,2700');
+  const studio = await renderStudio({
+    hash: '#/publish',
+    project: applyOk(table, 'chartType.applyFirstSuggestion', {}).project,
+  });
+  await checks(studio).getByRole('button', { name: 'Edit chart title', exact: true }).click();
+  await expect.element(studio.getByRole('textbox', { name: 'Title', exact: true })).toHaveFocus();
+});
+
+test('Publish sends a starter title to the Title field and accepts a deliberately blank title', async () => {
+  const studio = await renderStudio({
+    hash: '#/publish',
+    project: newChartFromText('County,Trips\nAlameda,8\nButte,12'),
+  });
+  const warning = checks(studio).getByText(
+    'Readers will see the starter title “What does your data show?”',
+    { exact: true },
+  );
+  await expect.element(warning).toBeVisible();
+  await expect.element(step(studio, /^Publish/)).toHaveAccessibleName('Publish, 1 check');
+  await expect.element(checks(studio).getByText('1 open', { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Download data', exact: true }))
+    .toBeEnabled();
+  await checks(studio).getByRole('button', { name: 'Edit chart title', exact: true }).click();
+  const title = studio.getByRole('textbox', { name: 'Title', exact: true });
+  await expect.element(title).toHaveFocus();
+  await expect.element(title).toHaveValue('What does your data show?');
+  // Leaving the question in place keeps the same part selected on the next visit.
+  await step(studio, /^Publish/).click();
+  await checks(studio).getByRole('button', { name: 'Edit chart title', exact: true }).click();
+  await expect.element(title).toHaveFocus();
+  await title.fill('');
+  await step(studio, /^Publish/).click();
+  await expect.element(checks(studio).getByText('0 open', { exact: true })).toBeVisible();
+  await expect.element(warning).not.toBeInTheDocument();
+});
 
 test('the Publish deep link opens Checks with PNG selected for a chart', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
@@ -188,34 +229,26 @@ for (const slices of [14, 6]) {
     await step(studio, /^Publish(, \d+ checks?)?$/).click();
     const crowded = checks(studio).getByText(/^\d+ series compete for color\./);
     const checkRows = checks(studio).getByRole('listitem');
+    const starter = 'Readers will see the starter title “What does your data show?”';
     const advice = 'Alt text is automatic. Write one in Annotate.';
-    if (slices === 14) {
-      await expect
-        .element(crowded)
-        .toHaveTextContent(
-          '14 series compete for color. Highlight an authored focus or use small multiples.',
-        );
-      await expect.element(checkRows).toHaveLength(2);
-      await expect
-        .element(
-          checkRows
-            .nth(0)
-            .getByText(
-              '14 series compete for color. Highlight an authored focus or use small multiples.',
-              { exact: true },
-            ),
-        )
-        .toBeVisible();
-      await expect.element(checkRows.nth(1).getByText(advice, { exact: true })).toBeVisible();
-      await expect.element(checks(studio).getByText('1 open', { exact: true })).toBeVisible();
-      await expect.element(step(studio, /^Publish/)).toHaveAccessibleName('Publish, 1 check');
-    } else {
-      await expect.element(crowded).not.toBeInTheDocument();
-      await expect.element(checkRows).toHaveLength(1);
-      await expect.element(checkRows.nth(0).getByText(advice, { exact: true })).toBeVisible();
-      await expect.element(checks(studio).getByText('0 open', { exact: true })).toBeVisible();
-      await expect.element(step(studio, /^Publish/)).toHaveAccessibleName('Publish');
-    }
+    const expected =
+      slices === 14
+        ? [
+            starter,
+            '14 series compete for color. Highlight an authored focus or use small multiples.',
+            advice,
+          ]
+        : [starter, advice];
+    await expect.element(checkRows).toHaveLength(expected.length);
+    for (const [index, text] of expected.entries())
+      await expect.element(checkRows.nth(index).getByText(text, { exact: true })).toBeVisible();
+    if (slices === 6) await expect.element(crowded).not.toBeInTheDocument();
+    await expect
+      .element(checks(studio).getByText(slices === 14 ? '2 open' : '1 open', { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(step(studio, /^Publish/))
+      .toHaveAccessibleName(slices === 14 ? 'Publish, 2 checks' : 'Publish, 1 check');
   });
 }
 

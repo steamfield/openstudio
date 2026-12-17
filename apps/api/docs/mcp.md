@@ -6,7 +6,7 @@ Each request gets a new server and tool context. The modern leg serves revision
 responses and no session id. GET, DELETE, PUT and PATCH return 405. POST bodies are
 limited to 4 MiB and parsed once. Malformed JSON returns a JSON-RPC parse error at 400.
 
-All ten tools work. `render_chart` returns PNG or SVG without a browser, and
+`render_chart` returns PNG or SVG without a browser, and
 writes add a PNG after a report measured with the bundled fonts (`image: false`
 skips the picture). How the pieces fit, including presence and how the editor
 follows an agent, is in [MCP architecture](../../../docs/mcp-architecture.md);
@@ -26,6 +26,7 @@ what an author sees is in [Working with an agent](../../../docs/agents.md).
 | `src/mcp/operation-areas.ts` | Operation areas and filtering from the assistant allowlist |
 | `src/mcp/theme-summary.ts` | Saved theme reference and directions for switching themes in the editor |
 | `src/mcp/chart-tools.ts` | `list_chart_types`, `list_charts`, `read_chart`, `create_chart` |
+| `src/mcp/duplicate-chart.ts` | `duplicate_chart` takes a pinned snapshot and writes only the new ID |
 | `src/mcp/change-tools.ts` | `change_chart`, `replace_data`, and `applyAndSave` (apply, save, one retry) |
 | `src/mcp/inspect-tools.ts` | `list_operations`, `compute_rows`, `check_chart`, `render_chart` |
 | `src/mcp/render.ts` | Font measurement, fallback reporting, PNG and SVG rendering |
@@ -34,8 +35,7 @@ what an author sees is in [Working with an agent](../../../docs/agents.md).
 
 Add a descriptor to `MCP_TOOLS` with `z` from `@hono/zod-openapi`. Use a strict
 object schema. In one to three sentences, tell the model what the tool does,
-what it returns and when to use it. Keep behavior in the chart, change or inspect
-tool module. Registration must call `runTool`.
+what it returns and when to use it. Keep behavior in the module that owns the tool. Registration must call `runTool`.
 
 Read charts with `readLiveChart`: trashed charts count as missing. Save with
 `saveChart`, which matches the HTTP route's `deriveMeta` branch and requires an

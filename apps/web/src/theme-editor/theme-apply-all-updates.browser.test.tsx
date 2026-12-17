@@ -62,13 +62,20 @@ test('saves a theme update to three user-created Herald charts and reopens the n
     .element(studio.getByRole('button', { name: 'Undo', exact: true }))
     .toHaveAccessibleDescription('Apply theme “Herald”');
   await renameDocument(studio, 'First chart');
-  for (const title of ['Second chart', 'Third chart']) {
+  for (const [original, title] of [
+    ['First chart', 'Second chart'],
+    ['Second chart', 'Third chart'],
+  ]) {
+    const before = location.hash;
     await documentTrigger(studio).click();
     await studio
       .getByRole('dialog')
       .getByRole('button', { name: 'Duplicate', exact: true })
       .click();
-    await expect.element(documentTrigger(studio)).toHaveAccessibleName(/^Copy of /);
+    await expect.poll(() => location.hash).not.toBe(before);
+    await expect
+      .element(documentTrigger(studio))
+      .toHaveAccessibleName(`${original}, document menu`);
     await renameDocument(studio, title);
   }
   await studio.getByRole('tab', { name: 'Layout', exact: true }).click();

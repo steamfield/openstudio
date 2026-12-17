@@ -232,6 +232,7 @@ test.each([false, true])('Docker exposes MCP only with token (token=%s)', async 
         'list_charts',
         'read_chart',
         'create_chart',
+        'duplicate_chart',
         'change_chart',
         'replace_data',
         'list_operations',

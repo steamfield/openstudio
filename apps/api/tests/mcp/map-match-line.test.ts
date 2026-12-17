@@ -15,6 +15,7 @@ import {
   MAP_CAPTIONS,
   matchLineFor,
   outcome,
+  STARTER_CHECK,
   serverWithLoader,
   stored,
   textOf,
@@ -144,6 +145,7 @@ test('create_chart matches a county table on its County and State columns, so sa
       'title: "What does your data show?"; 1 line',
       'Legend: "Rate", "2.20", "3", "4", "5", "6.10", "No data"',
       'Map: 3142 regions',
+      STARTER_CHECK,
     ].join('\n');
   const matchLine = '5 source rows. 5 of 5 names matched. 5 regions with values.';
   expect(outcome(created)).toEqual({
@@ -190,7 +192,9 @@ test('the regions with a value increase after assignment and again after combini
   );
   expect(textOf(created).split('\n\n').slice(-4)).toEqual([
     'Map showing 51 regions. 4 have quantitative data. Color ramp from 35 to 120.',
-    ...frames.map((frame) => `${frame}\nMap warning: 1 data row(s) have no map key.`),
+    ...frames.map(
+      (frame) => `${frame}\nMap warning: 1 data row(s) have no map key.\n${STARTER_CHECK}`,
+    ),
     [
       '7 source rows. 5 of 6 names matched. 4 regions with values.',
       '1 not matched (“Texs” (maybe Texas (48))). Fix them with map.assignRegion, or leave them off with map.ignorePlace.',
@@ -209,14 +213,14 @@ test('the regions with a value increase after assignment and again after combini
       .slice(-4);
   expect(await change('map.assignRegion', { place: 'Texs', featureId: 'Texas' })).toEqual([
     'Map showing 51 regions. 5 have quantitative data. Color ramp from 35 to 120.',
-    ...frames,
+    ...frames.map((frame) => `${frame}\n${STARTER_CHECK}`),
     `7 source rows. 6 of 6 names matched. 5 regions with values.\n${repeated}`,
   ]);
   expect(
     await change('data.setSummary', { groupby: ['State'], field: 'Applications', op: 'sum' }),
   ).toEqual([
     'Map showing 51 regions. 6 have quantitative data. Color ramp from 35 to 120.',
-    ...frames,
+    ...frames.map((frame) => `${frame}\n${STARTER_CHECK}`),
     '7 source rows. 6 of 6 names matched. 6 regions with values.',
   ]);
   const { project } = await readLiveChart(context, 'chart-1');

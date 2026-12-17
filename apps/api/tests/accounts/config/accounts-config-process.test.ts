@@ -268,6 +268,7 @@ async function connectAgent(origin: string, code: string) {
       'list_charts',
       'read_chart',
       'create_chart',
+      'duplicate_chart',
       'change_chart',
       'replace_data',
       'list_operations',
