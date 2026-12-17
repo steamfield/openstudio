@@ -46,10 +46,10 @@ export interface SectionProps {
   defaultExpanded?: boolean;
   /** The section body, usually {@link Field} rows. Hidden while collapsed. */
   children: ReactNode;
-  /** A pointer-selected field when this section has no selection mark. */
+  /** Expand the section and focus its heading, a named field or a specific control. */
   focusRequest?:
     | SectionMark['focus']
-    | { key: string; target: RefObject<HTMLElement | null>; onHandled(): void };
+    | { key: string; target: RefObject<HTMLElement | null> | 'trigger'; onHandled(): void };
 }
 
 const HEAD_CLASSES =
@@ -58,11 +58,13 @@ const HEAD_CLASSES =
   'data-focus-visible:focus-ring-inset';
 
 function SectionHead({
+  triggerRef,
   title,
   meta,
   isExpanded,
   mark,
 }: Pick<SectionProps, 'title' | 'meta'> & {
+  triggerRef: RefObject<HTMLButtonElement | null>;
   isExpanded: boolean;
   mark: SectionMark | null;
 }) {
@@ -94,7 +96,7 @@ function SectionHead({
           flash?.onFlashEnd?.();
       }}
     >
-      <AriaButton slot="trigger" className={HEAD_CLASSES}>
+      <AriaButton ref={triggerRef} slot="trigger" className={HEAD_CLASSES}>
         <span
           className={classes(
             'text-muted transition-transform duration-fast ease-out',
@@ -125,6 +127,7 @@ export function Section({
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [revealed, setRevealed] = useState<string | undefined>(undefined);
   const [flashKey, setFlashKey] = useState<string | undefined>(undefined);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const section = useRef<HTMLDivElement>(null);
   const revealKey = mark?.revealKey ?? focusRequest?.key;
   if (revealKey !== revealed) {
@@ -142,7 +145,10 @@ export function Section({
     // disclosure's expansion finish, and cancel when a newer selection or chart replaces it.
     const frame = requestAnimationFrame(() => {
       if ('target' in focus) {
-        focus.target.current?.focus();
+        if (focus.target === 'trigger') {
+          triggerRef.current?.scrollIntoView({ block: 'start' });
+          triggerRef.current?.focus({ preventScroll: true });
+        } else focus.target.current?.focus();
         focus.onHandled();
         return;
       }
@@ -192,6 +198,7 @@ export function Section({
             // A new flash remounts the head so its animation plays again; clearing a played flash
             // keeps the head, and the focus inside it.
             key={flashKey}
+            triggerRef={triggerRef}
             title={title}
             meta={meta}
             isExpanded={isExpanded}

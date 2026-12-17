@@ -96,7 +96,8 @@ test('replacing the charts directory re-arms watching and later writes emit once
 
 test('close prevents a nameless scan from scheduling refreshes or index writes afterwards', async () => {
   const f = await fixture();
-  await f.drain();
+  // The seed was saved before watching began. Stop before the first write so only the
+  // explicit scan below can see it, without waiting for an unrelated filesystem event.
   f.watcher.close();
   const stream = await f.connect();
   await fs.writeFile(

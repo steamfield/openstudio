@@ -15,6 +15,7 @@ import { sequenceWithheld } from '@openstudio/core/sequence';
 import { isChartId } from '@openstudio/library/chart-id';
 import { readLiveChart, resolveChartId, saveChart } from './chart-target';
 import { geographySummary } from './geography-summary';
+import { publicationSummary } from './publication-summary';
 import { chartLinkLine, operationFailure, textResult, thrownFailure, writeResult } from './results';
 import { rowsText } from './rows-csv';
 import type { ToolContext } from './run';
@@ -104,6 +105,7 @@ export async function readChart(input: unknown, context: ToolContext): Promise<C
       );
     return textResult(
       renderContext(built),
+      publicationSummary(project),
       geographySummary(project) ?? '',
       `Revision: ${revision}`,
       chartLinkLine(context.origin, target),

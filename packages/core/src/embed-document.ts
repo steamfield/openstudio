@@ -170,6 +170,36 @@ function shippedSpec(project: StudioProject, shipped: ShippedData): SupportedSpe
 export const UNATTACHED_EXPORT_REFUSAL =
   "The map hasn't loaded yet. Press Try again on the map, then export.";
 
+function embedContent(project: StudioProject, shipped: ShippedData) {
+  const map = mapOf(project.spec);
+  if (map && isUnattached(map.geo.features))
+    throw new ProjectFormatError(UNATTACHED_EXPORT_REFUSAL);
+  const columns = embedColumns(shipped);
+  if (Array.isArray(project.published?.columns)) {
+    const missing = chartColumns(project.spec).find((field) => !columns.has(field));
+    if (missing) throw new EmbedRefusedError(missing);
+  }
+  const spec = shippedSpec(project, shipped);
+  const sequence = publishedSequence(project, spec);
+  return { spec, sequence };
+}
+
+/**
+ * Project one current revision. The reader CSV remains available when only the embed is refused.
+ * @throws {ProjectFormatError} When a broken recipe leaves stale rows in the spec.
+ */
+export function projectEmbed(project: StudioProject) {
+  requireCurrentRows(project);
+  const shipped = shippedData(project);
+  try {
+    return { shipped, embed: embedContent(project, shipped) };
+  } catch (error) {
+    if (error instanceof EmbedRefusedError || error instanceof ProjectFormatError)
+      return { shipped, embed: error };
+    throw error;
+  }
+}
+
 /**
  * Builds the embed document from the project's spec (not the preview-year spec) and shipped data.
  * @throws {EmbedRefusedError} When an explicit published column list omits a column the spec reads.
@@ -177,19 +207,10 @@ export const UNATTACHED_EXPORT_REFUSAL =
  * @throws {ProjectFormatError} From {@link requireCurrentRows} when a broken recipe left the previous rows in the spec.
  */
 export function embedDocument(project: StudioProject, input: EmbedDocumentInput): EmbedDocument {
-  requireCurrentRows(project);
-  const map = mapOf(project.spec);
-  if (map && isUnattached(map.geo.features))
-    throw new ProjectFormatError(UNATTACHED_EXPORT_REFUSAL);
-  const shipped = shippedData(project);
-  const columns = embedColumns(shipped);
-  if (Array.isArray(project.published?.columns)) {
-    const missing = chartColumns(project.spec).find((field) => !columns.has(field));
-    if (missing) throw new EmbedRefusedError(missing);
-  }
-  const spec = shippedSpec(project, shipped);
+  const { shipped, embed } = projectEmbed(project);
+  if (embed instanceof Error) throw embed;
+  const { spec, sequence } = embed;
   const chart = chartOf(spec);
-  const sequence = publishedSequence(project, spec);
   const title = imageTitle(project);
   const subtitle = text(spec.chrome?.subtitle);
   return {

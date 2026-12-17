@@ -243,3 +243,21 @@ test('a current check fix reports the missing title it tried to remove', () => {
     message: 'Patch operation 0 at "/chrome/title" failed: Edit target no longer exists.',
   });
 });
+
+test('Publish distinguishes the CSV from the symbol rows that match regions', async () => {
+  const { pastedTable, symbolMapOf, STATE_VISITS } = await import(
+    '@openstudio/core/test/fixtures/symbol-map-tables'
+  );
+  const map = symbolMapOf(pastedTable([...STATE_VISITS, { State: 'Atlantis', Visits: 33 }]));
+  const studio = await renderStudio({
+    hash: '#/publish',
+    project: { ...map, geography: { ...map.geography, source: { kind: 'embedded' } } },
+  });
+  const data = studio.getByRole('group', { name: 'Published data' });
+  await expect
+    .element(data.getByText('Publish CSV: State and Visits columns, 5 rows.', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(data.getByText('Embed points: Visits and State columns, 4 rows.', { exact: true }))
+    .toBeVisible();
+});

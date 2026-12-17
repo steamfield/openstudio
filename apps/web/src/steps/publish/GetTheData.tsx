@@ -1,16 +1,19 @@
-import { shippedData } from '@openstudio/core/shipped-data';
+import type { Publication } from '@openstudio/core/publication';
+import { columnPhrase } from '@openstudio/core/shipped-data';
 import { useId } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
 import { Checkbox, Switch } from '../../ui';
 
 /** Controls the columns readers can download from the embed. */
-export function GetTheData() {
-  const { state, apply } = useEditor();
-  const project = state.history.present;
-  const { columns: shipped, offerableColumns: columns } = shippedData(project);
-  const selected = project.published?.getTheData;
-  const checked = columns.filter((column) => selected?.includes(column));
-  const on = checked.length > 0;
+export function GetTheData({ publication }: { publication: Publication }) {
+  const { apply } = useEditor();
+  const {
+    shipped: { columns: shipped, offerableColumns: columns },
+    offer,
+    embed,
+  } = publication;
+  const checked = typeof offer === 'string' ? [] : offer.columns;
+  const on = offer !== 'off';
   const emptyId = useId();
   const lastId = useId();
 
@@ -20,7 +23,9 @@ export function GetTheData() {
         label="Get the data"
         value={on}
         isDisabled={!on && shipped.length === 0}
-        aria-describedby={!on && shipped.length === 0 ? emptyId : undefined}
+        aria-describedby={
+          offer === 'unavailable' || (!on && shipped.length === 0) ? emptyId : undefined
+        }
         onChange={(value) =>
           value
             ? apply({ name: 'published.setGetTheData', input: { columns: shipped } })
@@ -30,6 +35,11 @@ export function GetTheData() {
       {!on && shipped.length === 0 && (
         <p id={emptyId} className="type-caption text-muted">
           Choose fields for the chart in Visualize, or import a project that publishes columns.
+        </p>
+      )}
+      {offer === 'unavailable' && (
+        <p id={emptyId} className="type-caption text-muted">
+          No selected columns are available. Choose a column or turn off Get the data.
         </p>
       )}
       {on && (
@@ -63,9 +73,14 @@ export function GetTheData() {
               </p>
             )}
           </fieldset>
-          <p className="type-caption text-muted">
-            Readers get these columns as a CSV file from a link under the chart.
-          </p>
+          {typeof offer !== 'string' && (
+            <p className="type-caption wrap-anywhere text-muted">
+              {embed instanceof Error
+                ? 'Once the embed is available, Get the data will offer'
+                : 'Get the data offers'}{' '}
+              the {columnPhrase(offer.columns)}, {offer.rows} {offer.rows === 1 ? 'row' : 'rows'}.
+            </p>
+          )}
         </>
       )}
     </div>

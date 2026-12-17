@@ -184,6 +184,7 @@ test('MCP takes the bearer from the site origin and links charts at the public o
           type: 'text',
           text: [
             renderContext(buildAssistantContext(parseProject(chart.body), { sendRows: true })),
+            'Publication (inChart means present in prepared data).\nPublish CSV: 30 rows, "year", "revenue", "company".\nEmbed: 30 rows, "year", "revenue", "company".\nGet the data: off.\nStays in the project: none.',
             'Revision: 1',
             `Editor: ${ORIGIN}/#/chart/public-chart`,
           ].join('\n\n'),

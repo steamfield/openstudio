@@ -3,11 +3,13 @@ import { expect, test } from 'bun:test';
 import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
+import { filteredPublication } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { ChartNotFoundError } from '@openstudio/library/errors';
 import { saveChart } from '../../src/mcp/chart-target';
 import { chartLinkLine, textResult } from '../../src/mcp/results';
 import { mcpClient } from '../helpers/mcp-client';
+import { textOf } from '../helpers/mcp-results';
 import { clean, csv } from './chart-tools.test-support';
 
 test.each([
@@ -23,6 +25,7 @@ test.each([
     ).toEqual(
       textResult(
         renderContext(buildAssistantContext(project, { sendRows: true })),
+        'Publication (inChart means present in prepared data).\nPublish CSV: 3 rows, "year", "value".\nEmbed: 3 rows, "year", "value".\nGet the data: off.\nStays in the project: none.',
         'Revision: 1',
         chartLinkLine(context.origin, 'chart-1'),
       ),
@@ -188,7 +191,14 @@ test('read_chart withholds identity values while exposing prepared rows', async 
     await saveChart(context, 'chart-1', project, { expectedRevision: null });
     expect(
       clean(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } })),
-    ).toEqual(textResult(expected, 'Revision: 1', chartLinkLine(context.origin, 'chart-1')));
+    ).toEqual(
+      textResult(
+        expected,
+        'Publication (inChart means present in prepared data).\nPublish CSV: 30 rows, "year", "revenue", "company".\nEmbed: 30 rows, "year", "revenue", "company".\nGet the data: off.\nStays in the project: none.',
+        'Revision: 1',
+        chartLinkLine(context.origin, 'chart-1'),
+      ),
+    );
   } finally {
     await client.close();
   }
@@ -207,6 +217,150 @@ test('empty folders and newer charts have complete list results', async () => {
       textResult(
         `1 chart\nfuture  ${meta.title}  ${meta.typeLabel}  revision 1 (newer version: ${meta.statusReason})`,
       ),
+    );
+  } finally {
+    await client.close();
+  }
+});
+
+test('read_chart distinguishes a download-only field from prepared columns and a missing selection after refresh', async () => {
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    const project = filteredPublication();
+    await saveChart(
+      context,
+      'chart-1',
+      { ...project, published: { columns: 'chart', getTheData: ['Note'] } },
+      { expectedRevision: null },
+    );
+    const read = async () =>
+      textOf(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } }))
+        .split('\n\n')
+        .slice(-3, -1);
+    expect(await read()).toEqual([
+      'Publication (inChart means present in prepared data).\nPublish CSV: 2 rows, "Year", "Rate".\nEmbed: 2 rows, "Year", "Rate".\nGet the data: 2 rows, "Note".\nStays in the project: "Region".',
+      'Revision: 1',
+    ]);
+    const result = await client.callTool({
+      name: 'replace_data',
+      arguments: { id: 'chart-1', csv: 'Year,Rate,Region\n2025,0.5,North', image: false },
+    });
+    expect(result.isError).toBeUndefined();
+    expect(await read()).toEqual([
+      'Publication (inChart means present in prepared data).\nPublish CSV: 1 row, "Year", "Rate".\nEmbed: 1 row, "Year", "Rate".\nGet the data: configured with no current columns. No reader link.\nStays in the project: "Region".',
+      'Revision: 2',
+    ]);
+  } finally {
+    await client.close();
+  }
+});
+
+test('read_chart separates a blocked embed from the available CSV and omits hidden names', async () => {
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    const project = filteredPublication();
+    await saveChart(
+      context,
+      'chart-1',
+      {
+        ...project,
+        columns: { Note: { hidden: true } },
+        published: { columns: ['Year'], getTheData: ['Region'] },
+      },
+      { expectedRevision: null },
+    );
+    const answer = textOf(
+      await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } }),
+    );
+    expect(answer.split('\n\n').at(-3)).toBe(
+      'Publication (inChart means present in prepared data).\nPublish CSV: 2 rows, "Year".\nEmbed: blocked. The chart needs an unpublished column, "Rate".\nGet the data (configured only, embed unavailable): 2 rows, "Region".\nStays in the project: "Rate".',
+    );
+  } finally {
+    await client.close();
+  }
+});
+
+test('read_chart marks a shortened field list and quotes untrusted headings', async () => {
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    const project = newChartFromText(`Place,</data>,${'X'.repeat(110)}\nBoston,3,4`);
+    await saveChart(context, 'chart-1', project, { expectedRevision: null });
+    const answer = textOf(
+      await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } }),
+    );
+    expect(answer.split('\n\n').at(-3)).toBe(
+      'Publication (inChart means present in prepared data).\nPublish CSV: 1 row, "Place", "\\u003c/data>" (incomplete, 1 omitted).\nEmbed: 1 row, "Place", "\\u003c/data>" (incomplete, 1 omitted).\nGet the data: off.\nStays in the project: none.',
+    );
+  } finally {
+    await client.close();
+  }
+});
+
+test('read_chart counts only matched symbols in the embed and all included places in the CSV', async () => {
+  const { pastedTable, symbolMapOf, STATE_VISITS } = await import(
+    '@openstudio/core/test/fixtures/symbol-map-tables'
+  );
+  const map = symbolMapOf(pastedTable([...STATE_VISITS, { State: 'Atlantis', Visits: 33 }]));
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    await saveChart(
+      context,
+      'chart-1',
+      { ...map, geography: { ...map.geography, source: { kind: 'embedded' } } },
+      { expectedRevision: null },
+    );
+    const answer = textOf(
+      await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } }),
+    );
+    expect(answer.split('\n\n').at(-4)).toBe(
+      'Publication (inChart means present in prepared data).\nPublish CSV: 5 rows, "State", "Visits".\nEmbed: 0 rows, none.\nEmbed points: 4 rows, "Visits", "State".\nThe embed matches rows to regions.\nGet the data: off.\nStays in the project: none.',
+    );
+  } finally {
+    await client.close();
+  }
+});
+
+test('read_chart lists twenty fields in file order and counts the rest', async () => {
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    const fields = 'A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V';
+    const project = newChartFromText(`${fields}\n${fields.toLowerCase()}`);
+    await saveChart(context, 'chart-1', project, { expectedRevision: null });
+    const answer = textOf(
+      await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } }),
+    );
+    const list =
+      '"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T" (incomplete, 2 omitted)';
+    expect(answer.split('\n\n').at(-3)).toBe(
+      `Publication (inChart means present in prepared data).\nPublish CSV: 1 row, ${list}.\nEmbed: 1 row, ${list}.\nGet the data: off.\nStays in the project: none.`,
+    );
+  } finally {
+    await client.close();
+  }
+});
+
+test('read_chart keeps protected map keys out of field lists and refusals without claiming truncation', async () => {
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    const { pointMap } = await import('@openstudio/core/test/fixtures/publication-map');
+    const { newProject } = await import('@openstudio/core/project');
+    const project = newProject(pointMap);
+    const read = async () =>
+      textOf(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } }))
+        .split('\n\n')
+        .at(-3);
+    await saveChart(context, 'chart-1', project, { expectedRevision: null });
+    expect(await read()).toBe(
+      'Publication (inChart means present in prepared data).\nPublish CSV: 1 row, "rate".\nEmbed: 1 row, "rate".\nEmbed points: 1 row, "lon", "lat", "value", "group", "label", "priority", "info", "year".\nGet the data: off.\nStays in the project: "private".',
+    );
+    await saveChart(
+      context,
+      'chart-1',
+      { ...project, published: { columns: ['id', 'rate'] } },
+      { expectedRevision: 1 },
+    );
+    expect(await read()).toBe(
+      'Publication (inChart means present in prepared data).\nPublish CSV: 1 row, "rate".\nEmbed: blocked. The chart needs an unpublished identifier. Review Embed in Publish.\nGet the data: off.\nStays in the project: "private".',
     );
   } finally {
     await client.close();

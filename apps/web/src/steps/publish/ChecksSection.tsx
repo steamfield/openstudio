@@ -2,16 +2,16 @@
 
 import type { DesignDiagnostic, SpecPatch, TableSpec } from '@opendata-ai/openchart-core';
 import { tableOf } from '@openstudio/core/spec-kind';
-import { type JSX, useId } from 'react';
+import { type JSX, type ReactNode, useId } from 'react';
 import { useKeyPresent } from '../../assistant/key-present';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, Section } from '../../ui';
 import { checkContext, checkMessage } from './checks';
-import { PublishedData } from './PublishedData';
 import { useImageLinkCheck } from './useImageLinkCheck';
 
 /** Props for {@link ChecksSection}. @throws Never. */
 export interface ChecksSectionProps {
+  children: ReactNode;
   /** The checks the preview reported. */
   diagnostics: DesignDiagnostic[];
   /** How many of them failed. */
@@ -171,6 +171,7 @@ function TableCheckList({
 
 /** The checks section. @throws Never. */
 export function ChecksSection({
+  children,
   diagnostics,
   failedChecks,
   onPreview,
@@ -190,7 +191,7 @@ export function ChecksSection({
             Repair the recipe to check the chart and see which rows readers will receive.
           </p>
         </Section>
-        <PublishedData />
+        {children}
       </section>
     );
   const table = tableOf(spec);
@@ -222,7 +223,7 @@ export function ChecksSection({
           />
         )}
       </Section>
-      <PublishedData />
+      {children}
     </section>
   );
 }

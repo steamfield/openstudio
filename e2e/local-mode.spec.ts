@@ -1,7 +1,10 @@
+import { execFileSync } from 'node:child_process';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type Page, type Request } from '@playwright/test';
 import type { LocalServer } from '../apps/web/src/test/local-server-process';
+import { folderOf } from './support/embed';
+import { downloadOf, textOf } from './support/fixtures';
 import { openEditor } from './support/shell';
 import { chooseLibraryAction, renameOpenChart } from './support/library';
 import { goToTab } from './support/steps';
@@ -37,6 +40,74 @@ test('a chart created in the editor survives reload as a complete pretty file', 
     'Created on disk',
   );
   expect(await readFile(join(local.folder, 'charts', `${id}.studio.json`), 'utf8')).toBe(expected);
+});
+
+// Boundary: compare the MCP answer for the saved revision with the editor's actual ZIP and CSV.
+test('read_chart follows the reader download through selection, refresh and turning it off', async ({
+  page,
+  local,
+}) => {
+  const call = (tool: string, input: object) =>
+    execFileSync(
+      'bun',
+      [
+        'apps/api/scripts/mcp.ts', '--url', `${local.origin}/mcp`, '--folder', local.folder,
+        'call', tool, JSON.stringify(input),
+      ],
+      { encoding: 'utf8' },
+    );
+  const created = call('create_chart', {
+    type: 'bar',
+    csv: 'State,2023,2024\nMaryland,98461,101652\nUtah,91750,93421',
+    image: false,
+  });
+  const id = /^Chart: (.+)$/m.exec(created)?.[1];
+  if (!id) throw new Error(created);
+  const publish = `/#/chart/${id}/publish`;
+  const toggle = page
+    .getByRole('group', { name: 'Embed', exact: true })
+    .getByText('Get the data', { exact: true });
+  const checkFiles = async (offer: string, stays: string, expectedCSV?: string) => {
+    await expect(page.getByRole('banner').getByRole('status')).toHaveText('Saved');
+    const report = call('read_chart', { id })
+      .split('\n\n')
+      .find((line) => line.startsWith('Publication ('));
+    const download = (name: string) =>
+      downloadOf(page, () => page.getByRole('button', { name, exact: true }).click());
+    const { files, slug } = await folderOf(await download('Download embed'));
+    expect({
+      report,
+      main: await textOf(await download('Download data')),
+      optional: files.get(`/${slug}/data.csv`)?.toString('utf8'),
+    }).toEqual({
+      report: [
+        'Publication (inChart means present in prepared data).',
+        'Publish CSV: 2 rows, "2023", "State".',
+        'Embed: 2 rows, "2023", "State".',
+        `Get the data: ${offer}.`,
+        `Stays in the project: ${stays}.`,
+      ].join('\n'),
+      main: '2023,State\n98461,Maryland\n91750,Utah',
+      optional: expectedCSV,
+    });
+  };
+
+  await page.goto(publish);
+  await checkFiles('off', '"2024"');
+  await toggle.click();
+  const fields = page.getByRole('group', { name: 'Columns readers can download' });
+  for (const field of ['2024', '2023', 'State']) {
+    await fields.getByText(field, { exact: true }).click();
+  }
+  await checkFiles('2 rows, "2024"', 'none', '2024\n101652\n93421');
+
+  // Only refreshing a saved selection can leave Get the data on without a current column.
+  await page.goto('about:blank');
+  call('replace_data', { id, csv: 'State,2023\nMaryland,98461\nUtah,91750', image: false });
+  await page.goto(publish);
+  await checkFiles('configured with no current columns. No reader link', 'none');
+  await toggle.click();
+  await checkFiles('off', 'none');
 });
 
 test('another origin cannot read or write the local library and changes no files', async ({

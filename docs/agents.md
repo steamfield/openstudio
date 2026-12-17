@@ -84,7 +84,7 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | --- | --- |
 | `list_chart_types` | Lists chart types in gallery order, with what each is for. A map's line says what it needs and which geographies it takes. |
 | `list_charts` | Lists the folder's charts (at most 200 lines), optionally matching a title. |
-| `read_chart` | Columns, settings, prepared rows and recipe, plus the revision and editor link. Values in identity and hidden columns are withheld; their names and types are not. |
+| `read_chart` | Columns, settings, prepared rows, recipe and publication details, plus the revision and editor link. Values in identity and hidden columns are withheld; their names and types are not. |
 | `create_chart` | Makes a chart from CSV text or rows, taking the first suggested type unless one is named, and opens it in the editor. A map type also takes `geography`. |
 | `change_chart` | Applies a list of operation calls as one all-or-nothing change. |
 | `replace_data` | Swaps the source data. Each mapping key must be a source field other than a row identifier, or a missing recipe input. The value names the incoming column. Unknown keys stop the write. |
@@ -100,6 +100,10 @@ Agents change charts with the same operations as the in-app assistant, and `chan
 Start with `read_chart` and `list_operations` with `{"area":"sequence"}`. Use a temporal line chart with a color series. Check available series and dates before choosing the target. If the chart has a sequence, preserve its IDs and use `sequence.edit` for timing. Replacing it with `sequence.set` needs `replace: true`. Use `sequence.remove` only to discard the whole sequence and its temporary notes.
 
 For a new sequence, pass the [version 1 example](../plans/29-timed-chart-sequences.md#the-proposed-spec) as `input.sequence` to `sequence.set`. Each step starts from the base chart. Repeat the filter and fitted Y domain when zooming to keep the same line isolated. An empty step spec restores the base. Times are absolute milliseconds from playback start.
+
+In a full `read_chart` response, `inChart` means the column is present in prepared data. Use **Publication** to review the ordered fields and row count for the Publish CSV, embed and optional **Get the data** CSV. Only the author can change these settings. A configured download with no current columns gives readers no link. If a list says “incomplete”, check Publish before confirming the full set of fields. The summary omits protected names and limits each list to 20 names of up to 100 characters each.
+
+For maps, the embed can carry separate point rows. A CSV can include unmatched places that have no symbol on the map. When a saved map needs bundled boundaries, `read_chart` reports the CSV policy and leaves the embed pending until the editor loads the boundaries.
 
 An unpinned check reads the latest saved draft. A revision by itself could match another tab’s chart, so always pair it with the ID. If the revision changed, call `read_chart` again and compare edits before proceeding. Both check and render previews identify the base revision.
 

@@ -1,13 +1,13 @@
 /** The portable folder, local preview and paste-in embed code. */
-import { EmbedRefusedError, embedDocument } from '@openstudio/core/embed-document';
+
 import {
   DATA_LINK_ROW_HEIGHT,
   embedSlug,
   embedSnippets,
   PLAYBACK_HEIGHT,
 } from '@openstudio/core/embed-folder';
-import { ProjectFormatError } from '@openstudio/core/errors';
-import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
+import { DEFAULT_IMAGE_OPTIONS, imageTitle } from '@openstudio/core/export-options';
+import type { Publication } from '@openstudio/core/publication';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { type JSX, useEffect, useId, useMemo, useState } from 'react';
 import type { ExportFailure } from '../../editor/commands/downloads';
@@ -16,11 +16,26 @@ import { splitNoticeMessage } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
 import { readSiteAddress, writeSiteAddress } from '../../editor/state/browser-settings';
 import { selectActionVariant } from '../../editor/state/selectors';
-import { Button, CodeBlock, Field, Notice, Section, Segmented, TextField } from '../../ui';
+import {
+  Button,
+  CodeBlock,
+  Field,
+  Notice,
+  Section,
+  type SectionProps,
+  Segmented,
+  TextField,
+} from '../../ui';
 import { GetTheData } from './GetTheData';
 
 /** Uses the published spec, so neither preview-year nor image controls alter the embed. */
-export function EmbedSection(): JSX.Element {
+export function EmbedSection({
+  publication,
+  focusRequest,
+}: {
+  publication?: Publication;
+  focusRequest?: SectionProps['focusRequest'];
+}): JSX.Element {
   const {
     state,
     hasData,
@@ -48,23 +63,9 @@ export function EmbedSection(): JSX.Element {
   }>();
   const refusalId = useId();
   const renderId = useId();
-  const documentResult = useMemo(() => {
-    try {
-      return embedDocument(project, { runtime: '', width: state.width });
-    } catch (error) {
-      // A refusal the author can fix (an unpublished column, a map whose boundaries are not
-      // attached) stands in for the embed code until they do.
-      if (error instanceof EmbedRefusedError || error instanceof ProjectFormatError)
-        return error.message;
-      throw error;
-    }
-  }, [project, state.width]);
-  const chart = typeof documentResult === 'string' ? null : documentResult;
-  // The notice row already says why a stale chart cannot leave, so the section does not repeat it.
-  const standingRefusal =
-    typeof documentResult === 'string' && stalePreparation === undefined
-      ? documentResult
-      : undefined;
+  const embed = publication?.embed;
+  const chart = embed instanceof Error ? null : (embed ?? null);
+  const standingRefusal = embed instanceof Error ? embed.message : undefined;
   const slug = embedSlug(project);
   useEffect(() => {
     if (code !== 'iframe' || !chart || !hasData || state.renderError !== null || !themeFonts)
@@ -97,7 +98,7 @@ export function EmbedSection(): JSX.Element {
     measurement.height !== undefined
       ? measurement.height +
         (chart?.sequence ? PLAYBACK_HEIGHT : 0) +
-        (chart?.getTheData ? DATA_LINK_ROW_HEIGHT : 0)
+        (publication?.shipped.getTheData ? DATA_LINK_ROW_HEIGHT : 0)
       : undefined;
   const failure: ExportFailure | undefined = standingRefusal
     ? { tone: 'warning', message: standingRefusal }
@@ -111,7 +112,7 @@ export function EmbedSection(): JSX.Element {
     measurement?.chart === chart && measurement.fonts === themeFonts
       ? measurement.error
       : undefined;
-  const snippetTitle = chart?.title;
+  const snippetTitle = chart ? imageTitle(project) : undefined;
   const snippets = useMemo(
     () =>
       snippetTitle === undefined
@@ -132,7 +133,7 @@ export function EmbedSection(): JSX.Element {
     }
   }
   return (
-    <Section title="Embed">
+    <Section title="Embed" focusRequest={focusRequest}>
       <p className="type-body text-ink-2">
         A folder to upload to your own site: the page, the chart’s data, the script, the fonts and a
         fallback image.
@@ -226,7 +227,7 @@ export function EmbedSection(): JSX.Element {
             ? 'An iframe keeps a fixed height. Use Responsive if your site allows scripts.'
             : `An iframe keeps its height of ${Math.ceil(height)} px. Use Responsive if your site allows scripts.`}
       </p>
-      <GetTheData />
+      {publication && <GetTheData publication={publication} />}
     </Section>
   );
 }

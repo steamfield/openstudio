@@ -200,8 +200,25 @@ test('Initial table export keeps every row when pagination is off', async () => 
 test('An unpublished column the chart reads refuses Download embed and Test locally with no output', async () => {
   const studio = await renderStudio({
     hash: '#/publish',
-    project: { ...newProject(chart), published: { columns: ['Year'] } },
+    project: { ...newProject(chart), published: { columns: ['Year'], getTheData: ['Year'] } },
   });
+  const published = studio.getByRole('group', { name: 'Published data' });
+  await expect
+    .element(published.getByText('Publish CSV: Year column, 2 rows.', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      published.getByText('Embed unavailable. Review the warning in Embed.', { exact: true }),
+    )
+    .toBeVisible();
+  await expect
+    .element(
+      embed(studio).getByText(
+        'Once the embed is available, Get the data will offer the Year column, 2 rows.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
   const files = captureProjectDownloadBytes();
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   onTestFinished(() => log.mockRestore());

@@ -5,6 +5,7 @@ import { filteredPublication } from '@openstudio/core/test/fixtures/phase-3-proj
 import { expect, test } from 'vitest';
 import {
   columnButton,
+  downloadText,
   goToStep,
   importData,
   preparedRows,
@@ -236,4 +237,51 @@ test('Delete is refused for a column the chart uses and for a column a filter us
     .toBeVisible();
   await expect.element(columnButton(grid(studio), 'Rate')).toBeVisible();
   await expect.element(columnButton(grid(studio), 'Region')).toBeVisible();
+});
+
+test('Download identifies working files before saving and sends readers to Publish', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: publication() });
+  await chooseColumnAction(studio, 'Note', /^Hide/);
+  const open = studio.getByRole('button', { name: 'Download', exact: true });
+  await open.click();
+  const source = studio.getByRole('menuitem', { name: 'Source data as CSV' });
+  await expect
+    .element(source)
+    .toHaveAccessibleDescription('Includes hidden columns (Note) and generated row IDs (_rowId).');
+  await expect
+    .element(studio.getByRole('menuitem', { name: 'Prepared data as CSV' }))
+    .toHaveAccessibleDescription('Includes generated row IDs (_rowId).');
+  expect(await downloadText(() => source.click(), 'source.csv')).toBe(
+    'Year,Rate,Region,Note,_rowId\n2023,0.2,North,Estimate,row-a\n2024,0.9,South,Private,row-b\n2025,0.3,North,Final,row-c',
+  );
+  await open.click();
+  await studio.getByRole('menuitem', { name: 'Reader data in Publish' }).click();
+  expect(
+    await downloadText(
+      () => studio.getByRole('button', { name: 'Download data', exact: true }).click(),
+      'chart.csv',
+    ),
+  ).toBe('Year,Rate\n2023,0.2\n2025,0.3');
+});
+
+test('Working downloads treat an ordinary _rowId as data and disclose sparse fields only in JSON', async () => {
+  const base = filteredPublication();
+  const project = prepareProject(
+    {
+      ...base,
+      sourceKey: undefined,
+      sourceFields: { _rowId: { type: 'text' } },
+      source: base.source.map((row, index) => (index === 1 ? { ...row, Extra: 'private' } : row)),
+      columns: { Extra: { hidden: true } },
+    },
+    base.recipe,
+  );
+  const studio = await renderStudio({ hash: '#/data', project });
+  await studio.getByRole('button', { name: 'Download', exact: true }).click();
+  await expect
+    .element(studio.getByRole('menuitem', { name: 'Source data as CSV' }))
+    .toHaveAccessibleDescription('source.csv');
+  await expect
+    .element(studio.getByRole('menuitem', { name: 'Source data as JSON' }))
+    .toHaveAccessibleDescription('Includes hidden columns (Extra).');
 });

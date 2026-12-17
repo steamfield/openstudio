@@ -214,3 +214,37 @@ test('Deleting the only offered column turns the switch off and removes CSV from
       .sort(),
   );
 });
+
+test('A configured download with no remaining columns can be repaired, undone or turned off', async () => {
+  const studio = await renderStudio({
+    hash: '#/publish',
+    project: { ...newProject(chart), published: { columns: 'chart', getTheData: ['Former'] } },
+  });
+  const toggle = studio.getByRole('switch', { name: 'Get the data' });
+  const empty = studio.getByText(
+    'No selected columns are available. Choose a column or turn off Get the data.',
+    { exact: true },
+  );
+  await expect.element(toggle).toBeChecked();
+  await expect.element(empty).toBeVisible();
+  await studio
+    .getByRole('group', { name: 'Columns readers can download' })
+    .getByText('Year', { exact: true })
+    .click();
+  const offer = studio.getByText('Get the data offers the Year column, 2 rows.', { exact: true });
+  await expect.element(offer).toBeVisible();
+  await expect.element(empty).not.toBeInTheDocument();
+  const files = captureProjectDownloadBytes();
+  await studio.getByRole('button', { name: 'Download embed' }).click();
+  await expect.poll(() => files.map((file) => file.name), RENDERED_DOWNLOAD).toEqual(['rates.zip']);
+  expect(strFromU8(unzipSync(await files[0].bytes)['rates/data.csv'])).toBe('Year\n2023\n2025');
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(empty).toBeVisible();
+  await expect.element(offer).not.toBeInTheDocument();
+  await studio
+    .getByRole('group', { name: 'Embed', exact: true })
+    .getByText('Get the data', { exact: true })
+    .click();
+  await expect.element(toggle).not.toBeChecked();
+  await expect.element(empty).not.toBeInTheDocument();
+});
