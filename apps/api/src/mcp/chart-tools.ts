@@ -67,6 +67,13 @@ export async function listChartTypes(): Promise<CallToolResult> {
   );
 }
 
+// An unreadable file's statusReason can contain private column names or raw file text.
+function listStatus(status: string): string {
+  if (status === 'ok') return '';
+  if (status === 'damaged') return ' (damaged)';
+  return ` (newer version: ${new NewerProjectError().message})`;
+}
+
 export async function listCharts(input: unknown, context: ToolContext): Promise<CallToolResult> {
   try {
     const query =
@@ -87,7 +94,7 @@ export async function listCharts(input: unknown, context: ToolContext): Promise<
           .slice(0, 200)
           .map(
             (meta) =>
-              `${meta.id}  ${meta.title}  ${meta.typeLabel}  revision ${meta.revision}${meta.status === 'ok' ? '' : meta.status === 'damaged' ? ' (damaged)' : ` (newer version: ${new NewerProjectError().message})`}${meta.id === openChart ? '  (visible in the editor)' : ''}`,
+              `${meta.id}  ${meta.title}  ${meta.typeLabel}  revision ${meta.revision}${listStatus(meta.status)}${meta.id === openChart ? '  (visible in the editor)' : ''}`,
           ),
         ...(charts.length > 200 ? [`and ${charts.length - 200} more; narrow with query.`] : []),
       ].join('\n'),

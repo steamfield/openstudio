@@ -8,7 +8,7 @@ import type { StudioTheme } from '@openstudio/core/theme/types';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { chartHash, type EditorRoute } from '../../app/routes';
-import { createChart } from '../../charts/library-actions';
+import { createChart, reportLibraryDuplication } from '../../charts/library-actions';
 import { libraryFailureDetail } from '../../charts/library-failure';
 import { defaultTheme } from '../../themes/theme-library';
 import type { CommandDeps } from './commands';
@@ -31,6 +31,7 @@ export interface StartDocumentDeps {
   location: StoreLocation;
   now(): number;
   navigate(hash: string): void;
+  onCreated?(id: string): void;
 }
 
 /** The sentence for a chart the store could not create, with the next step for a full store. */
@@ -54,6 +55,7 @@ export async function startDocument(
     console.error('Could not create the chart.', error);
     return { ok: false, message: creationFailureMessage(error, deps.location), cause: error };
   }
+  deps.onCreated?.(chart.id);
   deps.navigate(chartHash(chart.id, route));
   return { ok: true, value: undefined };
 }
@@ -130,6 +132,7 @@ export async function duplicateOpenChart(deps: CommandDeps): Promise<void> {
   const { chart } = deps;
   if (!chart?.isOpen) return;
   const destination = chartDestination(chart);
+  destination.onCreated = (id) => reportLibraryDuplication(chart.store, id);
   // The menu can commit a typed title just before calling Duplicate.
   await Promise.resolve();
   const snapshot = deps.getState().history.present;

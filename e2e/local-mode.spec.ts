@@ -3,6 +3,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type Page, type Request } from '@playwright/test';
 import type { LocalServer } from '../apps/web/src/test/local-server-process';
+import { documentMenuTrigger } from './support/documentMenu';
 import { folderOf } from './support/embed';
 import { bytesOf, choose, downloadOf, textOf } from './support/fixtures';
 import { decodePng } from './support/table-export';
@@ -54,6 +55,43 @@ function mcp(local: LocalServer) {
       { encoding: 'utf8' },
     );
 }
+
+// Boundary: an independent browser has no live events or editor history from the agent's write.
+test('a fresh reviewer sees the last agent batch after a personal theme change', async ({
+  page,
+  local,
+  otherContext,
+}) => {
+  const call = mcp(local);
+  const original = call('create_chart', {
+    type: 'bar', title: 'Visits by branch', open: false, image: false,
+    csv: 'Branch,Visits\nLake,3200\nCentral,8700\nValley,6700',
+  });
+  const id = /^Chart: (.+)$/m.exec(original)?.[1];
+  if (!id) throw new Error(original);
+  const changed = call('change_chart', {id,revision:1,image:false, operations:[
+    {name:'sorting.setOrder',input:{axis:'y',by:'value',descending:true}},
+    {name:'text.set',input:{key:'subtitle',text:'Annual visits'}},
+    {name:'annotation.add',input:{draft:{kind:'text',x:'8700',y:'Central',text:'2,000 ahead'}}},
+  ]});
+  expect(changed).toContain('Revision: 2');
+  await openEditor(page, `#/chart/${id}/visualize/layout`);
+  const theme=page.getByRole('row',{name:/^Broadsheet/});
+  await theme.click();
+  await expect(theme).toHaveAttribute('aria-selected','true');
+  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Saved');
+  expect(call('read_chart',{id})).toContain('Revision: 3');
+
+  const reviewer = await otherContext.newPage();
+  await reviewer.goto(page.url());
+  await documentMenuTrigger(reviewer).click();
+  await reviewer.getByRole('button',{name:'Last agent edit',exact:true}).click();
+  const dialog=reviewer.getByRole('dialog',{name:'Last agent edit',exact:true});
+  await expect(dialog.getByRole('definition')).toHaveText(['2','OpenStudio dev client']);
+  await expect(dialog.getByRole('listitem')).toHaveText([
+    'Changed the sort order','Edited the subtitle','Added an annotation',
+  ]);
+});
 
 // Boundary: the browser's actual 1x PNG is independent of both MCP tools.
 test('the Phone check matches the downloaded PNG and rendered SVG for a wrapped title', async ({

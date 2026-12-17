@@ -16,6 +16,8 @@ test('Back up all downloads a zip that Import projects restores as new charts', 
   await expect(libraryChart(page, 'Backup round-trip chart')).toBeVisible();
   await expect(page.getByText('2 charts', { exact: true })).toBeVisible();
 
+  const titles = [SAMPLE_TITLE, 'Backup round-trip chart'];
+  const originals = await Promise.all(titles.map((title) => libraryChart(page, title).getAttribute('href')));
   const backup = await downloadBackupZip(page);
   expect(backup.name).toMatch(/^openstudio-backup-\d{4}-\d{2}-\d{2}\.zip$/);
 
@@ -26,8 +28,20 @@ test('Back up all downloads a zip that Import projects restores as new charts', 
   await expect(page.getByText('Imported 2 charts.', { exact: true })).toBeVisible();
   await expect(page.getByText('4 charts', { exact: true })).toBeVisible();
 
+  const added = page.getByRole('list', { name: 'Just imported charts', exact: true });
+  const restored = await Promise.all(titles.map((title) =>
+    added.getByRole('link', { name: new RegExp(`^${title} · ID `) }).getAttribute('href'),
+  ));
+  expect(new Set([...originals, ...restored]).size).toBe(4);
+
   await page.reload();
   await expect(page.getByText('4 charts', { exact: true })).toBeVisible();
-  await expect(libraryChart(page, SAMPLE_TITLE)).toHaveCount(2);
-  await expect(libraryChart(page, 'Backup round-trip chart')).toHaveCount(2);
+  await expect(added).toHaveCount(0);
+  for (const [index, title] of titles.entries()) {
+    for (const href of [originals[index], restored[index]]) {
+      const id = href?.split('/')[2];
+      if (!id) throw new Error(`Expected an editor link for ${title}`);
+      await expect(libraryChart(page, `${title} · ID ${id.slice(0, 6)}`)).toHaveAttribute('href', `#/chart/${id}/visualize/refine`);
+    }
+  }
 });

@@ -48,5 +48,10 @@ Product 3 editor. In DocumentMenu.tsx add a Last agent edit command for server-b
 
 - Baseline at 26662b02. Both Duplicate actions changed the public headline. Publish showed the starter question with zero open checks. Captured library and Publish at 1024 and 1280 px.
 
+- The four Opus lanes are merged. The editor and library copy the saved title unchanged. Repeated redirects to Title keep the focus request through the renderer's selection callback. Verified with a real pasted Bar and a table.
+- The server review found no blockers. Removed the redundant revision comparison and verified the whole summary after saving a newer revision by hand. Kept the contract limited to the batch revision. The dialog labels that revision explicitly and needs no second read or comparison to the latest chart.
+- The MCP review found that a malformed project could echo a hidden field. The shared reader now withholds parser text for damaged files and only reports numeric writer versions. Discovery omits damage details. Verified the prior leak with invalid JSON, a hidden Manager column and an untrusted writer label.
+- Previous deliveries through 26662b02 were pushed and verified on the live site. Standalone font tests still used the old caption. Pinned both measured file sizes at 8563035a and verified all 31 release tests.
+
 ## Follow-ups
 
