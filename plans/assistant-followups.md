@@ -24,14 +24,15 @@ The landing branch owns packages/assistant/src/{loop,tool-execution}.ts and the 
 ## Phases
 
 ### Phase 1: Follow up on an imported chart
+Scaffold: a2d6d2473265b3257014f5b14600e32fccf3b89d
 
 Demo: Accept public data, suggest charts, dismiss a limit, ask for more years, review and undo.
 Test cases: empty and partial failure dismissal with draft intact, Markdown headers and cells and overflow, default suggestions stop after successful batch, chat to revised data and undo, stale import and reconnect.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | S | apps/web/src/assistant/NewChartSuggest.tsx, apps/web/src/assistant/session-candidates.ts | contracts, apps/web/src/ui/Notice.tsx | apps/web/src/assistant/new-chart-suggest-failures.browser.test.tsx | opus | pending | | warning can be dismissed |
-| b | S | apps/web/src/assistant/ReplyText.tsx | contracts, DESIGN.md | apps/web/src/assistant/reply-text.browser.test.tsx | sonnet | pending | | table fits the panel |
+| a | S | apps/web/src/assistant/NewChartSuggest.tsx, apps/web/src/assistant/session-candidates.ts | contracts, apps/web/src/ui/Notice.tsx | apps/web/src/assistant/new-chart-suggest-failures.browser.test.tsx | opus | merged | deliver/assistant-followups-1a | warning can be dismissed |
+| b | S | apps/web/src/assistant/ReplyText.tsx | contracts, DESIGN.md | apps/web/src/assistant/reply-text.browser.test.tsx | sonnet | running | deliver/assistant-followups-1b | table fits the panel |
 
 #### Lane a brief
 
