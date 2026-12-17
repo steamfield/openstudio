@@ -73,10 +73,14 @@ describe('regions the projection leaves out', () => {
       ),
     );
     const project = chosen(counties, 'choropleth', 'us-counties');
-    expect(rawWarnings(project)).toContain(
+    // Use the same compile for both sides of the comparison. Drawing all 3,142 counties
+    // a second time in renderReport put this case over the test budget on CI.
+    const map = mapOf(project.spec) as GeoMapSpec;
+    const { warnings } = compileGeoMap(structuredClone(map), { width: 640, height: 400 });
+    expect(warnings.map(({ message }) => message)).toContain(
       '3187 geo feature(s) have no matching data and will use neutral fill.',
     );
-    expect(shownWarnings(project)).toEqual([]);
+    expect(shownMapWarnings(map, warnings, project.geography)).toEqual([]);
     expect(mapDataOf(project, loaded.get('us-counties')).issues).toEqual([]);
   });
 

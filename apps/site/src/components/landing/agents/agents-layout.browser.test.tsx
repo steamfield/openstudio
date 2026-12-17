@@ -44,9 +44,9 @@ afterEach(() => {
 });
 
 /** Stops at a change before the next transcript entry can start. */
-async function playToChange(locator: Locator) {
+async function playToChange(locator: Locator, stepMs = 50) {
   await stepUntil(
-    50,
+    stepMs,
     () =>
       locator.query()?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ??
       false,
@@ -150,7 +150,9 @@ describe('the agents demo', () => {
           .toEqual(TURNS[0]?.changes);
       }
       const entry = newestChange(screen, turn);
-      await playToChange(entry);
+      // The last change stays through the turn's pause. Sample it in larger held steps
+      // so five turns do not need hundreds of real animation frames on a busy browser.
+      await playToChange(entry, 250);
       await press(screen.screen.getByRole('button', { name: 'Pause', exact: true }));
       await expect.element(entry).toBeVisible();
       await expectTurn(screen, turn);
