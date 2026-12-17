@@ -82,6 +82,9 @@ tools as `McpDeps.boundaries`.
   changes only its `spec`.
 - Attaching always starts from the saved form, so a file that names a bundled set
   but carries other geometry is drawn and matched on the set it names.
+- `replace_data` attaches a copy of a prepared map before reviewing the new rows,
+  on both preview and save. A failed boundary load stops the write. A stale
+  recipe returns its diagnosis first, without matching places from older rows.
 - `check_chart`, `render_chart` and the write report and picture attach a copy and
   never save it. The report uses `mapDataOf` on the attached copy to share
   map checks with the editor. A choropleth counts rows before the recipe, names

@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { z } from '@hono/zod-openapi';
 import { parseComputeInput } from '@openstudio/core/assistant/compute';
+import { newChartFromText } from '@openstudio/core/new-chart';
+import { saveChart } from '../../src/mcp/chart-target';
 import { textResult } from '../../src/mcp/results';
 import { type McpTool, runTool } from '../../src/mcp/run';
 import { MCP_TOOLS } from '../../src/mcp/tools';
@@ -228,6 +230,70 @@ test.each([
         durationMs: expect.any(Number),
         resultChars: 0,
         imageBytes: 0,
+      },
+    ]);
+  } finally {
+    await client.close();
+  }
+});
+
+test('the replacement schema accepts named choices and typed preview and acceptance options', () => {
+  const schema = schemaFor('replace_data');
+  const base = {
+    id: 'income',
+    revision: 4,
+    csv: 'State,2025,Note\nUtah,90000,Estimate',
+    mapping: { '2024': '2025' },
+    keepExtra: ['Note'],
+    renameMapped: ['2024'],
+  };
+  for (const action of [{ preview: true }, { accept: ['period:2024<-2025'] }]) {
+    const input = { ...base, ...action };
+    expect<unknown>(schema.safeParse(input)).toEqual({ success: true, data: input });
+  }
+  for (const [key, value] of [
+    ['keepExtra', 'Note'],
+    ['renameMapped', [2024]],
+    ['preview', 'true'],
+    ['accept', true],
+  ] as const) {
+    const parsed = schema.safeParse({ ...base, [key]: value });
+    if (parsed.success) throw new Error('Expected a schema refusal');
+    expect(parsed.error.issues.map(({ path }) => path[0])).toEqual([key]);
+  }
+});
+
+test('the default tool error log excludes replacement review details and incoming rows', async () => {
+  const { client, context, records } = await mcpClient({ era: 'modern' });
+  try {
+    const id = 'income';
+    await saveChart(context, id, newChartFromText('State,2024\nMaryland,99000'), {
+      expectedRevision: null,
+    });
+    const result = await client.callTool({
+      name: 'replace_data',
+      arguments: { id, csv: 'State,2025\nMaryland,109500', mapping: { '2024': '2025' } },
+    });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toMatchObject({
+      id,
+      revision: 1,
+      codes: ['period:2024<-2025'],
+    });
+    const logged = records
+      .filter((record) => record.event === 'mcp.tool')
+      .map(({ outcome, error, arguments: args, revisionAfter }) => ({
+        outcome,
+        error,
+        args,
+        revisionAfter,
+      }));
+    expect(logged).toEqual([
+      {
+        outcome: 'error',
+        error: 'Data replacement needs review.',
+        args: undefined,
+        revisionAfter: null,
       },
     ]);
   } finally {

@@ -67,6 +67,16 @@ function resultSize(result: CallToolResult): { resultChars: number; imageBytes: 
   return { resultChars, imageBytes };
 }
 
+/** A review can include a sample of the submitted rows. Keep it out of the error log. */
+function errorForLog(tool: string, result?: CallToolResult) {
+  if (!result?.isError) return;
+  if (tool === 'replace_data' && result.structuredContent) return 'Data replacement needs review.';
+  return result.content
+    .filter((block) => block.type === 'text')
+    .map((block) => block.text)
+    .join('\n');
+}
+
 /** Shared record builder for handlers and calls rejected before a handler runs. */
 export function recordToolCall(
   context: ToolContext,
@@ -78,12 +88,6 @@ export function recordToolCall(
     result?: CallToolResult;
   },
 ): void {
-  const error = call.result?.isError
-    ? call.result.content
-        .filter((block) => block.type === 'text')
-        .map((block) => block.text)
-        .join('\n')
-    : undefined;
   context.logger.info(
     {
       event: MCP_TOOL_EVENT,
@@ -95,7 +99,7 @@ export function recordToolCall(
       revisionAfter: null,
       ...context.call,
       outcome: call.outcome,
-      error,
+      error: errorForLog(call.tool, call.result),
       durationMs: performance.now() - call.started,
       ...(call.result ? resultSize(call.result) : { resultChars: 0, imageBytes: 0 }),
       ...(context.logArgs

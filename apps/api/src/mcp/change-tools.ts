@@ -12,6 +12,7 @@ import {
   readObject,
   readOptional,
   readString,
+  readStringList,
 } from '@openstudio/core/operations/define';
 import { geographyNeededBy } from '@openstudio/core/operations/geography-needs';
 import {
@@ -20,8 +21,14 @@ import {
   OperationInputError,
   type OperationResult,
 } from '@openstudio/core/operations/types';
+import { preparationProblem } from '@openstudio/core/preparation';
 import type { StudioProject } from '@openstudio/core/project';
 import { replacementTargets } from '@openstudio/core/replace-source';
+import {
+  type ReplacementInput,
+  type ReplacementReview,
+  reviewReplacement,
+} from '@openstudio/core/replacement-review';
 import { rowIdentities } from '@openstudio/core/row-identities';
 import { StaleWriteError } from '@openstudio/library/errors';
 import {
@@ -52,9 +59,16 @@ type AppliedBatch =
       call: { index: number; name: string };
     };
 
-type SavedBatch =
+interface ReplacementRequest {
+  replacement: ReplacementInput;
+  preview?: boolean;
+  accept?: string[];
+}
+
+type BatchResult =
   | (Extract<AppliedBatch, { ok: true }> & { revision: number })
-  | Extract<AppliedBatch, { ok: false }>;
+  | Extract<AppliedBatch, { ok: false }>
+  | { feedback: CallToolResult };
 
 /**
  * `project` ready for `call`: the set the call needs loaded and, when the project is a map waiting
@@ -114,13 +128,36 @@ async function applyCalls(
   return { ok: true, project, changes };
 }
 
+// A competing edit can turn an unused column into a dependency. Review each candidate
+// against the exact snapshot the store will guard, including on the one unpinned retry.
+async function applyReplacement(
+  context: ToolContext,
+  id: string,
+  { project, revision }: { project: StudioProject; revision: number },
+  request: ReplacementRequest,
+): Promise<AppliedBatch | { feedback: CallToolResult }> {
+  const input = request.replacement;
+  checkMappingTargets(project, input.imported, input.mapping);
+  const applied = await applyCalls(project, [{ name: 'data.replaceData', input }], context);
+  if (!applied.ok) return { feedback: operationFailure(applied.failure, context.logger) };
+  const candidate = preparationProblem(applied.project)
+    ? applied.project
+    : await context.boundaries.attachedCopy(applied.project);
+  const review = reviewReplacement(project, candidate, input, 'agent');
+  const feedback = replacementFeedback(id, revision, request, review);
+  if (feedback) return { feedback };
+  // Editor notices can name withheld fields. Send only the agent-safe notices on a write.
+  applied.changes[0].notice = review.notices.join('\n\n');
+  return applied;
+}
+
 /** Apply every call to the current chart; a race re-reads and reapplies once. */
 export async function applyAndSave(
   context: ToolContext,
   id: string,
-  calls: readonly OperationCall[],
-  options: { revision?: number; validate?: (project: StudioProject) => void } = {},
-): Promise<SavedBatch> {
+  request: readonly OperationCall[] | ReplacementRequest,
+  options: { revision?: number } = {},
+): Promise<BatchResult> {
   for (let attempt = 0; ; attempt++) {
     const current = await readLiveChart(context, id);
     if (options.revision !== undefined && options.revision !== current.revision)
@@ -128,9 +165,11 @@ export async function applyAndSave(
         `This chart is at revision ${current.revision}, not ${options.revision}. Read it again with read_chart before changing it.`,
         current.record.meta,
       );
-    options.validate?.(current.project);
-    const applied = await applyCalls(current.project, calls, context);
-    if (!applied.ok) return applied;
+    const applied =
+      'replacement' in request
+        ? await applyReplacement(context, id, current, request)
+        : await applyCalls(current.project, request, context);
+    if ('feedback' in applied || !applied.ok) return applied;
     try {
       const saved = await saveChart(context, id, applied.project, {
         expectedRevision: current.revision,
@@ -160,15 +199,17 @@ function writeOptions(input: unknown) {
 async function savedResult(
   context: ToolContext,
   id: string,
-  saved: Extract<SavedBatch, { ok: true }>,
+  saved: BatchResult,
   image?: boolean,
 ): Promise<CallToolResult> {
+  if ('feedback' in saved) return saved.feedback;
+  if (!saved.ok) return operationFailure(saved.failure, context.logger, saved.call);
   return await writeResult(context, {
     id,
     revision: saved.revision,
     project: saved.project,
     labels: saved.changes.map((change) => change.label),
-    notes: saved.changes.flatMap((change) => (change.notice === undefined ? [] : [change.notice])),
+    notes: saved.changes.flatMap((change) => (change.notice ? [change.notice] : [])),
     image,
   });
 }
@@ -239,9 +280,7 @@ export async function changeChart(
       );
     const id = resolveChartId({ id: suppliedId }, context);
     const saved = await applyAndSave(context, id, calls, options);
-    return saved.ok
-      ? savedResult(context, id, saved, options.image)
-      : operationFailure(saved.failure, context.logger, saved.call);
+    return savedResult(context, id, saved, options.image);
   } catch (error) {
     if (!(error instanceof OperationInputError)) throw error;
     return operationFailure({ ok: false, reason: 'input', message: error.message }, context.logger);
@@ -274,12 +313,54 @@ function checkMappingTargets(
   throw new OperationInputError(`Unknown mapping target “${agentInput(unknown)}”. ${hint}`);
 }
 
+/** Previews and unconfirmed writes stop here. The codes identify consequences, not a row digest. */
+function replacementFeedback(
+  id: string,
+  revision: number,
+  { preview, accept = [] }: ReplacementRequest,
+  { codes, lines }: ReplacementReview,
+): CallToolResult | undefined {
+  const accepted = new Set(accept);
+  if (
+    !preview &&
+    accepted.size === accept.length &&
+    accepted.size === codes.length &&
+    codes.every((code) => accepted.has(code))
+  )
+    return;
+  const reason = accept.length
+    ? 'Confirmation does not match the current consequences.'
+    : 'Review these consequences before confirming the replacement.';
+  const result = textResult(
+    preview ? 'Preview only. No changes saved.' : `${reason} No changes saved.`,
+    `Chart: ${id}`,
+    `Base revision: ${revision}`,
+    ...lines,
+    codes.length
+      ? 'To confirm these consequences, resend the same data and choices without preview. Include these fields.'
+      : 'No confirmation required. Omit accept.',
+    codes.length ? JSON.stringify({ id, revision, accept: codes }) : '',
+  );
+  return {
+    ...result,
+    structuredContent: { id, revision, codes, lines },
+    ...(preview ? {} : { isError: true }),
+  };
+}
+
 /** Source replacement is intentionally separate from the assistant's exposed calls. */
 export async function replaceData(input: unknown, context: ToolContext): Promise<CallToolResult> {
   try {
     const value = readObject(input, []);
     const options = writeOptions(value);
-    const id = resolveChartId({ id: readOptional(value, 'id', readString) }, context);
+    const suppliedId = readOptional(value, 'id', readString);
+    const preview = readOptional(value, 'preview', readBoolean);
+    const accept = readOptional(value, 'accept', readStringList);
+    if ((preview || accept !== undefined) && (!suppliedId || options.revision === undefined))
+      throw new OperationInputError('Supply the chart id and revision from read_chart.');
+    if (preview && accept !== undefined)
+      throw new OperationInputError('Omit accept when previewing a replacement.');
+    const id = resolveChartId({ id: suppliedId }, context);
     if ((value.csv === undefined) === (value.rows === undefined))
       throw new OperationInputError('Supply exactly one of csv or rows.');
     const text = value.csv === undefined ? rowsText(value.rows) : readString(value, 'csv');
@@ -293,19 +374,14 @@ export async function replaceData(input: unknown, context: ToolContext): Promise
     );
     if (missing.length)
       throw new ProjectFormatError(`Map the replacement fields: ${missing.join(', ')}.`);
-    const saved = await applyAndSave(
-      context,
-      id,
-      [{ name: 'data.replaceData', input: { imported, mapping } }],
-      {
-        ...options,
-        // Check the snapshot being written, including after a concurrent edit and retry.
-        validate: (project) => checkMappingTargets(project, imported, mapping),
-      },
-    );
-    return saved.ok
-      ? savedResult(context, id, saved, options.image)
-      : operationFailure(saved.failure, context.logger);
+    const replacement = {
+      imported,
+      mapping,
+      keepExtra: readOptional(value, 'keepExtra', readStringList),
+      renameMapped: readOptional(value, 'renameMapped', readStringList),
+    };
+    const saved = await applyAndSave(context, id, { replacement, preview, accept }, options);
+    return savedResult(context, id, saved, options.image);
   } catch (error) {
     if (!(error instanceof OperationInputError)) throw error;
     return operationFailure({ ok: false, reason: 'input', message: error.message }, context.logger);

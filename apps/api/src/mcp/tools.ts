@@ -149,12 +149,28 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'replace_data',
     description:
-      'Replace a chart’s source data with CSV text or rows, optionally mapping old column names to new ones. Returns change labels, any notice, the new revision and a render report; omitted mapping uses matching names.',
+      'Replace source data with CSV text or rows. Preview before saving to review column choices, publication and playback. Preview and confirmation require id and revision from read_chart. Routine updates save directly.',
     inputSchema: z
       .strictObject({
         ...write,
         ...data,
-        mapping: z.record(z.string(), z.string()).optional(),
+        mapping: z
+          .record(z.string(), z.string())
+          .optional()
+          .describe('Existing field to incoming heading. Omit for matching names.'),
+        keepExtra: names.optional().describe('Extra incoming headings to retain in Data.'),
+        renameMapped: names
+          .optional()
+          .describe('Existing fields to rename to their mapped incoming headings.'),
+        preview: z
+          .boolean()
+          .optional()
+          .describe('Return a review and consequence codes without saving. Omit accept.'),
+        accept: names
+          .optional()
+          .describe(
+            'Confirm exactly the current consequence codes with the reviewed data and choices. Omit preview.',
+          ),
       })
       .refine(oneDataSource, dataMessage),
     handler: replaceData,

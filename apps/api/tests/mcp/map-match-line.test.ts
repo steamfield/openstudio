@@ -307,3 +307,31 @@ test.each([
     'Geography: us-states (bundled boundaries, not stored in the file). Match columns: State. Place names are withheld.',
   );
 });
+
+test('a replacement preview checks the incoming places against the saved map boundaries', async () => {
+  const { store } = await folderStore();
+  const { context, client } = await serverWithLoader(store, loadGeography);
+  const id = 'rates';
+  const map = await attachedChoropleth('State,Rate\nTexas,5\nOhio,4');
+  await saveChart(context, id, map, { expectedRevision: null });
+  const before = await store.get(id);
+  const preview = await client.callTool({
+    name: 'replace_data',
+    arguments: { id, revision: 1, csv: 'State,Rate\nTexas,5\nAtlantis,4', preview: true },
+  });
+  expect(preview.structuredContent).toEqual({
+    id,
+    revision: 1,
+    codes: [],
+    lines: [
+      'Matched columns: State, Rate.',
+      'Preparation current. Base chart draws.',
+      '2 source rows. 1 of 2 names matched. 1 region with values.',
+      '1 of 2 places matched.',
+      'Publish CSV: State, Rate.',
+      'Embed: State, Rate.',
+      'Get the data: off.',
+    ],
+  });
+  expect(await store.get(id)).toEqual(before);
+});

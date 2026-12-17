@@ -204,3 +204,38 @@ test('a named picture refuses missing revisions and unknown step IDs without cha
     expect(await store.get(id)).toEqual(before);
   }
 });
+
+test('failed playback labels a static base and blocks even an unaffected sequence step', async () => {
+  const { client, context, store } = fixture;
+  const id = 'missing-series';
+  const sequence = springSequence();
+  sequence.steps[1].spec = { transform: [{ filter: { field: 'Region', equal: 'Other' } }] };
+  const project = { ...monthlyRates(), sequence };
+  await saveChart(context, id, project, { expectedRevision: null });
+  const before = await store.get(id);
+  const base = await client.callTool({
+    name: 'render_chart',
+    arguments: { id, size: 'phone' },
+  });
+  expect({ isError: base.isError, content: base.content }).toEqual({
+    isError: undefined,
+    content: [
+      { type: 'text', text: 'Playback blocked. Static images show the base chart only.' },
+      (await expectedPNG(project, { width: 320, height: 480 }, { preset: 'phone' })).image,
+    ],
+  });
+  const step = await client.callTool({
+    name: 'render_chart',
+    arguments: { id, revision: 1, format: 'svg', stepId: 'band' },
+  });
+  expect({ isError: step.isError, content: step.content }).toEqual({
+    isError: true,
+    content: [
+      {
+        type: 'text',
+        text: 'Playback blocked. focus · steps[1].spec.transform[0].filter · The filter matches no visible series. · Choose a visible series from the base chart or remove the filter.',
+      },
+    ],
+  });
+  expect(await store.get(id)).toEqual(before);
+});

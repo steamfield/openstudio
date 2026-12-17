@@ -346,13 +346,15 @@ test('replace_data leaves a repair unassigned when another field takes its defau
         revision: 1,
         csv: 'year,Region\n2024,7\n2025,8',
         mapping: { value: 'Region' },
+        accept: ['recipe:west:missing:Region'],
         image: false,
       },
     });
     expect(clean(result)).toEqual(
       textResult(
         'Replace data',
-        'The new data has no Region column. 1 recipe step is broken: remap or remove it.',
+        'Values from Region will appear under value.',
+        'Filter (west) needs Region.',
         'Chart: western',
         'Revision: 2',
         'Editor: http://127.0.0.1/#/chart/western',

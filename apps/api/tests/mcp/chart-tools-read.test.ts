@@ -243,7 +243,13 @@ test('read_chart distinguishes a download-only field from prepared columns and a
     ]);
     const result = await client.callTool({
       name: 'replace_data',
-      arguments: { id: 'chart-1', csv: 'Year,Rate,Region\n2025,0.5,North', image: false },
+      arguments: {
+        id: 'chart-1',
+        revision: 1,
+        accept: ['getTheData:Note'],
+        csv: 'Year,Rate,Region\n2025,0.5,North',
+        image: false,
+      },
     });
     expect(result.isError).toBeUndefined();
     expect(await read()).toEqual([
