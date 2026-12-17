@@ -3,6 +3,7 @@ import type { ExportRequest } from './index';
 import type { DrawnRenderer } from './renderer';
 
 /** Exports the drawn figure and warns once per missing font family for this mount.
+ * @throws {RangeError} When the scale is not a positive finite number.
  * @throws {Error} When a table requests JPG or WebP, or OpenChart cannot export the figure.
  */
 export async function exportVisualization(
@@ -10,6 +11,8 @@ export async function exportVisualization(
   request: ExportRequest,
   warned: Set<string>,
 ): Promise<Blob | string> {
+  if (!Number.isFinite(request.scale) || request.scale <= 0)
+    throw new RangeError(`Export scale must be a positive number, not ${request.scale}.`);
   const options = {
     dpi: request.scale,
     fonts: request.fonts,
