@@ -155,6 +155,13 @@ describe('Choose a chart type', () => {
       chosen: ['Line'],
       fields: [...before.fields.slice(0, -1), 'Relationship What do you want to show?'],
     });
+    await expect
+      .element(
+        view.root.getByText('Choose one column. Changing it replaces the current value.', {
+          exact: true,
+        }),
+      )
+      .toBeVisible();
     await view.root.getByRole('button', { name: 'Trips Values', exact: true }).click();
     await view.root.getByRole('option', { name: 'Members', exact: true }).click();
     expect(view.read()).toEqual({

@@ -2,36 +2,30 @@
 
 import { deriveChartType } from '@openstudio/core/chart-type';
 import { chartTypeDef } from '@openstudio/core/chart-types/registry';
-import type { ColumnAssignment, ColumnProfile } from '@openstudio/core/chart-types/types';
 import { encodingRows } from '@openstudio/core/composition';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
-import type { SupportedSpec } from '@openstudio/core/spec-kind';
-import type { EditorCommands } from '../../../editor/commands/commands';
-import { Field, MultiSelect, Select } from '../../../ui';
+import { Button, Field, MultiSelect, Select } from '../../../ui';
 import { fieldOptions } from '../../field-options';
+import type { ColumnsSectionProps } from './ColumnsSection';
 import { roleColumns } from './columns';
-import type { useCommitFailure } from './useCommitFailure';
 
-const VALUES_HELP = 'Choose several columns to draw one series for each.';
-
-/**
- * The chart, column choices, commands and shared refusal state supplied by ColumnsSection.
- * @throws Never.
- */
-export interface ValuesPickerProps {
-  spec: SupportedSpec;
-  profile: ColumnProfile;
-  assignment: ColumnAssignment;
-  commands: EditorCommands;
-  commit: ReturnType<typeof useCommitFailure>;
-}
+const SINGLE = 'Choose one column. Changing it replaces the current value.';
+const MULTIPLE = 'Choose several columns to draw one series for each.';
 
 /**
  * Commits the full Values selection and shows the current assignment.
  * @throws Never.
  */
-export function ValuesPicker({ spec, profile, assignment, commands, commit }: ValuesPickerProps) {
-  const role = chartTypeDef(deriveChartType(spec))?.roles.find((role) => role.id === 'values');
+export function ValuesPicker({
+  spec,
+  profile,
+  assignment,
+  commands,
+  commit,
+  propose,
+}: ColumnsSectionProps) {
+  const type = deriveChartType(spec);
+  const role = chartTypeDef(type)?.roles.find((role) => role.id === 'values');
   if (!role) return null;
   const columns = roleColumns(role, profile, assignment);
   const selected = assignment.values ?? [];
@@ -42,7 +36,7 @@ export function ValuesPicker({ spec, profile, assignment, commands, commit }: Va
     } satisfies TypedOperationCall;
     commit.attempt(() => commands.applyInDialog(call), {
       name: 'chartType.choose',
-      input: { type: deriveChartType(spec), assignment: { ...assignment, values: columns } },
+      input: { type, assignment: { ...assignment, values: columns } },
     });
   };
   if (role.stacks && !assignment.groupBy?.length)
@@ -52,16 +46,69 @@ export function ValuesPicker({ spec, profile, assignment, commands, commit }: Va
         options={columns.map((field) => ({ id: field, name: field }))}
         selected={selected}
         onChange={choose}
-        description={VALUES_HELP}
+        description={MULTIPLE}
       />
     );
   return (
-    <Field label={role.label} help={VALUES_HELP}>
+    <>
+      <Field label={role.label} help={SINGLE}>
+        <Select
+          label={role.label}
+          options={fieldOptions(encodingRows(spec), spec.fields, columns)}
+          value={selected[0] ?? null}
+          onChange={(column) => choose([column])}
+          placeholder="Choose a column"
+        />
+      </Field>
+      {(type === 'bar' || type === 'column') &&
+        assignment.labels?.length === 1 &&
+        selected.length === 1 &&
+        columns.includes(selected[0]) &&
+        columns.length > 1 && (
+          <CompareValues
+            columns={columns}
+            current={selected[0]}
+            onCompare={(values) =>
+              propose({
+                name: 'chartType.choose',
+                input: { type: 'grouped-bar', assignment: { labels: assignment.labels, values } },
+              })
+            }
+          />
+        )}
+    </>
+  );
+}
+
+/** Name the pair when unambiguous. Otherwise let the author pick which measure to add. */
+function CompareValues({
+  columns,
+  current,
+  onCompare,
+}: {
+  columns: string[];
+  current: string;
+  onCompare(values: string[]): void;
+}) {
+  if (columns.length === 2)
+    return (
+      <Button variant="ghost" wrap onPress={() => onCompare(columns)}>
+        <span className="wrap-anywhere">
+          Compare {columns[0]} and {columns[1]} in Grouped bar
+        </span>
+      </Button>
+    );
+  return (
+    <Field label="Compare with" help="Choose a second column to switch to Grouped bar.">
       <Select
-        label={role.label}
-        options={fieldOptions(encodingRows(spec), spec.fields, columns)}
-        value={selected[0] ?? null}
-        onChange={(column) => choose([column])}
+        label="Compare with"
+        options={columns
+          .filter((field) => field !== current)
+          .map((field) => ({ value: field, label: field }))}
+        value={null}
+        onChange={(other) =>
+          onCompare(columns.filter((field) => field === current || field === other))
+        }
         placeholder="Choose a column"
       />
     </Field>

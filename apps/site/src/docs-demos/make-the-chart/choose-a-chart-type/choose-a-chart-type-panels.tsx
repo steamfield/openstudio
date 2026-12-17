@@ -83,7 +83,7 @@ export function ChooseTypePanel({
                   />
                   {role.id === 'values' ? (
                     <p className="m-0 pt-1 pl-[5.25rem] text-[11px] leading-[14px] text-muted">
-                      Choose several columns to draw one series for each.
+                      Choose one column. Changing it replaces the current value.
                     </p>
                   ) : null}
                 </div>

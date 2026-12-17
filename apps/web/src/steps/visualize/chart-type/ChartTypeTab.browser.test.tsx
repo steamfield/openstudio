@@ -149,12 +149,41 @@ test('a dimmed tile takes focus, announces its reason, and does not apply', asyn
   await expect.element(studio.getByRole('tabpanel').getByRole('alert')).not.toBeInTheDocument();
 });
 
-test('a refused pick shows its sentence on the tab alert line and leaves the chart', async () => {
+test('a refused Grouped bar stays focused and explains the missing group on its tile', async () => {
+  const studio = await renderStudio();
+  await importData(studio, 'State,2023,2024\nMaryland,98461,101652\nUtah,91750,93421');
+  await goToTab(studio, 'Chart type');
+  const before = await readDocument(studio);
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toHaveAccessibleDescription('Change chart type to Bar');
+  const grouped = tile(studio, 'Bars', 'Grouped bar');
+  (await grouped.findElement()).focus();
+  await studio.userEvent.keyboard('{Enter}');
+  const message = 'Grouped bar charts need Group by.';
+  await expect.element(grouped.getByRole('alert')).toHaveTextContent(message);
+  await expect.element(grouped).toHaveAccessibleDescription(message);
+  await expect.element(grouped).toHaveFocus();
+  // The same choice in Suggestions should move the reason there, never duplicate it.
+  await choose(studio, 'What do you want to show?', 'Comparison');
+  const suggested = tile(studio, 'Suggested for your data', 'Grouped bar');
+  await suggested.click();
+  await expect.element(suggested.getByRole('alert')).toHaveTextContent(message);
+  await expect.element(suggested).toHaveFocus();
+  await expect.element(suggested).toHaveAccessibleDescription(message);
+  await expect.element(grouped.getByRole('alert')).not.toBeInTheDocument();
+  await expect.element(tile(studio, 'Bars', 'Bar')).toHaveAttribute('aria-selected', 'true');
+  expect(await readDocument(studio)).toEqual(before);
+  await expect.element(undo).toHaveAccessibleDescription('Change chart type to Bar');
+});
+
+test('a refused pick explains repeats at the focused tile and leaves the chart', async () => {
   const studio = await renderStudio({ hash: chartType });
   const before = await readDocument(studio);
   await tile(studio, 'Bars', 'Bar').click();
   const alert = studio.getByRole('tabpanel').getByRole('alert');
   await expect.element(alert.getByText(repeats, { exact: true })).toBeVisible();
+  await expect.element(tile(studio, 'Bars', 'Bar')).toHaveAccessibleDescription(repeats);
+  await expect.element(tile(studio, 'Bars', 'Bar')).toHaveFocus();
   await expect.element(studio.getByRole('alert')).toHaveLength(1);
   expect(await readDocument(studio)).toEqual(before);
   await expect.element(tile(studio, 'Bars', 'Bar')).toHaveAttribute('aria-selected', 'false');

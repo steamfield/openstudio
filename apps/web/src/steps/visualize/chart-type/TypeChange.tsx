@@ -31,7 +31,7 @@ export function useTypeChange(
   const project = state.history.present;
   const [pending, setPending] = useState<Pending>();
   if (pending && pending.project !== project) setPending(undefined);
-  function propose(call: Choice) {
+  function propose(call: Choice, grid?: string) {
     const type = call.input.type;
     const def = chartTypeDef(type);
     if (!def) return;
@@ -43,7 +43,12 @@ export function useTypeChange(
     }
     const accept = () => {
       if (map) openMap(type, notice);
-      else commit.attempt(() => applyInDialog(call, notice), call);
+      else
+        commit.attempt(
+          () => applyInDialog(call, notice),
+          call,
+          grid ? { grid, type: def.id } : undefined,
+        );
     };
     if (!notice) return accept();
     setPending({ project, name: def.name, notice, accept });
