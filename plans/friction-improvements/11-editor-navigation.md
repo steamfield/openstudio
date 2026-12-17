@@ -26,7 +26,7 @@ Defer phone authoring under the current [testing policy](../../.claude/rules/tes
 
 ## Verification
 
-**Products 7 and 10 passed manual QA.** See the [delivery log](../deliver-friction-navigation.md) for regression coverage and the release checks. QA 21 stays deferred while the minimum editor width is 1024 px.
+**Products 7 and 10 complete** · Tagged `friction-navigation-phase-1` at `20a22990`. See the [delivery log](../deliver-friction-navigation.md) for regression coverage and the release checks. QA 21 stays deferred while the minimum editor width is 1024 px.
 
 - At 1024 × 800 and 1280 × 800, with the inspector on either side, highlighting Central kept the Visualize tabs and Proceed in view. Layout opened directly by keyboard and pointer. Applying Broadsheet and then undoing twice restored the original chart. Moving the inspector alone changed neither the project download nor the PNG, compared byte for byte.
 - At both sizes, Search, Create chart, Import data, Visualize, Proceed and the link back to Charts were reachable. The new menu label fit alongside a long document title. The toolbar explanation fit in the viewport and Escape returned focus to Sequence info.

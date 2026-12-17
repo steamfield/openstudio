@@ -20,6 +20,7 @@ Use OpenChart sequenceCapability on a clone of the current base spec. Keep the f
 
 ### Phase 1: Reach chart settings and choose a supported animation
 Scaffold: 00dfd2f7
+Tag: friction-navigation-phase-1
 
 Demo: Open a Bar, highlight Central and switch to Layout. Choose Broadsheet and see the Motion options. Open a line with dates and series and choose Animate.
 
@@ -86,3 +87,9 @@ The Opus review of 5ff3ec38 through dd9e333c found no blockers. Two suggestions 
 - Keep the short explanation for an author considering a new sequence. A saved sequence bypasses that explanation entirely and opens the existing dialog, which shows the specific engine error and remedy. The two messages cannot appear for the same saved state. Tests pin the messages before and after removal.
 
 Nine of ten distributed gate jobs passed. The shell test was still checking whether the outer inspector could scroll. The new built-editor check turns the wheel over Refine, verifies that the body moved, and compares both the tab row and footer geometry. It still checks page height on all three steps. Reverting the inspector to outer scrolling left the panel at zero and failed the new check. Restoring the change passed the case alone.
+
+The affected Playwright group passed all 22 cases after the shell test correction. The second Opus review confirmed the check exercises the scrollable body and found no regression. Typecheck and the test layout check passed again. The product files were unchanged from the gate, which passed 13,202 Vitest cases, 2,019 server cases, the other Playwright groups and site and deployment checks. Lint reported the two existing site CSS warnings.
+
+The additional six-shard Linux run passed 13,198 of 13,202 tests. The swap-coordinates and region-center cases timed out clicking View JSON. The county picker timed out clicking Refine. In each case the click log reached a visible and enabled control. The local embed case timed out awaiting a CSV link. Earlier Linux logs contain failures for three of these exact cases. All four passed five times on that Linux host with the same React modes and timeouts in a smaller run. The failures under concurrent load remain unresolved. No retries or waits were changed.
+
+**Done** · `friction-navigation-phase-1` at `20a22990`. The [tracker](friction-improvements/README.md) puts annual gaps next. QA 13 still needs live provider verification.
