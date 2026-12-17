@@ -427,6 +427,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function newConversation(): void {
     if (state.disposed || state.running || deps.commands.getState().access === 'viewer') return;
+    finding.cancelRevision();
     clearConversation();
     persistRecord();
     notify();

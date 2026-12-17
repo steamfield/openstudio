@@ -25,6 +25,7 @@ import {
 import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import type { StudioProject } from '@openstudio/core/project';
 import { optionalChartRef } from '../shared/optional-chart-ref';
+import { REVISION_PRIVACY_COPY } from './assistant-copy';
 import type { Connection, SendContext, SentPreview } from './assistant-session';
 import { chatMode } from './open-data-revision';
 
@@ -162,7 +163,7 @@ export function buildSentPreview(input: PreviewRequest): SentPreview {
   if (mode === 'opendata-edit')
     parts.push({
       label: 'OpenData',
-      text: 'For data changes, the model can review the saved query and up to 50 public preview rows. OpenData receives searches and queries.',
+      text: REVISION_PRIVACY_COPY,
     });
   if (target === null) return { parts };
   const body = wireBody(target.provider, target.model, input.nativeMessages, text, mode);

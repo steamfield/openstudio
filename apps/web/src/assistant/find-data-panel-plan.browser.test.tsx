@@ -3,7 +3,7 @@
 import { beforeAll, expect, it } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
-import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
+import { openSentOptions, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import {
   buildFindDataChart,
   DATASET,
@@ -351,4 +351,50 @@ it('Back to chat leaves an OpenData replacement unapplied and ordinary edits wor
   await expect.element(undo).toHaveAccessibleDescription('Use OpenData data');
   await undo.click();
   await expect.element(undo).toBeDisabled();
+});
+
+it('a new conversation discards the pending OpenData plan and returns to the original table', async () => {
+  await findDataKeys();
+  const question = 'Get one more year of rent data';
+  stubFindDataModel([
+    ...proposalAnswers(),
+    () => modelTools([{ name: 'revise_opendata', input: { question } }]),
+    ...proposalAnswers(),
+  ]);
+  openDataNetwork();
+  const studio = await buildFindDataChart();
+  await sendFindData(studio);
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  const use = panel.getByRole('button', { name: 'Use this data' });
+  await use.click();
+  const request = panel.getByRole('textbox', { name: 'Request', exact: true });
+  await request.fill(question);
+  await panel.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(use).toBeEnabled();
+  await panel.getByRole('button', { name: 'Assistant options', exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'New conversation', exact: true }).click();
+  await expect.element(panel.getByRole('region', { name: 'Next step' })).toBeVisible();
+  await expect.element(use).not.toBeInTheDocument();
+  await expect.element(request).toHaveValue('');
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }).first())
+    .toHaveAccessibleDescription('Use OpenData data');
+});
+
+it('the sharing options distinguish the current chart from new OpenData previews', async () => {
+  await findDataKeys();
+  stubFindDataModel(proposalAnswers());
+  openDataNetwork();
+  const studio = await buildFindDataChart();
+  await sendFindData(studio);
+  await studio.getByRole('button', { name: 'Use this data' }).click();
+  const options = await openSentOptions(studio);
+  await expect
+    .element(
+      options.getByText(
+        'For data changes, the model can review the saved query and up to 50 public preview rows. OpenData receives searches and queries.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
 });
