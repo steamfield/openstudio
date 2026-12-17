@@ -12,7 +12,7 @@ import { pastedProject } from '@openstudio/core/test/generate/projects';
 import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { csvParse } from 'd3-dsv';
 import { expect, test } from 'vitest';
-import { choose, downloadProject, goToStep, importData } from '../../test/data-step';
+import { choose, downloadProject, goToStep, importData, openImport } from '../../test/data-step';
 import { editCell } from '../../test/grid';
 import { notification, recipeStep, removeStep, stackColumns } from '../../test/recipe-controls';
 import { renderStudio } from '../../test/studio';
@@ -297,4 +297,32 @@ test('a Data draft applies beside a held broken derive and its reader', async ()
     ...steps,
   ]);
   expect(saved.spec.data).toEqual(project.spec.data.map(({ Cost: _missing, ...row }) => row));
+});
+
+test('a reopened filter accepts a replacement column that restores its missing input', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: brokenFilterChart() });
+  const dialog = await openImport(studio);
+  await dialog
+    .getByRole('textbox', { name: 'Or paste data' })
+    .fill('year,Area,value\n2024,West,120\n2025,East,140\n2026,West,180');
+  await choose(studio, 'Import action', 'Replace data · keep this design', dialog);
+  await choose(
+    studio,
+    'Region',
+    'Area',
+    dialog.getByRole('group', { name: 'Match replacement columns' }),
+  );
+  await expect.element(dialog.getByText('Use Area for Region', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Preview your data' }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Replace data');
+  const restored = await downloadProject(studio);
+  expect(restored.sourceColumns?.map(({ key }) => key)).toEqual(['year', 'value', 'Region']);
+  expect(restored.spec.data.map(({ year, Region, value }) => [year, Region, value])).toEqual([
+    ['2024', 'West', 120],
+    ['2026', 'West', 180],
+  ]);
+  await expect.element(recipeStep(studio, FILTER_LABEL)).not.toMatchTextContent('Broken');
 });

@@ -219,3 +219,45 @@ it('names every registered operation in an operation test', () => {
     );
   expect(offenders).toEqual([]);
 });
+
+it('keeps reader output and agent proofs on the checked project paths', () => {
+  const sources = [
+    'apps/web/src',
+    'apps/api/src/mcp',
+    'packages/core/src',
+    'packages/assistant/src',
+  ]
+    .flatMap(sourceFiles)
+    .map(readSource);
+  const callers = (pattern: RegExp) =>
+    sources
+      .filter(({ text }) => pattern.test(text))
+      .map(({ file }) => file)
+      .sort();
+  expect(
+    callers(
+      /\b(?:imageSpec|shippedData|embedDocument|measuredReport|sequenceReport|buildAssistantContext|computeRows)\s*\(/,
+    ),
+  ).toEqual([
+    'apps/api/src/mcp/change-tools.ts',
+    'apps/api/src/mcp/chart-tools.ts',
+    'apps/api/src/mcp/inspect-tools.ts',
+    'apps/api/src/mcp/render.ts',
+    'apps/api/src/mcp/results.ts',
+    'apps/web/src/assistant/assistant-preview.ts',
+    'apps/web/src/editor/commands/downloads.ts',
+    'apps/web/src/editor/commands/embed-download.ts',
+    'apps/web/src/editor/commands/image-export.ts',
+    'apps/web/src/steps/publish/EmbedSection.tsx',
+    'apps/web/src/steps/publish/GetTheData.tsx',
+    'apps/web/src/steps/publish/PublishedData.tsx',
+    'packages/assistant/src/tool-execution.ts',
+    'packages/core/src/assistant/compute.ts',
+    'packages/core/src/assistant/context.ts',
+    'packages/core/src/embed-document.ts',
+    'packages/core/src/evaluation/run.ts',
+    'packages/core/src/export-options.ts',
+    'packages/core/src/sequence.ts',
+    'packages/core/src/shipped-data.ts',
+  ]);
+});

@@ -19,6 +19,7 @@ The catalog owns all OpenChart versions. The API reads one live record for each 
 
 ### Phase 1: Check the right draft
 Scaffold: 636d4798
+Tag: friction-first-phase-1
 
 Demo: Save a draft twice. Check the first revision and then the current one through MCP.
 Test cases: unpinned, pinned match, missing ID, stale after save, stale after Undo, unsaved report and picture, saved feedback even when PNG fails. Verify updated map summaries, labeled totals and note placement on 9.18.1.
@@ -41,8 +42,8 @@ Demo: Replay the loans refresh, reopen and repair Region from Area. The sum chan
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/core/src/assistant/, apps/api/src/mcp/, apps/api/tests/mcp/, apps/web/src/assistant/, packages/assistant/src/ | RFC 02 | | opus | pending | | Agent answers refuse stale data |
-| b | M | apps/web/src/editor/, apps/web/src/steps/publish/, packages/core/src/embed-document.ts | RFC 02 | | opus | pending | | Reader files and previews are guarded |
-| c | M | packages/core/src/replace-source.ts, apps/web/src/steps/data/, packages/core/src/operations/ | RFC 02 | | opus | pending | | Reimport repairs a missing input |
+| b | M | apps/web/src/editor/, apps/web/src/steps/publish/, apps/web/src/steps/data/DataToolbar.tsx, packages/core/src/embed-document.ts | RFC 02 | | opus | pending | | Reader files and previews are guarded |
+| c | M | packages/core/src/replace-source.ts, apps/web/src/steps/data/ImportDialog.tsx, apps/web/src/steps/data/ReplacementColumns.tsx, apps/web/src/steps/data/broken-steps.browser.test.tsx, packages/core/src/operations/ | RFC 02 | | opus | pending | | Reimport repairs a missing input |
 
 #### Lane a brief
 

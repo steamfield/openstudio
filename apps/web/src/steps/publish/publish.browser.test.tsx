@@ -1,9 +1,18 @@
 import { stockPerformance } from '@openstudio/core/samples/data/index';
+import { brokenFilterChart } from '@openstudio/core/test/fixtures/broken-recipe';
 import { csvParseRows } from 'd3-dsv';
 import { expect, onTestFinished, test, vi } from 'vitest';
+import { editorOver } from '../../charts/geography-editor.test-support';
+import {
+  downloadCurrentEmbed,
+  downloadData,
+  exportImage,
+  testCurrentEmbed,
+} from '../../editor/commands/downloads';
 import { choose, goToTab, importData, select } from '../../test/data-step';
 import { stepLink as step } from '../../test/fixtures/editor-controls';
 import { editCell } from '../../test/grid';
+import { removeStep } from '../../test/recipe-controls';
 import { typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
 import { openSample } from '../../test/visualize-step';
@@ -205,3 +214,47 @@ for (const slices of [14, 6]) {
     }
   });
 }
+
+test('Publish routes a stale chart to its broken filter and restores the controls after repair', async () => {
+  const studio = await renderStudio({ hash: '#/publish', project: brokenFilterChart() });
+  const warning = studio.getByText('Showing previous data', { exact: true });
+  await expect.element(warning).toBeVisible();
+  const actions = ['Download data', 'Export image', 'Download embed', 'Test locally'].map((name) =>
+    studio.getByRole('button', { name, exact: true }),
+  );
+  for (const action of actions) await expect.element(action).toBeDisabled();
+  await studio.getByRole('button', { name: 'Review filter', exact: true }).click();
+  await expect
+    .element(studio.getByText('Broken: Region is missing', { exact: true }))
+    .toBeVisible();
+  await expect.element(warning).toBeVisible();
+  await studio.getByRole('button', { name: 'Download', exact: true }).click();
+  for (const format of ['CSV', 'JSON']) {
+    await expect
+      .element(studio.getByRole('menuitem', { name: 'Prepared data as ' + format }))
+      .toBeDisabled();
+    await expect
+      .element(studio.getByRole('menuitem', { name: 'Source data as ' + format }))
+      .toBeEnabled();
+  }
+  await studio.userEvent.keyboard('{Escape}');
+  await removeStep(studio, 'Filtered: Region = West');
+  await expect.element(warning).not.toBeInTheDocument();
+  await step(studio, /^Publish/).click();
+  for (const action of actions) await expect.element(action).toBeEnabled();
+});
+
+test.each([
+  ['CSV', downloadData],
+  ['image', exportImage],
+  ['embed', downloadCurrentEmbed],
+  ['local test', testCurrentEmbed],
+] as const)('%s refuses a stale snapshot even without the Publish controls', async (_name, command) => {
+  const { deps } = editorOver(brokenFilterChart());
+  const refusal = {
+    tone: 'warning',
+    message:
+      'Showing previous data. Filter needs Region. Repair the recipe before using these rows.',
+  };
+  expect(await command(deps)).toEqual(refusal);
+});

@@ -5,10 +5,12 @@ import { formatReport } from '@openstudio/core/render-report/format';
 import { renderReport } from '@openstudio/core/render-report/report';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
 import { fixture } from '@openstudio/core/test/assistant-fixtures';
+import { brokenFilterChart } from '@openstudio/core/test/fixtures/broken-recipe';
 import { saveChart } from '../../src/mcp/chart-target';
 import { textResult } from '../../src/mcp/results';
 import { mcpClient } from '../helpers/mcp-client';
 import { clean } from '../helpers/mcp-results';
+import { render } from './render.test-support';
 
 test.each(['modern', 'legacy'] as const)('%s checks the complete revenue report', async (era) => {
   const { client, context } = await mcpClient({ era });
@@ -211,6 +213,116 @@ test('a revision alone cannot pin whichever chart is visible', async () => {
       ...textResult('Supply the chart id with the revision from read_chart.'),
       isError: true,
     });
+  } finally {
+    await client.close();
+  }
+});
+
+const oldRows =
+  'Showing previous data. Filter needs Region. Repair the recipe before using these rows.';
+
+const rename = {
+  revision: 1,
+  operations: [{ name: 'document.rename', input: { title: 'Updated sales' } }],
+};
+const total = {
+  transforms: [{ aggregate: [{ op: 'sum', field: 'value', as: 'total' }], groupby: [] }],
+};
+
+test.each([
+  ['read_chart', { stepId: 'intro' }],
+  ['check_chart', { revision: 1 }],
+  ['render_chart', { format: 'svg' }],
+  ['check_chart', rename],
+  ['render_chart', rename],
+  ['compute_rows', total],
+] as const)('%s refuses previous data for %j', async (name, args) => {
+  const { client, context } = await mcpClient({ era: 'modern', render });
+  try {
+    await saveChart(context, 'western', brokenFilterChart(), { expectedRevision: null });
+    expect(clean(await client.callTool({ name, arguments: { id: 'western', ...args } }))).toEqual({
+      ...textResult(oldRows),
+      isError: true,
+    });
+  } finally {
+    await client.close();
+  }
+});
+
+test('a write to a broken draft keeps the receipt and a fresh read gives only the diagnosis', async () => {
+  const { client, context } = await mcpClient({ era: 'legacy', render });
+  try {
+    const id = 'western';
+    await saveChart(context, id, brokenFilterChart(), { expectedRevision: null });
+    const receipt = ['Chart: western', 'Revision: 2', 'Editor: http://127.0.0.1/#/chart/western'];
+    expect(
+      clean(await client.callTool({ name: 'change_chart', arguments: { id, ...rename } })),
+    ).toEqual(textResult('Rename to “Updated sales”', ...receipt, oldRows));
+    expect(clean(await client.callTool({ name: 'read_chart', arguments: { id } }))).toEqual(
+      textResult(oldRows, ...receipt),
+    );
+  } finally {
+    await client.close();
+  }
+});
+
+test('previewing a repair checks the candidate without saving it', async () => {
+  const { client, context, store } = await mcpClient({ era: 'modern' });
+  try {
+    const id = 'western';
+    const project = brokenFilterChart();
+    await saveChart(context, id, project, { expectedRevision: null });
+    const saved = await store.get(id);
+    const call = { name: 'recipe.removeStep', input: { id: 'west' } } as const;
+    const repaired = applyOperation(project, call, context);
+    if (!repaired.ok) throw Error(repaired.message);
+    const proposed = await client.callTool({
+      name: 'check_chart',
+      arguments: { id, revision: 1, operations: [call] },
+    });
+    expect(clean(proposed)).toEqual(
+      textResult(
+        'Preview only. No changes saved.',
+        'Chart: western',
+        'Base revision: 1',
+        formatReport(renderReport(repaired.project, reportSizes(repaired.project))),
+      ),
+    );
+    expect(await store.get(id)).toEqual(saved);
+  } finally {
+    await client.close();
+  }
+});
+
+test('a second replacement can map a dropped filter input and compute the new total', async () => {
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    const id = 'western';
+    await saveChart(context, id, brokenFilterChart(), { expectedRevision: null });
+    const repaired = await client.callTool({
+      name: 'replace_data',
+      arguments: {
+        id,
+        revision: 1,
+        csv: 'year,Area,value\n2024,West,120\n2025,East,140\n2026,West,180',
+        mapping: { Region: 'Area' },
+        image: false,
+      },
+    });
+    expect(repaired.isError).toBeUndefined();
+    expect(
+      clean(await client.callTool({ name: 'compute_rows', arguments: { id, ...total } })),
+    ).toEqual(
+      textResult(
+        JSON.stringify({
+          columns: ['total'],
+          rows: [{ total: 300 }],
+          totalRows: 1,
+          truncated: false,
+          sources: { total: 'value' },
+        }),
+      ),
+    );
   } finally {
     await client.close();
   }
