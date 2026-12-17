@@ -2,7 +2,7 @@
 
 ## Progress and next work
 
-**In progress** · [RFC 10, QA 13](10-opendata.md#qa-13) at rank 29 in the [OpenData delivery](../deliver-friction-opendata.md). Explain setup before starting an OpenData chart and let authors resume it. The [drafts delivery](../deliver-friction-drafts.md) completed ranks 24, 25, 33 and 35. The [editing delivery](../deliver-friction-editing.md) completed ranks 19–23 and 26. The [output delivery](../deliver-friction-output.md) completed ranks 11–15, 18, 27 and 28.
+**In progress** · [RFC 10, QA 13](10-opendata.md#qa-13) at rank 29 in the [OpenData delivery](../deliver-friction-opendata.md). Draft recovery and output checks are on the feature branch. Live provider cancellation and expiry remain open. Next is QA 16, the OpenData handoff and source credit. The [drafts delivery](../deliver-friction-drafts.md) completed ranks 24, 25, 33 and 35. The [editing delivery](../deliver-friction-editing.md) completed ranks 19–23 and 26. The [output delivery](../deliver-friction-output.md) completed ranks 11–15, 18, 27 and 28.
 
 As of 2026-12-17, **30 of 36 findings are done**. One is in progress, four are planned and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request. The [refresh delivery](02-refresh.md#verification) completed ranks 8–10.
 

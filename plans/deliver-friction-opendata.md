@@ -57,6 +57,25 @@ Keep a validated pending request in the originating tab scoped to chart, library
 
 - The existing point-chart regression failed when I used the pending-table predicate for the active assistant request. A JSON edit can change the drawing to a point chart without adding source columns. Restored the source-column rule for the active proposal. Only a waiting table gets a saved search on reopen.
 
+## Review and integration
+
+The first full gate passed 8 of 10 jobs, including 1,981 server tests, the editor and site Playwright suites, deploy routes, typechecking and lint. The separate embed build passed all five checks. The two Vitest jobs reported four failures.
+
+- A drawing-only change dismissed an active proposal. Fixed in e7130caf and verified with the point-chart case alone and all 30 related tests.
+- The site demo still expected the old disclosure after the button. The context test expected settings on a table without any fields. Updated both complete expectations in 867002e3. Both pass individually.
+- A quick navigation could unmount the editor before the tab kept the question. The session recovery work covers this case.
+
+| Review item | Decision and progress |
+| --- | --- |
+| Recovery timing and account change | In progress. Resolve ownership before offering a fresh search. A real second sign-in reproduced the old question still in tab storage on the library screen. The new test in 31706c44 checks cleanup before opening the draft, as well as the explicit Sign out path. |
+| Filter with no matching rows | Verified in 867002e3. The replacement candidate has zero prepared rows and keeps the source fields. A real operation refuses to save the empty drawing. Reading prepared rows in the predicate made the new test fail. |
+| Empty results and recipe warnings | In progress. Keep setup wording specific to an unfinished table. |
+| Opening from MCP | In progress. An agent can pass a saved pending project as JSON to create_chart. Check that it opens Data like the library links. |
+| Assistant suggestions | Keep the source-column guard. The editor can draw an identity-only point chart without any fields to suggest. Only a table in that state qualifies for first import. |
+| Recovery responsibilities | In progress with the ownership change. Keep storage checks out of the editor’s navigation handoff. |
+
+Before closing the phase, rerun the built account-switch and opener cases, check the fixes together and run the full gate again.
+
 ## Follow-ups
 
 - Verify signed-in cancellation and connection expiry against a configured service before marking the live path complete.

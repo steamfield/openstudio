@@ -6,7 +6,7 @@ Keep public-data setup resumable and preserve the distinction between an editabl
 
 ## QA 13
 
-**In progress** · The [delivery log](../deliver-friction-opendata.md) records the setup disclosure, library and agent status, output checks and recovery by import. The real browser and MCP server agreed before and after filling the draft. Private resume across reloads and signed-in cancellation and expiry still need verification.
+**In progress** · The [delivery log](../deliver-friction-opendata.md) records the setup disclosure, library and agent status, output checks and recovery by import. The real browser and MCP server agreed before and after filling the draft. Verified resume after reload, discard, isolation from a second window, deletion with Undo and a real OpenStudio account switch. Cancellation and expiry passed with simulated providers. Live OpenData and model account checks remain open.
 
 Explain the OpenData and model connections before "Use this dataset". Keep anonymous search and manual paste available. Maintain the [pending document](../../apps/web/src/opendata/pending-chart.ts), but treat its identity-only placeholder as waiting for data. Display "Waiting for data" in Charts and MCP and explain how to continue. Avoid counting the placeholder as an observation.
 
