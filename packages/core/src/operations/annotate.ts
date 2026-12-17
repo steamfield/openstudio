@@ -30,21 +30,43 @@ import {
   type RefInput,
   readObject,
   readOneOf,
+  readOptional,
   readRef,
   readString,
 } from './define';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
-/** The typed values for a text, range or line note. @throws Never. */
-export interface AnnotationDraft {
-  kind: 'refline' | 'text' | 'range';
-  axis: 'x' | 'y';
+/** Typed values for a text note. A legacy axis is accepted and unused. @throws Never. */
+export interface TextNoteDraft {
+  kind: 'text';
+  axis?: 'x' | 'y';
   x: string;
   y: string;
-  start?: string;
-  end?: string;
   text: string;
 }
+
+/** Typed values for a line at the anchor that `axis` names, which a parsed draft always has; the other anchor is unused. @throws Never. */
+export interface LineNoteDraft {
+  kind: 'refline';
+  axis: 'x' | 'y';
+  x?: string;
+  y?: string;
+  text: string;
+}
+
+/** Typed values for a range from start to end on `axis`; x and y are unused. @throws Never. */
+export interface RangeNoteDraft {
+  kind: 'range';
+  axis: 'x' | 'y';
+  start: string;
+  end: string;
+  x?: string;
+  y?: string;
+  text: string;
+}
+
+/** The typed values for a text, range or line note, as the editor and agents send them. @throws Never. */
+export type AnnotationDraft = TextNoteDraft | LineNoteDraft | RangeNoteDraft;
 
 /**
  * Build the annotation with authored anchors and a stable id.
@@ -53,8 +75,7 @@ export interface AnnotationDraft {
  */
 export function annotationFrom(chart: ChartSpec, draft: AnnotationDraft, id: string): Annotation {
   if (draft.kind === 'range') {
-    const start = draft.start ?? '';
-    const end = draft.end ?? '';
+    const { start, end } = draft;
     if (!start.trim() || !end.trim())
       throw new OperationRefusedError('Enter both ends of the range.');
     const first = anchorOf(chart, draft.axis, start);
@@ -80,25 +101,48 @@ export function annotationFrom(chart: ChartSpec, draft: AnnotationDraft, id: str
   return {
     id,
     type: 'refline',
-    [draft.axis]: anchorOf(chart, draft.axis, draft[draft.axis]),
+    [draft.axis]: anchorOf(chart, draft.axis, draft[draft.axis] ?? ''),
     label: draft.text,
     style: 'dashed',
+  };
+}
+
+const AXES = ['x', 'y'] as const;
+
+/** Reads a text note; a legacy axis must still be x or y. @throws OperationInputError Naming the first missing or invalid field. */
+function readTextDraft(input: unknown): TextNoteDraft {
+  readOptional(input, ['draft', 'axis'], (value, field) => readOneOf(value, field, AXES));
+  return {
+    kind: 'text',
+    x: readString(input, ['draft', 'x']),
+    y: readString(input, ['draft', 'y']),
+    text: readString(input, ['draft', 'text']),
+  };
+}
+
+/** Reads a line or range, whose axis decides which anchors it reads. @throws OperationInputError Naming the first missing or invalid field. */
+function readAxisDraft(input: unknown, kind: 'refline' | 'range'): AnnotationDraft {
+  const axis = readOneOf(input, ['draft', 'axis'], AXES);
+  if (kind === 'range')
+    return {
+      kind,
+      axis,
+      start: readString(input, ['draft', 'start']),
+      end: readString(input, ['draft', 'end']),
+      text: readString(input, ['draft', 'text']),
+    };
+  return {
+    kind,
+    axis,
+    [axis]: readString(input, ['draft', axis]),
+    text: readString(input, ['draft', 'text']),
   };
 }
 
 function readDraft(input: unknown): AnnotationDraft {
   readObject(input, 'draft');
   const kind = readOneOf(input, ['draft', 'kind'], ['text', 'range', 'refline']);
-  return {
-    kind,
-    axis: readOneOf(input, ['draft', 'axis'], ['x', 'y']),
-    x: readString(input, ['draft', 'x']),
-    y: readString(input, ['draft', 'y']),
-    text: readString(input, ['draft', 'text']),
-    ...(kind === 'range'
-      ? { start: readString(input, ['draft', 'start']), end: readString(input, ['draft', 'end']) }
-      : {}),
-  };
+  return kind === 'text' ? readTextDraft(input) : readAxisDraft(input, kind);
 }
 
 function canvasLabel(
@@ -162,7 +206,7 @@ export const annotateOperations = [
           ? draft.text
             ? `Add the range “${draft.text}”`
             : 'Add the range'
-          : `Add a line at ${draft[draft.axis].trim()}`,
+          : `Add a line at ${(draft[draft.axis] ?? '').trim()}`,
     run(project, draft, context) {
       const chart = requireChart(project);
       if (draft.kind === 'text' && !draft.text.trim())

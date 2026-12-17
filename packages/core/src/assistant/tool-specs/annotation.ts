@@ -14,12 +14,30 @@ const annotationRef: JsonSchema = {
     },
   ],
 };
-const draftFields: Readonly<Record<string, JsonSchema>> = {
-  kind: { type: 'string', enum: ['text', 'range', 'refline'] },
-  axis: { type: 'string', enum: ['x', 'y'] },
-  x: text,
-  y: text,
-  text,
+const axis: JsonSchema = { type: 'string', enum: ['x', 'y'] };
+const textDraft: JsonSchema = {
+  properties: {
+    kind: { const: 'text' },
+    x: text,
+    y: text,
+    text: { type: 'string', pattern: '\\S' },
+    axis,
+  },
+  required: ['kind', 'x', 'y', 'text'],
+  additionalProperties: false,
+};
+/** A line reads only the anchor its axis names; the other anchor is accepted and unused. */
+function lineDraft(on: 'x' | 'y'): JsonSchema {
+  return {
+    properties: { kind: { const: 'refline' }, axis: { const: on }, x: text, y: text, text },
+    required: ['kind', 'axis', on, 'text'],
+    additionalProperties: false,
+  };
+}
+const rangeDraft: JsonSchema = {
+  properties: { kind: { const: 'range' }, axis, start: text, end: text, text, x: text, y: text },
+  required: ['kind', 'axis', 'start', 'end', 'text'],
+  additionalProperties: false,
 };
 const changeFields: Readonly<Record<string, JsonSchema>> = {
   text,
@@ -58,37 +76,39 @@ const changeFields: Readonly<Record<string, JsonSchema>> = {
 export const annotationToolSpecs: ToolSpecs = {
   'annotation.add': {
     description:
-      'Add a note to a chart only: text reads x and y (category names on category axes), ignores axis and needs nonblank text; refline reads only x or y named by axis, and range reads start and end on axis; refline and range need a number or date axis, with dates as ISO text. Draft shapes all require kind, axis, x, y and text even for unused anchors; kind range additionally requires start and end, while text and refline omit them; empty text leaves a line or range unlabeled.',
+      'Add a note to a chart only. kind text needs x, y (category names on category axes) and nonblank text, and takes no axis. kind refline needs axis and the anchor it names (x or y) and draws a line there. kind range needs axis, start and end. refline and range need a number or date axis, with dates as ISO text, and empty text leaves them unlabeled.',
     input: {
       type: 'object',
       additionalProperties: false,
       properties: {
         draft: {
           type: 'object',
-          oneOf: [
-            {
-              properties: { ...draftFields, kind: { type: 'string', enum: ['text', 'refline'] } },
-              required: ['kind', 'axis', 'x', 'y', 'text'],
-              additionalProperties: false,
-            },
-            {
-              properties: { ...draftFields, kind: { const: 'range' }, start: text, end: text },
-              required: ['kind', 'axis', 'x', 'y', 'text', 'start', 'end'],
-              additionalProperties: false,
-            },
-          ],
+          oneOf: [textDraft, lineDraft('x'), lineDraft('y'), rangeDraft],
         },
       },
       required: ['draft'],
     },
     examples: {
       accepted: [
+        { draft: { kind: 'text', x: '8700', y: 'Central', text: '2,000 ahead of Valley' } },
         { draft: { kind: 'text', axis: 'x', x: '2024', y: '10', text: 'Peak' } },
+        { draft: { kind: 'refline', axis: 'x', x: '2021-03-01', text: 'Launch' } },
+        { draft: { kind: 'refline', axis: 'y', x: '', y: '10', text: '' } },
+        { draft: { kind: 'range', axis: 'x', start: '2020', end: '2024', text: '' } },
         { draft: { kind: 'range', axis: 'x', x: '', y: '', text: '', start: '2020', end: '2024' } },
       ],
-      rejected: [{ draft: 'Peak' }, {}],
+      rejected: [
+        { draft: 'Peak' },
+        {},
+        { draft: { kind: 'text', x: '8700', text: 'Lead' } },
+        { draft: { kind: 'text', axis: 'z', x: '8700', y: 'Central', text: 'Lead' } },
+        { draft: { kind: 'refline', y: '10', text: '' } },
+        { draft: { kind: 'refline', axis: 'x', y: '10', text: '' } },
+        { draft: { kind: 'range', start: '2020', end: '2024', text: '' } },
+      ],
       parseAccepts: [
         { draft: { kind: 'refline', axis: 'y', x: '', y: '10', text: '', start: 'ignored' } },
+        { draft: { kind: 'text', x: '8700', y: 'Central', text: '  ' } },
       ],
     },
   },
