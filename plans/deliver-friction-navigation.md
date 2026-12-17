@@ -31,7 +31,7 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/editor/TopBar.tsx, apps/web/src/editor/Shell.tsx, apps/web/src/ui/Tabs.tsx, apps/web/src/steps/visualize/VisualizeStep.tsx, apps/web/src/editor/panel-layout.browser.test.tsx, e2e/assistant-lazy.spec.ts | contracts, DESIGN.md | apps/web/src/editor/navigation.browser.test.tsx | opus | running | t3/arrange-panels-scroll | Docking, scroll and keyboard cases pass |
+| a | M | apps/web/src/editor/TopBar.tsx, apps/web/src/editor/Shell.tsx, apps/web/src/ui/Tabs.tsx, apps/web/src/steps/visualize/VisualizeStep.tsx, apps/web/src/editor/panel-layout.browser.test.tsx, e2e/assistant-lazy.spec.ts | contracts, DESIGN.md | apps/web/src/editor/navigation.browser.test.tsx | opus | merged | t3/arrange-panels-scroll | Docking, scroll and keyboard cases pass |
 | b | M | apps/web/src/editor/SequenceLauncher.tsx, apps/web/src/editor/CanvasToolbar.tsx, apps/web/src/editor/SequenceSteps.tsx, apps/web/src/steps/visualize/layout/LayoutTab.tsx, apps/web/src/editor/SequenceSteps.browser.test.tsx, apps/web/src/editor/SequenceLauncher.browser.test.tsx, apps/web/src/editor/SequenceViewEditor.browser.test.tsx | contracts, packages/core/src/sequence.ts | apps/web/src/editor/history.browser.test.tsx | opus | running | t3/sequence-capability-ui | Supported, unsupported and saved paths pass |
 
 #### Lane a brief
@@ -57,3 +57,9 @@ The T3 isolated branches use the shared base 5ff3ec38. The landing branch holds 
 - The original Refine scroll moved Layout from y = 48 to y = −332 at 1280 × 800. The original toolbar offered Animate on a temporal line without a series field. The old MCP description omitted the entrance alternative. All three cases failed before the fixes.
 - The local MCP server reported the new requirements through both modern and legacy list_operations. A five-branch Bar refused sequence.set, previewed layout.setMotion with subtle and stayed at its original revision. A linked point missing from a saved sequence produced a playback warning on a supported chart. Import kept the layer on a separate layered line.
 - Before integration, 63 MCP cases, 1,346 core and assistant cases, 5 API documentation cases and 8 test-layout cases passed. The test map now includes the first Visualize-level test. The original editor produced the same project and PNG bytes after moving the inspector. Repeat the check after the UI changes.
+
+### Panel navigation
+
+Accepted 50a99270. The scrolling layout is opt-in on Visualize. Publish and other tab sets retain their previous behavior. The Social size panel scrolls below its scope choice. The pointer regression passed alone, the related tests passed 69 cases, and typecheck and lint passed with two existing site CSS warnings.
+
+At 1024 × 800 and 1280 × 800, the five-branch Bar retained identical project and PNG bytes across moving the inspector. The long-title header fit at both sizes. Highlight Central left Layout visible on both edges. Keyboard End on Refine reached Layout, and Broadsheet appeared without a scroll back. Undo restored the theme and highlight separately. Closing the test page immediately after Undo once left the previous highlight on disk. Waiting for Saved and comparing the restored project before reopening verified the round trip.

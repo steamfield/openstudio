@@ -76,6 +76,9 @@ const FRAME_CLASSES =
   'grid h-full grid-rows-[auto_auto_minmax(0,1fr)]';
 const DATA_CLASSES = 'min-w-0 row-start-3 overflow-auto';
 const ASIDE_CLASSES = 'min-w-0 row-start-3 overflow-auto';
+// The inspector itself does not scroll: it is a column whose tab row and footer stay fixed while
+// the selected tab's body scrolls, so a deep Refine control never carries the tabs offscreen.
+const INSPECTOR_CLASSES = 'min-w-0 row-start-3 flex min-h-0 flex-col';
 
 /** A docked panel's rule sits on its desk-facing edge. */
 function edgeRule(place: PanelPlace | undefined): string | undefined {
@@ -101,7 +104,6 @@ function StepBody({ isViewer, layout }: { isViewer: boolean; layout: FrameLayout
   // A hidden or displaced aside stays mounted so its tab and scroll survive.
   const asideProps = {
     hidden: !place,
-    className: classes(ASIDE_CLASSES, edgeRule(place)),
     style: place ? { gridColumn: place.column } : undefined,
     inert: isViewer,
   };
@@ -115,12 +117,21 @@ function StepBody({ isViewer, layout }: { isViewer: boolean; layout: FrameLayout
     );
   if (route.name === 'publish')
     return (
-      <aside aria-label="Publish" {...asideProps}>
+      <aside
+        aria-label="Publish"
+        className={classes(ASIDE_CLASSES, edgeRule(place))}
+        {...asideProps}
+      >
         <PublishStep />
       </aside>
     );
   return (
-    <aside id="inspector" aria-label="Inspector" {...asideProps}>
+    <aside
+      id="inspector"
+      aria-label="Inspector"
+      className={classes(INSPECTOR_CLASSES, edgeRule(place))}
+      {...asideProps}
+    >
       <VisualizeStep tab={route.tab} onTabChange={(tab) => navigate({ name: 'visualize', tab })} />
     </aside>
   );
