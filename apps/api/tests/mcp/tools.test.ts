@@ -339,6 +339,7 @@ test.each([
     expect(targets).toEqual({
       read_chart: description,
       change_chart: description,
+      duplicate_chart: 'The source chart ID from list_charts or read_chart.',
       replace_data: description,
       compute_rows: description,
       check_chart: description,

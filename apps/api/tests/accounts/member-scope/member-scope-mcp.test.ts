@@ -125,3 +125,24 @@ test('MCP creation opens only a tab of the request member when another member re
     [{ type: 'open', id: 'chart-1', tab: 'one' }],
   ]);
 });
+
+test('MCP duplication copies the named chart and leaves the member open tab where it was', async () => {
+  const { store, presence, call } = memberMcp();
+  await store.put(chartFixture('source'));
+  await store.put(chartFixture('open'));
+  const source = await store.get('source');
+  if (!source) throw new Error('Missing source chart');
+  const events: unknown[] = [];
+  presence.events('m1', (event) => events.push(event));
+  presence.report('m1', 'one', 'open', true);
+  const response = await call('duplicate_chart', { id: 'source', revision: 1, image: false });
+  const copy = await store.get('chart-1');
+  if (!copy) throw new Error('Missing copy');
+  expect([response.status, (await response.json()).result.isError, events]).toEqual([
+    200,
+    undefined,
+    [],
+  ]);
+  expect([presence.openChart('m1'), copy.body]).toEqual(['open', source.body]);
+  expect(await store.get('source')).toEqual(source);
+});
