@@ -8,10 +8,24 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import {
   createChart,
   deleteChart,
+  dismissRecentLibraryAddition,
   duplicateChart,
+  readChartTitle,
+  readRecentLibraryAddition,
   renameChart,
+  reportLibraryImport,
   restoreChart,
 } from './library-actions';
+
+function chartTitled(title: string | { text: string; offset: { dx: number } }) {
+  return newProject({ ...revenueSpec, chrome: { ...revenueSpec.chrome, title } });
+}
+
+/** A record as the editor saves it, with the metadata the project gives. */
+function savedRecord(title: Parameters<typeof chartTitled>[0]) {
+  const project = chartTitled(title);
+  return { meta: recordFor(project, null, 100), body: serializeProject(project) };
+}
 
 it('creates a new record for a project and persists its serialized body', async () => {
   const store = createMemoryStore();
@@ -22,20 +36,71 @@ it('creates a new record for a project and persists its serialized body', async 
   expect(await store.get(meta.id)).toEqual({ meta, body: serializeProject(project) });
 });
 
-it('duplicates a chart under a new id without advancing the original’s revision', async () => {
+it('duplicates a chart under a new id with the same project, leaving the original untouched', async () => {
   const store = createMemoryStore();
   const record = chartFixture();
   const meta = await store.put(record);
   const copy = await duplicateChart(store, meta.id, 200, { kind: 'browser' });
-  expect(copy).toMatchObject({ title: 'Copy of Revenue', revision: 1, createdAt: 200 });
+  expect(copy).toMatchObject({ title: 'Revenue', revision: 1, createdAt: 200, updatedAt: 200 });
   expect(copy.id).not.toBe(meta.id);
   expect(await store.get(meta.id)).toEqual({ meta, body: record.body });
-  const savedCopy = await store.get(copy.id);
-  expect(savedCopy?.meta).toEqual(copy);
-  expect(parseProject(savedCopy!.body).spec).toEqual({
-    ...parseProject(record.body).spec,
-    chrome: { ...parseProject(record.body).spec.chrome, title: copy.title },
+  expect(await store.get(copy.id)).toEqual({ meta: copy, body: record.body });
+  expect(await store.list()).toEqual([copy, meta]);
+});
+
+it.each([
+  ['a blank title', ''],
+  ['a title with its own placement', { text: 'Revenue', offset: { dx: 4 } }],
+] as const)('a duplicate keeps %s exactly as the author wrote it', async (_, title) => {
+  const store = createMemoryStore();
+  const record = savedRecord(title);
+  const original = await store.put(record);
+  const copy = await duplicateChart(store, original.id, 200, { kind: 'browser' });
+  expect(copy.title).toBe(original.title);
+  expect(await store.get(copy.id)).toEqual({ meta: copy, body: record.body });
+  expect(parseProject(record.body).spec.chrome?.title).toEqual(title);
+});
+
+it('a duplicate is the store’s just-duplicated chart until dismissed, and no other store’s', async () => {
+  const store = createMemoryStore();
+  const other = createMemoryStore();
+  const meta = await store.put(chartFixture());
+  await other.put(chartFixture());
+  expect(readRecentLibraryAddition(store)).toBeNull();
+  const copy = await duplicateChart(store, meta.id, 200, { kind: 'browser' });
+  expect(readRecentLibraryAddition(store)).toEqual({ kind: 'duplicated', ids: [copy.id] });
+  expect(readRecentLibraryAddition(other)).toBeNull();
+  dismissRecentLibraryAddition(store);
+  expect(readRecentLibraryAddition(store)).toBeNull();
+});
+
+it('an import replaces the just-duplicated chart, and an import that creates nothing clears it', async () => {
+  const store = createMemoryStore();
+  const meta = await store.put(chartFixture());
+  await duplicateChart(store, meta.id, 200, { kind: 'browser' });
+  reportLibraryImport(store, ['imported-1', 'imported-2']);
+  expect(readRecentLibraryAddition(store)).toEqual({
+    kind: 'imported',
+    ids: ['imported-1', 'imported-2'],
   });
+  reportLibraryImport(store, []);
+  expect(readRecentLibraryAddition(store)).toBeNull();
+});
+
+it('a failed duplicate keeps the earlier just-added charts', async () => {
+  const store = createMemoryStore();
+  reportLibraryImport(store, ['imported-1']);
+  await expect(duplicateChart(store, 'missing', 200, { kind: 'browser' })).rejects.toThrow();
+  expect(readRecentLibraryAddition(store)).toEqual({ kind: 'imported', ids: ['imported-1'] });
+});
+
+it('reads the title the author wrote, blank for an untitled chart the library lists by a fallback', async () => {
+  const store = createMemoryStore();
+  const blank = await store.put(savedRecord(''));
+  const placed = await store.put(savedRecord({ text: 'Moved', offset: { dx: 4 } }));
+  expect(blank.title).toBe('Untitled chart');
+  expect(await readChartTitle(store, blank.id)).toBe('');
+  expect(await readChartTitle(store, placed.id)).toBe('Moved');
 });
 
 it('renames through document.rename and preserves the other title properties and the project', async () => {
@@ -100,7 +165,7 @@ it('gives a new chart its drawn thumbnail and a duplicate the original’s', asy
   const thumbnail = '<svg data-chart="original"></svg>';
   const original = await store.put(chartFixture('original', { title: 'Original', thumbnail }));
   const copy = await duplicateChart(store, original.id, 300, { kind: 'browser' });
-  expect(copy).toMatchObject({ title: 'Copy of Original', thumbnail });
+  expect(copy).toMatchObject({ title: 'Original', thumbnail });
   expect((await store.get(copy.id))?.meta.thumbnail).toBe(thumbnail);
 });
 

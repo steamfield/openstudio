@@ -2,18 +2,26 @@
 
 import type { ChartMeta } from '@openstudio/library/types';
 import { chartHash, DEFAULT_ROUTE } from '../app/routes';
-import { Button, Menu } from '../ui';
+import { Badge, Button, Menu } from '../ui';
 import { ChartThumb } from './ChartThumb';
 import { createdLabel, rowEditedLabel } from './library-list';
+import { distinctTitle } from './title-collisions';
+
+const RECENT_BADGES = { duplicated: 'Just duplicated', imported: 'Just imported' } as const;
 
 /** The metadata and actions of one readable chart. */
 export interface ChartRowProps {
   meta: ChartMeta;
   /** Whether any chart in the library names a person; every row then uses the attribution columns. */
   attributed: boolean;
+  /** The short id shown after the title when another chart shows the same title. */
+  shortId?: string;
+  /** How the author just added this chart, while the library still points it out. */
+  recent?: keyof typeof RECENT_BADGES;
   onOpen(): void;
   onDuplicate(): void;
   onRename(): void;
+  onCopyLink(): void;
   onDownload(): void;
   onDelete(): void;
 }
@@ -22,14 +30,17 @@ export interface ChartRowProps {
 export function ChartRow({
   meta,
   attributed,
+  shortId,
+  recent,
   onOpen,
   onDuplicate,
   onRename,
+  onCopyLink,
   onDownload,
   onDelete,
 }: ChartRowProps) {
   const created = createdLabel(meta.createdBy);
-  const label = `Actions for ${meta.title}`;
+  const label = `Actions for ${distinctTitle(meta.title, shortId)}`;
   return (
     <li
       className={
@@ -50,12 +61,16 @@ export function ChartRow({
       <div className="grid min-w-0 gap-0.5">
         <a
           href={chartHash(meta.id, DEFAULT_ROUTE)}
-          className="type-body-strong truncate text-ink hover:underline focus-visible:focus-ring"
+          className="type-body-strong flex min-w-0 gap-1 text-ink hover:underline focus-visible:focus-ring"
           title={meta.title}
         >
-          {meta.title}
+          <span className="truncate">{meta.title}</span>
+          {shortId && <span className="type-data shrink-0 text-muted"> · ID {shortId}</span>}
         </a>
-        <span className="type-caption text-muted">{meta.typeLabel}</span>
+        <span className="type-caption flex flex-wrap items-center gap-x-3 text-muted">
+          {meta.typeLabel}
+          {recent && <Badge>{RECENT_BADGES[recent]}</Badge>}
+        </span>
       </div>
       {attributed && <span className="type-label min-w-0 wrap-anywhere text-muted">{created}</span>}
       <span
@@ -83,7 +98,8 @@ export function ChartRow({
               items: [
                 { id: 'open', label: 'Open', onAction: onOpen },
                 { id: 'duplicate', label: 'Duplicate', onAction: onDuplicate },
-                { id: 'rename', label: 'Rename', onAction: onRename },
+                { id: 'rename', label: 'Edit chart title', onAction: onRename },
+                { id: 'copy-link', label: 'Copy link', onAction: onCopyLink },
                 { id: 'download', label: 'Download project', onAction: onDownload },
                 { id: 'delete', label: 'Delete chart', onAction: onDelete, isDanger: true },
               ],

@@ -1,4 +1,4 @@
-/** The library's title-editing form. */
+/** The library's form for editing the public title a chart shows its readers. */
 
 import { createContext, useContext, useState } from 'react';
 import { Button, Dialog, Field, TextField } from '../ui';
@@ -14,7 +14,7 @@ export interface RenameDialogProps {
 /** The screen's write status for the currently open rename dialog. */
 export const RenameDialogStatus = createContext({ pending: false, error: '' });
 
-/** Names a chart from its library row. */
+/** Edits a chart's public title from its library row; a blank title is allowed. */
 export function RenameDialog(props: RenameDialogProps) {
   return props.isOpen ? <RenameForm key={props.title} {...props} /> : null;
 }
@@ -22,14 +22,13 @@ export function RenameDialog(props: RenameDialogProps) {
 function RenameForm({ title, onRename, onClose }: RenameDialogProps) {
   const [name, setName] = useState(title);
   const { pending, error } = useContext(RenameDialogStatus);
-  const canRename = !pending && Boolean(name.trim());
   const submit = () => {
-    if (canRename) onRename(name.trim());
+    if (!pending) onRename(name.trim());
   };
 
   return (
     <Dialog
-      title="Rename chart"
+      title="Edit chart title"
       isOpen
       onOpenChange={(isOpen) => {
         if (!isOpen && !pending) onClose();
@@ -39,8 +38,8 @@ function RenameForm({ title, onRename, onClose }: RenameDialogProps) {
           <Button variant="ghost" onPress={onClose} isDisabled={pending}>
             Cancel
           </Button>
-          <Button variant="primary" onPress={submit} isDisabled={!canRename}>
-            Rename
+          <Button variant="primary" onPress={submit} isDisabled={pending}>
+            Save title
           </Button>
         </>
       }
@@ -51,8 +50,13 @@ function RenameForm({ title, onRename, onClose }: RenameDialogProps) {
           submit();
         }}
       >
-        <Field label="Name" layout="stack" error={error}>
-          <TextField label="Name" value={name} onChange={setName} isDisabled={pending} />
+        <Field label="Readers see this title" layout="stack" error={error}>
+          <TextField
+            label="Readers see this title"
+            value={name}
+            onChange={setName}
+            isDisabled={pending}
+          />
         </Field>
       </form>
     </Dialog>

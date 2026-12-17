@@ -23,7 +23,7 @@ Demo: Duplicate a chart, restore an archive with the same name and follow each d
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/library/, apps/web/src/charts/library-actions.ts, apps/web/src/charts/library-actions.test.ts | RFC 09 | | opus | running | t3/library-duplicate-title-links | Same-title library actions are distinct |
+| a | M | apps/web/src/library/, apps/web/src/charts/library-actions.ts, apps/web/src/charts/library-actions.test.ts | RFC 09 | | opus | merged | t3/library-duplicate-title-links | Same-title library actions are distinct |
 | b | M | apps/api/src/mcp/, apps/api/tests/mcp/, apps/api/tests/accounts/member-scope/, apps/api/tests/accounts/attribution/, apps/api/tests/helpers/mcp-client.ts | RFC 09 | | opus | running | t3/mcp-duplicate-chart | Pinned copies preserve the full project |
 | c | M | apps/api/src/file-store/, apps/api/src/routes/charts.ts, apps/api/src/routes/last-agent-edit.ts, apps/api/src/schemas/charts.ts, apps/api/src/app.ts, apps/api/tests/file-store/, apps/api/tests/routes/, apps/api/tests/http-store/, apps/api/tests/accounts/mode/ | RFC 09 | | opus | running | t3/agent-edit-summary | Authorized readers get the latest safe batch |
 | d | M | apps/web/src/editor/DocumentMenu.tsx, apps/web/src/editor/LastAgentEdit.tsx, apps/web/src/editor/last-agent-edit.ts, apps/web/src/editor/document-menu.browser.test.tsx, apps/web/src/editor/LastAgentEdit.browser.test.tsx, apps/web/src/editor/last-agent-edit.test.ts, apps/web/src/test/network/studio-server.ts | RFC 09 | | opus | running | t3/last-agent-edit-dialog | Reopening shows the committed edit |

@@ -2,10 +2,17 @@
 
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { expect, onTestFinished, test, vi } from 'vitest';
+import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
-import { captureProjectDownload, renameDocument, SAMPLE_TITLE } from '../test/document-menu';
+import {
+  captureProjectDownload,
+  documentMenu,
+  renameDocument,
+  SAMPLE_TITLE,
+} from '../test/document-menu';
 import { failChartWrites, restoreChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';
+import { editorHref, storedCharts, withId } from './chart-links.test-support';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 const heading = { name: 'Charts', exact: true };
@@ -44,12 +51,46 @@ function pauseBrowserTransaction(mode: IDBTransactionMode, stores: string) {
 }
 
 function chart(studio: Studio, title: string) {
-  return studio.getByRole('link', { name: title, exact: true });
+  return studio
+    .getByRole('list', { name: 'Charts', exact: true })
+    .getByRole('link', { name: title, exact: true });
 }
 
 async function rowAction(studio: Studio, title: string, action: string) {
   await studio.getByRole('button', { name: `Actions for ${title}`, exact: true }).click();
   await studio.getByRole('menuitem', { name: action, exact: true }).click();
+}
+
+async function chartIds(): Promise<string[]> {
+  return (await storedCharts()).map(({ id }) => id);
+}
+
+/** Duplicates the sample from its row and returns the original's and the open copy's ids. */
+async function duplicateSample(studio: Studio) {
+  const [original] = await chartIds();
+  await rowAction(studio, SAMPLE_TITLE, 'Duplicate');
+  await expect.element(documentMenu(studio, SAMPLE_TITLE)).toBeVisible();
+  const route = parseAppRoute(location.hash);
+  if (route.name !== 'chart' || route.id === original) throw new Error('Expected the copy open.');
+  return { original, copy: route.id };
+}
+
+function chartLinkNames(studio: Studio) {
+  return studio
+    .getByRole('list', { name: 'Charts', exact: true })
+    .getByRole('link')
+    .elements()
+    .map((link) => link.textContent);
+}
+
+async function editTitleDialog(studio: Studio, title: string) {
+  await rowAction(studio, title, 'Edit chart title');
+  const dialog = studio.getByRole('dialog', { name: 'Edit chart title', exact: true });
+  return {
+    dialog,
+    field: dialog.getByRole('textbox', { name: 'Readers see this title', exact: true }),
+    save: dialog.getByRole('button', { name: 'Save title', exact: true }),
+  };
 }
 
 test('search narrows six charts to the one matching title', async () => {
@@ -76,56 +117,128 @@ test('search narrows six charts to the one matching title', async () => {
   }
 });
 
-test('Duplicate opens the copy and editing it leaves the original intact', async () => {
+test('Duplicate opens a copy under the same title, and back in the library each is named by its id', async () => {
   const studio = await renderStudio({ hash: '#/' });
-  const copy = `Copy of ${SAMPLE_TITLE}`;
-  await rowAction(studio, SAMPLE_TITLE, 'Duplicate');
+  const { original, copy } = await duplicateSample(studio);
+  location.hash = '#/';
+
+  const copyName = withId(SAMPLE_TITLE, copy);
+  const originalName = withId(SAMPLE_TITLE, original);
+  await expect.element(chart(studio, originalName)).toHaveAttribute('href', editorHref(original));
+  await expect.element(chart(studio, copyName)).toHaveAttribute('href', editorHref(copy));
+  expect(chartLinkNames(studio)).toEqual([copyName, originalName]);
   await expect
-    .element(studio.getByRole('button', { name: `${copy}, document menu` }))
+    .element(studio.getByRole('button', { name: `Actions for ${originalName}`, exact: true }))
     .toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: `Actions for ${copyName}`, exact: true }))
+    .toBeVisible();
+
+  const notice = studio.getByRole('status').filter({ hasText: 'Just duplicated' });
+  await expect
+    .element(notice.getByRole('link', { name: copyName, exact: true }))
+    .toHaveAttribute('href', editorHref(copy));
+  const charts = studio.getByRole('list', { name: 'Charts', exact: true });
+  const marked = charts.getByRole('listitem').filter({ hasText: 'Just duplicated' });
+  await expect
+    .element(marked)
+    .toHaveTextContent(`${copyName}Line chartJust duplicatedEdited just now`);
+  expect(marked.elements()).toHaveLength(1);
+
+  await notice.getByRole('button', { name: 'Dismiss notification', exact: true }).click();
+  await expect.element(notice).not.toBeInTheDocument();
+  await expect.element(charts.getByText('Just duplicated')).not.toBeInTheDocument();
+  await expect.element(chart(studio, copyName)).toBeVisible();
+});
+
+test('editing the copy leaves the original, and the just-duplicated link shows the new title', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const { original, copy } = await duplicateSample(studio);
   await renameDocument(studio, 'Edited copy');
   await expect
     .element(studio.getByRole('banner').getByRole('status'))
     .toMatchTextContent(/^Saved$/);
 
   location.hash = '#/';
-  await expect.element(chart(studio, 'Edited copy')).toBeVisible();
-  await expect.element(chart(studio, copy)).not.toBeInTheDocument();
+  await expect.element(chart(studio, 'Edited copy')).toHaveAttribute('href', editorHref(copy));
+  await expect.element(chart(studio, SAMPLE_TITLE)).toHaveAttribute('href', editorHref(original));
+  expect(chartLinkNames(studio)).toEqual(['Edited copy', SAMPLE_TITLE]);
+  await expect
+    .element(
+      studio
+        .getByRole('status')
+        .filter({ hasText: 'Just duplicated' })
+        .getByRole('link', { name: withId('Edited copy', copy), exact: true }),
+    )
+    .toHaveAttribute('href', editorHref(copy));
   await chart(studio, SAMPLE_TITLE).click();
   const preview = studio.getByRole('region', { name: 'Chart preview' });
   await expect.element(preview.getByText(SAMPLE_TITLE, { exact: true })).toBeVisible();
   await expect.element(preview.getByText('Edited copy', { exact: true })).not.toBeInTheDocument();
 });
 
-test('Rename updates the title in the chart row and in the editor', async () => {
-  const studio = await renderStudio({ hash: '#/' });
-  await rowAction(studio, SAMPLE_TITLE, 'Rename');
-  const dialog = studio.getByRole('dialog', { name: /Rename/ });
-  const title = dialog.getByRole('textbox');
-  await expect.element(title).toHaveValue(SAMPLE_TITLE);
-  await title.fill('Revenue by company');
-  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
-  await expect.element(chart(studio, SAMPLE_TITLE)).not.toBeInTheDocument();
-  await chart(studio, 'Revenue by company').click();
+test('charts that already shared a title get distinct ids, and Copy link copies the full address', async () => {
+  const studio = await renderStudio({
+    hash: '#/',
+    charts: [chartProject('line', { title: SAMPLE_TITLE })],
+  });
+  const [newer, older] = await chartIds();
   await expect
-    .element(studio.getByRole('button', { name: 'Revenue by company, document menu' }))
-    .toBeVisible();
+    .element(chart(studio, withId(SAMPLE_TITLE, older)))
+    .toHaveAttribute('href', editorHref(older));
+  expect(chartLinkNames(studio)).toEqual([
+    withId(SAMPLE_TITLE, newer),
+    withId(SAMPLE_TITLE, older),
+  ]);
+  const page = location.href;
+  // A query string can carry a sign-in code or key, so the copied address must leave it out.
+  history.replaceState(history.state, '', `${location.pathname}?code=private${location.hash}`);
+  onTestFinished(() => history.replaceState(history.state, '', page));
+
+  await rowAction(studio, withId(SAMPLE_TITLE, older), 'Copy link');
+
+  await expect
+    .element(studio.getByRole('status').filter({ hasText: 'Copied the link' }))
+    .toHaveTextContent(`Copied the link to ${withId(SAMPLE_TITLE, older)}.`);
+  expect(await navigator.clipboard.readText()).toBe(
+    `${location.origin}${location.pathname}${editorHref(older)}`,
+  );
 });
 
-test('a failed rename keeps the typed name so the author can retry', async () => {
+test('Edit chart title updates the title in the chart row and in the editor', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const { field, save } = await editTitleDialog(studio, SAMPLE_TITLE);
+  await expect.element(field).toHaveValue(SAMPLE_TITLE);
+  await field.fill('Revenue by company');
+  await save.click();
+  await expect.element(chart(studio, SAMPLE_TITLE)).not.toBeInTheDocument();
+  await chart(studio, 'Revenue by company').click();
+  await expect.element(documentMenu(studio, 'Revenue by company')).toBeVisible();
+});
+
+test('a title saved blank is listed as untitled and stays blank when the dialog reopens', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const first = await editTitleDialog(studio, SAMPLE_TITLE);
+  await first.field.clear();
+  await first.save.click();
+  await expect.element(chart(studio, 'Untitled chart')).toBeVisible();
+  await expect.element(chart(studio, SAMPLE_TITLE)).not.toBeInTheDocument();
+
+  const reopened = await editTitleDialog(studio, 'Untitled chart');
+  await expect.element(reopened.field).toHaveValue('');
+});
+
+test('a failed title save keeps the typed title so the author can retry', async () => {
   const studio = await renderStudio({ hash: '#/' });
   const newTitle = 'Revenue by company';
-  await rowAction(studio, SAMPLE_TITLE, 'Rename');
-  const dialog = studio.getByRole('dialog', { name: 'Rename chart', exact: true });
-  const name = dialog.getByRole('textbox', { name: 'Name', exact: true });
-  const rename = dialog.getByRole('button', { name: 'Rename', exact: true });
+  const { dialog, field: name, save: rename } = await editTitleDialog(studio, SAMPLE_TITLE);
   await name.fill(newTitle);
   failChartWrites();
   await rename.click();
   await expect
     .element(dialog.getByRole('alert'))
     .toMatchTextContent(
-      /^Could not rename the chart\. This browser is out of space; download a project or delete charts\.$/,
+      /^Could not save the chart title\. This browser is out of space; download a project or delete charts\.$/,
     );
   await expect.element(name).toHaveValue(newTitle);
   restoreChartWrites();
@@ -191,18 +304,15 @@ test('a deletion finishing after navigation can still be undone', async () => {
   await expect.element(chart(studio, SAMPLE_TITLE)).toBeVisible();
 });
 
-test('a download in progress does not swallow a rename', async () => {
+test('a download in progress does not swallow a title edit', async () => {
   const studio = await renderStudio({ hash: '#/' });
   const download = pauseBrowserTransaction('readonly', 'bodies,meta');
   const files = captureProjectDownload();
   await rowAction(studio, SAMPLE_TITLE, 'Download project');
   await download.completed;
-  await rowAction(studio, SAMPLE_TITLE, 'Rename');
-  const dialog = studio.getByRole('dialog', { name: 'Rename chart', exact: true });
-  await dialog
-    .getByRole('textbox', { name: 'Name', exact: true })
-    .fill('Revenue renamed during a download');
-  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+  const { field, save } = await editTitleDialog(studio, SAMPLE_TITLE);
+  await field.fill('Revenue renamed during a download');
+  await save.click();
   await expect.element(chart(studio, 'Revenue renamed during a download')).toBeVisible();
   download.resume();
   await expect.poll(() => files.length).toBe(1);
