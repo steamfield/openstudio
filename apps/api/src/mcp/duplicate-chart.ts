@@ -19,14 +19,7 @@ import type { ChartMeta } from '@openstudio/library/types';
 import { stdSerializers } from 'pino';
 import { type AppliedChange, applyCalls, readCalls } from './change-tools';
 import { readInspection, saveChart } from './chart-target';
-import {
-  agentInput,
-  chartLinkLine,
-  operationFailure,
-  textResult,
-  thrownFailure,
-  writeResult,
-} from './results';
+import { chartLinkLine, operationFailure, textResult, thrownFailure, writeResult } from './results';
 import type { ToolContext } from './run';
 
 /** The refusal when the fresh id is already taken, which can only be another write's chart. */
@@ -50,25 +43,6 @@ function duplicateInput(input: unknown) {
   const image = readOptional(value, 'image', readBoolean);
   const calls = value.operations === undefined ? [] : readCalls(value.operations);
   return { id, revision, image, calls };
-}
-
-/**
- * The source at exactly `revision`, or the refusal for a file that is not JSON. The parser's
- * message quotes the file's text, which can be a hidden value, so it never reaches the caller.
- * @throws {ChartNotFoundError} When the chart is missing or deleted.
- * @throws {StaleWriteError} When the chart is at another revision.
- * @throws {ProjectFormatError} When the file is not a project this build can read.
- */
-async function readSource(context: ToolContext, id: string, revision: number) {
-  try {
-    return await readInspection(context, { id, revision });
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error;
-    return {
-      ...textResult(`Chart ${agentInput(id)} is damaged, so no copy was made.`),
-      isError: true,
-    };
-  }
 }
 
 /**
@@ -132,8 +106,7 @@ export async function duplicateChart(
   try {
     const { id, revision, image, calls } = duplicateInput(input);
     if (!Array.isArray(calls)) return operationFailure(calls, context.logger);
-    const source = await readSource(context, id, revision);
-    if ('isError' in source) return source;
+    const source = await readInspection(context, { id, revision });
     const applied = await applyCalls(source.project, calls, context);
     if (!applied.ok) return operationFailure(applied.failure, context.logger, applied.call);
     const saved = await saveCopy(context, applied.project, applied.changes);

@@ -91,11 +91,21 @@ test.each([
   [
     'damaged',
     '{"format":"openchart-studio","spec": Rosa Diaz}',
-    'Chart broken is damaged, so no copy was made.',
+    'Chart broken is damaged. Check the file in OpenStudio.',
+  ],
+  [
+    'malformed hidden column',
+    JSON.stringify({ ...branchAssignment(), columns: { Manager: { hidden: 'private' } } }),
+    'Chart broken is damaged. Check the file in OpenStudio.',
   ],
   [
     'newer',
-    JSON.stringify({ format: 'openchart-studio', version: 99, source: [{ Manager: 'Rosa Diaz' }] }),
+    JSON.stringify({
+      format: 'openchart-studio',
+      version: 99,
+      writtenBy: 'Rosa Diaz',
+      source: [{ Manager: 'Rosa Diaz' }],
+    }),
     'Saved by a newer OpenStudio. Update this install to open it.',
   ],
 ])('refuses a %s chart without quoting its file and creates nothing', async (_case, body, message) => {

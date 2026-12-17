@@ -1,6 +1,8 @@
+import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { OperationInputError } from '@openstudio/core/operations/types';
 import { requireCurrentRows } from '@openstudio/core/preparation';
 import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
+import { NewerProjectError } from '@openstudio/core/project-format/version';
 import { isChartId } from '@openstudio/library/chart-id';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
@@ -39,7 +41,24 @@ export async function readLiveChart(
   if (!record || record.meta.deletedAt !== undefined) throw new ChartNotFoundError(id);
   context.call.chartId = id;
   context.call.revisionBefore = record.meta.revision;
-  return { project: parseProject(record.body), revision: record.meta.revision, record };
+  // Parser messages may quote file contents, hidden field names or an untrusted writer label.
+  try {
+    return { project: parseProject(record.body), revision: record.meta.revision, record };
+  } catch (error) {
+    if (error instanceof NewerProjectError) {
+      const version = error.writtenBy?.match(/^\d+\.\d+\.\d+$/)?.[0];
+      throw new NewerProjectError(version);
+    }
+    if (
+      error instanceof SyntaxError ||
+      error instanceof ProjectFormatError ||
+      error instanceof ImportRefusedError
+    )
+      throw new OperationInputError(
+        `Chart ${agentInput(id)} is damaged. Check the file in OpenStudio.`,
+      );
+    throw error;
+  }
 }
 
 /** The refusal for an incomplete pin, naming the previewed calls when there are any. */
