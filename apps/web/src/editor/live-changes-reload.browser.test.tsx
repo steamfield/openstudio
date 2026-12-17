@@ -128,6 +128,9 @@ test('an outside write leaves Import and its pasted table open but resets replac
     .toBeInTheDocument();
   await expect.element(dialog).toBeVisible();
   await expect.element(paste).toHaveValue('region,value\nNorth,3\nSouth,8');
+  await expect
+    .element(dialog.getByText('The chart changed. Review the replacement again.', { exact: true }))
+    .toBeVisible();
   await expect.element(select(columns, 'total')).toHaveTextContent('Choose replacement column');
   await expect.element(submit).toBeDisabled();
   await expect

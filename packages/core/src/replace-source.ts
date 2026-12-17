@@ -222,6 +222,7 @@ function resolvedColumns(
   return { resolved, missing, restored: repaired.map(([field]) => field) };
 }
 
+/** Optional additions and rebindings applied inside the same replacement edit. */
 export type ReplacementChoices = Pick<ReplacementInput, 'keepExtra' | 'renameMapped'>;
 
 /**

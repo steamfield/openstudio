@@ -1,19 +1,21 @@
 /** Describe the source choices from the same pairs the replacement operation resolved. */
+
 import type { StudioProject } from './project';
 import { replacementTargets } from './replace-source';
 import type { ReplacementInput } from './replacement-review';
+import { placeColumnsOf } from './shipped-map-columns';
 import { tableOf } from './spec-kind';
 
 function periods(name: string) {
   return (
     name
-      .match(/(?<!\d)(?:1\d{3}|2\d{3})(?!\d)|\bQ[1-4]\b/gi)
+      .match(/(?<!\d)(?:18|19|20|21)\d{2}(?!\d)|\bQ[1-4]\b/gi)
       ?.map((value) => value.toUpperCase()) ?? []
   );
 }
 
 const units =
-  /[$€£¥%°]|\b(?:USD|EUR|GBP|JPY|CAD|AUD|INR|percent(?:age)?|pct|kg|mg|g|lb|lbs|km|mi|ft|m|cm|mm|kmh|mph|kwh|mwh|kw|mw|litres?|liters?|hours?|minutes?|seconds?|thousands?|millions?|billions?)\b/gi;
+  /°[CF]|[$€£¥%°]|\b(?:USD|EUR|GBP|JPY|CAD|AUD|INR|percent(?:age)?|pct|kg|mg|lb|lbs|km|mi|ft|cm|mm|kmh|mph|kwh|mwh|kw|mw|litres?|liters?|hours?|minutes?|seconds?|thousands?|millions?|billions?)\b|(?<=[([\d])[MG]\b/gi;
 const equivalents = new Map([
   ['$', 'USD'],
   ['€', 'EUR'],
@@ -28,6 +30,7 @@ const equivalents = new Map([
 function unitTokens(name: string) {
   return name
     .toUpperCase()
+    .replace(/([([\d])\s+([MG])\b/g, '$1$2')
     .match(units)
     ?.map((unit) => equivalents.get(unit) ?? unit)
     .join(' ');
@@ -46,13 +49,26 @@ export function codePart(name: string) {
 }
 
 function authoredPeriods({ spec, sequence }: StudioProject) {
-  const text: unknown[] = [
-    spec.chrome,
-    sequence?.annotations,
-    sequence?.steps.map((step) => step.name),
+  // Dates in a point predicate, annotation anchor or source URL aren't reader-facing prose.
+  const text: (string | undefined)[] = [];
+  for (const entry of Object.values(spec.chrome ?? {})) {
+    if (typeof entry === 'string') text.push(entry);
+    else if (entry && typeof entry === 'object') text.push(entry.text);
+  }
+  const notes = [
+    ...('annotations' in spec ? (spec.annotations ?? []) : []),
+    ...(sequence?.annotations ?? []),
   ];
-  if ('annotations' in spec) text.push(spec.annotations);
-  return new Set(periods(JSON.stringify(text)));
+  for (const note of notes) {
+    if (note.type === 'text') text.push(note.text, note.subtitle);
+    else text.push(note.label);
+  }
+  if (!('type' in spec)) {
+    for (const axis of [spec.encoding.x?.axis, spec.encoding.y?.axis])
+      if (axis) text.push(axis.title);
+  }
+  if (sequence) text.push(...sequence.steps.map((step) => step.name));
+  return new Set(periods(text.join(' ')));
 }
 
 /** Only sample incoming fields that feed visible columns. Omit any unused or withheld row label. */
@@ -68,45 +84,39 @@ function sample(imported: ReplacementInput['imported'], field: string, label: st
   return `Sample from ${field}: ${label && label !== field ? `${cell(label)} · ` : ''}${cell(field)}.`;
 }
 
-/** Return only the decisions the caller is allowed to see, in source order. */
-export function reviewFields(
-  before: StudioProject,
-  input: ReplacementInput,
-  agent: boolean,
-  privateNames: Set<string>,
-) {
-  const { imported, mapping, renameMapped = [], keepExtra = [] } = input;
-  const { paired, repairs } = replacementTargets(before, imported, mapping);
-  const pending = !paired.length && !!tableOf(before.spec);
-  const columns = Object.keys(imported.fields);
-  const used = new Set(keepExtra);
-  const matched: string[] = [];
-  const removed: string[] = [];
-  const notices: string[] = [];
+interface FieldDecision {
+  target: string;
+  from: string;
+  index: number;
+  hidden: boolean;
+  rename: boolean;
+  change?: 'period' | 'unit';
+  published?: boolean;
+  offered?: boolean;
+  place?: boolean;
+}
+
+/** Codes bind the decision to its destination. Hidden names use their position in the pinned source. */
+function fieldCodes(fields: FieldDecision[]) {
   const codes: string[] = [];
-  const prose = authoredPeriods(before);
-  const rename = new Set(renameMapped);
-  const visible = (name: string) => !privateNames.has(name);
-  const pairs = [...paired, ...repairs];
-  const label = pairs.find(
-    ([target, from]) =>
-      from && visible(target) && visible(from) && imported.fields[from] === 'text',
-  )?.[1];
-  const samples: string[] = [];
-  for (const [index, [target, from]] of pairs.entries()) {
-    if (!from) continue;
-    used.add(from);
-    if (target === from) {
-      if (visible(target)) matched.push(target);
-      continue;
-    }
-    const change = headingChange(target, from);
-    const hidden = !visible(target) || !visible(from);
+  for (const { target, from, hidden, change, rename, index, published, offered, place } of fields) {
+    const key = hidden ? `@withheld-${index}` : codePart(target);
     if (change) {
-      const action = rename.has(target) ? 'rename-' : '';
-      const pair = hidden ? `@withheld-${index}` : `${codePart(target)}<-${codePart(from)}`;
-      codes.push(`${action}${change}:${pair}`);
+      const pair = hidden ? key : `${key}<-${codePart(from)}`;
+      codes.push(`${rename ? 'rename-' : ''}${change}:${pair}`);
     }
+    if (published) codes.push(`published:${key}`);
+    if (offered) codes.push(`getTheData:${key}`);
+    if (place) codes.push(`match:${key}`);
+  }
+  return codes;
+}
+
+function aliasNotices(before: StudioProject, fields: FieldDecision[], agent: boolean) {
+  const notices: string[] = [];
+  const prose = authoredPeriods(before);
+  for (const { target, from, change, hidden, rename } of fields) {
+    if (!from || target === from) continue;
     if (hidden) {
       if (change)
         notices.push(
@@ -114,36 +124,96 @@ export function reviewFields(
         );
       continue;
     }
-    if (agent && change) {
-      const line = sample(imported, from, label);
-      if (line) samples.push(line);
-    }
-    if (rename.has(target)) notices.push(`Rename ${target} to ${from}.`);
+    if (rename) notices.push(`Rename ${target} to ${from}.`);
     else if (agent || change) notices.push(`Values from ${from} will appear under ${target}.`);
     for (const year of periods(target)) {
       if (prose.has(year) && !periods(from).includes(year))
         notices.push(`Review ${year} in the chart text. It will stay unchanged.`);
     }
   }
-  const ignored = pending ? [] : columns.filter((name) => !used.has(name) && visible(name));
+  return notices;
+}
+
+function removedNotices(fields: FieldDecision[]) {
+  const removed = fields.filter((f) => !f.from);
+  const names = removed.filter((f) => !f.hidden).map((f) => f.target);
+  const notices = names.length ? [`Removed columns: ${names.join(', ')}.`] : [];
+  for (const { target, hidden, published, offered, place } of removed) {
+    if (published)
+      notices.push(
+        hidden
+          ? 'A withheld column will leave the published selection.'
+          : `${target} will no longer be in the published data.`,
+      );
+    if (offered)
+      notices.push(`${hidden ? 'A withheld column' : target} will no longer be in Get the data.`);
+    if (place)
+      notices.push(
+        hidden
+          ? 'The map will lose a withheld match column.'
+          : `The map will lose its ${target} match column.`,
+      );
+  }
+  return notices;
+}
+
+function fieldDecisions(before: StudioProject, input: ReplacementInput, privateNames: Set<string>) {
+  const { imported, mapping, renameMapped } = input;
+  const { paired, repairs } = replacementTargets(before, imported, mapping);
+  const policy = before.published;
+  const places = placeColumnsOf(before);
+  const fields: FieldDecision[] = [...paired, ...repairs].flatMap(([target, from], index) => {
+    if (!from && index >= paired.length) return [];
+    return [
+      {
+        index,
+        target,
+        from,
+        hidden: privateNames.has(target) || privateNames.has(from),
+        rename: !!renameMapped?.includes(target),
+        change: from ? headingChange(target, from) : undefined,
+        published: !from && Array.isArray(policy?.columns) && policy.columns.includes(target),
+        offered: !from && policy?.getTheData?.includes(target),
+        place: !from && places.includes(target),
+      },
+    ];
+  });
+  return { fields, pending: !paired.length && !!tableOf(before.spec) };
+}
+
+/** Return the visible choices in source order and every consequence that requires confirmation. */
+export function reviewFields(
+  before: StudioProject,
+  input: ReplacementInput,
+  agent: boolean,
+  privateNames: Set<string>,
+) {
+  const { imported, keepExtra = [] } = input;
+  const { fields, pending } = fieldDecisions(before, input, privateNames);
+  const visible = fields.filter((field) => !field.hidden);
+  const columns = Object.keys(imported.fields).filter((field) => !privateNames.has(field));
+  const matched = pending
+    ? columns
+    : visible.filter((f) => f.from === f.target).map((f) => f.target);
+  const lines: string[] = [];
+  if (agent) {
+    if (matched.length) lines.push(`Matched columns: ${matched.join(', ')}.`);
+    const label = visible.find((f) => f.from && imported.fields[f.from] === 'text')?.from;
+    for (const { change, from } of visible) {
+      if (!change) continue;
+      const line = sample(imported, from, label);
+      if (line) lines.push(line);
+    }
+  }
+  const notices = aliasNotices(before, fields, agent);
+  const used = new Set([...keepExtra, ...fields.map((f) => f.from)]);
+  const ignored = pending ? [] : columns.filter((name) => !used.has(name));
   if (ignored.length)
     notices.push(
       `Ignored incoming columns: ${ignored.join(', ')}.${agent ? ' Use keepExtra to retain them in Data.' : ''}`,
     );
-  const kept = keepExtra.filter(visible);
+  const kept = keepExtra.filter((name) => !privateNames.has(name));
   if (kept.length) notices.push(`Kept in Data only: ${kept.join(', ')}.`);
-  const policy = before.published;
-  for (const [index, [field, from]] of paired.entries()) {
-    if (from) continue;
-    if (visible(field)) removed.push(field);
-    const key = visible(field) ? codePart(field) : `@withheld-${index}`;
-    if (Array.isArray(policy?.columns) && policy.columns.includes(field))
-      codes.push(`published:${key}`);
-    if (policy?.getTheData?.includes(field)) codes.push(`getTheData:${key}`);
-    if (before.geography?.match?.columns.includes(field)) codes.push(`match:${key}`);
-  }
-  if (removed.length) notices.push(`Removed columns: ${removed.join(', ')}.`);
-  const headings = pending ? columns.filter(visible) : matched;
-  const lines = agent && headings.length ? [`Matched columns: ${headings.join(', ')}.`] : [];
-  return { lines: [...lines, ...samples], notices: [...new Set(notices)], codes };
+  notices.push(...removedNotices(fields));
+  return { lines, notices: [...new Set(notices)], codes: fieldCodes(fields) };
 }

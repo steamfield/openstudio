@@ -147,16 +147,31 @@ async function applyReplacement(
   const feedback = replacementFeedback(id, revision, request, review);
   if (feedback) return { feedback };
   // Editor notices can name withheld fields. Send only the agent-safe notices on a write.
-  applied.changes[0].notice = review.notices.join('\n\n');
-  return applied;
+  return {
+    ...applied,
+    changes: [{ ...applied.changes[0], notice: review.notices.join('\n\n') }],
+  };
 }
 
 /** Apply every call to the current chart; a race re-reads and reapplies once. */
 export async function applyAndSave(
   context: ToolContext,
   id: string,
-  request: readonly OperationCall[] | ReplacementRequest,
+  calls: readonly OperationCall[],
   options: { revision?: number } = {},
+): Promise<BatchResult> {
+  return saveBatch(context, id, options, ({ project }) => applyCalls(project, calls, context));
+}
+
+/** Rebuild against the exact revision to be saved, including on the single unpinned retry. */
+async function saveBatch(
+  context: ToolContext,
+  id: string,
+  options: { revision?: number },
+  build: (current: {
+    project: StudioProject;
+    revision: number;
+  }) => Promise<AppliedBatch | { feedback: CallToolResult }>,
 ): Promise<BatchResult> {
   for (let attempt = 0; ; attempt++) {
     const current = await readLiveChart(context, id);
@@ -165,10 +180,7 @@ export async function applyAndSave(
         `This chart is at revision ${current.revision}, not ${options.revision}. Read it again with read_chart before changing it.`,
         current.record.meta,
       );
-    const applied =
-      'replacement' in request
-        ? await applyReplacement(context, id, current, request)
-        : await applyCalls(current.project, request, context);
+    const applied = await build(current);
     if ('feedback' in applied || !applied.ok) return applied;
     try {
       const saved = await saveChart(context, id, applied.project, {
@@ -380,7 +392,9 @@ export async function replaceData(input: unknown, context: ToolContext): Promise
       keepExtra: readOptional(value, 'keepExtra', readStringList),
       renameMapped: readOptional(value, 'renameMapped', readStringList),
     };
-    const saved = await applyAndSave(context, id, { replacement, preview, accept }, options);
+    const saved = await saveBatch(context, id, options, (current) =>
+      applyReplacement(context, id, current, { replacement, preview, accept }),
+    );
     return savedResult(context, id, saved, options.image);
   } catch (error) {
     if (!(error instanceof OperationInputError)) throw error;

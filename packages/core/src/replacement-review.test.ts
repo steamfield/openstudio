@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { after, brokenFilterChart, counter } from '../test/fixtures/broken-recipe';
 import { choroplethProject } from '../test/fixtures/map-geographies';
+import { filteredPublication } from '../test/fixtures/phase-3-projects';
 import { chartProject } from '../test/generate/charts';
 import { monthlyRates, springSequence } from '../test/generate/sequence';
 import { dataTable } from '../test/generate/tables-custom';
@@ -10,6 +11,10 @@ import { headingChange, reviewReplacement } from './replacement-review';
 it('distinguishes changed periods and units from aliases, including tokens inside headings', () => {
   expect(
     [
+      ["Who I'm voting for", 'Who I voted for'],
+      ['Over 1000', 'Over 1200'],
+      ['Mass (g)', 'Mass (kg)'],
+      ['Temperature (°F)', 'Temperature (°C)'],
       ['2024', '2025'],
       ['FY2025 income', 'FY2025 earnings'],
       ['Change 2020–2023', 'Change 2020–2024'],
@@ -22,6 +27,10 @@ it('distinguishes changed periods and units from aliases, including tokens insid
       ['Revenue ($)', 'Sales (USD)'],
     ].map(([from, to]) => headingChange(from, to)),
   ).toEqual([
+    undefined,
+    undefined,
+    'unit',
+    'unit',
     'period',
     undefined,
     'period',
@@ -179,4 +188,159 @@ it('withholds private step predicates from the entire review including the embed
       'Get the data: off.',
     ],
   });
+});
+
+it('requires confirmation for a dropped reader selection even when the plot does not use it', () => {
+  const before = { ...filteredPublication(), published: { columns: ['Year', 'Rate', 'Note'] } };
+  const input = {
+    imported: importDelimited('Year,Rate,Region\n2025,25,North', counter()),
+    mapping: {},
+  };
+  const result = reviewReplacement(
+    before,
+    after(before, 'data.replaceData', input),
+    input,
+    'agent',
+  );
+  expect([result.codes, result.notices]).toEqual([
+    ['published:Note'],
+    ['Removed columns: Note.', 'Note will no longer be in the published data.'],
+  ]);
+});
+
+it('identifies the lost place column when a map joins by generated region keys', () => {
+  const before = choroplethProject({
+    rows: [
+      { State: 'Texas', Rate: 53 },
+      { State: 'Ohio', Rate: 100 },
+    ],
+  });
+  const input = { imported: importDelimited('Rate\n21\n32', counter()), mapping: {} };
+  const result = reviewReplacement(
+    before,
+    after(before, 'data.replaceData', input),
+    input,
+    'agent',
+  );
+  expect([result.codes, result.notices]).toEqual([
+    ['match:State'],
+    ['Removed columns: State.', 'The map will lose its State match column.'],
+  ]);
+});
+
+it('omits the hidden sample, year and name from both the codes and review', () => {
+  const base = filteredPublication();
+  const before = after(
+    after(base, 'data.renameColumn', { column: 'Note', name: '2024' }),
+    'data.setColumnHidden',
+    { column: '2024', hidden: true },
+  );
+  const input = {
+    imported: importDelimited('Year,Rate,Region,2025\n2026,25,North,Secret', counter()),
+    mapping: { '2024': '2025' },
+  };
+  const notices = [
+    'A withheld column changes period or unit. Ask the author to check the mapping.',
+  ];
+  expect(
+    reviewReplacement(before, after(before, 'data.replaceData', input), input, 'agent'),
+  ).toEqual({
+    codes: ['period:@withheld-0'],
+    notices,
+    lines: [
+      'Matched columns: Year, Rate, Region.',
+      ...notices,
+      'Preparation current. Base chart draws.',
+      'Publish CSV: Year, Rate.',
+      'Embed: Year, Rate.',
+      'Get the data: off.',
+    ],
+  });
+});
+
+it('redacts each hidden dependency when dropping columns breaks a recipe and a reader selection', () => {
+  const before = {
+    ...filteredPublication(),
+    columns: { Region: { hidden: true }, Note: { hidden: true } },
+    published: { columns: ['Year', 'Rate', 'Note'] },
+  };
+  const input = { imported: importDelimited('Year,Rate\n2026,25', counter()), mapping: {} };
+  const notices = [
+    'A withheld column will leave the published selection.',
+    'Filter (north) needs a withheld column.',
+  ];
+  expect(
+    reviewReplacement(before, after(before, 'data.replaceData', input), input, 'agent'),
+  ).toEqual({
+    codes: ['published:@withheld-3', 'recipe:north:missing:@withheld-0'],
+    notices,
+    lines: [
+      'Matched columns: Year, Rate.',
+      'Showing previous data. Filter needs a hidden column. Repair the recipe before using these rows.',
+      ...notices,
+      'Drawing and playback paused until preparation succeeds.',
+    ],
+  });
+});
+
+it('distinguishes a taken derived output in an already broken draft from a missing input', () => {
+  const before = brokenFilterChart();
+  before.recipe = [
+    {
+      id: 'computed:rate',
+      kind: 'derive',
+      owner: 'data',
+      transform: { calculate: { op: '+', field: 'value', field2: 'value' }, as: 'year' },
+    },
+  ];
+  const input = { imported: importDelimited('year,value\n2026,25', counter()), mapping: {} };
+  const result = reviewReplacement(
+    before,
+    after(before, 'data.replaceData', input),
+    input,
+    'agent',
+  );
+  expect([result.codes, result.notices]).toEqual([
+    ['recipe:computed%3arate:taken:year'],
+    ['Derived (computed:rate) cannot overwrite year.'],
+  ]);
+});
+
+it('requires a base playback acknowledgement when no destination can be checked', () => {
+  const before = { ...filteredPublication(), sequence: springSequence() };
+  const input = {
+    imported: importDelimited('Year,Rate,Region,Note\n2026,25,North,Estimate', counter()),
+    mapping: {},
+  };
+  const result = reviewReplacement(
+    before,
+    after(before, 'data.replaceData', input),
+    input,
+    'agent',
+  );
+  expect(result.codes).toEqual(['playback:@base']);
+});
+
+it('avoids a year warning based on a source URL instead of the text people see', () => {
+  const before = filteredPublication();
+  before.spec.chrome = { source: { href: 'https://example.org/data/2024', text: 'Survey' } };
+  const input = {
+    imported: importDelimited('Year,Rate,Region,Note 2025\n2026,25,North,Yes', counter()),
+    mapping: { 'Note 2024': 'Note 2025' },
+  };
+  const withYear = after(before, 'data.renameColumn', { column: 'Note', name: 'Note 2024' });
+  expect(
+    reviewReplacement(withYear, after(withYear, 'data.replaceData', input), input, 'agent').notices,
+  ).toEqual(['Values from Note 2025 will appear under Note 2024.']);
+});
+
+it('directs authors to Chart type for a missing Columns step input', () => {
+  const before = brokenFilterChart();
+  before.recipe[0].owner = 'columns';
+  const input = { imported: importDelimited('year,value\n2025,100', counter()), mapping: {} };
+  const current = after(before, 'data.replaceData', input);
+  expect(reviewReplacement(before, current, input, 'agent').notices).toEqual([
+    'Filter (west) needs Region.',
+    'Choose the missing values again in Chart type.',
+  ]);
 });

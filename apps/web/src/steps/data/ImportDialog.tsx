@@ -32,6 +32,7 @@ const ACCEPTED_FILE_TYPES = [
   XLSX_MEDIA_TYPE,
   'application/json',
 ] as const;
+const CHANGED_PROJECT = 'The chart changed. Review the replacement again.';
 const FORMATS_CAPTION = 'CSV, TSV, XLSX or JSON data, up to 5 MB and 20,000 rows.';
 const PASTE_PLACEHOLDER = 'country,value\nJapan,84.7\nBrazil,75.8';
 const TOO_LARGE_MESSAGE =
@@ -85,6 +86,12 @@ export function ImportDialog(): JSX.Element {
   );
   const imported = held?.table ?? (parsed?.ok ? parsed.value : undefined);
   const replacement = useReplacement(project, imported);
+  const candidate = imported ? project : undefined;
+  const [reviewed, setReviewed] = useState(candidate);
+  if (reviewed !== candidate) {
+    if (reviewed && candidate) setImportError(CHANGED_PROJECT);
+    setReviewed(candidate);
+  }
   const error = parsed && !parsed.ok ? parsed.message : (replacement?.error ?? importError);
 
   // Adjusting state during render, so the draft is in place on the dialog's first frame.
@@ -172,7 +179,11 @@ export function ImportDialog(): JSX.Element {
 
   function submit() {
     if (!replacing) return runImport(() => importDocument(text, { mode: 'new', mapping: {} }));
-    if (!replacement?.ready || commandDeps.getState().history.present !== project) return;
+    if (!replacement?.ready) return;
+    if (commandDeps.getState().history.present !== project) {
+      setImportError(CHANGED_PROJECT);
+      return;
+    }
     const { imported: table, ...choices } = replacement.input;
     return runImport(() => importTable(table, { mode: 'replace', ...choices }));
   }
@@ -245,8 +256,9 @@ export function ImportDialog(): JSX.Element {
         {replacement?.controls}
         {(error || replacement) && (
           <div className="grid min-w-0 gap-2">
+            {importError === CHANGED_PROJECT && <Notice tone="warning" title={CHANGED_PROJECT} />}
             {replacement?.effects}
-            {error && <Notice tone="danger" title={error} />}
+            {error && error !== CHANGED_PROJECT && <Notice tone="danger" title={error} />}
           </div>
         )}
       </div>

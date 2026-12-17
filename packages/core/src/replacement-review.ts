@@ -40,7 +40,8 @@ function reviewPreparation(
   const problem = preparationProblem(after);
   if (!problem) return false;
   review.lines.push(problem);
-  for (const { step, missing, taken } of brokenSteps(after.source, after.recipe)) {
+  const broken = brokenSteps(after.source, after.recipe);
+  for (const { step, missing, taken } of broken) {
     for (const [reason, columns] of [
       ['missing', missing],
       ['taken', taken],
@@ -57,6 +58,8 @@ function reviewPreparation(
       }
     }
   }
+  if (broken.some(({ step }) => step.owner === 'columns'))
+    review.notices.push('Choose the missing values again in Chart type.');
   review.lines.push(...review.notices, 'Drawing and playback paused until preparation succeeds.');
   return true;
 }
@@ -116,9 +119,9 @@ export function reviewReplacement(
     : new Set<string>();
   const review = reviewFields(before, input, agent, privateNames);
   const { codes, notices, lines } = review;
-  if (reviewPreparation(after, privateNames, review)) return review;
   const reminder = pointNoteReminder(before, after);
   if (reminder) notices.push(reminder);
+  if (reviewPreparation(after, privateNames, review)) return review;
   const waiting = !!mapOf(after.spec) && !attachedGeographyOf(after) && !!after.geography;
   const drawing = waiting ? undefined : renderReport(after, reportSizes(after));
   const draw = waiting
