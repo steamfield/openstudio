@@ -7,6 +7,7 @@ import { dataTable } from '../test/generate/tables-custom';
 import { importDelimited } from './document';
 import { pendingTableProject } from './new-chart';
 import { isPendingData } from './pending-data';
+import { replacedSource } from './replace-source';
 
 const table = dataTable([
   { State: 'Illinois', Rent: '1200' },
@@ -45,6 +46,22 @@ describe('isPendingData', () => {
     });
     if (!filtered.ok) throw new Error(filtered.message);
     expect(isPendingData(filtered.project)).toBe(false);
+  });
+
+  it('keeps a refreshed table with zero matching rows distinct from a first import', () => {
+    const filtered = run(pastedProject(table), 'recipe.setFilter', {
+      match: 'all',
+      conditions: [{ column: 'State', op: 'equals', value: 'Iowa' }],
+    });
+    if (!filtered.ok) throw new Error(filtered.message);
+    // Inspect the candidate before operation validation refuses an empty drawing.
+    const { project } = replacedSource(
+      filtered.project,
+      importDelimited('State,Rent\nOhio,950'),
+      {},
+    );
+    expect(project.spec.data).toEqual([]);
+    expect(isPendingData(project)).toBe(false);
   });
 
   it('is false for a chart whose source holds only identities, because only a table waits', () => {
