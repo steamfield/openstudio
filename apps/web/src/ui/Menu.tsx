@@ -29,6 +29,8 @@ export interface MenuItem {
   onAction: () => void;
   /** A short muted note at the item's right, such as ".studio.json". */
   meta?: string;
+  /** A longer description below the label, instead of the short note. */
+  detail?: string;
   /** Marks a destructive action, such as "Delete chart". */
   isDanger?: boolean;
   /** Keeps an unavailable action visible without allowing it to run. */
@@ -85,8 +87,17 @@ function MenuItemRow({ item }: { item: MenuItem }) {
       isDisabled={item.isDisabled}
       className={classes(ITEM_CLASSES, item.isDanger ? DANGER_TEXT_CLASSES : ITEM_TEXT_CLASSES)}
     >
-      <Text slot="label">{item.label}</Text>
-      {item.meta && (
+      {item.detail ? (
+        <span className="grid max-w-72 gap-0.5 py-1">
+          <Text slot="label">{item.label}</Text>
+          <Text slot="description" className="type-caption wrap-anywhere text-muted">
+            {item.detail}
+          </Text>
+        </span>
+      ) : (
+        <Text slot="label">{item.label}</Text>
+      )}
+      {!item.detail && item.meta && (
         <Text slot="description" className={ITEM_META_CLASSES}>
           {item.meta}
         </Text>

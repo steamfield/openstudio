@@ -1,7 +1,7 @@
 /** The Data step's import, history, view and download controls. */
 
-import type { DataRow } from '@opendata-ai/openchart-core';
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
+import type { StudioProject } from '@openstudio/core/project';
 import type { JSX } from 'react';
 import type { PreparedFormat } from '../../editor/commands/prepared-download';
 import { useEditor } from '../../editor/EditorProvider';
@@ -18,30 +18,56 @@ const DATA_VIEW_OPTIONS: readonly SegmentedOption<DataViewName>[] = [
 const CSV_TYPE = 'text/csv';
 const JSON_TYPE = 'application/json';
 
+/** CSV takes its headings from the first row. JSON keeps even sparse fields. */
+function fileDetail(project: StudioProject, prepared: boolean, format: PreparedFormat) {
+  const rows = prepared ? project.spec.data : project.source;
+  const fields = prepared ? project.spec.fields : project.sourceFields;
+  const present = (name: string) =>
+    format === 'csv'
+      ? Object.hasOwn(rows[0] ?? {}, name)
+      : rows.some((row) => Object.hasOwn(row, name));
+  const hidden = Object.entries(project.columns ?? {})
+    .filter(([name, column]) => column.hidden && present(name))
+    .map(([name]) => name);
+  const ids = Object.entries(fields ?? {})
+    .filter(([name, field]) => field.role === 'identity' && present(name))
+    .map(([name]) => name);
+  const details = [
+    hidden.length && `hidden columns (${hidden.join(', ')})`,
+    ids.length && `generated row IDs (${ids.join(', ')})`,
+  ].filter(Boolean);
+  return details.length ? `Includes ${details.join(' and ')}.` : undefined;
+}
+
 /**
  * The Download menu: the source or the prepared rows, as CSV or JSON. The prepared rows are
  * disabled while a broken recipe leaves the previous rows in place; the source stays available.
  */
 function downloadSections(
-  source: DataRow[],
+  project: StudioProject,
+  openPublish: () => void,
   saveFile: (contents: string, name: string, type: string) => void,
   downloadPrepared: (format: PreparedFormat) => void,
   stale: boolean,
 ): MenuSection[] {
+  const { source } = project;
   return [
     {
       id: 'source',
+      title: 'Working files',
       items: [
         {
           id: 'source-csv',
           label: 'Source data as CSV',
           meta: 'source.csv',
+          detail: fileDetail(project, false, 'csv'),
           onAction: () => saveFile(exportCSV(source), 'source.csv', CSV_TYPE),
         },
         {
           id: 'source-json',
           label: 'Source data as JSON',
           meta: 'source.json',
+          detail: fileDetail(project, false, 'json'),
           onAction: () => saveFile(JSON.stringify(source, null, 2), 'source.json', JSON_TYPE),
         },
       ],
@@ -52,17 +78,30 @@ function downloadSections(
         id: `prepared-${format}`,
         label: `Prepared data as ${format.toUpperCase()}`,
         meta: `prepared.${format}`,
+        detail: stale ? undefined : fileDetail(project, true, format),
         isDisabled: stale,
         onAction: () => downloadPrepared(format),
       })),
+    },
+    {
+      id: 'readers',
+      items: [{ id: 'publish', label: 'Reader data in Publish', onAction: openPublish }],
     },
   ];
 }
 
 /** Import, history, data views and download; while waiting, omit data controls and inactive history. */
 export function DataToolbar({ waiting }: { waiting: boolean }): JSX.Element {
-  const { state, dispatch, saveFile, downloadPrepared, stalePreparation, undoLabel, redoLabel } =
-    useEditor();
+  const {
+    state,
+    dispatch,
+    navigate,
+    saveFile,
+    downloadPrepared,
+    stalePreparation,
+    undoLabel,
+    redoLabel,
+  } = useEditor();
   const { source, sourceFields } = state.history.present;
 
   return (
@@ -98,7 +137,8 @@ export function DataToolbar({ waiting }: { waiting: boolean }): JSX.Element {
               </Button>
             }
             sections={downloadSections(
-              source,
+              state.history.present,
+              () => navigate({ name: 'publish' }),
               saveFile,
               downloadPrepared,
               stalePreparation !== undefined,
