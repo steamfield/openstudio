@@ -1,0 +1,1051 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Social sizes · OpenStudio design spike</title>
+    <link rel="stylesheet" href="../../../apps/web/src/styles/tokens.css" />
+    <style>
+      @font-face {
+        font-family: 'Board Sans';
+        src: url(../../../packages/fonts/files/SchibstedGrotesk-Variable.woff2);
+        font-weight: 400 900;
+      }
+      @font-face {
+        font-family: 'Board Serif';
+        src: url(../../../packages/fonts/files/Newsreader-Variable.woff2);
+        font-weight: 200 800;
+      }
+      @font-face {
+        font-family: 'Board Mono';
+        src: url(../../../packages/fonts/files/IBMPlexMono-Regular.woff2);
+      }
+      @font-face {
+        font-family: 'Inter Variable';
+        src: url(../../../packages/fonts/files/InterVariable.woff2);
+        font-weight: 100 900;
+      }
+      :root {
+        --font-sans: 'Board Sans', sans-serif;
+        --font-display: 'Board Serif', serif;
+        --font-mono: 'Board Mono', monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        font: var(--type-body);
+      }
+      button,
+      input,
+      select,
+      dialog {
+        font: inherit;
+        color: inherit;
+        background: var(--canvas);
+        border: 1px solid var(--line-control);
+        border-radius: var(--radius-xs);
+      }
+      button,
+      input,
+      select {
+        min-height: var(--control-h);
+        padding: 4px 10px;
+      }
+      button {
+        border-color: var(--ink);
+        cursor: pointer;
+      }
+      button:hover {
+        background: var(--panel);
+      }
+      :disabled {
+        cursor: default;
+        color: var(--muted);
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      button.primary:enabled {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+      .flat,
+      nav button,
+      .text {
+        border-color: transparent;
+        background: transparent;
+      }
+      .text {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        padding-inline: 4px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .row,
+      nav,
+      header,
+      .seg,
+      .bar,
+      .title,
+      .target,
+      .bottom,
+      .option {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      header {
+        height: 48px;
+        justify-content: space-between;
+        padding: 0 16px;
+        gap: 24px;
+        border-bottom: 1px solid var(--ink);
+      }
+      header b {
+        font-weight: 700;
+        letter-spacing: var(--tracking-brand);
+      }
+      header nav {
+        margin: auto;
+        height: 100%;
+      }
+      nav {
+        gap: 16px;
+        color: var(--muted);
+      }
+      nav button {
+        padding: 0;
+        min-height: 100%;
+        font-weight: 600;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        border-radius: 0;
+        margin-bottom: -2px;
+      }
+      nav button[aria-current] {
+        color: var(--ink);
+        border-color: var(--accent);
+      }
+      strong {
+        font-weight: 600;
+      }
+      small,
+      .hint {
+        color: var(--muted);
+        font: var(--type-caption);
+      }
+      code,
+      .mono,
+      input[type='number'] {
+        font: var(--type-data);
+      }
+      label,
+      .label,
+      aside {
+        font: var(--type-label);
+      }
+      #shell {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--inspector-w);
+        height: calc(100dvh - 84px);
+        min-height: 560px;
+      }
+      #screen {
+        background: var(--canvas);
+        color: var(--ink);
+      }
+      main,
+      aside {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+      }
+      aside {
+        border-left: 1px solid var(--ink);
+      }
+      .bar {
+        gap: 8px 16px;
+        flex-wrap: wrap;
+      }
+      .tools {
+        border-bottom: 1px solid var(--line);
+        padding: 8px 16px;
+      }
+      .hint {
+        margin-top: 4px;
+      }
+      .seg {
+        gap: 0;
+      }
+      .seg button {
+        border-radius: 0;
+      }
+      .seg button + button {
+        margin-left: -1px;
+      }
+      .seg button[aria-pressed='true'] {
+        background: var(--ink);
+        color: var(--canvas);
+      }
+      #choose {
+        width: 232px;
+        border-color: var(--line-control);
+      }
+      #choose span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #picker {
+        position: relative;
+      }
+      #menu,
+      dialog {
+        box-shadow: var(--shadow-overlay);
+        border: 1px solid var(--ink);
+        background: var(--canvas);
+        border-radius: 2px;
+      }
+      #menu {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        width: 362px;
+        max-height: 370px;
+        overflow: auto;
+        padding: 4px 0;
+        z-index: 3;
+      }
+      .option {
+        width: 100%;
+        text-align: left;
+        border: 0;
+        min-height: max(36px, var(--control-h));
+        padding: 4px 12px;
+        overflow-wrap: anywhere;
+      }
+      .option[aria-selected='true'],
+      .target.current {
+        background: var(--panel);
+        font-weight: 600;
+      }
+      .option code {
+        margin-left: auto;
+        white-space: nowrap;
+      }
+      .tick {
+        width: 16px;
+        flex: none;
+      }
+      #desk {
+        position: relative;
+        width: 100%;
+        min-height: 0;
+        flex: 1;
+        background: var(--panel);
+        display: grid;
+        overflow: auto;
+        padding: 24px 24px 60px;
+      }
+      #paper {
+        object-fit: contain;
+        margin: auto;
+        outline: 1px solid var(--line);
+        background: white;
+        display: block;
+      }
+      .stage {
+        position: relative;
+        display: flex;
+        flex: 1;
+        min-height: 0;
+      }
+      #zoom {
+        position: absolute;
+        bottom: 16px;
+        right: 16px;
+      }
+      #zoom button {
+        font: var(--type-data);
+      }
+      aside nav,
+      .title {
+        min-height: max(34px, var(--control-h));
+        padding: 0 12px;
+        gap: 16px;
+        border-bottom: 1px solid var(--ink);
+        color: var(--ink-2);
+      }
+      .title {
+        border-bottom: 1px solid var(--line);
+        font-weight: 600;
+        gap: 8px;
+        color: var(--ink);
+      }
+      .body {
+        padding: 12px;
+        display: grid;
+        gap: 12px;
+      }
+      .scroll {
+        overflow: auto;
+        flex: 1;
+      }
+      .bottom {
+        padding: 12px;
+        border-top: 1px solid var(--ink);
+        justify-content: space-between;
+      }
+      .target {
+        padding: 6px 12px;
+        gap: 6px;
+        border-top: 1px solid var(--line);
+      }
+      .target label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1;
+        min-width: 0;
+        min-height: var(--control-h);
+        overflow-wrap: anywhere;
+      }
+      .target code {
+        display: block;
+        color: var(--ink-2);
+      }
+      .target .text,
+      .target small {
+        width: 64px;
+        text-align: center;
+      }
+      input[type='checkbox'] {
+        appearance: none;
+        min-height: 0;
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        flex: none;
+        padding: 0;
+        cursor: pointer;
+        background: var(--canvas);
+      }
+      input:checked {
+        background: var(--ink);
+        border-color: var(--ink);
+      }
+      input:checked:after {
+        display: block;
+        content: '';
+        width: 8px;
+        height: 4px;
+        border: solid var(--canvas);
+        border-width: 0 0 1px 1px;
+        transform: translate(2px, 3px) rotate(-45deg);
+      }
+      .export {
+        border-top: 1px solid var(--ink);
+        padding: 12px;
+        display: grid;
+        gap: 8px;
+      }
+      .export code {
+        overflow-wrap: anywhere;
+      }
+      #board {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: center;
+        min-height: 36px;
+        padding: 4px 16px;
+        border-top: 1px solid var(--line-control);
+        font: var(--type-caption);
+        flex-wrap: wrap;
+      }
+      #board button {
+        font: inherit;
+      }
+      dialog {
+        padding: 20px;
+        width: min(408px, 92vw);
+        max-height: 90dvh;
+      }
+      dialog::backdrop {
+        background: var(--scrim);
+      }
+      h2 {
+        font: var(--type-headline-small);
+        margin: 0;
+      }
+      form,
+      dialog section {
+        display: grid;
+        gap: 16px;
+      }
+      form label {
+        display: grid;
+        gap: 4px;
+        flex: 1;
+        min-width: 0;
+      }
+      form input {
+        width: 100%;
+      }
+      .error {
+        color: var(--danger);
+        font: var(--type-label);
+      }
+      .error:empty {
+        display: none;
+      }
+      #files code {
+        display: block;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--line);
+        overflow-wrap: anywhere;
+      }
+      #history {
+        margin-left: auto;
+      }
+      @media (max-width: 1160px) {
+        header {
+          gap: 14px;
+        }
+        .wide {
+          display: none;
+        }
+      }
+      @media (max-width: 930px) {
+        .context,
+        #history,
+        .extra {
+          display: none;
+        }
+        #shell {
+          grid-template-columns: minmax(0, 1fr) 280px;
+        }
+        .tools {
+          padding: 8px;
+        }
+        .bar {
+          gap: 8px;
+        }
+        .title {
+          gap: 4px;
+        }
+        #choose {
+          width: 198px;
+        }
+        #menu {
+          left: -115px;
+          width: 326px;
+        }
+        #desk {
+          padding: 16px 12px 52px;
+        }
+      }
+      @media (max-width: 700px) {
+        #shell {
+          display: block;
+          height: auto;
+          min-height: 0;
+        }
+        header {
+          padding: 0 8px;
+        }
+        header nav {
+          margin-right: 0;
+        }
+        aside {
+          border: 0;
+          border-top: 1px solid var(--ink);
+        }
+        #menu {
+          left: 0;
+          max-width: 92vw;
+        }
+        .stage {
+          height: 330px;
+          flex: none;
+        }
+        .bar {
+          column-gap: 6px;
+        }
+        #picker {
+          position: static;
+        }
+        .tools {
+          position: relative;
+        }
+        #menu {
+          left: 8px;
+          top: 100%;
+        }
+        #board {
+          padding: 4px 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="screen">
+      <header>
+        <strong class="row"
+          ><img width="16" height="16" src="../../../apps/web/public/favicon.svg" alt="" /><b
+            >OpenStudio</b
+          ></strong
+        >
+        <strong class="context">Amazon pulls away from its peers ﹀</strong
+        ><span class="context label">▪ &nbsp; Saved</span>
+        <nav>
+          <span class="label">Data</span><button id="vis">Visualize</button
+          ><button id="pub">Publish</button>
+        </nav>
+        <span class="label context">Assistant　　Inspector　　Layout</span>
+      </header>
+      <div id="shell">
+        <main>
+          <div class="tools">
+            <div class="bar">
+              <div class="seg" aria-label="Preview mode">
+                <button id="device">Devices</button><button id="social">Social</button>
+              </div>
+              <div class="row" id="devices"></div>
+              <div id="picker">
+                <button
+                  id="choose"
+                  class="row between"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  aria-controls="menu"
+                ></button>
+                <div id="menu" role="listbox" aria-label="Preview size" hidden></div>
+              </div>
+              <code id="dimensions"></code>
+              <div class="row" id="manage">
+                <button class="text" id="add">New size</button
+                ><button class="text" id="edit">Edit size</button>
+              </div>
+              <span id="history" class="label">Through　2024 ﹀　　 ↶　 ↷</span>
+            </div>
+            <div class="hint" id="hint"></div>
+          </div>
+          <div class="stage">
+            <div id="desk"><img id="paper" alt="" /></div>
+            <div class="seg" id="zoom">
+              <button id="less" aria-label="Zoom out">−</button
+              ><button id="fit" title="Fit preview"></button
+              ><button id="more" aria-label="Zoom in">+</button>
+            </div>
+          </div>
+        </main>
+        <aside id="inspector"></aside>
+      </div>
+    </div>
+    <footer id="board">
+      <span>Design spike · <span id="status">Try another size, then open Publish.</span></span>
+      <div class="row" style="flex-wrap: wrap">
+        <button id="compare" class="text">Phone check</button
+        ><button id="sample" class="text">Example ZIP</button
+        ><button id="failure" class="text">Failed export</button
+        ><button id="notes" class="text">Board notes</button>
+      </div>
+    </footer>
+    <dialog id="modal" aria-labelledby="heading"></dialog>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const standard = [
+        ['portrait', 'Instagram portrait', 1080, 1350],
+        ['square', 'Instagram square', 1080, 1080],
+        ['story', 'Instagram story', 1080, 1920],
+        ['linkedin', 'LinkedIn landscape', 1200, 628],
+        ['reddit', 'Reddit landscape', 1440, 1080],
+        ['tiktok', 'TikTok vertical', 720, 1280],
+      ].map(([id, name, w, h]) => ({ id, name, w, h }));
+      const key = 'openstudio.mock.social-sizes.v1';
+      let custom = [],
+        pub = false,
+        social = true,
+        active = 'portrait',
+        checked = null,
+        zoom = null,
+        device = 768,
+        deviceZoom = null;
+      try {
+        const rows = JSON.parse(localStorage.getItem(key) || '[]');
+        custom = rows.filter(
+          (r) => typeof r?.name === 'string' && /^u[0-9]+$/.test(r.id) && valid(r.w) && valid(r.h),
+        );
+      } catch (e) {
+        $('status').textContent = 'Couldn’t read saved sizes. Using built-ins.';
+      }
+      function valid(n) {
+        return Number.isInteger(n) && n >= 320 && n <= 2400;
+      }
+      function escapeText(s) {
+        return s
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;');
+      }
+      const all = () => [...standard, ...custom];
+      const current = () => all().find((r) => r.id === active);
+      const pixels = (r) => r.w + ' × ' + r.h;
+      function gcd(a, b) {
+        return b ? gcd(b, a % b) : a;
+      }
+      function ratio(r) {
+        const n = gcd(r.w, r.h);
+        return r.id === 'linkedin' ? '≈1.91:1' : r.w / n + ':' + r.h / n;
+      }
+      function store() {
+        try {
+          localStorage.setItem(key, JSON.stringify(custom));
+          $('status').textContent = 'Preset list saved in this browser.';
+        } catch (e) {
+          $('status').textContent = 'Browser storage is unavailable. Changes last until you reload.';
+        }
+      }
+      function show(p, s) {
+        if (!social) deviceZoom = zoom;
+        if (social !== s) zoom = s ? null : deviceZoom;
+        pub = p;
+        social = s;
+        $('status').textContent = p
+          ? 'The download action shows filenames only.'
+          : 'Try another size, then open Publish.';
+        if (pub && social && checked === null) checked = new Set([active]);
+        draw();
+      }
+      function pick(id) {
+        active = id;
+        zoom = null;
+        closePicker();
+        draw();
+        $('choose').focus();
+      }
+      function closePicker() {
+        $('menu').hidden = true;
+        $('choose').setAttribute('aria-expanded', 'false');
+      }
+      $('choose').onclick = () => {
+        if (!$('menu').hidden) return closePicker();
+        $('menu').hidden = false;
+        $('choose').setAttribute('aria-expanded', 'true');
+        $('menu').querySelector('[aria-selected=true]').focus();
+      };
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#picker')) closePicker();
+      });
+      $('picker').onkeydown = (e) => {
+        if (e.key === 'Escape') {
+          closePicker();
+          $('choose').focus();
+        }
+        if (['ArrowUp', 'ArrowDown'].includes(e.key)) {
+          e.preventDefault();
+          if ($('menu').hidden) return $('choose').click();
+          const items = [...$('menu').querySelectorAll('button')];
+          items[
+            (items.indexOf(document.activeElement) + (e.key === 'ArrowUp' ? -1 : 1) + items.length) %
+              items.length
+          ].focus();
+        }
+      };
+      // A pointer press in WebKit can blur the option before the click lands.
+      document.addEventListener('focusin', (e) => {
+        if (!$('picker').contains(e.target)) closePicker();
+      });
+      $('social').onclick = () => show(pub, true);
+      $('device').onclick = () => show(pub, false);
+      $('vis').onclick = () => show(false, social);
+      $('pub').onclick = () => show(true, social);
+      $('sample').onclick = () => {
+        active = 'linkedin';
+        zoom = null;
+        checked = new Set(['portrait', 'linkedin', 'reddit']);
+        show(true, true);
+      };
+      $('failure').onclick = () => {
+        $('sample').click();
+        $('status').textContent = 'Simulated failure. Retry or uncheck LinkedIn landscape.';
+        $('message').innerHTML =
+          '<div class="error">LinkedIn landscape took too long to render. No files downloaded.</div>';
+        $('download').textContent = 'Try again';
+      };
+      $('add').onclick = () => editor(false);
+      $('edit').onclick = () => editor(true);
+      const modal = $('modal');
+      modal.onclose = () => {
+        modal.style.width = '';
+      };
+      function dialog(title, body) {
+        modal.innerHTML =
+          '<section><h2 id="heading">' +
+          title +
+          '</h2>' +
+          body +
+          '<button id="close">Close</button></section>';
+        $('close').onclick = () => modal.close();
+        modal.showModal();
+      }
+      $('notes').onclick = () =>
+        dialog(
+          'Board notes',
+          '<div>Plan 30 · Draft · RFC Interface. Proposed copy for Visualize, new and saved sizes, Publish and a simulated download. The full editor starts in Devices. This spike opens in Social.</div><div>The six default frames and Weekend newsletter at 1600 × 900 use OpenChart PNGs. Other custom frames fit a sample inside the new shape. Phone check compares real renders. The Failed export example simulates a timeout. Other editor controls are context only. The compact view stacks panels for review. The app retains its laptop layout. This mock uses a separate browser key and shows filenames instead of downloading files.</div>',
+        );
+      function editor(editing) {
+        const r = current();
+        modal.innerHTML =
+          '<form id="form" novalidate><h2 id="heading">' +
+          (editing ? 'Edit size' : 'New size') +
+          '</h2>' +
+          '<label>Name<input id="name" autocomplete="off" placeholder="Weekend newsletter"></label>' +
+          '<div class="row"><label>Width (px)<input id="w" type="text" class="mono" inputmode="numeric"></label>×<label>Height (px)<input id="h" type="text" class="mono" inputmode="numeric"></label></div>' +
+          '<div class="row between"><span class="label">320 to 2400 px per side</span><code id="ratio"></code></div>' +
+          '<div class="label">Saved for all charts and accounts using this site in this browser.</div><div role="alert" id="error" class="error"></div>' +
+          '<div class="row">' +
+          (editing ? '<button type="button" class="text" id="remove">Delete size</button>' : '') +
+          '<button style="margin-left:auto" id="cancel" type="button">Cancel</button><button class="primary">Save size</button></div></form>';
+        $('name').value = editing ? r.name : '';
+        $('w').value = r.w;
+        $('h').value = r.h;
+        const dimension = (id) => (/^\d+$/.test($(id).value) ? Number($(id).value) : NaN);
+        const values = () => ({ w: dimension('w'), h: dimension('h') });
+        const update = () => {
+          if (editing) $('remove').textContent = 'Delete size';
+          $('error').textContent = '';
+          const v = values();
+          $('ratio').textContent = valid(v.w) && valid(v.h) ? ratio(v) : '—';
+        };
+        update();
+        $('form').oninput = update;
+        $('cancel').onclick = () => modal.close();
+        if (editing)
+          $('remove').onclick = () => {
+            if ($('remove').textContent === 'Delete size') {
+              $('remove').textContent = 'Confirm delete';
+              $('error').textContent = 'Delete “' + r.name + '” for all charts in this browser?';
+              return;
+            }
+            custom = custom.filter((c) => c.id !== active);
+            checked?.delete(active);
+            store();
+            modal.close();
+            pick(all().find((c) => checked?.has(c.id))?.id || 'portrait');
+          };
+        $('form').onsubmit = (e) => {
+          e.preventDefault();
+          const name = $('name').value.normalize('NFKC').trim().replace(/\s+/g, ' '),
+            v = values();
+          const fail = (id, message) => {
+            $('error').textContent = message;
+            $(id).focus();
+          };
+          if (/[\p{Cc}\p{Bidi_Control}]/u.test(name))
+            return fail('name', 'Remove control characters from the name.');
+          if (!name || [...name].length > 48) return fail('name', 'Use a name of 1 to 48 characters.');
+          if (
+            all().some(
+              (c) => (!editing || c.id !== active) && c.name.toLowerCase() === name.toLowerCase(),
+            )
+          )
+            return fail('name', 'That name is taken. Choose another name.');
+          for (const id of ['w', 'h'])
+            if (!valid(v[id])) return fail(id, 'Use whole pixels from 320 to 2400.');
+          const entry = { id: editing ? r.id : 'u' + Date.now(), name, ...v };
+          if (editing) custom = custom.map((c) => (c.id === active ? entry : c));
+          else custom.push(entry);
+          if (pub && !editing && checked.size < 8) checked.add(entry.id);
+          store();
+          modal.close();
+          pick(entry.id);
+          if (pub) $('list').querySelector('.current input').focus();
+        };
+        modal.showModal();
+      }
+      function draw() {
+        $(pub ? 'pub' : 'vis').setAttribute('aria-current', 'step');
+        $(pub ? 'vis' : 'pub').removeAttribute('aria-current');
+        $('social').setAttribute('aria-pressed', social);
+        $('device').setAttribute('aria-pressed', !social);
+        $('devices').hidden = social;
+        $('devices').innerHTML =
+          '<div class="seg">' +
+          [
+            [320, 'Phone'],
+            [768, 'Tablet'],
+            [1280, 'Desktop'],
+          ]
+            .map(
+              ([w, label]) =>
+                '<button data-device="' +
+                w +
+                '" aria-pressed="' +
+                (w === device) +
+                '">' +
+                label +
+                '</button>',
+            )
+            .join('') +
+          '</div><code>' +
+          device +
+          ' px</code><span class="extra label">Height　 Auto</span>';
+        for (const b of document.querySelectorAll('[data-device]'))
+          b.onclick = () => {
+            device = +b.dataset.device;
+            zoom = null;
+            draw();
+          };
+        for (const id of ['picker', 'dimensions', 'manage']) $(id).hidden = !social;
+        $('edit').hidden = !custom.includes(current());
+        $('add').hidden = pub;
+        $('manage').hidden = !social || (pub && $('edit').hidden);
+        $('choose').innerHTML =
+          '<span>' + escapeText(current().name) + '</span><span aria-hidden="true">﹀</span>';
+        $('dimensions').textContent = pixels(current()) + ' px · ' + ratio(current());
+        $('choose').title = current().name;
+        $('menu').innerHTML = all()
+          .map(
+            (r) =>
+              '<button class="option" role="option" aria-selected="' +
+              (r.id === active) +
+              '" data-pick="' +
+              r.id +
+              '"><span class="tick">' +
+              (r.id === active ? '✓' : '') +
+              '</span>' +
+              escapeText(r.name) +
+              '<code>' +
+              pixels(r) +
+              '</code></button>',
+          )
+          .join('');
+
+        $('hint').textContent = social
+          ? pub
+            ? 'Preview a size here. Check the files you want in Image.'
+            : 'Static preview. Edits apply to every size. Switch to Devices to edit on the chart.'
+          : 'Preview width changes here. The saved height applies to the chart.';
+        const image =
+          '<div class="title">﹀　Image</div><div class="body"><div class="seg"><button id="single" aria-pressed="' +
+          !social +
+          '">Single image</button><button id="batch" aria-pressed="' +
+          social +
+          '">Social sizes</button></div></div>';
+        const entries = all()
+          .map(
+            (r) =>
+              '<div class="target ' +
+              (r.id === active ? 'current' : '') +
+              '"><label><input type="checkbox" data-check="' +
+              r.id +
+              '" ' +
+              (checked?.has(r.id) ? 'checked' : '') +
+              '><span>' +
+              escapeText(r.name) +
+              '<code>' +
+              pixels(r) +
+              '</code></span></label>' +
+              (r.id === active
+                ? '<small>In view</small>'
+                : '<button class="text" data-pick="' +
+                  r.id +
+                  '" aria-label="Preview ' +
+                  escapeText(r.name) +
+                  '">Preview</button>') +
+              '</div>',
+          )
+          .join('');
+        const other =
+          '<div class="title">﹥　Checks <small>Devices · ' +
+          device +
+          ' px</small></div><div class="title">﹥　Embed</div>';
+        const visual =
+          '<nav>Chart type　 <strong>Refine</strong>　 Annotate　 Layout</nav><div class="scroll"><div class="title">﹀　Horizontal axis</div><div class="body"><div class="row between">Title　 <input disabled></div><label class="row"><input disabled type="checkbox" checked>Show axis</label><div class="row between">Grid <div class="seg"><button disabled aria-pressed="true">Auto</button><button disabled>On</button><button disabled>Off</button></div></div><span>Write a custom format</span></div><div class="title">﹀　Vertical axis</div><div class="body"><div class="row between">Title <input disabled value="Revenue · $ billions"></div><label class="row"><input disabled type="checkbox" checked>Show axis</label><div class="row between">Range <code>100　 to　 600</code></div><div class="row between">Baseline <span>Automatic for this chart ﹀</span></div><div class="row between">Ticks <code>6</code></div></div><div class="title">﹥　Colors</div><div class="title">﹥　Lines</div><div class="title">﹥　Labels</div></div><div class="bottom"><span>Back</span><button class="primary" id="proceed">Proceed</button></div>';
+        $('inspector').innerHTML = !pub
+          ? visual
+          : '<div class="scroll" id="list"><nav><strong>Image</strong>Embed　Reader data</nav>' +
+            other +
+            image +
+            (social
+              ? '<div class="body" style="padding-top:0"><div class="row between"><strong>Include in download</strong><button class="text" id="new">New size</button></div><small>PNG · Exact pixels · Theme background</small></div>' +
+                entries
+              : '<div class="body">Format　　 PNG　　SVG　　JPG　　WebP<hr>Size　　　　 Chart size ﹀<hr>Scale　　　　1x　　 2x　　 3x<hr>Background　 Theme<br><button disabled>Export image</button></div>') +
+            '</div>' +
+            (social
+              ? '<div class="export"><div id="message" role="status"></div><div class="row between"><strong id="count"></strong><button class="primary" id="download"></button></div><code id="filename"></code></div>'
+              : '') +
+            '<div class="bottom"><button id="back">Back</button></div>';
+        if (!pub) $('proceed').onclick = () => show(true, social);
+        if (pub) {
+          $('back').onclick = () => show(false, social);
+          $('single').onclick = () => show(true, false);
+          $('batch').onclick = () => show(true, true);
+          if (social) {
+            $('new').onclick = () => editor(false);
+            for (const box of document.querySelectorAll('[data-check]'))
+              box.onchange = () => {
+                if (box.checked) checked.add(box.dataset.check);
+                else checked.delete(box.dataset.check);
+                summary();
+              };
+            $('download').onclick = () =>
+              dialog(
+                'Simulated download',
+                '<div>Design spike only. The download would contain these files.</div><div id="files">' +
+                  files()
+                    .map((name) => '<code>' + escapeText(name) + '</code>')
+                    .join('') +
+                  '</div>',
+              );
+            summary();
+            $('list').scrollTop =
+              $('list').querySelector('nav').offsetHeight +
+              2 * $('list').querySelector('.title').offsetHeight;
+          }
+        }
+        for (const b of document.querySelectorAll('[data-pick]'))
+          b.onclick = () => {
+            const fromList = b.closest('#list'),
+              pos = $('list')?.scrollTop;
+            pick(b.dataset.pick);
+            if (pos !== undefined) $('list').scrollTop = pos;
+            if (fromList) $('list').querySelector('.current input').focus();
+            else if (pub) $('list').querySelector('.current').scrollIntoView({ block: 'nearest' });
+          };
+        chart();
+      }
+      const stem = 'amazon-pulls-away-from-its-peers';
+      function files() {
+        const used = new Set();
+        return all()
+          .filter((r) => checked.has(r.id))
+          .map((r) => {
+            const name =
+              r.name
+                .normalize('NFKC')
+                .toLowerCase()
+                .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
+                .replace(/^-+|-+$/g, '') || 'size';
+            let short = '';
+            for (const ch of name) {
+              if (new TextEncoder().encode(short + ch).length > 80) break;
+              short += ch;
+            }
+            const base = stem + '--' + short + '--' + r.w + 'x' + r.h;
+            let path = base,
+              i = 2;
+            while (used.has(path)) path = base + '-' + i++;
+            used.add(path);
+            return path + '.png';
+          });
+      }
+      function summary() {
+        const n = checked.size;
+        $('count').setAttribute('aria-live', 'polite');
+        $('count').textContent = n + ' PNG' + (n === 1 ? '' : 's');
+        $('download').textContent = n === 1 ? 'Download PNG' : 'Download ZIP';
+        $('download').disabled = !n || n > 8;
+        $('message').textContent = !n
+          ? 'Choose at least one size.'
+          : n > 8
+            ? 'Choose up to 8 sizes.'
+            : checked.has(active)
+              ? ''
+              : 'The size in view is unchecked.';
+        $('filename').textContent = n > 1 ? stem + '--social.zip' : files()[0] || '';
+      }
+      function chart() {
+        const desk = $('desk'),
+          paper = $('paper');
+        const { w, h } = social
+          ? current()
+          : { w: device, h: device === 320 ? 450 : device === 768 ? 542 : 620 };
+        const z = zoom ?? Math.min(1, (desk.clientWidth - 48) / w, (desk.clientHeight - 84) / h);
+        paper.style.width = w * z + 'px';
+        paper.style.height = h * z + 'px';
+        $('fit').textContent = Math.round(z * 100) + '%';
+        const preset = standard.find((r) => r.id === active);
+        const sample = !social
+          ? { 320: 'phone', 768: 'tablet', 1280: 'desktop' }[device]
+          : preset?.id ||
+            (w === 1600 && h === 900
+              ? 'newsletter'
+              : w === 1080 && h === 1350
+                ? 'portrait'
+                : w === 1080 && h === 1080
+                  ? 'square'
+                  : null);
+        const source = sample || (w > h ? 'linkedin' : 'portrait');
+        paper.src = frame(source);
+        paper.alt = 'Annual revenue from 2019 to 2024. Amazon pulls away from its peers.';
+        if (!sample)
+          $('hint').textContent =
+            'Mock only · Exact frame with a fitted sample. The editor would redraw this size.';
+        if (social && ['linkedin', 'newsletter'].includes(sample))
+          $('hint').textContent =
+            'Some labels may be small on a phone. Check the source and series names.';
+        if (social && ['story', 'tiktok'].includes(sample))
+          $('hint').textContent = 'Includes space for app controls. Check placement before posting.';
+      }
+      function frame(name) {
+        return '../renders/SocialSizes/os-' + name + '.png';
+      }
+      $('compare').onclick = () => {
+        dialog(
+          'At phone width',
+          '<div>The same 1080 × 1350 file size, drawn two ways. Compare the dates and source. The third sample checks map labels.</div>' +
+            [
+              ['portrait', 'Proposed · 432 px layout at 2.5×'],
+              ['full', 'Original · 1080 px layout at 1×'],
+              ['map', 'Map · 432 px layout at 2.5×'],
+            ]
+              .map(
+                ([id, caption]) =>
+                  '<strong>' +
+                  caption +
+                  '</strong><img style="width:100%" src="' +
+                  frame(id) +
+                  '" alt="' +
+                  caption +
+                  '">',
+              )
+              .join(''),
+        );
+        modal.style.width = 'min(432px, 96vw)';
+      };
+      $('fit').onclick = () => {
+        zoom = null;
+        chart();
+      };
+      function adjust(factor) {
+        zoom = Math.min(2, Math.max(0.1, (parseFloat($('fit').textContent) * factor) / 100));
+        chart();
+      }
+      $('less').onclick = () => adjust(0.8);
+      $('more').onclick = () => adjust(1.25);
+      new ResizeObserver(chart).observe($('desk'));
+      draw();
+      if (location.hash === '#publish') $('sample').click();
+      if (location.hash === '#compare') $('compare').click();
+      if (location.hash === '#failure') $('failure').click();
+      if (location.hash === '#picker') $('choose').click();
+      if (location.hash === '#new') $('add').click();
+      if (location.hash === '#devices') $('device').click();
+    </script>
+  </body>
+</html>
