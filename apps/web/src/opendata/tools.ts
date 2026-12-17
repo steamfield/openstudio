@@ -53,6 +53,8 @@ const ENDING_KINDS: ReadonlySet<OpenDataError['kind']> = new Set(['auth', 'signu
 
 /** A proposal the author can accept, with the full result it fetched and that result imported. */
 export interface ProposedData {
+  /** Captured when the result returns, before the author spends time reviewing it. */
+  retrievedAt: string;
   proposal: DataProposal;
   result: QueryResult;
   /** `result` as the chart's rows, already accepted by the importer. */
@@ -123,7 +125,7 @@ export function openDataTools(
         const { columns, types, rows, warnings } = preview;
         // The 50-row rule holds here even if OpenData ignores row_limit.
         const shown = rows.slice(0, PREVIEW_ROW_LIMIT);
-        const truncated = preview.truncated || rows.length > PREVIEW_ROW_LIMIT;
+        const truncated = rows.length > PREVIEW_ROW_LIMIT ? true : preview.truncated;
         return {
           ok: true,
           content: JSON.stringify({ columns, types, rows: shown, truncated, warnings }),
@@ -145,6 +147,7 @@ export function openDataTools(
         const dataset = summaries.get(proposal.dataset);
         signal.throwIfAborted();
         hooks.onProposal({
+          retrievedAt: new Date().toISOString(),
           proposal,
           result,
           imported: checked.imported,

@@ -49,15 +49,15 @@ describe('tool failures the model can work around', () => {
     });
   });
 
-  it('passes the importer’s ragged-row refusal to the model and proposes nothing', async () => {
+  it.each([
+    [['Alaska', 1340, 'extra'], 'Row 3 has 3 values and the header has 2 columns.'],
+    [['Alaska'], 'Row 3 has 1 value and the header has 2 columns.'],
+  ] as const)('refuses a ragged row %j and proposes nothing', async (row, message) => {
     const { tools, proposals } = setup(async () =>
       json({
         columns: ['state', 'rent'],
         types: ['VARCHAR', 'DOUBLE'],
-        rows: [
-          ['Alabama', 812.5],
-          ['Alaska', 1340, 'extra'],
-        ],
+        rows: [['Alabama', 812.5], row],
         row_count: 2,
         truncated: false,
         warnings: [],
@@ -66,7 +66,7 @@ describe('tool failures the model can work around', () => {
 
     expect(await toolNamed(tools, 'propose_data').run(PROPOSAL, live)).toEqual({
       ok: false,
-      message: 'Row 3 has 3 values and the header has 2 columns.',
+      message,
     });
     expect(proposals).toEqual([]);
   });

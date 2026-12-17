@@ -171,7 +171,7 @@ export const SHOW_QUERY_COPY = 'Show query';
  * to the assistant on a later data change, but never into the published chart or its data download.
  */
 export const PLAN_PROVENANCE_COPY =
-  'The query and its parameters are saved in this chart’s project. Anyone who can open the project, a copy or a backup can read them, and the assistant reuses them when you ask it to change the data. They stay out of the published chart and the data it ships.';
+  '“Use this data” saves the query and parameters in the project. Anyone with a copy or backup can read them. The assistant reuses them if you ask to change the data. Reader files leave them out.';
 
 /** The table request guidance shown before the author sends anything. */
 export const DESCRIBE_DATA_COPY =

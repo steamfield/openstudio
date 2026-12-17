@@ -92,6 +92,7 @@ export const RESULT: QueryResult = {
 /** Builds a complete proposed plan and its already fetched rows. */
 export function proposedData(): ProposedData {
   return {
+    retrievedAt: '2026-12-02T09:30:00Z',
     proposal: {
       sql: SQL,
       params: [],

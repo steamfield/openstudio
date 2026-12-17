@@ -5,6 +5,8 @@
  */
 
 import { isDatasetRef } from '@openstudio/core/assistant/find-data';
+import { isQueryParam } from '@openstudio/core/project-format/data-origin';
+import { isStringList } from '@openstudio/core/project-format/fields';
 
 /** OpenData's website, for dataset pages, sign-up and dataset requests. */
 export const OPENDATA_SITE = 'https://tryopendata.ai';
@@ -108,8 +110,8 @@ export interface QueryResult {
   types: string[];
   rows: unknown[][];
   rowCount: number;
-  /** True when the result was cut at the requested row limit. */
-  truncated: boolean;
+  /** Missing when the service gives no assurance of completeness. */
+  truncated?: boolean;
   warnings: string[];
 }
 
@@ -340,21 +342,38 @@ function joinHintsOf(value: unknown): JoinHint[] {
   });
 }
 
+// Rows and headings are positional. Dropping even one malformed entry can change the
+// meaning of the other cells, so refuse the response before preview or approval.
 function queryResultOf(value: unknown): QueryResult {
   const body = objectOf(value);
-  const columns = stringList(body.columns);
-  const rows = Array.isArray(body.rows)
-    ? body.rows.filter((row): row is unknown[] => Array.isArray(row))
-    : [];
+  const { columns, types, rows, truncated, row_count: count } = body;
+  const reported =
+    typeof count === 'number' && Number.isInteger(count) && count >= 0 ? count : undefined;
+  if (
+    !isStringList(columns) ||
+    (types !== undefined && !isStringList(types)) ||
+    !Array.isArray(rows) ||
+    (truncated !== undefined && typeof truncated !== 'boolean') ||
+    (!truncated && reported !== undefined && reported !== rows.length) ||
+    rows.some((row) => !Array.isArray(row) || !row.every(isQueryParam))
+  )
+    throw new OpenDataError(
+      'refused',
+      'OpenData returned inconsistent rows. Check the columns and run the query again.',
+    );
+  for (const [index, row] of rows.entries()) {
+    if (row.length !== columns.length)
+      throw new OpenDataError(
+        'refused',
+        `Row ${index + 2} has ${row.length} ${row.length === 1 ? 'value' : 'values'} and the header has ${columns.length} columns.`,
+      );
+  }
   return {
     columns,
-    types: stringList(body.types),
+    types: types ?? [],
     rows,
-    rowCount:
-      typeof body.row_count === 'number' && Number.isInteger(body.row_count) && body.row_count >= 0
-        ? body.row_count
-        : rows.length,
-    truncated: body.truncated === true,
+    rowCount: reported ?? rows.length,
+    truncated,
     warnings: stringList(body.warnings),
   };
 }

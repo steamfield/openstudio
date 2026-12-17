@@ -33,6 +33,20 @@ import { openDataNetwork } from './find-data-panel.test-support';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 
+it('warns when the data service gives no completeness flag', async () => {
+  await findDataKeys();
+  stubFindDataModel(proposalAnswers());
+  stubOpenData({
+    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+    '/v1/query': () => Response.json({ ...RESULT, truncated: undefined }),
+  });
+  const studio = await buildFindDataChart();
+  await sendFindData(studio);
+  const plan = studio.getByRole('region', { name: 'Data plan', exact: true });
+  await expect.element(plan.getByText('Completeness unknown', { exact: true })).toBeVisible();
+  await expect.element(plan.getByRole('button', { name: 'Use this data' })).toBeEnabled();
+});
+
 it('shows progress and the complete plan with an outline and eight rows', async () => {
   await findDataKeys();
   stubFindDataModel(proposalAnswers());
@@ -42,6 +56,7 @@ it('shows progress and the complete plan with an outline and eight rows', async 
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   const plan = panel.getByRole('region', { name: 'Data plan', exact: true });
   await expect.element(plan.getByRole('heading', { name: 'Rent by state' })).toBeVisible();
+  await expect.element(plan.getByText('Reported as complete', { exact: true })).toBeVisible();
   await expect.element(plan.getByText('9 rows · 2 columns', { exact: true })).toBeVisible();
   const table = plan.getByRole('grid', { name: 'First 8 rows' });
   await expect.element(table.getByRole('columnheader', { name: 'State' })).toBeVisible();

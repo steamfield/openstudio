@@ -203,6 +203,7 @@ it('a revised plan uses the current OpenData key and retains its conversation an
   const expected = proposedData();
   expect(studio.read().view.findData?.proposal).toEqual({
     ...expected,
+    retrievedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
     imported: {
       ...expected.imported,
       rows: expected.imported.rows.map((row) => ({

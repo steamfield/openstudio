@@ -60,7 +60,7 @@ export function dataQuestion(request: FindDataRequest, project: StudioProject): 
 export function proposalCall(project: StudioProject, proposal: ProposedData, revision: boolean) {
   const call = openDataImportCall(proposal, {
     pageUrl: datasetPageUrl(proposal.proposal.dataset),
-    retrievedAt: new Date().toISOString(),
+    retrievedAt: proposal.retrievedAt,
   });
   if (!revision) return call;
   const { paired, repairs } = replacementTargets(project, proposal.imported, {});

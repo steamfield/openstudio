@@ -212,6 +212,7 @@ it('reports ordered tool steps with SQL attached only to query steps and a full 
     running: false,
     proposal: {
       ...expected,
+      retrievedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
       imported: {
         ...expected.imported,
         rows: expected.imported.rows.map((row) => ({
@@ -255,7 +256,7 @@ it('accepts already fetched rows once, records one undo step and waits before fr
       datasets: [DATASET.ref],
       sql: SQL,
       params: [],
-      retrievedAt: expect.any(String),
+      retrievedAt: proposed.retrievedAt,
       url: DATASET.pageUrl,
     },
     spec: {

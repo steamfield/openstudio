@@ -51,6 +51,9 @@ export function DataPlanCard({
         {result.rows.length.toLocaleString('en-US')} {result.rows.length === 1 ? 'row' : 'rows'} ·{' '}
         {result.columns.length} {result.columns.length === 1 ? 'column' : 'columns'}
       </p>
+      <p className="type-caption text-muted">
+        {result.truncated === false ? 'Reported as complete' : 'Completeness unknown'}
+      </p>
       <DataTable
         aria-label="First 8 rows"
         columns={result.columns.map((label, index) => ({

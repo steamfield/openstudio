@@ -210,7 +210,10 @@ describe('query and metadata', () => {
       json({
         columns: ['state', 'rent'],
         types: ['VARCHAR', 'DOUBLE'],
-        rows: [['Alabama', 812.5], ['Alaska', 1340], 'not a row'],
+        rows: [
+          ['Alabama', 812.5],
+          ['Alaska', 1340],
+        ],
         row_count: 2,
         execution_time_ms: 12,
         truncated: true,
@@ -281,7 +284,7 @@ describe('query and metadata', () => {
       types: ['INT'],
       rows: [[1], [2]],
       rowCount: 2,
-      truncated: false,
+      truncated: undefined,
       warnings: [],
     });
   });

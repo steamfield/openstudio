@@ -194,6 +194,20 @@ describe('describe_dataset', () => {
 });
 
 describe('preview_query', () => {
+  it('does not assure the model a preview is complete when no flag was returned', async () => {
+    const { tools } = setup(() => json(queryBody({ truncated: undefined })));
+    const outcome = await toolNamed(tools, 'preview_query').run(PREVIEW, live);
+    expect(JSON.parse(contentOf(outcome))).toEqual({
+      columns: ['state', 'rent'],
+      types: ['VARCHAR', 'DOUBLE'],
+      rows: [
+        ['Alabama', 812.5],
+        ['Alaska', 1340],
+      ],
+      warnings: [],
+    });
+  });
+
   it('runs the query for 50 rows, announces its description and returns the result to the model', async () => {
     const { tools, log, steps } = setup(() =>
       json(queryBody({ truncated: true, warnings: ['Result truncated'] })),
