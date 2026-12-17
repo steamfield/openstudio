@@ -2,7 +2,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import { callRef } from '@openstudio/core/assistant/call-ref';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import { type ChartRef, formatRef } from '@openstudio/core/chart-ref';
-import { importDelimited } from '@openstudio/core/document';
+import { type ImportedData, importDelimited } from '@openstudio/core/document';
 import { GeographyLoadError, ProjectFormatError } from '@openstudio/core/errors';
 import { needsGeography, withoutBundledGeometry } from '@openstudio/core/geography/reference';
 import { applyOperation } from '@openstudio/core/operations/apply';
@@ -22,6 +22,7 @@ import {
 } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { replacementTargets } from '@openstudio/core/replace-source';
+import { rowIdentities } from '@openstudio/core/row-identities';
 import { StaleWriteError } from '@openstudio/library/errors';
 import {
   attachedInspection,
@@ -247,6 +248,32 @@ export async function changeChart(
   }
 }
 
+/**
+ * A misspelled target would otherwise save the replacement without applying the requested repair.
+ * @throws {OperationInputError} When a mapping names a field the replacement cannot feed.
+ */
+function checkMappingTargets(
+  project: StudioProject,
+  imported: ImportedData,
+  mapping: Record<string, string>,
+): void {
+  const keys = Object.keys(mapping);
+  if (!keys.length) return;
+  const { paired, repairs } = replacementTargets(project, imported, mapping);
+  const targets = new Set([...paired, ...repairs].map(([name]) => name));
+  const unknown = keys.find((key) => !targets.has(key));
+  if (unknown === undefined) return;
+  if (rowIdentities(project).has(unknown))
+    throw new OperationInputError(
+      `“${agentInput(unknown)}” identifies rows and cannot be mapped. Omit it from mapping.`,
+    );
+  const visible = [...targets].filter((name) => !project.columns?.[name]?.hidden);
+  const hint = visible.length
+    ? `Choose a field to replace from ${visible.map(agentInput).join(', ')}.`
+    : 'Omit mapping to use matching names.';
+  throw new OperationInputError(`Unknown mapping target “${agentInput(unknown)}”. ${hint}`);
+}
+
 /** Source replacement is intentionally separate from the assistant's exposed calls. */
 export async function replaceData(input: unknown, context: ToolContext): Promise<CallToolResult> {
   try {
@@ -273,19 +300,7 @@ export async function replaceData(input: unknown, context: ToolContext): Promise
       {
         ...options,
         // Check the snapshot being written, including after a concurrent edit and retry.
-        validate(project) {
-          const keys = Object.keys(mapping);
-          if (!keys.length) return;
-          const { paired, repairs } = replacementTargets(project, imported, mapping);
-          const targets = new Set([...paired, ...repairs].map(([name]) => name));
-          const unknown = keys.find((key) => !targets.has(key));
-          if (unknown === undefined) return;
-          const visible = [...targets].filter((name) => !project.columns?.[name]?.hidden);
-          const hint = visible.length
-            ? `Choose a field to replace from ${agentInput(visible.join(', '))}.`
-            : 'Omit mapping to use matching names.';
-          throw new OperationInputError(`Unknown mapping target “${agentInput(unknown)}”. ${hint}`);
-        },
+        validate: (project) => checkMappingTargets(project, imported, mapping),
       },
     );
     return saved.ok

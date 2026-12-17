@@ -118,12 +118,23 @@ test('replace_data refuses missing mapped fields without a write', async () => {
   }
 });
 
-test('a misspelled repair target lists valid fields and leaves the broken draft untouched', async () => {
+const longField = 'Total loans outstanding at the end of the previous financial year';
+test.each([
+  [
+    'Regin',
+    `Unknown mapping target “Regin”. Choose a field to replace from year, value, ${longField}, Region.`,
+  ],
+  ['_rowId', '“_rowId” identifies rows and cannot be mapped. Omit it from mapping.'],
+] as const)('invalid repair target %s explains how to retry without changing the draft', async (target, message) => {
   const { client, context, store } = await mcpClient({ era: 'modern' });
   try {
     const id = 'western';
     const draft = brokenFilterChart();
-    draft.source = draft.source.map((row) => ({ ...row, Internal: 'sensitive' }));
+    draft.source = draft.source.map((row) => ({
+      ...row,
+      Internal: 'sensitive',
+      [longField]: 8500,
+    }));
     draft.columns = { ...draft.columns, Internal: { hidden: true } };
     await saveChart(context, id, draft, { expectedRevision: null });
     const before = await store.get(id);
@@ -133,13 +144,11 @@ test('a misspelled repair target lists valid fields and leaves the broken draft 
         id,
         revision: 1,
         csv: 'year,Area,value\n2024,West,120\n2025,East,140',
-        mapping: { Regin: 'Area' },
+        mapping: { [target]: 'Area' },
       },
     });
     expect(clean(result)).toEqual({
-      ...textResult(
-        'Unknown mapping target “Regin”. Choose a field to replace from year, value, Region.',
-      ),
+      ...textResult(message),
       isError: true,
     });
     expect(await store.get(id)).toEqual(before);

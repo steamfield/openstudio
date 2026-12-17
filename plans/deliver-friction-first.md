@@ -103,6 +103,8 @@ Demo: Change a sorted and annotated Bar to Column and back, then cancel a lossy 
 - Accepted the import boundary finding. Shared row identifiers now live in core, and the point-specific policy stays with the assistant.
 - Moved the preparation cases into preparation.test.ts. Both the collision diagnosis and the refusal, and the masked row identifier message, keep their original assertions.
 
+- Fix review confirmed all four changes. Both additional findings reproduced. An identity now gets a specific refusal, and the hint shortens each heading separately so the missing input stays visible after long names. The two failed requests leave the entire record untouched.
+
 ## Follow-ups
 
 Next is [QA 9](friction-improvements/03-publishing.md#qa-9), the working CSV disclosure. Follow the [ranked queue](friction-improvements/README.md) for the rest of each RFC.
