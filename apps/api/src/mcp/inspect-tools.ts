@@ -166,7 +166,7 @@ async function renderProject(
     content.push(...tablePictureNotes(project, dimensions.width));
     content.push(
       format === 'svg'
-        ? { type: 'text', text: render.svg(spec, dimensions, dark) }
+        ? { type: 'text', text: render.svg(spec, dimensions, dark).svg }
         : await pngResult(render, spec, dimensions, dark),
     );
     return { content };

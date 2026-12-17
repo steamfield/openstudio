@@ -76,6 +76,15 @@ test('an oversized table refuses a partial proof and keeps the successful save r
   expect(saved.error).toBeUndefined();
   expect(saved.images).toEqual([]);
   expect(saved.text).toContain('Chart: large-routes\n\nRevision: 2');
+  expect(saved.text.split('\n\n').slice(5, 7)).toEqual(
+    ['chart (768 x 480 px check viewport)', 'phone (320 x 400 px check viewport)'].map(
+      (size) =>
+        `${size}. Image unavailable. ${reason}
+Legend: none
+Table: 1 of 500 rows; columns "Stop", "Trips", "Rate"; phone overflow: no
+Checks: none`,
+    ),
+  );
   expect(saved.text).toEndWith(
     `The chart was saved, but its picture could not be rendered: ${reason}`,
   );

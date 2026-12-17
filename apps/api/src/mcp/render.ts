@@ -10,10 +10,11 @@ import {
 import type { StudioProject } from '@openstudio/core/project';
 import { type MeasureText, renderReport } from '@openstudio/core/render-report/report';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
+import { svgBounds } from '@openstudio/core/render-report/svg-bounds';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { tableOf } from '@openstudio/core/spec-kind';
 import { verifyTableImage } from '@openstudio/core/table/static-image';
-import { hasRasterPixels, pngScale, svgBounds } from './picture-size';
+import { hasRasterPixels, pngScale } from './picture-size';
 import { exportProof } from './proof';
 import type { RenderDeps } from './run';
 
@@ -60,8 +61,9 @@ export function createRenderDeps(fonts: StaticFont[]): RenderDeps {
     png: (spec, size, dark) => {
       assertViewport(size);
       const sized = viewportSpec(spec, size);
-      const svg = drawSVG(sized, size, dark, measure);
-      const { width, height } = svgBounds(svg);
+      const {
+        bounds: { width, height },
+      } = drawSVG(sized, size, dark, measure);
       assertViewport({ width, height });
       return renderStaticPNG(viewportSpec(spec, size), {
         width,
@@ -120,15 +122,15 @@ function drawSVG(
   size: { width: number; height: number },
   dark: boolean,
   measure: MeasureText,
-): string {
+) {
   const svg = renderStaticSVG(spec, {
     ...size,
     darkMode: dark ? 'force' : 'off',
     measureText: measureFor(spec, measure),
   });
   const table = tableOf(spec);
-  if (table) verifyTableImage(table, size.width, svg);
-  return svg;
+  const bounds = table ? verifyTableImage(table, size.width, svg) : svgBounds(svg);
+  return { svg, bounds };
 }
 
 const chromeParts: Exclude<keyof Chrome, 'logo'>[] = [

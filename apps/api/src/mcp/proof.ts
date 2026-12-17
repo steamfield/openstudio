@@ -7,7 +7,7 @@ import type { MeasureText, ReportFrame, ReportSize } from '@openstudio/core/rend
 import { tableOf } from '@openstudio/core/spec-kind';
 import { staticColumns } from '@openstudio/core/table/static-image';
 import { renderRefusal } from './map-weight';
-import { pictureSize, svgBounds } from './picture-size';
+import { pictureSize } from './picture-size';
 import type { RenderDeps } from './run';
 import { tablePictureNotes } from './table-summary';
 
@@ -30,7 +30,7 @@ export function exportProof(project: StudioProject, render: RenderDeps, measure:
       const frame = imageFrame(project, size.id, measure);
       const { spec, dimensions } = frame;
       const table = tableOf(spec);
-      const drawn = table ? svgBounds(render.svg(spec, dimensions, false)) : undefined;
+      const drawn = table ? render.svg(spec, dimensions, false).bounds : undefined;
       const scope = tablePictureNotes(project, dimensions.width)
         .map((note) => note.text)
         .join(' ');

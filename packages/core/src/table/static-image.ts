@@ -2,6 +2,7 @@
 import { BREAKPOINT_COMPACT_MAX, type TableSpec } from '@opendata-ai/openchart-core';
 import { ProjectFormatError } from '../errors';
 import { largestScale, MAX_IMAGE_DIMENSION } from '../export-options';
+import { svgBounds } from '../render-report/svg-bounds';
 import type { SupportedSpec } from '../spec-kind';
 import { totalChoices } from './totals';
 
@@ -81,10 +82,9 @@ export function tableImageScope(
  * @throws {TableImageSizeError} When the measured bounds exceed the image limit.
  * @throws {ProjectFormatError} When the SVG missed a row or a visible column.
  */
-export function verifyTableImage(spec: TableSpec, width: number, svg: string): void {
-  const bounds = /\bviewBox="0 0 ([\d.e+-]+) ([\d.e+-]+)"/.exec(svg);
-  const w = Number(bounds?.[1]),
-    h = Number(bounds?.[2]);
+export function verifyTableImage(spec: TableSpec, width: number, svg: string) {
+  const bounds = svgBounds(svg);
+  const { width: w, height: h } = bounds;
   if (w > MAX_IMAGE_DIMENSION || h > MAX_IMAGE_DIMENSION || !largestScale(w, h))
     throw new TableImageSizeError(
       'The table image is too large. Filter the table or download the reader CSV.',
@@ -96,4 +96,5 @@ export function verifyTableImage(spec: TableSpec, width: number, svg: string): v
     throw new ProjectFormatError(
       'The image does not show the expected rows and columns. Choose a wider size or download the reader CSV.',
     );
+  return bounds;
 }

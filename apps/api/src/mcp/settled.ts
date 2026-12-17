@@ -3,9 +3,10 @@ import { renderSequenceStepSVG } from '@opendata-ai/openchart-vanilla/static';
 import { OperationInputError } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { imageFrame, type Requested } from '@openstudio/core/render-report/frames';
+import { svgBounds } from '@openstudio/core/render-report/svg-bounds';
 import { playbackProblem, sequenceProblem, sequenceWithheld } from '@openstudio/core/sequence';
 import { renderRefusal } from './map-weight';
-import { pictureSize, svgBounds } from './picture-size';
+import { pictureSize } from './picture-size';
 import { measureFor } from './render';
 import type { RenderDeps } from './run';
 

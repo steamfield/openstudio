@@ -113,8 +113,6 @@ async function withDrawing<T>(
   } = exportFrame(spec, options, Math.round(previewWidth), render.target);
   const host = document.createElement('div');
   host.className = 'studio-chart font-chart';
-  if ('type' in spec && spec.type === 'map' && spec.height === undefined)
-    host.classList.add('h-map');
   host.inert = true;
   host.setAttribute('aria-hidden', 'true');
   Object.assign(host.style, {
@@ -197,17 +195,7 @@ async function imageDimensions(
   });
   signal.throwIfAborted();
   const contents = typeof exported === 'string' ? exported : await exported.text();
-  verifyTableImage(table, width, contents);
-  const svg = new DOMParser().parseFromString(contents, 'image/svg+xml').querySelector('svg');
-  const bounds = svg?.viewBox.baseVal;
-  if (
-    !bounds ||
-    !Number.isFinite(bounds.width) ||
-    !Number.isFinite(bounds.height) ||
-    bounds.width <= 0 ||
-    bounds.height <= 0
-  )
-    throw new Error('The exported table SVG has no finite, positive viewBox size.');
+  const bounds = verifyTableImage(table, width, contents);
   return {
     width: bounds.width,
     height: bounds.height,

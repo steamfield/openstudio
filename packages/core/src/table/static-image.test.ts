@@ -124,3 +124,10 @@ test('refuses a measured image that outgrows the minimum row estimate', () => {
     'The table image is too large. Filter the table or download the reader CSV.',
   );
 });
+
+test('a missing viewBox is a malformed image, not an invitation to export a smaller excerpt', () => {
+  const svg = renderStaticSVG({ ...structuredClone(table), pagination: false }, { width: 800 });
+  expect(() => verifyTableImage(table, 800, svg.replace('viewBox=', 'missing='))).toThrow(
+    'The chart has no positive, finite image width.',
+  );
+});

@@ -24,7 +24,7 @@ test.each([
     { stepId: 'zoom', revision: 1 },
     'Chart rendering is not available on this server.',
   ],
-] as const)('check_chart refuses a %s step request without a base report', async (kind, request, message) => {
+] as const)('check_chart refuses the %s step request without a base report', async (kind, request, message) => {
   const { client, context } = await mcpClient({
     era: 'modern',
     ...(kind === 'no renderer' ? {} : { render }),
@@ -108,6 +108,36 @@ phone · Layout input 320 x 487.75 px (automatic height). SVG 320 x 507.35 px.`)
       expect(caption).toEndWith(`SVG ${box[1]} x ${box[2]} px.`);
       expect(file.content[0]).toEqual({ type: 'text', text: caption });
     }
+  } finally {
+    await client.close();
+  }
+});
+
+test('check_chart names the substitute font on a settled step', async () => {
+  const { client, context } = await mcpClient({ era: 'modern', render });
+  try {
+    const project = { ...monthlyRates(), sequence: springSequence() };
+    project.spec.theme = {
+      ...project.spec.theme,
+      fonts: { family: 'Missing Face, Roboto, sans-serif' },
+      chrome: { title: { fontFamily: 'Missing Face, Roboto, sans-serif' } },
+    };
+    await saveChart(context, id, project, { expectedRevision: null });
+    const result = await client.callTool({
+      name: 'check_chart',
+      arguments: { id, revision: 1, stepId: 'zoom' },
+    });
+    expect(textOf(result)).toBe(`Chart: monthly
+
+Revision: 1
+
+Settled step "zoom" (SVG only).
+
+Drawn with Roboto in place of Missing Face.
+
+chart · Layout input 768 x 480 px (fixed). SVG 768 x 480 px.
+
+phone · Layout input 320 x 487.75 px (automatic height). SVG 320 x 507.35 px.`);
   } finally {
     await client.close();
   }
