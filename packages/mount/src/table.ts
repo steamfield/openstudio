@@ -27,7 +27,7 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
   let darkMode = options.darkMode;
   let search = '';
   const count = container.ownerDocument.createElement('div');
-  count.style.cssText = 'padding-top:0.5em;color:var(--oc-text-secondary);font-size:small';
+  count.style.cssText = 'color:var(--oc-text-secondary);font-size:small';
   let readerChange: 'search' | 'navigation' | null = null;
   const mount = () => {
     search = '';
@@ -80,8 +80,17 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
   const redraws = new MutationObserver(() => {
     try {
       if (current?.search && search.trim()) {
-        const input = container.querySelector('input[type="search"]');
-        if (input) {
+        const input = container.querySelector<HTMLInputElement>('input[type="search"]');
+        if (input?.parentElement) {
+          // Keep the count alongside the query when there is room for both.
+          Object.assign(input.parentElement.style, {
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5em',
+            flexWrap: 'wrap',
+          });
+          input.style.flex = '1 1 10em';
+          input.style.minWidth = '0';
           count.textContent ||= matchingRows(current, search);
           input.after(count);
           // The built-in search announcement only counts rows on this page.
