@@ -20,6 +20,7 @@ import { mapSymbolsToolSpecs } from './map-symbols';
 import { markToolSpecs } from './mark';
 import { recipeToolSpecs } from './recipe';
 import { sequenceToolSpecs } from './sequence';
+import { socialToolSpecs } from './social';
 import { sortingToolSpecs } from './sorting';
 import { tableToolSpecs } from './table';
 import { tableColumnToolSpecs } from './table-column';
@@ -28,8 +29,8 @@ import { themeToolSpecs } from './theme';
 import { tooltipToolSpecs } from './tooltip';
 
 /**
- * Registration index merging every area's tool specifications into the refine
- * group, structure group and combined `TOOL_SPECS` map.
+ * Registration index merging every area's tool specifications into the refine,
+ * structure and social groups and the combined `TOOL_SPECS` map.
  */
 
 function isOperationName(key: string): key is OperationName {
@@ -88,5 +89,8 @@ export const STRUCTURE_GROUP: ToolSpecs = mergeToolSpecs(
   documentToolSpecs,
 );
 
+/** Tool specifications for size-specific social layout operations, which each name their size. */
+export const SOCIAL_GROUP: ToolSpecs = mergeToolSpecs(socialToolSpecs);
+
 /** Every exposed operation's tool specification, merged across all area files. */
-export const TOOL_SPECS: ToolSpecs = mergeToolSpecs(REFINE_GROUP, STRUCTURE_GROUP);
+export const TOOL_SPECS: ToolSpecs = mergeToolSpecs(REFINE_GROUP, STRUCTURE_GROUP, SOCIAL_GROUP);

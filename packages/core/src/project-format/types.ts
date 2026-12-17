@@ -76,6 +76,8 @@ export interface DataOrigin {
 
 /** A Studio project at format version 2. */
 export interface StudioProjectV2 {
+  /** Placement exceptions keyed by a named export size. */
+  socialLayouts?: import('../social-layout').SocialLayout[];
   format: 'openchart-studio';
   version: 2;
   /** APP_VERSION of the build that last wrote the file. */

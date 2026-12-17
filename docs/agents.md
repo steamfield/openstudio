@@ -92,7 +92,7 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | `list_operations` | The operations `change_chart` accepts and the input each one takes, by area. |
 | `compute_rows` | Summaries and derived values from the chart's rows, without changing the chart. At most 50 rows back. |
 | `check_chart` | The inspected chart ID, revision and report at chart size and Phone (320 px wide with automatic or authored height). Supply both `id` and `revision` to require that snapshot. Add `operations` to preview a change without saving. For the settled SVG dimensions of one step, supply `stepId`, `id` and `revision`. |
-| `render_chart` | A PNG (default) or SVG at a size preset or explicit size, light or dark. |
+| `render_chart` | A PNG (default) or SVG of the shared chart at a size preset or explicit size, light or dark. |
 
 Agents change charts with the same operations as the in-app assistant, and `change_chart` accepts only the ones the assistant may use. Anything the agent makes can be opened and edited by hand, and anything you make can be changed by the agent.
 
@@ -220,6 +220,22 @@ To group a date column by quarter and calculate the mean:
 Hidden columns cannot be used in a derive step until shown. For example, the refusal says: "Salary is hidden. Show it before deriving from it."
 
 Thinning and grouping also reduce the rows in CSV downloads, "Get the data" and embeds. Source rows remain intact.
+
+## Adjust one social size
+
+A chart can keep a few choices for one social size, such as Instagram portrait, without changing the shared chart. Only two kinds exist: a text note's offset and the legend's position. Every other edit, and every ordinary picture, embed and export, uses the shared chart.
+
+`read_chart` lists the sizes this chart adjusts under "Social sizes with size-specific choices", each with its full definition and the fields it changes. It lists at most 8 sizes and 12 note offsets per size, and counts the rest. A saved legend position is marked `"legendStatus":"hidden globally"` while the shared chart hides its legend. Sizes that are not listed follow the shared chart.
+
+Every call names its size. Nothing is taken from the open editor tab. `social.setNoteOffset` and `social.setLegendPosition` take the size's complete definition as `target`: copy it from `read_chart`, or from the built-in list in the `list_operations` schema with `{"area":"social"}`. A definition with changed pixels or recipe is refused. To move the note `peak` on Instagram portrait:
+
+```json
+{"operations":[{"name":"social.setNoteOffset","input":{"target":{"id":"builtin:instagram-portrait","name":"Instagram portrait","width":1080,"height":1350,"recipe":"instagram-portrait-v1"},"annotationId":"peak","dx":8,"dy":-16}}]}
+```
+
+`dx` and `dy` are logical pixels from where the chart would place the label, and `0, 0` pins it there. The write's label is "Move note on Instagram portrait". `social.reset` takes the size's ID and one field: `{"targetId":"builtin:instagram-portrait","field":"note","annotationId":"peak"}`, `"field":"legend"` or `"field":"all"`. Send the revision from `read_chart` with these calls like any other change. `duplicate_chart` copies the adjusted sizes, and calls sent with it change the copy only.
+
+`render_chart` draws the shared chart. It cannot draw one social size yet, so a request with `socialSize` is refused rather than answered with a picture that lacks the size's choices. Check a size in the editor's Publish step.
 
 ## Make a map
 

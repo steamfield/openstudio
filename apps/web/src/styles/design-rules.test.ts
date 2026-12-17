@@ -114,6 +114,7 @@ const rules: Rule[] = [
       'apps/web/src/styles/tokens.css',
       'apps/web/src/styles/app.css',
       'apps/web/src/editor/canvas/Preview.tsx',
+      'apps/web/src/editor/SocialCanvas.tsx',
       // Set only on the element OpenChart renders into, as in the editor preview.
       'apps/web/src/theme-editor/ThemeSheet.tsx',
       // Off-screen image hosts render through OpenChart with the same font as the preview.
@@ -131,6 +132,9 @@ const rules: Rule[] = [
       // The meter's fill is a share computed at runtime.
       'apps/web/src/ui/Meter.tsx',
       'apps/web/src/editor/Canvas.tsx',
+      // The exact social frame, fit transform and measured note hit regions.
+      'apps/web/src/editor/SocialCanvas.tsx',
+      'apps/web/src/editor/canvas/SocialNote.tsx',
       // Palette strips read authored range or theme colors at runtime.
       'apps/web/src/ui/PalettePicker.tsx',
       // theme swatch chips read theme colors at runtime

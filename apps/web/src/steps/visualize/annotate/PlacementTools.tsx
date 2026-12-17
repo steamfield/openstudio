@@ -40,6 +40,12 @@ function placementHint(tool: AnnotationPlacementTool | null, chart: ChartSpec, c
 export function PlacementTools({ chart }: { chart: ChartSpec }) {
   const { state, dispatch, previewRef } = useEditor();
   const coarse = useSyncExternalStore(observePointer, isCoarsePointer);
+  if (state.social.enabled)
+    return (
+      <p className="type-caption text-muted">
+        Switch to Devices to place new notes on the interactive chart.
+      </p>
+    );
   const arc = markOf(chart) === 'arc';
   const options = ANNOTATION_KIND_OPTIONS.map((option) => ({
     ...option,

@@ -1,13 +1,14 @@
 /** A tile press that would discard authored edits waits for confirmation on the same draft. */
 import { chartTypeDef } from '@openstudio/core/chart-types/registry';
 import { switchNotice } from '@openstudio/core/chart-types/switch-notice';
-import { applyOperation } from '@openstudio/core/operations/apply';
 import type { UploadMapType } from '@openstudio/core/operations/map-upload';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { StudioProject } from '@openstudio/core/project';
+import type { SocialLayout } from '@openstudio/core/social-layout';
 import { useState } from 'react';
-import { OPERATION_CONTEXT } from '../../../editor/commands/run-operation';
+import { withSocialResets } from '../../../editor/commands/run-operation';
 import { useEditor } from '../../../editor/EditorProvider';
+import { LostAdjustments } from '../../../editor/SocialLossDialog';
 import { Button, Dialog } from '../../../ui';
 import type { useCommitFailure } from './useCommitFailure';
 
@@ -15,19 +16,23 @@ type Choice = Extract<TypedOperationCall, { name: 'chartType.choose' }>;
 interface Pending {
   project: StudioProject;
   name: string;
-  notice: string;
+  notice?: string;
+  losses: readonly SocialLayout[];
   accept: () => void;
 }
 
 /**
  * Suggestions and gallery tiles share the same candidate check. Map tiles open a picker
- * before there is a set to build on, but no map can carry Cartesian notes or sorting.
+ * before there is a set to build on, but no map can carry Cartesian notes or sorting; the
+ * picker's own change refuses a loss of size adjustments and names the resets it needs.
+ * A switch that would drop size adjustments lists them in the same dialog, and confirming
+ * runs their resets and the switch as one undo step.
  */
 export function useTypeChange(
   commit: ReturnType<typeof useCommitFailure>,
   openMap: (type: UploadMapType, notice?: string) => void,
 ) {
-  const { state, commandDeps, applyInDialog } = useEditor();
+  const { state, commandDeps, applyInDialog, applySocialLossConfirmed } = useEditor();
   const project = state.history.present;
   const [pending, setPending] = useState<Pending>();
   if (pending && pending.project !== project) setPending(undefined);
@@ -37,21 +42,34 @@ export function useTypeChange(
     if (!def) return;
     const map = type === 'choropleth' || type === 'symbolMap';
     let notice = switchNotice(project.spec, null);
-    if (notice && !map) {
-      const candidate = applyOperation(project, call, OPERATION_CONTEXT);
-      notice = candidate.ok ? candidate.notice : undefined;
+    let losses: readonly SocialLayout[] = [];
+    let refused = false;
+    if (!map && (notice || project.socialLayouts?.length)) {
+      const candidate = withSocialResets(project, [call]);
+      losses = candidate.losses;
+      refused = !candidate.result.ok;
+      notice = notice && candidate.result.ok ? candidate.result.notice : undefined;
     }
+    const tile = grid ? { grid, type: def.id } : undefined;
     const accept = () => {
       if (map) openMap(type, notice);
-      else
+      else if (losses.length)
         commit.attempt(
-          () => applyInDialog(call, notice),
+          () =>
+            applySocialLossConfirmed({
+              calls: [call],
+              losses,
+              project,
+              ...(notice !== undefined && { acknowledgedNotice: notice }),
+            }),
           call,
-          grid ? { grid, type: def.id } : undefined,
+          tile,
         );
+      else commit.attempt(() => applyInDialog(call, notice), call, tile);
     };
-    if (!notice) return accept();
-    setPending({ project, name: def.name, notice, accept });
+    // A switch refused even after the resets shows that refusal at once and changes nothing.
+    if ((!notice && !losses.length) || refused) return accept();
+    setPending({ project, name: def.name, notice, losses, accept });
   }
   function confirm() {
     setPending(undefined);
@@ -71,7 +89,13 @@ export function useTypeChange(
         </>
       }
     >
-      <p className="wrap-anywhere">{pending.notice}</p>
+      {pending.notice && <p className="wrap-anywhere">{pending.notice}</p>}
+      {pending.losses.length > 0 && (
+        <>
+          <p>Switching also removes saved adjustments on these sizes:</p>
+          <LostAdjustments losses={pending.losses} />
+        </>
+      )}
     </Dialog>
   );
   return { propose, dialog };

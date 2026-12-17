@@ -20,6 +20,7 @@ import { useEditor } from './EditorProvider';
 import { JsonDialog } from './JsonDialog';
 import { type FrameLayout, frameLayout, type PanelPlace } from './layout';
 import { ReadOnlyNotice } from './ReadOnlyNotice';
+import { SocialProvider } from './SocialProvider';
 import {
   DEFAULT_PANEL_WIDTH,
   type LayoutPrefs,
@@ -296,49 +297,51 @@ export function Shell(): JSX.Element {
     else showInspector(true);
   };
   return (
-    <div className={FRAME_CLASSES} style={{ gridTemplateColumns: layout.template }}>
-      <TopBar
-        assistantOpen={assistantOpen}
-        onToggleAssistant={toggleAssistant}
-        assistantToggleRef={toggleRef}
-        inspectorShown={layout.aside !== undefined && route.name === 'visualize'}
-        inspectorAvailable={route.name === 'visualize'}
-        onToggleInspector={toggleInspector}
-        prefs={prefs}
-      />
-      <div className="min-w-0 col-span-full row-start-2">
-        <ReadOnlyNotice />
-        <EditorNotice />
-      </div>
-      <div className="contents" inert={isViewer}>
-        <Canvas isHidden={isData} column={layout.canvasColumn} />
-      </div>
-      <StepBody isViewer={isViewer} layout={layout} />
-      <AssistantDock
-        place={layout.assistant}
-        loaded={assistantLoaded}
-        onClose={onClose}
-        inspectorShown={layout.aside !== undefined && route.name === 'visualize'}
-      />
-      {layout.assistant && (
-        <PanelSplitter
-          label="Resize assistant"
+    <SocialProvider>
+      <div className={FRAME_CLASSES} style={{ gridTemplateColumns: layout.template }}>
+        <TopBar
+          assistantOpen={assistantOpen}
+          onToggleAssistant={toggleAssistant}
+          assistantToggleRef={toggleRef}
+          inspectorShown={layout.aside !== undefined && route.name === 'visualize'}
+          inspectorAvailable={route.name === 'visualize'}
+          onToggleInspector={toggleInspector}
+          prefs={prefs}
+        />
+        <div className="min-w-0 col-span-full row-start-2">
+          <ReadOnlyNotice />
+          <EditorNotice />
+        </div>
+        <div className="contents" inert={isViewer}>
+          <Canvas isHidden={isData} column={layout.canvasColumn} />
+        </div>
+        <StepBody isViewer={isViewer} layout={layout} />
+        <AssistantDock
           place={layout.assistant}
-          field="assistantWidth"
-          onLive={onLive}
+          loaded={assistantLoaded}
+          onClose={onClose}
+          inspectorShown={layout.aside !== undefined && route.name === 'visualize'}
         />
-      )}
-      {layout.aside && (
-        <PanelSplitter
-          label={route.name === 'publish' ? 'Resize publish panel' : 'Resize inspector'}
-          place={layout.aside}
-          field="inspectorWidth"
-          onLive={onLive}
-        />
-      )}
-      <JsonDialog />
-      <ImportDialog />
-      <FixPreviewDialog />
-    </div>
+        {layout.assistant && (
+          <PanelSplitter
+            label="Resize assistant"
+            place={layout.assistant}
+            field="assistantWidth"
+            onLive={onLive}
+          />
+        )}
+        {layout.aside && (
+          <PanelSplitter
+            label={route.name === 'publish' ? 'Resize publish panel' : 'Resize inspector'}
+            place={layout.aside}
+            field="inspectorWidth"
+            onLive={onLive}
+          />
+        )}
+        <JsonDialog />
+        <ImportDialog />
+        <FixPreviewDialog />
+      </div>
+    </SocialProvider>
   );
 }

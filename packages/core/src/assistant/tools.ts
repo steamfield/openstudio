@@ -98,7 +98,11 @@ export function assistantTools(
  * shows them and redoes them by hand. Agents over MCP still call them. An operation leaves the set
  * in the commit that adds its hand-editable control row; every map operation has one now.
  */
-export const PENDING_CONTROLS: ReadonlySet<OperationName> = new Set<OperationName>([]);
+export const PENDING_CONTROLS: ReadonlySet<OperationName> = new Set<OperationName>([
+  'social.setNoteOffset',
+  'social.setLegendPosition',
+  'social.reset',
+]);
 
 /**
  * The tools the editor's assistant offers: {@link assistantTools} without the operations in

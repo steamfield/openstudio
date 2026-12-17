@@ -24,6 +24,7 @@ import { migrateV1 } from './migrate-v1';
 import { newProject } from './new-project';
 import { isRecipeStep } from './recipe-step';
 import { LATEST_FORMAT_VERSION } from './saved-text';
+import { checkSocialLayouts, checkSocialReferences } from './social-references';
 import type { StudioProjectV2 } from './types';
 import { validateProjectSpec } from './validate-spec';
 import { APP_VERSION, isNewerVersion, NewerProjectError } from './version';
@@ -147,6 +148,17 @@ function describeVersion(version: unknown): string {
   return String(version);
 }
 
+/**
+ * Refuses size layouts in an envelope older than version 5, which reserves the field.
+ * @throws {ProjectFormatError} When `socialLayouts` is present.
+ */
+function refuseSocialLayouts(value: Record<string, unknown>, version: number): void {
+  if (value.socialLayouts !== undefined)
+    throw new ProjectFormatError(
+      `Size layouts need project format version 5, but this project is saved as version ${version}.`,
+    );
+}
+
 function readEnvelope(value: unknown): StudioProjectV2 {
   if (!isPlainObject(value) || value.format !== 'openchart-studio') return wrapPlainSpec(value);
 
@@ -154,17 +166,22 @@ function readEnvelope(value: unknown): StudioProjectV2 {
   if (version === 1) {
     if (value.sequence !== undefined)
       throw new ProjectFormatError('Version 1 projects cannot contain a sequence.');
+    refuseSocialLayouts(value, version);
     return migrateV1(value);
   }
   // Version 3 is version 2's shape with a map's saved form (`savedFormatVersion`); a version 2
-  // file with a `geography`, written while maps were being built, reads the same way.
-  if (version === 2 || version === 3 || version === 4) {
+  // file with a `geography`, written while maps were being built, reads the same way. Version 5
+  // adds `socialLayouts` and exists only while the chart has at least one.
+  if (version === 2 || version === 3 || version === 4 || version === 5) {
+    if (version !== 5) refuseSocialLayouts(value, version);
     checkV2Fields(value);
     return {
       ...value,
       format: 'openchart-studio',
       version: 2,
       chartType: deriveChartType(value.spec),
+      // Checked against the saved note list, before any id repair can rename a note.
+      ...(version === 5 && { socialLayouts: checkSocialLayouts(value.spec, value.socialLayouts) }),
     };
   }
   if (typeof version === 'number' && Number.isInteger(version) && version > LATEST_FORMAT_VERSION)
@@ -175,12 +192,13 @@ function readEnvelope(value: unknown): StudioProjectV2 {
 }
 
 /**
- * The in-memory (version 2) project `value` holds: a version 2, 3 or 4 envelope with its chart type derived (unknown
+ * The in-memory (version 2) project `value` holds: a version 2, 3, 4 or 5 envelope with its chart type derived (unknown
  * top-level keys and reserved fields kept verbatim), a version 1 envelope
  * migrated, or a plain OpenChart spec wrapped as a new project with a derived
  * `chartType`. Whatever the version, every annotation in the base chart and
- * its breakpoint overrides comes back with a usable id.
- * @throws NewerProjectError when `version` is above 4 or a newer writer saved unsupported recipe kinds or fields.
+ * its breakpoint overrides comes back with a usable id. Size layouts (`socialLayouts`) are read
+ * only from version 5, which needs at least one, and must name text notes that exist.
+ * @throws NewerProjectError when `version` is above 5 or a newer writer saved unsupported recipe kinds or fields.
  * @throws {ProjectUpgradeError} When a version 1 envelope fails to migrate.
  * @throws {ProjectFormatError} When the version, spec, or a project field is invalid.
  */
@@ -189,5 +207,6 @@ export function parseEnvelope(value: unknown): StudioProjectV2 {
   checkColumnTotals(tableOf(project.spec)?.columns);
   checkColumnTotals(project.sourceColumns);
   const spec = withAnnotationIds(project.spec);
+  if (project.socialLayouts) checkSocialReferences(spec, project.socialLayouts);
   return spec === project.spec ? project : { ...project, spec };
 }

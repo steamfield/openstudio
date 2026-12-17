@@ -106,15 +106,27 @@ export async function listOperations(
   );
 }
 
+/**
+ * Said when a picture of one social size is asked for. Drawing the shared chart instead would
+ * show an agent a picture without the size's saved note and legend choices.
+ */
+export const SOCIAL_PICTURE_UNSUPPORTED =
+  'render_chart cannot draw a social size yet, and draws only the shared chart, without any size-specific note or legend choices. Omit socialSize to render the shared chart; read_chart lists the choices saved for each size.';
+
 /** Render the published image spec at the requested viewport. */
 export async function renderChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
+  const request = renderInput.parse(input);
+  if (request.socialSize !== undefined)
+    return operationFailure(
+      { ok: false, reason: 'refused', message: SOCIAL_PICTURE_UNSUPPORTED },
+      context.logger,
+    );
   const render = context.render;
   if (!render)
     return {
       ...textResult('Chart rendering is not available on this server.'),
       isError: true,
     };
-  const request = renderInput.parse(input);
   const { stepId, operations, revision } = request;
   const draw = (project: StudioProject) => renderProject(project, request, context, render);
   if (operations) return changeChart(request, context, draw);
@@ -195,6 +207,12 @@ export const renderInput = z.strictObject({
     .optional(),
   format: z.enum(['png', 'svg']).optional(),
   dark: z.boolean().optional(),
+  socialSize: z
+    .string()
+    .optional()
+    .describe(
+      'A social size ID from read_chart, such as builtin:instagram-portrait. Not supported yet: the call is refused rather than drawing the shared chart.',
+    ),
 });
 
 function renderFailure(

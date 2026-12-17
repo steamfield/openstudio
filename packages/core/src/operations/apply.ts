@@ -3,10 +3,12 @@ import { CompositionError } from '../composition';
 import { sameJson } from '../document';
 import { ImportRefusedError, ProjectFormatError } from '../errors';
 import { type StudioProject, serializeProject } from '../project';
+import { checkSocialLayouts } from '../project-format/social-references';
 import { pointNoteReminder } from '../sequence';
 import { isSupported } from '../spec-kind';
 import { totalSelectionNotice } from '../table/total-selection';
 import { operations } from './registry';
+import { checkSocialChange } from './social-guard';
 import {
   type NoticedProject,
   type OperationCall,
@@ -62,13 +64,21 @@ function ranProject(
   return 'format' in ran ? { project: ran } : ran;
 }
 
-function validationFailure(project: StudioProject): OperationFailure | null {
+function validationFailure(project: StudioProject, before: StudioProject): OperationFailure | null {
   try {
     serializeProject(project);
     if (!isSupported(project.spec))
       return { ok: false, reason: 'invalid', message: UNSUPPORTED_SPEC };
     const validation = validateSpec(project.spec);
-    if (validation.valid) return null;
+    if (validation.valid) {
+      if (project.socialLayouts !== undefined)
+        checkSocialLayouts(
+          project.spec,
+          project.socialLayouts,
+          project.spec === before.spec ? before.socialLayouts : undefined,
+        );
+      return null;
+    }
     return {
       ok: false,
       reason: 'invalid',
@@ -88,6 +98,9 @@ function validationFailure(project: StudioProject): OperationFailure | null {
  * fixed sentence and the original error as `cause`). Never mutates `project`.
  * `labelBefore` names a continuing edit from the project at the start of its group.
  * Any operation other than `theme.apply` that changes `spec.theme` drops `theme.ref`.
+ * A `social.*` operation may change only `socialLayouts`; any other operation that would lose a
+ * saved size choice is `refused` with a `SocialLossError` as `cause`, and the saved size layouts
+ * of every result are checked like a saved project's.
  * @throws Never.
  */
 export function applyOperation(
@@ -104,6 +117,7 @@ export function applyOperation(
   try {
     const parsed = operation.parse(input);
     let ran = ranProject(operation.run(project, parsed, context));
+    checkSocialChange(name, project, ran.project);
     if (
       name !== 'theme.apply' &&
       !sameJson(project.spec.theme, ran.project.spec.theme) &&
@@ -125,7 +139,7 @@ export function applyOperation(
       };
     }
     return (
-      validationFailure(ran.project) ?? {
+      validationFailure(ran.project, project) ?? {
         ok: true,
         ...ran,
         label: operation.label(parsed, labelBefore, ran.project),

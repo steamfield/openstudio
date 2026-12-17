@@ -32,6 +32,7 @@ import { type CommandDeps, createCommands, type EditorCommands } from './command
 import { useFindDataRequest } from './find-data-request';
 import { useFirstSuggestion } from './first-suggestion';
 import { openLibrary, useOpenChart } from './open-chart';
+import { SocialLossDialog } from './SocialLossDialog';
 import { useUndoKeys } from './shortcuts';
 import {
   type PrimaryAction,
@@ -359,6 +360,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
   return (
     <EditorContext.Provider value={api}>
       <AuthoringDrafts source={state.history.present.source}>{children}</AuthoringDrafts>
+      <SocialLossDialog />
     </EditorContext.Provider>
   );
 }

@@ -10,11 +10,13 @@ import { recordOperation } from '@openstudio/core/history';
 import { applyOperation, applyOperations } from '@openstudio/core/operations/apply';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { isRepeatRetry, repeatsCause } from '@openstudio/core/operations/repeat-fixes';
+import { SocialLossError, socialResets } from '@openstudio/core/operations/social-guard';
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import { preparationProblem } from '@openstudio/core/preparation';
 import type { StudioProject } from '@openstudio/core/project';
+import type { SocialLayout } from '@openstudio/core/social-layout';
 import { attachIfLoaded, loadedGeography } from '../../charts/geography';
-import type { EditorNotice } from '../state/state';
+import type { EditorNotice, SocialLossChange } from '../state/state';
 import type { CommandDeps } from './commands';
 
 export {
@@ -89,7 +91,20 @@ function assistantGroup(replyId: string): string {
 }
 
 /** The refusal for an edit from a viewer tab, or null while this tab owns the chart. */
-function viewerRefusal(deps: CommandDeps): Extract<OperationResult, { ok: false }> | null {
+function editRefusal(
+  deps: CommandDeps,
+  calls: readonly OperationCall[],
+): Extract<OperationResult, { ok: false }> | null {
+  const { social, routeStep, access } = deps.getState();
+  if (
+    access === 'owner' &&
+    routeStep === 'visualize' &&
+    social.enabled &&
+    social.scope === 'size' &&
+    calls.some((call) => !call.name.startsWith('social.'))
+  ) {
+    return { ok: false, reason: 'refused', message: 'Choose Global to change the shared chart.' };
+  }
   if (deps.getState().access !== 'viewer') return null;
   return { ok: false, reason: 'refused', message: VIEWER_EDIT_REFUSED };
 }
@@ -139,7 +154,7 @@ export function applyOperationResult(
   call: OperationCall,
   { group, acknowledgedNotice }: { group?: string; acknowledgedNotice?: string } = {},
 ): OperationResult {
-  const refusal = viewerRefusal(deps);
+  const refusal = editRefusal(deps, [call]);
   if (refusal) return refusal;
   const history = deps.getState().history;
   const project = history.present;
@@ -187,7 +202,7 @@ export function applyAssistantCall(
   call: OperationCall,
   reply: AssistantReply,
 ): ApplyOutcome {
-  const refusal = viewerRefusal(deps);
+  const refusal = editRefusal(deps, [call]);
   if (refusal) return { ok: false, message: refusal.message };
   const history = deps.getState().history;
   const project = history.present;
@@ -304,11 +319,70 @@ export function reportOperationFailure(
   result: Extract<OperationResult, { ok: false }>,
 ): void {
   const error = repeatsCause(result.cause);
+  const loss = result.cause instanceof SocialLossError ? result.cause : undefined;
   deps.dispatch({
     type: 'noticeShown',
     ...operationFailureNotice(result),
     ...(clearsAfterEdit(deps, result) && { refusal: true }),
     ...(error && isRepeatRetry(call) && { repeats: { error, retry: call } }),
+    ...(loss && {
+      socialLoss: { calls: [call], losses: loss.losses, project: deps.getState().history.present },
+    }),
+  });
+}
+
+/** Why a confirmed change is not run: the chart it was refused on is no longer current. */
+const SOCIAL_LOSS_STALE = 'The chart changed since this was refused. Make the change again.';
+
+/** The resets that clear `losses`, then `calls`, as one change labeled as the change itself. */
+function clearedChange(
+  project: StudioProject,
+  losses: readonly SocialLayout[],
+  calls: readonly OperationCall[],
+): { resets: OperationCall[]; result: OperationResult } {
+  const resets = socialResets(losses);
+  const cleared = applyOperations(project, resets, OPERATION_CONTEXT);
+  const change = cleared.ok ? applyOperations(cleared.project, calls, OPERATION_CONTEXT) : cleared;
+  const result = change.ok
+    ? applyOperations(project, [...resets, ...calls], OPERATION_CONTEXT, change.label)
+    : change;
+  return { resets, result };
+}
+
+/**
+ * What `calls` would lose of the saved size adjustments on `project`, and the result of running
+ * them after the resets that clear those adjustments, labeled as the change itself. No losses,
+ * and the plain result, when the change is not refused for losing any.
+ * @throws Never.
+ */
+export function withSocialResets(
+  project: StudioProject,
+  calls: readonly OperationCall[],
+): { losses: readonly SocialLayout[]; result: OperationResult } {
+  const plain = applyOperations(project, calls, OPERATION_CONTEXT);
+  if (plain.ok || !(plain.cause instanceof SocialLossError)) return { losses: [], result: plain };
+  const { losses } = plain.cause;
+  return { losses, result: clearedChange(project, losses, calls).result };
+}
+
+/**
+ * Runs a shared-chart change the author confirmed after seeing the size adjustments it removes:
+ * the `social.reset` calls that clear exactly those adjustments, then the change, as one undo
+ * step under the change's own label. Refused, with nothing changed, once the project
+ * the change was checked on is no longer current; the batch itself rechecks the viewer and
+ * size-scope rules and refuses any loss the author did not see.
+ * @throws Never.
+ */
+export function applySocialLossConfirmed(
+  deps: CommandDeps,
+  { calls, acknowledgedNotice, losses, project }: SocialLossChange,
+): OperationResult {
+  if (deps.getState().history.present !== project)
+    return { ok: false, reason: 'refused', message: SOCIAL_LOSS_STALE };
+  const { resets, result } = clearedChange(project, losses, calls);
+  return applyBatchResult(deps, [...resets, ...calls], {
+    ...(result.ok && { label: result.label }),
+    ...(acknowledgedNotice !== undefined && { acknowledgedNotice }),
   });
 }
 
@@ -339,7 +413,7 @@ export function applyBatchResult(
   calls: readonly OperationCall[],
   { label, acknowledgedNotice }: { label?: string; acknowledgedNotice?: string } = {},
 ): OperationResult {
-  const refusal = viewerRefusal(deps);
+  const refusal = editRefusal(deps, calls);
   const project = deps.getState().history.present;
   const applied =
     refusal ??

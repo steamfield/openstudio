@@ -213,7 +213,9 @@ export function EditorNotice(): JSX.Element {
   const showsStorageFull = state.saveFailureKind === 'full';
   const showsConflict = state.saveStatus === 'conflict' || notice?.source === 'conflict';
   const otherNotice =
-    notice?.source === 'conflict' || (showsStorageFull && notice?.source === 'save')
+    notice?.socialLoss ||
+    notice?.source === 'conflict' ||
+    (showsStorageFull && notice?.source === 'save')
       ? null
       : notice;
   return (
