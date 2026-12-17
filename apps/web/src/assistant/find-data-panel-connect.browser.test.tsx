@@ -15,6 +15,7 @@ import {
   proposalAnswers,
   RESULT,
   sendFindData,
+  tabStorageBesideKeptSearch,
 } from '../test/find-data';
 import { MODEL_BASE, modelText, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
@@ -283,7 +284,7 @@ it.each([
       .element(panel.getByRole('button', { name: 'Connect OpenData', exact: true }))
       .toBeVisible();
   }
-  expect(Object.fromEntries(Object.entries(sessionStorage))).toEqual({});
+  expect(await tabStorageBesideKeptSearch(route.id)).toEqual({});
   expect(
     network.requests
       .filter(({ path }) => path === '/v1/auth/app-keys')
@@ -362,6 +363,8 @@ it.each([
     '/v1/auth/app-keys': connectedResponse,
   });
   const studio = await buildFindDataChart();
+  const route = parseAppRoute(location.hash);
+  if (route.name !== 'chart') throw new Error('Expected chart');
   await studio.rerender(<p>Chart closed for navigation</p>);
   // The app unmounts only once this placeholder commits, so the next render mounts afresh.
   await expect
@@ -387,7 +390,7 @@ it.each([
   expect(
     network.requests.filter(({ path }) => path === '/v1/auth/app-keys').map(({ body }) => body),
   ).toEqual([{ code: 'returned-code', code_verifier: 'a'.repeat(43) }]);
-  expect(Object.entries(sessionStorage)).toEqual([]);
+  expect(await tabStorageBesideKeptSearch(route.id)).toEqual({});
 });
 
 it('shows finishing instead of another handoff while a same-tab exchange is pending', async () => {

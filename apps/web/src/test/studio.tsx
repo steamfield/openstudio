@@ -66,6 +66,8 @@ export async function renderStudio({
     await cleanup();
     await Promise.all([deleteDB(LIBRARY_DB), deleteDB(THEMES_DB)]);
     localStorage.clear();
+    // A draft's search is kept in tab storage; drop it so the next test starts with none.
+    sessionStorage.clear();
     setHash('');
   });
 

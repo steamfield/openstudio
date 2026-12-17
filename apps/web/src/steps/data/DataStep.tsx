@@ -5,8 +5,11 @@ import { measureSummary } from '@openstudio/core/chart-types/measure';
 import { type StudioProject, sourceIdentityField } from '@openstudio/core/project';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
 import { type JSX, useImperativeHandle, useMemo, useState } from 'react';
+import { formatAppRoute } from '../../app/routes';
 import { applyBatchResult, applyOperationResult } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
+import { usePendingFindData } from '../../editor/find-data-request';
+import { ResumeFindData, SearchAgain } from '../../opendata/PendingRequestNotice';
 import { svgDataUrl } from '../../shared/svg-data-url';
 import { Section } from '../../ui';
 import { StepFooter } from '../StepFooter';
@@ -92,6 +95,7 @@ export function DataStep(): JSX.Element {
   const project = state.history.present;
   const waitingFor = state.findDataRequest;
   const waiting = waitingFor !== null;
+  const offer = usePendingFindData();
   usePasteData();
 
   return (
@@ -101,6 +105,14 @@ export function DataStep(): JSX.Element {
         {!waiting && <TableBar />}
         {waitingFor ? (
           <FindingData name={waitingFor.summary.name} />
+        ) : offer.kind === 'resume' ? (
+          <ResumeFindData
+            request={offer.request}
+            onResume={offer.resume}
+            onDiscard={offer.discard}
+          />
+        ) : offer.kind === 'search' ? (
+          <SearchAgain href={formatAppRoute({ name: 'new', view: 'find' })} />
         ) : state.dataView === 'source' ? (
           <>
             <ColumnNotices />
