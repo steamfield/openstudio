@@ -84,6 +84,7 @@ Own the selection operation, schema, safe readout and the static preparation con
 
 ### Phase 3: Check the file a reader gets
 Scaffold: 9e1199f7
+Tag: friction-output-phase-3
 Depends on: phase 2
 
 Demo: Compare MCP check and render against the browser Phone PNG and verify a pinned step at both widths.
