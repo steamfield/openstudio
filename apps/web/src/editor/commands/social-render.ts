@@ -52,10 +52,11 @@ export async function renderSocialPng(
     if (layout) checkAdjustments(target, frame, mounted.layout, layout);
     const fonts = render.fonts?.map(({ bytes, ...font }) => ({ ...font, data: bytes }));
     let small: string | undefined;
-    if (smallText || hasCappedCredit(frame.spec, resolved.chrome)) {
+    const capped = hasCappedCredit(frame.spec, resolved.chrome);
+    if (smallText || capped) {
       const drawing = await drawnSvg(mounted, fonts);
       active.throwIfAborted();
-      checkDrawnCredits(target, frame.spec, resolved.chrome, drawing);
+      if (capped) checkDrawnCredits(target, frame.spec, resolved.chrome, drawing);
       if (smallText) small = smallKeyText(target, frame, drawing);
     }
     const chart = await mounted.export({ format: 'png', scale: frame.density, fonts });

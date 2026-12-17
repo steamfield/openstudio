@@ -1,5 +1,6 @@
 /** One layout can change without changing a different size or the original chart. */
 import { expect, test } from 'vitest';
+import { documentMenu, renameDocument } from '../test/document-menu';
 import { annotatedProject } from '../test/fixtures/annotate-projects';
 import { renderStudio } from '../test/studio';
 import { goToStep, readDocument } from '../test/visualize-step';
@@ -20,6 +21,22 @@ async function editing() {
     .click();
   return { studio, button, choose, project };
 }
+
+test('a shared rename requires Global even from the document menu', async () => {
+  const { studio, button } = await editing();
+  const original = await readDocument(studio);
+  await renameDocument(studio, 'Monthly revenue');
+  await expect.element(studio.getByText('Choose Global to change the shared chart.')).toBeVisible();
+  expect(await readDocument(studio)).toEqual(original);
+  await expect.element(button('Undo')).toBeDisabled();
+  await button('Edit globally').click();
+  await renameDocument(studio, 'Monthly revenue');
+  await expect.element(documentMenu(studio, 'Monthly revenue')).toBeVisible();
+  expect(await readDocument(studio)).toEqual({
+    ...original,
+    chrome: { ...original.chrome, title: 'Monthly revenue' },
+  });
+});
 
 test('moving a note changes only this size, and resetting and undoing preserve the shared chart', async () => {
   const { studio, button, choose } = await editing();

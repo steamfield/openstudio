@@ -27,6 +27,7 @@ export async function setTitle(page: Page, title: string): Promise<void> {
 
 /** Turns on Social in the canvas toolbar's radiogroup "Preview mode". */
 export async function previewSocial(page: Page): Promise<void> {
+  await expect(page.getByRole('radiogroup', { name: 'Preview mode' })).toBeVisible();
   await choose(page, 'Preview mode', 'Social');
 }
 
@@ -58,7 +59,10 @@ export async function setSizeChecked(page: Page, name: string, checked: boolean)
 }
 
 /** Presses Publish's social download button (named for one PNG or a ZIP) and returns the download. */
-export async function downloadSocial(page: Page, label: 'Download PNG' | 'Download ZIP'): Promise<Download> {
+export async function downloadSocial(
+  page: Page,
+  label: 'Download PNG' | 'Download ZIP',
+): Promise<Download> {
   const button = page.getByRole('button', { name: label, exact: true });
   await expect(button).toBeEnabled();
   return downloadOf(page, () => button.click());

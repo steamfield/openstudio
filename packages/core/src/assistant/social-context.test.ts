@@ -81,23 +81,32 @@ describe('social sizes in the assistant context', () => {
     const chart = chartOf(project.spec);
     if (!chart) throw new Error('The visits fixture is a chart.');
     const key = socialBreakpoint(portrait);
-    const context = (show: boolean) =>
+    const context = (show: boolean, position?: 'right') =>
       buildAssistantContext(
         {
           ...project,
           spec: {
             ...chart,
             legend: { show: !show },
-            overrides: { [key]: { legend: { show }, annotations: [] } },
+            overrides: { [key]: { legend: { show, position }, annotations: [] } },
           },
         },
         { sendRows: false },
       ).social;
-    expect(context(false)).toEqual({
+    expect(context(false, 'right')).toEqual({
       sizes: [
         {
           ...layout,
           legendStatus: 'hidden globally',
+          noteStatus: 'responsive notes replace the shared list',
+        },
+      ],
+    });
+    expect(context(true, 'right')).toEqual({
+      sizes: [
+        {
+          ...layout,
+          legendStatus: 'responsive position conflicts',
           noteStatus: 'responsive notes replace the shared list',
         },
       ],

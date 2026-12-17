@@ -1,4 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { importBackupFiles } from './support/backup';
+import { downloadProject } from './support/documentMenu';
+import { openLibrary } from './support/library';
+import { expect, type Page, test } from '@playwright/test';
 import { bytesOf } from './support/fixtures';
 import { inspector } from './support/sheet';
 import { openEditor, saveState } from './support/shell';
@@ -93,13 +96,7 @@ test('a named custom size survives a reload and downloads at its own pixels', as
 test('a note moved for one size keeps its placement after a reload and only for that size', async ({
   page,
 }) => {
-  await goToTab(page, 'Annotate');
-  const panel = inspector(page);
-  await panel.getByRole('button', { name: 'Add with values', exact: true }).click();
-  await panel.getByRole('textbox', { name: 'Anchor year', exact: true }).fill('2021-01-01');
-  await panel.getByRole('textbox', { name: 'Anchor revenue', exact: true }).fill('470');
-  await panel.getByRole('textbox', { name: 'Text', exact: true }).fill('Peak note');
-  await panel.getByRole('button', { name: 'Add note', exact: true }).click();
+  await addPeak(page);
   await previewSocial(page);
   await previewSize(page, 'Instagram portrait');
   const label = page.getByRole('button', { name: 'Move label Peak note', exact: true });
@@ -121,4 +118,68 @@ test('a note moved for one size keeps its placement after a reload and only for 
   await expect(notePositions(page).getByText(saved, { exact: true })).toBeVisible();
   await previewSize(page, 'LinkedIn landscape');
   await expect(notePositions(page).getByText('From Global', { exact: true })).toBeVisible();
+});
+
+async function addPeak(page: Page) {
+  await goToTab(page, 'Annotate');
+  const panel = inspector(page);
+  await panel.getByRole('button', { name: 'Add with values', exact: true }).click();
+  await panel.getByRole('textbox', { name: 'Anchor year', exact: true }).fill('2021-01-01');
+  await panel.getByRole('textbox', { name: 'Anchor revenue', exact: true }).fill('470');
+  await panel.getByRole('textbox', { name: 'Text', exact: true }).fill('Peak note');
+  await panel.getByRole('button', { name: 'Add note', exact: true }).click();
+}
+
+// Boundary: a downloaded project imported into a different browser profile with no personal sizes.
+test('a portable size and its dragged label travel to a new browser', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await setTitle(page, 'Quarterly revenue');
+  await addPeak(page);
+  await previewSocial(page);
+  await createSize(page, { name: 'Weekend newsletter', width: 1000, height: 800 });
+  const label = page.getByRole('button', { name: 'Move label Peak note', exact: true });
+  await expect(label).toBeVisible();
+  const box = await label.boundingBox();
+  if (!box) throw new Error('No label to move.');
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 35, y - 20, { steps: 5 });
+  await page.mouse.up();
+  const position = notePositions(page).getByText(/^This size · X -?\d+ · Y -?\d+$/);
+  await expect(position).toBeVisible();
+  const saved = await position.innerText();
+  const project = await downloadProject(page);
+  expect(project.version).toBe(5);
+  const recipient = await browser.newPage({ baseURL });
+  try {
+    await openLibrary(recipient);
+    await importBackupFiles(recipient, [
+      {
+        name: 'quarterly.studio.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(project)),
+      },
+    ]);
+    await recipient.getByRole('link', { name: 'Quarterly revenue', exact: true }).click();
+    await previewSocial(recipient);
+    await previewSize(recipient, 'Weekend newsletter');
+    await expect(notePositions(recipient).getByText(saved, { exact: true })).toBeVisible();
+    await expect(recipient.getByRole('button', { name: 'Save to my sizes' })).toBeVisible();
+    await publishSocial(recipient);
+    const file = await downloadSocial(recipient, 'Download PNG');
+    expect(
+      await decodePngs(recipient, [
+        [file.suggestedFilename(), new Uint8Array(await bytesOf(file))],
+      ]),
+    ).toEqual([
+      { name: 'quarterly-revenue--weekend-newsletter--1000x800.png', width: 1000, height: 800 },
+    ]);
+  } finally {
+    await recipient.close();
+  }
 });

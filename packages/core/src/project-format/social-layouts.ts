@@ -7,7 +7,7 @@
 import type { LegendPosition } from '@opendata-ai/openchart-core';
 import { ProjectFormatError } from '../errors';
 import type { NoteOffset, SocialLayout } from '../social-layout';
-import { readSocialTarget, type SocialTarget, socialGeometry } from '../social-sizes';
+import { readSavedSocialTarget, type SocialTarget, socialGeometry } from '../social-sizes';
 import { isPlainObject } from './fields';
 
 /** The most sizes one chart keeps changes for. */
@@ -101,7 +101,7 @@ function readNoteOffsets(value: unknown, target: SocialTarget): NoteOffset[] {
 function readSocialLayout(value: unknown): SocialLayout {
   if (!isPlainObject(value) || !hasOnlyKeys(value, LAYOUT_KEYS) || !Object.hasOwn(value, 'target'))
     throw new ProjectFormatError('Each saved size layout needs a target and at least one change.');
-  const target = { ...readSocialTarget(value.target) };
+  const target = { ...readSavedSocialTarget(value.target) };
   const layout: SocialLayout = { target };
   if (value.noteOffsets !== undefined)
     layout.noteOffsets = readNoteOffsets(value.noteOffsets, target);

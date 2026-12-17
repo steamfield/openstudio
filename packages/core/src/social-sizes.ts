@@ -34,6 +34,18 @@ export function socialName(name: string): string {
   return name.normalize('NFKC').trim().replace(/\s+/gu, ' ');
 }
 
+function checkedName(name: unknown): string {
+  const clean = typeof name === 'string' ? socialName(name) : '';
+  if (
+    typeof name !== 'string' ||
+    !clean ||
+    Array.from(clean).length > 48 ||
+    /[\p{Cc}\p{Bidi_Control}]/u.test(name)
+  )
+    throw new ProjectFormatError('Use 1 to 48 visible characters for the size name.');
+  return clean;
+}
+
 /** Checks a personal frame at the boundary where it is created.
  * @throws ProjectFormatError for a malformed name, id or pixel pair.
  */
@@ -48,14 +60,7 @@ export function customSocialTarget(
     !/^custom:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
   )
     throw new ProjectFormatError('This size has an invalid ID.');
-  const clean = typeof name === 'string' ? socialName(name) : '';
-  if (
-    typeof name !== 'string' ||
-    !clean ||
-    Array.from(clean).length > 48 ||
-    /[\p{Cc}\p{Bidi_Control}]/u.test(name)
-  )
-    throw new ProjectFormatError('Use 1 to 48 visible characters for the size name.');
+  const clean = checkedName(name);
   if (!pixels(width) || !pixels(height))
     throw new ProjectFormatError('Use whole pixels from 320 to 2400 for each side.');
   return { id, name: clean, width, height, recipe: 'custom-v1' };
@@ -76,6 +81,18 @@ export function readSocialTarget(value: unknown): SocialTarget {
       return target;
   }
   throw new ProjectFormatError('This social size has an invalid or unsupported definition.');
+}
+
+/** Saved built-in names can predate the current display label. Only the catalog sets that label.
+ * @throws ProjectFormatError for an invalid name or a change to the identity, pixels or recipe.
+ */
+export function readSavedSocialTarget(value: unknown): SocialTarget {
+  if (isPlainObject(value)) {
+    const known = SOCIAL_TARGETS.find(({ id }) => value.id === id);
+    if (known && Object.hasOwn(value, 'name') && checkedName(value.name) === value.name)
+      return readSocialTarget({ ...value, name: known.name });
+  }
+  return readSocialTarget(value);
 }
 
 /** Logical chart dimensions and its origin in the final raster. */

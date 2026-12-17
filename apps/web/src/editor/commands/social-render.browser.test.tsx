@@ -125,11 +125,19 @@ test('the starter chart renders every built-in size at its exact pixels with all
 
 test('a world map renders every built-in size at its exact pixels with all its credits', async () => {
   const sizes = [];
+  const notices: string[] = [];
   for (const frame of SOCIAL_TARGETS) {
-    const image = await decoded(await render(worldMap, frame));
+    const image = await decoded(
+      await render(worldMap, frame, { smallText: (message) => notices.push(message) }),
+    );
     sizes.push([frame.name, image.width, image.height]);
   }
   expect(sizes).toEqual(BUILT_IN_PIXELS);
+  expect(notices).toEqual([
+    'At 390 px wide, the subtitle in LinkedIn landscape reads at 6.8 px, below 10 px. Larger theme text sizes keep it readable on a phone.',
+    'At 390 px wide, the legend in Reddit landscape reads at 9.7 px, below 10 px. Larger theme text sizes keep it readable on a phone.',
+    'At 390 px wide, the legend in TikTok vertical reads at 9.7 px, below 10 px. Larger theme text sizes keep it readable on a phone.',
+  ]);
 });
 
 test('a story places the portrait chart 285 pixels down, unscaled, on the dark theme background', async () => {

@@ -8,6 +8,7 @@ import type { StudioProject } from '../project';
 import { type SocialLayout, socialLosses } from '../social-layout';
 import { type OperationCall, OperationRefusedError } from './types';
 
+const DOCUMENT_AREA = 'document';
 const SOCIAL_AREA = 'social.';
 const SOCIAL_FIELD = 'socialLayouts';
 
@@ -73,7 +74,7 @@ export function checkSocialChange(name: string, before: StudioProject, after: St
   const losses = socialLosses(
     before,
     after,
-    name === 'document.replaceSpec' || name === 'chartType.choose',
+    name === `${DOCUMENT_AREA}.replaceSpec` || name === 'chartType.choose',
   );
   if (losses.length) throw new SocialLossError(losses);
 }

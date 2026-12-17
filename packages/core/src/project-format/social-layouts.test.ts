@@ -54,6 +54,12 @@ describe('saving size layouts', () => {
     expect(parseProject(text).socialLayouts).toEqual(project.socialLayouts);
   });
 
+  it('loads an earlier built-in display name using the current catalog label', () => {
+    const chart = placedChart();
+    const text = serializeProject(chart).replace(PORTRAIT.name, 'Instagram feed portrait');
+    expect(parseProject(text).socialLayouts).toEqual(chart.socialLayouts);
+  });
+
   it('returns to version 2 after the last reset', () => {
     const reset = applyOk(placedChart(), 'social.reset', { targetId: PORTRAIT.id, field: 'all' });
     const cleared = applyOk(reset.project, 'social.reset', { targetId: LINKEDIN.id, field: 'all' });

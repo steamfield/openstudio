@@ -60,12 +60,12 @@ export function socialContext(project: StudioProject): SocialContext | undefined
       ...(chart && notes.length && noteConflict(chart, layout.target)
         ? { noteStatus: 'responsive notes replace the shared list' as const }
         : {}),
-      ...(chart &&
-      layout.legendPosition !== undefined &&
-      legendConflict(chart, layout.target, layout.legendPosition)
-        ? { legendStatus: 'responsive position conflicts' as const }
-        : chart && layout.legendPosition !== undefined && legendDormant(chart, layout.target)
-          ? { legendStatus: 'hidden globally' as const }
+      ...(chart && layout.legendPosition !== undefined && legendDormant(chart, layout.target)
+        ? { legendStatus: 'hidden globally' as const }
+        : chart &&
+            layout.legendPosition !== undefined &&
+            legendConflict(chart, layout.target, layout.legendPosition)
+          ? { legendStatus: 'responsive position conflicts' as const }
           : {}),
     };
   });
@@ -75,4 +75,4 @@ export function socialContext(project: StudioProject): SocialContext | undefined
 
 /** The heading the rendered context puts above the adjusted sizes. */
 export const SOCIAL_CONTEXT_HEADING =
-  'Social sizes with size-specific choices. Every other size, and every ordinary picture, embed and export, uses the shared chart. Change these only with the social calls, naming the size:';
+  'Social sizes with size-specific choices. Every other size, and every ordinary picture, embed and export, uses the shared chart. In Visualize, choose Social to change or reset placements for one size.';
