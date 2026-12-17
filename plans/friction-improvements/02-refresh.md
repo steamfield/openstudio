@@ -4,6 +4,12 @@
 
 **In progress.** [QA 1](#qa-1) is done. The [preparation check](../../packages/core/src/preparation.ts) keeps the last good picture available for editing and blocks stale output. [Delivery](../deliver-friction-refresh.md) is underway for [QA 11](#qa-11), [QA 2](#qa-2) and [QA 14](#qa-14).
 
+## Verification
+
+- QA 11 · In live local mode the one-call update saved revision 2 and disclosed the ignored year. Preview and refusing a dropped filter input left the file unchanged. A confirmed broken draft blocked all four Publish actions and refused compute, render and check in fresh MCP sessions. Mapping Area to Region in the editor restored A 120 and C 180 in the downloaded CSV, embedded data and PNG. MCP computed 300.
+- QA 2 · At 1024 and 1280 pixels, mapping 2025 to 2024 showed Maryland 109,500. The committing button stayed disabled until a heading was chosen. MCP refused a rename that acknowledged only the alias.
+- QA 14 · A live preview named east and back when both selected a missing series. The saved broken sequence permitted a labeled base PNG and refused a settled step. Repair and playback verification are pending.
+
 ## QA 1
 
 The [last good rows](../../packages/core/src/last-good-rows.ts) deliberately keep the chart drawable when a recipe fails. Derive readiness on every load and candidate change from [brokenSteps](../../packages/core/src/recipe/broken.ts). Report missing reads and conflicting output names separately. A revision check alone cannot detect a newly saved but broken recipe.

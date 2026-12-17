@@ -3,6 +3,7 @@ import { CompositionError } from '../composition';
 import { sameJson } from '../document';
 import { ImportRefusedError, ProjectFormatError } from '../errors';
 import { type StudioProject, serializeProject } from '../project';
+import { pointNoteReminder } from '../sequence';
 import { isSupported } from '../spec-kind';
 import { operations } from './registry';
 import {
@@ -110,12 +111,8 @@ export function applyOperation(
       const { ref: _ref, ...theme } = ran.project.theme;
       ran.project = { ...ran.project, theme };
     }
-    if (
-      project.sequence &&
-      ran.project.sequence?.annotations?.some((note) => 'point' in note) &&
-      !sameJson(project.spec.data, ran.project.spec.data)
-    ) {
-      const warning = 'The data changed. Review the wording of point notes in Steps.';
+    const warning = pointNoteReminder(project, ran.project);
+    if (warning) {
       ran = {
         project: ran.project,
         notice: 'notice' in ran ? `${ran.notice} ${warning}` : warning,

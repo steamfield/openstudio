@@ -279,3 +279,35 @@ it.each([
     message: '“credit.href” must be a link that starts with http:// or https://.',
   });
 });
+
+it('renames a mapped heading and keeps an extra privately in the same edit as the credit', () => {
+  const before = tableProject(importDelimited(dataTable([{ Place: 'Ohio' }]).csv));
+  const result = run(before, 'data.importOpenData', {
+    ...input,
+    mapping: { Place: 'State' },
+    renameMapped: ['Place'],
+    keepExtra: ['Rent'],
+  });
+  if (!result.ok) throw new Error(result.message);
+  const next = result.project;
+  expect(result.label).toBe('Use OpenData data');
+  expect(next.source).toEqual([
+    { _rowId: 'rent-1', State: 'Illinois', Rent: 1200 },
+    { _rowId: 'rent-2', State: 'Iowa', Rent: 900 },
+  ]);
+  expect(next.columns).toEqual({ State: before.columns?.Place, Rent: imported.columns?.Rent });
+  expect(next.sourceColumns).toEqual([{ key: 'State', label: 'State', sortable: true }]);
+  expect(tableOf(next.spec)?.columns).toEqual(next.sourceColumns);
+  expect(next.spec.chrome).toEqual({ ...before.spec.chrome, source: credit });
+  expect(next.dataOrigin).toEqual(origin);
+});
+
+it('refuses replacement choices on a first import that would show every field', () => {
+  expect(
+    run(pendingTableProject('Rent'), 'data.importOpenData', { ...input, keepExtra: ['Rent'] }),
+  ).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: 'A first import uses every heading. Remove the replacement choices.',
+  });
+});

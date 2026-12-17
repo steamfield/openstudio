@@ -18,16 +18,17 @@ Complete [RFC 02](friction-improvements/02-refresh.md) ranks 8–10 in one relea
 ## Phases
 
 ### Phase 1: Review and confirm a replacement
+Scaffold: fb662483
 
 Demo: Replay loans, the two-state comparison and the two-filter story from RFC 02.
 Test cases: Keep a new field private, rename a period in one operation, reject conflicting choices, show ignored and removed columns, cancel without a write, repair a missing recipe input, refuse stale and mismatched confirmations, find missing series in more than one step and protect private predicates.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/replace-source.ts, packages/core/src/operations/, packages/core/src/replace-source.test.ts | RFC 02 | | Codex | pending | | Validated choices work on both operations |
-| b | M | apps/web/src/, e2e/ | RFC 02 | | Codex | pending | | The dialog shows effects and commits once |
-| c | M | apps/api/, docs/agents.md, docs/mcp-architecture.md | RFC 02 | | Codex | pending | | A preview never saves and risky changes require confirmation |
-| d | M | packages/core/src/replacement-review.ts, packages/core/src/replacement-review.test.ts, packages/core/src/sequence.ts, packages/core/src/sequence.test.ts | RFC 02 | | Codex | pending | | The same review handles both surfaces and every affected step |
+| a | M | packages/core/src/replace-source.ts, packages/core/src/rename-column.ts, packages/core/src/operations/, packages/core/src/replace-source.test.ts | RFC 02 | | Codex | merged | deliver/friction-refresh | Validated choices work on both operations |
+| b | M | apps/web/src/, apps/site/src/, e2e/ | RFC 02 | | Codex | running | deliver/friction-refresh | The dialog shows effects and commits once |
+| c | M | apps/api/, docs/agents.md, docs/mcp-architecture.md | RFC 02 | | Codex | merged | deliver/friction-refresh | A preview never saves and risky changes require confirmation |
+| d | M | packages/core/src/replacement-fields.ts, packages/core/src/replacement-review.ts, packages/core/src/replacement-review.test.ts, packages/core/src/sequence.ts, packages/core/src/sequence.test.ts | RFC 02 | | Codex | merged | deliver/friction-refresh | The same review handles both surfaces and every affected step |
 
 #### Lane a brief
 
@@ -48,3 +49,6 @@ Inspect the current and proposed projects. Separate preparation, drawing and pla
 ## Log
 
 - Base 0d13a78f. One shared delivery worktree with disjoint file ownership. Test changes travel with each implementation so behavioral failures can be verified against the previous code.
+
+- The initial regression run reproduced the missing later step and the partial selection that still plays. Both now pass. The reference scan checks the series drawn by the base chart and skips hidden note references. The engine decides whether playback actually fails.
+- OpenData search is available only on an empty chart. Its existing proposal previews the dataset. The two replacement operations now share the same choice parser. An accepted proposal still supplies its own credit and origin.

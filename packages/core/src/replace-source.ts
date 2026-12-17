@@ -11,8 +11,12 @@ import type { ColumnMeta, StudioProjectV2 } from './project-format/types';
 import { cellText, columnFormat, readValue } from './reading/cells';
 import { isPercentFormat } from './reading/numbers';
 import type { ColumnFormat } from './reading/types';
-import { brokenSteps } from './recipe/broken';
+import { brokenSteps, stepColumns } from './recipe/broken';
+import { transformWrites } from './recipe/transforms';
+import { renameColumn } from './rename-column';
 import { replaceNotice } from './replace-notice';
+import type { ReplacementInput } from './replacement-review';
+import { rowIdentities } from './row-identities';
 import { chartColumns } from './shipped-data';
 
 type StudioProject = StudioProjectV2;
@@ -218,6 +222,75 @@ function resolvedColumns(
   return { resolved, missing, restored: repaired.map(([field]) => field) };
 }
 
+export type ReplacementChoices = Pick<ReplacementInput, 'keepExtra' | 'renameMapped'>;
+
+/**
+ * Check all new headings against the original project, before a drop or rename can free
+ * another column's name. In particular, reviving an old publication choice by name could
+ * send an extra column to readers. Only a repair mapping may supply a missing recipe read.
+ */
+function checkedChoices(
+  project: StudioProject,
+  imported: ImportedData,
+  resolved: readonly ResolvedColumn[],
+  { keepExtra = [], renameMapped = [] }: ReplacementChoices,
+) {
+  const extras: ResolvedColumn[] = [];
+  const renames: ResolvedColumn[] = [];
+  if (!keepExtra.length && !renameMapped.length) return { extras, renames };
+
+  const { spec, published, recipe } = project;
+  const identities = rowIdentities(project);
+  const taken = new Set([
+    ...currentFields(project),
+    ...recipe.flatMap(stepColumns),
+    ...writtenColumns(project.source, recipe),
+    ...('type' in spec
+      ? []
+      : (spec.transform ?? []).flatMap(transformWrites).map(({ name }) => name)),
+    ...chartColumns(spec),
+    ...(project.sourceColumns ?? []).map(({ key }) => key),
+    ...(project.geography?.match?.columns ?? []),
+    ...(published && published.columns !== 'chart' ? published.columns : []),
+    ...(published?.getTheData ?? []),
+  ]);
+  function checkHeading(name: string) {
+    if (
+      !name.trim() ||
+      RESERVED_HEADINGS.has(name) ||
+      name === imported.key ||
+      identities.has(name)
+    )
+      throw new ProjectFormatError(`“${name}” is reserved. Choose another heading.`);
+    if (taken.has(name))
+      throw new ProjectFormatError(
+        `“${name}” is already used in this project. Choose another heading.`,
+      );
+    taken.add(name);
+  }
+
+  const mapped = new Map(resolved);
+  const claimed = new Set(mapped.values());
+  for (const name of keepExtra) {
+    if (!Object.hasOwn(imported.fields, name) || claimed.has(name))
+      throw new ProjectFormatError(`“${name}” must be an unused column in the replacement data.`);
+    checkHeading(name);
+    extras.push([name, name]);
+  }
+  // Extras may reclaim a dropped field's own metadata. A rename must never overwrite it.
+  for (const name of Object.keys(project.columns ?? {})) taken.add(name);
+  for (const name of renameMapped) {
+    const heading = mapped.get(name);
+    if (!heading || heading === name)
+      throw new ProjectFormatError(
+        `Map “${name}” to a different replacement heading before renaming it.`,
+      );
+    checkHeading(heading);
+    renames.push([name, heading]);
+  }
+  return { extras, renames };
+}
+
 /**
  * Refuses a replaced chart whose quantitative x or y axis no longer reads numbers.
  * @throws ProjectFormatError naming the axis field.
@@ -278,8 +351,9 @@ export interface ReplacedSource {
  * keeps the column's reading"); any other column takes the new data's reading. A column the new
  * data lacks refuses the replace when the chart reads it; otherwise it leaves the source (its
  * `columns` entry stays), and any recipe step that read it is broken, so the chart keeps its
- * last good rows.
- * @throws ProjectFormatError when a column the chart reads is unmapped, a mapping reuses a
+ * last good rows. `keepExtra` retains unused incoming columns in Data and `renameMapped` gives
+ * selected target columns their incoming headings throughout the project.
+ * @throws ProjectFormatError when a heading conflicts, a chart input is unmapped, a mapping reuses a
  * replacement column, an axis loses numeric data, or the preparation cannot be applied.
  * @throws TypeError when a cell cannot be converted to text or chart data cannot be serialized.
  */
@@ -287,8 +361,9 @@ export function replaceSource(
   project: StudioProject,
   imported: ImportedData,
   mapping: Record<string, string>,
+  choices: ReplacementChoices = {},
 ): StudioProject {
-  return replacedSource(project, imported, mapping).project;
+  return replacedSource(project, imported, mapping, choices).project;
 }
 
 /**
@@ -301,9 +376,13 @@ export function replacedSource(
   project: StudioProject,
   imported: ImportedData,
   mapping: Record<string, string>,
+  choices: ReplacementChoices = {},
 ): ReplacedSource {
   const { resolved, missing, restored } = resolvedColumns(project, imported, mapping);
-  const next = replacedProject(project, imported, resolved, missing, restored);
+  const { extras, renames } = checkedChoices(project, imported, resolved, choices);
+  // Only restored fields return to a table's display list. Extras join the source alone.
+  let next = replacedProject(project, imported, [...resolved, ...extras], missing, restored);
+  for (const [from, to] of renames) next = renameColumn(next, from, to);
   const notice = replaceNotice(next, missing);
   return notice ? { project: next, notice } : { project: next };
 }

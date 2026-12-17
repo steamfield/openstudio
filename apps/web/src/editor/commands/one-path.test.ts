@@ -261,5 +261,6 @@ it('keeps reader output and agent proofs on the checked project paths', () => {
     'packages/core/src/embed-document.ts → shippedData',
     'packages/core/src/evaluation/run.ts → shippedData',
     'packages/core/src/publication.ts → projectEmbed',
+    'packages/core/src/replacement-review.ts → inspectPublication',
   ]);
 });

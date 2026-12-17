@@ -7,9 +7,10 @@
 import type { DataRow, SequencePoint, SequenceSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { pointsShareMapRows } from './geography/predicates';
 import type { GeographyRef } from './geography/types';
-import { prepareProject, type StudioProject } from './project';
+import { prepareSpec } from './prepare-spec';
+import type { StudioProject } from './project';
 import { isPlainObject } from './project-format/fields';
-import type { ColumnMeta, PublishedDataPolicy } from './project-format/types';
+import type { ColumnMeta, PublishedDataPolicy, StoredTableColumn } from './project-format/types';
 import { kindOf } from './recipe/kinds';
 import { type Rename, renamedName } from './recipe/kinds/types';
 import type { RecipeStep } from './recipe/types';
@@ -32,27 +33,44 @@ function withRenamedKey<T>(record: Record<string, T>, rename: Rename): Record<st
 }
 
 /** Every field reference in `value` renamed; rows under a `data` key are values and stay as they are. */
-function renamedReferences(value: unknown, rename: Rename): unknown {
-  if (Array.isArray(value)) return value.map((item) => renamedReferences(item, rename));
+function renamedReferences(value: unknown, rename: Rename, parent?: string): unknown {
+  if (Array.isArray(value)) return value.map((item) => renamedReferences(item, rename, parent));
   if (!isPlainObject(value)) return value;
   return Object.fromEntries(
     Object.entries(value).map(([key, child]) => {
       if (key === 'data') return [key, child];
-      if (key === 'fold' && Array.isArray(child))
+      const sampled = parent === 'downsample' && (key === 'x' || key === 'y');
+      if ((key === 'fold' || key === 'groupby' || sampled) && Array.isArray(child))
         return [
           key,
           child.map((field) => (typeof field === 'string' ? renamedName(field, rename) : field)),
         ];
-      if (FIELD_REFERENCE_KEYS.has(key) && typeof child === 'string')
+      const input =
+        sampled ||
+        (parent === 'calculate' && key === 'field2') ||
+        (parent === 'transform' && key === 'density');
+      if ((input || FIELD_REFERENCE_KEYS.has(key)) && typeof child === 'string')
         return [key, renamedName(child, rename)];
-      return [key, renamedReferences(child, rename)];
+      return [key, renamedReferences(child, rename, key)];
     }),
   );
 }
 
-/** A table's column list with the renamed column's key changed; authored labels are kept. */
+/** A default label follows the key, even while a column is hidden. Keep a custom label as written. */
+function renamedTableSettings(
+  key: string,
+  settings: StoredTableColumn,
+  rename: Rename,
+): StoredTableColumn {
+  const next = renamedReferences(settings, rename) as StoredTableColumn;
+  return settings.label === key ? { ...next, label: renamedName(key, rename) } : next;
+}
+
 function renamedTableColumns(columns: TableSpec['columns'], rename: Rename): TableSpec['columns'] {
-  return columns.map((column) => ({ ...column, key: renamedName(column.key, rename) }));
+  return columns.map(({ key, ...settings }) => ({
+    key: renamedName(key, rename),
+    ...renamedTableSettings(key, settings, rename),
+  }));
 }
 
 /** The spec's encodings, field metadata, rows and, for a table, its columns, row key and sort. */
@@ -103,7 +121,16 @@ function renamedColumnMeta(
 ): Record<string, ColumnMeta> {
   const meta = columns?.[rename.from];
   const entry: ColumnMeta = { ...meta, importedAs: meta?.importedAs ?? rename.from };
-  return { ...withRenamedKey(columns ?? {}, rename), [rename.to]: entry };
+  return Object.fromEntries(
+    Object.entries({ ...columns, [rename.from]: entry })
+      .filter(([key]) => key !== rename.to)
+      .map(([key, value]) => [
+        renamedName(key, rename),
+        value.tableColumn
+          ? { ...value, tableColumn: renamedTableSettings(key, value.tableColumn, rename) }
+          : value,
+      ]),
+  );
 }
 
 /** Fold and stack keys carry column names as values. Other equality values are literal data. */
@@ -172,6 +199,7 @@ export function renameColumn(project: StudioProject, from: string, to: string): 
   const { sourceFields, sourceColumns, sourceKey, published, geography } = project;
   const next: StudioProject = {
     ...project,
+    recipe: renamedRecipe(project.recipe, rename, project.source),
     source: project.source.map((row: DataRow) => withRenamedKey(row, rename)),
     columns: renamedColumnMeta(project.columns, rename),
     spec: renamedSpec(project.spec, rename),
@@ -182,6 +210,5 @@ export function renameColumn(project: StudioProject, from: string, to: string): 
     ...(published && { published: renamedPolicy(published, rename) }),
     ...(geography && { geography: renamedGeography(geography, rename) }),
   };
-  const recipe = renamedRecipe(project.recipe, rename, project.source);
-  return prepareProject({ ...next, recipe }, recipe);
+  return { ...next, spec: prepareSpec(next, next.recipe) };
 }

@@ -5,13 +5,13 @@ import { tableProject } from '../new-chart';
 import { type ReplacedSource, replacedSource, type StudioProject } from '../project';
 import { checkDataOrigin } from '../project-format/data-origin';
 import type { DataOrigin } from '../project-format/types';
+import type { ReplacementChoices } from '../replace-source';
+import type { ReplacementInput } from '../replacement-review';
 import { tableOf } from '../spec-kind';
 import { callInput, defineOperation, readObject, readString } from './define';
-import { OperationInputError } from './types';
+import { OperationInputError, OperationRefusedError } from './types';
 
-export interface ImportOpenDataInput {
-  imported: ImportedData;
-  mapping: Record<string, string>;
+export interface ImportOpenDataInput extends ReplacementInput {
   origin: DataOrigin;
   credit: { text: string; href: string };
 }
@@ -21,9 +21,7 @@ function checkOrigin(value: unknown): asserts value is DataOrigin {
 }
 
 /** Reuses data.replaceData's private parser without a circular import between operation modules. */
-export function defineImportOpenData(
-  readReplacement: (input: unknown) => Pick<ImportOpenDataInput, 'imported' | 'mapping'>,
-) {
+export function defineImportOpenData(readReplacement: (input: unknown) => ReplacementInput) {
   function parse(input: unknown): ImportOpenDataInput {
     const replacement = readReplacement(input);
     const { origin } = readObject(input, []);
@@ -55,8 +53,8 @@ export function defineImportOpenData(
     callInput: callInput<ImportOpenDataInput>(),
     parse,
     label: () => 'Use OpenData data',
-    run: (project, { imported, mapping, origin, credit }) => {
-      const replacement = replacedData(project, imported, mapping);
+    run: (project, { imported, mapping, origin, credit, ...choices }) => {
+      const replacement = replacedData(project, imported, mapping, choices);
       const next = replacement.project;
       const accepted = {
         ...next,
@@ -74,21 +72,27 @@ export function defineImportOpenData(
  * The project with `imported` as its data. A project with data columns replaces them through
  * {@link replacedSource}; a pending table, which has none, takes every imported column through
  * {@link importedTable}.
+ * @throws OperationRefusedError when a pending table receives replacement choices.
  * @throws ProjectFormatError and TypeError as {@link replacedSource} does.
  */
 export function replacedData(
   project: StudioProject,
   imported: ImportedData,
   mapping: Record<string, string>,
+  choices: ReplacementChoices = {},
 ): ReplacedSource {
   const hasColumns = project.source.some((row) =>
     Object.keys(row).some(
       (key) => key !== project.sourceKey && project.sourceFields?.[key]?.role !== 'identity',
     ),
   );
-  return hasColumns || !tableOf(project.spec)
-    ? replacedSource(project, imported, mapping)
-    : { project: importedTable(project, imported) };
+  if (hasColumns || !tableOf(project.spec))
+    return replacedSource(project, imported, mapping, choices);
+  if (choices.keepExtra?.length || choices.renameMapped?.length)
+    throw new OperationRefusedError(
+      'A first import uses every heading. Remove the replacement choices.',
+    );
+  return { project: importedTable(project, imported) };
 }
 
 /** A pending table takes the imported data while keeping the author's content and layout. */
