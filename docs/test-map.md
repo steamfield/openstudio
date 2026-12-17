@@ -134,7 +134,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/api/tests/assistant-proxy/turn` | A proxied turn: streams, lifecycle, concurrency, refusals, error logging, usage limits and reports. |
 | `apps/api/tests/backup` | Backup and restore: the command, routes, snapshots, streams, holds and recovery. |
 | `apps/api/tests/boundaries` | Probes the server's Biome import-rule plugin. |
-| `apps/api/tests/cli` | The CLI: arguments, startup, lifecycle, asset checks, the local token and folder failures. |
+| `apps/api/tests/cli` | The CLI: arguments, help pages, startup, lifecycle, asset checks, the local token and folder failures. |
 | `apps/api/tests/db` | Database migrations and the Better Auth schema. |
 | `apps/api/tests/deploy` | The publish configuration. |
 | `apps/api/tests/docker` | The Docker image (outside the gate, `bun run test:docker`). |
