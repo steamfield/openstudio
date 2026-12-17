@@ -4,6 +4,7 @@ import { clarity, type FieldMetadata } from '@opendata-ai/openchart-core';
 import { tableUnits } from './chart-types/unit-defaults';
 import { type ImportedData, importDelimited } from './document';
 import { IDENTITY_KEY } from './import/table';
+import { chartSnapshot } from './opendata/chart-result';
 import { newProject, parseProject, type StudioProject } from './project';
 import { isPercentFormat } from './reading/numbers';
 import { STARTER_TITLE } from './starter-title';
@@ -81,13 +82,16 @@ export function pendingTableProject(title: string, theme?: ThemeInput): StudioPr
 }
 
 /**
- * Opens a JSON spec or Studio project, or starts a table from CSV or TSV. `theme` applies only to
- * a table started from delimited text; a JSON document keeps its own theme.
+ * Opens an OpenData chart result, a JSON spec or Studio project, or starts a table from CSV or
+ * TSV. `theme` applies only to a table started from delimited text; a chart result, spec or
+ * project keeps its own theme.
  * @throws {SyntaxError} When the text is JSON that does not parse.
  * @throws {Error} When the import exceeds its limits or cannot be validated or upgraded.
  */
 export function newChartFromText(text: string, theme?: ThemeInput): StudioProject {
   if (!isJsonDocument(text)) return tableProject(importDelimited(text), theme);
+  const snapshot = chartSnapshot(text);
+  if (snapshot) return snapshot.project;
   try {
     return parseProject(text.replace(/^﻿/, ''));
   } catch (cause) {

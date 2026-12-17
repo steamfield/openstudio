@@ -53,6 +53,27 @@ describe('themes at chart creation', () => {
   });
 });
 
+describe('opening an OpenData chart result', () => {
+  it('imports the chart result’s drawing rather than treating it as a project', () => {
+    const spec = {
+      mark: { type: 'line' },
+      encoding: {
+        x: { field: 'year', type: 'ordinal' },
+        y: { field: 'median_income', type: 'quantitative' },
+        color: { field: 'state', type: 'nominal' },
+      },
+      chrome: { title: 'Median household income', source: 'U.S. Census Bureau' },
+    };
+    const data = [
+      { state: 'Maryland', year: 2019, median_income: 86738 },
+      { state: 'Utah', year: 2019, median_income: 75780 },
+    ];
+    const result = JSON.stringify({ _view: 'chart', spec, data, rowCount: 2 });
+
+    expect(newChartFromText(result)).toEqual(parseProject(JSON.stringify({ ...spec, data })));
+  });
+});
+
 describe('the placeholder chart a find-data search starts', () => {
   it('is a titled table with one identity-only row that saves, reopens and validates', () => {
     const project = pendingTableProject('HUD Fair Market Rents', broadsheet);
