@@ -82,7 +82,7 @@ export const THEME_DEMOS: readonly ThemeDemo[] = [
 
 /** The section's lede, beside its heading. */
 export const THEMES_LEDE =
-  'Set the fonts, colors and spacing once, then share the theme file with your desk. Try the same electricity figures in three different styles.';
+  'Set the fonts, colors and spacing for a client report once, then share the theme file with your team. Try the same chart in three styles.';
 
 /**
  * The widths each theme is drawn at. `narrow` fits a 390px phone's column and

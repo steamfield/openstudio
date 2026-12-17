@@ -17,6 +17,7 @@ import { basename, dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { test as base, expect, type Page, type Route } from '@playwright/test';
+import { landingCopy } from '../src/landing/copy';
 import { everythingOn } from '../tests/helpers/posthog-remote-config';
 
 const key = 'phc_browser_test';
@@ -366,7 +367,7 @@ for (const viewport of [
     await open(page, siteURL);
     await expect(banner(page)).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    const hero = page.getByRole('region', { name: /newsroom/i });
+    const hero = page.getByRole('region', { name: landingCopy.headline, exact: true });
     // A classic scrollbar consumes 15px on Linux. Exercise that width on
     // machines with overlay scrollbars too, without narrowing the viewport.
     if (viewport.width === 320) {

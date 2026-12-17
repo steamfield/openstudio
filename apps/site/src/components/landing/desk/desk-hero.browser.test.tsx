@@ -364,7 +364,7 @@ describe('the hero desk', () => {
       </section>,
     );
     const desk = region('Entering desk');
-    const invitation = desk.getByText('Try a headline in Refine.', { exact: true });
+    const invitation = desk.getByText('Edit the title in Refine.', { exact: true });
     await expect.element(desk.getByText('Revenue, 2019–2024', { exact: true })).toBeVisible();
     await expect.element(invitation).not.toBeVisible();
     await expect.element(desk.getByText(LIVE_UNAVAILABLE_TEXT)).toBeVisible();
