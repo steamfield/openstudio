@@ -83,6 +83,7 @@ Use the export-only copy in measurement and downloads, validate the SVG row coun
 Own the selection operation, schema, safe readout and the static preparation contract. Use it for render and write pictures. Prove the server never advertises a partial image as complete and the saved receipt survives refusal. Exercise 200 image links plus overflow. Keep the operation input backward compatible.
 
 ### Phase 3: Check the file a reader gets
+Scaffold: 9e1199f7
 Depends on: phase 2
 
 Demo: Compare MCP check and render against the browser Phone PNG and verify a pinned step at both widths.
@@ -91,8 +92,10 @@ Use core/export-frame.ts for the export copy and requested frame. Core/render-re
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/, docs/agents.md | RFC 01 | | Codex | pending | | Check and render agree on pinning, steps and file size |
-| b | M | packages/core/, apps/web/, e2e/ | RFC 01 | | Codex | pending | | Real downloads match bounds |
+| a | M | apps/api/src/, apps/api/tests/mcp/settled.test.ts, apps/api/tests/mcp/proof.test.ts, docs/agents.md | RFC 01 | | Codex | running | deliver/friction-output | Check and render agree on pinning, steps and file size |
+| b | M | e2e/ | RFC 01 | | Codex | running | deliver/friction-output | Real downloads match bounds |
+| c | M | apps/api/tests/mcp/map-attached-copy.test.ts, apps/api/tests/mcp/map-boundary-loading.test.ts, apps/api/tests/mcp/map-change-chart.test.ts, apps/api/tests/mcp/map-create-chart.test.ts, apps/api/tests/mcp/map-loader.test-support.ts, apps/api/tests/mcp/map-match-line.test.ts, apps/api/tests/mcp/map-readers.test.ts, apps/api/tests/mcp/map-saved-form.test.ts, apps/api/tests/mcp/map-symbols.test.ts, apps/api/tests/mcp/map.test-support.ts, apps/api/tests/mcp/uploaded-map.test.ts | RFC 01 | | Codex | running | deliver/friction-output | Map proofs distinguish real dimensions and fallback viewports |
+| d | M | apps/api/tests/mcp/render-write-report.test.ts, apps/api/tests/mcp/render.test-support.ts, apps/api/tests/mcp/render.test.ts, apps/api/tests/mcp/chart-height.test.ts | RFC 01 | | Codex | running | deliver/friction-output | Existing render and write contracts cover the resolved file |
 
 #### Lane a brief
 
@@ -101,6 +104,14 @@ Resolve preset sizing in the export path. Use the browser effective width and au
 #### Lane b brief
 
 Check and render a settled step through the same revision and privacy checks. Exercise the base and step against the Census and story fixtures. A real browser download supplies the independent file dimensions.
+
+#### Lane c brief
+
+Keep map and table receipts accurate with and without server rendering. Verify static geometry against the rendered file and preserve exact privacy, status, warnings and report expectations.
+
+#### Lane d brief
+
+Exercise the existing real font fixtures and write responses with and without pictures. Keep receipt and SVG checks independent. Use actual published PNGs to test dimension changes, preserving coverage for old failures.
 
 ## Log
 

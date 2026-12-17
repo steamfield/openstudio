@@ -23,7 +23,9 @@ it('formats a small chart as complete text in drawing order', () => {
     annotations: [{ type: 'refline', y: 6, label: 'Target' }],
     theme: { colors: { categorical: ['#123456'], background: '#ffffff' } },
   };
-  expect(formatReport(renderReport(newProject(spec), [size]))).toBe(`Text widths are estimated.
+  expect(
+    formatReport(renderReport(newProject(spec), [size])),
+  ).toBe(`Text widths are estimated. Sizes are check viewports only. File bounds are unavailable.
 Bar chart showing One region across 1 categories (1 data points)
 
 chart (640 x 360 px)

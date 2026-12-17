@@ -8,6 +8,6 @@ import { staticImage } from './table/static-image';
  */
 export function exportFrame(source: SupportedSpec, options: ImageOptions, previewWidth: number) {
   const size = imageSize(options);
-  const width = size.width ?? Math.round(previewWidth);
+  const width = size.width ?? previewWidth;
   return { width, height: size.height, spec: staticImage(imageSpec(source, options), width) };
 }

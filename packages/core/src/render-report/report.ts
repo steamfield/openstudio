@@ -28,6 +28,8 @@ export interface RenderReport {
 export interface ReportFrame {
   spec: SupportedSpec;
   dimensions: { width: number; height: number };
+  /** Visible column positions when details cannot be expanded in a static table. */
+  tableColumns?: number[];
   caption(bounds?: { width: number; height: number }): string;
 }
 
@@ -102,6 +104,9 @@ export function renderReport(
       const size = frame ? { id: viewport.id, ...frame.dimensions } : viewport;
       const result = compileView(spec, project.geography, size, measure);
       if (frame) result.report.image = frame.caption(result.bounds);
+      const table = result.report.table;
+      if (table && frame?.tableColumns)
+        table.columns = frame.tableColumns.map((i) => table.columns[i]);
       return result;
     });
     report.sizes = compiled.map(({ report }) => report);

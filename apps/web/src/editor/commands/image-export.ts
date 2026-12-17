@@ -71,7 +71,7 @@ export async function withImage<T>(
 ): Promise<T> {
   signal.throwIfAborted();
   refuseUnattached(spec);
-  const { width, height, spec: drawing } = exportFrame(spec, options, previewWidth);
+  const { width, height, spec: drawing } = exportFrame(spec, options, Math.round(previewWidth));
   const host = document.createElement('div');
   host.className = 'studio-chart font-chart';
   if ('type' in spec && spec.type === 'map' && spec.height === undefined)
