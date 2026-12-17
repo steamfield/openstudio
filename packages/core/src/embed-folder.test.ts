@@ -6,6 +6,7 @@ import {
   DEFAULT_EMBED_WIDTH,
   type EmbedFolderInput,
   embedFolder,
+  embedHeight,
   embedSnippets,
 } from './embed-folder';
 import { newProject } from './project';
@@ -95,12 +96,14 @@ it.each([
       { path: 'rates/fallback.png', contents: new Uint8Array([6]) },
       ...(getTheData ? [{ path: 'rates/data.csv', contents: 'Year,Rate\n2025,2' }] : []),
     ],
-    snippets: {
+  });
+  expect(embedSnippets(input.slug, input.document.title, embedHeight(input.document, 397))).toEqual(
+    {
       responsive:
         '<div data-openstudio="https://YOUR-SITE/rates/" title="Rates"></div>\n<script async src="https://YOUR-SITE/rates/embed.js"></script>',
       iframe: `<iframe src="https://YOUR-SITE/rates/index.html" title="Rates" width="100%" height="${getTheData ? 423 : 397}" style="border:0"></iframe>`,
     },
-  });
+  );
   expect(input).toEqual(before);
 });
 
@@ -153,8 +156,10 @@ it('overrides both runtime references while preserving every packaged file', () 
 
 it('uses the live table height for the iframe and the static height for its image', () => {
   const input = folderInput();
-  const folder = embedFolder({ ...input, iframeHeight: 243.25 });
-  expect(folder.snippets.iframe).toBe(
+  const folder = embedFolder(input);
+  expect(
+    embedSnippets(input.slug, input.document.title, embedHeight(input.document, 243.25)).iframe,
+  ).toBe(
     '<iframe src="https://YOUR-SITE/rates/index.html" title="Rates" width="100%" height="244" style="border:0"></iframe>',
   );
   expect(folder.files.find((file) => file.path === 'rates/index.html')?.contents).toContain(
@@ -162,7 +167,7 @@ it('uses the live table height for the iframe and the static height for its imag
   );
 });
 
-it('uses the site address and measured fallback height in escaped snippets', () => {
+it('uses the site address and measured height in escaped snippets', () => {
   const input = folderInput();
   input.document.title = 'Rates < "2025"';
   input.fallback.height = 518.25;
@@ -172,9 +177,6 @@ it('uses the site address and measured fallback height in escaped snippets', () 
     iframe:
       '<iframe src="https://example.com/charts/rates/index.html" title="Rates &lt; &quot;2025&quot;" width="100%" height="519" style="border:0"></iframe>',
   };
-  expect(
-    embedFolder({ ...input, siteAddress: ' https://example.com/charts/// ' }).snippets,
-  ).toEqual(expected);
   expect(
     embedSnippets(
       input.slug,
@@ -275,7 +277,12 @@ it('describes the published comparison without scripts and leaves room for contr
   if (!sequence.annotations) throw Error('Missing notes');
   Object.assign(sequence.annotations[1], { text: 'April <low>' });
   input.document = embedDocument({ ...monthlyRates(), sequence }, { runtime: 'test', width: 640 });
-  const { files, snippets } = embedFolder(input);
+  const { files } = embedFolder(input);
+  const snippets = embedSnippets(
+    input.slug,
+    input.document.title,
+    embedHeight(input.document, 397),
+  );
   const html = String(files[0].contents);
   expect(html.match(/<li>.*?<\/li>/g)).toEqual([
     '<li>0 s · Intro · All lines · Full chart</li>',

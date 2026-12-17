@@ -1,11 +1,6 @@
 /** The portable folder, local preview and paste-in embed code. */
 
-import {
-  DATA_LINK_ROW_HEIGHT,
-  embedSlug,
-  embedSnippets,
-  PLAYBACK_HEIGHT,
-} from '@openstudio/core/embed-folder';
+import { embedHeight, embedSlug, embedSnippets } from '@openstudio/core/embed-folder';
 import { imageTitle } from '@openstudio/core/export-options';
 import type { Publication } from '@openstudio/core/publication';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
@@ -102,10 +97,11 @@ export function EmbedSection({
       ? measurement
       : undefined;
   const height =
-    measured?.height !== undefined
-      ? measured.height +
-        (chart?.sequence ? PLAYBACK_HEIGHT : 0) +
-        (publication?.shipped.getTheData ? DATA_LINK_ROW_HEIGHT : 0)
+    chart && measured?.height !== undefined
+      ? embedHeight(
+          { sequence: chart.sequence, getTheData: !!publication?.shipped.getTheData },
+          measured.height,
+        )
       : undefined;
   const failure: ExportFailure | undefined = standingRefusal
     ? { tone: 'warning', message: standingRefusal }
