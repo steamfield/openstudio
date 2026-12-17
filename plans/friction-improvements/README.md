@@ -2,7 +2,7 @@
 
 ## Progress and next work
 
-**Next up at rank 11, [RFC 05 · QA 8](05-first-chart.md#qa-8).** Keep percent signs and currency units visible when data moves from the grid to the chart. Then clarify value selection and the suggested measure at ranks 12 and 13.
+**In progress.** The [output delivery](../deliver-friction-output.md) covers first charts, table output and Phone proofs. Start with ranks 11–13 and 28.
 
 As of 2026-12-17, **12 of 36 findings are done**. Of the rest, 22 are planned, Product 3 needs validation and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request. The [refresh delivery](02-refresh.md#verification) completed ranks 8–10.
 
@@ -31,7 +31,7 @@ The size estimates cover the first change in each group. Small means a local cha
 | 3 | [07 · Keep highlights and notes on the right mark](07-marks.md) | In progress | Product 1 · Small | One type change can discard a finished callout. Start by preserving compatible anchors in core. |
 | 4 | [03 · Choose a file and see what it contains](03-publishing.md) | Done | QA 9 · Small | The reader policy already exists. Showing it at download can prevent sharing hidden notes. |
 | 7 | [04 · Explain missing regions and repair duplicates](04-map-repair.md) | Done | QA 5 · Small | Bad advice changes a survey result. Correct that first, then reuse the match report in Publish. |
-| 11 | [05 · Show what the first chart measures](05-first-chart.md) | Planned | QA 8 · Small | A supported format corrects the percentage preset. Then fix misleading roles in the starter chart. |
+| 11 | [05 · Show what the first chart measures](05-first-chart.md) | In progress | QA 8 · Small | A supported format corrects the percentage preset. Then fix misleading roles in the starter chart. |
 | 14 | [06 · Make table images and totals reconcile](06-table-output.md) | Planned | QA 3 · Medium | A cropped image can mislead readers. Column selection already exists in OpenChart, so Studio can ship it independently. |
 | 20 | [08 · Make agent setup and commands discoverable](08-agent-discovery.md) | Planned | QA 22 · Small | Describing the available commands removes repeated trial calls. Most clients can recover today without losing work. |
 | 24 | [09 · Keep copies separate and review agent edits](09-drafts.md) | Planned | QA 20 · Small | Label public titles immediately. Faithful copies need more storage and access checks, and review history needs validation. |
@@ -58,9 +58,9 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 | 8 | [QA 11](../friction-report.md#11-preview-your-data-commits-a-replacement-and-drops-incoming-fields) | UX + AX | [02](02-refresh.md#qa-11) | Preview extra and ignored columns without saving. | Done · Cancel kept revision 1. Keeping 2025 added it to Data and left it out of the reader CSV. A routine MCP write named the ignored year. |
 | 9 | [QA 2](../friction-report.md#2-a-mapped-replacement-can-label-2025-observations-as-2024) | UX + AX | [02](02-refresh.md#qa-2) | Show where 2025 values will land and let the author update the heading. | Done · The Maryland sample showed 109,500. Choosing Rename changed the binding in one save. Undo restored the chart. MCP rejected a mismatched confirmation. |
 | 10 | [QA 14](../friction-report.md#14-refreshing-a-timed-chart-can-leave-its-saved-steps-unusable) | AX | [02](02-refresh.md#qa-14) | List every affected step and distinguish drawing from playback. | Done · Preview named east and back. Static output was labeled. After repair the downloaded embed played to back at four seconds. |
-| 11 | [QA 8](../friction-report.md#8-data-recognizes-units-that-the-visualization-loses) | UX | [05](05-first-chart.md#qa-8) | Keep percentage scale and currency legible in reader output. | Planned |
-| 12 | [QA 17](../friction-report.md#17-the-starter-chart-recommends-a-multi-select-that-is-actually-single-select) | UX + AX | [05](05-first-chart.md#qa-17) | Explain single-value Bar and offer the two-year Grouped bar. | Planned |
-| 13 | [QA 7](../friction-report.md#7-the-suggested-chart-can-answer-the-wrong-question) | UX + AX | [05](05-first-chart.md#qa-7) | Name the measure and avoid suggesting route identifiers as values. | Planned |
+| 11 | [QA 8](../friction-report.md#8-data-recognizes-units-that-the-visualization-loses) | UX | [05](05-first-chart.md#qa-8) | Keep percentage scale and currency legible in reader output. | In progress |
+| 12 | [QA 17](../friction-report.md#17-the-starter-chart-recommends-a-multi-select-that-is-actually-single-select) | UX + AX | [05](05-first-chart.md#qa-17) | Explain single-value Bar and offer the two-year Grouped bar. | In progress |
+| 13 | [QA 7](../friction-report.md#7-the-suggested-chart-can-answer-the-wrong-question) | UX + AX | [05](05-first-chart.md#qa-7) | Name the measure and avoid suggesting route identifiers as values. | In progress |
 | 14 | [QA 3](../friction-report.md#3-the-table-image-shows-one-page-and-totals-every-page) | UX | [06](06-table-output.md#qa-3) | Export all rows and disclose the columns visible at the chosen width. | Planned |
 | 15 | [QA 4](../friction-report.md#4-totals-treat-every-number-as-additive) | UX + AX | [06](06-table-output.md#qa-4) | Choose Trips alone for totals and state which rows count. | Planned |
 | 16 | [QA 6](../friction-report.md#6-a-map-can-match-every-place-name-and-still-omit-a-state) | UX + AX | [04](04-map-repair.md#qa-6) | Report colored regions separately from matched names. | Done · Editor and MCP showed four, five and six regions with values. Verified the PNG, legend, accessible labels and CSV. |
@@ -75,7 +75,7 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 | 25 | [Product 4](../friction-report.md#product-4) | UX + AX | [09](09-drafts.md#product-4) | Save an editable alternate without recreating it from sampled rows. | Planned |
 | 26 | [Product 2](../friction-report.md#product-2) | UX | [07](07-marks.md#product-2) | Use the clicked branch for Highlight and Text. | Planned |
 | 27 | [QA 24](../friction-report.md#24-right-alignment-is-clipped-at-the-default-inspector-width) | UX | [06](06-table-output.md#qa-24) | Fit all four alignment choices in the inspector. | Planned |
-| 28 | [Product 5](../friction-report.md#product-5) | UX | [05](05-first-chart.md#product-5) | Show the imported chart and name where each action leads. | Planned |
+| 28 | [Product 5](../friction-report.md#product-5) | UX | [05](05-first-chart.md#product-5) | Show the imported chart and name where each action leads. | In progress |
 | 29 | [QA 13](../friction-report.md#13-public-data-setup-saves-a-chart-before-it-has-data-then-loses-the-task) | UX + AX | [10](10-opendata.md#qa-13) | Explain setup, resume pending work and stop empty exports. | Planned |
 | 30 | [QA 16](../friction-report.md#16-the-opendata-handoff-loses-the-recipe-for-reproducing-a-chart) | UX + AX | [10](10-opendata.md#qa-16) | Accept the OpenData handoff and distinguish credit from query history. | Planned |
 | 31 | [Product 7](../friction-report.md#product-7) | UX | [11](11-editor-navigation.md#product-7) | Distinguish panel arrangement from chart appearance. | Planned |

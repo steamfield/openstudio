@@ -57,7 +57,7 @@ for (const [type, roles] of [
       await expect.element(select(studio, 'Values')).toHaveTextContent('Rate');
       await expect
         .element(select(studio, 'Values'))
-        .toHaveAccessibleDescription('Choose several columns to draw one series for each.');
+        .toHaveAccessibleDescription('Choose one column. Changing it replaces the current value.');
     }
     if (type === 'Scatter') {
       await expect.element(select(studio, 'Size')).toHaveTextContent('None');

@@ -86,10 +86,10 @@ test('Back walks Publish, the four Visualize tabs and Data', async () => {
   await expect.element(back).not.toBeInTheDocument();
 });
 
-test('browser Back undoes a Proceed', async () => {
+test('browser Back returns to Data after Choose chart type', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   const chart = chartPrefix();
-  await studio.getByRole('button', { name: 'Proceed', exact: true }).click();
+  await studio.getByRole('button', { name: 'Choose chart type', exact: true }).click();
   await expect.poll(() => location.hash).toBe(`${chart}/visualize/chart-type`);
   history.back();
   await expect.poll(() => location.hash).toBe(`${chart}/data`);

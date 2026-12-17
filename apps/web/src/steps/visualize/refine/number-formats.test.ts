@@ -12,6 +12,13 @@ const presets = [
 ];
 
 describe('number formats', () => {
+  it('keeps the percent suffix separate from plain decimal formatting', () => {
+    expect(
+      numberFormatOptions().find((option) => option.label.startsWith('Percentage values'))?.value,
+    ).toBe('.1f%');
+    expect(numberFormatOptions('.1f')[0]).toEqual({ value: '.1f', label: 'Custom · .1f' });
+  });
+
   it('keeps the prototype order with the renamed percent labels', () => {
     expect(numberFormatOptions().map((option) => option.label)).toEqual(presets);
   });

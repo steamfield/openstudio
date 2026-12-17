@@ -60,6 +60,17 @@ const spec: ChartSpec = {
 };
 
 describe('Assignment', () => {
+  it('suggests Trips instead of distinct route numbers for a comparison', () => {
+    const routes = tableSpec([
+      { Route: 7, Neighborhood: 'River Grove', Trips: 1200 },
+      { Route: 19, Neighborhood: 'Downtown', Trips: 800 },
+    ]);
+    expect(autoAssign(definition('bar'), profileColumns(routes), routes.data)).toEqual({
+      labels: ['Neighborhood'],
+      values: ['Trips'],
+    });
+  });
+
   it('profiles visible columns in data order, excluding identity and row key', () => {
     // Keep these authored columns and their settings when reading the table.
     const spec: SupportedSpec = {
