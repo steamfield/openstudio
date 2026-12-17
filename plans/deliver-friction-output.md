@@ -92,10 +92,10 @@ Use core/export-frame.ts for the export copy and requested frame. Core/render-re
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/, apps/api/tests/mcp/settled.test.ts, apps/api/tests/mcp/proof.test.ts, docs/agents.md | RFC 01 | | Codex | running | deliver/friction-output | Check and render agree on pinning, steps and file size |
-| b | M | e2e/ | RFC 01 | | Codex | running | deliver/friction-output | Real downloads match bounds |
-| c | M | apps/api/tests/mcp/map-attached-copy.test.ts, apps/api/tests/mcp/map-boundary-loading.test.ts, apps/api/tests/mcp/map-change-chart.test.ts, apps/api/tests/mcp/map-create-chart.test.ts, apps/api/tests/mcp/map-loader.test-support.ts, apps/api/tests/mcp/map-match-line.test.ts, apps/api/tests/mcp/map-readers.test.ts, apps/api/tests/mcp/map-saved-form.test.ts, apps/api/tests/mcp/map-symbols.test.ts, apps/api/tests/mcp/map.test-support.ts, apps/api/tests/mcp/uploaded-map.test.ts | RFC 01 | | Codex | running | deliver/friction-output | Map proofs distinguish real dimensions and fallback viewports |
-| d | M | apps/api/tests/mcp/render-write-report.test.ts, apps/api/tests/mcp/render.test-support.ts, apps/api/tests/mcp/render.test.ts, apps/api/tests/mcp/chart-height.test.ts | RFC 01 | | Codex | running | deliver/friction-output | Existing render and write contracts cover the resolved file |
+| a | M | apps/api/src/, apps/api/tests/mcp/settled.test.ts, apps/api/tests/mcp/proof.test.ts, docs/agents.md | RFC 01 | | Codex | merged | deliver/friction-output | Check and render agree on pinning, steps and file size |
+| b | M | e2e/ | RFC 01 | | Codex | merged | deliver/friction-output | Real downloads match bounds |
+| c | M | apps/api/tests/mcp/map-attached-copy.test.ts, apps/api/tests/mcp/map-boundary-loading.test.ts, apps/api/tests/mcp/map-change-chart.test.ts, apps/api/tests/mcp/map-create-chart.test.ts, apps/api/tests/mcp/map-loader.test-support.ts, apps/api/tests/mcp/map-match-line.test.ts, apps/api/tests/mcp/map-readers.test.ts, apps/api/tests/mcp/map-saved-form.test.ts, apps/api/tests/mcp/map-symbols.test.ts, apps/api/tests/mcp/map.test-support.ts, apps/api/tests/mcp/uploaded-map.test.ts | RFC 01 | | Codex | merged | deliver/friction-output | Map proofs distinguish real dimensions and fallback viewports |
+| d | M | apps/api/tests/mcp/render-write-report.test.ts, apps/api/tests/mcp/render.test-support.ts, apps/api/tests/mcp/render.test.ts, apps/api/tests/mcp/chart-height.test.ts | RFC 01 | | Codex | merged | deliver/friction-output | Existing render and write contracts cover the resolved file |
 
 #### Lane a brief
 
@@ -129,6 +129,10 @@ The Desktop and Phone SVG downloads contained the same labels, rows and sum as t
 
 The 412 px site replay caught a 27 px overflow when the count sat below Search. The count now fits beside the field and wraps only when needed. The same test passed on Linux. The live replacement kept Cost out of the sum and restored only Rides after Trips was hidden and renamed.
 
+Phase 2 review found two blockers. A paginated iframe inherited the static fallback height, and MCP could turn an empty totals row back on after the last chosen column was hidden. Both reproduced in tests. The fixes measure the initial interactive page and refuse an empty choice. The recheck confirmed both and caught redundant table mounting during ZIP creation. Downloads now prepare files only. Paste-in code uses the live measurement on demand and includes the data link and playback controls.
+
+Phase 3 replay. A matched-font Census chart used a 320 × 511.9 layout and a 320 × 547.1 SVG. Its actual browser PNG was 320 × 547 at 1x, and MCP produced 640 × 1094. The sequence base was 522.95 high and East 507.35. The matching browser check covered the base only. Verified PNGs against SVGs for the long title (619 px), map (500), table (502) and authored 630 px chart with title (665). Chart size on the server defaults to a fixed 768 × 480 frame because no editor width is available. Phone, Tablet and Desktop match the named width in Publish. Private, unknown, unpinned, outdated and unavailable step checks all refused. The measured table receipt now lists only the columns visible in the file. A width of 0.1 keeps the saved revision and reports an unavailable raster.
+
 ## Follow-ups
 
-No open findings yet.
+OpenChart 9.18.1 announces the current page size as the search result count. Confirmed in a standalone table and filed [OpenChart #216](https://github.com/tryopendata/openchart/issues/216). Studio corrects the announcement and supplies a visible count. Remove the announcement override when the engine fixes it. The visible count still depends on the search control markup. No new engine UI is requested.
