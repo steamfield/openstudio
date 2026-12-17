@@ -72,7 +72,14 @@ it('lists a coordinate symbol map’s columns and rows once, with its City label
 });
 
 it('shows a region-placed symbol map’s rows once and without Region id', () => {
-  expect(contextOf(symbolMapOf(pastedTable(STATE_VISITS)))).toEqual(STATE_CONTEXT);
+  const project = symbolMapOf(pastedTable(STATE_VISITS));
+  expect(contextOf(project)).toEqual(STATE_CONTEXT);
+  const { settings } = buildAssistantContext(project, { sendRows: true });
+  expect((settings as { points: unknown }).points).toEqual({
+    key: { field: 'State', type: 'nominal' },
+    opacity: 0.85,
+    size: { field: 'Visits', type: 'quantitative', scale: { domain: [0, 120], range: [0, 20] } },
+  });
 });
 
 it('shows a choropleth’s rows without Region id', () => {
@@ -83,6 +90,10 @@ it('shows a choropleth’s rows without Region id', () => {
     }),
   ).project;
   expect(contextOf(choropleth)).toEqual(STATE_CONTEXT);
+  const { settings } = buildAssistantContext(choropleth, { sendRows: true });
+  expect((settings as { encoding: unknown }).encoding).toEqual({
+    color: { field: 'Visits', type: 'quantitative', scale: { type: 'linear' } },
+  });
 });
 
 it('sends points drawn from their own table as point rows, label key included', () => {

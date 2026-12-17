@@ -3,7 +3,7 @@ import type { DataRow } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { dataTable } from '../../test/generate/tables-custom';
 import { featureIndex } from './feature-index';
-import { matchRegions } from './match';
+import { duplicateAliases, matchRegions } from './match';
 import { counties, countyGeo, geoOf, states, world } from './match.test-support';
 import { UNATTACHED_TOPOLOGY } from './types';
 
@@ -165,7 +165,9 @@ it('keys both rows on one feature and lists the feature once in duplicates with 
   );
   expect(keys).toEqual(['48', '06', '48', '48']);
   expect(report.duplicates).toEqual([{ featureId: '48', name: 'Texas', rows: 3 }]);
+  expect(duplicateAliases(report)).toEqual(new Map([['48', ['Texas', 'TX']]]));
   const two = matchRegions([{ State: 'Texas' }, { State: 'Texas' }], stateColumn, states());
+  expect(duplicateAliases(two.report)).toEqual(new Map());
   expect(two.report.duplicates).toEqual([{ featureId: '48', name: 'Texas', rows: 2 }]);
 });
 

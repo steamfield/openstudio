@@ -64,7 +64,11 @@ Open **Refine**. **Match** says how many places matched, for example **50 of 51 
 
 **Leave off** keeps a place off the map without deleting its row, which suits a total row, such as one for the whole country. With more than one unmatched place, a button such as **Leave all 2 off the map** does the same for all of them at once. The places you leave off move to **Left off the map**, where **Put back** returns each one.
 
-**Several rows** lists a region that more than one row matches, such as **2 rows for Texas 4.4 and 4.6**. That region isn't colored until you choose **Average** or **Sum**, and either one adds a step in **Data** that you can remove. Use **Sum** for counts that add up, such as people or dollars. Use **Average** for rates and shares, because adding two unemployment rates gives a number that means nothing. When the rows differ by a column such as Year, **Match** also offers to keep one value, such as **Keep only 2025**.
+**Several rows** lists regions with more than one row. A choropleth needs one value per region. Choose **Sum** for counts that add up or **Average** to give each row equal weight. Review the values, the change in row count and any columns the summary leaves out. The summary applies to the whole table. **Cancel** leaves the table alone. **Apply** adds a summary in **Data**. If the rows differ by year, **Match** may also offer **Keep only 2025**.
+
+For percentages, decide who should count equally. Ohio has two separate samples with approval rates of 10% and 90%. **Average** gives the two rows equal weight and returns 50%. If the first sample has 900 people and the second has 100, each group has 90 approvals. To give each person equal weight, divide the combined approvals by the combined sample size in your source. That gives 180 out of 1,000, or 18%.
+
+**Texas** and **TX** can match the same region while remaining separate groups in a summary. Review the spelling change before applying it. One **Undo** restores the spellings and removes the summary. The correction affects the current source only. If a refresh brings both spellings back, review **Match** again. When a recipe makes the source rows unclear, use **Review rows in Data** to inspect them.
 
 When every place has a region, **Match** says so, for example **All 51 places matched.**
 
@@ -155,6 +159,8 @@ When a file can't be used, the dialog says why:
 ## What a published map includes
 
 An embedded map carries its boundaries, the rows the map draws and the columns it shows, so it works without loading anything else. Readers can point at regions for tooltips, and zoom when you've turned that on. **Get the data** under the map downloads the shipped columns as CSV.
+
+**Publish** counts source rows, matched names and regions with values separately. A matched name can still have several rows or no numeric value. Use the checks to return to **Match**. A map can cover just the places in your story.
 
 The place column ships with the value, so **Download data** on **Publish** and **Get the data** in an embed give a row such as `Texas,4.5`. Publish says what leaves, for example **the State and Rate columns, 51 rows**. Rows you left off the map don't ship. Rows that match no region do ship, though the map doesn't draw them.
 

@@ -87,3 +87,16 @@ test('The sentence under Places goes once the chart changes, as a refused break 
   await expect.element(button(studio, 'Undo')).toBeEnabled();
   await expect.element(refusal).not.toBeInTheDocument();
 });
+
+test('Publish marks the map check incomplete without the world boundaries', async () => {
+  const studio = await renderStudio({ project: savedWorldMap(), hash: '#/publish' });
+  const checks = studio.getByRole('region', { name: 'Checks', exact: true });
+  await expect
+    .element(
+      checks.getByText('Map checks need the boundaries. Use Try again on the map.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect.element(checks.getByRole('button', { name: 'Checks Incomplete' })).toBeVisible();
+});

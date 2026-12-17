@@ -36,13 +36,28 @@ export interface PlaceCount {
   places: number;
 }
 
+/** Matching groups all blank place cells into one unnamed entry. Count those rows separately. */
+export function rowsWithoutPlace(report: MatchReport): number {
+  return report.unmatched.find(({ place }) => place === '')?.rows ?? 0;
+}
+
 /**
  * The one count every surface shows for a match: distinct places, not rows, so a second Texas row
- * is one place. Places left off the map are not counted; places matching two regions are.
+ * is one place. Omit blanks and places left off the map. Count places matching two regions.
  */
 export function placeCount(report: MatchReport): PlaceCount {
   const matched = report.matched.length;
-  return { matched, places: matched + report.unmatched.length + report.ambiguous.length };
+  const unmatched = report.unmatched.length - (rowsWithoutPlace(report) ? 1 : 0);
+  return { matched, places: matched + unmatched + report.ambiguous.length };
+}
+
+/** Regions a summary by the written place would still leave with several rows. */
+export function duplicateAliases(report: MatchReport): Map<string, string[]> {
+  const names = new Map<string, string[]>();
+  for (const { featureId } of report.duplicates) names.set(featureId, []);
+  for (const { featureId, place } of report.matched) names.get(featureId)?.push(place);
+  for (const [id, places] of names) if (places.length < 2) names.delete(id);
+  return names;
 }
 
 /** Between a place's name and its parent in the place's label ("Washington County, Oregon"). */
@@ -114,13 +129,19 @@ function tallyPlace(tally: Tally, place: string, outcome: Outcome): void {
   }
 }
 
+/** A static region can only draw a value when exactly one row matched its key. */
+export function regionRowCounts(keys: readonly (string | null)[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const key of keys) if (key !== null) counts.set(key, (counts.get(key) ?? 0) + 1);
+  return counts;
+}
+
 /** Features more than one row is keyed to, in the order their first row appears. */
 function duplicatesOf(
   keys: readonly (string | null)[],
   index: FeatureIndex,
 ): MatchReport['duplicates'] {
-  const counts = new Map<string, number>();
-  for (const key of keys) if (key !== null) counts.set(key, (counts.get(key) ?? 0) + 1);
+  const counts = regionRowCounts(keys);
   const names = new Map(index.features.map(({ id, name }) => [id, name]));
   return [...counts]
     .filter(([, rows]) => rows > 1)

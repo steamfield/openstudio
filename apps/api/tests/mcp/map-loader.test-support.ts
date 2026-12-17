@@ -134,8 +134,6 @@ export const mapSizes = (
       'title: "What does your data show?"; 1 line',
       `Legend: "Rate", ${ticks}, "No data"`,
       'Map: 51 regions',
-      'Map warning: 52 geo feature(s) have no matching data and will use neutral fill.',
-      'Checks: none',
     ].join('\n'),
   )
   .join('\n\n');

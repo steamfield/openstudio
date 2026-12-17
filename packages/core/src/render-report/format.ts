@@ -79,6 +79,8 @@ export function formatReport(report: RenderReport): string {
     if (size.map) {
       lines.push(`Map: ${size.map.regions} regions`);
       lines.push(...list(size.map.warnings, (warning) => `Map warning: ${warning}`));
+      // An empty chart layout check says nothing about map data or matching.
+      if (!size.checks.length) continue;
     }
     lines.push(
       ...(size.checks.length

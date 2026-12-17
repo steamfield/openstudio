@@ -5,31 +5,23 @@
  */
 import { featureIndex } from '@openstudio/core/geography/feature-index';
 import type { LoadedGeography, MatchReport } from '@openstudio/core/geography/types';
-import { type JSX, useCallback, useMemo } from 'react';
+import { type JSX, type ReactNode, useCallback, useMemo } from 'react';
 import { AmbiguousGroup } from './AmbiguousGroup';
 import { DuplicatesGroup } from './DuplicatesGroup';
 import { IgnoredGroup } from './IgnoredGroup';
-import type { FixAction } from './issue-fixes';
 import { ownStateFirst, regionOptions, withTaken } from './region-options';
 import { UnmatchedGroup } from './UnmatchedGroup';
 import type { MapPress } from './use-map-press';
-
-/** The control name a combine press leaves its refusal under. */
-export const COMBINE_CONTROL = 'combine';
 
 /** Props for {@link ReportLists}. */
 export interface ReportListsProps {
   report: MatchReport;
   /** The loaded set, whose regions the Combobox lists and whose names the buttons read. */
   geography: LoadedGeography;
-  /** Whether the several-rows list shows; a several-rows note replaces it. */
-  showsDuplicates: boolean;
+  /** Preview controls when the report needs one value per region. */
+  combine: ReactNode;
   /** Each duplicated region's values, by region id. */
   duplicateValues: ReadonlyMap<string, string>;
-  /** Sum and Average for the several-rows list. */
-  combineActions: readonly FixAction[];
-  /** Runs a combine action. */
-  onAction(action: FixAction): void;
   mapPress: MapPress;
 }
 
@@ -49,10 +41,8 @@ function takenRegions(report: MatchReport): ReadonlySet<string> {
 export function ReportLists({
   report,
   geography,
-  showsDuplicates,
+  combine,
   duplicateValues,
-  combineActions,
-  onAction,
   mapPress,
 }: ReportListsProps): JSX.Element {
   const index = useMemo(() => featureIndex(geography.geo), [geography]);
@@ -66,14 +56,10 @@ export function ReportLists({
   );
   return (
     <>
-      {showsDuplicates && report.duplicates.length > 0 && (
-        <DuplicatesGroup
-          duplicates={report.duplicates}
-          values={duplicateValues}
-          actions={combineActions}
-          onAction={onAction}
-          refusal={mapPress.refusalFor(COMBINE_CONTROL)}
-        />
+      {combine && (
+        <DuplicatesGroup duplicates={report.duplicates} values={duplicateValues}>
+          {combine}
+        </DuplicatesGroup>
       )}
       {report.ambiguous.length > 0 && (
         <AmbiguousGroup places={report.ambiguous} regions={byId} mapPress={mapPress} />

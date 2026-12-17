@@ -22,6 +22,8 @@ interface Target {
 
 /** What a group's rows and heading register, and what a press that removes a row reports. */
 export interface RowFocus {
+  /** Focus the named repair group after navigating here from Publish. */
+  showGroup(group: string): void;
   /** A ref for the row named `key` in `group`. */
   rowRef(group: string, key: string): (element: HTMLElement | null) => void;
   /** A ref for `group`'s heading, which takes focus when the group has no rows left. */
@@ -37,6 +39,7 @@ const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex]';
 
 /** The row focus every Match group reads; groups outside a Match section move nothing. */
 export const RowFocusContext = createContext<RowFocus>({
+  showGroup: () => {},
   rowRef: () => () => {},
   headingRef: () => () => {},
   rowRemoved: () => {},
@@ -103,7 +106,12 @@ export function useRowFocusProvider(): {
     landing?.focus();
   }, [target]);
   const focus = useMemo(
-    () => ({ rowRef, headingRef, rowRemoved }),
+    () => ({
+      rowRef,
+      headingRef,
+      rowRemoved,
+      showGroup: (group: string) => setTarget({ group, key: undefined }),
+    }),
     [rowRef, headingRef, rowRemoved],
   );
   return { focus, summaryRef };

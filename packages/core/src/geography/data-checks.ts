@@ -41,6 +41,7 @@ export type MapDataIssueCode =
   | 'other-geography'
   | 'places-in-headers'
   | 'several-rows-per-place'
+  | 'duplicate-region'
   | 'county-needs-state'
   | 'value-is-text'
   | 'no-value-column'
@@ -102,6 +103,8 @@ export interface MapDataCheckInput {
   others?: { id: BundledGeographyId; name: string; index: FeatureIndex }[];
   /** The map's value column once chosen, for `value-is-text` and `midpoint-outside-data`. */
   measure?: string;
+  /** A region in a playback map can have one row per period. */
+  playback?: boolean;
   /** The diverging midpoint, for `midpoint-outside-data`; that check runs only when it is set. */
   midpoint?: number;
   /**

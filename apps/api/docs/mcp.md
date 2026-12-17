@@ -83,13 +83,13 @@ tools as `McpDeps.boundaries`.
 - Attaching always starts from the saved form, so a file that names a bundled set
   but carries other geometry is drawn and matched on the set it names.
 - `check_chart`, `render_chart` and the write report and picture attach a copy and
-  never save it. A map's report ends with its match line, such as
-  `Matched 3 of 4 places; 1 not matched (“Atlantis”); 0 matching more than one region.`
-  It names each unmatched place with the regions it likely meant and their ids
-  (`“Texs” (maybe Texas (48))`), an ambiguous place's first few candidate ids,
-  counts rows with no place apart, counts regions with more than one row, and ends
-  with the operations that fix the rest. Rows left off the map with
-  `map.ignorePlace` raise no missing-key warning in the measured report.
+  never save it. The report uses `mapDataOf` on the attached copy to share
+  map checks with the editor. A choropleth counts rows before the recipe, names
+  after it and regions with values, e.g. `5 source rows. 2 of 4 names matched.
+  1 region with values.` The report names likely matches (`“Texs” (maybe Texas (48))`)
+  and candidate ids. It distinguishes repeated rows that a summary can combine
+  from alternate spellings that need review in Match. Region symbols can share
+  a location. Places left off with `map.ignorePlace` raise no missing-key warning.
 - `map.assignRegion` takes a region id, or a name or code only that region has;
   a shared name is refused with each candidate's id.
 - A write leaves out its picture when the map has more than 4,000 shapes or 4 MB

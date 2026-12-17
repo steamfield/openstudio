@@ -5,10 +5,10 @@
  */
 import type { DataRow } from '@opendata-ai/openchart-core';
 import type { Check, CheckContext, MapDataIssue } from '../data-checks';
-import { matchRegions, placeCount } from '../match';
+import { duplicateAliases, matchRegions, placeCount, rowsWithoutPlace } from '../match';
 import { suggestMatchColumns } from '../match-columns';
 import type { FeatureIndex, MatchReport } from '../types';
-import { counted, cut, groupedCount } from '../wording';
+import { andList, counted, cut, groupedCount } from '../wording';
 import { coordinateColumns } from './coordinate-checks';
 import { isMost } from './value-checks';
 
@@ -215,17 +215,21 @@ function varyingColumn(context: CheckContext, keys: (string | null)[], repeated:
 }
 
 /** The sentence and fixes for several rows per place, by the column that varies when there is one. */
-function combineAdvice(column: string | undefined): Pick<MapDataIssue, 'message' | 'fixes'> {
+function combineAdvice(
+  column: string | undefined,
+  allRepeat: boolean,
+): Pick<MapDataIssue, 'message' | 'fixes'> {
+  const who = allRepeat ? 'Each place has' : 'Most places have';
   if (column === undefined)
     return {
-      message: 'Each place has several rows. Combine them into one row each.',
+      message: `${who} several rows. Combine them into one row each.`,
       fixes: [
         { kind: 'combine-rows', summary: 'sum' },
         { kind: 'combine-rows', summary: 'mean' },
       ],
     };
   return {
-    message: `Each place has several rows, one for each ${column}. Keep one ${column} or combine them.`,
+    message: `${who} several rows, one for each ${column}. Keep one ${column} or combine them.`,
     fixes: [
       { kind: 'keep-one-value', column },
       { kind: 'combine-rows', column, summary: 'sum' },
@@ -234,20 +238,53 @@ function combineAdvice(column: string | undefined): Pick<MapDataIssue, 'message'
   };
 }
 
-/** `several-rows-per-place`: more than half the matched regions have more than one row. */
+/** List a few names at most, even when an uploaded table repeats every place. */
+function namedPlaces(names: readonly string[]): string {
+  const shown = names.slice(0, 3).map((name) => cut(name, QUOTED_LENGTH));
+  if (names.length > shown.length) shown.push(`${groupedCount(names.length - shown.length)} more`);
+  return andList(shown);
+}
+
+/** A mixed spelling needs a correction first, since a summary groups the written names. */
+function duplicateMessage(duplicates: MatchReport['duplicates'], aliases: Map<string, string[]>) {
+  const first = duplicates.find(({ featureId }) => aliases.has(featureId)) ?? duplicates[0];
+  const names = first && aliases.get(first.featureId);
+  const explanation = 'A region needs one row to show a value.';
+  if (first && names) {
+    const rest = duplicates.length - 1;
+    const other = rest
+      ? ` ${counted(rest, 'other region')} also ${rest === 1 ? 'has' : 'have'} several rows.`
+      : '';
+    return `${namedPlaces(names)} match ${cut(first.name, QUOTED_LENGTH)}.${other} ${explanation}`;
+  }
+  if (first && duplicates.length === 1)
+    return `${counted(first.rows, 'row')} match ${cut(first.name, QUOTED_LENGTH)}. ${explanation}`;
+  return `${namedPlaces(duplicates.map(({ name }) => name))} each match several rows. ${explanation}`;
+}
+
+/** One warning per table: flag individual collisions or, for a repeated series, offer aggregation. */
 export const severalRowsPerPlace: Check = (context) => {
-  const { geography, placedByRegions, placeColumns } = context;
-  if (!geography || !placedByRegions || placeColumns.length === 0) return undefined;
+  const { geography, placeColumns, input } = context;
+  if (!geography || input.kind !== 'choropleth' || input.playback || placeColumns.length === 0)
+    return undefined;
   const { keys, report } = matchedPlaces(context, geography.index);
-  const regions = new Set(keys.filter((key) => key !== null));
+  if (!report.duplicates.length) return undefined;
+  const aliases = duplicateAliases(report);
   const repeated = new Set(report.duplicates.map(({ featureId }) => featureId));
-  if (!isMost(repeated.size, regions.size)) return undefined;
+  if (aliases.size || !isMost(repeated.size, report.matched.length))
+    return {
+      code: 'duplicate-region',
+      severity: 'warns',
+      message: duplicateMessage(report.duplicates, aliases),
+      columns: placeColumns,
+      fixes: [{ kind: 'open-match-report' }],
+    };
   const column = varyingColumn(context, keys, repeated);
   return {
     code: 'several-rows-per-place',
     severity: 'warns',
     columns: placeFirst(context, [...placeColumns, ...(column === undefined ? [] : [column])]),
-    ...combineAdvice(column),
+    ...combineAdvice(column, repeated.size === report.matched.length),
   };
 };
 
@@ -298,12 +335,18 @@ export const countyNeedsState: Check = (context) => {
 export const partlyMatched: Check = (context) => {
   const { geography, placedByRegions, input } = context;
   if (!geography || !placedByRegions || !input.match) return undefined;
-  const { matched, places } = placeCount(matchedPlaces(context, geography.index).report);
-  if (matched === places) return undefined;
+  const { report } = matchedPlaces(context, geography.index);
+  const { matched, places } = placeCount(report);
+  const blank = rowsWithoutPlace(report);
+  const details = [];
+  if (matched !== places)
+    details.push(`${groupedCount(matched)} of ${counted(places, 'place')} matched.`);
+  if (blank) details.push(`${counted(blank, 'row')} with no place.`);
+  if (!details.length) return undefined;
   return {
     code: 'partly-matched',
     severity: 'warns',
-    message: `${groupedCount(matched)} of ${counted(places, 'place')} matched.`,
+    message: details.join(' '),
     columns: input.match.columns,
     fixes: [{ kind: 'open-match-report' }],
   };

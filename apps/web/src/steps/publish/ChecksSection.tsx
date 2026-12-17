@@ -1,6 +1,8 @@
 /** Shows design checks and the published-data sentence in the Publish inspector. */
 
 import type { DesignDiagnostic, SpecPatch, TableSpec } from '@opendata-ai/openchart-core';
+import { coverageSentence, type MapDataReading } from '@openstudio/core/geography/map-data';
+import { cut } from '@openstudio/core/geography/wording';
 import { tableOf } from '@openstudio/core/spec-kind';
 import { type JSX, type ReactNode, useId } from 'react';
 import { useKeyPresent } from '../../assistant/key-present';
@@ -169,6 +171,67 @@ function TableCheckList({
   );
 }
 
+/** Report the joined map data independently of the renderer's visual diagnostics. */
+function MapChecks({ reading }: { reading: MapDataReading | 'pending' }) {
+  const { dispatch, navigate } = useEditor();
+  if (reading === 'pending')
+    return (
+      <p className="type-body text-ink-2">
+        Map checks need the boundaries. Use Try again on the map.
+      </p>
+    );
+  const { report, coverage, issues } = reading;
+  return (
+    <>
+      {coverage && <p className="type-body-strong text-ink">{coverageSentence(coverage)}</p>}
+      {issues.map(({ code, message }) => {
+        const duplicate = code === 'duplicate-region' || code === 'several-rows-per-place';
+        const place = report?.unmatched[0]?.place;
+        const name = report?.duplicates[0]?.name;
+        const group = duplicate
+          ? 'Several rows'
+          : report?.unmatched.length
+            ? 'Not matched'
+            : 'Matches two regions';
+        const label = duplicate
+          ? name && report?.duplicates.length === 1
+            ? `Review ${cut(name, 32)}`
+            : 'Review repeated places'
+          : code === 'partly-matched' && place
+            ? `Match ${cut(place, 32)}`
+            : 'Review places';
+        return (
+          <div
+            key={code}
+            className="type-body grid justify-items-start gap-1 border-t border-line pt-2 wrap-anywhere text-ink-2"
+          >
+            <p>
+              {code === 'partly-matched' &&
+              place &&
+              report?.unmatched.length === 1 &&
+              !report.ambiguous.length
+                ? `No region matches “${cut(place, 48)}”.`
+                : message}
+            </p>
+            {(duplicate || code === 'partly-matched') && (
+              <Button
+                variant="text"
+                wrap
+                onPress={() => {
+                  dispatch({ type: 'mapReviewRequested', group });
+                  navigate({ name: 'visualize', tab: 'refine' });
+                }}
+              >
+                {label}
+              </Button>
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 /** The checks section. @throws Never. */
 export function ChecksSection({
   children,
@@ -178,7 +241,7 @@ export function ChecksSection({
   automaticAltText,
   onOpenAnnotate,
 }: ChecksSectionProps): JSX.Element {
-  const { spec, state, dispatch, stalePreparation } = useEditor();
+  const { spec, state, dispatch, stalePreparation, mapChecks } = useEditor();
   const keyPresent = useKeyPresent();
   const canAsk = keyPresent && state.access !== 'viewer';
   const onAsk = (message: string) =>
@@ -197,10 +260,14 @@ export function ChecksSection({
   const table = tableOf(spec);
   return (
     <section aria-label="Checks">
-      <Section title="Checks" meta={`${failedChecks} open`}>
+      <Section
+        title="Checks"
+        meta={mapChecks === 'pending' ? 'Incomplete' : `${failedChecks} open`}
+      >
         <p className="type-caption text-muted">
           Checks explain measurable issues. They never rewrite your finding.
         </p>
+        {mapChecks && <MapChecks reading={mapChecks} />}
         {table ? (
           <TableCheckList
             table={table}

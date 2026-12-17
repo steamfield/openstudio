@@ -4,6 +4,7 @@
  */
 import { compileGeoMap } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
+import { choroplethProject, US_STATES } from '../../test/fixtures/map-geographies';
 import {
   applied,
   CHOOSE_SYMBOLS_ON_STATES,
@@ -18,6 +19,7 @@ import { formatReport } from '../render-report/format';
 import { renderReport } from '../render-report/report';
 import { shippedData } from '../shipped-data';
 import { colorMeasureValues } from './colored-rows';
+import { mapDataOf } from './map-data';
 
 /** State populations with the national total under them, as a census table is often pasted. */
 const POPULATION = dataTable([
@@ -158,4 +160,40 @@ describe('a total row the map does not color', () => {
     ]);
     expect(shippedData(symbols).rows).toEqual(PUBLISHED_ROWS);
   });
+});
+
+it('keeps duplicate values out of the scale and agrees with the drawn regions and their description', () => {
+  const project = choroplethProject({
+    rows: [
+      { State: 'Texas', Rate: 21 },
+      { State: 'TX', Rate: 3200 },
+      { State: 'California', Rate: 88 },
+      { State: 'Alabama', Rate: 5 },
+      { State: 'Texs', Rate: 99 },
+    ],
+    scale: { type: 'linear' },
+  });
+  const map = mapSpec(project);
+  const layout = compileGeoMap(structuredClone(map), { width: 768, height: 480 });
+  expect(layout.features.filter((region) => !region.noData).map((region) => region.name)).toEqual([
+    'Alabama',
+    'California',
+  ]);
+  expect(mapDataOf(project, US_STATES).coverage).toEqual({
+    sourceRows: 5,
+    matchedNames: 4,
+    totalNames: 5,
+    regionsWithValues: 2,
+  });
+  expect(colorMeasureValues(map)).toEqual([88, 5]);
+  expect(legendTicks(project)).toEqual([
+    [5, '5'],
+    [20, '20'],
+    [40, '40'],
+    [60, '60'],
+    [88, '88'],
+  ]);
+  expect(layout.a11y.altText).toBe(
+    'Map showing 6 regions. 2 have quantitative data. Color ramp from 5 to 88.',
+  );
 });

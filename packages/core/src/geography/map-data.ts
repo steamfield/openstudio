@@ -3,24 +3,83 @@
  * Pure, so Refine's sections and the picker read one answer and it can be tested without a browser.
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
-import { profileColumns } from '@openstudio/core/chart-types/assign';
-import { readColorScale } from '@openstudio/core/geography/color-scale';
+import { profileColumns } from '../chart-types/assign';
+import { coordinatesOf } from '../operations/map-coordinates';
+import type { StudioProject } from '../project';
+import { mapOf } from '../spec-kind';
+import { readColorScale } from './color-scale';
+import { measureValue } from './colored-rows';
+import { type FieldTypes, type MapDataIssue, mapDataChecks } from './data-checks';
+import { featureIndex } from './feature-index';
+import { matchRegions, placeCount } from './match';
+import { withNearMatches } from './near-matches';
+import { isUnattached, regionKeyMatch } from './predicates';
+import { regionsLeftOutOnPurpose } from './projection-gaps';
 import {
-  type FieldTypes,
-  type MapDataIssue,
-  mapDataChecks,
-} from '@openstudio/core/geography/data-checks';
-import { featureIndex } from '@openstudio/core/geography/feature-index';
-import { matchRegions } from '@openstudio/core/geography/match';
-import { withNearMatches } from '@openstudio/core/geography/near-matches';
-import { regionKeyMatch } from '@openstudio/core/geography/predicates';
-import type { FeatureIndex, LoadedGeography, MatchReport } from '@openstudio/core/geography/types';
-import { coordinatesOf } from '@openstudio/core/operations/map-coordinates';
-import type { StudioProject } from '@openstudio/core/project';
-import { mapOf } from '@openstudio/core/spec-kind';
+  BUNDLED_GEOGRAPHY_NAMES,
+  type FeatureIndex,
+  type LoadedGeography,
+  type MatchReport,
+} from './types';
+import { counted, groupedCount } from './wording';
+
+/** Rows before the recipe, names after it and regions with exactly one usable color value. */
+export interface MapCoverage {
+  sourceRows: number;
+  matchedNames: number;
+  totalNames: number;
+  regionsWithValues: number;
+}
+
+/** The same units for a map's Match panel, Publish checks and agent handoff. */
+export function coverageSentence(coverage: MapCoverage): string {
+  const { sourceRows, matchedNames, totalNames, regionsWithValues } = coverage;
+  return `${counted(sourceRows, 'source row')}. ${groupedCount(matchedNames)} of ${counted(totalNames, 'name')} matched. ${counted(regionsWithValues, 'region')} with values.`;
+}
+
+/** The boundaries already attached to a map. Never treat the saved placeholder as a loaded set. */
+export function attachedGeographyOf(project: StudioProject): LoadedGeography | undefined {
+  const geo = mapOf(project.spec)?.geo;
+  const source = project.geography?.source;
+  if (!geo || !source || isUnattached(geo.features)) return undefined;
+  if (source.kind === 'embedded')
+    return { name: source.name ?? 'Your boundaries', geo, keyParts: 1 };
+  const { id } = source;
+  return { id, name: BUNDLED_GEOGRAPHY_NAMES[id], geo, keyParts: id === 'us-counties' ? 2 : 1 };
+}
+
+function coverageOf(
+  project: StudioProject,
+  map: GeoMapSpec,
+  geography: LoadedGeography,
+  { report, keys }: ReturnType<typeof matchRegions>,
+): MapCoverage {
+  const { matched, places } = placeCount(report);
+  const duplicate = new Set(report.duplicates.map(({ featureId }) => featureId));
+  const excluded = regionsLeftOutOnPurpose(project.geography, geography.geo);
+  const color = map.encoding.color;
+  let regionsWithValues = 0;
+  if (color) {
+    keys.forEach((key, index) => {
+      if (key === null || duplicate.has(key) || excluded.has(key)) return;
+      const value = map.data[index]?.[color.field];
+      // OpenChart treats an empty category as data and a blank quantitative cell as missing.
+      if (color.type === 'quantitative' ? measureValue(value) !== undefined : value != null)
+        regionsWithValues++;
+    });
+  }
+  return {
+    sourceRows: project.source.length,
+    matchedNames: matched,
+    totalNames: places,
+    regionsWithValues,
+  };
+}
 
 /** A map's match report and data checks. */
 export interface MapDataReading {
+  /** Present only for a static choropleth with a loaded match. */
+  coverage?: MapCoverage;
   /** What matching the prepared rows found; undefined until a set has loaded and the map has a match. */
   report: MatchReport | undefined;
   /** The data checks for the prepared rows, in the order the table shows them; `[]` for none. */
@@ -100,11 +159,17 @@ function readMapData(
         : undefined,
     match,
     measure: measureOf(map),
+    playback: !!map.encoding.time,
     midpoint: midpointOf(map),
     coordinates: coordinatesOf(map),
   });
-  const matched = index && match ? matchRegions(map.data, match, index).report : undefined;
-  const report =
-    matched && index && match && others ? withNearMatches(matched, match, index, others) : matched;
-  return { report, issues };
+  if (!index || !match || !geography) return { report: undefined, issues };
+  const matched = matchRegions(map.data, match, index);
+  const report = others ? withNearMatches(matched.report, match, index, others) : matched.report;
+  return {
+    report,
+    issues,
+    ...(!map.points &&
+      !map.encoding.time && { coverage: coverageOf(project, map, geography, matched) }),
+  };
 }
