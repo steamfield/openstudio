@@ -39,6 +39,7 @@ Keep a validated pending request in the originating tab scoped to chart, library
 
 ### Phase 2: Review OpenData handoffs and reopen the approved source
 Scaffold: dcca75bc
+Tag: friction-opendata-phase-2
 Depends on: 1
 
 Demo: Replay the Census example through keyed rows and through a pasted chart. Compare the 12 observations and reader credit after reload. Inspect a reviewed data plan separately in Data and check the project, backup, CSV and embed.
@@ -145,3 +146,13 @@ All gate components passed after reruns. The combined command failed on a runner
 - The assistant work in 72354ba4 passed its ownership check. The later edits to the same files are integration changes on top of that commit. Kept the saved source panel and disclosure. Added a separate completeness line and recorded the actual query result time, so time spent reviewing does not change the reported retrieval time.
 - A simulated response reproduced three more failures. A short row was padded, a non-row disappeared and a reported count of 999 could describe a nine-row plan. Refuse inconsistent shapes before they reach the model preview or author approval. The old test deliberately used 999 to make sure the plan counted the rows. Split it into a contradiction that blocks approval and an absent count that still displays the nine returned rows. A missing truncation flag now means unknown for both the author and model. The real browser replay offered approval only for the structurally valid response and showed unknown completeness. Restoring the old count, short-row, preview and timestamp behavior broke all four regression checks.
 - Opus reviewed cb02b2e4 through 72354ba4. Accepted all three suggestions. Source links use the same URL constructor as other imports, a missing first observation no longer misaligns a numeric sample, and a project or drawing with a spec extension takes the ordinary import path. The new tests caught each original behavior or the equivalent missing guard. All 333 focused data and assistant tests passed and all three built redirect and reload cases passed again.
+
+### QA 16 final checks
+
+- The second Opus review confirmed all six fixes in the snapshot and query paths. It found no new regression.
+- The built editor loaded key storage on first opening a chart. The Data source panel imported two labels from the assistant error module, which imports the key vault. The existing lazy-loading test caught this through the actual scripts downloaded by the browser. After moving the labels to OpenData in `3fe219f5`, all five loading and docking tests, the three OpenData connection cases and 43 focused tests passed. Typecheck and lint passed with the two existing site CSS warnings.
+- Six browser tests exceeded their deadlines on the concurrent Linux CI run. Each passed five times on Linux with the usual timeouts in a smaller run. The full concurrent Linux run remains unverified.
+- The full gate passed eight jobs on the first run. Both remaining jobs passed separately. The affected Playwright group passed all 116 cases after the loading fix. The second Vitest group passed all 7,004 cases on the other Mac. Its ten earlier failures included click and hover deadlines, animation state and demo timing. All ten ran in a 12-case selection on Linux five times with no failures. No retry or timeout settings changed.
+- Across the gate components, 13,189 Vitest tests and 2,018 server tests passed. The site and deployment route checks passed. This verifies the build locally and on the test workers. No production deployment was requested for this phase.
+
+**QA 16 complete** · `friction-opendata-phase-2` at `3fe219f5`. The [tracker](friction-improvements/README.md#progress-and-next-work) keeps QA 13 open for live cancellation and expiry. Product 7 is the next unblocked item.
