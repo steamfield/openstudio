@@ -142,6 +142,10 @@ export default function NewChartSuggest({
         <Notice
           tone={candidates.tone ?? 'danger'}
           title={candidates.error}
+          onDismiss={() => {
+            session.dismissCandidateError();
+            onClear();
+          }}
           actions={
             candidates.retry && (
               <Button

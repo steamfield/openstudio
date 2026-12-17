@@ -32,6 +32,7 @@ import type { EditorState } from '../editor/state/state';
 import { endingCopy, endingDetail, UNEXPECTED_STOP_COPY } from './assistant-copy';
 import { buildSentPreview, buildTurnMessage } from './assistant-preview';
 import type { AssistantView, ReplyProgress, SendContext, SentPreview } from './assistant-session';
+import { chatMode } from './open-data-revision';
 import type { ReplyHost } from './session-host';
 
 interface UndoTarget {
@@ -323,7 +324,9 @@ export function createSessionReply(host: ReplyHost) {
     host.persistRecord();
     host.notify();
 
+    let dataQuestion: string | undefined;
     void runReply({
+      mode: chatMode(beforeReplyProject),
       client,
       model,
       system: SYSTEM_PROMPT,
@@ -359,6 +362,7 @@ export function createSessionReply(host: ReplyHost) {
       .then(
         (result) => {
           if (!state.disposed && state.recordVersion === turn.recordVersion) {
+            dataQuestion = result.dataQuestion;
             return settleReply(turn, result);
           }
         },
@@ -368,7 +372,9 @@ export function createSessionReply(host: ReplyHost) {
           }
         },
       )
-      .finally(() => host.replyFinished(replyId, turn.recordVersion));
+      .finally(() =>
+        host.replyFinished(replyId, turn.recordVersion, interrupted() ? undefined : dataQuestion),
+      );
   }
 
   function undo(replyId: string): boolean {

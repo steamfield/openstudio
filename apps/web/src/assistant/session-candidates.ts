@@ -9,7 +9,7 @@ import type { ProviderId } from '@openstudio/assistant/model-client';
 import { pickedCandidateLabel } from '@openstudio/core/assistant/labels';
 import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import { runOperations } from '../editor/commands/run-operation';
-import { endingCopy } from './assistant-copy';
+import { endingCopy, NEXT_STEP_SUGGEST_REQUEST } from './assistant-copy';
 import { buildTurnMessage } from './assistant-preview';
 import type { AssistantView } from './assistant-session';
 import { type CandidateBuilder, createCandidateBuilder } from './candidate-builder';
@@ -76,6 +76,30 @@ export function createSessionCandidates(host: CandidatesHost) {
     const { ending } = result;
     // Only a reply that ends done finishes the open candidate; otherwise it may be half built.
     if (ending.kind === 'done') builder.finish();
+    if (
+      candidates?.request === NEXT_STEP_SUGGEST_REQUEST &&
+      !builder.finished().length &&
+      (ending.kind === 'limit' || ending.kind === 'done')
+    ) {
+      const local = builder.localSuggestion();
+      const reason =
+        ending.kind === 'done'
+          ? 'The model didn’t suggest a chart.'
+          : ending.which === 'maxTokens'
+            ? 'The model reached its answer length limit.'
+            : 'The model reached the chart suggestion limit.';
+      updateCandidates({
+        running: false,
+        building: undefined,
+        items: local ? [local] : [],
+        error: local
+          ? `${reason} OpenStudio suggested a chart from your columns.`
+          : `${reason} OpenStudio couldn’t find a chart for these columns.`,
+        tone: 'warning',
+        ...(!local && { retry: 'tryAgain' }),
+      });
+      return;
+    }
     if (ending.kind === 'providerError' && ending.error.kind === 'auth') {
       await host.discardRejectedKey(provider);
       if (!current()) return;
@@ -129,8 +153,11 @@ export function createSessionCandidates(host: CandidatesHost) {
     candidates = { request: trimmed, items: [], running: true };
     host.notify();
 
+    const quick = trimmed === NEXT_STEP_SUGGEST_REQUEST;
+    let heading: { title: string; caption: string } | undefined;
+    const tools = editorAssistantTools();
     void runReply({
-      mode: 'candidates',
+      mode: quick ? 'quick-candidates' : 'candidates',
       client,
       model,
       system: SYSTEM_PROMPT,
@@ -140,14 +167,31 @@ export function createSessionCandidates(host: CandidatesHost) {
         withRows && state.organization?.rows !== false,
         trimmed,
       ).text,
-      tools: editorAssistantTools(),
+      tools: quick
+        ? tools.filter(
+            ({ operation }) => operation === 'chartType.choose' || operation === 'text.set',
+          )
+        : tools,
       project: builder.project,
-      apply: builder.apply,
+      async apply(call) {
+        const choice = await builder.apply(call);
+        if (!choice.ok || !quick || !heading || call.name !== 'chartType.choose') return choice;
+        // start_candidate already checked both strings against the request's figures.
+        for (const [key, text] of [
+          ['title', heading.title],
+          ['subtitle', heading.caption],
+        ]) {
+          const applied = await builder.apply({ name: 'text.set', input: { key, text } });
+          if (!applied.ok) return applied;
+        }
+        return choice;
+      },
       sendRows: withRows && state.organization?.rows !== false,
       signal: controller.signal,
       onEvent(event) {
         if (!current() || controller.signal.aborted) return;
         if (event.type === 'candidate') {
+          heading = event;
           builder.open(event.title, event.caption);
           updateCandidates({ building: event.title });
         } else if (event.type === 'usage' && event.costUsd !== undefined) {
@@ -220,9 +264,24 @@ export function createSessionCandidates(host: CandidatesHost) {
     candidates = undefined;
     host.notify();
   }
+  /**
+   * Hides the current error. With no finished charts left to pick, the whole suggestion list
+   * closes; a running suggestion or chat reply keeps going either way.
+   */
+  function dismissCandidateError(): void {
+    if (state.disposed || !candidates?.error) return;
+    if (candidates.items.length === 0 && !candidates.running) {
+      candidates = undefined;
+      host.notify();
+      return;
+    }
+    updateCandidates({});
+  }
+
   return {
     suggestCharts,
     pickCandidate,
+    dismissCandidateError,
     clearCandidates,
     read: () => candidates,
     reset: () => {

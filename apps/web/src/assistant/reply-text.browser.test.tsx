@@ -189,11 +189,31 @@ it('renders CRLF list items and a fenced code block', async () => {
     .toHaveTextContent('code');
 });
 
-it('keeps a markdown table readable as literal text', async () => {
-  const text = '| Name | Value |\n| --- | --- |\n| Apple | 3 |';
-  const answer = await reply(text);
-  expect(visibleText(answer.element())).toBe(text.replaceAll('\n', ' '));
-  await expect.element(answer.getByRole('table')).not.toBeInTheDocument();
+it('renders a markdown table with headers and keeps wide columns inside the reply', async () => {
+  const answer = await reply(
+    '| energy_source | generation_twh | share_of_total_pct |\n|---|---:|---:|\n| Natural Gas | 1869.9 | 42.6 |\n| **Coal** | 652.16 | 14.9 |',
+  );
+  const table = answer.getByRole('table');
+  await expect.element(table).toBeVisible();
+  expect(
+    table
+      .getByRole('columnheader')
+      .elements()
+      .map((cell) => cell.textContent),
+  ).toEqual(['energy_source', 'generation_twh', 'share_of_total_pct']);
+  expect(
+    table
+      .getByRole('cell')
+      .elements()
+      .map((cell) => cell.textContent),
+  ).toEqual(['Natural Gas', '1869.9', '42.6', 'Coal', '652.16', '14.9']);
+  await expect.element(table.getByRole('strong')).toHaveTextContent('Coal');
+  expect(getComputedStyle(table.getByRole('cell', { name: '42.6' }).element()).textAlign).toBe(
+    'right',
+  );
+  const frame = answer.getByRole('group', { name: 'Reply table' }).element();
+  expect(frame.scrollWidth).toBeGreaterThan(frame.clientWidth);
+  expect(answer.element().scrollWidth).toBe(answer.element().clientWidth);
 });
 
 it('sets emphasis in italic, numbers ordered lists and rules block quotes', async () => {
