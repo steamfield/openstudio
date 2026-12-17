@@ -8,8 +8,8 @@ export function svgBounds(svg: string): { width: number; height: number } {
   const width = Number(matches?.[1]),
     height = Number(matches?.[2]);
   if (!Number.isFinite(width) || width <= 0)
-    throw new ProjectFormatError('The chart has no positive, finite image width.');
+    throw new ProjectFormatError('The image has no valid width.');
   if (!Number.isFinite(height) || height <= 0)
-    throw new ProjectFormatError('The chart has no positive, finite image height.');
+    throw new ProjectFormatError('The image has no valid height.');
   return { width, height };
 }

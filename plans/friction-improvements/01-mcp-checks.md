@@ -37,4 +37,4 @@ On 2026-12-17, the OpenData Census line used Inter Variable in the local editor 
 
 A longer title, an authored 630 px height, a table and a map all matched their browser files. The test suite checks explicit sizes and the 1,568 px cap. Without a renderer the report labels its check viewports and declines a settled proof. A withheld or unknown step gets a refusal. Previews leave the file unchanged.
 
-For cross-client comparisons use a named preset. Chart size in the editor follows the preview width. The server has no preview and still uses the saved dimensions or a 768 × 480 frame. Recheck the Phone download case on OpenChart upgrades because the server models the browser's automatic plot budget.
+For cross-client comparisons use a named preset. Chart size in the editor follows the preview width. The server has no preview and still uses the saved dimensions or a 768 × 480 chart frame. A map defaults to 768 × 500 and keeps its 500 px height for Phone. Recheck the Phone download case on OpenChart upgrades because the server models the browser's automatic plot budget.

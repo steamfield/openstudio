@@ -281,7 +281,7 @@ Created Choropleth map "What does your data show?"
 Chart: chart-1
 Revision: 1
 ...
-chart · Layout input 768 x 480 px (fixed). SVG 768 x 480 px. Browser PNG at 1x 768 x 480 px. MCP PNG 1536 x 960 px.
+chart · Layout input 768 x 500 px (fixed). SVG 768 x 500 px. Browser PNG at 1x 768 x 500 px. MCP PNG 1536 x 1000 px.
 Map: 51 regions
 Map warning: 2 data row(s) have no map key.
 ...
@@ -352,7 +352,7 @@ title: "Revenue grew in every region"; 2 lines
 ...
 ```
 
-Read the SVG line for the complete picture, including any space added for the title, notes and footer. The input is the layout budget. The chart-size line assumes the saved dimensions or a 768 by 480 frame. The editor’s Chart size follows its live preview width. Use a named width for comparisons. Phone, Tablet and Desktop let the content set the height unless you saved one. A table always follows its rows. To request a fixed frame for a chart, send `"size":{"width":320,"height":400}` to `render_chart`. Browser PNG dimensions at 1x drop fractional pixels. The MCP image uses up to 2x and caps the longest side at 1,568 px. If the renderer or fonts are unavailable, check the estimate or substitution notice before comparing with a browser download.
+Read the SVG line for the complete picture, including any space added for the title, notes and footer. The input is the layout budget. The chart-size line assumes the saved dimensions or a 768 by 480 frame for charts and 768 by 500 for maps. The editor’s Chart size follows its live preview width. Use a named width for comparisons. Phone, Tablet and Desktop let the content set the height unless you saved one. A table always follows its rows. To request a fixed frame for a chart, send `"size":{"width":320,"height":400}` to `render_chart`. Browser PNG dimensions at 1x drop fractional pixels. The MCP image uses up to 2x and caps the longest side at 1,568 px. If the renderer or fonts are unavailable, check the estimate or substitution notice before comparing with a browser download.
 
 For example, send `{"id":"rates","revision":4,"stepId":"zoom"}` to `check_chart` for the two SVG sizes, then add `"format":"svg","size":"phone"` to the same request in `render_chart`. Omit the step ID for the base picture. The playback checks still validate every destination in their own viewports.
 

@@ -111,7 +111,7 @@ export function regionsOf(svg: string): { name: string; fill: string; noData: bo
 }
 
 export function expectedSvg(project: StudioProject): string {
-  const size = { width: 768, height: 480 };
+  const size = { width: 768, height: 500 };
   const spec = { ...imageSpec(project.spec, DEFAULT_IMAGE_OPTIONS), ...size };
   return renderStaticSVG(spec, {
     ...size,

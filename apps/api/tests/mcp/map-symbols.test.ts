@@ -61,7 +61,7 @@ test('create_chart makes a symbol map from Lat, Lon and Visits on a base map, sa
   });
   if (picture?.type !== 'image') throw new Error('Missing symbol map picture');
   expect(picture.mimeType).toBe('image/png');
-  expect(pngDimensions(picture)).toEqual({ width: 1536, height: 960 });
+  expect(pngDimensions(picture)).toEqual({ width: 1536, height: 1000 });
   const saved = JSON.parse(await stored(folder, 'chart-1'));
   const rows = [
     { City: 'Austin', Lat: 30.27, Lon: -97.74, Visits: 5 },

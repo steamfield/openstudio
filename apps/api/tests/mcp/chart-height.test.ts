@@ -62,7 +62,7 @@ for (const [kind, original, phoneHeight] of [
   }
 
   for (const [name, size, width, height] of [
-    ['default', undefined, 768, 480],
+    ['default', undefined, 768, kind === 'map' ? 500 : 480],
     ['Phone', 'phone', 320, phoneHeight],
   ] as const) {
     test(`MCP Auto ${kind} draws the full ${name} SVG and PNG at ${width} by ${height}`, async () => {

@@ -44,12 +44,9 @@ export function imageFrame(
       mode: 'fixed',
       dimensions: request,
     };
-  if (request === 'chart')
-    return { spec, dimensions: { width, height: chart.height }, mode: 'fixed' };
   const fixed = frame.height ?? spec.height;
-  if (typeof fixed === 'number')
-    return { spec, dimensions: { width, height: fixed }, mode: 'fixed' };
-  if ('type' in spec) throw new OperationInputError('A map image needs a height.');
+  if (request === 'chart' || 'type' in spec || fixed !== undefined)
+    return { spec, dimensions: { width, height: fixed ?? chart.height }, mode: 'fixed' };
   const height =
     spec.display === 'sparkline'
       ? 40

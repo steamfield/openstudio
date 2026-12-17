@@ -58,7 +58,7 @@ test('render_chart and the write picture draw a saved map from an attached copy 
     },
   });
   expect(changed.isError).toBeUndefined();
-  const { image } = await expectedPNG(renamed.project, { width: 768, height: 480 });
+  const { image } = await expectedPNG(renamed.project, { width: 768, height: 500 });
   expect(changed.content.at(-1)).toEqual(image);
   const after = JSON.parse(await stored(folder, 'chart-1'));
   expect(after.spec.geo.features).toEqual(UNATTACHED_TOPOLOGY);
