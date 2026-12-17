@@ -70,7 +70,7 @@ test('the full-storage notice opens the library in a separate tab', async () => 
 
 test('a refused edit leaves the full-storage recovery actions available', async () => {
   const studio = await renderStudio({ hash: '#/data' });
-  const proceed = studio.getByRole('button', { name: 'Proceed', exact: true });
+  const proceed = studio.getByRole('button', { name: 'Choose chart type', exact: true });
   await expect.element(proceed).toBeVisible();
   const primaryFill = getComputedStyle(await proceed.findElement()).backgroundColor;
   failChartWrites();

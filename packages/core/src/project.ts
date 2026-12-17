@@ -7,7 +7,11 @@ import { checkImportSize } from './document';
 import { ImportRefusedError, ProjectFormatError } from './errors';
 import { checkedPreparedSpec, prepareSpec } from './prepare-spec';
 import { withAnnotationIds } from './project-format/annotation-ids';
-import { checkColumnMeta, checkSourceReading } from './project-format/column-meta';
+import {
+  checkColumnMeta,
+  checkColumnTotals,
+  checkSourceReading,
+} from './project-format/column-meta';
 import { isPlainObject } from './project-format/fields';
 import { parseEnvelope } from './project-format/parse';
 import { compactProjectText, MAX_PROJECT_BYTES } from './project-format/saved-text';
@@ -16,8 +20,10 @@ import { APP_VERSION } from './project-format/version';
 import { type Preparation, stepsFromPreparation } from './recipe/legacy';
 import { reshapesRows } from './recipe/order';
 import { runRecipe } from './recipe/run';
+import { stackOutputs } from './recipe/stack';
 import type { RecipeStep } from './recipe/types';
-import { isSupported } from './spec-kind';
+import { isSupported, tableOf } from './spec-kind';
+import { reconcileTotals, rememberDerivedTotals } from './table/total-selection';
 
 export { newProject } from './project-format/new-project';
 export {
@@ -93,11 +99,18 @@ export function parseProject(text: string): StudioProject {
  */
 export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject {
   if (!isSupported(spec)) throw new ProjectFormatError('Choose a chart, map, or table.');
+  if ('type' in spec && spec.type === 'table') {
+    checkColumnTotals(spec.columns);
+    spec = reconcileTotals(project, spec);
+  }
   // A summary or a stack gives the spec rows of another shape, so its fields and key are not the
   // source's and must not replace them.
   const reshaped = reshapesRows(project.recipe);
   const available = new Set(project.spec.data.flatMap(Object.keys));
   const sourceKeys = new Set(project.source.flatMap(Object.keys));
+  const stacked = stackOutputs(project.recipe);
+  for (const key of stacked) sourceKeys.delete(key);
+  project = rememberDerivedTotals(project, tableOf(spec), sourceKeys);
   const sourceColumns =
     'type' in spec && spec.type === 'table'
       ? [
@@ -105,7 +118,8 @@ export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject
           ...spec.columns.filter((column) => sourceKeys.has(column.key)),
           ...(reshaped ? (project.sourceColumns ?? []) : []).filter(
             (column) =>
-              !available.has(column.key) && !spec.columns.some((next) => next.key === column.key),
+              stacked.has(column.key) ||
+              (!available.has(column.key) && !spec.columns.some((next) => next.key === column.key)),
           ),
         ]
       : project.sourceColumns;

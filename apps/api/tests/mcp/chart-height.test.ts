@@ -1,41 +1,14 @@
 import { afterAll, expect, test } from 'bun:test';
 import type { CallToolResult } from '@modelcontextprotocol/server';
-import { resolveTheme } from '@opendata-ai/openchart-core';
-import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
-import { renderStaticPNG } from '@opendata-ai/openchart-vanilla/static-png';
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
-import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { choroplethProject } from '@openstudio/core/test/fixtures/map-geographies';
 import { saveChart } from '../../src/mcp/chart-target';
 import { mcpClient } from '../helpers/mcp-client';
-import { fonts, render } from './render.test-support';
+import { expectedPNG, pngDimensions, render } from './render.test-support';
 
 const fixture = await mcpClient({ era: 'modern', render });
 afterAll(() => fixture.client.close());
-
-async function expectedImage(
-  spec: SupportedSpec,
-  width: number,
-  height: number,
-): Promise<Extract<CallToolResult['content'][number], { type: 'image' }>> {
-  const size = { width, height };
-  const svg = renderStaticSVG(structuredClone(spec), {
-    ...size,
-    darkMode: 'off',
-    measureText: (text, size, weight, family) =>
-      render.measure(text, size, weight, family ?? resolveTheme(spec.theme).fonts.family),
-  });
-  const drawnHeight = Number(/viewBox="0 0 [^ ]+ ([^"]+)"/.exec(svg)?.[1]);
-  const bytes = await renderStaticPNG(structuredClone(spec), {
-    width,
-    height: drawnHeight,
-    scale: Math.min(2, 1568 / Math.max(width, drawnHeight)),
-    fonts,
-    darkMode: 'off',
-  });
-  return { type: 'image', mimeType: 'image/png', data: Buffer.from(bytes).toString('base64') };
-}
 
 function expectDimensions(content: CallToolResult['content'], width: number, height: number) {
   expect(
@@ -45,18 +18,16 @@ function expectDimensions(content: CallToolResult['content'], width: number, hei
   ).toEqual([{ type: 'image', mimeType: 'image/png' }]);
   const picture = content[0];
   if (picture.type !== 'image') throw new Error('Expected a PNG picture');
-  const bytes = Buffer.from(picture.data, 'base64');
   const scale = Math.min(2, 1568 / Math.max(width, height));
-  expect([
-    bytes.subarray(0, 8).toString('hex'),
-    bytes.readUInt32BE(16),
-    bytes.readUInt32BE(20),
-  ]).toEqual(['89504e470d0a1a0a', Math.round(width * scale), Math.round(height * scale)]);
+  expect(pngDimensions(picture)).toEqual({
+    width: Math.round(width * scale),
+    height: Math.round(height * scale),
+  });
 }
 
-for (const [kind, original] of [
-  ['chart', newProject({ ...revenueSpec, chromeLayout: 'subtract' })],
-  ['map', choroplethProject()],
+for (const [kind, original, phoneHeight] of [
+  ['chart', newProject({ ...revenueSpec, chromeLayout: 'subtract' }), 532.25],
+  ['map', choroplethProject(), 500],
 ] as const) {
   for (const [name, size, width, height] of [
     ['default', undefined, 768, 600],
@@ -90,22 +61,29 @@ for (const [kind, original] of [
     });
   }
 
-  for (const [name, size, width] of [
-    ['default', undefined, 768],
-    ['Phone', 'phone', 320],
+  for (const [name, size, width, height] of [
+    ['default', undefined, 768, kind === 'map' ? 500 : 480],
+    ['Phone', 'phone', 320, phoneHeight],
   ] as const) {
-    test(`MCP Auto ${kind} pictures stay byte identical at ${name} size`, async () => {
+    test(`MCP Auto ${kind} draws the full ${name} SVG and PNG at ${width} by ${height}`, async () => {
       const id = `auto-${kind}-${size ?? 'default'}`;
       await saveChart(fixture.context, id, original, { expectedRevision: null });
       const project = await fixture.context.boundaries.attachedCopy(original);
-      const spec = structuredClone(project.spec);
-      if (!('type' in spec) && size === 'phone') delete spec.chromeLayout;
-      const result = await fixture.client.callTool({
-        name: 'render_chart',
-        arguments: { id, ...(size ? { size } : {}) },
+      const { image, svg } = await expectedPNG(project, { width, height }, { preset: size });
+      const draw = (format: 'svg' | 'png') =>
+        fixture.client.callTool({
+          name: 'render_chart',
+          arguments: { id, format, ...(size ? { size } : {}) },
+        });
+      const vector = await draw('svg');
+      expect({ content: vector.content, isError: vector.isError }).toEqual({
+        content: [{ type: 'text', text: svg }],
+        isError: undefined,
       });
-      expect({ content: result.content, isError: result.isError }).toEqual({
-        content: [await expectedImage({ ...spec, width, height: 480 }, width, 480)],
+      const raster = await draw('png');
+      expectDimensions(raster.content, width, height);
+      expect({ content: raster.content, isError: raster.isError }).toEqual({
+        content: [image],
         isError: undefined,
       });
     });

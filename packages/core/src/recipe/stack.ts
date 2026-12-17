@@ -10,6 +10,11 @@ import type { RecipeStep, StackStep } from './types';
 /** A recipe step of kind `stack`. */
 export type StackRecipeStep = Extract<RecipeStep, { kind: 'stack' }>;
 
+/** A stack may reuse a folded input's name, but its output is a different column. */
+export function stackOutputs(recipe: readonly RecipeStep[]): Set<string> {
+  return new Set(recipe.flatMap((step) => (step.kind === 'stack' ? [step.key, step.value] : [])));
+}
+
 /** The identity field a stack writes, before any "_" prefix that keeps it off a real column. */
 const STACK_IDENTITY = '_studioStack';
 

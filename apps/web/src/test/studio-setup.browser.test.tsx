@@ -51,7 +51,7 @@ test('a map opens on its real boundaries with its generated rows colored', async
   const setup = studioSetup({ open: { type: 'choropleth', options: { rows: 12 } }, library: 1 });
   const studio = await renderStudio(setup.options);
   const [row] = setup.open.table.rows;
-  const value = (row['Unemployment rate'] as number).toFixed(2);
+  const value = `${(row['Unemployment rate'] as number).toFixed(1)}%`;
 
   await expect
     .element(

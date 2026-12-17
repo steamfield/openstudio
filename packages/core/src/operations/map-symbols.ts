@@ -12,11 +12,17 @@ import {
   type SymbolColumn,
   symbolColumns,
 } from '../chart-types/symbol-map';
+import { symbolUnits } from '../chart-types/unit-defaults';
 import { fieldType } from '../document';
 import { coordinateColumns } from '../geography/data-checks/coordinate-checks';
 import { featureIndex } from '../geography/feature-index';
 import { matchRegions, suggestMatchColumns } from '../geography/match';
-import { isSymbolMap, keyedOnRegions } from '../geography/predicates';
+import {
+  isSymbolMap,
+  keyedOnRegions,
+  pointColorChannel,
+  pointsShareMapRows,
+} from '../geography/predicates';
 import { sizedPoints } from '../geography/symbol-sizes';
 import type { GeographyMatch, GeographyRef } from '../geography/types';
 import { prepareProject, type StudioProject } from '../project';
@@ -238,7 +244,9 @@ function colored(
   const { field, palette } = color;
   if (columnOf(map, field).numeric) {
     const scale = palette === undefined ? {} : { scale: { scheme: palette } };
-    return { ...rest, color: { field, type: 'quantitative', ...scale } };
+    const previous = pointColorChannel(points);
+    const format = previous?.field === field ? previous.format : undefined;
+    return { ...rest, color: { field, type: 'quantitative', ...scale, ...(format && { format }) } };
   }
   if (palette !== undefined)
     throw new OperationRefusedError(
@@ -272,7 +280,15 @@ function setSymbols(
   const place = input.place ?? (asked ? 'coordinates' : undefined);
   const placedProject = place ? placed(project, place, asked, context, input.placeColumn) : project;
   const { map, points } = requireSymbols(placedProject);
-  const spec = { ...map, points: restyled(map, points, input) };
+  const next = restyled(map, points, input);
+  const changedField = input.sizeField !== undefined || input.color !== undefined;
+  const spec = {
+    ...map,
+    points:
+      changedField && pointsShareMapRows(map, placedProject.geography)
+        ? symbolUnits(next, project.columns)
+        : next,
+  };
   return prepareProject({ ...placedProject, spec }, placedProject.recipe);
 }
 

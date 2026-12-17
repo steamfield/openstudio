@@ -45,7 +45,8 @@ function controls(studio: Studio) {
     data.getByRole('button', { name: 'Filter rows', exact: true }),
     aside.getByRole('button', { name: /Recipe/ }),
     aside.getByRole('button', { name: 'Apply preparation', exact: true }),
-    aside.getByRole('button', { name: 'Proceed', exact: true }),
+    aside.getByRole('button', { name: 'Choose chart type', exact: true }),
+    aside.getByRole('figure', { name: 'Current chart' }),
   ];
 }
 async function full(studio: Studio) {
@@ -87,7 +88,9 @@ test('waiting controls return after pasting data', async () => {
   await expect
     .element(data.getByRole('button', { name: 'Import data', exact: true }))
     .toBeVisible();
-  await expect.element(data.getByRole('button', { name: 'Samples', exact: true })).toBeVisible();
+  await expect
+    .element(data.getByRole('button', { name: 'Open a separate sample', exact: true }))
+    .toBeVisible();
   await expect
     .element(
       data.getByText(

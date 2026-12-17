@@ -2,7 +2,7 @@ import type { CompileOptions } from '@opendata-ai/openchart-core';
 import { resolveTheme } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import type { StudioProject } from '../project';
-import { chartOf, mapOf, tableOf } from '../spec-kind';
+import { chartOf, mapOf, type SupportedSpec } from '../spec-kind';
 import { type PaletteFlag, paletteFlags } from '../theme/checks';
 import { chartReport } from './chart';
 import { mapReport, tableReport } from './table-map';
@@ -25,7 +25,17 @@ export interface RenderReport {
   failure?: { message: string; problems: string[] };
 }
 
+export interface ReportFrame {
+  spec: SupportedSpec;
+  dimensions: { width: number; height: number };
+  /** Visible column positions when details cannot be expanded in a static table. */
+  tableColumns?: number[];
+  caption(bounds?: { width: number; height: number }): string;
+}
+
 export interface SizeReport {
+  /** File information only when the caller requested a prepared image. */
+  image?: string;
   size: ReportSize;
   chrome: {
     part: 'eyebrow' | 'title' | 'subtitle' | 'source' | 'byline' | 'footer';
@@ -69,9 +79,9 @@ export function renderReport(
   project: StudioProject,
   sizes: readonly ReportSize[],
   measure?: MeasureText,
+  resolve?: (size: ReportSize) => ReportFrame,
 ): RenderReport {
   const chart = chartOf(project.spec);
-  const table = tableOf(project.spec);
   const map = mapOf(project.spec);
   const report: RenderReport = {
     kind: chart ? 'chart' : map ? 'map' : 'table',
@@ -88,11 +98,16 @@ export function renderReport(
       return report;
     }
     if (chart) report.paletteFlags = paletteFlags(chart.theme?.colors);
-    const compiled = sizes.map((size) => {
-      if (chart) return chartReport(chart, size, measure);
-      if (table) return tableReport(table, size, measure);
-      if (map) return mapReport(map, project.geography, size, measure);
-      throw new Error('Unsupported visualization kind.');
+    const compiled = sizes.map((viewport) => {
+      const frame = resolve?.(viewport);
+      const spec = frame?.spec ?? project.spec;
+      const size = frame ? { id: viewport.id, ...frame.dimensions } : viewport;
+      const result = compileView(spec, project.geography, size, measure);
+      if (frame) result.report.image = frame.caption(result.bounds);
+      const table = result.report.table;
+      if (table && frame?.tableColumns)
+        table.columns = frame.tableColumns.map((i) => table.columns[i]);
+      return result;
     });
     report.sizes = compiled.map(({ report }) => report);
     report.altText = compiled.find(({ report }) => report.size.id === 'chart')?.altText;
@@ -104,6 +119,17 @@ export function renderReport(
     };
   }
   return report;
+}
+
+function compileView(
+  spec: SupportedSpec,
+  geography: StudioProject['geography'],
+  size: ReportSize,
+  measure?: MeasureText,
+) {
+  if (!('type' in spec)) return chartReport(spec, size, measure);
+  if (spec.type === 'table') return tableReport(spec, size, measure);
+  return mapReport(spec, geography, size, measure);
 }
 
 /** Keep only flags about palette colors some series draws; the rest cannot affect this chart. */

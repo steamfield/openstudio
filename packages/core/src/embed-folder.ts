@@ -47,7 +47,7 @@ export interface EmbedFolderInput {
   entry: string;
   styles: string;
   fonts: EmbedFont[];
-  fallback: { bytes: Uint8Array; width: number; height: number };
+  fallback: { bytes: Uint8Array; width: number; height: number; excerpt?: string };
   /** Present only when Get the data is on. */
   csv?: string;
   /** Where index.html loads runtime.js from; defaults to "runtime/". */
@@ -56,8 +56,6 @@ export interface EmbedFolderInput {
   assetURL?: (path: string, contents: Uint8Array | string) => string;
   /** The local preview's CSP; omitted for portable folders. */
   contentSecurityPolicy?: string;
-  /** The site address the snippets point at; empty keeps the placeholder. */
-  siteAddress?: string;
 }
 
 /** One file in the folder, its path under `<slug>/`. */
@@ -66,10 +64,9 @@ export interface EmbedFolderFile {
   contents: Uint8Array | string;
 }
 
-/** The folder's files and the two snippets. */
+/** Files ready to zip or serve in a local preview. */
 export interface EmbedFolder {
   files: EmbedFolderFile[];
-  snippets: { responsive: string; iframe: string };
 }
 
 function html(value: string): string {
@@ -137,7 +134,7 @@ ${input.contentSecurityPolicy ? `<meta http-equiv="Content-Security-Policy" cont
 ${chart.getTheData && input.csv !== undefined ? `<link rel="alternate" type="text/csv" href="${html(input.assetURL?.('data.csv', input.csv) ?? 'data.csv')}">\n` : ''}</head>
 <body>
 <!-- Serve this page over HTTP to load the chart runtime. -->
-<div id="openstudio-embed"><img src="${html(input.assetURL?.('fallback.png', fallback.bytes) ?? 'fallback.png')}" alt="${html(chart.alt)}" width="${Math.round(fallback.width)}" height="${Math.ceil(fallback.height)}">${sequenceList(chart)}</div>
+<div id="openstudio-embed"><img src="${html(input.assetURL?.('fallback.png', fallback.bytes) ?? 'fallback.png')}" alt="${html(fallback.excerpt ? `${fallback.excerpt} ${chart.alt}` : chart.alt)}" width="${Math.round(fallback.width)}" height="${Math.ceil(fallback.height)}">${sequenceList(chart)}</div>
 <script type="application/json" id="openstudio-chart">${inlineJSON(chart)}</script>
 <script type="module" src="${html(runtimeURL(input.entry))}"></script>
 </body>
@@ -155,14 +152,17 @@ ${chart.getTheData && input.csv !== undefined ? `<link rel="alternate" type="tex
   ];
   return {
     files: files.map((file) => ({ ...file, path: `${slug}/${file.path}` })),
-    snippets: embedSnippets(
-      slug,
-      chart.title,
-      fallback.height + (chart.sequence ? PLAYBACK_HEIGHT : 0),
-      input.siteAddress,
-      chart.getTheData,
-    ),
   };
+}
+
+/** Reserve room for reader controls in addition to the initial interactive drawing. */
+export function embedHeight(
+  chart: Pick<EmbedDocument, 'getTheData' | 'sequence'>,
+  height: number,
+): number {
+  return (
+    height + (chart.sequence ? PLAYBACK_HEIGHT : 0) + (chart.getTheData ? DATA_LINK_ROW_HEIGHT : 0)
+  );
 }
 
 /** Builds only the escaped paste-in code, with a whole-pixel iframe height. @throws Never. */
@@ -172,7 +172,7 @@ export function embedSnippets(
   height: number,
   siteAddress?: string,
   getTheData = false,
-): EmbedFolder['snippets'] {
+): { responsive: string; iframe: string } {
   const site = siteAddress?.trim() || 'https://YOUR-SITE';
   const url = html(`${site.replace(/\/+$/, '')}/${slug}/`);
   return {

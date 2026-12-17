@@ -2,8 +2,11 @@ import { expectUndo as expectUndoStep } from '../../../test/refine-controls';
 /** Column alignment and width, and the table's default sort, sticky first column and totals row, in the rendered editor. */
 
 import { resolveNumberFormatter } from '@opendata-ai/openchart-core';
+import { newProject } from '@openstudio/core/project';
 import { stockPerformance } from '@openstudio/core/samples/data/index';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
+import { goToTab, importTable } from '../../../test/data-step';
 import { renderStudio } from '../../../test/studio';
 import { chooseSample, preview, select } from '../../../test/visualize-step';
 
@@ -68,6 +71,13 @@ function totalsRow(studio: Studio) {
     .filter({ hasText: /^Total/ });
 }
 
+function totalCells(studio: Studio) {
+  return totalsRow(studio)
+    .getByRole('gridcell')
+    .elements()
+    .map((cell) => cell.textContent);
+}
+
 /** Opens the Ticker column's controls. */
 async function openTickerColumn(studio: Studio) {
   await studio
@@ -94,16 +104,36 @@ async function openSample() {
   return studio;
 }
 
-test('Alignment Center centers the Ticker header and cells, and Automatic returns them to left', async () => {
+test('Alignment fits all four choices and the arrow keys move focus with the column alignment', async () => {
   const studio = await openSample();
   await openTickerColumn(studio);
   expect(await tickerColumnStyle(studio, 'textAlign')).toEqual(Array(11).fill('left'));
 
-  await chooseSegment(studio, 'Alignment', 'Center');
+  const group = studio.getByRole('radiogroup', { name: 'Alignment', exact: true });
+  const frame = (await group.findElement()).getBoundingClientRect();
+  for (const name of ['Automatic', 'Left', 'Center', 'Right']) {
+    const bounds = group.getByText(name, { exact: true }).element().getBoundingClientRect();
+    expect(bounds.left).toBeGreaterThanOrEqual(frame.left);
+    expect(bounds.right).toBeLessThanOrEqual(frame.right);
+  }
+
+  await group.getByText('Left', { exact: true }).click();
+  await expect.element(group.getByRole('radio', { name: 'Left' })).toBeChecked();
+  await expectUndoStep(studio, 'Align the Ticker column left');
+  await studio.userEvent.keyboard('{ArrowRight}');
+  await expect.element(group.getByRole('radio', { name: 'Center' })).toHaveFocus();
+  await expect.element(group.getByRole('radio', { name: 'Center' })).toBeChecked();
   await expect.poll(() => tickerColumnStyle(studio, 'textAlign')).toEqual(Array(11).fill('center'));
   await expectUndoStep(studio, 'Align the Ticker column center');
 
-  await chooseSegment(studio, 'Alignment', 'Automatic');
+  await studio.userEvent.keyboard('{ArrowRight}');
+  await expect.element(group.getByRole('radio', { name: 'Right' })).toHaveFocus();
+  await expect.element(group.getByRole('radio', { name: 'Right' })).toBeChecked();
+  await expect.poll(() => tickerColumnStyle(studio, 'textAlign')).toEqual(Array(11).fill('right'));
+  await expectUndoStep(studio, 'Align the Ticker column right');
+  await studio.userEvent.keyboard('{ArrowRight}');
+  await expect.element(group.getByRole('radio', { name: 'Automatic' })).toHaveFocus();
+  await expect.element(group.getByRole('radio', { name: 'Automatic' })).toBeChecked();
   await expect.poll(() => tickerColumnStyle(studio, 'textAlign')).toEqual(Array(11).fill('left'));
   await expectUndoStep(studio, 'Use the automatic alignment for the Ticker column');
 });
@@ -244,4 +274,136 @@ test('Totals row adds a Total row with the summed prices and is removed when unt
   await studio.userEvent.keyboard(' ');
   await expect.element(totalsRow(studio)).not.toBeInTheDocument();
   await expectUndoStep(studio, 'Hide the totals row');
+});
+
+test('Choosing Trips excludes route numbers and rates from the total even while searching', async () => {
+  const studio = await renderStudio();
+  await importTable(
+    studio,
+    `Route,Neighborhood,Trips,On time,Average delay
+7,River Grove,1200,92%,3.1
+19,Downtown,800,94%,2.6
+21,Westwood,120,78%,7.2
+36,Meadow Park,700,90%,4.4
+44,South Village,1334,95%,2.1
+62,North Hills,754,88%,3.4
+71,Oak Forest,899,97%,1.1
+83,Highland Heights,500,84%,5.4`,
+  );
+  await goToTab(studio, 'Refine');
+  const panel = studio.getByRole('tabpanel');
+  await panel.getByText('Let readers search', { exact: true }).click();
+  await expectUndoStep(studio, 'Show table search');
+  await select(studio, /Rows per page$/, '5');
+  await expectUndoStep(studio, 'Show 5 rows per page');
+  await panel.getByText('Totals row', { exact: true }).click();
+  await expectUndoStep(studio, 'Show a totals row');
+  const sums = panel.getByRole('group', { name: 'Columns to sum' });
+  await expect.element(sums).toBeVisible();
+  await expect
+    .element(panel.getByRole('checkbox', { name: 'Totals row' }))
+    .toHaveAccessibleDescription(
+      'Sums include matching rows across all pages. Adding rates or numeric IDs can be misleading.',
+    );
+  const checked = () =>
+    sums
+      .getByRole('checkbox', { checked: true })
+      .elements()
+      .map((box) => (box instanceof HTMLInputElement ? box.labels?.[0]?.textContent : null));
+  await expect.poll(checked).toEqual(['Route', 'Trips', 'On time', 'Average delay']);
+  for (const field of ['Route', 'On time', 'Average delay']) {
+    await sums.getByText(field, { exact: true }).click();
+    await expectUndoStep(studio, 'Choose columns to total');
+  }
+  await expect.poll(checked).toEqual(['Trips']);
+
+  // The second page, a search and its removal must all keep the same selected sum.
+  const chart = preview(studio);
+  const total = () => totalCells(studio);
+  await chart.getByRole('button', { name: 'Next page' }).click();
+  await expect.element(chart.getByText('Showing 6-8 of 8')).toBeVisible();
+  await expect.poll(total).toEqual(['Total', '', '6,307', '', '']);
+  const search = chart.getByRole('searchbox', { name: 'Search table' });
+  await search.fill('Downtown');
+  const match = chart.getByText('1 matching row', { exact: true });
+  await expect.element(match).toBeVisible();
+  await expect.poll(total).toEqual(['Total', '', '800', '', '']);
+  await search.clear();
+  await expect.poll(total).toEqual(['Total', '', '6,307', '', '']);
+  await expect.element(match).not.toBeInTheDocument();
+  await expectUndoStep(studio, 'Choose columns to total');
+});
+
+test('Identical headings keep distinct sums and clearing the last one hides the row', async () => {
+  const spec = tableSpec(
+    [
+      { Stop: 'West', Trips: 20 },
+      { Stop: 'East', Trips: 40 },
+    ],
+    {
+      chrome: { title: 'Boardings' },
+      columns: [{ key: 'Stop' }, { key: 'Trips' }, { key: 'Trips', total: false }],
+      totalRow: true,
+    },
+  );
+  const studio = await renderStudio({ project: newProject(spec) });
+  const sums = studio.getByRole('group', { name: 'Columns to sum' });
+  const first = sums.getByText('Trips (column 2)', { exact: true });
+  const second = sums.getByText('Trips (column 3)', { exact: true });
+  const cells = () => totalCells(studio);
+  await expect.poll(cells).toEqual(['Total', '60', '']);
+  // Move the sum to the second instance before turning the only remaining sum off.
+  await second.click();
+  await expectUndoStep(studio, 'Choose columns to total');
+  await expect.poll(cells).toEqual(['Total', '60', '60']);
+  await first.click();
+  await expectUndoStep(studio, 'Choose columns to total');
+  await expect.poll(cells).toEqual(['Total', '', '60']);
+  await second.click();
+  await expectUndoStep(studio, 'Hide the totals row');
+  await expect.element(totalsRow(studio)).not.toBeInTheDocument();
+  await expect.element(studio.getByRole('checkbox', { name: 'Totals row' })).not.toBeChecked();
+});
+
+test('Hiding the only sum offers another choice before a totals row can return', async () => {
+  const spec = tableSpec(
+    [
+      { Stop: 'West', Trips: 20, Miles: 80 },
+      { Stop: 'East', Trips: 40, Miles: 60 },
+    ],
+    {
+      chrome: { title: 'Routes' },
+      columns: [
+        { key: 'Stop', total: false },
+        { key: 'Trips', total: true },
+        { key: 'Miles', total: false },
+      ],
+      totalRow: true,
+    },
+  );
+  const studio = await renderStudio({ project: newProject(spec) });
+  const toggle = studio.getByRole('checkbox', { name: 'Totals row' });
+  await expect.poll(() => totalCells(studio)).toEqual(['Total', '60', '']);
+  // Enter the Columns grid through its first row, then move past the drag handle.
+  const list = studio.getByRole('grid', { name: 'Columns', exact: true });
+  (await list.getByRole('row', { name: 'Stop', exact: true }).findElement()).focus();
+  await studio.userEvent.keyboard('{ArrowDown}{ArrowRight}{ArrowRight}');
+  await expect.element(list.getByRole('checkbox', { name: 'Show Trips' })).toHaveFocus();
+  await studio.userEvent.keyboard(' ');
+  await expectUndoStep(studio, 'Hide the Trips column');
+  await expect.element(totalsRow(studio)).not.toBeInTheDocument();
+  await expect.element(toggle).not.toBeChecked();
+  await expect.element(toggle).toBeDisabled();
+  await expect
+    .element(toggle)
+    .toHaveAccessibleDescription(
+      'Choose a column below to show totals. Adding rates or numeric IDs can be misleading.',
+    );
+  const sums = studio.getByRole('group', { name: 'Columns to sum' });
+  await expect.element(sums.getByRole('checkbox', { name: 'Miles' })).not.toBeChecked();
+  await sums.getByText('Miles', { exact: true }).click();
+  await expectUndoStep(studio, 'Choose columns to total');
+  await expect.element(toggle).toBeChecked();
+  await expect.element(toggle).toBeEnabled();
+  await expect.poll(() => totalCells(studio)).toEqual(['Total', '140']);
 });

@@ -29,9 +29,12 @@ export function ColumnAlignField({ spec, index }: ColumnAlignFieldProps): JSX.El
   const ref = formatRef({ kind: 'column', field: column.key });
 
   return (
-    <Field label="Alignment">
+    <Field label="Alignment" layout="stack">
       <Segmented
         label="Alignment"
+        fullWidth
+        compact
+        wrap
         options={ALIGNMENT_OPTIONS}
         value={column.align ?? 'auto'}
         onChange={(align) =>

@@ -1,6 +1,6 @@
 /** Columns operations with several Values columns. */
 import { describe, expect, it } from 'vitest';
-import { run } from '../../test/fixtures/operation-assertions';
+import { applyOk, run } from '../../test/fixtures/operation-assertions';
 import { readAssignment } from '../chart-types/assign';
 import { newChartFromText } from '../new-chart';
 import { runRecipe } from '../recipe/run';
@@ -288,4 +288,27 @@ describe('Several Values', () => {
       color: { field: 'Series', type: 'nominal' },
     });
   });
+});
+
+it('uses the shared unit of stacked Values until a differently measured field joins them', () => {
+  const line = wideLine('Year,Apple,Microsoft,Share\n2023,$10,$12,80%\n2024,$12,$14,90%');
+  const dollars = applyOk(line, 'columns.set', { role: 'values', columns: ['Apple', 'Microsoft'] });
+  expect(dollars.label).toBe('Show Apple and Microsoft as values');
+  expect(encoding(dollars.project).y).toEqual({
+    field: 'Value',
+    type: 'quantitative',
+    format: 'currency',
+  });
+  const mixed = applyOk(dollars.project, 'columns.set', {
+    role: 'values',
+    columns: ['Apple', 'Share'],
+  });
+  expect(mixed.label).toBe('Show Apple and Share as values');
+  expect(encoding(mixed.project).y).toEqual({ field: 'Value', type: 'quantitative' });
+  expect(mixed.project.spec.data.map((row) => [row.Series, row.Value])).toEqual([
+    ['Apple', 10],
+    ['Share', 80],
+    ['Apple', 12],
+    ['Share', 90],
+  ]);
 });

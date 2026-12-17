@@ -12,11 +12,13 @@ import {
   EDITOR_LINK,
   folderStore,
   LOAD_FAILURE,
+  MAP_CAPTIONS,
   outcome,
   stored,
   textOf,
   unreachable,
 } from './map-loader.test-support';
+import { pngDimensions } from './render.test-support';
 
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup();
@@ -25,16 +27,14 @@ afterEach(async () => {
 const SYMBOLS_CSV = 'City,Lat,Lon,Visits\nAustin,30.27,-97.74,5\nBoston,42.36,-71.06,9';
 
 /** The chart and phone sections of a US states symbol map report: 51 regions and no warning. */
-const symbolSizes = (['chart (768 x 480 px)', 'phone (320 x 400 px)'] as const)
-  .map((size) =>
-    [
-      size,
-      'title: "What does your data show?"; 1 line',
-      'Legend: "Visits", "9", "2"',
-      'Map: 51 regions',
-    ].join('\n'),
-  )
-  .join('\n\n');
+const symbolSizes = MAP_CAPTIONS.map((size) =>
+  [
+    size,
+    'title: "What does your data show?"; 1 line',
+    'Legend: "Visits", "9", "2"',
+    'Map: 51 regions',
+  ].join('\n'),
+).join('\n\n');
 
 test('create_chart makes a symbol map from Lat, Lon and Visits on a base map, saved without boundaries or Region id and with the rows once', async () => {
   const { folder, store } = await folderStore();
@@ -43,9 +43,11 @@ test('create_chart makes a symbol map from Lat, Lon and Visits on a base map, sa
     name: 'create_chart',
     arguments: { csv: SYMBOLS_CSV, type: 'symbolMap', geography: 'us-states' },
   });
-  expect(created.content).toHaveLength(2);
-  expect(outcome({ ...created, content: [(created.content as unknown[])[0]] })).toEqual({
-    isError: undefined,
+  const [receipt, picture, ...rest] = created.content;
+  expect(created.isError).toBeUndefined();
+  expect(rest).toEqual([]);
+  expect(receipt).toEqual({
+    type: 'text',
     text: [
       'Created Symbol map "What does your data show?"',
       'Theme: Clarity, as new charts start. Change it with the theme operations.',
@@ -57,6 +59,9 @@ test('create_chart makes a symbol map from Lat, Lon and Visits on a base map, sa
       symbolSizes,
     ].join('\n\n'),
   });
+  if (picture?.type !== 'image') throw new Error('Missing symbol map picture');
+  expect(picture.mimeType).toBe('image/png');
+  expect(pngDimensions(picture)).toEqual({ width: 1536, height: 1000 });
   const saved = JSON.parse(await stored(folder, 'chart-1'));
   const rows = [
     { City: 'Austin', Lat: 30.27, Lon: -97.74, Visits: 5 },
@@ -304,7 +309,7 @@ test('region symbols in the same place keep both markers without choropleth repa
   });
   expect(textOf(created).split('\n\n').slice(-4)).toEqual([
     'Map showing 51 regions with 3 point markers',
-    ...['chart (768 x 480 px)', 'phone (320 x 400 px)'].map((size) =>
+    ...MAP_CAPTIONS.map((size) =>
       [
         size,
         'title: "What does your data show?"; 1 line',

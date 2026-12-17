@@ -1,12 +1,20 @@
 /** Columns operations through the public registry, plus small multiples. */
+import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
 import { describe, expect, it } from 'vitest';
-import { run } from '../../test/fixtures/operation-assertions';
+import { applyOk, run } from '../../test/fixtures/operation-assertions';
 import { rates, ratesTable } from '../../test/fixtures/phase-3-projects';
 import { readAssignment } from '../chart-types/assign';
 import { chartTypeDef } from '../chart-types/registry';
 import type { ColumnAssignment, GalleryTypeId, RoleId } from '../chart-types/types';
 import { CompositionError } from '../composition';
-import { newProject, type StudioProject, updateSpec } from '../project';
+import { newChartFromText } from '../new-chart';
+import {
+  newProject,
+  parseProject,
+  type StudioProject,
+  serializeProject,
+  updateSpec,
+} from '../project';
 import { encoding, line, stackedLine, stackedPie, wideLine } from './columns.test-support';
 
 function choose(type: GalleryTypeId, assignment: ColumnAssignment): StudioProject {
@@ -349,5 +357,68 @@ describe('Small multiples', () => {
       reason: 'refused',
       message: 'Choose a Group by column or several Values first.',
     });
+  });
+});
+
+describe('Units on new charts', () => {
+  it('draws dollars on compact Sales ticks in the first suggestion without changing the amounts', () => {
+    const table = newChartFromText(
+      'Month\tBranch\tSales\tStaff note\n2025-01\tNorth\t$1,200\tFollow up\n2025-02\tNorth\t$1,400\tInternal\n2025-03\tNorth\t$1,550\tDraft',
+    );
+    const line = applyOk(table, 'chartType.applyFirstSuggestion', {});
+    expect(line.label).toBe('Change chart type to Line');
+    const svg = renderStaticSVG(structuredClone(line.project.spec), { width: 600, height: 400 });
+    const labels = Array.from(svg.matchAll(/<text[^>]*>(.*?)<\/text>/g), (match) =>
+      match[1].replace(/<[^>]+>/g, ''),
+    );
+    expect(labels.filter((label) => label.endsWith('k'))).toEqual([
+      '$1.2k',
+      '$1.25k',
+      '$1.3k',
+      '$1.35k',
+      '$1.4k',
+      '$1.45k',
+      '$1.5k',
+      '$1.55k',
+    ]);
+    expect(line.project.spec.data.map((row) => row.Sales)).toEqual([1200, 1400, 1550]);
+    expect(line.project.spec.data).toEqual(table.source);
+  });
+
+  it('restores the table format after reassignment and keeps an authored axis format on reopen and rotation', () => {
+    const table = newChartFromText('Area,Trips,Rate\nEast,20,92%\nWest,30,94%');
+    const custom = applyOk(table, 'tableColumn.setFormat', { ref: 'column:Trips', format: '.1f' });
+    expect(custom.label).toBe('Set the Trips column format to “.1f”');
+    const bar = applyOk(custom.project, 'chartType.choose', {
+      type: 'bar',
+      assignment: { labels: ['Area'], values: ['Trips'] },
+    });
+    expect(bar.label).toBe('Change chart type to Bar');
+    const rate = applyOk(bar.project, 'columns.set', { role: 'values', columns: ['Rate'] });
+    expect(rate.label).toBe('Show Rate as values');
+    expect(encoding(rate.project).x).toEqual({
+      field: 'Rate',
+      type: 'quantitative',
+      format: '.1f%',
+    });
+    const authored = applyOk(rate.project, 'axis.setFormat', { axis: 'x', format: '.2f' });
+    expect(authored.label).toBe('Set the horizontal axis format to “.2f”');
+    const reopened = parseProject(serializeProject(authored.project));
+    expect(reopened).toEqual(authored.project);
+    const rotated = applyOk(reopened, 'chartType.choose', { type: 'column' });
+    expect(rotated.label).toBe('Change chart type to Column');
+    expect(encoding(rotated.project).y).toEqual({
+      field: 'Rate',
+      type: 'quantitative',
+      format: '.2f',
+      axis: { format: '.2f' },
+    });
+    const restored = applyOk(rotated.project, 'chartType.choose', { type: 'table' });
+    expect(restored.label).toBe('Change chart type to Table');
+    expect(restored.project.sourceColumns).toEqual([
+      { key: 'Area', label: 'Area', sortable: true, priority: 1 },
+      { key: 'Trips', label: 'Trips', sortable: true, priority: 1, format: '.1f' },
+      { key: 'Rate', label: 'Rate', sortable: true, priority: 2, format: '.1f%' },
+    ]);
   });
 });

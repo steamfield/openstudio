@@ -16,6 +16,8 @@ export interface TileGridProps<K extends string> {
     thumbnail: ReactNode;
     hint?: string;
     disabledReason?: string;
+    /** A message describing a failed press. Interactive recovery controls belong outside the grid. */
+    feedback?: { descriptionId: string; content?: ReactNode };
     /** True for a tile that opens a dialog to finish the choice, such as a map's geography picker. */
     opensDialog?: boolean;
   }[];
@@ -79,7 +81,7 @@ function TileRow<K extends string>({
           {...props}
           aria-disabled={isDisabled}
           aria-haspopup={tile.opensDialog ? 'dialog' : undefined}
-          aria-describedby={isDisabled ? descriptionId : undefined}
+          aria-describedby={isDisabled ? descriptionId : tile.feedback?.descriptionId}
         />
       )}
     >
@@ -90,6 +92,7 @@ function TileRow<K extends string>({
         captionId={descriptionId}
         hideCaption
       />
+      {tile.feedback?.content}
     </GridListItem>
   );
 }

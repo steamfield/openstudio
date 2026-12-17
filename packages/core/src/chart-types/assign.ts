@@ -63,12 +63,38 @@ function keptAssignment(
   return assignment;
 }
 
-function firstUnassigned(role: RoleDef, profile: ColumnProfile, assigned: Set<string>) {
+// Distinct integers alone are also common for real measures such as visits.
+function likelyIdentifier(field: string, rows: readonly DataRow[]): boolean {
+  if (
+    rows.length < 2 ||
+    !/^(?:route|zip(?: code)?|(?:.*[ _-])?(?:id|identifier|code))$/i.test(field.trim())
+  )
+    return false;
+  const seen = new Set<number>();
+  for (const row of rows) {
+    const value = row[field];
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || seen.has(value)) return false;
+    seen.add(value);
+  }
+  return true;
+}
+
+function firstUnassigned(
+  role: RoleDef,
+  profile: ColumnProfile,
+  assigned: Set<string>,
+  rows: readonly DataRow[],
+) {
   for (const type of role.accepts) {
-    const column = profile.columns.find(
+    const available = profile.columns.filter(
       (column) => column.type === type && !assigned.has(column.field),
     );
-    if (column) return column.field;
+    if (!available.length) continue;
+    if (type === 'number' && role.id !== 'labels' && available.length > 1) {
+      const measure = available.find(({ field }) => !likelyIdentifier(field, rows));
+      if (measure) return measure.field;
+    }
+    return available[0].field;
   }
   return undefined;
 }
@@ -106,7 +132,7 @@ export function autoAssign(
   for (const role of def.roles) {
     if (role.id === 'groupBy' && (assignment.values?.length ?? 0) > 1) continue;
     if (assignment[role.id]?.length || role.min < 1) continue;
-    const field = firstUnassigned(role, profile, assigned);
+    const field = firstUnassigned(role, profile, assigned, rows);
     if (field === undefined) continue;
     assignment[role.id] = [field];
     assigned.add(field);

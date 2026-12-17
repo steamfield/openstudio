@@ -40,6 +40,13 @@ const SEPARATOR_CANDIDATES: readonly Separators[] = [
 ];
 
 const CURRENCY = String.raw`(?:\$|€|£|¥|₹|USD|EUR|GBP|JPY|CHF|CAD|AUD)`;
+const CURRENCY_UNIT = new RegExp(`^${CURRENCY}$`);
+
+/** Whether the whole unit is a currency symbol or code recognized by the number reader. */
+export function isCurrency(unit: string): boolean {
+  return CURRENCY_UNIT.test(unit);
+}
+
 const SPACE_CHARS = '[ \\u00a0\\u202f]';
 /** A currency before the number, with the space after it kept as written. */
 const PREFIX_AFFIX = new RegExp(`^${CURRENCY}[ \\u00a0]?`);

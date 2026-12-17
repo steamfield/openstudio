@@ -16,6 +16,7 @@ import { uploadedChoropleth } from '@openstudio/geography/test/uploaded-project'
 import { saveChart } from '../../src/mcp/chart-target';
 import { mapWeight, pictureLeftOut, WRITE_PICTURE_LIMIT } from '../../src/mcp/map-weight';
 import { mcpClient } from '../helpers/mcp-client';
+import { textOf } from '../helpers/mcp-results';
 import { render } from './render.test-support';
 
 /** A 20-row ward choropleth on an uploaded file whose text is `text`. */
@@ -113,4 +114,22 @@ test('render_chart refuses a map past 10,000 shapes, with the sentence that says
       /^This map draws 10,001 shapes from [\d.]+ MB of boundaries, more than the server draws \(10,000 shapes or 10 MB\)\. Export its image from the editor instead\.$/,
     ),
   });
+});
+
+test('check_chart labels both viewports when a map exceeds the rendering limit', async () => {
+  const client = await clientWith(wardMap(wardGrid({ shapes: 10_001 })));
+  try {
+    const checked = await client.callTool({ name: 'check_chart', arguments: { id: 'chart-1' } });
+    expect(textOf(checked).split('\n\n').slice(3, 5)).toEqual(
+      ['chart (768 x 480 px check viewport)', 'phone (320 x 400 px check viewport)'].map(
+        (size) =>
+          `${size}. Image unavailable. This map draws 10,001 shapes from 2.1 MB of boundaries, more than the server draws (10,000 shapes or 10 MB). Export its image from the editor instead.
+title: "Rate by ward"; 1 line
+Legend: "Rate", "5", "10", "15", "No data"
+Map: 10001 regions`,
+      ),
+    );
+  } finally {
+    await client.close();
+  }
 });

@@ -1,4 +1,5 @@
 /** Bundled real fonts and OpenChart image expectations shared by MCP picture contracts. */
+import { expect } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { resolveTheme } from '@opendata-ai/openchart-core';
@@ -17,6 +18,14 @@ export const fonts: StaticFont[] = await Promise.all(
 );
 export const render = createRenderDeps(fonts);
 
+type Image = Extract<CallToolResult['content'][number], { type: 'image' }>;
+
+export function pngDimensions(image: Image) {
+  const bytes = Buffer.from(image.data, 'base64');
+  expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+}
+
 export async function expectedPNG(
   project: StudioProject,
   size: { width: number; height: number },
@@ -30,29 +39,34 @@ export async function expectedPNG(
     fixed?: boolean;
   } = {},
 ) {
-  const spec = imageSpec(
-    { ...project.spec, ...size, ...(fixed ? { chromeLayout: 'subtract' } : {}) },
-    { ...DEFAULT_IMAGE_OPTIONS, size: { preset } },
-  );
-  const svg = renderStaticSVG(spec, {
+  // Apply the preset before supplying a height. A host budget is not an authored height.
+  const published = imageSpec(project.spec, { ...DEFAULT_IMAGE_OPTIONS, size: { preset } });
+  const spec = {
+    ...published,
+    ...size,
+    ...(fixed ? { chromeLayout: 'subtract' as const } : {}),
+  };
+  const svg = renderStaticSVG(structuredClone(spec), {
     ...size,
     darkMode: dark ? 'force' : 'off',
     measureText: (text, size, weight, family) =>
       render.measure(text, size, weight, family ?? resolveTheme(spec.theme).fonts.family),
   });
-  const height = Number(/viewBox="0 0 [^ ]+ ([^"]+)"/.exec(svg)?.[1]);
-  const scale = Math.min(2, 1568 / Math.max(size.width, height));
+  const [, w, h] = /viewBox="0 0 ([^ ]+) ([^"]+)"/.exec(svg) ?? [];
+  const width = Number(w),
+    height = Number(h);
+  const scale = Math.min(2, 1568 / Math.max(width, height));
   const bytes = await renderStaticPNG(spec, {
-    width: size.width,
+    width,
     height,
     scale,
     fonts,
     darkMode: dark ? 'force' : 'off',
   });
-  const image: Extract<CallToolResult['content'][number], { type: 'image' }> = {
+  const image: Image = {
     type: 'image',
     mimeType: 'image/png',
     data: Buffer.from(bytes).toString('base64'),
   };
-  return { image, height, scale };
+  return { image, svg };
 }

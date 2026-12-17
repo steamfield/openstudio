@@ -11,6 +11,93 @@ import { preview, readDocument, type Studio } from '../../../test/visualize-step
 
 const help = 'Choose several columns to draw one series for each.';
 
+const states = 'State,2023,2024\nMaryland,98461,101652\nUtah,91750,93421';
+const compare = 'Compare 2023 and 2024 in Grouped bar';
+
+/** Reads all the plotted observations, including each series name when grouped. */
+function stateBars(studio: Studio) {
+  return preview(studio)
+    .getByLabelText(/^(Maryland|Utah)[,:]/)
+    .elements()
+    .map((bar) => bar.getAttribute('aria-label'))
+    .sort();
+}
+
+test('comparing two years draws both values by State and Undo restores the chosen Bar value', async () => {
+  const studio = await renderStudio();
+  await importData(studio, states);
+  await goToTab(studio, 'Chart type');
+  await expect.element(values(studio)).toHaveTextContent('2023');
+  // Start from a replacement to prove comparison keeps the source order and Undo keeps the edit.
+  await choose(studio, 'Values', '2024');
+  const before = await readDocument(studio);
+  const original = ['Maryland: 101.7k', 'Utah: 93.4k'];
+  await expect.poll(() => stateBars(studio)).toEqual(original);
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toHaveAccessibleDescription('Show 2024 as values');
+  await studio.getByRole('button', { name: compare, exact: true }).click();
+  const bars = studio.getByRole('grid', { name: 'Bars', exact: true });
+  await expect
+    .element(bars.getByRole('row', { selected: true }))
+    .toHaveAccessibleName('Grouped bar');
+  await expect.element(values(studio)).toHaveTextContent('2023, 2024');
+  await expect.element(values(studio)).toHaveAccessibleDescription(help);
+  await expect
+    .poll(() => stateBars(studio))
+    .toEqual([
+      'Maryland, 2023: 98.5k',
+      'Maryland, 2024: 101.7k',
+      'Utah, 2023: 91.8k',
+      'Utah, 2024: 93.4k',
+    ]);
+  await expect.element(undo).toHaveAccessibleDescription('Change chart type to Grouped bar');
+  await undo.click();
+  await expect.element(undo).toHaveAccessibleDescription('Show 2024 as values');
+  await expect.poll(() => stateBars(studio)).toEqual(original);
+  expect(await readDocument(studio)).toEqual(before);
+});
+
+test('choosing a second measure for Grouped bar keeps the selected labels and excludes other numbers', async () => {
+  const studio = await renderStudio();
+  await importData(studio, 'District,State,2022,2023,2024\nA,Maryland,10,12,14\nB,Utah,9,11,13');
+  await goToTab(studio, 'Chart type');
+  await choose(studio, 'Labels', 'State');
+  await choose(studio, 'Values', '2023');
+  const before = await readDocument(studio);
+  await choose(studio, 'Compare with', '2024');
+  await expect
+    .poll(() => stateBars(studio))
+    .toEqual(['Maryland, 2023: 12', 'Maryland, 2024: 14', 'Utah, 2023: 11', 'Utah, 2024: 13']);
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toHaveAccessibleDescription('Change chart type to Grouped bar');
+  await undo.click();
+  expect(await readDocument(studio)).toEqual(before);
+});
+
+test('canceling a comparison keeps the highlighted bar and the original history', async () => {
+  const studio = await renderStudio();
+  await importData(studio, states);
+  await goToTab(studio, 'Refine');
+  await studio
+    .getByRole('radiogroup', { name: 'Color by', exact: true })
+    .getByText('Highlight', { exact: true })
+    .click();
+  await choose(studio, 'Highlighted bar', 'Utah');
+  await goToTab(studio, 'Chart type');
+  const before = await readDocument(studio);
+  await studio.getByRole('button', { name: compare, exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Switch to Grouped bar?' });
+  await expect
+    .element(dialog.getByText('Removes the highlight on Utah.', { exact: true }))
+    .toBeVisible();
+  await dialog.getByRole('button', { name: 'Keep current' }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Highlight Utah');
+  expect(await readDocument(studio)).toEqual(before);
+});
+
 async function openLine() {
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, wide);
@@ -249,8 +336,11 @@ test('Pie with five Values and the switch on draws five pies', async () => {
 
 test('Values help text and the multi-select checked state read back after leaving and returning to the tab', async () => {
   const studio = await openLine();
+  const groupBy = studio.getByRole('tabpanel').getByRole('button', { name: /Group by$/ });
+  await expect.element(groupBy).toHaveTextContent('None');
   await expect.element(values(studio)).toHaveAccessibleDescription(help);
   await toggleCompanies(studio, ['Microsoft', 'Amazon']);
+  await expect.element(groupBy).not.toBeInTheDocument();
   const selected = ['Apple', 'Microsoft', 'Amazon'];
   await expectChecked(studio, selected);
   await goToTab(studio, 'Refine');
@@ -259,6 +349,10 @@ test('Values help text and the multi-select checked state read back after leavin
   await expect.element(values(studio)).toHaveAccessibleDescription(help);
   await expectChecked(studio, selected);
   await expectLines(studio, selected);
+  await expect.element(groupBy).not.toBeInTheDocument();
+  await toggleCompanies(studio, ['Microsoft', 'Amazon']);
+  await expect.element(values(studio)).toHaveTextContent('Apple');
+  await expect.element(groupBy).toHaveTextContent('None');
 });
 
 test('Small multiples also splits an existing Group by with one Values column; switching off combines it', async () => {
@@ -314,6 +408,9 @@ describe('empty selections and refused Values edits', () => {
     const studio = await renderStudio();
     await importData(studio, JSON.stringify(rates));
     await goToTab(studio, 'Chart type');
+    await expect
+      .element(values(studio))
+      .toHaveAccessibleDescription('Choose one column. Changing it replaces the current value.');
     const before = await readDocument(studio);
     await choose(studio, 'Values', 'Revenue');
     expect(chartOf(await readDocument(studio))?.encoding).toEqual({
@@ -325,6 +422,7 @@ describe('empty selections and refused Values edits', () => {
     await undo.click();
     expect(await readDocument(studio)).toEqual(before);
     await choose(studio, 'Group by', 'None');
+    await expect.element(values(studio)).toHaveAccessibleDescription(help);
     await studio
       .getByRole('tabpanel')
       .getByRole('button', { name: /Values$/ })
@@ -395,4 +493,23 @@ describe('empty selections and refused Values edits', () => {
       .toHaveTextContent('Line charts need Values.');
     expect(await readDocument(studio)).toEqual(before);
   });
+});
+
+test('a Column comparison keeps the labels on the horizontal axis', async () => {
+  const studio = await renderStudio();
+  await importData(studio, states);
+  await goToTab(studio, 'Chart type');
+  await studio
+    .getByRole('grid', { name: 'Columns', exact: true })
+    .getByRole('row', { name: 'Column', exact: true })
+    .click();
+  await studio
+    .getByRole('button', { name: 'Compare 2023 and 2024 in Grouped column', exact: true })
+    .click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Change chart type to Grouped column');
+  const spec = chartOf(await readDocument(studio));
+  expect(spec?.encoding.x?.field).toBe('State');
+  await expect.element(values(studio)).toHaveTextContent('2023, 2024');
 });

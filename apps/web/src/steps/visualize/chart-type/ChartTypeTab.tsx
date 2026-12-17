@@ -19,7 +19,6 @@ import {
 } from '../../../editor/commands/run-operation';
 import { useEditor } from '../../../editor/EditorProvider';
 import { ColumnsSection } from './ColumnsSection';
-import { CommitAlert } from './CommitAlert';
 import { CustomChartNotice } from './CustomChartNotice';
 import { GeographyPicker } from './GeographyPicker';
 import { Suggestions } from './Suggestions';
@@ -54,19 +53,18 @@ export function ChartTypeTab(): JSX.Element {
     setDialog(undefined);
     memory.forget();
   };
-  const props = { spec, profile, commands, commit };
+  const props = { spec, profile, commands, commit, propose: change.propose };
   return (
     <div className="grid">
       <CustomChartNotice />
       <ColumnsSection {...props} assignment={assignment} />
       <Suggestions
         {...props}
-        propose={change.propose}
         inputSpec={inputSpec}
         assignment={assignment}
         question={commands.state.question ?? undefined}
       />
-      <Gallery {...props} propose={change.propose} />
+      <Gallery {...props} />
       {change.dialog}
       <GeographyPicker
         isOpen={dialog === 'picker'}
@@ -87,11 +85,6 @@ export function ChartTypeTab(): JSX.Element {
         type={mapType}
         onBack={() => setDialog('picker')}
         onClose={close}
-      />
-      <CommitAlert
-        failure={commit.failure}
-        onApplied={commit.clear}
-        onRefused={(message) => commit.attempt(() => ({ ok: false, reason: 'refused', message }))}
       />
     </div>
   );

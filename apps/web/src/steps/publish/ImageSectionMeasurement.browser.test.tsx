@@ -202,7 +202,7 @@ test('A render error disables image export and replaces its caption with the rea
   broken.mockImplementation(bounds);
 });
 
-test('Custom width is capped at 16384 and an oversized raster can still export SVG', async () => {
+test('A table size refusal removes the previous proof and prevents both image formats', async () => {
   const project = newProject({
     ...table,
     data: Array.from({ length: 60 }, (_, index) => ({
@@ -211,6 +211,35 @@ test('Custom width is capped at 16384 and an oversized raster can still export S
     })),
     pagination: false,
   });
+  const studio = await renderStudio({ hash: '#/publish', project });
+  const image = studio.getByRole('group', { name: 'Image', exact: true });
+  const proof = image.getByRole('img', { name: 'Table export preview' });
+  await expect.element(proof).toBeVisible();
+  await choose(studio, 'Size', 'Custom width');
+  await typeNumber(studio, 'Width', '16384');
+  const reason = 'Too many rows for a table image.';
+  const repair = 'Filter the table or download the reader CSV.';
+  await expect.element(image.getByRole('status')).toHaveTextContent(`${reason}${repair}`);
+  await expect.element(proof).not.toBeInTheDocument();
+  await expect.element(image.getByText(/by [0-9]+ px$/)).not.toBeInTheDocument();
+  await expect.element(imageButton(studio)).toBeDisabled();
+  await pressChoice(studio, 'Format', 'SVG');
+  await expect.element(image.getByRole('status')).toHaveTextContent(`${reason}${repair}`);
+  await expect.element(imageButton(studio)).toBeDisabled();
+  await expect(
+    downloadImageFile(
+      project,
+      project.spec,
+      { ...DEFAULT_IMAGE_OPTIONS, format: 'svg', size: { preset: 'custom', width: 16384 } },
+      768,
+      new AbortController().signal,
+      (await openThemeStore()).themes,
+    ),
+  ).rejects.toMatchObject({ name: 'ProjectFormatError', message: `${reason} ${repair}` });
+});
+
+test('Custom width is capped at 16384 and an oversized chart raster can still export SVG', async () => {
+  const project = newProject({ ...revenueSpec, height: 1200 });
   const studio = await renderStudio({ hash: '#/publish', project });
   await choose(studio, 'Size', 'Custom width');
   await typeNumber(studio, 'Width', '20000');
@@ -227,7 +256,12 @@ test('Custom width is capped at 16384 and an oversized raster can still export S
     .split(' ')
     .map(Number);
   expect(width).toBe(16384);
-  await expectCaption(studio, 'first-page.svg', `${width} by ${height} px`);
+  // CSS layout rounds subpixel chart chrome, while the vector retains fractional units.
+  const caption = await studio.getByText(/^16384 by [0-9.]+ px$/).findElement();
+  expect(Number(caption.textContent?.split(' ')[2])).toBeCloseTo(height, 1);
+  await expect
+    .element(studio.getByText('amazon-pulls-away-from-its-peers.svg', { exact: true }))
+    .toBeVisible();
   await expect(
     downloadImageFile(
       project,

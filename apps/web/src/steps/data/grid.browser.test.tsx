@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest';
 import { openStore } from '../../store/open-store';
 import { copy, paste } from '../../test/clipboard';
 import {
+  choose,
   columnButton,
   downloadProject,
   goToStep,
@@ -26,6 +27,56 @@ const OBSERVATIONS = 'country,value,code\nJapan,84.7,001\nBrazil,75.8,002';
 function grid(studio: Studio) {
   return studio.getByRole('region', { name: 'Data editor' });
 }
+
+test('creating a chart from pasted branch visits shows its drawing beside the editable rows until Undo', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  const branches = 'Branch,Visits\nLake,3200\nCentral,8700\nHill,4200\nValley,6700\nWest,3500';
+  await studio.getByRole('textbox', { name: 'Your data', exact: true }).fill(branches);
+  await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
+  const figure = studio.getByRole('figure', { name: 'Current chart' });
+  await expect.element(figure).toMatchTextContent(/^Visits by Branch\.$/);
+  const drawing = figure.getByRole('img', { name: 'Bar chart', exact: true });
+  await expect.element(drawing).toBeVisible();
+  const src = drawing.element().getAttribute('src') ?? '';
+  const svg = new DOMParser().parseFromString(
+    decodeURIComponent(src.slice(src.indexOf(',') + 1)),
+    'image/svg+xml',
+  );
+  expect(Array.from(svg.getElementsByTagName('text'), (label) => label.textContent)).toEqual([
+    '0',
+    '5k',
+    'Lake',
+    'Central',
+    'Hill',
+    'Valley',
+    'West',
+    '3.2k',
+    '8.7k',
+    '4.2k',
+    '6.7k',
+    '3.5k',
+  ]);
+  await expectCell(studio, 'Branch', 2, 'Central');
+  await expectCell(studio, 'Visits', 2, '8700');
+
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(figure).toMatchTextContent(/^Table$/);
+  await expect.element(drawing).not.toBeInTheDocument();
+});
+
+test('Data swaps the plotted and available years when the author changes Values', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await importData(studio, 'State,2023,2024\nMaryland,98461,101652\nUtah,91750,93421');
+  const figure = studio.getByRole('figure', { name: 'Current chart' });
+  await expect.element(figure).toMatchTextContent(/^2023 by State\. 2024 is available\.$/);
+  await studio.getByRole('button', { name: 'Choose chart type', exact: true }).click();
+  await expect
+    .element(studio.getByRole('tab', { name: 'Chart type', selected: true }))
+    .toBeVisible();
+  await choose(studio, 'Values', '2024');
+  await studio.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect.element(figure).toMatchTextContent(/^2024 by State\. 2023 is available\.$/);
+});
 
 test('editing a source cell updates the chart preview', async () => {
   const studio = await renderStudio({ hash: '#/data' });
@@ -71,13 +122,22 @@ test('choosing a sample starts a new chart and keeps the original', async () => 
   const studio = await renderStudio({ hash: '#/data' });
   const original = location.hash;
   const sample = 'Two countries, more than a billion people each';
-  await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
+  const samples = studio.getByRole('group', { name: 'Open a separate sample' });
+  const tile = samples.getByRole('button', { name: 'A clear comparison', exact: true });
+  await expect.element(tile).toBeVisible();
+  const header = studio.getByRole('button', { name: 'Open a separate sample', exact: true });
+  (await header.findElement()).focus();
+  await studio.userEvent.tab();
+  await studio.userEvent.tab();
+  await expect.element(tile).toHaveFocus();
+  await studio.userEvent.keyboard('{Enter}');
   await expect.element(studio.getByRole('tablist', { name: 'Visualize' })).toBeVisible();
   await expect
     .element(studio.getByRole('button', { name: `${sample}, document menu` }))
     .toBeVisible();
   expect(location.hash.split('/')[2]).not.toBe(original.split('/')[2]);
-  location.hash = original;
+  history.back();
+  await expect.poll(() => location.hash).toBe(original);
   await expect
     .element(studio.getByRole('button', { name: `${SAMPLE_TITLE}, document menu` }))
     .toBeVisible();

@@ -69,6 +69,8 @@ export function LegacyMapRefine({ spec }: LegacyMapRefineProps): JSX.Element {
           <>
             <Field label="Number format">
               <NumberFormatSelect
+                spec={spec}
+                field={color.field}
                 value={color.format}
                 onChange={(format) => apply({ name: 'map.setFormat', input: { format } })}
               />

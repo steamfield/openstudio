@@ -231,7 +231,7 @@ it('keeps reader output and agent proofs on the checked project paths', () => {
     .map(readSource);
   // Include repeated calls in one module so a second, unchecked export cannot hide in a known file.
   const calls =
-    /(?<!function )\b(imageSpec|shippedData|inspectPublication|projectEmbed|embedDocument|measuredReport|sequenceReport|buildAssistantContext|computeRows)\s*\(/g;
+    /(?<!function )\b(imageSpec|exportFrame|imageFrame|shippedData|inspectPublication|projectEmbed|embedDocument|measuredReport|sequenceReport|buildAssistantContext|computeRows)\s*\(/g;
   const callers = sources
     .flatMap(({ file, text }) =>
       Array.from(text.matchAll(calls), ([, name]) => `${file} → ${name}`),
@@ -241,26 +241,30 @@ it('keeps reader output and agent proofs on the checked project paths', () => {
     'apps/api/src/mcp/change-tools.ts → measuredReport',
     'apps/api/src/mcp/chart-tools.ts → buildAssistantContext',
     'apps/api/src/mcp/inspect-tools.ts → computeRows',
-    'apps/api/src/mcp/inspect-tools.ts → imageSpec',
+    'apps/api/src/mcp/inspect-tools.ts → imageFrame',
     'apps/api/src/mcp/inspect-tools.ts → measuredReport',
     'apps/api/src/mcp/inspect-tools.ts → measuredReport',
+    'apps/api/src/mcp/proof.ts → imageFrame',
     'apps/api/src/mcp/publication-summary.ts → inspectPublication',
-    'apps/api/src/mcp/results.ts → imageSpec',
+    'apps/api/src/mcp/results.ts → imageFrame',
     'apps/api/src/mcp/results.ts → measuredReport',
     'apps/api/src/mcp/results.ts → sequenceReport',
+    'apps/api/src/mcp/settled.ts → imageFrame',
     'apps/web/src/assistant/assistant-preview.ts → buildAssistantContext',
     'apps/web/src/editor/commands/downloads.ts → embedDocument',
     'apps/web/src/editor/commands/downloads.ts → embedDocument',
     'apps/web/src/editor/commands/downloads.ts → shippedData',
     'apps/web/src/editor/commands/embed-download.ts → shippedData',
-    'apps/web/src/editor/commands/image-export.ts → imageSpec',
+    'apps/web/src/editor/commands/image-export.ts → exportFrame',
     'apps/web/src/steps/publish/PublishStep.tsx → inspectPublication',
     'apps/web/src/steps/visualize/refine/map/match/combine-preview.ts → shippedData',
     'packages/assistant/src/tool-execution.ts → computeRows',
     'packages/core/src/embed-document.ts → projectEmbed',
     'packages/core/src/embed-document.ts → shippedData',
     'packages/core/src/evaluation/run.ts → shippedData',
+    'packages/core/src/export-frame.ts → imageSpec',
     'packages/core/src/publication.ts → projectEmbed',
+    'packages/core/src/render-report/frames.ts → exportFrame',
     'packages/core/src/replacement-review.ts → inspectPublication',
   ]);
 });

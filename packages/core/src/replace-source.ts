@@ -18,6 +18,7 @@ import { replaceNotice } from './replace-notice';
 import type { ReplacementInput } from './replacement-review';
 import { rowIdentities } from './row-identities';
 import { chartColumns } from './shipped-data';
+import { hasTotalSettings } from './table/total-selection';
 
 type StudioProject = StudioProjectV2;
 
@@ -423,6 +424,18 @@ function replacedProject(
     ]),
   );
   const sourceFields = replacedSourceFields(project, imported, resolved, kept, key);
+  const explicit = hasTotalSettings(project);
+  const columns = imported.columns
+    ? replacedColumns(project.columns, imported.columns, resolved, kept)
+    : { ...project.columns };
+  // A later extra may reuse a dropped heading. It is not the selected measure.
+  if (explicit) {
+    for (const key of missing) {
+      const meta = columns[key];
+      if (meta?.tableColumn)
+        columns[key] = { ...meta, tableColumn: { ...meta.tableColumn, total: false } };
+    }
+  }
   const replaced: StudioProject = {
     ...project,
     source,
@@ -433,12 +446,10 @@ function replacedProject(
         ...project.sourceColumns.filter((column) => !missing.includes(column.key)),
         ...restored
           .filter((key) => !project.sourceColumns?.some((column) => column.key === key))
-          .map((key) => ({ key })),
+          .map((key) => ({ key, ...(explicit && { total: false }) })),
       ],
     }),
-    ...(imported.columns && {
-      columns: replacedColumns(project.columns, imported.columns, resolved, kept),
-    }),
+    ...((imported.columns || project.columns) && { columns }),
   };
   const next = { ...replaced, spec: prepareSpec(replaced, replaced.recipe) };
   checkNumericAxes(next, sourceFields);

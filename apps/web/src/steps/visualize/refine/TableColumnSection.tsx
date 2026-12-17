@@ -69,7 +69,12 @@ export function TableColumnSection({ spec, index }: TableColumnSectionProps): JS
       <ColumnWidthField spec={spec} index={index} />
       {valueType === 'number' && (
         <Field label="Number format">
-          <NumberFormatSelect value={column.format} onChange={setFormat} />
+          <NumberFormatSelect
+            spec={spec}
+            field={column.key}
+            value={column.format}
+            onChange={setFormat}
+          />
         </Field>
       )}
       {valueType === 'date' && (

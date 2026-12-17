@@ -10,6 +10,7 @@
   "dependencies": {
     "@openstudio/core": "workspace:*",
     "@opendata-ai/openchart-core": "catalog:",
+    "@opendata-ai/openchart-engine": "catalog:",
     "@opendata-ai/openchart-vanilla": "catalog:"
   },
   "devDependencies": {

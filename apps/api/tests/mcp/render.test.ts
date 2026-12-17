@@ -7,7 +7,7 @@ import { referencePatterns, revenueSpec } from '@openstudio/core/samples/pattern
 import { monthlyRates, springSequence } from '@openstudio/core/test/generate/sequence';
 import { saveChart } from '../../src/mcp/chart-target';
 import { mcpClient } from '../helpers/mcp-client';
-import { expectedPNG, render } from './render.test-support';
+import { expectedPNG, pngDimensions, render } from './render.test-support';
 
 const fixture = await mcpClient({ era: 'modern', render });
 afterAll(() => fixture.client.close());
@@ -17,16 +17,19 @@ beforeAll(async () => {
 });
 
 test.each([
-  ['chart', undefined, { width: 600, height: 400 }],
-  ['phone', 'phone', { width: 320, height: 400 }],
-  ['social', 'social', { width: 1200, height: 630 }],
-  ['custom', { width: 410, height: 290 }, { width: 410, height: 290 }],
-] as const)('render_chart %s matches the published image bytes and scaled viewport', async (name, size, dimensions) => {
+  ['chart', undefined, { width: 600, height: 400 }, { width: 1200, height: 1082 }],
+  ['phone', 'phone', { width: 320, height: 400 }, { width: 640, height: 1065 }],
+  ['social', 'social', { width: 1200, height: 630 }, { width: 1568, height: 823 }],
+  ['custom', { width: 410, height: 290 }, { width: 410, height: 290 }, { width: 820, height: 580 }],
+] as const)('render_chart %s matches the published image bytes and scaled viewport', async (name, size, dimensions, pixels) => {
   const result = await fixture.client.callTool({
     name: 'render_chart',
     arguments: { id: 'chart-1', ...(size ? { size } : {}) },
   });
-  const { image, height, scale } = await expectedPNG(project, dimensions, {
+  const picture = result.content[0];
+  if (picture?.type !== 'image') throw new Error('Missing PNG picture');
+  expect(pngDimensions(picture)).toEqual(pixels);
+  const { image } = await expectedPNG(project, dimensions, {
     preset: name === 'social' || name === 'phone' ? name : 'chart',
     fixed: name === 'custom',
   });
@@ -34,16 +37,6 @@ test.each([
     content: [image],
     isError: undefined,
   });
-  const bytes = Buffer.from(image.data, 'base64');
-  expect([
-    bytes.subarray(0, 8).toString('hex'),
-    bytes.readUInt32BE(16),
-    bytes.readUInt32BE(20),
-  ]).toEqual([
-    '89504e470d0a1a0a',
-    Math.round(dimensions.width * scale),
-    Math.round(height * scale),
-  ]);
 });
 
 test('render_chart SVG uses the same image derivation and real font measure', async () => {
@@ -104,12 +97,18 @@ test.each(['table', 'map'] as const)('render_chart draws a saved %s', async (kin
     ...project,
     spec:
       'type' in project.spec && project.spec.type === 'table'
-        ? { ...project.spec, width: 500 }
+        ? { ...project.spec, width: 500, pagination: false, search: false }
         : { ...project.spec, width: 500, height: 400, chromeLayout: 'subtract' },
   };
   const { image } = await expectedPNG(sized, { width: 500, height: 400 });
   expect({ content: result.content, isError: result.isError }).toEqual({
-    content: [image],
+    content:
+      kind === 'table'
+        ? [
+            { type: 'text', text: '20 rows in saved order, across all pages. Search is ignored.' },
+            image,
+          ]
+        : [image],
     isError: undefined,
   });
 });
@@ -221,7 +220,7 @@ test('failed playback labels a static base and blocks even an unaffected sequenc
     isError: undefined,
     content: [
       { type: 'text', text: 'Playback blocked. Static images show the base chart only.' },
-      (await expectedPNG(project, { width: 320, height: 480 }, { preset: 'phone' })).image,
+      (await expectedPNG(project, { width: 320, height: 487.75 }, { preset: 'phone' })).image,
     ],
   });
   const step = await client.callTool({

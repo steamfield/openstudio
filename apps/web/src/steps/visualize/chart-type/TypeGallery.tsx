@@ -5,9 +5,12 @@ import type { ColumnProfile, GalleryTypeId } from '@openstudio/core/chart-types/
 import type { UploadMapType } from '@openstudio/core/operations/map-upload';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import { useId } from 'react';
 import { ChartThumbnail } from '../../../shared/ChartThumbnail';
-import { TileGrid } from '../../../ui';
+import { TileGrid, type TileGridProps } from '../../../ui';
+import { CommitAlert } from './CommitAlert';
 import type { useTypeChange } from './TypeChange';
+import type { useCommitFailure } from './useCommitFailure';
 
 /**
  * The spec, operation commands and shared refusal state supplied by the tab.
@@ -16,6 +19,7 @@ import type { useTypeChange } from './TypeChange';
 export interface GalleryProps {
   spec: SupportedSpec;
   profile: ColumnProfile;
+  commit: ReturnType<typeof useCommitFailure>;
   propose: ReturnType<typeof useTypeChange>['propose'];
 }
 
@@ -30,14 +34,15 @@ function isMapTile(type: GalleryTypeId): type is UploadMapType {
  * Shows all seven groups, with focusable reasons for types the data cannot fill.
  * @throws Never.
  */
-export function Gallery({ spec, profile, propose }: GalleryProps) {
+export function Gallery({ spec, profile, propose, commit }: GalleryProps) {
   const current = deriveChartType(spec);
   return (
     <>
       {GALLERY_GROUPS.map((group) => (
         <section key={group.name} className="grid gap-2 border-t border-line px-3 pt-2 pb-3">
           <h2 className="type-label-strong text-ink">{group.name}</h2>
-          <TileGrid
+          <TypeTiles
+            commit={commit}
             label={group.name}
             tiles={galleryTiles(group.types, profile)}
             selected={group.types.find((type) => type === current) ?? null}
@@ -46,7 +51,7 @@ export function Gallery({ spec, profile, propose }: GalleryProps) {
                 name: 'chartType.choose',
                 input: { type },
               } satisfies TypedOperationCall;
-              propose(call);
+              propose(call, group.name);
             }}
           />
         </section>
@@ -71,4 +76,32 @@ function galleryTiles(types: readonly GalleryTypeId[], profile: ColumnProfile) {
         ]
       : [];
   });
+}
+
+/**
+ * Show a refusal on the pressed tile. The repeat fixes have their own buttons, so they
+ * follow the grid in tab order and describe the same tile without nesting controls in it.
+ */
+export function TypeTiles({
+  commit,
+  ...props
+}: TileGridProps<GalleryTypeId> & Pick<GalleryProps, 'commit'>) {
+  const descriptionId = useId();
+  const failure = commit.failure;
+  const tile = failure?.tile;
+  if (!tile || tile.grid !== props.label || !props.tiles.some((entry) => entry.id === tile.type))
+    return <TileGrid {...props} />;
+  const alert = <CommitAlert commit={commit} messageId={descriptionId} />;
+  const feedback = { descriptionId, content: failure.repeats ? undefined : alert };
+  return (
+    <>
+      <TileGrid
+        {...props}
+        tiles={props.tiles.map((entry) =>
+          entry.id === tile.type ? { ...entry, feedback } : entry,
+        )}
+      />
+      {failure.repeats && alert}
+    </>
+  );
 }

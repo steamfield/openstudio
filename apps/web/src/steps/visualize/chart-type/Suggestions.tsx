@@ -10,9 +10,10 @@ import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { useEditor } from '../../../editor/EditorProvider';
 import { ChartThumbnail } from '../../../shared/ChartThumbnail';
-import { Field, Select, type SelectOption, TileGrid } from '../../../ui';
-import type { useTypeChange } from './TypeChange';
+import { Field, Select, type SelectOption } from '../../../ui';
+import { type GalleryProps, TypeTiles } from './TypeGallery';
 
+const SUGGESTIONS = 'Suggested for your data';
 const QUESTION_OPTIONS: readonly SelectOption<DesignQuestion | 'anything'>[] = [
   { value: 'anything', label: 'Anything' },
   { value: 'comparison', label: 'Comparison' },
@@ -26,13 +27,10 @@ const QUESTION_OPTIONS: readonly SelectOption<DesignQuestion | 'anything'>[] = [
  * The spec, operation commands and shared refusal state supplied by the tab.
  * @throws Never.
  */
-export interface SuggestionsProps {
-  spec: SupportedSpec;
+export interface SuggestionsProps extends GalleryProps {
   inputSpec: SupportedSpec;
-  profile: ColumnProfile;
   assignment: ColumnAssignment;
   question?: DesignQuestion;
-  propose: ReturnType<typeof useTypeChange>['propose'];
 }
 
 /**
@@ -46,16 +44,18 @@ export function Suggestions({
   assignment,
   question,
   propose,
+  commit,
 }: SuggestionsProps) {
   const current = deriveChartType(spec);
   const tiles = suggestionTiles(profile, current, inputSpec, question);
   return (
     <>
-      <QuestionPicker />
+      <QuestionPicker clear={commit.clear} />
       <section className="grid gap-2 px-3 pt-2 pb-3">
-        <h2 className="type-label-strong text-ink">Suggested for your data</h2>
-        <TileGrid
-          label="Suggested for your data"
+        <h2 className="type-label-strong text-ink">{SUGGESTIONS}</h2>
+        <TypeTiles
+          commit={commit}
+          label={SUGGESTIONS}
           tiles={tiles}
           selected={tiles.find((tile) => tile.id === current)?.id ?? null}
           onSelect={(type) => {
@@ -66,7 +66,7 @@ export function Suggestions({
               name: 'chartType.choose',
               input: type === current ? { type } : { type, assignment: nextAssignment },
             } satisfies TypedOperationCall;
-            propose(call);
+            propose(call, SUGGESTIONS);
           }}
         />
       </section>
@@ -75,7 +75,7 @@ export function Suggestions({
 }
 
 /** Narrows suggestions with editor state, without changing the saved chart. */
-function QuestionPicker() {
+function QuestionPicker({ clear }: { clear(): void }) {
   const { state, dispatch } = useEditor();
   return (
     <div className="px-3 pt-3">
@@ -84,12 +84,13 @@ function QuestionPicker() {
           label="What do you want to show?"
           options={QUESTION_OPTIONS}
           value={state.question ?? 'anything'}
-          onChange={(question) =>
+          onChange={(question) => {
+            clear();
             dispatch({
               type: 'questionChanged',
               question: question === 'anything' ? null : question,
-            })
-          }
+            });
+          }}
         />
       </Field>
     </div>

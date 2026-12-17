@@ -11,6 +11,7 @@ import { reportSizes } from './render-report/sizes';
 import { codePart, reviewFields } from './replacement-fields';
 import { inspectPlayback, pointNoteReminder, sequenceProblem, sequenceWithheld } from './sequence';
 import { mapOf } from './spec-kind';
+import { totalSelectionNotice } from './table/total-selection';
 
 export { headingChange } from './replacement-fields';
 
@@ -121,6 +122,8 @@ export function reviewReplacement(
   const { codes, notices, lines } = review;
   const reminder = pointNoteReminder(before, after);
   if (reminder) notices.push(reminder);
+  const totals = totalSelectionNotice(before, after);
+  if (totals) notices.push(totals);
   if (reviewPreparation(after, privateNames, review)) return review;
   const waiting = !!mapOf(after.spec) && !attachedGeographyOf(after) && !!after.geography;
   const drawing = waiting ? undefined : renderReport(after, reportSizes(after));

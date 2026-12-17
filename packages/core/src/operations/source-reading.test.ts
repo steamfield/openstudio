@@ -243,3 +243,21 @@ describe('hidden columns through the header row and the swap', () => {
     expect(run(shown.project, 'data.transpose', {}).ok).toBe(true);
   });
 });
+
+it('gives transposed table columns the units recognized under their new headings', () => {
+  const result = applyOk(
+    pasted('Metric,East,West\nRate,92%,88%\nCost,$10,$20'),
+    'data.transpose',
+    {},
+  );
+  expect(result.label).toBe('Swap rows and columns');
+  expect(cells(result.project)).toEqual([
+    { Metric: 'East', Rate: 92, Cost: 10 },
+    { Metric: 'West', Rate: 88, Cost: 20 },
+  ]);
+  expect(result.project.sourceColumns).toEqual([
+    { key: 'Metric', label: 'Metric', priority: 1, sortable: true },
+    { key: 'Rate', label: 'Rate', priority: 1, sortable: true, format: '.1f%' },
+    { key: 'Cost', label: 'Cost', priority: 2, sortable: true, format: 'currency' },
+  ]);
+});

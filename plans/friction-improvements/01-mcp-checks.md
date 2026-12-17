@@ -2,7 +2,7 @@
 
 [Execution order and status](README.md) · QA 10 · QA 19
 
-**In progress.** [QA 10](#qa-10) is done. [QA 19](#qa-19) remains at rank 18. Use the browser Phone export as the reference when resuming.
+**Done.** QA 10 guards the requested revision. QA 19 uses the named export width and distinguishes the layout input, final SVG bounds and raster pixels. [Delivery checks](#delivery-checks) include actual browser files.
 
 ## QA 10
 
@@ -30,3 +30,11 @@ For a settled step, add optional `stepId` to `check_chart` with the same pinning
 1. Save Draft A at revision 1, rename it at 2 and request 1 through plain check, change preview and render. Each refuses. Repeat after a browser Undo saves another revision. An unpinned read and check agree on the latest ID and revision.
 2. Replay the [Census line](../friction-report.md#opendata-replay) and [sequence](../friction-report.md#sequence-replay). Compare Phone inputs and resolved bounds with the SVG viewBox for base and step. For the base, also download the actual browser Phone PNG at 1x and compare its pixel dimensions after rounding. Use a matched font set. A mismatch with that file fails the check even if both MCP tools agree. Exercise a tall title, explicit dimensions and the 1,568 px PNG cap. Use the measured file as the oracle.
 3. With rendering unavailable, require a labeled estimate or explicit refusal. A failed map load or withheld step must never look like a passed proof.
+
+### Delivery checks
+
+On 2026-12-17, the OpenData Census line used Inter Variable in the local editor and HTTP MCP. The first replay downloaded a 320 × 547 PNG while the check still said 320 × 400. The corrected check measured a 320 × 511.9 layout, a 320 × 547.1 SVG and a 640 × 1094 MCP PNG. The Playwright case decoded the 1x browser PNG at 320 × 547 and read the actual SVG viewBox. The Regional rates base SVG measured 320 × 522.95. East measured 320 × 507.35. Only the base offers PNG.
+
+A longer title, an authored 630 px height, a table and a map all matched their browser files. The test suite checks explicit sizes and the 1,568 px cap. Without a renderer the report labels its check viewports and declines a settled proof. A withheld or unknown step gets a refusal. Previews leave the file unchanged.
+
+For cross-client comparisons use a named preset. Chart size in the editor follows the preview width. The server has no preview and still uses the saved dimensions or a 768 × 480 chart frame. A map defaults to 768 × 500 and keeps its 500 px height for Phone. Recheck the Phone download case on OpenChart upgrades because the server models the browser's automatic plot budget.

@@ -11,7 +11,9 @@ import type { EditorCommands } from '../../../editor/commands/commands';
 import { Field, Section, SectionMarkContext, Select, Switch } from '../../../ui';
 import { fieldOptions, fromOption, NONE, toOption, withNone } from '../../field-options';
 import { useChangeMark } from '../useChangeMark';
+import { CommitAlert } from './CommitAlert';
 import { roleColumns } from './columns';
+import type { useTypeChange } from './TypeChange';
 import type { useCommitFailure } from './useCommitFailure';
 import { ValuesPicker } from './ValuesPicker';
 
@@ -27,6 +29,7 @@ export interface ColumnsSectionProps {
   assignment: ColumnAssignment;
   commands: EditorCommands;
   commit: ReturnType<typeof useCommitFailure>;
+  propose: ReturnType<typeof useTypeChange>['propose'];
 }
 
 /**
@@ -39,11 +42,12 @@ export function ColumnsSection({
   assignment,
   commands,
   commit,
+  propose,
 }: ColumnsSectionProps) {
   const { section, mark } = useChangeMark();
   const def = chartTypeDef(deriveChartType(spec));
   if (!def?.roles.length) return null;
-  const props = { spec, profile, assignment, commands, commit };
+  const props = { spec, profile, assignment, commands, commit, propose };
   return (
     <div className="grid gap-2 border-b border-line p-3">
       {def.roles.map((role) =>
@@ -53,6 +57,7 @@ export function ColumnsSection({
           <ColumnPicker key={role.id} role={role} {...props} />
         ),
       )}
+      {!commit.failure?.tile && <CommitAlert commit={commit} />}
       {def.smallMultiples && (
         <SectionMarkContext.Provider value={section === 'small-multiples' ? mark : null}>
           <Section title="Small multiples">
@@ -123,6 +128,8 @@ function ColumnPicker({
 }: ColumnsSectionProps & {
   role: RoleDef;
 }) {
+  // Several Values already supply the series. A separate Group by would be refused.
+  if (role.id === 'groupBy' && (assignment.values?.length ?? 0) > 1) return null;
   const fields = roleColumns(role, profile, assignment);
   const options = fieldOptions(encodingRows(spec), spec.fields, fields).map((option) => ({
     ...option,

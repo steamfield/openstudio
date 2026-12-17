@@ -138,6 +138,10 @@ describe('column metadata in the project', () => {
         } as unknown as ColumnFormat,
       },
     ],
+    [
+      'a hidden total that is not a boolean',
+      { tableColumn: { total: 'no' } } as unknown as ColumnMeta,
+    ],
     ['a hidden flag that is not a boolean', { hidden: 'yes' } as unknown as ColumnMeta],
     [
       'a hidden table column that is a list',
@@ -172,4 +176,19 @@ describe('column metadata in the project', () => {
     };
     expect(parseProject(fileWith(columns)).columns).toEqual(columns);
   });
+});
+
+it.each(['plain', 'shown', 'source'])('refuses an invalid %s table column total', (where) => {
+  const project = tableProject(first);
+  const columns = [{ key: 'value', total: 'false' }];
+  const spec = { ...project.spec, columns };
+  const value =
+    where === 'plain'
+      ? spec
+      : where === 'shown'
+        ? { ...project, spec }
+        : { ...project, sourceColumns: columns };
+  const error = thrownBy(() => parseProject(JSON.stringify(value)));
+  expect(error).toBeInstanceOf(ProjectFormatError);
+  expect((error as Error).message).toBe('The total setting for “value” must be true or false.');
 });

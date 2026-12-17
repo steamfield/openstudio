@@ -1,7 +1,9 @@
 /** The table-wide Refine section: search, rows per page, phone layout, default sort, sticky first column and totals row. */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { formatRef } from '@openstudio/core/chart-ref';
 import { overflowsPhone } from '@openstudio/core/table/phone-fit';
+import { totalChoices } from '@openstudio/core/table/totals';
 import type { JSX } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, Field, Section, Segmented, Select, type SelectOption } from '../../../ui';
@@ -101,11 +103,63 @@ export function TableSettings({ spec }: TableSettingsProps): JSX.Element {
         value={!!spec.stickyFirstColumn}
         onChange={(sticky) => apply({ name: 'table.setStickyFirstColumn', input: { sticky } })}
       />
+      <TableTotals spec={spec} />
+    </Section>
+  );
+}
+
+/** Toggling the row keeps its saved choices. Clearing the last sum hides the row. */
+function TableTotals({ spec }: TableSettingsProps) {
+  const { apply } = useEditor();
+  const choices = totalChoices(spec);
+  const show = !!spec.totalRow;
+  const needsChoice = !show && !choices.some((choice) => choice.selected);
+  const scope = needsChoice
+    ? 'Choose a column below to show totals.'
+    : 'Sums include matching rows across all pages.';
+  const toggle = (show: boolean) => apply({ name: 'table.setTotalRow', input: { show } });
+  const setSum = (index: number, sum: boolean) => {
+    const columns = choices
+      .filter((choice) => (choice.index === index ? sum : choice.selected))
+      .map(({ key, index }) => ({
+        ref: formatRef({ kind: 'column', field: key }),
+        columnIndex: index,
+      }));
+    if (!columns.length) return toggle(false);
+    apply({ name: 'table.setTotalRow', input: { show: true, columns } });
+  };
+  return (
+    <>
       <Checkbox
         label="Totals row"
-        value={!!spec.totalRow}
-        onChange={(show) => apply({ name: 'table.setTotalRow', input: { show } })}
+        value={show}
+        isDisabled={needsChoice}
+        onChange={toggle}
+        description={
+          choices.length
+            ? `${scope} Adding rates or numeric IDs can be misleading.`
+            : 'Show a numeric column as a number, bar or heatmap to sum it.'
+        }
       />
-    </Section>
+      {(show || needsChoice) && choices.length > 0 && (
+        <fieldset className="min-w-0">
+          <legend className="type-label text-ink-2">Columns to sum</legend>
+          <div className="flex flex-col">
+            {choices.map(({ index, heading, selected }) => (
+              <Checkbox
+                key={index}
+                label={
+                  choices.some((c) => c.index !== index && c.heading === heading)
+                    ? `${heading} (column ${index + 1})`
+                    : heading
+                }
+                value={selected}
+                onChange={(sum) => setSum(index, sum)}
+              />
+            ))}
+          </div>
+        </fieldset>
+      )}
+    </>
   );
 }

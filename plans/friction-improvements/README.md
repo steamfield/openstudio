@@ -2,17 +2,19 @@
 
 ## Progress and next work
 
-**Next up at rank 11, [RFC 05 · QA 8](05-first-chart.md#qa-8).** Keep percent signs and currency units visible when data moves from the grid to the chart. Then clarify value selection and the suggested measure at ranks 12 and 13.
+**Next up** is [RFC 07 · Product 9](07-marks.md#product-9) at rank 19. The [output delivery](../deliver-friction-output.md) completed ranks 11–15, 18, 27 and 28.
 
-As of 2026-12-17, **12 of 36 findings are done**. Of the rest, 22 are planned, Product 3 needs validation and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request. The [refresh delivery](02-refresh.md#verification) completed ranks 8–10.
+As of 2026-12-17, **20 of 36 findings are done**. Of the rest, 14 are planned, Product 3 needs validation and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request. The [refresh delivery](02-refresh.md#verification) completed ranks 8–10.
 
 | Completed | Verified behavior | Remaining work in this RFC |
 | --- | --- | --- |
-| [01 · QA 10](01-mcp-checks.md#qa-10) | A pinned MCP check refuses a stale revision. Previews identify their base revision. | [Phone sizing and step checks](01-mcp-checks.md#qa-19) at rank 18 |
+| [01 · QA 10 and QA 19](01-mcp-checks.md#verification) | Pinned inspections refuse outdated revisions. Checks identify the file size for the base or a settled step and distinguish it from the layout inputs. | Complete |
 | [02 · QA 1, QA 11, QA 2 and QA 14](02-refresh.md#verification) | The editor and MCP preview a replacement, disclose changed headings and check playback. Reimport repairs a missing input while stale output stays blocked. | Complete |
 | [07 · Product 1](07-marks.md#product-1) | Bar and Column retain compatible edits. The editor and MCP warn about losses. | [Text note inputs](07-marks.md#product-9) at rank 19 and [clicked marks](07-marks.md#product-2) at rank 26 |
 | [03 · QA 9, QA 18 and Product 8](03-publishing.md#verification) | Working downloads disclose hidden fields and generated IDs. Publish and MCP distinguish reader files. Three buttons move keyboard focus to the chosen output. | Complete |
 | [04 · QA 5, QA 6 and QA 12](04-map-repair.md#verification) | Match previews sums, averages and spelling edits. Publish and MCP distinguish matched names from regions with values. | Complete. A weight picker and persistent aliases remain outside this RFC. |
+| [05 · QA 7, QA 8, QA 17 and Product 5](05-first-chart.md#verification) | Data and the creation receipt name the measure. New charts retain recognized units. Authors can compare two years from the chart picker. | Complete |
+| [06 · QA 3, QA 4 and QA 24](06-table-output.md#acceptance) | Images include every row and disclose narrow layouts. Authors choose columns to sum and see how many rows match their search. Alignment fits the inspector. | Complete |
 
 After each delivery, update this summary, the [feedback tracker](#feedback-tracker) and the affected RFCs. Resume at the highest-ranked actionable item.
 
@@ -26,13 +28,13 @@ The size estimates cover the first change in each group. Small means a local cha
 
 | Start | RFC | Group status | First change | Why here |
 | ---: | --- | --- | --- | --- |
-| 1 | [01 · Check the right revision and frame](01-mcp-checks.md) | In progress | QA 10 · Small | A stale approval survives handoff. The revision guard is local to MCP. |
+| 1 | [01 · Check the right revision and frame](01-mcp-checks.md) | Done | QA 10 · Small | A stale approval survives handoff. The revision guard is local to MCP. |
 | 2 | [02 · Replace data without publishing stale figures](02-refresh.md) | Done | QA 1 · Medium | One broken filter can leave old figures in every output. Block stale results first, then add the larger replacement preview. |
 | 3 | [07 · Keep highlights and notes on the right mark](07-marks.md) | In progress | Product 1 · Small | One type change can discard a finished callout. Start by preserving compatible anchors in core. |
 | 4 | [03 · Choose a file and see what it contains](03-publishing.md) | Done | QA 9 · Small | The reader policy already exists. Showing it at download can prevent sharing hidden notes. |
 | 7 | [04 · Explain missing regions and repair duplicates](04-map-repair.md) | Done | QA 5 · Small | Bad advice changes a survey result. Correct that first, then reuse the match report in Publish. |
-| 11 | [05 · Show what the first chart measures](05-first-chart.md) | Planned | QA 8 · Small | A supported format corrects the percentage preset. Then fix misleading roles in the starter chart. |
-| 14 | [06 · Make table images and totals reconcile](06-table-output.md) | Planned | QA 3 · Medium | A cropped image can mislead readers. Column selection already exists in OpenChart, so Studio can ship it independently. |
+| 11 | [05 · Show what the first chart measures](05-first-chart.md) | Done | QA 8 · Small | A supported format corrects the percentage preset. Then fix misleading roles in the starter chart. |
+| 14 | [06 · Make table images and totals reconcile](06-table-output.md) | Done | QA 3 · Medium | A cropped image can mislead readers. Column selection already exists in OpenChart, so Studio can ship it independently. |
 | 20 | [08 · Make agent setup and commands discoverable](08-agent-discovery.md) | Planned | QA 22 · Small | Describing the available commands removes repeated trial calls. Most clients can recover today without losing work. |
 | 24 | [09 · Keep copies separate and review agent edits](09-drafts.md) | Planned | QA 20 · Small | Label public titles immediately. Faithful copies need more storage and access checks, and review history needs validation. |
 | 29 | [10 · Resume a public-data task and verify its source](10-opendata.md) | Planned | QA 13 · Medium | Setup can strand a draft. The signed-in path is unverified and query retention needs explicit consent. |
@@ -58,14 +60,14 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 | 8 | [QA 11](../friction-report.md#11-preview-your-data-commits-a-replacement-and-drops-incoming-fields) | UX + AX | [02](02-refresh.md#qa-11) | Preview extra and ignored columns without saving. | Done · Cancel kept revision 1. Keeping 2025 added it to Data and left it out of the reader CSV. A routine MCP write named the ignored year. |
 | 9 | [QA 2](../friction-report.md#2-a-mapped-replacement-can-label-2025-observations-as-2024) | UX + AX | [02](02-refresh.md#qa-2) | Show where 2025 values will land and let the author update the heading. | Done · The Maryland sample showed 109,500. Choosing Rename changed the binding in one save. Undo restored the chart. MCP rejected a mismatched confirmation. |
 | 10 | [QA 14](../friction-report.md#14-refreshing-a-timed-chart-can-leave-its-saved-steps-unusable) | AX | [02](02-refresh.md#qa-14) | List every affected step and distinguish drawing from playback. | Done · Preview named east and back. Static output was labeled. After repair the downloaded embed played to back at four seconds. |
-| 11 | [QA 8](../friction-report.md#8-data-recognizes-units-that-the-visualization-loses) | UX | [05](05-first-chart.md#qa-8) | Keep percentage scale and currency legible in reader output. | Planned |
-| 12 | [QA 17](../friction-report.md#17-the-starter-chart-recommends-a-multi-select-that-is-actually-single-select) | UX + AX | [05](05-first-chart.md#qa-17) | Explain single-value Bar and offer the two-year Grouped bar. | Planned |
-| 13 | [QA 7](../friction-report.md#7-the-suggested-chart-can-answer-the-wrong-question) | UX + AX | [05](05-first-chart.md#qa-7) | Name the measure and avoid suggesting route identifiers as values. | Planned |
-| 14 | [QA 3](../friction-report.md#3-the-table-image-shows-one-page-and-totals-every-page) | UX | [06](06-table-output.md#qa-3) | Export all rows and disclose the columns visible at the chosen width. | Planned |
-| 15 | [QA 4](../friction-report.md#4-totals-treat-every-number-as-additive) | UX + AX | [06](06-table-output.md#qa-4) | Choose Trips alone for totals and state which rows count. | Planned |
+| 11 | [QA 8](../friction-report.md#8-data-recognizes-units-that-the-visualization-loses) | UX | [05](05-first-chart.md#qa-8) | Keep percentage scale and currency legible in reader output. | Done |
+| 12 | [QA 17](../friction-report.md#17-the-starter-chart-recommends-a-multi-select-that-is-actually-single-select) | UX + AX | [05](05-first-chart.md#qa-17) | Explain single-value Bar and offer the two-year Grouped bar. | Done |
+| 13 | [QA 7](../friction-report.md#7-the-suggested-chart-can-answer-the-wrong-question) | UX + AX | [05](05-first-chart.md#qa-7) | Name the measure and avoid suggesting route identifiers as values. | Done |
+| 14 | [QA 3](../friction-report.md#3-the-table-image-shows-one-page-and-totals-every-page) | UX | [06](06-table-output.md#qa-3) | Export all rows and disclose the columns visible at the chosen width. | Done |
+| 15 | [QA 4](../friction-report.md#4-totals-treat-every-number-as-additive) | UX + AX | [06](06-table-output.md#qa-4) | Choose Trips alone for totals and state which rows count. | Done |
 | 16 | [QA 6](../friction-report.md#6-a-map-can-match-every-place-name-and-still-omit-a-state) | UX + AX | [04](04-map-repair.md#qa-6) | Report colored regions separately from matched names. | Done · Editor and MCP showed four, five and six regions with values. Verified the PNG, legend, accessible labels and CSV. |
 | 17 | [QA 12](../friction-report.md#12-the-duplicate-place-fix-fails-when-two-spellings-name-one-region) | UX + AX | [04](04-map-repair.md#qa-12) | Normalize Texas and TX before summing to 53. | Done · Texas and TX became 53. Cancel, Undo and reopen worked. A refresh exposed both spellings again in Publish and MCP. |
-| 18 | [QA 19](../friction-report.md#19-phone-is-a-different-proof-depending-on-the-tool) | AX | [01](01-mcp-checks.md#qa-19) | Make Phone checks and renders reproducible for the same view. | Planned |
+| 18 | [QA 19](../friction-report.md#19-phone-is-a-different-proof-depending-on-the-tool) | AX | [01](01-mcp-checks.md#qa-19) | Make Phone checks and renders reproducible for the same view. | Done |
 | 19 | [Product 9](../friction-report.md#product-9) | AX | [07](07-marks.md#product-9) | Accept a point note without a meaningless axis. | Planned |
 | 20 | [QA 22](../friction-report.md#22-operation-discovery-makes-a-simple-edit-expensive) | AX | [08](08-agent-discovery.md#qa-22) | List operation areas up front and give relevant preview errors. | Planned |
 | 21 | [QA 25](../friction-report.md#25-a-background-editor-is-described-as-absent) | AX | [08](08-agent-discovery.md#qa-25) | Explain how to target a background chart safely. | Planned |
@@ -74,8 +76,8 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 | 24 | [QA 20](../friction-report.md#20-renaming-a-working-copy-changes-the-public-headline) | UX + AX | [09](09-drafts.md#qa-20) | Make public title edits explicit and catch the starter question. | Planned |
 | 25 | [Product 4](../friction-report.md#product-4) | UX + AX | [09](09-drafts.md#product-4) | Save an editable alternate without recreating it from sampled rows. | Planned |
 | 26 | [Product 2](../friction-report.md#product-2) | UX | [07](07-marks.md#product-2) | Use the clicked branch for Highlight and Text. | Planned |
-| 27 | [QA 24](../friction-report.md#24-right-alignment-is-clipped-at-the-default-inspector-width) | UX | [06](06-table-output.md#qa-24) | Fit all four alignment choices in the inspector. | Planned |
-| 28 | [Product 5](../friction-report.md#product-5) | UX | [05](05-first-chart.md#product-5) | Show the imported chart and name where each action leads. | Planned |
+| 27 | [QA 24](../friction-report.md#24-right-alignment-is-clipped-at-the-default-inspector-width) | UX | [06](06-table-output.md#qa-24) | Fit all four alignment choices in the inspector. | Done |
+| 28 | [Product 5](../friction-report.md#product-5) | UX | [05](05-first-chart.md#product-5) | Show the imported chart and name where each action leads. | Done |
 | 29 | [QA 13](../friction-report.md#13-public-data-setup-saves-a-chart-before-it-has-data-then-loses-the-task) | UX + AX | [10](10-opendata.md#qa-13) | Explain setup, resume pending work and stop empty exports. | Planned |
 | 30 | [QA 16](../friction-report.md#16-the-opendata-handoff-loses-the-recipe-for-reproducing-a-chart) | UX + AX | [10](10-opendata.md#qa-16) | Accept the OpenData handoff and distinguish credit from query history. | Planned |
 | 31 | [Product 7](../friction-report.md#product-7) | UX | [11](11-editor-navigation.md#product-7) | Distinguish panel arrangement from chart appearance. | Planned |
@@ -93,13 +95,14 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 
 ### OpenChart dependencies
 
-OpenChart 9.18.1 is installed. All three issue reproductions failed on 9.18.0 and passed on the new packages. The map described 2 of 51 regions with values, the total kept “All trips” beside 2,000 and an armed click over Central focused the text box and produced one edit. Verify the separate Studio behavior below before closing each item.
+OpenChart 9.18.1 is installed. The first three issue reproductions failed on 9.18.0 and passed on the new packages. The map described 2 of 51 regions with values, the total kept “All trips” beside 2,000 and an armed click over Central focused the text box and produced one edit. Verify the separate Studio behavior below before closing each item.
 
 | Issue | Affected check | Work that stays in OpenStudio |
 | --- | --- | --- |
 | [#212 · Map coverage in alt text](https://github.com/tryopendata/openchart/issues/212) | RFC 04, QA 6 | [Verified](04-map-repair.md#verification) · Partial coverage stays publishable. Match and Publish flag duplicates. |
-| [#213 · Missing total label](https://github.com/tryopendata/openchart/issues/213) | RFC 06, QA 4 | Choose totals with existing per-column settings. Decide which rows a static file includes. |
+| [#213 · Missing total label](https://github.com/tryopendata/openchart/issues/213) | RFC 06, QA 4 | [Verified](06-table-output.md#acceptance) · Trips totaled 6,307 across eight routes in both exports. Searching Downtown showed 800. |
 | [#214 · Placement loses focus](https://github.com/tryopendata/openchart/issues/214) | RFC 07, Product 2 | Use the clicked datum for highlighting and decide how a note attaches. |
+| [#216 · Search announces the page count](https://github.com/tryopendata/openchart/issues/216) | RFC 06, QA 4 | Open. The standalone table announced two matches for three results. Studio corrects the announcement. Keep the visible count in Studio. |
 
 OpenChart already accepts a literal percent suffix, filters table totals across pages and distinguishes categorical from elapsed time. Choosing a display scale, deciding that a year is missing and interpreting weights belong to the authoring workflow. Keep the upstream requests limited to behavior reproducible without Studio.
 

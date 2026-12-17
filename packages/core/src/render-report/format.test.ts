@@ -178,7 +178,7 @@ it('caps every quoted report string at 120 characters plus an ellipsis', () => {
   };
   expect(formatReport({ ...base, sizes: [size] })).toBe(
     [
-      'Text widths are estimated.',
+      'Text widths are estimated. Sizes are check viewports only. File bounds are unavailable.',
       'A simple chart',
       '',
       'chart (768 x 480 px)',

@@ -196,3 +196,60 @@ it.each([
     message: '“column” must be a shown column’s field, or null for data order.',
   });
 });
+
+describe('choosing totals by shown column', () => {
+  it('uses the absolute index when a field appears twice', () => {
+    const project = newProject(twoPriceColumns);
+    expectEdit(
+      project,
+      {
+        name: 'table.setTotalRow',
+        input: { show: true, columns: [{ ref: 'column:price', columnIndex: 2 }] },
+      },
+      updateSpec(project, {
+        ...twoPriceColumns,
+        totalRow: true,
+        columns: [
+          { key: 'ticker', label: 'Ticker', total: false },
+          { key: 'price', label: 'Price', total: false },
+          { key: 'price', label: 'Price again', total: true },
+        ],
+      }),
+      'Choose columns to total',
+    );
+  });
+  it.each([
+    [{ ref: 'column:price' }, 'The price field is shown in 2 columns. Choose which one.'],
+    [
+      { ref: 'column:price', columnIndex: 0 },
+      'Column 1 does not show price. Choose a column for price.',
+    ],
+    [{ ref: 'column:ticker' }, 'Choose a numeric column shown as a number, bar or heatmap.'],
+    [{ ref: 'column:missing' }, 'There is no missing column in this table.'],
+  ] as const)('refuses a target the table cannot sum: %j', (target, message) => {
+    expect(
+      run(newProject(twoPriceColumns), 'table.setTotalRow', { show: true, columns: [target] }),
+    ).toEqual({ ok: false, reason: 'refused', message });
+  });
+  it('rejects the same target named by index and by field', () => {
+    expect(
+      run(project, 'table.setTotalRow', {
+        show: true,
+        columns: [{ ref: 'column:price' }, { ref: 'column:price', columnIndex: 1 }],
+      }),
+    ).toEqual({ ok: false, reason: 'refused', message: 'Choose each column to total only once.' });
+  });
+  it.each(
+    [null, [], 42, 'price', {}, [null], [{ ref: 'column:price', columnIndex: 1.5 }]].map(
+      (columns) => ({ columns }),
+    ),
+  )('rejects an invalid selection %j', ({ columns }) => {
+    expectBadInput(project, 'table.setTotalRow', { show: true, columns });
+  });
+  it('refuses to change the selection while hiding it', () => {
+    expectBadInput(project, 'table.setTotalRow', {
+      show: false,
+      columns: [{ ref: 'column:price' }],
+    });
+  });
+});

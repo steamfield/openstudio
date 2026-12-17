@@ -116,6 +116,8 @@ function ValueLabelControls({ chart, operations = [] }: LabelsSectionProps) {
         ? operations.includes('labels.setFormat') && (
             <Field label="Format">
               <NumberFormatSelect
+                spec={chart}
+                field={chart.encoding.theta?.field ?? ''}
                 label="Label format"
                 value={labelAffixesOf(chart).format}
                 onChange={(format) =>

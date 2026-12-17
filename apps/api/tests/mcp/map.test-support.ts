@@ -2,6 +2,8 @@
 
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { resolveTheme } from '@opendata-ai/openchart-core';
+import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import {
   type BundledGeographyId,
@@ -11,7 +13,6 @@ import {
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import type { StudioProject } from '@openstudio/core/project';
-import { reportSizes } from '@openstudio/core/render-report/sizes';
 import { loadGeography } from '@openstudio/geography/load';
 import { createFileStore, type FileStore } from '../../src/file-store/file-store';
 import { saveChart } from '../../src/mcp/chart-target';
@@ -110,8 +111,14 @@ export function regionsOf(svg: string): { name: string; fill: string; noData: bo
 }
 
 export function expectedSvg(project: StudioProject): string {
-  const { width, height } = reportSizes(project)[0];
-  return render.svg(imageSpec(project.spec, DEFAULT_IMAGE_OPTIONS), { width, height }, false);
+  const size = { width: 768, height: 500 };
+  const spec = { ...imageSpec(project.spec, DEFAULT_IMAGE_OPTIONS), ...size };
+  return renderStaticSVG(spec, {
+    ...size,
+    darkMode: 'off',
+    measureText: (text, size, weight, family) =>
+      render.measure(text, size, weight, family ?? resolveTheme(spec.theme).fonts.family),
+  });
 }
 
 /** A workspace holding a saved US states choropleth of `STATES_CSV` as chart-1. */

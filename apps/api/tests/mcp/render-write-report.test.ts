@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { resolveTheme } from '@opendata-ai/openchart-core';
-import { newProject, parseProject } from '@openstudio/core/project';
+import { newProject, parseProject, type StudioProject } from '@openstudio/core/project';
 import { formatReport } from '@openstudio/core/render-report/format';
 import { renderReport } from '@openstudio/core/render-report/report';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
@@ -19,26 +19,25 @@ const project = newProject({
   theme: { ...revenueSpec.theme, fonts: { family: 'Roboto' } },
 });
 
-function reportText(project: Parameters<typeof renderReport>[0], measured: boolean) {
-  return formatReport(
-    renderReport(
-      project,
-      reportSizes(project),
-      measured
-        ? (text, size, weight, family) =>
-            render.measure(
-              text,
-              size,
-              weight,
-              family ?? resolveTheme(project.spec.theme).fonts.family,
-            )
-        : undefined,
-    ),
+// The revenue title wraps on Phone. A shorter title removes one line, changing
+// both the SVG bounds and the rounded PNG pixels without changing the layout input.
+const wrappedTitle =
+  'phone · Layout input 320 x 300 px (fixed). SVG 320 x 350.3 px. Browser PNG at 1x 320 x 350 px. MCP PNG 640 x 701 px.';
+const shortTitle =
+  'phone · Layout input 320 x 300 px (fixed). SVG 320 x 326.15 px. Browser PNG at 1x 320 x 326 px. MCP PNG 640 x 652 px.';
+
+function revenueReport(project: StudioProject, phone = wrappedTitle) {
+  const report = renderReport(project, reportSizes(project), (text, size, weight, family) =>
+    render.measure(text, size, weight, family ?? resolveTheme(project.spec.theme).fonts.family),
   );
+  report.sizes[0].image =
+    'chart · Layout input 500 x 300 px (fixed). SVG 500 x 345.9 px. Browser PNG at 1x 500 x 345 px. MCP PNG 1000 x 692 px.';
+  report.sizes[1].image = phone;
+  return report;
 }
 
-async function image(project: Parameters<typeof renderReport>[0]) {
-  return (await expectedPNG(project, reportSizes(project)[0])).image;
+async function image(project: StudioProject) {
+  return (await expectedPNG(project, { width: 500, height: 300 })).image;
 }
 
 test('write feedback preserves labels and notes before the measured report and exactly one PNG', async () => {
@@ -51,7 +50,7 @@ test('write feedback preserves labels and notes before the measured report and e
       notes: ['Clarity theme'],
       project,
     });
-    const report = reportText(project, true);
+    const report = formatReport(revenueReport(project));
     expect(report).not.toContain('Text widths are estimated.');
     expect(result).toEqual({
       content: [
@@ -87,11 +86,12 @@ test.each([
       if (!record) throw new Error('Missing chart');
       const saved = parseProject(record.body);
       const label = name === 'change_chart' ? 'Rename to “Updated revenue”' : 'Replace data';
+      const report = revenueReport(saved, name === 'change_chart' ? shortTitle : wrappedTitle);
       expect({ content: result.content, isError: result.isError }).toEqual({
         content: [
           {
             type: 'text',
-            text: `${label}\n\nChart: chart-1\n\nRevision: ${record.meta.revision}\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${reportText(saved, true)}`,
+            text: `${label}\n\nChart: chart-1\n\nRevision: ${record.meta.revision}\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${formatReport(report)}`,
           },
           ...(include ? [await image(saved)] : []),
         ],
@@ -113,17 +113,32 @@ test('create_chart inherits the measured report and PNG from writeResult', async
     const record = await fixture.store.get('chart-1');
     if (!record) throw new Error('Missing created chart');
     const saved = parseProject(record.body);
-    const report = renderReport(saved, reportSizes(saved), (text, size, weight, family) =>
-      render.measure(text, size, weight, family ?? resolveTheme(saved.spec.theme).fonts.family),
-    );
-    report.fallbackFonts = render.fallbackFonts(saved.spec);
+    const report = [
+      'Bar chart showing Created (2 data points)',
+      '',
+      'chart · Layout input 768 x 480 px (fixed). SVG 768 x 480 px. Browser PNG at 1x 768 x 480 px. MCP PNG 1536 x 960 px.',
+      'title: "Created"; 1 line',
+      'x axis: "0", "0.5", "1", "1.5", "2", "2.5", "3", "3.5", "4"',
+      'y axis: "A", "B"',
+      'Series "Series" #1390a0: 2 marks; labels 2 drawn, 0 hidden',
+      'Legend: none',
+      'Checks: none',
+      '',
+      'phone · Layout input 320 x 467.75 px (automatic height). SVG 320 x 467.75 px. Browser PNG at 1x 320 x 467 px. MCP PNG 640 x 936 px.',
+      'title: "Created"; 1 line',
+      'x axis: "0", "2", "4"',
+      'y axis: "A", "B"',
+      'Series "Series" #1390a0: 2 marks; labels 2 drawn, 0 hidden',
+      'Legend: none',
+      'Checks: none',
+    ].join('\n');
     expect({ content: result.content, isError: result.isError }).toEqual({
       content: [
         {
           type: 'text',
-          text: `Created ${record.meta.typeLabel} "Created"\n\nTheme: Clarity, as new charts start. Change it with the theme operations.\n\nNo editor tab is open to show it; the Editor link below opens it.\n\nChart: chart-1\n\nRevision: 1\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${formatReport(report)}`,
+          text: `Created Bar chart "Created"\n\nTheme: Clarity, as new charts start. Change it with the theme operations.\n\nShowing value by name.\n\nNo editor tab is open to show it; the Editor link below opens it.\n\nChart: chart-1\n\nRevision: 1\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${report}`,
         },
-        await image(saved),
+        (await expectedPNG(saved, { width: 768, height: 480 })).image,
       ],
       isError: undefined,
     });
@@ -142,9 +157,7 @@ test('a missing font is reported once with the bundled fallback selected from it
       chrome: { title: { fontFamily: 'Missing Face, Roboto, sans-serif' } },
     };
     await saveChart(fixture.context, 'chart-1', missing, { expectedRevision: null });
-    const report = renderReport(missing, reportSizes(missing), (text, size, weight, family) =>
-      render.measure(text, size, weight, family ?? resolveTheme(missing.spec.theme).fonts.family),
-    );
+    const report = revenueReport(missing);
     report.fallbackFonts = [{ wanted: 'Missing Face', drawn: 'Roboto' }];
     const result = await fixture.client.callTool({
       name: 'check_chart',
@@ -194,8 +207,11 @@ test('without render deps rendering refuses and writes retain estimated text onl
     });
     const record = await fixture.store.get('chart-1');
     if (!record) throw new Error('Missing chart');
-    const report = reportText(parseProject(record.body), false);
-    expect(report).toContain('Text widths are estimated.');
+    const saved = parseProject(record.body);
+    const report = formatReport(renderReport(saved, reportSizes(saved)));
+    expect(report.split('\n')[0]).toBe(
+      'Text widths are estimated. Sizes are check viewports only. File bounds are unavailable.',
+    );
     expect({ content: result.content, isError: result.isError }).toEqual({
       content: [
         {
@@ -292,9 +308,7 @@ test('an unavailable title style font is reported once with a bundled body font'
   };
   try {
     await saveChart(fixture.context, 'chart-1', styled, { expectedRevision: null });
-    const report = renderReport(styled, reportSizes(styled), (text, size, weight, family) =>
-      render.measure(text, size, weight, family ?? 'Roboto'),
-    );
+    const report = revenueReport(styled, shortTitle);
     report.fallbackFonts = [{ wanted: 'Missing Title', drawn: 'Roboto' }];
     const result = await fixture.client.callTool({
       name: 'check_chart',
@@ -323,7 +337,10 @@ test('a PNG viewport refusal preserves the saved revision, project and complete 
     await saveChart(fixture.context, 'chart-1', narrow, { expectedRevision: null });
     const expected = applyOperation(narrow, call, fixture.context);
     if (!expected.ok) throw new Error(expected.message);
-    const report = reportText(expected.project, true);
+    const measured = revenueReport(expected.project, shortTitle);
+    measured.sizes[0].image =
+      'chart · Layout input 0.1 x 300 px (fixed). SVG 0.1 x 323.85 px. Browser PNG at 1x unavailable. MCP PNG unavailable.';
+    const report = formatReport(measured);
     expect(report).not.toContain('Could not draw');
     const result = await fixture.client.callTool({
       name: 'change_chart',
@@ -373,7 +390,7 @@ test('a rasterizer font failure keeps the successful write and logs its cause on
       content: [
         {
           type: 'text',
-          text: `${expected.label}\n\nChart: chart-1\n\nRevision: 2\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${reportText(expected.project, true)}\n\nThe chart was saved, but its picture could not be rendered. The server log has the details.`,
+          text: `${expected.label}\n\nChart: chart-1\n\nRevision: 2\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${formatReport(revenueReport(expected.project, shortTitle))}\n\nThe chart was saved, but its picture could not be rendered. The server log has the details.`,
         },
       ],
       isError: undefined,

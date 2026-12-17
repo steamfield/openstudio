@@ -6,7 +6,9 @@ import { groupChannel, keyEncoding } from '../chart-types/build-base';
 import { carryOver } from '../chart-types/carry-over';
 import { columnsFold } from '../chart-types/columns-fold';
 import { chartTypeDef } from '../chart-types/registry';
+import { restoreTableTotals } from '../chart-types/table';
 import type { BuildContext, ChartTypeDef, ColumnAssignment, RoleId } from '../chart-types/types';
+import { withUnitDefaults } from '../chart-types/unit-defaults';
 import { assertCompositionObservations, CompositionError, encodingRows } from '../composition';
 import { prepareProject, type StudioProject, updateSpec } from '../project';
 import { withColumnsStack } from '../recipe/columns-stack';
@@ -152,7 +154,14 @@ export function buildColumnAssignment(
     ((def.smallMultiples && chart.encoding.facet) || def.group === 'Parts of a whole');
   const facetField = faceted ? facet : undefined;
   const built = def.build(withFacet(spec, facetField), columns, buildContextOf(project, context));
-  return updateSpec({ ...project, recipe }, carryOver(project.spec, withFacet(built, facetField)));
+  const carried = carryOver(project.spec, withFacet(built, facetField));
+  const series = stack
+    ? { value: stack.value, columns: values, previous: previous?.columns ?? previousFold?.fold }
+    : undefined;
+  return updateSpec(
+    { ...project, recipe },
+    withUnitDefaults(restoreTableTotals(project, carried), project, series),
+  );
 }
 
 function setColumns(

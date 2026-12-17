@@ -1,7 +1,9 @@
 import { validateSpec } from '@opendata-ai/openchart-engine';
+import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
 import { describe, expect, it, vi } from 'vitest';
 import { revenueSpec } from '../samples/patterns';
 import { importDelimited } from './document';
+import { DEFAULT_IMAGE_OPTIONS, imageSpec } from './export-options';
 import { newChartFromText, pendingTableProject, tableProject } from './new-chart';
 import { newProject, parseProject, serializeProject } from './project';
 import { builtInTheme, CLARITY_SNAPSHOT } from './theme/built-in';
@@ -66,4 +68,51 @@ describe('the placeholder chart a find-data search starts', () => {
     expect(project.spec.data).toEqual([{ _rowId: expect.any(String) }]);
     expect(chartTheme(project)).toEqual({ ref: { id: 'broadsheet', name: 'Broadsheet' } });
   });
+});
+
+it('draws the units of imported numbers once and leaves plain and mixed readings alone', () => {
+  const project = newChartFromText(
+    'Branch,Rate,Sales,Cost,Ratio,Mixed\nEast,92%,$1200,€15,0.92,$12\nWest,88%,$1550,€20,0.88,£11',
+  );
+  const rows = [
+    {
+      Branch: 'East',
+      Rate: 92,
+      Sales: 1200,
+      Cost: 15,
+      Ratio: 0.92,
+      Mixed: '$12',
+      _rowId: expect.any(String),
+    },
+    {
+      Branch: 'West',
+      Rate: 88,
+      Sales: 1550,
+      Cost: 20,
+      Ratio: 0.88,
+      Mixed: '£11',
+      _rowId: expect.any(String),
+    },
+  ];
+  expect(project.source).toEqual(rows);
+  expect(project.spec.data).toEqual(rows);
+  const svg = renderStaticSVG(imageSpec(project.spec, DEFAULT_IMAGE_OPTIONS), {
+    width: 1024,
+    height: 400,
+  });
+  const text = Array.from(svg.matchAll(/<text[^>]*>(.*?)<\/text>/g), (match) =>
+    match[1].replace(/<[^>]+>/g, ''),
+  );
+  expect(text.filter((label) => /[0-9]/.test(label))).toEqual([
+    '92.0%',
+    '$1,200',
+    '15 €',
+    '0.92',
+    '$12',
+    '88.0%',
+    '$1,550',
+    '20 €',
+    '0.88',
+    '£11',
+  ]);
 });

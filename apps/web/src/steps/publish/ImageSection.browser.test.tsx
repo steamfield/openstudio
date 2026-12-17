@@ -1,7 +1,9 @@
 /** Image formats: PNG, SVG, WebP and table downloads use real OpenChart renders and browser image decoding. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { applyOperation } from '@openstudio/core/operations/apply';
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { choose, select as sizeSelect } from '../../test/data-step';
 import { RENDERED_DOWNLOAD } from '../../test/document-menu';
@@ -12,6 +14,7 @@ import {
   expectCaption,
   exportedSvg,
   imageButton,
+  type Studio,
   table,
 } from './ImageSection.test-support';
 
@@ -135,8 +138,30 @@ test('a transparent PNG leaves its corner pixel fully transparent', async () => 
   image.close();
 });
 
-test('Table SVG contains every first-page cell and unavailable formats and heights explain why', async () => {
-  const studio = await renderStudio({ hash: '#/publish', project: newProject(table) });
+async function tableProof(studio: Studio, scope: string) {
+  const section = studio.getByRole('group', { name: 'Image', exact: true });
+  await expect.element(section.getByText(scope, { exact: true })).toBeVisible();
+  const proof = section.getByRole('img', { name: 'Table export preview' });
+  await expect.element(proof).toBeVisible();
+  const image = await proof.findElement();
+  if (!(image instanceof HTMLImageElement)) throw new Error('Missing table proof');
+  await image.decode();
+  return new DOMParser().parseFromString(await (await fetch(image.src)).text(), 'image/svg+xml');
+}
+
+const allRows = '3 rows in saved order, across all pages. Search is ignored.';
+
+test('Table SVG and PNG use the complete sorted proof from page two and explain unavailable formats and heights', async () => {
+  const studio = await renderStudio({
+    hash: '#/publish',
+    project: newProject({
+      ...table,
+      sort: { column: 'Value', direction: 'desc' },
+      totalRow: true,
+    }),
+  });
+  await studio.getByRole('button', { name: 'Next page' }).click();
+  await expect.element(studio.getByRole('gridcell', { name: 'Alpha' })).toBeVisible();
   await expect.element(studio.getByRole('radio', { name: 'JPG', exact: true })).toBeDisabled();
   await sizeSelect(studio, 'Size').click();
   const sizes = studio.getByRole('listbox');
@@ -156,16 +181,31 @@ test('Table SVG contains every first-page cell and unavailable formats and heigh
     .toBeVisible();
   await pressChoice(studio, 'Format', 'SVG');
   const svg = await exportedSvg(studio);
-  expect(Array.from(svg.querySelectorAll('text'), (node) => node.textContent)).toEqual([
+  expect(svgText(svg)).toEqual([
     'First page',
     'NAME',
     'VALUE',
-    'Alpha',
-    '10',
+    'Gamma',
+    '30',
     'Beta',
     '20',
+    'Alpha',
+    '10',
+    'Total · 3 rows',
+    '60',
     'OpenChart',
   ]);
+  const proof = await tableProof(studio, allRows);
+  expect(svgText(proof)).toEqual(svgText(svg));
+  await studio.getByRole('button', { name: 'Enlarge preview' }).click();
+  const enlarged = studio.getByRole('dialog', { name: 'Table image' });
+  await expect.element(enlarged.getByRole('img', { name: 'Table export preview' })).toBeVisible();
+  await expect.element(enlarged.getByText(allRows, { exact: true })).toBeVisible();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(enlarged).not.toBeInTheDocument();
+  expect(proof.documentElement.getAttribute('viewBox')).toBe(
+    svg.documentElement.getAttribute('viewBox'),
+  );
   const [, , width, height] = (svg.documentElement.getAttribute('viewBox') ?? '')
     .split(' ')
     .map(Number);
@@ -177,6 +217,85 @@ test('Table SVG contains every first-page cell and unavailable formats and heigh
   const png = await createImageBitmap(await files[0].blob);
   expect([png.width, png.height]).toEqual([width * 2, height * 2]);
   png.close();
+});
+
+test('Phone discloses omitted totals and exports the saved order even during a live search', async () => {
+  const project = newProject(
+    tableSpec(
+      [
+        { Stop: 'West', Trips: 500, Dispatcher: 'Private' },
+        { Stop: 'Central', Trips: 800, Dispatcher: 'Secret' },
+        { Stop: 'North', Trips: 700, Dispatcher: 'Hidden' },
+      ],
+      {
+        columns: [
+          { key: 'Stop', priority: 3 },
+          { key: 'Trips', priority: 2, total: true },
+          { key: 'Dispatcher' },
+        ],
+        pagination: { pageSize: 2 },
+        sort: { column: 'Trips', direction: 'desc' },
+        search: true,
+        totalRow: true,
+        mobileLayout: 'priority',
+        watermark: false,
+      },
+    ),
+  );
+  const hidden = applyOperation(
+    project,
+    { name: 'tableColumn.hide', input: { ref: 'column:Dispatcher' } },
+    { now: () => 0, newId: () => 'id' },
+  );
+  if (!hidden.ok) throw new Error(hidden.message);
+  const studio = await renderStudio({ hash: '#/publish', project: hidden.project });
+  await pressChoice(studio, 'Format', 'SVG');
+  await choose(studio, 'Size', 'Phone');
+  await expect.element(studio.getByText('Showing 1-2 of 3', { exact: true })).toBeVisible();
+  await studio.getByRole('searchbox', { name: 'Search table' }).fill('Central');
+  await expect.element(studio.getByText('Showing 1-1 of 1', { exact: true })).toBeVisible();
+  const phone = await tableProof(studio, `${allRows} Omitted at 320 px: Trips (including total).`);
+  expect(svgText(phone)).toEqual(['STOP', 'Central', 'North', 'West']);
+  const exported = await exportedSvg(studio);
+  expect(svgText(exported)).toEqual(svgText(phone));
+  expect(exported.documentElement.getAttribute('viewBox')?.split(' ')[2]).toBe('320');
+  await choose(studio, 'Size', 'Desktop');
+  const desktop = await tableProof(studio, allRows);
+  expect(svgText(desktop)).toEqual([
+    'STOP',
+    'TRIPS',
+    'Central',
+    '800',
+    'North',
+    '700',
+    'West',
+    '500',
+    'Total · 3 rows',
+    '2,000',
+  ]);
+});
+
+test('A scrolling Phone table keeps every column in the proof and the file', async () => {
+  const studio = await renderStudio({
+    hash: '#/publish',
+    project: newProject({ ...table, mobileLayout: 'scroll' }),
+  });
+  await choose(studio, 'Size', 'Phone');
+  await pressChoice(studio, 'Format', 'SVG');
+  const proof = await tableProof(studio, allRows);
+  expect(svgText(proof)).toEqual([
+    'First page',
+    'NAME',
+    'VALUE',
+    'Alpha',
+    '10',
+    'Beta',
+    '20',
+    'Gamma',
+    '30',
+    'OpenChart',
+  ]);
+  expect(svgText(await exportedSvg(studio))).toEqual(svgText(proof));
 });
 
 test('WebP downloads a transparent image at the captioned size', async () => {

@@ -90,7 +90,7 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | `replace_data` | Previews or [replaces source data](#replace-source-data). A risky replacement requires confirmation against the chart ID and revision. |
 | `list_operations` | The operations `change_chart` accepts and the input each one takes, by area. |
 | `compute_rows` | Summaries and derived values from the chart's rows, without changing the chart. At most 50 rows back. |
-| `check_chart` | The inspected chart ID, revision and report at chart size and Phone (320 wide, saved height or 400). Supply both `id` and `revision` to require that snapshot. Add `operations` to preview a change without saving. |
+| `check_chart` | The inspected chart ID, revision and report at chart size and Phone (320 px wide with automatic or authored height). Supply both `id` and `revision` to require that snapshot. Add `operations` to preview a change without saving. For the settled SVG dimensions of one step, supply `stepId`, `id` and `revision`. |
 | `render_chart` | A PNG (default) or SVG at a size preset or explicit size, light or dark. |
 
 Agents change charts with the same operations as the in-app assistant, and `change_chart` accepts only the ones the assistant may use. Anything the agent makes can be opened and edited by hand, and anything you make can be changed by the agent.
@@ -281,7 +281,7 @@ Created Choropleth map "What does your data show?"
 Chart: chart-1
 Revision: 1
 ...
-chart (768 x 480 px)
+chart · Layout input 768 x 500 px (fixed). SVG 768 x 500 px. Browser PNG at 1x 768 x 500 px. MCP PNG 1536 x 1000 px.
 Map: 51 regions
 Map warning: 2 data row(s) have no map key.
 ...
@@ -341,16 +341,20 @@ Chart: 7f3c…
 Revision: 4
 Editor: http://127.0.0.1:6170/#/chart/7f3c…
 
-chart (768 x 480 px)
+chart · Layout input 768 x 480 px (fixed). SVG 768 x 515.2 px. Browser PNG at 1x 768 x 515 px. MCP PNG 1536 x 1030 px.
 title: "Revenue grew in every region"; 1 line
 Series "West" #2f6fdf: 12 marks; labels 1 drawn, 0 hidden
 Series "East" #e0663a: 12 marks; labels 0 drawn, 1 hidden
 Checks: none
 
-phone (320 x 400 px)
+phone · Layout input 320 x 511.9 px (automatic height). SVG 320 x 547.1 px. Browser PNG at 1x 320 x 547 px. MCP PNG 640 x 1094 px.
 title: "Revenue grew in every region"; 2 lines
 ...
 ```
+
+Read the SVG line for the complete picture, including any space added for the title, notes and footer. The input is the layout budget. The chart-size line assumes the saved dimensions or a 768 by 480 frame for charts and 768 by 500 for maps. The editor’s Chart size follows its live preview width. Use a named width for comparisons. Phone, Tablet and Desktop let the content set the height unless you saved one. A table always follows its rows. To request a fixed frame for a chart, send `"size":{"width":320,"height":400}` to `render_chart`. Browser PNG dimensions at 1x drop fractional pixels. The MCP image uses up to 2x and caps the longest side at 1,568 px. If the renderer or fonts are unavailable, check the estimate or substitution notice before comparing with a browser download.
+
+For example, send `{"id":"rates","revision":4,"stepId":"zoom"}` to `check_chart` for the two SVG sizes, then add `"format":"svg","size":"phone"` to the same request in `render_chart`. Omit the step ID for the base picture. The playback checks still validate every destination in their own viewports.
 
 The report exists because a picture alone hides the things agents get wrong most: a label the engine dropped, a title that wraps on phones, two series colors too close to tell apart. The picture is there for what text can't describe, like balance and clutter. Pass `image: false` to a write to skip the picture when the agent is making many small changes.
 
@@ -368,7 +372,7 @@ You can keep editing while the agent works. If the agent writes while your tab h
 
 Themes and uploaded fonts live in the browser, so the agent sees the theme names saved in each chart but not your theme library or uploaded font files. Pictures for a chart whose theme uses an uploaded font draw with a bundled font instead, and the report says which.
 
-A wide CSV given to `create_chart` charts only its first value column, the same first suggestion the editor makes. Ask the agent to add the other columns as series afterwards.
+For a wide CSV, check the “Showing” line from `create_chart` for the selected measure and other available numeric columns. Automatic selection favors measures over likely identifiers such as a route number. Bar takes one value. To compare two years in separate columns, preview `chartType.choose` with `{"type":"grouped-bar","assignment":{"labels":["State"],"values":["2023","2024"]}}`. For one observation per row, use `{"type":"grouped-bar","assignment":{"labels":["State"],"values":["Income"],"groupBy":["Period"]}}` with a text Period column.
 
 PNG pictures have a long edge of at most 1,568 px, whatever size is asked for, because that's the largest image Claude reads without downscaling. Ask for SVG when the agent needs exact geometry.
 
@@ -390,3 +394,9 @@ Every tool call writes one line to `.openstudio/logs/mcp.log` with the tool, cli
 
 - [Security model](https://studio.steamfield.io/docs/local-mode/security-model/)
 - [Troubleshooting](https://studio.steamfield.io/docs/configuration/troubleshooting/)
+
+### Table totals and static images
+
+Use `read_chart` to check the field keys and the zero-based positions in the table's columns. To sum only Trips, send `{"name":"table.setTotalRow","input":{"show":true,"columns":[{"ref":"column:Trips","columnIndex":2}]}}` in the operations list. The index is optional for a field shown once. Use `{"show":false}` to turn totals off. Omitting `columns` keeps the existing choice. Older tables can sum every eligible number, including route IDs and rates.
+
+The interactive total includes every matching row, even across pages. The static picture includes all prepared rows in the saved sort and ignores search. Check the rendering response for columns and sums omitted at Phone width. A refusal to draw an oversized picture after a write leaves the reported revision saved.

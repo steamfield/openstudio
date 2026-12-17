@@ -1,11 +1,11 @@
 import type { JSX } from 'react';
 import { Select } from '../../../ui';
-import { formatOption, numberFormatOptions, toFormat } from './number-formats';
+import { type FormatSample, formatOption, numberFormatOptions, toFormat } from './number-formats';
 
 /** A Select over the number format presets, keeping an authored custom format. */
 
 /** Props for {@link NumberFormatSelect}. */
-export interface NumberFormatSelectProps {
+export interface NumberFormatSelectProps extends FormatSample {
   /** The accessible name; "Number format" when omitted, such as "X value format". */
   label?: string;
   /** The current format, or undefined for automatic. */
@@ -18,12 +18,14 @@ export interface NumberFormatSelectProps {
 export function NumberFormatSelect({
   label = 'Number format',
   value,
+  spec,
+  field,
   onChange,
 }: NumberFormatSelectProps): JSX.Element {
   return (
     <Select
       label={label}
-      options={numberFormatOptions(value)}
+      options={numberFormatOptions(value, { spec, field })}
       value={formatOption(value)}
       onChange={(option) => onChange(toFormat(option))}
     />

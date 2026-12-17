@@ -231,3 +231,81 @@ test('a paused zoom lets the reader inspect either settled endpoint', async () =
   await expect.element(slider).toHaveValue('8000');
   await expect.element(page.getByText('April low', { exact: true })).toBeVisible();
 });
+
+test('Searching the embed counts matches and sums Trips across pages, including an empty search result', async () => {
+  inline(
+    tableSpec(
+      [
+        { Route: 7, Neighborhood: 'River Grove', Trips: 1200 },
+        { Route: 19, Neighborhood: 'Downtown', Trips: 800 },
+        { Route: 21, Neighborhood: 'Westwood', Trips: 120 },
+        { Route: 36, Neighborhood: 'Meadow Park', Trips: 700 },
+        { Route: 44, Neighborhood: 'South Village', Trips: 1334 },
+        { Route: 62, Neighborhood: 'North Hills', Trips: 754 },
+        { Route: 71, Neighborhood: 'Oak Forest', Trips: 899 },
+        { Route: 83, Neighborhood: 'Highland Heights', Trips: 500 },
+      ],
+      {
+        columns: [
+          { key: 'Route', total: false },
+          { key: 'Neighborhood', total: false },
+          { key: 'Trips', total: true },
+        ],
+        search: true,
+        pagination: { pageSize: 5 },
+        totalRow: true,
+      },
+    ),
+  );
+  await boot();
+  const search = page.getByRole('searchbox', { name: 'Search table' });
+  const cells = () =>
+    page
+      .getByRole('gridcell')
+      .elements()
+      .map((cell) => cell.textContent);
+  const firstPage = [
+    '7',
+    'River Grove',
+    '1,200',
+    '19',
+    'Downtown',
+    '800',
+    '21',
+    'Westwood',
+    '120',
+    '36',
+    'Meadow Park',
+    '700',
+    '44',
+    'South Village',
+    '1,334',
+    'Total',
+    '',
+    '6,307',
+  ];
+  await expect.poll(cells).toEqual(firstPage);
+  // Seven neighborhoods contain "o", so two of the matches are on the second page.
+  await search.fill('o');
+  const count = page.getByText('7 matching rows', { exact: true });
+  await expect.element(count).toBeVisible();
+  await expect
+    .element(page.getByRole('status'))
+    .toMatchTextContent(/^Search found 7 matching rows\.$/);
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect
+    .poll(cells)
+    .toEqual(['62', 'North Hills', '754', '71', 'Oak Forest', '899', 'Total', '', '5,807']);
+  await expect.element(count).toBeVisible();
+  await search.fill('Downtown');
+  await expect.element(page.getByText('1 matching row', { exact: true })).toBeVisible();
+  await expect.poll(cells).toEqual(['19', 'Downtown', '800', 'Total', '', '800']);
+  await search.fill('Uptown');
+  const empty = page.getByText('0 matching rows', { exact: true });
+  await expect.element(empty).toBeVisible();
+  await expect.element(page.getByText('No results found', { exact: true })).toBeVisible();
+  await expect.poll(cells).toEqual([]);
+  await search.clear();
+  await expect.poll(cells).toEqual(firstPage);
+  await expect.element(empty).not.toBeInTheDocument();
+});

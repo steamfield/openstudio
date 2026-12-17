@@ -5,6 +5,7 @@ import { ImportRefusedError, ProjectFormatError } from '../errors';
 import { type StudioProject, serializeProject } from '../project';
 import { pointNoteReminder } from '../sequence';
 import { isSupported } from '../spec-kind';
+import { totalSelectionNotice } from '../table/total-selection';
 import { operations } from './registry';
 import {
   type NoticedProject,
@@ -111,7 +112,12 @@ export function applyOperation(
       const { ref: _ref, ...theme } = ran.project.theme;
       ran.project = { ...ran.project, theme };
     }
-    const warning = pointNoteReminder(project, ran.project);
+    const warning = [
+      pointNoteReminder(project, ran.project),
+      name !== 'table.setTotalRow' && totalSelectionNotice(project, ran.project),
+    ]
+      .filter(Boolean)
+      .join(' ');
     if (warning) {
       ran = {
         project: ran.project,
