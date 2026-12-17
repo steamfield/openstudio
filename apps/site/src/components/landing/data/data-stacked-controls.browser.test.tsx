@@ -87,16 +87,22 @@ describe('the stacked data demo', () => {
     await stageOutsideViewport(stage);
     await vi.advanceTimersByTimeAsync(10_000);
     await islandHalfInViewport(demo.element());
-    expect(seen(demo)).toEqual({
-      tab: 'Paste a table',
-      text: DATA_SAMPLE_CSV,
-      columns: 'party is text, seats is a number',
-      suggestions: SAMPLE_SUGGESTIONS.map((entry) => ({ ...entry, picked: entry.name === 'Bar' })),
-      title: '',
-      subtitle: '',
-      source: '',
-      chart: 'Bar chart showing What does your data show? (6 data points)',
-    });
+    // The live chart mounts asynchronously, independently of the visibility observer.
+    await expect
+      .poll(() => seen(demo))
+      .toEqual({
+        tab: 'Paste a table',
+        text: DATA_SAMPLE_CSV,
+        columns: 'party is text, seats is a number',
+        suggestions: SAMPLE_SUGGESTIONS.map((entry) => ({
+          ...entry,
+          picked: entry.name === 'Bar',
+        })),
+        title: '',
+        subtitle: '',
+        source: '',
+        chart: 'Bar chart showing What does your data show? (6 data points)',
+      });
     await expect
       .element(demo.getByRole('list', { name: 'Suggested for your data' }))
       .toBeInTheDocument();
