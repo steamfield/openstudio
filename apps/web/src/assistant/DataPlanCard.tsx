@@ -1,6 +1,7 @@
 /** The public-data plan an author reviews before importing. */
 import type { QueryOutline } from '@openstudio/core/opendata/query-outline';
 import { datasetPageUrl } from '../opendata/client';
+import { SHOW_QUERY_COPY, VIEW_OPENDATA_COPY } from '../opendata/copy';
 import { sandboxUrl } from '../opendata/sandbox-link';
 import type { ProposedData } from '../opendata/tools';
 import { updatedDate } from '../opendata/updated-date';
@@ -9,9 +10,7 @@ import {
   DATA_LIMITATION_COPY,
   DATA_SHAPING_COPY,
   PLAN_PROVENANCE_COPY,
-  SHOW_QUERY_COPY,
   USE_DATA_COPY,
-  VIEW_OPENDATA_COPY,
 } from './assistant-copy';
 
 /** The proposed data and its import action. */

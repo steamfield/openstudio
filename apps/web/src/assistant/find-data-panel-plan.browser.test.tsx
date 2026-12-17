@@ -2,6 +2,7 @@
 
 import { beforeAll, expect, it } from 'vitest';
 import { parseAppRoute } from '../app/routes';
+import { SHOW_QUERY_COPY, VIEW_OPENDATA_COPY } from '../opendata/copy';
 import { openStore } from '../store/open-store';
 import { openSentOptions, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import {
@@ -25,9 +26,7 @@ import {
   DATA_SHAPING_COPY,
   OPENDATA_KEY_COPY,
   PLAN_PROVENANCE_COPY,
-  SHOW_QUERY_COPY,
   USE_DATA_COPY,
-  VIEW_OPENDATA_COPY,
 } from './assistant-copy';
 import { openDataNetwork } from './find-data-panel.test-support';
 

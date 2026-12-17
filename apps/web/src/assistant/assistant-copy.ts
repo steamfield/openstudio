@@ -162,8 +162,6 @@ export const FIND_DATA_MODEL_COPY = 'Model';
 export const USE_DATA_COPY = 'Use this data';
 export const DATA_SHAPING_COPY = 'How it was shaped';
 export const DATA_LIMITATION_COPY = 'Known limitation';
-export const VIEW_OPENDATA_COPY = 'View on OpenData';
-export const SHOW_QUERY_COPY = 'Show query';
 
 /**
  * Who can read the query a plan saves, shown before the author accepts it. The query and its

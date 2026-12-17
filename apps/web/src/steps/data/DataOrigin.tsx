@@ -2,7 +2,7 @@
 import { isSafeLink } from '@opendata-ai/openchart-core';
 import type { DataOrigin as DataOriginSpec } from '@openstudio/core/project-format/types';
 import type { ReactNode } from 'react';
-import { SHOW_QUERY_COPY, VIEW_OPENDATA_COPY } from '../../assistant/assistant-copy';
+import { SHOW_QUERY_COPY, VIEW_OPENDATA_COPY } from '../../opendata/copy';
 import { sandboxUrl } from '../../opendata/sandbox-link';
 import { Button, CodeBlock, Disclosure } from '../../ui';
 
