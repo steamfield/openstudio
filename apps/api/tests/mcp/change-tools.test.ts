@@ -2,6 +2,9 @@
 import { expect, spyOn, test } from 'bun:test';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { parseProject, serializeProject } from '@openstudio/core/project';
+import { formatReport } from '@openstudio/core/render-report/format';
+import { renderReport } from '@openstudio/core/render-report/report';
+import { reportSizes } from '@openstudio/core/render-report/sizes';
 import { fixture } from '@openstudio/core/test/assistant-fixtures';
 import { branchVisits } from '@openstudio/core/test/generate/branch-visits';
 import { monthlyRates, springSequence } from '@openstudio/core/test/generate/sequence';
@@ -10,6 +13,7 @@ import { applyAndSave } from '../../src/mcp/change-tools';
 import { saveChart } from '../../src/mcp/chart-target';
 import { textResult, writeResult } from '../../src/mcp/results';
 import { mcpClient, mcpTestApp } from '../helpers/mcp-client';
+import { textOf } from '../helpers/mcp-results';
 import {
   calls,
   clean,
@@ -487,7 +491,9 @@ test.each([
       clean(await client.callTool({ name, arguments: args }));
     const proposal = { id, revision: 1, operations };
     expect(await call('check_chart', { id, operations })).toEqual({
-      ...textResult('Supply the chart id and revision from read_chart.'),
+      ...textResult(
+        'To preview sequence.set, read the chart with read_chart, then resend this call with its id and revision.',
+      ),
       isError: true,
     });
     const preview = await call('check_chart', proposal);
@@ -576,6 +582,71 @@ test.each([
       'Removes the note “2,000 ahead of Valley”. Removes the highlight on Central. Resets the Branch sort.',
     ]);
     expect(await store.get(id)).toEqual(before);
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s a rename preview without a revision says how to pin it, and the pinned preview writes nothing', async (era) => {
+  const { client, context, store } = await mcpClient({ era });
+  try {
+    const id = 'revenue';
+    const project = fixture('revenue');
+    await saveChart(context, id, project, { expectedRevision: null });
+    const before = await store.get(id);
+    const operations = [{ name: 'document.rename' as const, input: { title: 'Updated sales' } }];
+    expect(
+      clean(await client.callTool({ name: 'check_chart', arguments: { id, operations } })),
+    ).toEqual({
+      ...textResult(
+        'To preview document.rename, read the chart with read_chart, then resend this call with its id and revision.',
+      ),
+      isError: true,
+    });
+    const read = textOf(await client.callTool({ name: 'read_chart', arguments: { id } }));
+    const revision = Number(/^Revision: (\d+)$/m.exec(read)?.[1]);
+    expect(revision).toBe(1);
+    const renamed = applyOperation(project, operations[0], context);
+    if (!renamed.ok) throw new Error(renamed.message);
+    expect(
+      clean(
+        await client.callTool({ name: 'check_chart', arguments: { id, revision, operations } }),
+      ),
+    ).toEqual(
+      textResult(
+        'Preview only. No changes saved.',
+        'Chart: revenue',
+        'Base revision: 1',
+        formatReport(renderReport(renamed.project, reportSizes(renamed.project))),
+      ),
+    );
+    expect(await store.get(id)).toEqual(before);
+  } finally {
+    await client.close();
+  }
+});
+
+test('a batch preview with neither id nor revision names its first call and counts the rest', async () => {
+  const { client, context, store } = await mcpClient({ era: 'modern', render });
+  try {
+    await saveChart(context, 'revenue', fixture('revenue'), { expectedRevision: null });
+    const before = await store.get('revenue');
+    const operations = [
+      { name: 'document.rename', input: { title: 'Updated sales' } },
+      { name: 'axis.setTitle', input: { axis: 'y', title: 'Amount' } },
+    ];
+    expect(
+      clean(await client.callTool({ name: 'render_chart', arguments: { operations } })),
+    ).toEqual({
+      ...textResult(
+        'To preview document.rename and 1 more operation, read the chart with read_chart, then resend this call with its id and revision.',
+      ),
+      isError: true,
+    });
+    expect(await store.get('revenue')).toEqual(before);
   } finally {
     await client.close();
   }

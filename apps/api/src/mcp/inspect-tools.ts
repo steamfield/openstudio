@@ -2,7 +2,6 @@ import { z } from '@hono/zod-openapi';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { StaticPNGError } from '@opendata-ai/openchart-vanilla/static-png';
 import { computeRows, parseComputeInput } from '@openstudio/core/assistant/compute';
-import { assistantTools } from '@openstudio/core/assistant/tools';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import { MAX_IMAGE_DIMENSION, SIZE_PRESETS } from '@openstudio/core/export-options';
 import { readNumber, readOptional, readString } from '@openstudio/core/operations/define';
@@ -11,10 +10,17 @@ import type { StudioProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { imageFrame } from '@openstudio/core/render-report/frames';
 import { changeChart } from './change-tools';
-import { attachedInspection, readInspection, readLiveChart, resolveChartId } from './chart-target';
+import {
+  attachedInspection,
+  CHART_ID_DESCRIPTION,
+  readInspection,
+  readLiveChart,
+  resolveChartId,
+} from './chart-target';
 import { renderRefusal } from './map-weight';
+import { operationsIn, unknownAreaMessage } from './operation-areas';
 import { measuredReport, measureFor, pngResult } from './render';
-import { agentInput, operationFailure, reportParts, textResult } from './results';
+import { operationFailure, reportParts, textResult } from './results';
 import type { ToolContext } from './run';
 import { checkedSequence, settledPicture } from './settled';
 import { tablePictureNotes } from './table-summary';
@@ -75,26 +81,18 @@ export async function computeChartRows(
   }
 }
 
+/** The exposed operations with their schemas, all of them or one area's. */
 export async function listOperations(
   input: unknown,
   context: ToolContext,
 ): Promise<CallToolResult> {
   const area = readOptional(input, 'area', readString);
-  const tools = assistantTools();
-  const listed = tools.filter(
-    (tool) => area === undefined || tool.operation.startsWith(`${area}.`),
-  );
-  if (!listed.length) {
-    const areas = [...new Set(tools.map((tool) => tool.operation.split('.')[0]))].join(', ');
+  const listed = operationsIn(area);
+  if (!listed.length)
     return operationFailure(
-      {
-        ok: false,
-        reason: 'input',
-        message: `No operations in area “${agentInput(area ?? '')}”. Areas: ${areas}.`,
-      },
+      { ok: false, reason: 'input', message: unknownAreaMessage(area) },
       context.logger,
     );
-  }
   return textResult(
     JSON.stringify(
       listed.map(({ operation, description, input: inputSchema }) => ({
@@ -183,7 +181,7 @@ export const renderInput = z.strictObject({
   revision: z.number().int().positive().optional(),
   stepId: z.string().min(1).optional(),
   operations: operations.optional(),
-  id: z.string().optional().describe('Chart id; omit to use the open editor chart.'),
+  id: z.string().optional().describe(CHART_ID_DESCRIPTION),
   size: z
     .union([
       z.enum(SIZE_PRESETS.map(({ id }) => id)),

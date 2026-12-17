@@ -15,7 +15,7 @@ import { MAX_PROJECT_BYTES, type StudioProject } from '@openstudio/core/project'
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { sequenceWithheld } from '@openstudio/core/sequence';
 import { isChartId } from '@openstudio/library/chart-id';
-import { readLiveChart, resolveChartId, saveChart } from './chart-target';
+import { NO_VISIBLE_EDITOR, readLiveChart, resolveChartId, saveChart } from './chart-target';
 import { geographySummary } from './geography-summary';
 import { publicationSummary } from './publication-summary';
 import { chartLinkLine, operationFailure, textResult, thrownFailure, writeResult } from './results';
@@ -242,10 +242,7 @@ export async function createChart(raw: unknown, context: ToolContext): Promise<C
     const measure = measureSummary(project, withheldColumns(project).rows);
     if (measure) notes.push(`Showing ${measure}`);
     const meta = await saveChart(context, id, project, { expectedRevision: null });
-    if (input.open !== false && !context.requestOpen(id))
-      notes.push(
-        'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
-      );
+    if (input.open !== false && !context.requestOpen(id)) notes.push(NO_VISIBLE_EDITOR);
     return await writeResult(context, {
       id,
       revision: meta.revision,

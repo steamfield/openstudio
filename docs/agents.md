@@ -83,7 +83,7 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | Tool | What it does |
 | --- | --- |
 | `list_chart_types` | Lists chart types in gallery order, with what each is for. A map's line says what it needs and which geographies it takes. |
-| `list_charts` | Lists up to 200 charts by title and marks the default visible target. |
+| `list_charts` | Lists up to 200 charts, optionally filtered by title, and marks the default visible target. |
 | `read_chart` | Chart ID, revision, editor link, theme, columns, settings, prepared rows, recipe and publication details. Values in identity and hidden columns are withheld; their names and types are not. |
 | `create_chart` | Makes a chart from CSV text or rows, taking the first suggested type unless one is named, and asks the visible editor tab to open it. A map type also takes `geography`. |
 | `change_chart` | Applies a list of operation calls as one all-or-nothing change. |

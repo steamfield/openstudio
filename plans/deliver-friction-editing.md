@@ -26,7 +26,7 @@ Demo: Start local mode using help, create the five branches, click Central, high
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/core/src/assistant/, packages/core/src/operations/annotate.ts, packages/core/src/operations/annotate.test.ts, packages/core/src/operations/annotation-input.test.ts, packages/core/src/operations/annotation-range.test.ts, packages/assistant/src/, apps/api/tests/mcp/change-tools-annotations.test.ts | RFC 07 | | opus | running | t3-editing-a | Axis-free text passes preview and commit |
-| b | M | apps/api/src/mcp/tools.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/src/mcp/change-tools.ts, apps/api/src/mcp/chart-target.ts, apps/api/src/mcp/operation-areas.ts, apps/api/tests/mcp/tools.test.ts, apps/api/tests/mcp/inspect-tools.test.ts, apps/api/tests/mcp/change-tools.test.ts, apps/api/tests/mcp/chart-tools-read.test.ts, apps/api/tests/mcp/open-chart.test.ts, apps/api/tests/mcp/chart-target.test.ts, apps/api/tests/presence/ | RFC 08 | | opus | running | t3-editing-b | Discovery and safe retargeting work |
+| b | M | apps/api/src/mcp/tools.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/src/mcp/change-tools.ts, apps/api/src/mcp/chart-target.ts, apps/api/src/mcp/operation-areas.ts, apps/api/tests/mcp/tools.test.ts, apps/api/tests/mcp/inspect-tools.test.ts, apps/api/tests/mcp/change-tools.test.ts, apps/api/tests/mcp/chart-tools-read.test.ts, apps/api/tests/mcp/open-chart.test.ts, apps/api/tests/mcp/chart-target.test.ts, apps/api/tests/presence/ | RFC 08 | | opus | merged | t3/mcp-discovery-qa | Discovery and safe retargeting work |
 | c | M | apps/api/src/main.ts, apps/api/src/cli/, apps/api/tests/cli/ | RFC 08 | | opus | merged | t3/cli-help-before-startup | Both usage pages exit successfully |
 | d | M | packages/mount/src/, apps/web/src/editor/, apps/web/src/steps/visualize/refine/, apps/web/src/steps/visualize/annotate/, packages/embed/src/runtime-charts-and-tables.browser.test.ts | RFC 07, DESIGN.md | | opus | running | t3-editing-d | Central actions survive valid edits only |
 
@@ -52,6 +52,9 @@ Pass onMarkClick through chart mount only when requested. Derive a unique mark f
 
 - Lane c passed both help forms with a fresh home and no files left behind. The local page links to the published agent guide. Corrected the accounts exception for public URLs and described the data logged by --log-mcp-args.
 - The normal chart read now names its resolved ID explicitly. A client previously had to extract it from the editor link to pin an edit. The shared context omits raw themes because they may contain a private logo. MCP uses the same theme reference as Layout.
+
+- Lane b kept the existing preview and sequence write checks separate. The preview error now identifies the proposed operation. The SDK rejects unknown areas at schema validation. A malformed object with a null toString produced “No default value” during review, so the refusal now asks for an area name without coercing input. Confirmed both hidden-tab paths in the browser.
+- In local mode the example command listed all ten tools at its printed address. The editor applied Broadsheet at revision 2. An unpinned MCP read returned the same chart ID and the saved theme without its definition. Reload showed Broadsheet in use.
 
 ## Follow-ups
 

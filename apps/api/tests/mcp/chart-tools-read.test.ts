@@ -65,11 +65,13 @@ test('read_chart refuses a trashed chart', async () => {
   }
 });
 
-test('read_chart with no id explains that no editor chart is open', async () => {
+test('read_chart with no id says no editor tab is visible and how to recover', async () => {
   const { client } = await mcpClient({ era: 'modern' });
   try {
     expect(clean(await client.callTool({ name: 'read_chart', arguments: {} }))).toEqual({
-      ...textResult('No chart is open in the editor. Name one with id.'),
+      ...textResult(
+        'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
+      ),
       isError: true,
     });
   } finally {
