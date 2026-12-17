@@ -291,9 +291,9 @@
     "@modelcontextprotocol/inspector": "2.17.0",
     "@modelcontextprotocol/server": "2.4.0",
     "@mswjs/interceptors": "0.45.15",
-    "@opendata-ai/openchart-core": "9.18.0",
-    "@opendata-ai/openchart-engine": "9.18.0",
-    "@opendata-ai/openchart-vanilla": "9.18.0",
+    "@opendata-ai/openchart-core": "9.18.1",
+    "@opendata-ai/openchart-engine": "9.18.1",
+    "@opendata-ai/openchart-vanilla": "9.18.1",
     "@opentelemetry/api": "1.10.0",
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
@@ -691,11 +691,11 @@
 
     "@open-draft/until": ["@open-draft/until@3.0.1", "", {}, "sha512-s7/9ELP4aP9YZtW7RJaa0Xf3RISaRH9+EFN18FtykJYRHGNrl8f9ymvoNXzjhrjmftFvkQudtuDU9RYhk0xs3A=="],
 
-    "@opendata-ai/openchart-core": ["@opendata-ai/openchart-core@9.18.0", "", { "dependencies": { "d3-color": "^3.1.0", "d3-format": "^3.1.0", "d3-time-format": "^4.1.0" } }, "sha512-zppf4WS9I6u6lpkcduAIX2oWdl4eKZ4Rom1ld7TKpn+RY3sY+XTYLEyPso8kV1nAp0g24+Bb5ORkXpvbgJRrTw=="],
+    "@opendata-ai/openchart-core": ["@opendata-ai/openchart-core@9.18.1", "", { "dependencies": { "d3-color": "^3.1.0", "d3-format": "^3.1.0", "d3-time-format": "^4.1.0" } }, "sha512-JI6AuUDmSTECeluiTbp2z9xA9R1xyivuLGCoI4J+CTKbhYtYHcMyq89DXckqRPCMg3lxMo6wypb52YU3LYw1+g=="],
 
-    "@opendata-ai/openchart-engine": ["@opendata-ai/openchart-engine@9.18.0", "", { "dependencies": { "@opendata-ai/openchart-core": "9.18.0", "@types/topojson-specification": "^1.0.5", "d3-array": "^3.2.0", "d3-format": "^3.1.2", "d3-geo": "^3.1.0", "d3-interpolate": "^3.0.0", "d3-sankey": "^0.12.3", "d3-scale": "^4.0.0", "d3-shape": "^3.2.0", "d3-time": "^3.1.0", "d3-time-format": "^4.1.0", "topojson-client": "^3.1.0", "topojson-server": "^3.0.1" } }, "sha512-6SMXws2R7878LBNN/wMDhLpP8LFc/ZlUWFdAIdPy/xkc3pc+lvL0109mXj49LfrUkMfitEKgisRjSotHGfW/cg=="],
+    "@opendata-ai/openchart-engine": ["@opendata-ai/openchart-engine@9.18.1", "", { "dependencies": { "@opendata-ai/openchart-core": "9.18.1", "@types/topojson-specification": "^1.0.5", "d3-array": "^3.2.0", "d3-format": "^3.1.2", "d3-geo": "^3.1.0", "d3-interpolate": "^3.0.0", "d3-sankey": "^0.12.3", "d3-scale": "^4.0.0", "d3-shape": "^3.2.0", "d3-time": "^3.1.0", "d3-time-format": "^4.1.0", "topojson-client": "^3.1.0", "topojson-server": "^3.0.1" } }, "sha512-quXk7n2XBfM9WV78awXtuJg4VrUE0RpzePLMmCH9Ua8Y9SxKDaiVWHSeW1p5bPsWIRWPtZGEMyIZn/ZbHaBDFg=="],
 
-    "@opendata-ai/openchart-vanilla": ["@opendata-ai/openchart-vanilla@9.18.0", "", { "dependencies": { "@floating-ui/dom": "^1.7.6", "@opendata-ai/openchart-core": "9.18.0", "@opendata-ai/openchart-engine": "9.18.0", "d3-force": "^3.0.0", "d3-force-3d": "^3.0.6", "d3-interpolate": "^3.0.0", "d3-quadtree": "^3.0.1" }, "peerDependencies": { "3d-force-graph": ">=1.80.0", "@cf-wasm/resvg": "^0.4.0", "bidi-js": "^1.1.0", "buffer": "^6.0.3", "fontkit": "^3.0.0", "gifenc": ">=1.0.0", "three": ">=0.179 <1", "three-spritetext": ">=1.9.0", "unicode-properties": "^2.0.2" }, "optionalPeers": ["3d-force-graph", "@cf-wasm/resvg", "bidi-js", "buffer", "fontkit", "gifenc", "three", "three-spritetext", "unicode-properties"] }, "sha512-St9Ynm0p2L7nZVya7+WZnFohAmtGqZjNRF8ZTm88rxzZf1VJ1o1WPPL6v02g+kEQqAjk4AAt/pa4U7Jh5/tWyg=="],
+    "@opendata-ai/openchart-vanilla": ["@opendata-ai/openchart-vanilla@9.18.1", "", { "dependencies": { "@floating-ui/dom": "^1.7.6", "@opendata-ai/openchart-core": "9.18.1", "@opendata-ai/openchart-engine": "9.18.1", "d3-force": "^3.0.0", "d3-force-3d": "^3.0.6", "d3-interpolate": "^3.0.0", "d3-quadtree": "^3.0.1" }, "peerDependencies": { "3d-force-graph": ">=1.80.0", "@cf-wasm/resvg": "^0.4.0", "bidi-js": "^1.1.0", "buffer": "^6.0.3", "fontkit": "^3.0.0", "gifenc": ">=1.0.0", "three": ">=0.179 <1", "three-spritetext": ">=1.9.0", "unicode-properties": "^2.0.2" }, "optionalPeers": ["3d-force-graph", "@cf-wasm/resvg", "bidi-js", "buffer", "fontkit", "gifenc", "three", "three-spritetext", "unicode-properties"] }, "sha512-FZhresiWDjravVokxaWGj9YFh5RjGJdTEPPLQm46KdH688piRUgd0ax9ozmIUL6vgm4ok9+OxJKKx/mZzAi3uA=="],
 
     "@opendata-ai/openstudio": ["@opendata-ai/openstudio@workspace:apps/api"],
 

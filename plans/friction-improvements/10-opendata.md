@@ -1,0 +1,46 @@
+# RFC 10 · Resume a public-data task and verify its source
+
+[Execution order and status](README.md) · QA 13 · QA 16 · QA 15
+
+Keep public-data setup resumable and preserve the distinction between an editable project and a reader credit. The [audit](../friction-report.md#coverage-and-limits) reached account setup in the editor and ran the query through a separate OpenData connector. It did not establish what happens after a signed-in model completes a request.
+
+## QA 13
+
+Explain the OpenData and model connections before "Use this dataset". Keep anonymous search and manual paste available. Maintain the [pending document](../../apps/web/src/opendata/pending-chart.ts), but treat its identity-only placeholder as waiting for data. Display "Waiting for data" in Charts and MCP and explain how to continue. Avoid counting the placeholder as an observation.
+
+Derive the pending state from a table with no authored source fields, using the same criterion as [first import](../../packages/core/src/operations/import-open-data.ts). A table filtered to zero results still has fields. Project that state into [library metadata](../../packages/library/src/types.ts) for both caller and server writers and through the wire to `list_charts`. Populate this field through `recordFor` and `deriveMeta` and pin both variants in `describeChartStore`. For legacy rows with no flag, keep the normal title and type with no readiness assertion. Derive status on opening and persist on the next normal save. Never call an unverified listing ready. Never load every chart body just to list a folder. Block reader output and empty calculations at the same command boundaries as [RFC 02](02-refresh.md). Enable them when a usable import succeeds.
+
+Keep the validated [request](../../apps/web/src/opendata/request.ts) in the originating tab for a same-tab return, scoped to user, store and chart. Reconcile with existing sign-in resume handling. Offer Resume or Discard, and clear the pending request on successful import, manual paste, discard, deletion, sign-out or account change. If tab storage is unavailable or ownership cannot be verified, reopen the draft with a fresh search action. Never save a private question or credentials to shared metadata. A privacy leak was not observed.
+
+## QA 16
+
+Support two explicit handoffs.
+
+| Input | Behavior |
+| --- | --- |
+| Query columns and array rows | Document conversion to keyed rows for `create_chart`. Check unique names, matching row widths and import limits. Accept text, finite numbers, booleans or null. Give one bounded example on shape failure. |
+| OpenData chart result with `spec` and `data` | Recognize the wrapper at paste after distinguishing ordinary projects and raw specs. Validate the combined spec and rows through [normal import](../../packages/core/src/new-chart.ts). Reject conflicting nested data, malformed inputs and declared truncation. Preserve title, axis choice and approved credit. |
+
+For example, after checking the column names and widths, an agent can convert the rows without retyping them.
+
+```js
+const rows = result.rows.map(row =>
+  Object.fromEntries(result.columns.map((name, i) => [name, row[i]]))
+)
+```
+
+Show dataset, row count, sample and any known truncation before accepting a reviewed result. If completeness is unknown, say so. Keep raw CSV independent. Give the agent a working credit path with source text before the link. Use the approved source text to identify the dataset, states, years and units when the full query is unavailable. This lets the next editor understand the selection without implying that Studio can rerun it. Schema validation can reject malformed arrays before [rowsText](../../apps/api/src/mcp/rows-csv.ts) runs. Handle that error at the actual request boundary.
+
+Only the reviewed import should store [dataOrigin](../../packages/core/src/project-format/data-origin.ts). Show an author the exact query and parameters being retained and who can read project files, copies and backups. Keep query details out of published payloads and agent receipts. Do not save credentials or execute pasted SQL. A pasted picture specification cannot recover missing SQL. Let the author reopen approved origin details in Data. If the external handoff lacks them, mark it as a snapshot and keep full external provenance open until an author can review and consent. Preserve ordinary replacement's clearing of stale origin.
+
+## QA 15
+
+The [two-state Census query](../friction-report.md#opendata-replay) returned six years per state, omitting 2020. The temporal line correctly spans twice the distance between 2019 and 2021. The imported OpenData spec deliberately uses equally spaced categories. Preserve both choices and label the scale in the editor and agent report.
+
+Offer a per-series continuity check for a declared annual series. List the missing year for each affected state. Let the author keep a connecting line with a note or choose a break. Keep the check in OpenStudio where the author can supply the intended interval. OpenChart can already break a line at an explicit null value. Never invent a zero, edit source observations or silently change shipped rows. Verify whether a drawing-only transformation can express a break without modifying publication data before offering that choice. Otherwise retain the disclosure and leave the break option open. Do not infer missing observations for irregular events.
+
+## Verification
+
+- Stop at each setup step, return in the same tab, then try a different user and a new tab. Verify private resume, manual recovery, usable data after import and no one-byte CSV. Exercise model cancellation and connection expiry in a configured environment before closing the signed-in path.
+- Replay both handoffs with a fixed copy of the 12 observations or equivalent invented values. Verify the exact fields, counts and credit after reopen. Inspect embed, CSV, project and backup for the correct visibility. Try repeated headings, bad widths, unsafe credit links, empty and truncated responses. No failed import writes a document.
+- Verify missing 2020 for Maryland and Utah separately. Restore one state's 2020 row and confirm only the other remains flagged. Compare temporal and categorical spacing in the exported file and make sure observations remain unchanged.
