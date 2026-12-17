@@ -61,6 +61,7 @@ Share the set of valid targets across the replacement resolver and the dialog. I
 
 ### Phase 3: Preserve the marked branch
 Scaffold: 3f3a49e5
+Tag: friction-first-phase-3
 
 Depends on: phase 2
 Demo: Change a sorted and annotated Bar to Column and back, then cancel a lossy switch.
@@ -97,6 +98,11 @@ Demo: Change a sorted and annotated Bar to Column and back, then cancel a lossy 
 
 - The release suite had three expectations for the pre-pin check report. Kept the full font report and PNG assertions and added the chart ID and revision. Removing the revision broke each distribution. All three passed alone after restoring it and all 31 release checks passed together.
 
+- The final review found no blockers. Accepted the typo finding. MCP checks explicit mapping targets on each attempted write, after the revision check. A misspelled Regin saved revision 2 before the fix. The new test also failed when the hint included a hidden heading. The core resolver still ignores unrelated keys from internal callers.
+- Accepted the preview label finding. Use the resolved ID. The incoming ID stays optional because the shared inspection guard owns the refusal for an incomplete pin.
+- Accepted the import boundary finding. Shared row identifiers now live in core, and the point-specific policy stays with the assistant.
+- Moved the preparation cases into preparation.test.ts. Both the collision diagnosis and the refusal, and the masked row identifier message, keep their original assertions.
+
 ## Follow-ups
 
-See the remaining ranked items in the tracker.
+Next is [QA 9](friction-improvements/03-publishing.md#qa-9), the working CSV disclosure. Follow the [ranked queue](friction-improvements/README.md) for the rest of each RFC.

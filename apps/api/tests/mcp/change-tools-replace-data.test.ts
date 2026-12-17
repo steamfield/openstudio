@@ -5,6 +5,7 @@ import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { parseProject } from '@openstudio/core/project';
 import { fixture } from '@openstudio/core/test/assistant-fixtures';
+import { brokenFilterChart } from '@openstudio/core/test/fixtures/broken-recipe';
 import { saveChart } from '../../src/mcp/chart-target';
 import { textResult, writeResult } from '../../src/mcp/results';
 import { mcpClient } from '../helpers/mcp-client';
@@ -112,6 +113,36 @@ test('replace_data refuses missing mapped fields without a write', async () => {
       isError: true,
     });
     expect(await store.get('chart-1')).toEqual(before);
+  } finally {
+    await client.close();
+  }
+});
+
+test('a misspelled repair target lists valid fields and leaves the broken draft untouched', async () => {
+  const { client, context, store } = await mcpClient({ era: 'modern' });
+  try {
+    const id = 'western';
+    const draft = brokenFilterChart();
+    draft.source = draft.source.map((row) => ({ ...row, Internal: 'sensitive' }));
+    draft.columns = { ...draft.columns, Internal: { hidden: true } };
+    await saveChart(context, id, draft, { expectedRevision: null });
+    const before = await store.get(id);
+    const result = await client.callTool({
+      name: 'replace_data',
+      arguments: {
+        id,
+        revision: 1,
+        csv: 'year,Area,value\n2024,West,120\n2025,East,140',
+        mapping: { Regin: 'Area' },
+      },
+    });
+    expect(clean(result)).toEqual({
+      ...textResult(
+        'Unknown mapping target “Regin”. Choose a field to replace from year, value, Region.',
+      ),
+      isError: true,
+    });
+    expect(await store.get(id)).toEqual(before);
   } finally {
     await client.close();
   }

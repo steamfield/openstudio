@@ -1,27 +1,11 @@
 /** Shared policy for columns whose values must stay in the browser. */
 import { pointKeyOnlyLabels } from '../geography/predicates';
-import { REGION_KEY_FIELD } from '../geography/types';
 import type { OperationCall } from '../operations/types';
 import type { StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
 import { authoredDomainOf } from '../refine/readers';
+import { rowIdentities } from '../row-identities';
 import { chartOf, mapOf } from '../spec-kind';
-
-function rowIdentities(project: StudioProject): Set<string> {
-  const names = new Set<string>();
-  for (const [name, field] of [
-    ...Object.entries(project.sourceFields ?? {}),
-    ...Object.entries(project.spec.fields ?? {}),
-  ])
-    if (field.role === 'identity') names.add(name);
-  const spec = project.spec;
-  const key = 'type' in spec && spec.type === 'table' ? spec.rowKey : spec.encoding.key?.field;
-  if (key !== undefined) names.add(key);
-  if (project.sourceKey !== undefined) names.add(project.sourceKey);
-  // A map's matched region ids are derived keys, never data the assistant reads or writes.
-  if (mapOf(spec)) names.add(REGION_KEY_FIELD);
-  return names;
-}
 
 /**
  * Identity columns of the chart rows and of a map's point rows, which add the point key unless it

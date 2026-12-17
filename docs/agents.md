@@ -87,7 +87,7 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | `read_chart` | Columns, settings, prepared rows and recipe, plus the revision and editor link. Values in identity and hidden columns are withheld; their names and types are not. |
 | `create_chart` | Makes a chart from CSV text or rows, taking the first suggested type unless one is named, and opens it in the editor. A map type also takes `geography`. |
 | `change_chart` | Applies a list of operation calls as one all-or-nothing change. |
-| `replace_data` | Swaps the source data, optionally mapping old column names to new ones. |
+| `replace_data` | Swaps the source data. Each mapping key must be an existing source field or a missing recipe input. The value names the incoming column. Unknown keys stop the write. |
 | `list_operations` | The operations `change_chart` accepts and the input each one takes, by area. |
 | `compute_rows` | Summaries and derived values from the chart's rows, without changing the chart. At most 50 rows back. |
 | `check_chart` | The inspected chart ID, revision and report at chart size and Phone (320 wide, saved height or 400). Supply both `id` and `revision` to require that snapshot. Add `operations` to preview a change without saving. |

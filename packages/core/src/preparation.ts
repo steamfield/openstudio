@@ -1,9 +1,10 @@
 /** The previous picture can stay on the desk while a broken recipe blocks current output. */
-import { identityColumns } from './assistant/withheld';
+
 import { ProjectFormatError } from './errors';
 import type { StudioProject } from './project';
 import { brokenSteps } from './recipe/broken';
 import { KIND_NAMES } from './recipe/labels';
+import { rowIdentities } from './row-identities';
 
 /** Explain the first repair without quoting predicates or values from the old rows. */
 export function preparationProblem(project: StudioProject): string | undefined {
@@ -13,7 +14,7 @@ export function preparationProblem(project: StudioProject): string | undefined {
   const { step, missing, taken } = problem;
   const name = (key: string) => {
     if (project.columns?.[key]?.hidden) return 'a hidden column';
-    if (identityColumns(project).rows.has(key)) return 'a row identifier';
+    if (rowIdentities(project).has(key)) return 'a row identifier';
     return key.length > 80 ? `${key.slice(0, 80)}…` : key;
   };
   const kind = KIND_NAMES[step.kind];

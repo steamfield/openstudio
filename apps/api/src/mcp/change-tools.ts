@@ -21,6 +21,7 @@ import {
   type OperationResult,
 } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
+import { replacementTargets } from '@openstudio/core/replace-source';
 import { StaleWriteError } from '@openstudio/library/errors';
 import {
   attachedInspection,
@@ -30,7 +31,7 @@ import {
   saveChart,
 } from './chart-target';
 import { measuredReport } from './render';
-import { operationFailure, reportParts, textResult, writeResult } from './results';
+import { agentInput, operationFailure, reportParts, textResult, writeResult } from './results';
 import { rowsText } from './rows-csv';
 import type { ToolContext } from './run';
 
@@ -117,7 +118,7 @@ export async function applyAndSave(
   context: ToolContext,
   id: string,
   calls: readonly OperationCall[],
-  options: { revision?: number } = {},
+  options: { revision?: number; validate?: (project: StudioProject) => void } = {},
 ): Promise<SavedBatch> {
   for (let attempt = 0; ; attempt++) {
     const current = await readLiveChart(context, id);
@@ -126,6 +127,7 @@ export async function applyAndSave(
         `This chart is at revision ${current.revision}, not ${options.revision}. Read it again with read_chart before changing it.`,
         current.record.meta,
       );
+    options.validate?.(current.project);
     const applied = await applyCalls(current.project, calls, context);
     if (!applied.ok) return applied;
     try {
@@ -185,7 +187,7 @@ async function previewChanges(
   const project = await attachedInspection(context, applied.project);
   const label = [
     'Preview only. No changes saved.',
-    `Chart: ${id}`,
+    `Chart: ${current.id}`,
     `Base revision: ${current.revision}`,
     ...applied.changes.flatMap((change) => (change.notice ? [change.notice] : [])),
   ];
@@ -268,7 +270,23 @@ export async function replaceData(input: unknown, context: ToolContext): Promise
       context,
       id,
       [{ name: 'data.replaceData', input: { imported, mapping } }],
-      options,
+      {
+        ...options,
+        // Check the snapshot being written, including after a concurrent edit and retry.
+        validate(project) {
+          const keys = Object.keys(mapping);
+          if (!keys.length) return;
+          const { paired, repairs } = replacementTargets(project, imported, mapping);
+          const targets = new Set([...paired, ...repairs].map(([name]) => name));
+          const unknown = keys.find((key) => !targets.has(key));
+          if (unknown === undefined) return;
+          const visible = [...targets].filter((name) => !project.columns?.[name]?.hidden);
+          const hint = visible.length
+            ? `Choose a field to replace from ${agentInput(visible.join(', '))}.`
+            : 'Omit mapping to use matching names.';
+          throw new OperationInputError(`Unknown mapping target “${agentInput(unknown)}”. ${hint}`);
+        },
+      },
     );
     return saved.ok
       ? savedResult(context, id, saved, options.image)
