@@ -1,6 +1,6 @@
 /** One layout can change without changing a different size or the original chart. */
 import { expect, test } from 'vitest';
-import { documentMenu, renameDocument } from '../test/document-menu';
+import { documentMenu, RENDERED_DOWNLOAD, renameDocument } from '../test/document-menu';
 import { annotatedProject } from '../test/fixtures/annotate-projects';
 import { renderStudio } from '../test/studio';
 import { goToStep, readDocument } from '../test/visualize-step';
@@ -90,7 +90,10 @@ test('Publish seeds once, keeps preview independent and respects an empty select
   await expect.element(linkedin).toBeChecked();
   await button('Preview Instagram portrait').click();
   await expect
-    .element(studio.getByRole('img', { name: 'Instagram portrait export preview' }))
+    .element(
+      studio.getByRole('img', { name: 'Instagram portrait export preview' }),
+      RENDERED_DOWNLOAD,
+    )
     .toBeVisible();
   await expect.element(portrait).not.toBeChecked();
   await expect.element(linkedin).toBeChecked();
