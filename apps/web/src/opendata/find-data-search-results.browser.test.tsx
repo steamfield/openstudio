@@ -303,7 +303,7 @@ test('a dataset with few details names the provider and leaves out what is unkno
   await expect
     .element(detail)
     .toHaveTextContent(
-      'Gross Domestic ProductFREDView on OpenDataQuarterly output of the US economy.Use this datasetOpens a new chart with the assistant. Nothing is sent to a model until you send it.',
+      'Gross Domestic ProductFREDView on OpenDataQuarterly output of the US economy.This saves a draft. The assistant needs OpenData and a model provider. Nothing goes to the model until you press Send. You can also paste a table without connecting.Use this dataset',
     );
 });
 

@@ -1,5 +1,6 @@
 // Historical revenue rows pin the sorted years, filtered rows and preview subtitle below.
 import type { ChartSpec, DesignDiagnostic } from '@opendata-ai/openchart-core';
+import { pendingTableProject } from '@openstudio/core/new-chart';
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { chartProject } from '@openstudio/core/test/generate/charts';
@@ -133,10 +134,19 @@ describe('editor selectors', () => {
     expect(selectCheckCount(2)).toBe('2 checks');
   });
 
+  it('makes returning to Data the primary action for a draft with only a row key', () => {
+    const state = editorReducer(stateOf(revenueSpec), {
+      type: 'chartOpened',
+      project: pendingTableProject('Fair market rents'),
+      revision: 1,
+    });
+    expect(selectPrimaryAction(state, { name: 'publish' })).toBe('goToData');
+  });
+
   it('has data unless the spec has no rows', () => {
-    expect(selectHasData(revenueSpec)).toBe(true);
-    expect(selectHasData(chartProject('table').spec)).toBe(true);
-    expect(selectHasData({ ...revenueSpec, data: [] })).toBe(false);
+    expect(selectHasData(newProject(revenueSpec))).toBe(true);
+    expect(selectHasData(chartProject('table'))).toBe(true);
+    expect(selectHasData(newProject({ ...revenueSpec, data: [] }))).toBe(false);
   });
 
   it.each<[string, Partial<EditorState>, boolean]>([
@@ -200,7 +210,7 @@ const FAILED_SAVE: Partial<EditorState> = {
  * "Download project" on a failed-save notice.
  */
 function visibleCandidates(state: EditorState, route: EditorRoute): PrimaryAction[] {
-  const hasData = selectHasData(state.history.present.spec);
+  const hasData = selectHasData(state.history.present);
   const candidates: PrimaryAction[] = [];
   if (stepFooter(route, hasData).proceed) candidates.push('proceed');
   if (route.name !== 'data' && !hasData) candidates.push('goToData');

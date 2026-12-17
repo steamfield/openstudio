@@ -2,6 +2,8 @@
 
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
 import type { ImageOptions } from '@openstudio/core/export-options';
+import { isPendingData } from '@openstudio/core/pending-data';
+import type { StudioProject } from '@openstudio/core/project';
 import { chartOf, type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
 import { chartTitle } from '@openstudio/library/chart-record';
 import type { EditorRoute } from '../../app/routes';
@@ -138,8 +140,8 @@ export function effectiveImageOptions(options: ImageOptions, isTable: boolean): 
 }
 
 /** Whether the visualization has any rows to draw. */
-export function selectHasData(spec: SupportedSpec): boolean {
-  return spec.data.length > 0;
+export function selectHasData(project: StudioProject): boolean {
+  return project.spec.data.length > 0 && !isPendingData(project);
 }
 
 /** Whether the browser is saving to memory or the latest write failure is still active. */
@@ -170,7 +172,7 @@ export function selectPrimaryAction(state: EditorState, route: EditorRoute): Pri
   )
     return 'downloadProject';
   if (route.name === 'data') return 'proceed';
-  if (!selectHasData(selectSpec(state))) return 'goToData';
+  if (!selectHasData(state.history.present)) return 'goToData';
   if (state.renderError !== null) return 'none';
   return route.name === 'publish' ? 'export' : 'proceed';
 }

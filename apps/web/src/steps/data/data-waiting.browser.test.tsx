@@ -145,14 +145,18 @@ test('waiting controls return after choosing a sample', async () => {
   await full(studio);
 });
 
-test('waiting controls return after importing a file', async () => {
+test('Import data fills the waiting draft by default', async () => {
   const studio = await waitingChart();
   await studio.getByRole('button', { name: 'Import data', exact: true }).click();
   const dialog = studio.getByRole('dialog', { name: 'Start with your data' });
-  await dialog
-    .getByRole('button', { name: 'Start a new chart Import action', exact: true })
-    .click();
-  await studio.getByRole('option', { name: 'Replace data · keep this design' }).click();
+  await expect
+    .element(
+      dialog.getByRole('button', {
+        name: 'Replace data · keep this design Import action',
+        exact: true,
+      }),
+    )
+    .toBeVisible();
   await importCsvFile(
     dialog,
     'City,Population\nChicago,2700000\nIowa,100',

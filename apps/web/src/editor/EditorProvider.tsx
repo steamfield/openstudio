@@ -97,8 +97,7 @@ export interface EditorApi extends EditorCommands {
   /** Whether the visualization has any rows to draw. */
   hasData: boolean;
   /**
-   * Why the canvas shows the previous rows, starting "Showing previous data.", while a broken
-   * recipe step blocks reader output; undefined when the rows are current.
+   * Why a pending import or a broken recipe blocks reader output. Undefined for current rows.
    */
   stalePreparation: string | undefined;
   /** The years "Preview through year" offers. */
@@ -169,7 +168,7 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
   const title = selectTitle(spec);
   const isChart = selectIsChart(spec);
   const isTable = selectIsTable(spec);
-  const hasData = selectHasData(spec);
+  const hasData = selectHasData(history.present);
   const stalePreparation = useMemo(() => preparationProblem(history.present), [history.present]);
   const selectedYear = selectSelectedYear(years, previewYear);
   const project = history.present;

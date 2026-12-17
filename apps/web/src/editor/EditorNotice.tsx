@@ -203,7 +203,9 @@ function ExportNoticeTimer({
 
 /** Announces new notices through a mounted status region or the visible alert. */
 export function EditorNotice(): JSX.Element {
-  const { state, stalePreparation } = useEditor();
+  const { state, stalePreparation, hasData } = useEditor();
+  // An empty draft has its own prompt on Data and the canvas, with no recipe to repair.
+  const recipeProblem = hasData ? stalePreparation : undefined;
   const { notice } = state;
   const { location } = useChartStore();
   const words = storeWords(location);
@@ -225,7 +227,7 @@ export function EditorNotice(): JSX.Element {
         showsStorageFull ||
         showsConflict ||
         otherNotice ||
-        stalePreparation) && (
+        recipeProblem) && (
         <section aria-label="Notification" className="min-w-0 px-4 col-span-2 row-start-2">
           {state.storeStopped && (
             <Notice
@@ -244,7 +246,7 @@ export function EditorNotice(): JSX.Element {
           )}
           {showsStorageFull && <StorageFullNotice />}
           {showsConflict && <ConflictNotice />}
-          {stalePreparation && <StalePreparationNotice problem={stalePreparation} />}
+          {recipeProblem && <StalePreparationNotice problem={recipeProblem} />}
           {otherNotice && (
             <ExportNoticeTimer key={serial} notice={otherNotice}>
               <NoticeContent notice={otherNotice} />

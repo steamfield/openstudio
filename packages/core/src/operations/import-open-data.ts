@@ -2,12 +2,12 @@
 import { isSafeLink } from '@opendata-ai/openchart-core';
 import type { ImportedData } from '../document';
 import { tableProject } from '../new-chart';
+import { isPendingData } from '../pending-data';
 import { type ReplacedSource, replacedSource, type StudioProject } from '../project';
 import { checkDataOrigin } from '../project-format/data-origin';
 import type { DataOrigin } from '../project-format/types';
 import type { ReplacementChoices } from '../replace-source';
 import type { ReplacementInput } from '../replacement-review';
-import { tableOf } from '../spec-kind';
 import { callInput, defineOperation, readObject, readString } from './define';
 import { OperationInputError, OperationRefusedError } from './types';
 
@@ -81,13 +81,7 @@ export function replacedData(
   mapping: Record<string, string>,
   choices: ReplacementChoices = {},
 ): ReplacedSource {
-  const hasColumns = project.source.some((row) =>
-    Object.keys(row).some(
-      (key) => key !== project.sourceKey && project.sourceFields?.[key]?.role !== 'identity',
-    ),
-  );
-  if (hasColumns || !tableOf(project.spec))
-    return replacedSource(project, imported, mapping, choices);
+  if (!isPendingData(project)) return replacedSource(project, imported, mapping, choices);
   if (choices.keepExtra?.length || choices.renameMapped?.length)
     throw new OperationRefusedError(
       'A first import uses every heading. Remove the replacement choices.',

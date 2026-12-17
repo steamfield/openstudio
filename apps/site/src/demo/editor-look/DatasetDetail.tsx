@@ -124,12 +124,13 @@ export function DatasetDetail({ dataset, onUse }: DatasetDetailProps) {
         </div>
       ) : null}
       <footer className="border-line-strong grid gap-2 border-t pt-4">
+        <p className="demo-hint">
+          This saves a draft. The assistant needs OpenData and a model provider. Nothing goes to the
+          model until you press Send. You can also paste a table without connecting.
+        </p>
         <button type="button" className="demo-option justify-self-start" onClick={onUse}>
           Use this dataset
         </button>
-        <p className="demo-hint">
-          Opens a new chart with the assistant. Nothing is sent to a model until you send it.
-        </p>
       </footer>
     </section>
   );

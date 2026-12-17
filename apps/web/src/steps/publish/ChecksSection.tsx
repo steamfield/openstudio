@@ -258,7 +258,7 @@ export function ChecksSection({
   automaticAltText,
   onOpenAnnotate,
 }: ChecksSectionProps): JSX.Element {
-  const { spec, state, dispatch, stalePreparation, mapChecks } = useEditor();
+  const { spec, state, dispatch, stalePreparation, hasData, mapChecks } = useEditor();
   const keyPresent = useKeyPresent();
   const canAsk = keyPresent && state.access !== 'viewer';
   const onAsk = (message: string) =>
@@ -268,7 +268,9 @@ export function ChecksSection({
       <section aria-label="Checks">
         <Section title="Checks" meta="Paused">
           <p className="type-body text-ink-2">
-            Repair the recipe to check the chart and see which rows readers will receive.
+            {hasData
+              ? 'Repair the recipe to check the chart and see which rows readers will receive.'
+              : 'Add data before checking or publishing this chart.'}
           </p>
         </Section>
         {children}

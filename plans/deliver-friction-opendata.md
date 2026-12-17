@@ -19,13 +19,14 @@ The landing branch owns packages/core/src/preparation.ts, first-import reuse, ed
 ## Phases
 
 ### Phase 1: Resume a draft and keep it out of reader output
+Scaffold: e0f7ed66
 
 Demo: Start a dataset without connecting a model. Leave, reopen, resume or discard. Try a second tab. Paste a real table and check the library, agent listing and publish controls.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/pending-data.ts, packages/core/src/pending-data.test.ts, packages/library/, apps/api/src/file-store/, apps/api/src/schemas/, apps/api/src/mcp/chart-tools.ts, apps/api/tests/, apps/web/src/library/ | QA 13 | | opus | pending | | Waiting survives listing and clears on save |
-| b | M | apps/web/src/opendata/, apps/web/src/assistant/, apps/web/src/editor/find-data-request.ts, apps/web/src/editor/state/state.ts, apps/web/src/editor/EditorProvider.tsx, apps/web/src/steps/data/DataStep.tsx, apps/web/src/charts/, apps/web/src/app/, apps/web/src/test/ | QA 13 | | opus | pending | | Requests return only to their owner |
+| a | M | packages/core/src/pending-data.ts, packages/core/src/pending-data.test.ts, packages/library/, apps/api/src/file-store/, apps/api/src/schemas/, apps/api/src/mcp/chart-tools.ts, apps/api/tests/, apps/web/src/library/ | QA 13 | | opus | merged | t3/pending-data-list-status | Waiting survives listing and clears on save |
+| b | M | apps/web/src/opendata/, apps/web/src/assistant/, apps/web/src/editor/find-data-request.ts, apps/web/src/editor/state/state.ts, apps/web/src/editor/EditorProvider.tsx, apps/web/src/steps/data/DataStep.tsx, apps/web/src/charts/, apps/web/src/app/, apps/web/src/test/ | QA 13 | | opus | running | t3/opendata-pending-request | Requests return only to their owner |
 
 #### Lane a brief
 
@@ -37,7 +38,13 @@ Keep a validated pending request in the originating tab scoped to chart, library
 
 ## Log
 
-- Pushed the reviewed RFC 09 merge at 0204c1d5 before starting this slice.
+- Pushed the reviewed RFC 09 merge at 0204c1d5 before starting this slice. Verified the deployed editor bundle on studio.steamfield.io includes Edit chart title, Just duplicated, Readers see this title and Last agent edit.
+
+- The original MCP response for an unfilled table had no columns and one empty row. The CSV command also wrote a file. Reused the preparation check for both and kept the project download available.
+- Import data from a waiting chart now defaults to filling it. Starting a separate chart is still available.
+
+- Merged lane a at eb987e29. Existing index entries stay unchanged until saved. The store contract covers the first import and the API contract checks that the metadata field is optional. Removing the property from the OpenAPI schema failed its test.
+- Live anonymous search returned the ACS median income dataset. At 1024 and 1280 px I checked the setup notice and blocked Publish actions. I pasted a table into the same chart and downloaded its two rows as CSV.
 
 ## Follow-ups
 

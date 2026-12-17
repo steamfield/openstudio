@@ -136,6 +136,12 @@ Suppose a horizontal bar chart shows 8,700 visits to Central and 6,700 to Valley
 
 A text note uses both coordinates. Older calls can still supply `axis` as `"x"` or `"y"`. A reference line or range requires it. Check the preview, then send the same request to `change_chart` to save both edits together. If the revision changed, read the chart again before deciding whether the note still fits.
 
+## Fill a chart that is waiting for data
+
+Choosing a public dataset creates a draft. `list_charts` marks it as waiting for data. Older listings can lack the marker, so use `read_chart` to check the draft and get its ID and revision. The placeholder has no observations. Checks, renders and calculations pause until the first import.
+
+If the author provides a table, call `replace_data` with the ID, revision and CSV. The first import takes every column. Omit mapping and column choices. The author can also finish setup in the Data step. The listing does not include their private search question.
+
 ## Replace source data
 
 Send `replace_data` either CSV with headings or a `rows` array. Without a mapping, matching headings update in place. A routine refresh still saves in one call. The receipt names ignored incoming fields and removed unused columns. To keep selected incoming fields in Data without adding them to the chart or publishing them, list them in `keepExtra`.

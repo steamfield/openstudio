@@ -3,7 +3,7 @@ title: Find public data
 description: Find a public dataset, review its coverage and bring a smaller table into your chart.
 section: add-data
 order: 3
-updated: 2026-12-06
+updated: 2026-12-17
 ---
 
 import Walkthrough from '../../../components/docs/Walkthrough.astro';
@@ -19,13 +19,17 @@ You'll find a public dataset and bring the rows you need into your chart with Op
 
 From **New chart**, open **Search public data** and describe what you need. In the editor, **Search** sends your search text to OpenData. Picking a result lets you read its years, columns and limitations before you use it.
 
-Press **Use this dataset** to open a new chart with the assistant. Connect OpenData and a model provider before sending a request; [Ask the assistant](/docs/assistant/ask-the-assistant/) explains the provider connection. Nothing goes to a model until you press **Send**.
+Press **Use this dataset** to save a draft and open the assistant. To ask for rows, connect OpenData and [a model provider](/docs/assistant/ask-the-assistant/). Nothing goes to the model until you press **Send**. You can also use **Import data** in the Data step to paste a table or choose a file without connecting either account.
 
 In **Request**, say what to measure, which places or groups to include, and the period you need. Your question, dataset names and queries go to OpenData. Your question, the dataset's columns and up to 50 preview rows go to your connected provider.
 
 Review the assistant's **Data plan** before pressing **Use this data**. A dataset can be larger than the editor's 20,000-row limit: ask for a shorter period, fewer places or a summary so the plan fits. The example reduces a 23,232-row dataset to 50 rows, one for each year and energy source.
 
 **Use this data** imports the table and its source as one change. **Undo** takes back **Use OpenData data**. You can then choose a chart type in **Visualize**.
+
+## Return to a draft
+
+Look for **Waiting for data** in Charts. You can download the project while you set up the assistant. Checks and reader downloads become available when you add data.
 
 ## Free searches and an OpenData account
 
