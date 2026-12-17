@@ -33,6 +33,11 @@ export interface ChartMeta {
   thumbnail?: string;
   /** The id of the theme the chart follows (RFC 10), always written by recordFor, undefined included. */
   themeId?: string;
+  /**
+   * True only while the chart is a table waiting for its first data (`isPendingData`); absent
+   * otherwise, and absent on rows written before the flag existed, which claim nothing either way.
+   */
+  pendingData?: boolean;
   /** Set by delete; cleared by restore. */
   deletedAt?: number;
 }

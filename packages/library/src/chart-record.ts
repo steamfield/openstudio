@@ -1,6 +1,7 @@
 /** Builds the stored metadata of readable charts: titles, sizes and thumbnails. */
 
 import { CHART_TYPE_LABELS } from '@openstudio/core/chart-type';
+import { isPendingData } from '@openstudio/core/pending-data';
 import { type StudioProject, savedFormatVersion, serializeProject } from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { chartTheme } from '@openstudio/core/theme/chart-theme';
@@ -17,7 +18,10 @@ export function chartTitle(spec: SupportedSpec): string {
   return value?.trim() ? value : 'Untitled chart';
 }
 
-/** Builds metadata for a readable project, retaining its identity and creation time on edit. */
+/**
+ * Builds metadata for a readable project, retaining its identity and creation time on edit. A
+ * table still waiting for data carries `pendingData: true`; every other project omits the key.
+ */
 export function recordFor(
   project: StudioProject,
   previous: ChartMeta | null,
@@ -34,6 +38,7 @@ export function recordFor(
     formatVersion: savedFormatVersion(project),
     status: 'ok',
     themeId: chartTheme(project).ref?.id,
+    ...(isPendingData(project) && { pendingData: true }),
   };
 }
 
