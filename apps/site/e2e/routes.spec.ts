@@ -194,19 +194,10 @@ test('/app/ is the editor under its own script policy, framable by the site only
   expect(await violations()).toEqual([]);
 });
 
-const FORWARDS = [
-  ['/#/chart/x', '/app/#/chart/x'],
-  ['/#/new/find?q=y', '/app/#/new/find?q=y'],
-  ['/?from=old#/chart/x', '/app/?from=old#/chart/x'],
-] as const;
-
-for (const [from, to] of FORWARDS) {
-  test(`an editor link from before the move, ${from}, lands on ${to}`, async ({ page }) => {
-    await page.goto(from);
-
-    await expect(page).toHaveURL(`${ORIGIN}${to}`);
-  });
-}
+test('an old find-data link keeps its search when forwarded to the editor', async ({ page }) => {
+  await page.goto('/#/new/find?q=y');
+  await expect(page).toHaveURL(`${ORIGIN}/app/#/new/find?q=y`);
+});
 
 test("a landing page anchor isn't mistaken for an editor link", async ({ page }) => {
   await page.goto('/#main');
@@ -349,42 +340,51 @@ test("an unknown path is a 404 with the site's error page", async ({ page }) => 
   await expect(page.getByRole('heading', { name: 'Page not found', level: 1 })).toBeVisible();
 });
 
-test('a chart saved in the editor opens from a bookmark made before the move', async ({
-  context,
-}) => {
-  const writer = await context.newPage();
-  await writer.goto('/app/#/');
-  await writer.getByRole('link', { name: 'New chart', exact: true }).click();
-  await writer
-    .getByRole('textbox', { name: 'Your data', exact: true })
-    .fill('country,value\nJapan,84.7\nBrazil,75.8');
-  await writer.getByRole('button', { name: 'Create chart', exact: true }).click();
-  const menu = 'What does your data show?, document menu';
-  await expect(writer.getByRole('button', { name: menu })).toBeVisible();
-  await expect(writer.getByRole('banner').getByRole('status')).toHaveText('Saved');
-  const id = writer.url().match(/#\/chart\/([^/]+)\//)?.[1];
-  expect(id).toBeTruthy();
-  await writer.close();
+// A missing chart returns to the library after navigation. Use a saved id so the final
+// route, including a bare MCP link and a query before its hash, stays observable.
+for (const bookmark of ['/#/chart/ID', '/?from=old#/chart/ID', '/#/chart/ID/visualize/refine']) {
+  test(`a saved chart opens from its old bookmark ${bookmark}`, async ({ context }) => {
+    const writer = await context.newPage();
+    await writer.goto('/app/#/');
+    await writer.getByRole('link', { name: 'New chart', exact: true }).click();
+    await writer
+      .getByRole('textbox', { name: 'Your data', exact: true })
+      .fill('country,value\nJapan,84.7\nBrazil,75.8');
+    await writer.getByRole('button', { name: 'Create chart', exact: true }).click();
+    const menu = 'What does your data show?, document menu';
+    await expect(writer.getByRole('button', { name: menu })).toBeVisible();
+    await expect(writer.getByRole('banner').getByRole('status')).toHaveText('Saved');
+    const id = writer.url().match(/#\/chart\/([^/]+)\//)?.[1];
+    expect(id).toBeTruthy();
+    await writer.close();
 
-  const reader = await context.newPage();
-  await reader.goto(`${ORIGIN}/#/chart/${id}/visualize/refine`);
+    const reader = await context.newPage();
+    const path = bookmark.replace('ID', String(id));
+    await reader.goto(`${ORIGIN}${path}`);
 
-  await expect(reader).toHaveURL(`${ORIGIN}/app/#/chart/${id}/visualize/refine`);
-  await expect(reader.getByRole('button', { name: menu })).toBeVisible();
-  const dataStep = reader
-    .getByRole('navigation', { name: 'Steps', exact: true })
-    .getByRole('link', { name: 'Data', exact: true });
-  await dataStep.click();
-  await expect(dataStep).toHaveAttribute('aria-current', 'step');
-  const grid = reader.getByRole('grid', { name: 'Data editor', exact: true });
-  const cells = [
-    ['country, row 1', 'Japan'],
-    ['value, row 1', '84.7'],
-    ['country, row 2', 'Brazil'],
-    ['value, row 2', '75.8'],
-  ];
-  for (const [name, text] of cells) {
-    await expect(grid.getByRole('gridcell', { name, exact: true })).toHaveText(text);
-  }
-  await expect(grid.getByRole('gridcell', { name: 'country, row 3', exact: true })).toHaveCount(0);
-});
+    await expect(reader.getByRole('button', { name: menu })).toBeVisible();
+    await expect(reader).toHaveURL(`${ORIGIN}/app${path}`);
+    await expect(reader.getByRole('tab', { name: 'Refine', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    const dataStep = reader
+      .getByRole('navigation', { name: 'Steps', exact: true })
+      .getByRole('link', { name: 'Data', exact: true });
+    await dataStep.click();
+    await expect(dataStep).toHaveAttribute('aria-current', 'step');
+    const grid = reader.getByRole('grid', { name: 'Data editor', exact: true });
+    const cells = [
+      ['country, row 1', 'Japan'],
+      ['value, row 1', '84.7'],
+      ['country, row 2', 'Brazil'],
+      ['value, row 2', '75.8'],
+    ];
+    for (const [name, text] of cells) {
+      await expect(grid.getByRole('gridcell', { name, exact: true })).toHaveText(text);
+    }
+    await expect(grid.getByRole('gridcell', { name: 'country, row 3', exact: true })).toHaveCount(
+      0,
+    );
+  });
+}
