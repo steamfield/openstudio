@@ -1,7 +1,20 @@
 /** Table mounting, width-only resizing and authored default sort changes. */
+import type { TableSpec } from '@opendata-ai/openchart-core';
+import { compileTable } from '@opendata-ai/openchart-engine';
 import { createTable } from '@opendata-ai/openchart-vanilla';
 import { tableOf } from '@openstudio/core/spec-kind';
 import type { CreateRenderer } from './renderer';
+
+// The state callback gives us the query but no filtered count. Compile one row
+// to get pagination metadata with OpenChart's own number and date matching.
+function matchingRows(spec: TableSpec, search: string): string {
+  const layout = compileTable(
+    structuredClone({ ...spec, pagination: { pageSize: 1 }, totalRow: false }),
+    { width: 800, height: 600, search, sort: null, onWarn: () => {} },
+  );
+  const count = layout.pagination?.totalRows ?? layout.rows.length;
+  return `${count} matching ${count === 1 ? 'row' : 'rows'}`;
+}
 
 /** Creates the table renderer and its interaction lifecycle.
  * @throws {Error} When the spec has the wrong kind or OpenChart cannot draw it.
@@ -12,13 +25,24 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
   let selectedElement = options.selectedElement;
   let interaction = options.interaction;
   let darkMode = options.darkMode;
+  let search = '';
+  const count = container.ownerDocument.createElement('div');
+  count.style.cssText = 'padding-top:0.5em;color:var(--oc-text-secondary);font-size:small';
+  let readerChange: 'search' | 'navigation' | null = null;
   const mount = () => {
+    search = '';
+    count.textContent = '';
     if (!current) throw new Error('The visualization requires a table spec.');
     return createTable(container, current, {
       darkMode,
       autoResize: false,
       interaction,
       selectedElement,
+      onStateChange(state) {
+        readerChange = search === state.search ? 'navigation' : 'search';
+        search = state.search;
+        if (readerChange === 'search') count.textContent = '';
+      },
       selectionColor: options.selectionColor,
       onSelect(element) {
         selectedElement = element;
@@ -51,6 +75,28 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
     }
   });
   observer.observe(container);
+  // OpenChart fires onStateChange before replacing the table. Reattach the
+  // count after that draw and every redraw, including font and width changes.
+  const redraws = new MutationObserver(() => {
+    try {
+      if (current?.search && search.trim()) {
+        const input = container.querySelector('input[type="search"]');
+        if (input) {
+          count.textContent ||= matchingRows(current, search);
+          input.after(count);
+          // The built-in search announcement only counts rows on this page.
+          const live = container.querySelector('[role="status"]');
+          if (live && readerChange === 'search')
+            live.textContent = `Search found ${count.textContent}.`;
+        }
+      }
+      if (readerChange) options.drawn();
+      readerChange = null;
+    } catch (reason) {
+      options.failed(reason);
+    }
+  });
+  redraws.observe(container, { childList: true });
   return {
     get drawn() {
       return { kind: 'table' as const, instance: table };
@@ -66,6 +112,7 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
       )
         table.setState({ sort: next.sort ?? null });
       current = next;
+      count.textContent = '';
       if (updateOptions && 'selectedElement' in updateOptions)
         selectedElement = updateOptions.selectedElement;
     },
@@ -86,6 +133,7 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
       if (current) table.update(current, { selectedElement });
     },
     destroy() {
+      redraws.disconnect();
       observer.disconnect();
       table.destroy();
     },

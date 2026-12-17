@@ -383,3 +383,48 @@ test("a map updated from one not drawn in views to one drawn in views ends on ea
   // ends on another color.
   expect(await wrongColorsWhileDrawing(container, mounted.whenDrawn())).toEqual([]);
 });
+
+test('A filtered table keeps search out of images, recounts after edits and clears on interaction changes', async () => {
+  const spec = tableSpec(
+    [
+      { Stop: 'East', Trips: 20 },
+      { Stop: 'West', Trips: 30 },
+    ],
+    { search: true, totalRow: { label: 'All trips' }, pagination: false },
+  );
+  const { mounted } = mount(spec, {}, { width: 640, height: 400 });
+  await mounted.whenDrawn();
+  const search = page.getByRole('searchbox', { name: 'Search table' });
+  await search.fill('East');
+  await expect.element(page.getByText('1 matching row', { exact: true })).toBeVisible();
+  const cells = () =>
+    page
+      .getByRole('gridcell')
+      .elements()
+      .map((cell) => cell.textContent);
+  await expect.poll(cells).toEqual(['East', '20', 'All trips', '20']);
+  const svg = await mounted.export({ format: 'svg', scale: 1 });
+  if (typeof svg !== 'string') throw new Error('Expected SVG text');
+  const image = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  expect([...image.querySelectorAll('text')].map((text) => text.textContent)).toEqual([
+    'STOP',
+    'TRIPS',
+    'East',
+    '20',
+    'West',
+    '30',
+    'All trips',
+    '50',
+    'OpenChart',
+  ]);
+  mounted.update({ ...spec, data: [...spec.data, { Stop: 'Northeast', Trips: 40 }] });
+  const count = page.getByText('2 matching rows', { exact: true });
+  await expect.element(count).toBeVisible();
+  await expect.poll(cells).toEqual(['East', '20', 'Northeast', '40', 'All trips', '60']);
+  mounted.setInteraction('select');
+  await expect.element(search).toHaveValue('');
+  await expect.element(count).not.toBeInTheDocument();
+  await expect
+    .poll(cells)
+    .toEqual(['East', '20', 'West', '30', 'Northeast', '40', 'All trips', '90']);
+});
