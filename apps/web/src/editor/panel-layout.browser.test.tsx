@@ -1,10 +1,27 @@
 /** The docked panels' sides, widths and visibility in the real editor frame. */
 
 import { expect, test } from 'vitest';
+import { bar } from '../test/branches';
+import { branchesProject } from '../test/fixtures/branches-projects';
+import { expectUndo } from '../test/refine-controls';
 import { renderStudio } from '../test/studio';
 import { preview } from '../test/visualize-step';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
+
+/** Opens Refine on the many-bar chart, selects Central and returns its highlight button, far down the tab. */
+async function highlightControlDeepInRefine(studio: Studio) {
+  await bar(studio, 'Central: 8.7k').click();
+  const highlight = studio.getByRole('button', { name: 'Highlight Central', exact: true });
+  await expect.element(highlight).toBeVisible();
+  return highlight;
+}
+
+/** The top edge of the Visualize tab row, which must not move when the tab body scrolls. */
+function tabRowTop(studio: Studio): number {
+  return studio.getByRole('tab', { name: 'Layout', exact: true }).element().getBoundingClientRect()
+    .top;
+}
 
 function regions(studio: Studio) {
   return {
@@ -27,11 +44,11 @@ function edges(studio: Studio, names: ('assistant' | 'inspector' | 'canvas')[]) 
 }
 
 async function moveWith(studio: Studio, item: string) {
-  await studio.getByRole('button', { name: 'Layout', exact: true }).click();
+  await studio.getByRole('button', { name: 'Arrange panels', exact: true }).click();
   await studio.getByRole('menuitem', { name: item, exact: true }).click();
 }
 
-test('both panels fit at 1280, and the Layout menu docks each to either edge with the assistant outermost', async () => {
+test('both panels fit at 1280, and the Arrange panels menu docks each to either edge with the assistant outermost', async () => {
   const studio = await renderStudio();
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await expect.element(regions(studio).assistant).toBeVisible();
@@ -216,6 +233,44 @@ test('double-click reset stops at the width the other panel leaves, so the inspe
     ['canvas', 280, 840],
     ['inspector', 840, 1280],
   ]);
+});
+
+test('a control deep in Refine is keyboard-operable once scrolled to, with the tab row fixed', async () => {
+  const studio = await renderStudio({
+    project: branchesProject(),
+    hash: '#/visualize/refine',
+    viewport: { width: 1280, height: 800 },
+  });
+  await expect.element(studio.getByRole('tab', { name: 'Layout', exact: true })).toBeVisible();
+  const initial = tabRowTop(studio);
+  const highlight = await highlightControlDeepInRefine(studio);
+  // Keyboard focus scrolls the control into the tab body; the tabs above must stay put.
+  highlight.element().focus();
+  await expect.element(highlight).toHaveFocus();
+  await studio.userEvent.keyboard('{Enter}');
+  await expectUndo(studio, 'Highlight Central');
+  expect(tabRowTop(studio)).toBe(initial);
+});
+
+test('the inspector keeps its tab row fixed after it is moved to the other edge and hidden then shown', async () => {
+  const studio = await renderStudio({
+    project: branchesProject(),
+    hash: '#/visualize/refine',
+    viewport: { width: 1280, height: 800 },
+  });
+  const inspectorToggle = studio.getByRole('button', { name: 'Inspector', exact: true });
+  await moveWith(studio, 'Move inspector to the left');
+  await inspectorToggle.click();
+  await expect.element(regions(studio).inspector).not.toBeVisible();
+  await inspectorToggle.click();
+  await expect.element(regions(studio).inspector).toBeVisible();
+  const initial = tabRowTop(studio);
+  const highlight = await highlightControlDeepInRefine(studio);
+  highlight.element().focus();
+  await expect.element(highlight).toHaveFocus();
+  await studio.userEvent.keyboard('{Enter}');
+  await expectUndo(studio, 'Highlight Central');
+  expect(tabRowTop(studio)).toBe(initial);
 });
 
 test('a drag ignores another pointer and stops resizing once capture is lost', async () => {

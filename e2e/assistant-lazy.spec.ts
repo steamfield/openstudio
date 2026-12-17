@@ -128,7 +128,7 @@ test('panel sides and widths survive a reload', async ({ page }) => {
   await page.getByRole('button', { name: 'Assistant', exact: true }).click();
   await page.getByRole('button', { name: 'Assistant options', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Move to the right', exact: true }).click();
-  await page.getByRole('button', { name: 'Layout', exact: true }).click();
+  await page.getByRole('button', { name: 'Arrange panels', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Move inspector to the left', exact: true }).click();
   const inspectorEdge = page.getByRole('separator', { name: 'Resize inspector' });
   await inspectorEdge.focus();
