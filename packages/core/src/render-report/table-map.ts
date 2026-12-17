@@ -31,7 +31,7 @@ export function tableReport(table: TableSpec, size: ReportSize, measure?: Measur
       overflowsPhone: overflowsPhone(structuredClone(table)),
     },
   };
-  return { report, altText: layout.a11y.summary };
+  return { report, altText: layout.a11y.summary, bounds: undefined };
 }
 
 export function mapReport(
@@ -65,5 +65,9 @@ export function mapReport(
       warnings: shownMapWarnings(map, layout.warnings, geography),
     },
   };
-  return { report, altText: layout.a11y.altText };
+  return {
+    report,
+    altText: layout.a11y.altText,
+    bounds: { width: layout.width, height: layout.height },
+  };
 }

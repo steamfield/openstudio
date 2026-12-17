@@ -2,21 +2,12 @@
 
 import { UNATTACHED_EXPORT_REFUSAL } from '@openstudio/core/embed-document';
 import { ProjectFormatError } from '@openstudio/core/errors';
-import {
-  type ImageOptions,
-  imageFileName,
-  imageSize,
-  imageSpec,
-  largestScale,
-} from '@openstudio/core/export-options';
+import { exportFrame } from '@openstudio/core/export-frame';
+import { type ImageOptions, imageFileName, largestScale } from '@openstudio/core/export-options';
 import { isUnattached } from '@openstudio/core/geography/predicates';
 import type { StudioProject } from '@openstudio/core/project';
 import { mapOf, type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
-import {
-  staticImage,
-  tableImageScope,
-  verifyTableImage,
-} from '@openstudio/core/table/static-image';
+import { tableImageScope, verifyTableImage } from '@openstudio/core/table/static-image';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import { mountVisualization } from '@openstudio/mount';
@@ -80,9 +71,7 @@ export async function withImage<T>(
 ): Promise<T> {
   signal.throwIfAborted();
   refuseUnattached(spec);
-  const size = imageSize(options);
-  const width = size.width ?? Math.round(previewWidth);
-  const drawing = staticImage(imageSpec(spec, options), width);
+  const { width, height, spec: drawing } = exportFrame(spec, options, previewWidth);
   const host = document.createElement('div');
   host.className = 'studio-chart font-chart';
   if ('type' in spec && spec.type === 'map' && spec.height === undefined)
@@ -94,7 +83,7 @@ export async function withImage<T>(
     left: '-100000px',
     top: '0',
     width: `${width}px`,
-    height: size.height === undefined ? '' : `${size.height}px`,
+    height: height === undefined ? '' : `${height}px`,
   });
   const registration = await registerFonts(render.fonts ?? []);
   document.body.append(host);

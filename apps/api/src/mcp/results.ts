@@ -1,23 +1,23 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { StaticPNGError } from '@opendata-ai/openchart-vanilla/static-png';
 import { GeographyLoadError, ProjectFormatError } from '@openstudio/core/errors';
-import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import { OperationInputError, type OperationResult } from '@openstudio/core/operations/types';
 import { preparationProblem } from '@openstudio/core/preparation';
 import type { StudioProject } from '@openstudio/core/project';
 import { formatReport } from '@openstudio/core/render-report/format';
-import { reportSizes } from '@openstudio/core/render-report/sizes';
+import { imageFrame } from '@openstudio/core/render-report/frames';
+
 import { sequenceReport } from '@openstudio/core/sequence';
-import { staticImage } from '@openstudio/core/table/static-image';
+
 import { chartPath } from '@openstudio/library/chart-link';
 import { statusFor } from '@openstudio/library/wire';
 import { stdSerializers } from 'pino';
 import type { Logger } from '../logging';
 import { pictureLeftOut } from './map-weight';
 import { matchSummary } from './match-summary';
-import { measuredReport, pngResult } from './render';
+import { measuredReport, measureFor, pngResult } from './render';
 import type { ToolContext } from './run';
-import { tablePictureNotes, tableSummary } from './table-summary';
+import { tableSummary } from './table-summary';
 
 const UNEXPECTED = 'OpenStudio could not finish that. The server log has the details.';
 
@@ -155,10 +155,8 @@ export async function writeResult(
   const result = textResult(...parts);
   if (context.render && drawsPicture) {
     try {
-      const size = reportSizes(project)[0];
-      const prepared = staticImage(imageSpec(project.spec, DEFAULT_IMAGE_OPTIONS), size.width);
-      result.content.push(...tablePictureNotes(project, size.width));
-      result.content.push(await pngResult(context.render, prepared, size, false));
+      const frame = imageFrame(project, 'chart', measureFor(project.spec, context.render.measure));
+      result.content.push(await pngResult(context.render, frame.spec, frame.dimensions, false));
     } catch (error) {
       let note: string;
       if (error instanceof StaticPNGError || error instanceof ProjectFormatError)

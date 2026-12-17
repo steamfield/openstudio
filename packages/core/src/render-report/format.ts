@@ -12,7 +12,10 @@ const quote = (text: string) => JSON.stringify(text.length > 120 ? `${text.slice
 /** Facts in drawing order, with checks and actionable spec paths after each layout. */
 export function formatReport(report: RenderReport): string {
   const lines: string[] = [];
-  if (report.estimated) lines.push('Text widths are estimated.');
+  if (report.estimated)
+    lines.push(
+      'Text widths are estimated. Sizes are check viewports only. File bounds are unavailable.',
+    );
   if (report.altText) lines.push(report.altText);
   lines.push(
     ...list(
@@ -32,7 +35,8 @@ export function formatReport(report: RenderReport): string {
   for (const size of report.sizes) {
     lines.push(
       '',
-      `${size.size.id} (${Math.round(size.size.width)} x ${Math.round(size.size.height)} px)`,
+      size.image ??
+        `${size.size.id} (${Math.round(size.size.width)} x ${Math.round(size.size.height)} px)`,
     );
     lines.push(
       ...list(

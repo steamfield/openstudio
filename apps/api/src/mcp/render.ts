@@ -13,6 +13,8 @@ import { reportSizes } from '@openstudio/core/render-report/sizes';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { tableOf } from '@openstudio/core/spec-kind';
 import { verifyTableImage } from '@openstudio/core/table/static-image';
+import { pngScale, svgBounds } from './picture-size';
+import { exportProof } from './proof';
 import type { RenderDeps } from './run';
 
 function families(stack: string): string[] {
@@ -59,17 +61,11 @@ export function createRenderDeps(fonts: StaticFont[]): RenderDeps {
       assertViewport(size);
       const sized = viewportSpec(spec, size);
       const svg = drawSVG(sized, size, dark, measure);
-      const bounds = /\bviewBox="0 0 ([\d.e+-]+) ([\d.e+-]+)"/.exec(svg);
-      const width = Number(bounds?.[1]);
-      if (!Number.isFinite(width) || width <= 0)
-        throw new StaticPNGError('The chart has no positive, finite image width.');
-      const height = Number(bounds?.[2]);
-      if (!Number.isFinite(height) || height <= 0)
-        throw new StaticPNGError('The chart has no positive, finite image height.');
+      const { width, height } = svgBounds(svg);
       return renderStaticPNG(viewportSpec(spec, size), {
         width,
         height,
-        scale: Math.min(2, 1568 / Math.max(width, height)),
+        scale: pngScale({ width, height }),
         darkMode: dark ? 'force' : 'off',
         fonts,
       });
@@ -79,12 +75,15 @@ export function createRenderDeps(fonts: StaticFont[]): RenderDeps {
 }
 
 export function measuredReport(project: StudioProject, render: RenderDeps | null) {
+  if (!render) return renderReport(project, reportSizes(project));
+  const measure = measureFor(project.spec, render.measure);
   const report = renderReport(
     project,
     reportSizes(project),
-    render ? measureFor(project.spec, render.measure) : undefined,
+    measure,
+    exportProof(project, render, measure),
   );
-  if (render) report.fallbackFonts = render.fallbackFonts(project.spec);
+  report.fallbackFonts = render.fallbackFonts(project.spec);
   return report;
 }
 

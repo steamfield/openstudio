@@ -199,10 +199,11 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'check_chart',
     description:
-      'Return the chart id, revision and render report at chart size and Phone (320 x 400), including sequence timings and domains. Supply id and revision together to require that snapshot or to preview operations without saving.',
+      'Check chart size and Phone (320 px wide, automatic or authored height). Reports layout inputs, SVG bounds, PNG pixels and font substitutions when available. Supply id and revision together to pin a check, preview unsaved operations or check a settled sequence step by stepId. Step output is SVG only.',
     inputSchema: z.strictObject({
       ...target,
       revision: write.revision,
+      stepId: z.string().min(1).optional(),
       operations: operations.optional(),
     }),
     handler: checkChart,
