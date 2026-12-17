@@ -95,6 +95,8 @@ Demo: Change a sorted and annotated Bar to Column and back, then cancel a lossy 
 - The phase 3 tests failed with the old transfer and missing MCP notice. Rotating the real branch chart kept Central first and the note at 8,700. Pie warned about all three losses through MCP and the gallery. The editor asks in a dialog on tile activation so keyboard users can cancel. A map asks before the geography picker because no set keeps these edits. An outside edit cancels an unanswered question.
 - Live Undo restored the note but left its removal notice on screen. The regression caught the stale notice. Pass the acknowledged warning through single and batch commands, including the geography picker, so a different warning can still appear.
 
+- The release suite had three expectations for the pre-pin check report. Kept the full font report and PNG assertions and added the chart ID and revision. Removing the revision broke each distribution. All three passed alone after restoring it and all 31 release checks passed together.
+
 ## Follow-ups
 
 See the remaining ranked items in the tracker.
