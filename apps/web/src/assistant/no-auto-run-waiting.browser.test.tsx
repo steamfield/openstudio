@@ -1,6 +1,6 @@
 /** Exercises the waiting composer after Use this data: Send, reconnect, ownership handback and what assistive technology hears. */
 
-import { CANDIDATES_PROMPT, SYSTEM_PROMPT } from '@openstudio/assistant/loop';
+import { QUICK_PROMPT } from '@openstudio/assistant/loop';
 import { parseProject } from '@openstudio/core/project';
 import { beforeAll, expect, it } from 'vitest';
 import { parseAppRoute } from '../app/routes';
@@ -110,7 +110,7 @@ it('Use this data clears and focuses the composer without running suggestions un
     .toEqual([
       ...sent.map(({ messages }) => messages),
       [
-        { role: 'system', content: `${SYSTEM_PROMPT}\n\n${CANDIDATES_PROMPT}` },
+        { role: 'system', content: QUICK_PROMPT },
         {
           role: 'user',
           content: buildTurnMessage(

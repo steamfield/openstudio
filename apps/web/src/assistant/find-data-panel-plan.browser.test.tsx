@@ -319,3 +319,36 @@ it('shows parameter values in filter fragments', async () => {
   await expect.element(plan.getByText("State = 'Iowa'", { exact: true })).toBeVisible();
   await expect.element(plan.getByText("Note <> '?'", { exact: true })).toBeVisible();
 });
+
+it('Back to chat leaves an OpenData replacement unapplied and ordinary edits work again', async () => {
+  await findDataKeys();
+  const question = 'Could you get more years from OpenData?';
+  stubFindDataModel([
+    ...proposalAnswers(),
+    () => modelTools([{ name: 'revise_opendata', input: { question } }]),
+    ...proposalAnswers(),
+    () => modelTools([{ name: 'text_set', input: { key: 'title', text: 'State rents' } }]),
+    () => modelText('Updated the title.'),
+  ]);
+  openDataNetwork();
+  const studio = await buildFindDataChart();
+  await sendFindData(studio);
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  const use = panel.getByRole('button', { name: 'Use this data' });
+  await use.click();
+  const request = panel.getByRole('textbox', { name: 'Request', exact: true });
+  await request.fill(question);
+  await panel.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(use).toBeEnabled();
+  await panel.getByRole('button', { name: 'Back to chat' }).click();
+  await expect.element(use).not.toBeInTheDocument();
+  await expect.element(panel.getByRole('log').getByText(question, { exact: true })).toBeVisible();
+  await request.fill('Change the chart title to State rents');
+  await panel.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(panel.getByText('Updated the title.', { exact: true })).toBeVisible();
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true }).first();
+  await undo.click();
+  await expect.element(undo).toHaveAccessibleDescription('Use OpenData data');
+  await undo.click();
+  await expect.element(undo).toBeDisabled();
+});

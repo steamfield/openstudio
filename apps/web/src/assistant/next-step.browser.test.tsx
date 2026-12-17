@@ -258,7 +258,7 @@ it('empty guidance explains a missing model and is removed in a viewer', async (
 
 it('After picking a suggested chart, the next step no longer asks to choose a chart type', async () => {
   await findDataKeys();
-  stubFindDataModel([
+  const model = stubFindDataModel([
     () =>
       modelTools([
         {
@@ -269,9 +269,7 @@ it('After picking a suggested chart, the next step no longer asks to choose a ch
           name: 'chartType_choose',
           input: { type: 'line', assignment: { labels: ['year'], values: ['Rate'] } },
         },
-        { name: 'text_set', input: { key: 'title', text: 'Rates over time' } },
       ]),
-    () => modelText('Choose a chart.'),
   ]);
   const studio = await renderStudio({
     project: pastedProject(RATE_TABLE),
@@ -297,11 +295,13 @@ it('After picking a suggested chart, the next step no longer asks to choose a ch
         .getByRole('img', { name: /^Line chart/ }),
     )
     .toBeVisible();
-  await expect
-    .poll(() => next.element().textContent)
-    .toBe(
-      'Next stepOr ask for something specificWrite a title and description that say what the data shows',
-    );
+  expect(model.bodies.map(({ tools }) => tools.map((tool) => tool.function.name).sort())).toEqual([
+    ['chartType_choose', 'start_candidate', 'text_set'],
+  ]);
+  const preview = studio.getByRole('region', { name: 'Chart preview' });
+  await expect.element(preview.getByText('Rates over time', { exact: true })).toBeVisible();
+  await expect.element(preview.getByText('Shows the trend', { exact: true })).toBeVisible();
+  await expect.element(next).not.toBeInTheDocument();
 });
 
 it('choosing a chart type and writing its description leaves only row-sharing offers', async () => {
@@ -487,4 +487,37 @@ it.each([
   await expect
     .element(studio.getByRole('region', { name: 'Notification', exact: true }))
     .not.toBeInTheDocument();
+});
+
+it('a truncated default suggestion still offers a local chart without changing the table', async () => {
+  await findDataKeys();
+  stubFindDataModel([
+    () =>
+      new Response(
+        'data: {"choices":[{"index":0,"delta":{},"finish_reason":"length"}]}\n\ndata: [DONE]\n\n',
+        { headers: { 'content-type': 'text/event-stream' } },
+      ),
+  ]);
+  const { studio, panel, next } = await rentGuidance();
+  await next.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  const section = panel.getByRole('region', { name: 'Chart suggestions' });
+  await expect
+    .element(section.getByRole('status'))
+    .toHaveTextContent(
+      'The model reached its answer length limit. OpenStudio suggested a chart from your columns.',
+    );
+  const choice = section.getByRole('button', { name: 'Bar chart', exact: true });
+  await expect.element(choice).toHaveAccessibleDescription('Suggested by OpenStudio');
+  await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+  await choice.click();
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Chart preview' })
+        .getByRole('img', { name: /^Bar chart/ }),
+    )
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Assistant: Bar chart');
 });

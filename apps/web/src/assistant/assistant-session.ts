@@ -134,6 +134,8 @@ export interface AssistantSession {
   sendFindData(question: string): void;
   /** Runs the current data request again after an explicit Retry press. */
   retryFindData(): void;
+  /** Leaves a revision without applying any of its data. */
+  cancelDataRevision(): void;
   useProposal(): Promise<boolean>;
   reviseProposal(text: string): void;
   connectOpenData(key: string, remember: boolean): Promise<void>;
@@ -444,7 +446,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       else finding.findData(requested);
     }
     state.checkInterruption?.();
-    finding.ownerChanged();
+    finding.editorChanged();
     if (!state.running) reply.followEarlyEndingStep(deps.commands.getState());
     notify();
   }
@@ -464,7 +466,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     )
       return;
     const editor = deps.commands.getState();
-    if (editor.access === 'viewer') return;
+    if (editor.access === 'viewer' || finding.read()?.request.revision) return;
     return { client: activeClient, model: connection.model, project: editor.history.present };
   }
 
@@ -481,7 +483,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     if (requested && requested !== state.openingRequest) finding.findData(requested);
   }
 
-  function replyFinished(replyId: string, recordVersion: number): void {
+  function replyFinished(replyId: string, recordVersion: number, dataQuestion?: string): void {
     deps.commands.dispatch({ type: 'editGroupClosed', group: assistantGroup(replyId) });
     state.checkInterruption = null;
     state.activeAbort = null;
@@ -494,10 +496,12 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       return;
     }
     persistRecord();
+    if (dataQuestion && !finding.read()) finding.reviseData(dataQuestion);
     notify();
   }
 
   function proposalImported(): void {
+    candidatesController.reset();
     finding.reset();
     state.openingRequest = null;
     state.findingEpoch += 1;
@@ -514,6 +518,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     findData: finding.findData,
     sendFindData: finding.sendFindData,
     retryFindData: finding.retryFindData,
+    cancelDataRevision: finding.cancelRevision,
     useProposal: finding.useProposal,
     reviseProposal: finding.reviseProposal,
     connectOpenData: finding.connectOpenData,

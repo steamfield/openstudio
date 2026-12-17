@@ -251,3 +251,19 @@ describe('assistant reply loop', () => {
     expect(s.client.requests).toHaveLength(2);
   });
 });
+
+it('refuses an empty OpenData question after a malformed handoff', async () => {
+  const s = setup([
+    [call('one', 'revise_opendata', { question: 42 }), done(1, 'toolCalls')],
+    [call('two', 'revise_opendata', { question: '   ' }), done(2, 'toolCalls')],
+  ]);
+  expect(await runReply({ ...s.options, mode: 'opendata-edit' })).toEqual({
+    ending: {
+      kind: 'failed',
+      operation: 'revise_opendata',
+      message: 'Call revise_opendata with a non-empty question before making any chart changes.',
+    },
+    messages: history,
+    changes: [],
+  });
+});

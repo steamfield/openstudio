@@ -49,3 +49,7 @@ Plan review clarified the two lifecycles, refusal and label checks, the shared l
 The author requested merge, cleanup and push after verification. Base 536cd61e.
 
 ## Follow-ups
+
+The default action also offers a locally generated gallery choice if the model hits its limit or finishes without a usable suggestion. It shows the reason and leaves the original chart untouched. Typed requests keep their existing tools for more involved transformations. The browser suite now prebundles the two Markdown table dependencies to prevent a reload on first use.
+
+Acceptance uses the existing replacement operation. If a mapped field went missing the author gets its refusal and can revise the proposal. A change to the project drops a pending replacement. Only an attachment of the same project's map boundaries is exempt.

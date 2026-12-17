@@ -5,6 +5,7 @@ import { createOpenDataClient, type DatasetSummary } from '../opendata/client';
 import type { FindDataRequest } from '../opendata/request';
 import { openDataTools, type ProposedData } from '../opendata/tools';
 import type { FindDataStep } from './assistant-session';
+import { dataQuestion } from './open-data-revision';
 
 /** Keeps native history and discovered summaries for revisions of one data plan. */
 export function createFindDataRun(request: FindDataRequest) {
@@ -25,9 +26,7 @@ export function createFindDataRun(request: FindDataRequest) {
         mode: 'find-data',
         system: '',
         messages,
-        request:
-          revision ??
-          `${request.question}\n\nChosen dataset: ${request.dataset}\n${request.summary.name}`,
+        request: revision ?? dataQuestion(request, options.project()),
         hostTools: openDataTools(
           createOpenDataClient(),
           options.key,

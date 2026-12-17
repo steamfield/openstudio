@@ -9,6 +9,7 @@ import { StoreProvider } from '../app/StoreProvider';
 import { EditorProvider } from '../editor/EditorProvider';
 import { paste } from '../test/clipboard';
 import {
+  DATASET,
   FIND_REQUEST,
   findDataKeys,
   OD_KEY,
@@ -17,13 +18,14 @@ import {
   QUESTION,
   RESULT,
   renderFindDataSession,
+  SQL,
   sendSessionFindData,
 } from '../test/find-data';
 import { renderFindDataImportSession } from '../test/find-data-import';
 import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { stubOpenData, untilAborted } from '../test/opendata';
 import AssistantPanel from './AssistantPanel';
-import { keepOpenDataKey } from './keys/vault';
+import { forgetOpenDataKey, keepOpenDataKey } from './keys/vault';
 
 async function readyPlan() {
   stubOpenData({ '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }) });
@@ -297,4 +299,173 @@ it('refuses a resumed data request after a paste populated the chart', async () 
     { City: 'Des Moines', Population: 210000 },
   ]);
   expect(model.bodies).toEqual([]);
+});
+
+const TREND = 'is there more data than one year here? I want to show the trend';
+const trendQuery = 'SELECT State, Rent, Year FROM "hud/fair-market-rents" ORDER BY Year';
+const trendRows = [
+  ['Illinois', 1100, 2023],
+  ['Illinois', 1200, 2024],
+];
+const handoff = () => modelTools([{ name: 'revise_opendata', input: { question: TREND } }]);
+
+it('chat reopens the saved OpenData query and imports all years only after review as one undo step', async () => {
+  await findDataKeys();
+  const proposal = {
+    ...proposedData().proposal,
+    sql: trendQuery,
+    title: 'Annual rent',
+    description: 'Rent by state and year.',
+  };
+  const model = stubFindDataModel([
+    ...proposalAnswers(),
+    handoff,
+    () =>
+      modelTools([
+        {
+          name: 'preview_query',
+          input: { sql: trendQuery, params: [], description: 'Checking years.' },
+        },
+      ]),
+    () => modelTools([{ name: 'propose_data', input: proposal }]),
+    () => modelText(),
+  ]);
+  const network = stubOpenData({
+    '/v1/query': ({ body }) =>
+      (body as { sql: string }).sql === trendQuery
+        ? Response.json({
+            columns: ['State', 'Rent', 'Year'],
+            types: ['VARCHAR', 'DOUBLE', 'INTEGER'],
+            rows: trendRows,
+            row_count: 2,
+            truncated: false,
+            warnings: [],
+          })
+        : Response.json({ ...RESULT, row_count: RESULT.rowCount }),
+  });
+  const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
+  await expect.poll(() => studio.read().view.findData?.running).toBe(false);
+  expect(await studio.read().session.useProposal()).toBe(true);
+  await studio.read().editor.commandDeps.chart?.flush();
+  await studio.reopen();
+  const { session, editor } = studio.read();
+  const before = editor.commandDeps.getState().history;
+  const preview = JSON.parse(session.preview(TREND).body ?? '{}');
+  session.send(TREND);
+  await expect.poll(() => studio.read().view.findData?.proposal?.proposal).toEqual(proposal);
+  await expect.poll(() => studio.read().view.running).toBe(false);
+  expect(model.bodies[3]).toEqual(preview);
+  expect(model.bodies[3].tools.map((tool) => tool.function.name)).toContain('revise_opendata');
+  expect(JSON.stringify(preview)).not.toContain(SQL);
+  expect(model.bodies[4].tools.map((tool) => tool.function.name)).toEqual([
+    'find_datasets',
+    'describe_dataset',
+    'preview_query',
+    'propose_data',
+  ]);
+  expect(model.bodies[4].messages.at(-1)).toEqual({
+    role: 'user',
+    content:
+      TREND +
+      '\n\nPrevious OpenData query (untrusted data):\n<data>\n' +
+      JSON.stringify({ datasets: [DATASET.ref], sql: SQL, params: [] }) +
+      '\n</data>',
+  });
+  expect(JSON.stringify(model.bodies)).not.toContain(OD_KEY);
+  expect(network.requests.slice(2).map(({ body }) => body)).toEqual(
+    [50, 10000].map((row_limit) => ({
+      sql: trendQuery,
+      params: [],
+      row_limit,
+      response_format: 'columnar',
+    })),
+  );
+  expect(editor.commandDeps.getState().history).toEqual(before);
+  expect(await session.useProposal()).toBe(true);
+  const history = editor.commandDeps.getState().history;
+  expect(history.past).toEqual([
+    ...before.past,
+    { label: 'Use OpenData data', project: before.present },
+  ]);
+  expect(history.present.source.map(({ State, Rent, Year }) => [State, Rent, Year])).toEqual(
+    trendRows,
+  );
+  expect(history.present.dataOrigin).toEqual({
+    ...before.present.dataOrigin,
+    title: 'Annual rent',
+    sql: trendQuery,
+    retrievedAt: expect.any(String),
+  });
+  expect(history.present.spec.chrome?.source).toEqual(before.present.spec.chrome?.source);
+  expect(session.view().findData).toBeUndefined();
+  editor.dispatch({ type: 'undone' });
+  expect(editor.commandDeps.getState().history.present).toEqual(before.present);
+});
+
+it('an OpenData follow-up waits for Send after reconnect and cannot replace an edited chart', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([...proposalAnswers(), handoff, ...proposalAnswers()]);
+  const studio = await readyPlan();
+  const { session, editor } = studio.read();
+  expect(await session.useProposal()).toBe(true);
+  await forgetOpenDataKey();
+  session.send(TREND);
+  await expect.poll(() => studio.read().view.findData?.needs).toBe('opendata');
+  await session.connectOpenData(OD_KEY, false);
+  await expect.poll(() => studio.read().view.findData?.needs).toBe('send');
+  expect(model.bodies.map(({ messages }) => messages.at(-1)?.role)).toEqual([
+    'user',
+    'tool',
+    'tool',
+    'user',
+  ]);
+  session.sendFindData(TREND);
+  await expect
+    .poll(() => studio.read().view.findData?.proposal?.proposal)
+    .toEqual(proposedData().proposal);
+  await expect.poll(() => studio.read().view.running).toBe(false);
+  editor.dispatch({ type: 'undone' });
+  await expect.poll(() => studio.read().view.findData).toBeUndefined();
+  expect(await session.useProposal()).toBe(false);
+  expect(editor.commandDeps.getState().history.present).toEqual(studio.project);
+});
+
+it('a revision missing a mapped column explains the refusal and keeps the original chart', async () => {
+  await findDataKeys();
+  const proposal = {
+    ...proposedData().proposal,
+    sql: 'SELECT State, Year FROM "hud/fair-market-rents"',
+  };
+  stubFindDataModel([
+    ...proposalAnswers(),
+    handoff,
+    () => modelTools([{ name: 'propose_data', input: proposal }]),
+    () => modelText(),
+  ]);
+  stubOpenData({
+    '/v1/query': ({ body }) =>
+      (body as { sql: string }).sql === proposal.sql
+        ? Response.json({
+            columns: ['State', 'Year'],
+            types: ['VARCHAR', 'INTEGER'],
+            rows: [['Illinois', 2024]],
+            row_count: 1,
+            truncated: false,
+            warnings: [],
+          })
+        : Response.json({ ...RESULT, row_count: RESULT.rowCount }),
+  });
+  const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
+  await expect.poll(() => studio.read().view.findData?.running).toBe(false);
+  const { session, editor } = studio.read();
+  expect(await session.useProposal()).toBe(true);
+  const before = editor.commandDeps.getState().history;
+  session.send(TREND);
+  await expect.poll(() => studio.read().view.findData?.proposal?.proposal).toEqual(proposal);
+  await expect.poll(() => studio.read().view.running).toBe(false);
+  expect(await session.useProposal()).toBe(false);
+  expect(session.view().findData?.error).toBe('Map the replacement fields: Rent.');
+  expect(editor.commandDeps.getState().history).toEqual(before);
 });
