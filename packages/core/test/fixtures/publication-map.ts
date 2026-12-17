@@ -1,5 +1,5 @@
 /** A country layer with a separate, time-keyed point table. */
-import type {GeoMapSpec} from '@opendata-ai/openchart-core';
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 
 const countriesTopology = {
   type: 'Topology',
