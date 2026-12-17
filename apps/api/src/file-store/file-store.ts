@@ -807,7 +807,7 @@ class DiskStore implements FileStore {
     const entry = this.entry(id);
     // Only a summary of the revision line the index still holds, on a live chart.
     if (!edit || !entry || entry.meta.deletedAt !== undefined) return null;
-    return edit.revision <= entry.meta.revision ? edit : null;
+    return edit;
   }
 
   async close(): Promise<void> {

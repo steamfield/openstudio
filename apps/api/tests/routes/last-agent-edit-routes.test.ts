@@ -82,7 +82,19 @@ test('an editor save over the agent batch keeps the batch and its revision', asy
     body: chartFixture('chart-1', { title: 'Mine' }).body,
   });
   const response = await app.request(path());
-  expect([saved.status, (await response.json()).edit?.revision]).toEqual([200, 2]);
+  expect([saved.status, (await store.getMeta('chart-1'))?.revision, await response.json()]).toEqual(
+    [
+      200,
+      3,
+      {
+        edit: {
+          revision: 2,
+          client: 'test',
+          changes: ['Changed the sort order', 'Edited the subtitle', 'Added an annotation'],
+        },
+      },
+    ],
+  );
 });
 
 test('a chart no agent has changed, and a store that keeps no summaries, read as null', async () => {
