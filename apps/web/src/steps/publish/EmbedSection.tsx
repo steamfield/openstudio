@@ -1,5 +1,5 @@
 /** The portable folder, local preview and paste-in embed code. */
-import type { Publication } from '@openstudio/core/embed-document';
+
 import {
   DATA_LINK_ROW_HEIGHT,
   embedSlug,
@@ -7,6 +7,7 @@ import {
   PLAYBACK_HEIGHT,
 } from '@openstudio/core/embed-folder';
 import { DEFAULT_IMAGE_OPTIONS, imageTitle } from '@openstudio/core/export-options';
+import type { Publication } from '@openstudio/core/publication';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { type JSX, useEffect, useId, useMemo, useState } from 'react';
 import type { ExportFailure } from '../../editor/commands/downloads';

@@ -1,27 +1,26 @@
 /** Report publication scope without adding row samples or disclosing protected fields. */
 import { withheldColumns } from '@openstudio/core/assistant/withheld';
+import { EmbedRefusedError, UNATTACHED_EXPORT_REFUSAL } from '@openstudio/core/embed-document';
+import type { StudioProject } from '@openstudio/core/project';
 import {
-  EmbedRefusedError,
   inspectPublication,
   type Publication,
   type ReaderTable,
-  UNATTACHED_EXPORT_REFUSAL,
-} from '@openstudio/core/embed-document';
-import type { StudioProject } from '@openstudio/core/project';
+} from '@openstudio/core/publication';
 
 const MAX_NAMES = 20;
 const MAX_NAME_LENGTH = 100;
 
 function names(columns: string[], withheld: Set<string>): string {
-  if (!columns.length) return 'none';
+  const eligible = columns.filter((column) => !withheld.has(column));
+  if (!eligible.length) return 'none';
   const shown: string[] = [];
-  for (const column of columns) {
+  for (const column of eligible) {
     if (shown.length === MAX_NAMES) break;
-    if (withheld.has(column)) continue;
     const quoted = JSON.stringify(column).replaceAll('<', '\\u003c');
     if (quoted.length <= MAX_NAME_LENGTH) shown.push(quoted);
   }
-  const missing = columns.length - shown.length;
+  const missing = eligible.length - shown.length;
   return (
     (shown.join(', ') || 'no names shown') + (missing ? ` (incomplete, ${missing} omitted)` : '')
   );
@@ -44,7 +43,9 @@ export function publicationSummary(project: StudioProject): string {
   ];
   if (embed instanceof EmbedRefusedError) {
     lines.push(
-      `Embed: blocked. The chart needs an unpublished column, ${names([embed.column], points)}.`,
+      points.has(embed.column)
+        ? 'Embed: blocked. The chart needs an unpublished identifier. Review Embed in Publish.'
+        : `Embed: blocked. The chart needs an unpublished column, ${names([embed.column], points)}.`,
     );
   } else if (embed instanceof Error) {
     lines.push(
@@ -59,12 +60,7 @@ export function publicationSummary(project: StudioProject): string {
     if (shipped.regionKeys) lines.push('The embed matches rows to regions.');
   }
   lines.push(downloadLine(offer, embed instanceof Error, rows));
-  lines.push(
-    `Stays in the project: ${names(
-      staying.filter((name) => !rows.has(name)),
-      rows,
-    )}.`,
-  );
+  lines.push(`Stays in the project: ${names(staying, rows)}.`);
   return lines.join('\n');
 }
 

@@ -1,4 +1,4 @@
-import type { Publication } from '@openstudio/core/embed-document';
+import type { Publication } from '@openstudio/core/publication';
 import { columnPhrase } from '@openstudio/core/shipped-data';
 import { useId } from 'react';
 import { useEditor } from '../../editor/EditorProvider';

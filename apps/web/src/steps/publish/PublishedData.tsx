@@ -1,6 +1,6 @@
 /** Presents the project's published-data policy under Checks. */
 
-import type { Publication, ReaderTable } from '@openstudio/core/embed-document';
+import type { Publication, ReaderTable } from '@openstudio/core/publication';
 import { columnPhrase, publishedSentence } from '@openstudio/core/shipped-data';
 import { type JSX, type RefObject, useState } from 'react';
 import type { ExportFailure } from '../../editor/commands/downloads';

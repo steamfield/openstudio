@@ -170,21 +170,7 @@ function shippedSpec(project: StudioProject, shipped: ShippedData): SupportedSpe
 export const UNATTACHED_EXPORT_REFUSAL =
   "The map hasn't loaded yet. Press Try again on the map, then export.";
 
-/** The actual row sets in the embed, without the values or internal map joins. */
-export interface ReaderTable {
-  columns: string[];
-  rows: number;
-}
-
-function readerTable(rows: DataRow[], map: boolean): ReaderTable {
-  const columns = [...new Set(rows.flatMap(Object.keys))];
-  return {
-    rows: rows.length,
-    columns: map ? columns.filter((name) => name !== REGION_KEY_FIELD) : columns,
-  };
-}
-
-function projectEmbed(project: StudioProject, shipped: ShippedData) {
+function embedContent(project: StudioProject, shipped: ShippedData) {
   const map = mapOf(project.spec);
   if (map && isUnattached(map.geo.features))
     throw new ProjectFormatError(UNATTACHED_EXPORT_REFUSAL);
@@ -198,51 +184,20 @@ function projectEmbed(project: StudioProject, shipped: ShippedData) {
   return { spec, sequence };
 }
 
-/** A blocked embed does not prevent a separate Publish CSV download. */
-export interface Publication {
-  shipped: ShippedData;
-  embed:
-    | {
-        spec: SupportedSpec;
-        sequence?: SequenceSpec;
-        table: ReaderTable;
-        points?: ReaderTable;
-      }
-    | EmbedRefusedError
-    | ProjectFormatError;
-  offer: ReaderTable | 'off' | 'unavailable';
-  staying: string[];
-}
-
 /**
- * Inspect the same snapshot as export. Keep missing selections separate from an off switch.
- * @throws {ProjectFormatError} When a broken recipe leaves the previous rows on the desk.
+ * Project one current revision. The reader CSV remains available when only the embed is refused.
+ * @throws {ProjectFormatError} When a broken recipe leaves stale rows in the spec.
  */
-export function inspectPublication(project: StudioProject): Publication {
+export function projectEmbed(project: StudioProject) {
   requireCurrentRows(project);
   const shipped = shippedData(project);
-  const csv = shipped.getTheData;
-  const offer = csv
-    ? { columns: csv.columns, rows: csv.rows.length }
-    : project.published?.getTheData === undefined
-      ? 'off'
-      : 'unavailable';
-  const staying = shipped.withheld.filter((name) => !csv?.columns.includes(name));
-  let embed: Publication['embed'];
   try {
-    const { spec, sequence } = projectEmbed(project, shipped);
-    const map = mapOf(spec);
-    embed = {
-      spec,
-      sequence,
-      table: readerTable(spec.data, !!map),
-      ...(map?.points ? { points: readerTable(map.points.data, true) } : {}),
-    };
+    return { shipped, embed: embedContent(project, shipped) };
   } catch (error) {
-    if (!(error instanceof EmbedRefusedError || error instanceof ProjectFormatError)) throw error;
-    embed = error;
+    if (error instanceof EmbedRefusedError || error instanceof ProjectFormatError)
+      return { shipped, embed: error };
+    throw error;
   }
-  return { shipped, embed, offer, staying };
 }
 
 /**
@@ -252,9 +207,9 @@ export function inspectPublication(project: StudioProject): Publication {
  * @throws {ProjectFormatError} From {@link requireCurrentRows} when a broken recipe left the previous rows in the spec.
  */
 export function embedDocument(project: StudioProject, input: EmbedDocumentInput): EmbedDocument {
-  requireCurrentRows(project);
-  const shipped = shippedData(project);
-  const { spec, sequence } = projectEmbed(project, shipped);
+  const { shipped, embed } = projectEmbed(project);
+  if (embed instanceof Error) throw embed;
+  const { spec, sequence } = embed;
   const chart = chartOf(spec);
   const title = imageTitle(project);
   const subtitle = text(spec.chrome?.subtitle);

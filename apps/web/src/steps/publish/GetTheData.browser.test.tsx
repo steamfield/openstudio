@@ -234,6 +234,10 @@ test('A configured download with no remaining columns can be repaired, undone or
   const offer = studio.getByText('Get the data offers the Year column, 2 rows.', { exact: true });
   await expect.element(offer).toBeVisible();
   await expect.element(empty).not.toBeInTheDocument();
+  const files = captureProjectDownloadBytes();
+  await studio.getByRole('button', { name: 'Download embed' }).click();
+  await expect.poll(() => files.map((file) => file.name), RENDERED_DOWNLOAD).toEqual(['rates.zip']);
+  expect(strFromU8(unzipSync(await files[0].bytes)['rates/data.csv'])).toBe('Year\n2023\n2025');
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect.element(empty).toBeVisible();
   await expect.element(offer).not.toBeInTheDocument();

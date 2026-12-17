@@ -7,8 +7,9 @@ import {
 import { expect, it } from 'vitest';
 import { brokenFilterChart } from '../test/fixtures/broken-recipe';
 import { filteredPublication, ratesTable } from '../test/fixtures/phase-3-projects';
+import { pointMap } from '../test/fixtures/publication-map';
 import { monthlyRates, springSequence } from '../test/generate/sequence';
-import { EmbedRefusedError, embedDocument, inspectPublication } from './embed-document';
+import { EmbedRefusedError, embedDocument } from './embed-document';
 import { ProjectFormatError } from './errors';
 import { attachGeography } from './geography/attach';
 import { type LoadedGeography, REGION_KEY_FIELD, UNATTACHED_TOPOLOGY } from './geography/types';
@@ -97,71 +98,6 @@ it('refuses an explicit policy that omits a drawn column and names that column',
     embedDocument({ ...project, published: { columns: ['Year', 'Rate'] } }, input).spec,
   ).toEqual(projected);
 });
-
-const countriesTopology = {
-  type: 'Topology',
-  objects: {
-    countries: {
-      type: 'GeometryCollection',
-      geometries: [{ type: 'Polygon', id: 'A', arcs: [[0]] }],
-    },
-  },
-  arcs: [
-    [
-      [0, 0],
-      [1, 0],
-      [0, 1],
-      [0, 0],
-    ],
-  ],
-} as const;
-
-// Preserve the imported map geometry and channels without gallery defaults.
-const pointMap: GeoMapSpec = {
-  type: 'map',
-  geo: {
-    features: structuredClone(countriesTopology),
-    objectKey: 'countries',
-    idField: 'id',
-  },
-  data: [{ id: 'A', rate: 2, private: 'private' }],
-  encoding: {
-    key: { field: 'id', type: 'nominal' },
-    color: { field: 'rate', type: 'quantitative' },
-  },
-  chrome: { title: 'Places', subtitle: 'Point locations' },
-  fields: {
-    id: { type: 'text' },
-    rate: { type: 'number' },
-    secretId: { type: 'text', role: 'identity' },
-  },
-  points: {
-    data: [
-      {
-        lon: 1,
-        lat: 2,
-        value: 3,
-        group: 'A',
-        label: 'Place',
-        priority: 4,
-        info: 'Tooltip',
-        year: 2025,
-        secretId: 'private-id',
-        private: 'private',
-      },
-    ],
-    longitude: { field: 'lon', type: 'quantitative' },
-    latitude: { field: 'lat', type: 'quantitative' },
-    size: { field: 'value', type: 'quantitative' },
-    color: { field: 'group', type: 'nominal' },
-    text: { field: 'label', type: 'nominal' },
-    textPriority: { field: 'priority', type: 'quantitative' },
-    tooltip: [{ field: 'info', type: 'nominal' }],
-    time: { field: 'year', type: 'ordinal' },
-    key: { field: 'secretId', type: 'nominal' },
-    opacity: 0.7,
-  },
-};
 
 it('projects map point channels and preserves the independent point key', () => {
   const spec = structuredClone(pointMap);
@@ -497,16 +433,4 @@ it('refuses a project whose broken recipe left the previous rows in the spec', (
       'Showing previous data. Filter needs Region. Repair the recipe before using these rows.',
     ),
   );
-});
-
-it('publication counts the independent point table separately from the map rows', () => {
-  const { embed } = inspectPublication(newProject(pointMap));
-  if (embed instanceof Error) throw embed;
-  expect({ table: embed.table, points: embed.points }).toEqual({
-    table: { columns: ['id', 'rate'], rows: 1 },
-    points: {
-      columns: ['lon', 'lat', 'value', 'group', 'label', 'priority', 'info', 'year', 'secretId'],
-      rows: 1,
-    },
-  });
 });

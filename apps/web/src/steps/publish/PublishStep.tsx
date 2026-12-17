@@ -1,5 +1,5 @@
-import { inspectPublication } from '@openstudio/core/embed-document';
 import { altTextOf } from '@openstudio/core/operations/alt-text';
+import { inspectPublication } from '@openstudio/core/publication';
 import { type JSX, useMemo, useRef, useState } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, type SectionProps } from '../../ui';

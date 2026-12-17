@@ -319,3 +319,50 @@ test('read_chart counts only matched symbols in the embed and all included place
     await client.close();
   }
 });
+
+test('read_chart lists twenty fields in file order and counts the rest', async () => {
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    const fields = 'A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V';
+    const project = newChartFromText(`${fields}\n${fields.toLowerCase()}`);
+    await saveChart(context, 'chart-1', project, { expectedRevision: null });
+    const answer = textOf(
+      await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } }),
+    );
+    const list =
+      '"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T" (incomplete, 2 omitted)';
+    expect(answer.split('\n\n').at(-3)).toBe(
+      `Publication (inChart means present in prepared data).\nPublish CSV: 1 row, ${list}.\nEmbed: 1 row, ${list}.\nGet the data: off.\nStays in the project: none.`,
+    );
+  } finally {
+    await client.close();
+  }
+});
+
+test('read_chart keeps protected map keys out of field lists and refusals without claiming truncation', async () => {
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    const { pointMap } = await import('@openstudio/core/test/fixtures/publication-map');
+    const { newProject } = await import('@openstudio/core/project');
+    const project = newProject(pointMap);
+    const read = async () =>
+      textOf(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } }))
+        .split('\n\n')
+        .at(-3);
+    await saveChart(context, 'chart-1', project, { expectedRevision: null });
+    expect(await read()).toBe(
+      'Publication (inChart means present in prepared data).\nPublish CSV: 1 row, "rate".\nEmbed: 1 row, "rate".\nEmbed points: 1 row, "lon", "lat", "value", "group", "label", "priority", "info", "year".\nGet the data: off.\nStays in the project: "private".',
+    );
+    await saveChart(
+      context,
+      'chart-1',
+      { ...project, published: { columns: ['id', 'rate'] } },
+      { expectedRevision: 1 },
+    );
+    expect(await read()).toBe(
+      'Publication (inChart means present in prepared data).\nPublish CSV: 1 row, "rate".\nEmbed: blocked. The chart needs an unpublished identifier. Review Embed in Publish.\nGet the data: off.\nStays in the project: "private".',
+    );
+  } finally {
+    await client.close();
+  }
+});

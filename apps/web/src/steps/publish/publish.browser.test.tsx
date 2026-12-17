@@ -305,19 +305,25 @@ test('a broken recipe pauses Publish checks and the reader row count', async () 
     .not.toBeInTheDocument();
 });
 
-test('Publish shortcuts reopen collapsed exports and move keyboard focus to the requested output', async () => {
+test.each([
+  'Image',
+  'Embed',
+])('Go to %s reopens the collapsed export and focuses its heading', async (title) => {
   const studio = await renderStudio({ hash: '#/publish' });
   const navigation = studio.getByRole('navigation', { name: 'Publish options' });
-  for (const title of ['Image', 'Embed']) {
-    const heading = studio.getByRole('button', { name: title, exact: true });
-    await heading.click();
-    await expect.element(heading).toHaveAttribute('aria-expanded', 'false');
-    const jump = navigation.getByRole('button', { name: `Go to ${title}` });
-    (await jump.findElement()).focus();
-    await studio.userEvent.keyboard('{Enter}');
-    await expect.element(heading).toHaveFocus();
-    await expect.element(heading).toHaveAttribute('aria-expanded', 'true');
-  }
+  const heading = studio.getByRole('button', { name: title, exact: true });
+  await heading.click();
+  await expect.element(heading).toHaveAttribute('aria-expanded', 'false');
+  const jump = navigation.getByRole('button', { name: `Go to ${title}` });
+  (await jump.findElement()).focus();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(heading).toHaveFocus();
+  await expect.element(heading).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('Go to Reader data focuses the disclosure before Tab reaches Download data', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  const navigation = studio.getByRole('navigation', { name: 'Publish options' });
   await navigation.getByRole('button', { name: 'Go to Reader data' }).click();
   await expect
     .element(studio.getByRole('group', { name: 'Published data', exact: true }))

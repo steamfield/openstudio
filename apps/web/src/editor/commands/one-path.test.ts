@@ -231,7 +231,7 @@ it('keeps reader output and agent proofs on the checked project paths', () => {
     .map(readSource);
   // Include repeated calls in one module so a second, unchecked export cannot hide in a known file.
   const calls =
-    /(?<!function )\b(imageSpec|shippedData|inspectPublication|embedDocument|measuredReport|sequenceReport|buildAssistantContext|computeRows)\s*\(/g;
+    /(?<!function )\b(imageSpec|shippedData|inspectPublication|projectEmbed|embedDocument|measuredReport|sequenceReport|buildAssistantContext|computeRows)\s*\(/g;
   const callers = sources
     .flatMap(({ file, text }) =>
       Array.from(text.matchAll(calls), ([, name]) => `${file} → ${name}`),
@@ -256,8 +256,9 @@ it('keeps reader output and agent proofs on the checked project paths', () => {
     'apps/web/src/editor/commands/image-export.ts → imageSpec',
     'apps/web/src/steps/publish/PublishStep.tsx → inspectPublication',
     'packages/assistant/src/tool-execution.ts → computeRows',
-    'packages/core/src/embed-document.ts → shippedData',
+    'packages/core/src/embed-document.ts → projectEmbed',
     'packages/core/src/embed-document.ts → shippedData',
     'packages/core/src/evaluation/run.ts → shippedData',
+    'packages/core/src/publication.ts → projectEmbed',
   ]);
 });
