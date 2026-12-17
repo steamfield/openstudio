@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { type Page, type Request } from '@playwright/test';
 import type { LocalServer } from '../apps/web/src/test/local-server-process';
 import { folderOf } from './support/embed';
-import { downloadOf, textOf } from './support/fixtures';
+import { bytesOf, choose, downloadOf, textOf } from './support/fixtures';
+import { decodePng } from './support/table-export';
 import { openEditor } from './support/shell';
 import { chooseLibraryAction, renameOpenChart } from './support/library';
 import { goToTab } from './support/steps';
@@ -42,12 +43,8 @@ test('a chart created in the editor survives reload as a complete pretty file', 
   expect(await readFile(join(local.folder, 'charts', `${id}.studio.json`), 'utf8')).toBe(expected);
 });
 
-// Boundary: compare the MCP answer for the saved revision with the editor's actual ZIP and CSV.
-test('read_chart follows the reader download through selection, refresh and turning it off', async ({
-  page,
-  local,
-}) => {
-  const call = (tool: string, input: object) =>
+function mcp(local: LocalServer) {
+  return (tool: string, input: object) =>
     execFileSync(
       'bun',
       [
@@ -56,6 +53,78 @@ test('read_chart follows the reader download through selection, refresh and turn
       ],
       { encoding: 'utf8' },
     );
+}
+
+// Boundary: the browser's actual 1x PNG is independent of both MCP tools.
+test('the Phone check matches the downloaded PNG and rendered SVG for a wrapped title', async ({
+  page,
+  local,
+}) => {
+  const call = mcp(local);
+  const title = 'Median household income in Maryland and Utah';
+  const created = call('create_chart', {
+    type: 'line',
+    title,
+    csv: `year,state_name,median_household_income
+2018,Maryland,83242
+2018,Utah,71414
+2019,Maryland,86738
+2019,Utah,75780
+2021,Maryland,90203
+2021,Utah,79449
+2022,Maryland,94991
+2022,Utah,89168
+2023,Maryland,98678
+2023,Utah,93421
+2024,Maryland,102905
+2024,Utah,96658`,
+    image: false,
+    open: false,
+  });
+  const id = /^Chart: (.+)$/m.exec(created)?.[1];
+  if (!id) throw new Error(created);
+  const target = { id, revision: 1 };
+  await openEditor(page, `#/chart/${id}/publish`);
+  await choose(page, 'Size', 'Phone');
+  await choose(page, 'Scale', '1x');
+  const file = await downloadOf(page, () =>
+    page.getByRole('button', { name: 'Export image', exact: true }).click(),
+  );
+  const { width, height } = await decodePng(page, await bytesOf(file));
+  const report = call('check_chart', target);
+  const svg = call('render_chart', { ...target, format: 'svg', size: 'phone' });
+  // A fallback warning before the SVG also fails this parse. Check the browser loaded its face.
+  const { viewBox, family } = await page.evaluate((source) => {
+    const root = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
+    const family = root.getAttribute('font-family')?.split(',')[0].replace(/"/g, '');
+    const loaded = [...document.fonts].some(
+      (font) => font.status === 'loaded' && font.family.replace(/"/g, '') === family,
+    );
+    return { viewBox: root.getAttribute('viewBox'), family: loaded ? family : null };
+  }, svg);
+  expect({ width, height, viewBox, family }).toEqual({
+    width: 320,
+    height: 547,
+    viewBox: '0 0 320 547.1',
+    family: 'Inter Variable',
+  });
+  const [chart, revision, ...sections] = report.split('\n\n');
+  expect([chart, revision]).toEqual([`Chart: ${id}`, 'Revision: 1']);
+  const phone = sections.find((part) => part.startsWith('phone '));
+  const [, , svgWidth, svgHeight] = viewBox?.split(' ') ?? [];
+  expect(phone?.split('\n').slice(0, 2)).toEqual([
+    `phone · Layout input 320 x 511.9 px (automatic height). SVG ${svgWidth} x ${svgHeight} px. ` +
+      `Browser PNG at 1x ${width} x ${height} px. MCP PNG 640 x 1094 px.`,
+    `title: "${title}"; 2 lines`,
+  ]);
+});
+
+// Boundary: compare the MCP answer for the saved revision with the editor's actual ZIP and CSV.
+test('read_chart follows the reader download through selection, refresh and turning it off', async ({
+  page,
+  local,
+}) => {
+  const call = mcp(local);
   const created = call('create_chart', {
     type: 'bar',
     csv: 'State,2023,2024\nMaryland,98461,101652\nUtah,91750,93421',
