@@ -2,9 +2,11 @@
 
 [Execution order and status](README.md) · QA 1 · QA 11 · QA 2 · QA 14
 
-**In progress.** [QA 1](#qa-1) is done. The [preparation check](../../packages/core/src/preparation.ts) keeps the last good picture available for editing and blocks stale output. [Delivery](../deliver-friction-refresh.md) is underway for [QA 11](#qa-11), [QA 2](#qa-2) and [QA 14](#qa-14).
+**Done · 2026-12-17.** The [preparation check](../../packages/core/src/preparation.ts) keeps the last good picture available for editing and blocks stale output. The [refresh delivery](../deliver-friction-refresh.md) added replacement previews, heading choices and playback checks. See [the MCP example](../../docs/agents.md#replace-source-data) for the confirmation flow.
 
 ## Verification
+
+All three live replays passed in local mode on OpenChart 9.18.1, first on `f74a9e97` and again on `cd1c4dde` after review.
 
 - QA 11 · In live local mode the one-call update saved revision 2 and disclosed the ignored year. Preview and refusing a dropped filter input left the file unchanged. A confirmed broken draft blocked all four Publish actions and refused compute, render and check in fresh MCP sessions. Mapping Area to Region in the editor restored A 120 and C 180 in the downloaded CSV, embedded data and PNG. MCP computed 300.
 - QA 2 · At 1024 and 1280 pixels, mapping 2025 to 2024 showed Maryland 109,500. The committing button stayed disabled until a heading was chosen. MCP refused a rename that acknowledged only the alias. Cancel kept revision 1. Keeping the extra 2025 column left it out of the reader CSV. Renaming changed the binding and preserved the title for review. Each change saved once and Undo restored the full project.

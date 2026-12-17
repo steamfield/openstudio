@@ -59,3 +59,11 @@ Inspect the current and proposed projects. Separate preparation, drawing and pla
 - All three [live replays](friction-improvements/02-refresh.md#verification) passed, including the repaired sequence in the downloaded embed. The reader-download end-to-end test caught a client dropping a selected column without confirmation. It now previews the effect, checks the exact confirmation and resubmits the candidate.
 - Review found missing tests for private, published, map, recipe and playback consequences. Generated region keys make a lost place input reachable. Eight tests failed when the codes and Columns remedy were deliberately changed, then passed after restoration. MCP also keeps the point-note reminder for a broken draft.
 - The review fixes separate the save retry from replacement assessment and separate confirmation codes from display text. Import explains why choices reset. Year and unit checks ignore ordinary contractions and four-digit thresholds outside the year range. Source links and predicate values do not trigger a prose warning.
+- Independent recheck of `f74a9e97..cd1c4dde` confirmed all six findings resolved. All three live replays passed again on the reviewed server and editor. The map case retains the confirmation because dropping a match input can succeed when the spec reads a generated key.
+
+## Verification
+
+- Local Vitest passed 12,529 tests across 927 files. Lint reported two existing site CSS warnings. TypeScript and the Astro site check passed.
+- The editor Playwright suite passed 172 cases. The site passed 125 cases and 23 deployment routes. The nested-path policy check passed nine cases. Embed build passed all five tests. MCP conformance matched the checked-in baseline for both protocol versions.
+- The server run under concurrent browser load timed out waiting for a directory removal notification. The unchanged watcher suite passed three consecutive runs in isolation.
+- The initial Linux shards synced a test still being edited and timed out on a county map tab click. All 64 tests in the four affected and reviewed files passed together on Linux with the final code.
