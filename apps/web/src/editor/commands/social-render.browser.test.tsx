@@ -10,7 +10,7 @@ import { UNATTACHED_EXPORT_REFUSAL } from '@openstudio/core/embed-document';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import { withoutBundledGeometry } from '@openstudio/core/geography/reference';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
-import type { SocialLayout } from '@openstudio/core/social-layout';
+import { type SocialLayout, socialBreakpoint } from '@openstudio/core/social-layout';
 import {
   customSocialTarget,
   SOCIAL_TARGETS,
@@ -41,7 +41,12 @@ const custom = (name: string, width: number, height: number) =>
 function render(
   spec: SupportedSpec,
   frame: SocialTarget,
-  options: { look?: ImageRender; layout?: SocialLayout; signal?: AbortSignal } = {},
+  options: {
+    look?: ImageRender;
+    layout?: SocialLayout;
+    signal?: AbortSignal;
+    smallText?: (message: string) => void;
+  } = {},
 ) {
   return renderSocialPng(
     spec,
@@ -49,6 +54,7 @@ function render(
     options.look ?? LIGHT,
     options.signal ?? new AbortController().signal,
     options.layout,
+    options.smallText,
   );
 }
 
@@ -186,6 +192,52 @@ test('credits the frame has no room for are refused by size and line', async () 
   );
 });
 
+test('a credit its line cap cuts short is refused by size and line', async () => {
+  const text = 'Fiscal years differ between companies, so totals are approximate. '.repeat(3);
+  const spec = {
+    ...starter,
+    chrome: { ...starter.chrome, footer: { text, style: { maxLines: 1 } } },
+  };
+  await expect(render(spec, target('instagram-portrait'))).rejects.toThrow(
+    new ProjectFormatError(
+      'Instagram portrait cuts the footer short at its line limit. Shorten it or choose a wider size.',
+    ),
+  );
+});
+
+test('a capped credit that wraps within its line limit renders', async () => {
+  // Drawn as two lines after the theme's display prefix.
+  const text = 'Fiscal years differ between companies, so totals are approximate and rounded.';
+  const spec: ChartSpec = {
+    ...starter,
+    theme: { ...starter.theme, chrome: { footer: { prefix: 'Note: ' } } },
+    chrome: { ...starter.chrome, footer: { text, style: { maxLines: 2 } } },
+  };
+  const image = await decoded(await render(spec, target('instagram-portrait')));
+  expect([image.width, image.height]).toEqual([1080, 1350]);
+});
+
+test('key text under 10 pixels on a 390 pixel wide phone is reported with the image', async () => {
+  const reported: string[] = [];
+  const blob = await render(starter, target('tiktok-vertical'), {
+    smallText: (message) => reported.push(message),
+  });
+  expect(reported).toEqual([
+    'At 390 px wide, the axis labels in TikTok vertical read at 9.7 px, below 10 px. Larger theme text sizes keep them readable on a phone.',
+  ]);
+  const image = await decoded(blob);
+  expect([image.width, image.height]).toEqual([720, 1280]);
+});
+
+test('small fine print does not count as small key text', async () => {
+  // The starter's 11 px source and footer read at 9.9 px here; its ticks read at 10.8 px.
+  const reported: string[] = [];
+  await render(starter, target('instagram-portrait'), {
+    smallText: (message) => reported.push(message),
+  });
+  expect(reported).toEqual([]);
+});
+
 test('a moved note and a placed legend that the frame shows render', async () => {
   const frame = target('instagram-portrait');
   const layout: SocialLayout = {
@@ -219,6 +271,40 @@ test('a moved note that wraps to fit the frame is not refused as cut off', async
   expect([image.width, image.height]).toEqual([1080, 1350]);
 });
 
+const crowded: ChartSpec = {
+  ...starter,
+  annotations: Array.from({ length: 8 }, (_, index) => ({
+    type: 'text' as const,
+    id: `note-${index}`,
+    x: '2024-01-01',
+    y: 600 + index * 5,
+    text: `A long note number ${index} that crowds`,
+  })),
+};
+
+test('a moved note the frame demotes to a numbered footnote is refused', async () => {
+  const frame = target('instagram-portrait');
+  const layout: SocialLayout = {
+    target: frame,
+    noteOffsets: [{ annotationId: 'note-1', dx: 0, dy: 0 }],
+  };
+  await expect(render(crowded, frame, { layout })).rejects.toThrow(
+    new ProjectFormatError(
+      'Instagram portrait turns the note “A long note number 1 that crowds” into a numbered footnote. Move it clear of the other notes or choose a larger size.',
+    ),
+  );
+});
+
+test('a moved note the frame keeps among demoted neighbours renders', async () => {
+  const frame = target('instagram-portrait');
+  const layout: SocialLayout = {
+    target: frame,
+    noteOffsets: [{ annotationId: 'note-0', dx: 0, dy: 0 }],
+  };
+  const image = await decoded(await render(crowded, frame, { layout }));
+  expect([image.width, image.height]).toEqual([1080, 1350]);
+});
+
 test('a moved note the chart no longer has is refused', async () => {
   const frame = target('instagram-portrait');
   const layout: SocialLayout = {
@@ -244,6 +330,17 @@ test('a legend position kept while the legend is hidden globally is not checked'
   const layout: SocialLayout = { target: frame, legendPosition: 'bottom' };
   const hidden = { ...legendAt(starter), legend: { position: 'bottom' as const, show: false } };
   const image = await decoded(await render(hidden, frame, { layout }));
+  expect([image.width, image.height]).toEqual([1080, 1080]);
+});
+
+test('a legend position kept while the legend is hidden at this size is not checked', async () => {
+  const frame = target('instagram-square');
+  const layout: SocialLayout = { target: frame, legendPosition: 'bottom' };
+  const spec: ChartSpec = {
+    ...legendAt(starter),
+    overrides: { [socialBreakpoint(frame)]: { legend: { show: false } } },
+  };
+  const image = await decoded(await render(spec, frame, { layout }));
   expect([image.width, image.height]).toEqual([1080, 1080]);
 });
 

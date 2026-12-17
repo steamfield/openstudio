@@ -1,14 +1,14 @@
 # RFC 31 · Global and size-specific chart edits
 
-> **Draft for decision · 2026-12-17**\
-> [Product plan](../31-preset-specific-edits.md) · [Technical RFC](31-preset-specific-edits.md) · Execution plan pending · [Design board for preview and export only](../design/mocks/SocialSizes.dc.html)\
-> Depends on [RFC 30](30-social-sizes.md) for target definitions, exact rendering and downloads. Written against `8563035a` and OpenChart 9.18.1. All new symbols below are proposals.
+> **Implemented · 2026-12-17**\
+> [Product plan](../31-preset-specific-edits.md) · [Technical RFC](31-preset-specific-edits.md) · [Delivery record](../deliver-social-sizes.md) · [Design board for preview and export only](../design/mocks/SocialSizes.dc.html)\
+> Depends on [RFC 30](30-social-sizes.md) for target definitions, exact rendering and downloads. Written against `8563035a` and OpenChart 9.18.1. The [delivery record](../deliver-social-sizes.md) documents the final interfaces.
 
 ## Summary
 
 Keep `project.spec` authoritative for the shared chart. Save a small, validated set of layout choices per adjusted target alongside it. Derive a complete OpenChart spec for each render. A named preset supplies a frame, the chart owns the edits, and the current UI supplies the editing scope. Neither storage nor export consults whichever tab happens to be active.
 
-If accepted, this supersedes RFC 30’s preview-only Visualize surface, unchanged project format, mutable preset geometry and global-only inspector. Retain 30’s real PNG proof, layout measurements, exact-size checks, device isolation, image limits and batch contract. Integrate both designs before shipping edits.
+This supersedes RFC 30’s preview-only Visualize surface, unchanged project format, mutable preset geometry and global-only inspector. Retain 30’s real PNG proof, layout measurements, exact-size checks, device isolation, image limits and batch contract. Integrate both designs before shipping edits.
 
 ## Current state
 

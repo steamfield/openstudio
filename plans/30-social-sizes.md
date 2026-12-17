@@ -1,10 +1,10 @@
 # 30. Social sizes for Visualize and Publish
 
-> **Status** · Reviewed draft, 2026-12-17 · Codex  
-> [Product plan](30-social-sizes.md) · [Technical RFC](technical/30-social-sizes.md) · Execution plan pending · [Interactive design board](design/mocks/SocialSizes.dc.html)  
+> **Status** · Implemented, 2026-12-17 · Codex\
+> [Product plan](30-social-sizes.md) · [Technical RFC](technical/30-social-sizes.md) · [Delivery record](deliver-social-sizes.md) · [Interactive design board](design/mocks/SocialSizes.dc.html)\
 > Builds on [11 · Image export](11-export-and-embed-bundle.md) and [Canvas size](sprint-chart-size/README.md).
 
-> **Proposed extension** · [PRD 31](31-preset-specific-edits.md) and [RFC 31](technical/31-preset-specific-edits.md) introduce Global and This size editing. If accepted, their rules replace the preview-only Visualize flow, in-place preset resizing and the exclusion of saved adjustments below. This board still shows the original preview and export flow.
+> **Editing extension** · [PRD 31](31-preset-specific-edits.md) and [RFC 31](technical/31-preset-specific-edits.md) introduce Global and This size editing. Their rules replace the preview-only Visualize flow, in-place preset resizing and the exclusion of saved adjustments below. This board still shows the original preview and export flow.
 
 A graphics editor needs a portrait for Instagram, a landscape for LinkedIn and a personal preset for a newsletter. They should be able to check the headline and source at each size, correct the chart once and hand a colleague a ZIP whose filenames tell them where each image goes.
 

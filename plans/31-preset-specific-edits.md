@@ -1,10 +1,10 @@
 # 31. Global and size-specific chart edits
 
-> **PRD · Draft for decision · 2026-12-17**\
-> [Product plan](31-preset-specific-edits.md) · [Technical RFC](technical/31-preset-specific-edits.md) · Execution plan pending · [Design board for preview and export only](design/mocks/SocialSizes.dc.html)\
-> Companion to [30 · Social sizes](30-social-sizes.md). If accepted, this replaces its restrictions on Social editing, personal preset changes and project persistence. The editing states still need a board before implementation.
+> **PRD · Implemented · 2026-12-17**\
+> [Product plan](31-preset-specific-edits.md) · [Technical RFC](technical/31-preset-specific-edits.md) · [Delivery record](deliver-social-sizes.md) · [Design board for preview and export only](design/mocks/SocialSizes.dc.html)\
+> Companion to [30 · Social sizes](30-social-sizes.md). This replaces its restrictions on Social editing, personal preset changes and project persistence. See the [editing walkthrough](design/mocks/SocialEditing.html) for the final controls.
 
-## Decision requested
+## Decision
 
 **Keep one chart. Let an author change where a label or legend sits for one named size.** Data, words, colors and theme stay shared. Start Social in **This size**. Offer **Global** beside it so the author can change the shared chart without losing the frame they are checking. Each size inherits every setting until the author changes that setting there.
 
@@ -90,7 +90,7 @@ Every file uses the latest shared chart plus that row’s adjustments, even when
 
 - In a moderated five-person test, ask which versions will change **before** moving a label and before correcting its text. At least four should predict both, make both edits, reset one property and identify the two exported layouts unaided. Any silent cross-size write blocks release.
 - Have a second editor open the saved chart in a fresh browser, find the custom size and reproduce the approved ZIP. Test two equal-size presets, a changed theme, an interrupted drag and an out-of-view undo. Require exact named pixel dimensions and matching note and legend placement on every proof and file.
-- **The proposed first release** includes chart text label offsets and legend placement. Maps keep the preview and export flow in 30. Tables keep their existing image path. Filtered years and timed playback can be proofed under 30’s rules. Return to the full chart to make placement edits.
-- **Decisions for sign-off.** Do the two placement controls cover the first newsroom workflow? Is showing the shared layout in Global clearer than keeping exceptions visible? Should a saved custom size retain its original name? Test the proposed defaults before expanding scope. No walkthrough or editing prototype has been completed.
+- **The first release** includes chart text label offsets and legend placement. Maps keep the preview and export flow in 30. Tables keep their existing image path. Filtered years and timed playback can be proofed under 30’s rules. Return to the full chart to make placement edits.
+- **Decisions for sign-off.** Do the two placement controls cover the first newsroom workflow? Is showing the shared layout in Global clearer than keeping exceptions visible? Should a saved custom size retain its original name? Test the proposed defaults before expanding scope. The [working editor walkthrough](design/mocks/SocialEditing.html) covers these interactions. A moderated usability study remains open.
 
-The [RFC](technical/31-preset-specific-edits.md) specifies the saved data, validation, rendering and compatibility requirements. Resolve the scope and recovery interactions on the design board before scheduling implementation.
+The [RFC](technical/31-preset-specific-edits.md) specifies the saved data, validation, rendering and compatibility requirements. The [delivery record](deliver-social-sizes.md) covers the implementation decisions.

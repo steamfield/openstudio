@@ -1,10 +1,10 @@
 # RFC 30 · Social sizes
 
-> **Status** · Reviewed draft · 2026-12-17 · revision after devil’s-advocate review  
-> [Product plan](../30-social-sizes.md) · [Technical RFC](30-social-sizes.md) · Execution plan pending · [Design board](../design/mocks/SocialSizes.dc.html)  
+> **Status** · Implemented · 2026-12-17 · revision after devil’s-advocate review\
+> [Product plan](../30-social-sizes.md) · [Technical RFC](30-social-sizes.md) · [Delivery record](../deliver-social-sizes.md) · [Design board](../design/mocks/SocialSizes.dc.html)\
 > Depends on the shipped image, theme, map and sizing work. Written against main `8563035a`, OpenChart 9.18.1.
 
-> **Proposed extension** · [RFC 31](31-preset-specific-edits.md) and its [PRD](../31-preset-specific-edits.md) take precedence for live Visualize editing, target identity, operations and project persistence if adopted. Keep this RFC’s rendering measurements, final proof and download contract.
+> **Editing extension** · [RFC 31](31-preset-specific-edits.md) and its [PRD](../31-preset-specific-edits.md) take precedence for live Visualize editing, target identity, operations and project persistence. Keep this RFC’s rendering measurements, final proof and download contract.
 
 ## Summary
 

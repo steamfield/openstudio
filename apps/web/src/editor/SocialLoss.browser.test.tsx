@@ -59,7 +59,7 @@ test('removing a note with saved positions names the sizes it changes and Cancel
   const refusal = studio
     .getByRole('region', { name: 'Notification', exact: true })
     .getByText(/^This change would remove saved positions on/);
-  await expect.element(refusal).toBeInTheDocument();
+  await expect.element(refusal).not.toBeInTheDocument();
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect.element(dialog).not.toBeInTheDocument();
   await expect.element(refusal).not.toBeInTheDocument();

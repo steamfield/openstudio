@@ -84,12 +84,17 @@ Suggestions on the Chart type tab use chosen field roles and deterministic rules
 
 | Output | Preserves |
 | --- | --- |
-| Document menu → **Download project** | A version 2 `.studio.json` (version 3 for a map, version 4 for a sequence) with the source rows and metadata, recipe, chart type, OpenChart spec and published-data policy |
+| Document menu → **Download project** | A version 2 `.studio.json` (version 3 for a map, version 4 for a sequence, version 5 with saved social adjustments) with the source rows and metadata, recipe, chart type, OpenChart spec and published-data policy |
 | Document menu → **View JSON** → **Download JSON** | The OpenChart spec and the data it uses |
 | Data step → **Download** → **Source data as CSV** or **as JSON** | Complete source rows |
 | Publish step → **Download data** | The published columns from all prepared rows, independent of the year preview and table pagination |
+| Publish step → **Image** → **Social sizes** | One exact PNG or a ZIP with up to eight selected sizes. Each filename includes the chart, the size name and its pixel dimensions. |
 | Publish step → **Image**, then **Export image** with SVG, PNG, JPG or WebP | The previewed chart or map, drawn off-screen at the chosen size, scale and background, optionally without title and footer |
 | Publish step → **Image**, then **Export image** with PNG or SVG, for a table | All prepared rows in the saved sort. Check Image for columns omitted at narrow widths. |
+
+In **Visualize**, switch **Devices** to **Social**. Choose a preset, or choose **New size** to save a named width and height for future charts in this browser. On charts, **This size** lets you drag a text label, use the arrow keys to nudge it or change legend position. **Global** shows shared defaults in the same frame. Edit the theme, text and data once for all sizes. Use **Use global position** to remove a single override.
+
+**Preview export** shows the finished PNG. In **Publish**, check the files you want. **Preview** changes the image in view without changing the checkboxes. Use **Edit layout** to fix a size before downloading. Leave extra room for platform controls when reviewing tall images. Maps support preview and download. Download the project to hand off saved placements. Downloading the OpenChart JSON gives you just the shared spec.
 
 Tables export as PNG or SVG. The image ignores a reader's search and pagination. Below 400 px, cards and priority layouts show only essential columns, falling back to the first if none are essential. Use a wider size to include the rest. If the table is too large, filter the rows in Data or use **Download data** for a CSV. Image defaults to Chart size at the preview width and 2x PNG. SVG is vector, so scale applies only to PNG, JPG and WebP. WebP keeps a transparent background; browsers that can't encode it (Safari) show it disabled. Choosing a size with its own width also sets the preview to that width. All supported documents can be downloaded as JSON. The JSON dialog is optional; it reads and writes the same `VizSpec` used by OpenChart library consumers.
 

@@ -2,7 +2,8 @@
  * Checks a drawn social frame against what it was asked to draw: its logical size, every credit
  * line the author wrote, and each size-specific adjustment. A failed check refuses the frame by
  * name rather than shipping an image that silently lost content (RFC 30 "Layout and raster
- * experiment", RFC 31 "Resolution and retrieval" step 4).
+ * experiment", RFC 31 "Resolution and retrieval" step 4). Key text too small to read on a phone
+ * is reported, not refused.
  */
 import {
   type ChartLayout,
@@ -13,7 +14,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import type { SocialFrame } from '@openstudio/core/social-frame';
-import type { SocialLayout } from '@openstudio/core/social-layout';
+import { legendDormant, type SocialLayout } from '@openstudio/core/social-layout';
 import type { SocialTarget } from '@openstudio/core/social-sizes';
 import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 
@@ -59,6 +60,80 @@ export function checkCredits(
   }
 }
 
+/** Whether a requested credit has a line cap, whose effect only the drawn text shows. */
+export function hasCappedCredit(spec: SupportedSpec, drawn: ResolvedChrome): boolean {
+  return requestedCredits(spec).some(([field]) => drawn[field]?.maxLines !== undefined);
+}
+
+/**
+ * Refuses a drawing whose rendered credit text is not the whole resolved line. The engine resolves
+ * the full text and the renderer then drops lines past `maxLines` and ends the last with an
+ * ellipsis, so `drawing` must be the engine's own SVG for this frame.
+ * @throws {ProjectFormatError} Naming the target and the first shortened line.
+ */
+export function checkDrawnCredits(
+  target: SocialTarget,
+  spec: SupportedSpec,
+  resolved: ResolvedChrome,
+  drawing: ParentNode,
+): void {
+  for (const [field] of requestedCredits(spec)) {
+    const element = resolved[field];
+    const text = drawing.querySelector(`text[data-chrome-key="${field}"]`);
+    if (!element || !text)
+      throw new ProjectFormatError(
+        `${target.name} has no room for the ${field}. Choose a taller size or shorten it.`,
+      );
+    // Wrapped lines are separate tspans and an eyebrow is drawn in capitals.
+    if (glyphs(text.textContent ?? '') !== glyphs(`${element.prefix ?? ''}${element.text}`))
+      throw new ProjectFormatError(
+        `${target.name} cuts the ${field} short at its line limit. Shorten it or choose a wider size.`,
+      );
+  }
+}
+
+function glyphs(text: string): string {
+  return text.replace(/\s+/gu, '').toUpperCase();
+}
+
+/** How wide a phone shows a social image, and the smallest key text size that reads there. */
+const PHONE_WIDTH = 390;
+const SMALL_TEXT = 10;
+
+/** The drawn text a reader needs, by the name a notice gives it. */
+const KEY_TEXT = [
+  { part: 'title', plural: false, selector: 'text[data-chrome-key="title"]' },
+  { part: 'subtitle', plural: false, selector: 'text[data-chrome-key="subtitle"]' },
+  { part: 'axis labels', plural: true, selector: '.oc-axis text' },
+  { part: 'legend', plural: false, selector: '.oc-legend text' },
+] as const;
+
+/**
+ * A notice naming the smallest key text in `drawing` when it shows below 10 px with the image 390
+ * px wide, or undefined when all of it reads at 10 px or more. Key text is the title, subtitle,
+ * axis labels and legend; sources, footers and notes are left out. Sizes are the font sizes the
+ * engine drew, scaled by the frame's density and the phone's width.
+ */
+export function smallKeyText(
+  target: SocialTarget,
+  frame: Pick<SocialFrame, 'density'>,
+  drawing: ParentNode,
+): string | undefined {
+  const scale = (frame.density * PHONE_WIDTH) / target.width;
+  let smallest: { key: (typeof KEY_TEXT)[number]; size: number } | undefined;
+  for (const key of KEY_TEXT)
+    for (const text of drawing.querySelectorAll<SVGTextElement>(key.selector)) {
+      if (!text.textContent?.trim()) continue;
+      const size = Number.parseFloat(text.style.fontSize) * scale;
+      if (size < SMALL_TEXT && (!smallest || size < smallest.size)) smallest = { key, size };
+    }
+  if (!smallest) return undefined;
+  const { part, plural } = smallest.key;
+  // Rounded down, so a size just under 10 never reads as 10.0.
+  const shown = (Math.floor(smallest.size * 10) / 10).toFixed(1);
+  return `At ${PHONE_WIDTH} px wide, the ${part} in ${target.name} ${plural ? 'read' : 'reads'} at ${shown} px, below ${SMALL_TEXT} px. Larger theme text sizes keep ${plural ? 'them' : 'it'} readable on a phone.`;
+}
+
 /** Every credit line with text, from chrome first and a chart's legacy title fields second. */
 function requestedCredits(spec: SupportedSpec): [CreditField, string][] {
   const chart = chartOf(spec);
@@ -85,8 +160,9 @@ function cssPixels(value: number): string {
 
 /**
  * Refuses adjustments that belong to another target, or that the drawn chart does not show as
- * saved: a note that is gone, undrawn or cut off by the frame, or a legend that is missing or
- * somewhere else. A legend hidden globally keeps its position dormant and is not checked.
+ * saved: a note that is gone, undrawn, demoted to a numbered footnote or cut off by the frame, or
+ * a legend that is missing or somewhere else. A legend hidden globally or at the target's
+ * breakpoint keeps its position dormant and is not checked.
  * @throws {ProjectFormatError} Naming the target and the adjustment that failed.
  */
 export function checkAdjustments(
@@ -108,7 +184,7 @@ export function checkAdjustments(
   for (const { annotationId } of layout.noteOffsets ?? [])
     checkNote(target, chart.annotations ?? [], drawn, annotationId, bounds);
   const position = layout.legendPosition;
-  if (position && position !== 'auto' && chart.legend?.show !== false)
+  if (position && position !== 'auto' && !legendDormant(chart, target))
     checkLegend(target, drawn, position, bounds);
 }
 
@@ -122,19 +198,30 @@ function sameTarget(saved: SocialTarget, target: SocialTarget): boolean {
   );
 }
 
-/** @throws {ProjectFormatError} When the note is missing, undrawn, ambiguous or outside `frame`. */
+/**
+ * @throws {ProjectFormatError} When the note is missing, undrawn, ambiguous, demoted to a footnote
+ * or outside `frame`.
+ */
 function checkNote(
   target: SocialTarget,
-  authored: readonly { type: string; id?: string }[],
+  authored: readonly { type: string; id?: string; text?: string }[],
   drawn: ChartLayout,
   annotationId: string,
   frame: Rect,
 ): void {
-  if (!authored.some((note) => note.type === 'text' && note.id === annotationId))
-    throw new ProjectFormatError(`${target.name} moves a note the chart no longer has.`);
+  const note = authored.find((note) => note.type === 'text' && note.id === annotationId);
+  if (!note) throw new ProjectFormatError(`${target.name} moves a note the chart no longer has.`);
   const matches = drawn.annotations.filter(
     (note) => note.type === 'text' && note.id === annotationId,
   );
+  // A demoted note keeps a visible label for its numbered dot; its text moves to the chrome.
+  if (
+    matches.some(({ footnoteIndex }) => footnoteIndex !== undefined) ||
+    drawn.chrome.footnotes?.some(({ id }) => id === annotationId)
+  )
+    throw new ProjectFormatError(
+      `${target.name} turns the note “${plain(note.text ?? '')}” into a numbered footnote. Move it clear of the other notes or choose a larger size.`,
+    );
   const label = matches.length === 1 ? matches[0].label : undefined;
   if (!label?.visible) throw new ProjectFormatError(`${target.name} cannot draw a note it moves.`);
   if (!inside(labelBounds(label), frame))
