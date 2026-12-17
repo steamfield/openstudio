@@ -22,9 +22,12 @@ import { tablePictureNotes } from './table-summary';
 /** Identify the exact saved draft behind a report, or preview a batch on that draft. */
 export async function checkChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
   const stepId = readOptional(input, 'stepId', readString);
-  const check = (project: StudioProject) => checkStep(project, context.render, stepId);
   if (isPlainObject(input) && input.operations !== undefined)
-    return changeChart(input, context, stepId ? check : true);
+    return changeChart(
+      input,
+      context,
+      stepId ? (project) => checkStep(project, context.render, stepId) : true,
+    );
   const supplied = readOptional(input, 'id', readString);
   const revision = readOptional(input, 'revision', readNumber);
   const current = await readInspection(context, {
@@ -41,10 +44,10 @@ export async function checkChart(input: unknown, context: ToolContext): Promise<
 async function checkStep(
   project: StudioProject,
   render: ToolContext['render'],
-  stepId: string | undefined,
+  stepId: string,
   label: string[] = [],
 ): Promise<CallToolResult> {
-  if (!render || !stepId)
+  if (!render)
     return { ...textResult('Chart rendering is not available on this server.'), isError: true };
   const views = settledPicture(project, render, stepId, { requests: ['chart', 'phone'] });
   return textResult(

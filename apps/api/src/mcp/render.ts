@@ -13,7 +13,7 @@ import { reportSizes } from '@openstudio/core/render-report/sizes';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { tableOf } from '@openstudio/core/spec-kind';
 import { verifyTableImage } from '@openstudio/core/table/static-image';
-import { pngScale, svgBounds } from './picture-size';
+import { hasRasterPixels, pngScale, svgBounds } from './picture-size';
 import { exportProof } from './proof';
 import type { RenderDeps } from './run';
 
@@ -62,6 +62,7 @@ export function createRenderDeps(fonts: StaticFont[]): RenderDeps {
       const sized = viewportSpec(spec, size);
       const svg = drawSVG(sized, size, dark, measure);
       const { width, height } = svgBounds(svg);
+      assertViewport({ width, height });
       return renderStaticPNG(viewportSpec(spec, size), {
         width,
         height,
@@ -141,8 +142,7 @@ const chromeParts: Exclude<keyof Chrome, 'logo'>[] = [
 ];
 
 function assertViewport(size: { width: number; height: number }): void {
-  const scale = Math.min(2, 1568 / Math.max(size.width, size.height));
-  if (Math.round(size.width * scale) < 1 || Math.round(size.height * scale) < 1)
+  if (!hasRasterPixels(size))
     throw new StaticPNGError(
       'Choose image dimensions that remain at least 1 px per side after scaling.',
     );

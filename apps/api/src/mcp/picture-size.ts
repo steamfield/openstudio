@@ -1,5 +1,6 @@
 /** Output geometry belongs to the drawing. The raster cap applies after layout. */
 import { StaticPNGError } from '@opendata-ai/openchart-vanilla/static-png';
+import { largestScale } from '@openstudio/core/export-options';
 import type { Frame } from '@openstudio/core/render-report/frames';
 
 type Box = { width: number; height: number };
@@ -23,6 +24,12 @@ export function pngScale({ width, height }: Box): number {
   return Math.min(2, 1568 / Math.max(width, height));
 }
 
+/** A fractional side can disappear when the longer side hits the pixel cap. */
+export function hasRasterPixels(box: Box): boolean {
+  const scale = pngScale(box);
+  return Math.round(box.width * scale) >= 1 && Math.round(box.height * scale) >= 1;
+}
+
 /** The SVG rounds geometry to three decimals. Browser canvas dimensions truncate at each scale. */
 export function pictureSize(frame: Frame, bounds: Box, step = false): string {
   const { width, height } = frame.dimensions;
@@ -34,5 +41,13 @@ export function pictureSize(frame: Frame, bounds: Box, step = false): string {
   const svg = `Layout input ${input} (${mode}). SVG ${w} x ${h} px.`;
   if (step) return svg;
   const scale = pngScale({ width: w, height: h });
-  return `${svg} Browser PNG at 1x ${Math.trunc(w)} x ${Math.trunc(h)} px. MCP PNG ${Math.round(w * scale)} x ${Math.round(h * scale)} px.`;
+  const browser =
+    w >= 1 && h >= 1 && largestScale(w, h)
+      ? `${Math.trunc(w)} x ${Math.trunc(h)} px`
+      : 'unavailable';
+  const mcp =
+    hasRasterPixels(frame.dimensions) && hasRasterPixels({ width: w, height: h })
+      ? `${Math.round(w * scale)} x ${Math.round(h * scale)} px`
+      : 'unavailable';
+  return `${svg} Browser PNG at 1x ${browser}. MCP PNG ${mcp}.`;
 }
