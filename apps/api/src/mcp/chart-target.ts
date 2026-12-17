@@ -8,12 +8,20 @@ import type { ChartMeta, ChartRecord, PutOptions } from '@openstudio/library/typ
 import { agentInput } from './results';
 import type { ToolContext } from './run';
 
+/** The refusal when an omitted id finds no chart in a visible editor tab; a hidden tab is still open. */
+export const NO_VISIBLE_EDITOR =
+  'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.';
+
+/** The model-facing description of every tool's optional chart id. */
+export const CHART_ID_DESCRIPTION =
+  'Chart ID from list_charts or an earlier result; keep it for later calls. Omit it only to use the chart in the most recently visible editor tab. A hidden tab is still open but never targeted: with no visible editor tab, bring the chart forward or use list_charts and supply its ID. If unsure which chart is meant, ask before writing.';
+
 /** Omitted ids target the chart in the most recently visible editor tab. */
 export function resolveChartId(input: { id?: string }, context: ToolContext): string {
   const id = input.id === undefined ? context.openChart() : input.id;
   if (id === null) {
     const error = new ChartNotFoundError('');
-    error.message = 'No chart is open in the editor. Name one with id.';
+    error.message = NO_VISIBLE_EDITOR;
     throw error;
   }
   if (typeof id !== 'string' || !isChartId(id))
@@ -34,18 +42,26 @@ export async function readLiveChart(
   return { project: parseProject(record.body), revision: record.meta.revision, record };
 }
 
+/** The refusal for an incomplete pin, naming the previewed calls when there are any. */
+function missingPinMessage(previewing?: string): string {
+  return previewing === undefined
+    ? 'Supply the chart id and revision from read_chart.'
+    : `To preview ${previewing}, read the chart with read_chart, then resend this call with its id and revision.`;
+}
+
 /**
  * Read the requested snapshot once, before loading map boundaries or applying preview edits.
+ * `previewing` names the proposed calls for the refusal when the pin is incomplete.
  * @throws {OperationInputError} When a preview or revision has no complete chart pin.
  * @throws {StaleWriteError} When the caller inspected a different revision.
  */
 export async function readInspection(
   context: ToolContext,
-  target: { id?: string; revision?: number; preview?: boolean },
+  target: { id?: string; revision?: number; preview?: boolean; previewing?: string },
 ) {
   const { revision } = target;
   if ((target.preview || revision !== undefined) && (!target.id || revision === undefined))
-    throw new OperationInputError('Supply the chart id and revision from read_chart.');
+    throw new OperationInputError(missingPinMessage(target.previewing));
   const id = resolveChartId(target, context);
   const current = await readLiveChart(context, id);
   if (revision !== undefined && current.revision !== revision)

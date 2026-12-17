@@ -228,6 +228,13 @@ async function savedResult(
 
 type Preview = (project: StudioProject) => Promise<CallToolResult>;
 
+/** The previewed calls in a refusal: the first by name, then how many follow it. */
+function previewedCalls(calls: readonly OperationCall[]): string {
+  const rest = calls.length - 1;
+  if (rest === 0) return calls[0].name;
+  return `${calls[0].name} and ${rest} more ${rest === 1 ? 'operation' : 'operations'}`;
+}
+
 /** Resolve a proposed batch against exactly the version read by the agent. */
 async function previewChanges(
   context: ToolContext,
@@ -235,7 +242,12 @@ async function previewChanges(
   calls: OperationCall[],
   { revision, preview }: { revision?: number; preview: true | Preview },
 ): Promise<CallToolResult> {
-  const current = await readInspection(context, { id, revision, preview: true });
+  const current = await readInspection(context, {
+    id,
+    revision,
+    preview: true,
+    previewing: previewedCalls(calls),
+  });
   const applied = await applyCalls(current.project, calls, context);
   if (!applied.ok) return operationFailure(applied.failure, context.logger, applied.call);
   const project = await attachedInspection(context, applied.project);
