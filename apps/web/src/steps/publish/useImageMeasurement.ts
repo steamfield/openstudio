@@ -1,10 +1,11 @@
 /** Measures the latest image options while retaining the last completed layout. */
 import { ProjectFormatError } from '@openstudio/core/errors';
 import type { ImageOptions } from '@openstudio/core/export-options';
-import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import { type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
 import type { exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { useEffect, useState } from 'react';
-import { measureImage } from '../../editor/commands/image-export';
+import type { ExportFailure } from '../../editor/commands/downloads';
+import { type ImageMeasurement, measureImage } from '../../editor/commands/image-export';
 import { useEditor } from '../../editor/EditorProvider';
 
 /** Cancels obsolete renders and reports genuine measurement failures once. */
@@ -17,10 +18,10 @@ export function useImageMeasurement(
 ) {
   const { themeFonts } = useEditor();
   const [result, setResult] = useState<{
-    size: { width: number; height: number } | null;
+    size: ImageMeasurement | null;
     finished: boolean;
     failed: boolean;
-    error?: string;
+    error?: ExportFailure;
     options: ImageOptions | null;
     spec: SupportedSpec | null;
     previewWidth: number;
@@ -65,41 +66,42 @@ export function useImageMeasurement(
           failed: true,
           error:
             error instanceof ProjectFormatError
-              ? undefined
-              : "The image couldn't be made. Try again, or export SVG.",
+              ? tableOf(spec)
+                ? { tone: 'warning', message: error.message }
+                : undefined
+              : {
+                  tone: 'danger',
+                  message: "The image couldn't be made. Try again, or export SVG.",
+                },
           options,
           spec,
           previewWidth,
           darkMode,
           fonts: themeFonts,
         }));
-        // A refusal (a map whose boundaries are not attached) leaves the image unmeasured and the
-        // button on: pressing it shows the sentence, so it is not announced twice on open.
+        // Unattached maps still explain the refusal on press. A table needs a verified proof.
         if (error instanceof ProjectFormatError) return;
         console.error('Image measurement failed.', error);
       },
     );
     return () => controller.abort();
   }, [spec, options, previewWidth, enabled, darkMode, themeFonts]);
+  const finished =
+    enabled &&
+    result.finished &&
+    result.options === options &&
+    result.spec === spec &&
+    result.previewWidth === previewWidth &&
+    result.darkMode === darkMode &&
+    themeFonts !== null &&
+    result.fonts === themeFonts;
+  const current = finished && !result.failed;
   return {
-    measurement: result.size,
+    // Keep the last chart caption while measuring, but never promise a stale table.
+    measurement: !current && (tableOf(spec) || result.size?.table) ? null : result.size,
     clearError: () => setResult((previous) => ({ ...previous, error: undefined })),
-    error: result.options === options && result.spec === spec ? result.error : undefined,
-    finished:
-      result.finished &&
-      result.options === options &&
-      result.spec === spec &&
-      result.previewWidth === previewWidth &&
-      result.darkMode === darkMode &&
-      themeFonts !== null &&
-      result.fonts === themeFonts,
-    current:
-      !result.failed &&
-      result.options === options &&
-      result.spec === spec &&
-      result.previewWidth === previewWidth &&
-      result.darkMode === darkMode &&
-      themeFonts !== null &&
-      result.fonts === themeFonts,
+    error: finished ? result.error : undefined,
+    finished,
+    current,
   };
 }

@@ -14,26 +14,26 @@ test.beforeEach(async ({ page }, info) => {
   await throttle(page, info);
 });
 
-/** Exports the table's first page and then all rows, at the preview width `px` (the viewport's own when null). */
-async function expectFirstPageAtTwiceWidth(page: Page, px: number | null): Promise<void> {
+/** Exports the same table with and without pagination, at the preview width `px` (the viewport's own when null). */
+async function expectAllRowsAtTwiceWidth(page: Page, px: number | null): Promise<void> {
   await openEditor(page);
   await chooseSample(page, 'The details matter');
   if (px !== null) await setPreviewWidth(page, px);
   const width = await previewWidth(page);
 
-  const firstPage = await decodePng(page, await bytesOf(await exportAs(page, 'png')));
+  const paged = await bytesOf(await exportAs(page, 'png'));
+  const image = await decodePng(page, paged);
   await expect(notice(page).getByText('Your PNG export is ready.', { exact: true })).toBeVisible();
-  expect(firstPage.width, `PNG width at ${width}px`).toBe(width * 2);
-  expect(firstPage.colors, 'distinct colors').toBeGreaterThan(2);
+  expect(image.width, `PNG width at ${width}px`).toBe(width * 2);
+  expect(image.colors, 'distinct colors').toBeGreaterThan(2);
 
-  // Near miss for "first page": the same table with every row on one page draws taller.
+  // Pagination changes the interactive preview only. Every pixel of the file stays the same.
   await showAllRows(page);
-  const allRows = await decodePng(page, await bytesOf(await exportAs(page, 'png')));
-  expect(allRows.width, 'All rows PNG width').toBe(width * 2);
-  expect(firstPage.height, 'first page height against All rows').toBeLessThan(allRows.height);
+  const allRows = await bytesOf(await exportAs(page, 'png'));
+  expect(paged.equals(allRows), 'PNG matches the unpaginated table').toBe(true);
 }
 
-test('a table exports its first page as a PNG twice the preview width', async ({ page }) => {
+test('a table exports all pages as a PNG twice the preview width', async ({ page }) => {
   const widths = page.viewportSize()!.width < LG ? [null] : DESKTOP_PRESETS;
-  for (const px of widths) await expectFirstPageAtTwiceWidth(page, px);
+  for (const px of widths) await expectAllRowsAtTwiceWidth(page, px);
 });

@@ -11,15 +11,16 @@ import {
   type SizePreset,
 } from '@openstudio/core/export-options';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
-import { type JSX, useMemo, useState } from 'react';
+import { type JSX, useEffect, useMemo, useState } from 'react';
 import type { ExportFailure } from '../../editor/commands/downloads';
-import { canEncodeWebp } from '../../editor/commands/image-export';
+import { canEncodeWebp, type ImageMeasurement } from '../../editor/commands/image-export';
 import { splitNoticeMessage } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
 import { effectiveImageOptions, selectImageSource } from '../../editor/state/selectors';
 import {
   Button,
   Checkbox,
+  Dialog,
   Field,
   Notice,
   NumberField,
@@ -42,6 +43,36 @@ function scaleLimitText(maximum: number): string | undefined {
 function presetMeta(preset: SizePreset): string | undefined {
   if ('height' in preset) return `${preset.width} by ${preset.height} px`;
   return 'width' in preset ? `${preset.width} px` : undefined;
+}
+
+/** Show the verified SVG in an image, isolated from the editor's document and styles. */
+function TableProof({ proof }: { proof: NonNullable<ImageMeasurement['table']> }) {
+  const [open, setOpen] = useState(false);
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    const src = URL.createObjectURL(new Blob([proof.svg], { type: 'image/svg+xml' }));
+    setUrl(src);
+    return () => URL.revokeObjectURL(src);
+  }, [proof]);
+  return (
+    <figure className="grid min-w-0 gap-2">
+      <figcaption className="type-label wrap-anywhere text-ink-2">{proof.scope}</figcaption>
+      {url && (
+        <>
+          <div className="max-h-48 overflow-auto border border-line">
+            <img className="mx-auto" src={url} alt="Table export preview" />
+          </div>
+          <Button variant="text" onPress={() => setOpen(true)}>
+            Enlarge preview
+          </Button>
+          <Dialog title="Table image" wide isOpen={open} onOpenChange={setOpen}>
+            <p className="wrap-anywhere">{proof.scope}</p>
+            <img className="mx-auto max-w-none" src={url} alt="Table export preview" />
+          </Dialog>
+        </>
+      )}
+    </figure>
+  );
 }
 
 /** The image section; settings belong to the editor session, rather than the chart. */
@@ -70,7 +101,7 @@ export function ImageSection({
     // A preset with its own width measures the same at any preview width.
     imageSize(options).width ?? state.previewWidth,
     exportDarkMode(darkModeOf(state.history.present)),
-    hasData && state.renderError === null,
+    hasData && state.renderError === null && stalePreparation === undefined,
   );
   const project = state.history.present;
   const [feedback, setFeedback] = useState<{
@@ -85,9 +116,7 @@ export function ImageSection({
     feedback.previewWidth === state.previewWidth
       ? feedback
       : undefined;
-  const failure: ExportFailure | undefined =
-    currentFeedback?.failure ??
-    (measurementError ? { message: measurementError, tone: 'danger' } : undefined);
+  const failure: ExportFailure | undefined = currentFeedback?.failure ?? measurementError;
   const message = failure ? splitNoticeMessage(failure.message) : undefined;
   async function run(exportOptions = options, previewWidth = state.previewWidth) {
     const failure = await exportImage(exportOptions, previewWidth);
@@ -101,6 +130,7 @@ export function ImageSection({
     blocked ||
     state.renderError !== null ||
     !finished ||
+    measurementError?.tone === 'warning' ||
     (current && !vector && options.scale > maximum);
   const tooLarge = vector
     ? 'SVG is vector; scale applies to PNG and JPG.'
@@ -208,6 +238,7 @@ export function ImageSection({
         value={options.chartOnly}
         onChange={(chartOnly) => change({ chartOnly })}
       />
+      {measurement?.table && <TableProof proof={measurement.table} />}
       <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
         <p className="type-caption grid min-w-0 text-muted">
           {state.renderError !== null ? (

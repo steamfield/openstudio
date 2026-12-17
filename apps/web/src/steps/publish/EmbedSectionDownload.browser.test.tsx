@@ -125,7 +125,7 @@ for (const kind of ['chart', 'map'] as const) {
   });
 }
 
-test('A table fallback decodes at twice the reference width and reflects its first page', async () => {
+test('A table fallback decodes at twice the reference width and reflects all pages', async () => {
   const table: TableSpec = tableSpec(
     [
       { Year: 2023, Rate: 2 },
@@ -144,10 +144,7 @@ test('A table fallback decodes at twice the reference width and reflects its fir
   const png = await createImageBitmap(
     new Blob([new Uint8Array(files['rates-growth/fallback.png'])], { type: 'image/png' }),
   );
-  expect({ width: png.width, height: png.height }).toEqual({
-    width: 1536,
-    height: png.height,
-  });
+  expect(png.width).toBe(1536);
   expect(image?.getAttribute('width')).toBe('768');
   expect(Number(image?.getAttribute('height'))).toBe(Math.ceil(png.height / 2));
   const allRows = await withImage(
@@ -159,11 +156,11 @@ test('A table fallback decodes at twice the reference width and reflects its fir
     async (mounted) => {
       const exported = await mounted.export({ format: 'png', scale: 2 });
       if (typeof exported === 'string') throw new Error('Expected a PNG.');
-      return createImageBitmap(exported);
+      return new Uint8Array(await exported.arrayBuffer());
     },
   );
-  expect(png.height).toBeLessThan(allRows.height);
-  allRows.close();
+  expect(files['rates-growth/fallback.png']).toEqual(allRows);
+  expect(readDocument(files).spec).toEqual(table);
   await pressChoice(studio, 'Code', 'Iframe');
   await expect
     .element(embed(studio).getByRole('region', { name: 'Embed code' }))
@@ -172,6 +169,60 @@ test('A table fallback decodes at twice the reference width and reflects its fir
     );
   png.close();
 });
+
+// 500 rows exceed the preflight budget. 330 relaxed rows fit the estimate but not the measured SVG.
+for (const rows of [500, 330]) {
+  test(`A ${rows}-row table embeds every row but labels a sorted, totals-free fallback`, async () => {
+    const table = tableSpec(
+      Array.from({ length: rows }, (_, index) => ({ Stop: `Route ${index}`, Trips: index })),
+      {
+        chrome: { title: 'Rates & growth' },
+        pagination: { pageSize: 3 },
+        search: true,
+        totalRow: true,
+        sort: { column: 'Trips', direction: 'desc' },
+        density: 'relaxed',
+      },
+    );
+    const studio = await renderStudio({ hash: '#/publish', project: newProject(table) });
+    const files = await folder(studio);
+    expect(readDocument(files).spec).toEqual(table);
+    const html = new DOMParser().parseFromString(
+      strFromU8(files['rates-growth/index.html']),
+      'text/html',
+    );
+    const image = html.querySelector('img');
+    const excerpt = `Excerpt showing 5 of ${rows} rows. Totals omitted.`;
+    expect(image?.alt).toBe(`${excerpt} Rates & growth`);
+    // Render just the expected rows to check what readers without scripts actually see.
+    const expected = await withImage(
+      {
+        ...table,
+        data: table.data.slice(-5).reverse(),
+        totalRow: false,
+        chrome: { title: 'Rates & growth', subtitle: excerpt },
+        pagination: false,
+        search: false,
+      },
+      DEFAULT_IMAGE_OPTIONS,
+      768,
+      new AbortController().signal,
+      { darkMode: 'off' },
+      async (mounted) => {
+        const png = await mounted.export({ format: 'png', scale: 2 });
+        if (typeof png === 'string') throw new Error('Expected a PNG');
+        return new Uint8Array(await png.arrayBuffer());
+      },
+    );
+    expect(files['rates-growth/fallback.png']).toEqual(expected);
+    await pressChoice(studio, 'Code', 'Iframe');
+    await expect
+      .element(embed(studio).getByRole('region', { name: 'Embed code' }))
+      .toHaveTextContent(
+        `<iframe src="https://YOUR-SITE/rates-growth/index.html" title="Rates &amp; growth" width="100%" height="${image?.height}" style="border:0"></iframe>`,
+      );
+  });
+}
 
 test('Initial table export keeps every row when pagination is off', async () => {
   const spec: TableSpec = tableSpec([{ Name: 'Alpha' }, { Name: 'Beta' }, { Name: 'Gamma' }], {

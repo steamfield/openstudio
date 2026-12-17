@@ -6,12 +6,12 @@ import {
   embedSnippets,
   PLAYBACK_HEIGHT,
 } from '@openstudio/core/embed-folder';
-import { DEFAULT_IMAGE_OPTIONS, imageTitle } from '@openstudio/core/export-options';
+import { imageTitle } from '@openstudio/core/export-options';
 import type { Publication } from '@openstudio/core/publication';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { type JSX, useEffect, useId, useMemo, useState } from 'react';
 import type { ExportFailure } from '../../editor/commands/downloads';
-import { measureImage } from '../../editor/commands/image-export';
+import { withEmbedFallback } from '../../editor/commands/embed-download';
 import { splitNoticeMessage } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
 import { readSiteAddress, writeSiteAddress } from '../../editor/state/browser-settings';
@@ -58,6 +58,7 @@ export function EmbedSection({
   const [measurement, setMeasurement] = useState<{
     chart: typeof chart;
     fonts: typeof themeFonts;
+    width: number;
     height?: number;
     error?: string;
   }>();
@@ -71,13 +72,19 @@ export function EmbedSection({
     if (code !== 'iframe' || !chart || !hasData || state.renderError !== null || !themeFonts)
       return;
     const controller = new AbortController();
-    void measureImage(chart.spec, DEFAULT_IMAGE_OPTIONS, state.width, controller.signal, {
-      darkMode: exportDarkMode(darkMode),
-      fonts: themeFonts.fonts,
-    }).then(
+    void withEmbedFallback(
+      chart.spec,
+      state.width,
+      controller.signal,
+      {
+        darkMode: exportDarkMode(darkMode),
+        fonts: themeFonts.fonts,
+      },
+      (_, _signal, size) => size,
+    ).then(
       (size) => {
         if (!controller.signal.aborted)
-          setMeasurement({ chart, fonts: themeFonts, height: size.height });
+          setMeasurement({ chart, fonts: themeFonts, width: state.width, height: size.height });
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
@@ -85,18 +92,24 @@ export function EmbedSection({
         setMeasurement({
           chart,
           fonts: themeFonts,
+          width: state.width,
           error: 'The iframe height could not be measured. Use Responsive, or try again.',
         });
       },
     );
     return () => controller.abort();
   }, [code, chart, hasData, state.renderError, state.width, slug, darkMode, themeFonts]);
-  const height =
+  const measured =
     measurement?.chart === chart &&
     measurement.fonts === themeFonts &&
+    measurement.width === state.width &&
     themeFonts !== null &&
-    measurement.height !== undefined
-      ? measurement.height +
+    state.renderError === null
+      ? measurement
+      : undefined;
+  const height =
+    measured?.height !== undefined
+      ? measured.height +
         (chart?.sequence ? PLAYBACK_HEIGHT : 0) +
         (publication?.shipped.getTheData ? DATA_LINK_ROW_HEIGHT : 0)
       : undefined;
@@ -108,10 +121,7 @@ export function EmbedSection({
   const refusal = failure?.message;
   const message = refusal ? splitNoticeMessage(refusal) : undefined;
   const testDescription = state.renderError !== null ? renderId : refusal ? refusalId : undefined;
-  const measurementError =
-    measurement?.chart === chart && measurement.fonts === themeFonts
-      ? measurement.error
-      : undefined;
+  const measurementError = measured?.error;
   const snippetTitle = chart ? imageTitle(project) : undefined;
   const snippets = useMemo(
     () =>

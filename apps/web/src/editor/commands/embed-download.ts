@@ -1,4 +1,5 @@
 /** Fetches the standalone runtime and packages the published chart with its fallback. */
+import { compileTable } from '@opendata-ai/openchart-engine';
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import type { EmbedDocument } from '@openstudio/core/embed-document';
 import {
@@ -9,9 +10,16 @@ import {
   embedFolder,
   embedSlug,
 } from '@openstudio/core/embed-folder';
-import { DEFAULT_IMAGE_OPTIONS, MAX_CANVAS_AREA } from '@openstudio/core/export-options';
+import { ProjectFormatError } from '@openstudio/core/errors';
+import {
+  DEFAULT_IMAGE_OPTIONS,
+  largestScale,
+  MAX_CANVAS_AREA,
+} from '@openstudio/core/export-options';
 import type { StudioProject } from '@openstudio/core/project';
 import { shippedData } from '@openstudio/core/shipped-data';
+import { type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
+import { TableImageSizeError } from '@openstudio/core/table/static-image';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { themeFamilies } from '@openstudio/core/theme/files';
 import type { ThemeStore } from '@openstudio/library/theme-types';
@@ -19,7 +27,7 @@ import { strToU8, type Zippable, zip } from 'fflate';
 import { downloadBlob } from '../../shared/download';
 import { BUNDLED_CHART_FONTS, INTER_FONT } from '../../themes/fonts';
 import { themeAssets } from '../../themes/theme-library';
-import { imageDimensions, withImage } from './image-export';
+import { type ImageReader, type ImageRender, withImage } from './image-export';
 
 /** The editor's own runtime, resolved from its base so subpath deployments work too. */
 export function embedAssetURL(path: string): string {
@@ -38,6 +46,46 @@ async function fetchAsset<T>(
     return await read(response);
   } catch (cause) {
     throw new Error(`Could not fetch ${url}.`, { cause });
+  }
+}
+
+/** Measure the same script-free drawing for the iframe snippet and the downloaded folder. */
+export async function withEmbedFallback<T>(
+  spec: SupportedSpec,
+  width: number,
+  signal: AbortSignal,
+  render: ImageRender,
+  read: (...args: [...Parameters<ImageReader<T>>, excerpt?: string]) => Promise<T> | T,
+): Promise<T> {
+  try {
+    return await withImage(spec, DEFAULT_IMAGE_OPTIONS, width, signal, render, read);
+  } catch (error) {
+    const table = tableOf(spec);
+    if (!table || !(error instanceof TableImageSizeError)) throw error;
+    signal.throwIfAborted();
+    // Let OpenChart resolve the saved (or default bar) sort. Compile just one small page.
+    const page = compileTable(
+      structuredClone({ ...table, search: false, totalRow: false, pagination: { pageSize: 5 } }),
+      { width, height: 400 },
+    );
+    const data = page.rows.map((row) => row.data);
+    const excerpt = `Excerpt showing ${data.length} of ${table.data.length} rows.${table.totalRow ? ' Totals omitted.' : ''}`;
+    const subtitle = table.chrome?.subtitle;
+    const text = typeof subtitle === 'string' ? subtitle : subtitle?.text;
+    const fallback = {
+      ...table,
+      data,
+      totalRow: false,
+      chrome: { ...table.chrome, subtitle: text ? `${excerpt} ${text}` : excerpt },
+    };
+    return withImage(
+      fallback,
+      DEFAULT_IMAGE_OPTIONS,
+      width,
+      signal,
+      render,
+      (mounted, active, size) => read(mounted, active, size, excerpt),
+    );
   }
 }
 
@@ -85,18 +133,16 @@ export async function makeEmbedFolder(
     })),
   );
   fonts.push(...uploaded.fonts);
-  const fallback = await withImage(
+  const fallback = await withEmbedFallback(
     chart.spec,
-    DEFAULT_IMAGE_OPTIONS,
     width,
     signal,
     { darkMode: exportDarkMode(darkModeOf(project)), fonts: uploaded.fonts },
-    async (mounted, active) => {
-      const size = await imageDimensions(mounted, active, uploaded.fonts);
-      const area = Math.ceil(size.width) * Math.ceil(size.height);
-      if (area > MAX_CANVAS_AREA)
+    async (mounted, active, size, excerpt) => {
+      const maximum = largestScale(Math.ceil(size.width), Math.ceil(size.height));
+      if (!maximum)
         throw new Error(`fallback.png exceeds the ${MAX_CANVAS_AREA} pixel limit at 1x.`);
-      const scale = area * 4 <= MAX_CANVAS_AREA ? 2 : 1;
+      const scale = maximum >= 2 ? 2 : 1;
       const exported = await mounted.export({
         format: 'png',
         scale,
@@ -108,9 +154,11 @@ export async function makeEmbedFolder(
         bytes: new Uint8Array(await exported.arrayBuffer()),
         width: size.width,
         height: Math.ceil(size.height),
+        excerpt,
       };
     },
   ).catch((cause: unknown) => {
+    if (cause instanceof ProjectFormatError) throw cause;
     throw new Error('Could not render fallback.png.', { cause });
   });
   signal.throwIfAborted();

@@ -11,7 +11,12 @@ import {
 } from '@openstudio/core/export-options';
 import { isUnattached } from '@openstudio/core/geography/predicates';
 import type { StudioProject } from '@openstudio/core/project';
-import { mapOf, type SupportedSpec } from '@openstudio/core/spec-kind';
+import { mapOf, type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
+import {
+  staticImage,
+  tableImageScope,
+  verifyTableImage,
+} from '@openstudio/core/table/static-image';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import { mountVisualization } from '@openstudio/mount';
@@ -40,11 +45,28 @@ function refuseUnattached(spec: SupportedSpec): void {
     throw new ProjectFormatError(UNATTACHED_EXPORT_REFUSAL);
 }
 
+export interface ImageMeasurement {
+  width: number;
+  height: number;
+  table?: { svg: string; scope: string };
+}
+
+export interface ImageRender {
+  darkMode: ReturnType<typeof exportDarkMode>;
+  fonts?: ThemeAssetFont[];
+}
+
+export type ImageReader<T> = (
+  mounted: ReturnType<typeof mountVisualization>,
+  signal: AbortSignal,
+  measurement: ImageMeasurement,
+) => Promise<T> | T;
+
 /**
  * Owns an abortable off-screen mount; even a draw that never signals ends after ten seconds.
  * Every image, measurement and embed fallback draws here, so none draws the saved placeholder.
  * @throws {ProjectFormatError} {@link UNATTACHED_EXPORT_REFUSAL} for a bundled map
- * whose boundaries are not attached; nothing is mounted.
+ * whose boundaries are not attached, or a table that cannot be drawn completely.
  * @throws {DOMException} On cancellation or the ten-second rendering deadline.
  * @throws {Error} When mounting, drawing or the supplied reader fails.
  */
@@ -53,12 +75,14 @@ export async function withImage<T>(
   options: ImageOptions,
   previewWidth: number,
   signal: AbortSignal,
-  render: { darkMode: ReturnType<typeof exportDarkMode>; fonts?: ThemeAssetFont[] },
-  read: (mounted: ReturnType<typeof mountVisualization>, signal: AbortSignal) => Promise<T> | T,
+  render: ImageRender,
+  read: ImageReader<T>,
 ): Promise<T> {
   signal.throwIfAborted();
   refuseUnattached(spec);
   const size = imageSize(options);
+  const width = size.width ?? Math.round(previewWidth);
+  const drawing = staticImage(imageSpec(spec, options), width);
   const host = document.createElement('div');
   host.className = 'studio-chart font-chart';
   if ('type' in spec && spec.type === 'map' && spec.height === undefined)
@@ -69,14 +93,14 @@ export async function withImage<T>(
     position: 'fixed',
     left: '-100000px',
     top: '0',
-    width: `${size.width ?? Math.round(previewWidth)}px`,
+    width: `${width}px`,
     height: size.height === undefined ? '' : `${size.height}px`,
   });
   const registration = await registerFonts(render.fonts ?? []);
   document.body.append(host);
   try {
     signal.throwIfAborted();
-    const mounted = mountVisualization(host, imageSpec(spec, options), {
+    const mounted = mountVisualization(host, drawing, {
       darkMode: render.darkMode,
       reader: false,
       interaction: 'read',
@@ -104,7 +128,9 @@ export async function withImage<T>(
         (async () => {
           await mounted.whenDrawn();
           active.throwIfAborted();
-          return read(mounted, active);
+          const measurement = await imageDimensions(mounted, spec, width, active, render.fonts);
+          active.throwIfAborted();
+          return read(mounted, active, measurement);
         })(),
         aborted,
       ]);
@@ -124,12 +150,15 @@ export async function withImage<T>(
  * @throws {DOMException} When cancelled during table export.
  * @throws {Error} When export fails or the table SVG has no valid viewBox.
  */
-export async function imageDimensions(
+async function imageDimensions(
   mounted: ReturnType<typeof mountVisualization>,
+  spec: SupportedSpec,
+  width: number,
   signal: AbortSignal,
   fonts: ThemeAssetFont[] = [],
-) {
-  if (mounted.kind !== 'table') return mounted.size();
+): Promise<ImageMeasurement> {
+  const table = tableOf(spec);
+  if (!table) return mounted.size();
   const exported = await mounted.export({
     format: 'svg',
     scale: 1,
@@ -137,6 +166,7 @@ export async function imageDimensions(
   });
   signal.throwIfAborted();
   const contents = typeof exported === 'string' ? exported : await exported.text();
+  verifyTableImage(table, width, contents);
   const svg = new DOMParser().parseFromString(contents, 'image/svg+xml').querySelector('svg');
   const bounds = svg?.viewBox.baseVal;
   if (
@@ -147,7 +177,11 @@ export async function imageDimensions(
     bounds.height <= 0
   )
     throw new Error('The exported table SVG has no finite, positive viewBox size.');
-  return { width: bounds.width, height: bounds.height };
+  return {
+    width: bounds.width,
+    height: bounds.height,
+    table: { svg: contents, scope: tableImageScope(table, width) },
+  };
 }
 
 /**
@@ -160,11 +194,9 @@ export function measureImage(
   options: ImageOptions,
   previewWidth: number,
   signal: AbortSignal,
-  render: { darkMode: ReturnType<typeof exportDarkMode>; fonts?: ThemeAssetFont[] },
+  render: ImageRender,
 ) {
-  return withImage(spec, options, previewWidth, signal, render, (mounted, signal) =>
-    imageDimensions(mounted, signal, render.fonts),
-  );
+  return withImage(spec, options, previewWidth, signal, render, (_, _signal, size) => size);
 }
 
 /** A raster export exceeds the browser canvas limit at the requested scale. */
@@ -182,7 +214,7 @@ export class ImageTooLargeError extends Error {
 /**
  * Downloads an image drawn at the requested size. The caller reports failures.
  * @throws {ProjectFormatError} {@link UNATTACHED_EXPORT_REFUSAL} for a bundled map
- * whose boundaries are not attached; nothing is drawn or downloaded.
+ * whose boundaries are not attached, or a table that cannot be drawn completely.
  * @throws {ImageTooLargeError} When the requested raster scale exceeds the canvas limit.
  * @throws {DOMException} On cancellation or timeout.
  * @throws {Error} When drawing, measuring or exporting fails.
@@ -202,16 +234,18 @@ export async function downloadImageFile(
     previewWidth,
     signal,
     { darkMode: exportDarkMode(darkModeOf(project)), fonts },
-    async (mounted, signal) => {
-      const { width, height } = await imageDimensions(mounted, signal, fonts);
+    async (mounted, signal, { width, height, table }) => {
       const maximum = options.format === 'svg' ? 3 : largestScale(width, height);
       if (options.format !== 'svg' && options.scale > maximum)
         throw new ImageTooLargeError(maximum);
-      const exported = await mounted.export({
-        format: options.format,
-        fonts: fonts.map(({ bytes, ...font }) => ({ ...font, data: bytes })),
-        scale: options.format === 'svg' ? 1 : options.scale,
-      });
+      const exported =
+        options.format === 'svg' && table
+          ? table.svg
+          : await mounted.export({
+              format: options.format,
+              fonts: fonts.map(({ bytes, ...font }) => ({ ...font, data: bytes })),
+              scale: options.format === 'svg' ? 1 : options.scale,
+            });
       signal.throwIfAborted();
       const blob =
         typeof exported === 'string' ? new Blob([exported], { type: 'image/svg+xml' }) : exported;
