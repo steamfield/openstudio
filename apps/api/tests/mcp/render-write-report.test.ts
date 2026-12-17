@@ -136,7 +136,7 @@ test('create_chart inherits the measured report and PNG from writeResult', async
       content: [
         {
           type: 'text',
-          text: `Created Bar chart "Created"\n\nTheme: Clarity, as new charts start. Change it with the theme operations.\n\nShowing value by name.\n\nNo editor tab is open to show it; the Editor link below opens it.\n\nChart: chart-1\n\nRevision: 1\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${report}`,
+          text: `Created Bar chart "Created"\n\nTheme: "Clarity" (id "clarity"). To change themes, use Visualize > Layout in the editor. Select Broadsheet there.\n\nShowing value by name.\n\nNo visible editor tab. Bring the chart forward or use list_charts and supply its ID.\n\nChart: chart-1\n\nRevision: 1\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${report}`,
         },
         (await expectedPNG(saved, { width: 768, height: 480 })).image,
       ],

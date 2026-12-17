@@ -1,0 +1,54 @@
+# Plan: Target the right chart and mark
+
+Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
+plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
+Started: 2026-12-17. Timebox: none. Landing branch: deliver/friction-editing.
+Gate: `bun run gate`. Filtered tests: `bun run test -- <path>` and `bun test apps/api/tests/mcp`. Typecheck: `bun run typecheck`.
+Runner: plain commands plus rr for CI shards. Worktree setup: `bun install --frozen-lockfile`.
+
+## Spec
+
+Complete the remaining [mark edits](friction-improvements/07-marks.md) and [agent discovery](friction-improvements/08-agent-discovery.md) in one author and agent handoff. The RFCs already received independent product and technical reviews. Keep presence rules and the project format intact. Built-in theme application stays in the editor, as allowed in RFC 08. An agent can read the current style and explain how to change it.
+
+## Contracts
+
+Use the existing exported operations and their typed input errors. No lane calls new code in another lane. A text note may omit axis on the wire. The editor can continue to supply a valid axis. Invalid anchors and stale revisions leave the whole project unchanged. Preserve the allowlist and existing visibility tie-break. No private theme objects or fonts in MCP. The editor alone opts into mark clicks. Invalid or ambiguous targets leave the general controls available.
+
+The landing branch owns the shared chart-tools.ts receipts, their expected responses, the theme summary, integration tests and guides. The four Opus lanes start at the common local main revision a39bf0bc in T3 isolation. Run their tests there and the cross-lane checks on the landing branch.
+
+## Phases
+
+### Phase 1: Edit Central from the canvas and MCP
+
+Demo: Start local mode using help, create the five branches, click Central, highlight and annotate, switch to Broadsheet, read the result and preview a source credit from a background tab.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/core/src/assistant/, packages/core/src/operations/annotate.ts, packages/core/src/operations/annotate.test.ts, packages/core/src/operations/annotation-input.test.ts, packages/core/src/operations/annotation-range.test.ts, packages/assistant/src/, apps/api/tests/mcp/change-tools-annotations.test.ts | RFC 07 | | opus | pending | | Axis-free text passes preview and commit |
+| b | M | apps/api/src/mcp/tools.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/src/mcp/change-tools.ts, apps/api/src/mcp/chart-target.ts, apps/api/src/mcp/operation-areas.ts, apps/api/tests/mcp/tools.test.ts, apps/api/tests/mcp/inspect-tools.test.ts, apps/api/tests/mcp/change-tools.test.ts, apps/api/tests/mcp/chart-tools-read.test.ts, apps/api/tests/mcp/open-chart.test.ts, apps/api/tests/mcp/chart-target.test.ts, apps/api/tests/presence/ | RFC 08 | | opus | pending | | Discovery and safe retargeting work |
+| c | M | apps/api/src/main.ts, apps/api/src/cli/, apps/api/tests/cli/ | RFC 08 | | opus | pending | | Both usage pages exit successfully |
+| d | M | packages/mount/src/, apps/web/src/editor/, apps/web/src/steps/visualize/refine/, apps/web/src/steps/visualize/annotate/, packages/embed/src/runtime-charts-and-tables.browser.test.ts | RFC 07, DESIGN.md | | opus | pending | | Central actions survive valid edits only |
+
+#### Lane a brief
+
+Split annotation.add into its text, line and range schemas. Parse an omitted axis only for text. Keep the existing editor draft usable and preserve stable IDs and undo labels. Test valid legacy calls, absent or invalid axes, incomplete and blank notes, both references, the assistant schema and an MCP preview, save and refused batch. Revert the parser and schema independently to prove coverage.
+
+#### Lane b brief
+
+Derive the list_operations area enum from the exposed set. Offer text for credits, preserve unfiltered lists and bounded unknown-area errors. Test both protocol eras and a rename preview without revision, then a pinned preview that writes nothing. Check current code before changing the earlier fix for sequence-only wording. Align target descriptions and the missing-tab message across MCP. Test explicit IDs across visibility changes and pinned edits. Break enum publication, missing-tab wording and preview guards separately.
+
+#### Lane c brief
+
+Route exactly --help and local --help before any startup work. Generate public options from LOCAL_OPTIONS in cli/help.ts. Test both commands against a temporary home with success, full stdout, no stderr or file creation, invalid arguments and unchanged startup. Remove dispatch and expose dev-proxy to prove the tests catch both.
+
+#### Lane d brief
+
+Pass onMarkClick through chart mount only when requested. Derive a unique mark from the datum and prepared bindings, retain series selection and offer Highlight Central and a precise text note. Honor armed placement, free placement and Escape. Revalidate transient selection on changes, Undo, Redo and outside writes. Reset on deselection, chart switch and import. Test Lake first, repeated labels, invalidated and changed selection, sorting and orientation, exact anchors, placement focus, Undo, keyboard selection, embed and export isolation. Break datum handling, priority, reset and highlight defaults to prove coverage. Check laptop layouts at 1024 and 1280 pixels.
+
+## Log
+
+- Adopted reviewed RFCs 07 and 08. No new operation or storage format. The landing branch verifies real browser and CLI/MCP behavior together.
+
+## Follow-ups
+
+None yet.

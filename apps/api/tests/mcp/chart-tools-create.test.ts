@@ -38,9 +38,9 @@ test.each([
         revision: 1,
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],
         notes: [
-          'Theme: Clarity, as new charts start. Change it with the theme operations.',
+          'Theme: "Clarity" (id "clarity"). To change themes, use Visualize > Layout in the editor. Select Broadsheet there.',
           'Showing value by year.',
-          'No editor tab is open to show it; the Editor link below opens it.',
+          'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
         ],
         project,
       }),
@@ -196,9 +196,9 @@ test('data with no suggestion stays a table', async () => {
         revision: 1,
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],
         notes: [
-          'Theme: Clarity, as new charts start. Change it with the theme operations.',
+          'Theme: "Clarity" (id "clarity"). To change themes, use Visualize > Layout in the editor. Select Broadsheet there.',
           'No chart type fits these columns, so it stays a table.',
-          'No editor tab is open to show it; the Editor link below opens it.',
+          'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
         ],
         project: expected,
       }),
@@ -234,9 +234,9 @@ test('unbuildable first suggestions leave repeated categories as a table', async
         revision: 1,
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],
         notes: [
-          'Theme: Clarity, as new charts start. Change it with the theme operations.',
+          'Theme: "Clarity" (id "clarity"). To change themes, use Visualize > Layout in the editor. Select Broadsheet there.',
           'No chart type fits these columns, so it stays a table.',
-          'No editor tab is open to show it; the Editor link below opens it.',
+          'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
         ],
         project,
       }),
@@ -307,11 +307,11 @@ test('new charts request an editor open only when enabled and report the result'
       const saved = await store.get(id);
       if (!saved) throw new Error('Missing created chart');
       const notes = [
-        'Theme: Clarity, as new charts start. Change it with the theme operations.',
+        'Theme: "Clarity" (id "clarity"). To change themes, use Visualize > Layout in the editor. Select Broadsheet there.',
         'No chart type fits these columns, so it stays a table.',
       ];
       if (index === 0)
-        notes.push('No editor tab is open to show it; the Editor link below opens it.');
+        notes.push('No visible editor tab. Bring the chart forward or use list_charts and supply its ID.');
       expect(result).toEqual(
         await writeResult(context, {
           id,
@@ -377,7 +377,7 @@ test.each([
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],
         notes: [
           ...(type ? ['Showing value by name.'] : []),
-          'No editor tab is open to show it; the Editor link below opens it.',
+          'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
         ],
         project: expected,
       }),

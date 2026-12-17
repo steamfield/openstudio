@@ -50,8 +50,8 @@ test('create_chart makes a symbol map from Lat, Lon and Visits on a base map, sa
     type: 'text',
     text: [
       'Created Symbol map "What does your data show?"',
-      'Theme: Clarity, as new charts start. Change it with the theme operations.',
-      'No editor tab is open to show it; the Editor link below opens it.',
+      'Theme: "Clarity" (id "clarity"). To change themes, use Visualize > Layout in the editor. Select Broadsheet there.',
+      'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
       'Chart: chart-1',
       'Revision: 1',
       EDITOR_LINK,

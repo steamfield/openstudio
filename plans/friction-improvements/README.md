@@ -2,9 +2,9 @@
 
 ## Progress and next work
 
-**Next up** is [RFC 07 · Product 9](07-marks.md#product-9) at rank 19. The [output delivery](../deliver-friction-output.md) completed ranks 11–15, 18, 27 and 28.
+**In progress** · [Editing delivery](../deliver-friction-editing.md) covers ranks 19–23 and 26. The [output delivery](../deliver-friction-output.md) completed ranks 11–15, 18, 27 and 28.
 
-As of 2026-12-17, **20 of 36 findings are done**. Of the rest, 14 are planned, Product 3 needs validation and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request. The [refresh delivery](02-refresh.md#verification) completed ranks 8–10.
+As of 2026-12-17, **20 of 36 findings are done**. Of the rest, six are in progress, eight are planned, Product 3 needs validation and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request. The [refresh delivery](02-refresh.md#verification) completed ranks 8–10.
 
 | Completed | Verified behavior | Remaining work in this RFC |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ The size estimates cover the first change in each group. Small means a local cha
 | 7 | [04 · Explain missing regions and repair duplicates](04-map-repair.md) | Done | QA 5 · Small | Bad advice changes a survey result. Correct that first, then reuse the match report in Publish. |
 | 11 | [05 · Show what the first chart measures](05-first-chart.md) | Done | QA 8 · Small | A supported format corrects the percentage preset. Then fix misleading roles in the starter chart. |
 | 14 | [06 · Make table images and totals reconcile](06-table-output.md) | Done | QA 3 · Medium | A cropped image can mislead readers. Column selection already exists in OpenChart, so Studio can ship it independently. |
-| 20 | [08 · Make agent setup and commands discoverable](08-agent-discovery.md) | Planned | QA 22 · Small | Describing the available commands removes repeated trial calls. Most clients can recover today without losing work. |
+| 20 | [08 · Make agent setup and commands discoverable](08-agent-discovery.md) | In progress | QA 22 · Small | Describing the available commands removes repeated trial calls. Most clients can recover today without losing work. |
 | 24 | [09 · Keep copies separate and review agent edits](09-drafts.md) | Planned | QA 20 · Small | Label public titles immediately. Faithful copies need more storage and access checks, and review history needs validation. |
 | 29 | [10 · Resume a public-data task and verify its source](10-opendata.md) | Planned | QA 13 · Medium | Setup can strand a draft. The signed-in path is unverified and query retention needs explicit consent. |
 | 31 | [11 · Keep editing controls within reach](11-editor-navigation.md) | Planned | Product 7 · Small | The two Layout controls and the sequence launcher cause detours. Keep the editor's laptop scope. |
@@ -68,14 +68,14 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 | 16 | [QA 6](../friction-report.md#6-a-map-can-match-every-place-name-and-still-omit-a-state) | UX + AX | [04](04-map-repair.md#qa-6) | Report colored regions separately from matched names. | Done · Editor and MCP showed four, five and six regions with values. Verified the PNG, legend, accessible labels and CSV. |
 | 17 | [QA 12](../friction-report.md#12-the-duplicate-place-fix-fails-when-two-spellings-name-one-region) | UX + AX | [04](04-map-repair.md#qa-12) | Normalize Texas and TX before summing to 53. | Done · Texas and TX became 53. Cancel, Undo and reopen worked. A refresh exposed both spellings again in Publish and MCP. |
 | 18 | [QA 19](../friction-report.md#19-phone-is-a-different-proof-depending-on-the-tool) | AX | [01](01-mcp-checks.md#qa-19) | Make Phone checks and renders reproducible for the same view. | Done |
-| 19 | [Product 9](../friction-report.md#product-9) | AX | [07](07-marks.md#product-9) | Accept a point note without a meaningless axis. | Planned |
-| 20 | [QA 22](../friction-report.md#22-operation-discovery-makes-a-simple-edit-expensive) | AX | [08](08-agent-discovery.md#qa-22) | List operation areas up front and give relevant preview errors. | Planned |
-| 21 | [QA 25](../friction-report.md#25-a-background-editor-is-described-as-absent) | AX | [08](08-agent-discovery.md#qa-25) | Explain how to target a background chart safely. | Planned |
-| 22 | [QA 26](../friction-report.md#26-the-command-to-start-an-agent-session-has-no-built-in-help) | AX | [08](08-agent-discovery.md#qa-26) | Show local CLI help without starting the server. | Planned |
-| 23 | [Product 6](../friction-report.md#product-6) | AX | [08](08-agent-discovery.md#product-6) | Report the saved theme and offer an accurate path to Broadsheet. | Planned |
+| 19 | [Product 9](../friction-report.md#product-9) | AX | [07](07-marks.md#product-9) | Accept a point note without a meaningless axis. | In progress |
+| 20 | [QA 22](../friction-report.md#22-operation-discovery-makes-a-simple-edit-expensive) | AX | [08](08-agent-discovery.md#qa-22) | List operation areas up front and give relevant preview errors. | In progress |
+| 21 | [QA 25](../friction-report.md#25-a-background-editor-is-described-as-absent) | AX | [08](08-agent-discovery.md#qa-25) | Explain how to target a background chart safely. | In progress |
+| 22 | [QA 26](../friction-report.md#26-the-command-to-start-an-agent-session-has-no-built-in-help) | AX | [08](08-agent-discovery.md#qa-26) | Show local CLI help without starting the server. | In progress |
+| 23 | [Product 6](../friction-report.md#product-6) | AX | [08](08-agent-discovery.md#product-6) | Report the saved theme and offer an accurate path to Broadsheet. | In progress |
 | 24 | [QA 20](../friction-report.md#20-renaming-a-working-copy-changes-the-public-headline) | UX + AX | [09](09-drafts.md#qa-20) | Make public title edits explicit and catch the starter question. | Planned |
 | 25 | [Product 4](../friction-report.md#product-4) | UX + AX | [09](09-drafts.md#product-4) | Save an editable alternate without recreating it from sampled rows. | Planned |
-| 26 | [Product 2](../friction-report.md#product-2) | UX | [07](07-marks.md#product-2) | Use the clicked branch for Highlight and Text. | Planned |
+| 26 | [Product 2](../friction-report.md#product-2) | UX | [07](07-marks.md#product-2) | Use the clicked branch for Highlight and Text. | In progress |
 | 27 | [QA 24](../friction-report.md#24-right-alignment-is-clipped-at-the-default-inspector-width) | UX | [06](06-table-output.md#qa-24) | Fit all four alignment choices in the inspector. | Done |
 | 28 | [Product 5](../friction-report.md#product-5) | UX | [05](05-first-chart.md#product-5) | Show the imported chart and name where each action leads. | Done |
 | 29 | [QA 13](../friction-report.md#13-public-data-setup-saves-a-chart-before-it-has-data-then-loses-the-task) | UX + AX | [10](10-opendata.md#qa-13) | Explain setup, resume pending work and stop empty exports. | Planned |
