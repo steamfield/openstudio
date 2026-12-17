@@ -3,6 +3,7 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import type { JSX } from 'react';
+import type { PreparedFormat } from '../../editor/commands/prepared-download';
 import { useEditor } from '../../editor/EditorProvider';
 import { HistoryButtons } from '../../editor/HistoryButtons';
 import type { DataView as DataViewName } from '../../editor/state/state';
@@ -17,35 +18,51 @@ const DATA_VIEW_OPTIONS: readonly SegmentedOption<DataViewName>[] = [
 const CSV_TYPE = 'text/csv';
 const JSON_TYPE = 'application/json';
 
-/** The Download menu: the source or the plotted (prepared) rows, as CSV or JSON. */
+/**
+ * The Download menu: the source or the prepared rows, as CSV or JSON. The prepared rows are
+ * disabled while a broken recipe leaves the previous rows in place; the source stays available.
+ */
 function downloadSections(
   source: DataRow[],
-  plotted: DataRow[],
   saveFile: (contents: string, name: string, type: string) => void,
+  downloadPrepared: (format: PreparedFormat) => void,
+  stale: boolean,
 ): MenuSection[] {
-  const formats = (label: string, rows: DataRow[], file: string) => ({
-    id: file,
-    items: [
-      {
-        id: `${file}-csv`,
-        label: `${label} as CSV`,
-        meta: `${file}.csv`,
-        onAction: () => saveFile(exportCSV(rows), `${file}.csv`, CSV_TYPE),
-      },
-      {
-        id: `${file}-json`,
-        label: `${label} as JSON`,
-        meta: `${file}.json`,
-        onAction: () => saveFile(JSON.stringify(rows, null, 2), `${file}.json`, JSON_TYPE),
-      },
-    ],
-  });
-  return [formats('Source data', source, 'source'), formats('Prepared data', plotted, 'prepared')];
+  return [
+    {
+      id: 'source',
+      items: [
+        {
+          id: 'source-csv',
+          label: 'Source data as CSV',
+          meta: 'source.csv',
+          onAction: () => saveFile(exportCSV(source), 'source.csv', CSV_TYPE),
+        },
+        {
+          id: 'source-json',
+          label: 'Source data as JSON',
+          meta: 'source.json',
+          onAction: () => saveFile(JSON.stringify(source, null, 2), 'source.json', JSON_TYPE),
+        },
+      ],
+    },
+    {
+      id: 'prepared',
+      items: (['csv', 'json'] as const).map((format) => ({
+        id: `prepared-${format}`,
+        label: `Prepared data as ${format.toUpperCase()}`,
+        meta: `prepared.${format}`,
+        isDisabled: stale,
+        onAction: () => downloadPrepared(format),
+      })),
+    },
+  ];
 }
 
 /** Import, history, data views and download; while waiting, omit data controls and inactive history. */
 export function DataToolbar({ waiting }: { waiting: boolean }): JSX.Element {
-  const { state, dispatch, spec, saveFile, undoLabel, redoLabel } = useEditor();
+  const { state, dispatch, saveFile, downloadPrepared, stalePreparation, undoLabel, redoLabel } =
+    useEditor();
   const { source, sourceFields } = state.history.present;
 
   return (
@@ -80,7 +97,12 @@ export function DataToolbar({ waiting }: { waiting: boolean }): JSX.Element {
                 <Icon name="caret-down" />
               </Button>
             }
-            sections={downloadSections(source, spec.data, saveFile)}
+            sections={downloadSections(
+              source,
+              saveFile,
+              downloadPrepared,
+              stalePreparation !== undefined,
+            )}
           />
         </>
       )}

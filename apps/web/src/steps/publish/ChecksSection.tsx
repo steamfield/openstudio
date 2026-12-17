@@ -177,11 +177,22 @@ export function ChecksSection({
   automaticAltText,
   onOpenAnnotate,
 }: ChecksSectionProps): JSX.Element {
-  const { spec, state, dispatch } = useEditor();
+  const { spec, state, dispatch, stalePreparation } = useEditor();
   const keyPresent = useKeyPresent();
   const canAsk = keyPresent && state.access !== 'viewer';
   const onAsk = (message: string) =>
     dispatch({ type: 'assistantRequested', text: message, checks: [message] });
+  if (stalePreparation)
+    return (
+      <section aria-label="Checks">
+        <Section title="Checks" meta="Paused">
+          <p className="type-body text-ink-2">
+            Repair the recipe to check the chart and see which rows readers will receive.
+          </p>
+        </Section>
+        <PublishedData />
+      </section>
+    );
   const table = tableOf(spec);
   return (
     <section aria-label="Checks">

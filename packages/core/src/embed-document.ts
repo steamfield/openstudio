@@ -25,6 +25,7 @@ import {
 } from './geography/predicates';
 import { REGION_KEY_FIELD } from './geography/types';
 import { altTextOf } from './operations/alt-text';
+import { requireCurrentRows } from './preparation';
 import type { StudioProject } from './project';
 import { transformWrites } from './recipe/transforms';
 import { playbackProblem } from './sequence';
@@ -173,8 +174,10 @@ export const UNATTACHED_EXPORT_REFUSAL =
  * Builds the embed document from the project's spec (not the preview-year spec) and shipped data.
  * @throws {EmbedRefusedError} When an explicit published column list omits a column the spec reads.
  * @throws {ProjectFormatError} {@link UNATTACHED_EXPORT_REFUSAL} for a map whose boundaries are not attached.
+ * @throws {ProjectFormatError} From {@link requireCurrentRows} when a broken recipe left the previous rows in the spec.
  */
 export function embedDocument(project: StudioProject, input: EmbedDocumentInput): EmbedDocument {
+  requireCurrentRows(project);
   const map = mapOf(project.spec);
   if (map && isUnattached(map.geo.features))
     throw new ProjectFormatError(UNATTACHED_EXPORT_REFUSAL);

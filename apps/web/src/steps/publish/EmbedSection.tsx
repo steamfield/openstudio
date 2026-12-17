@@ -21,7 +21,15 @@ import { GetTheData } from './GetTheData';
 
 /** Uses the published spec, so neither preview-year nor image controls alter the embed. */
 export function EmbedSection(): JSX.Element {
-  const { state, hasData, primaryAction, downloadEmbed, openTestEmbed, themeFonts } = useEditor();
+  const {
+    state,
+    hasData,
+    stalePreparation,
+    primaryAction,
+    downloadEmbed,
+    openTestEmbed,
+    themeFonts,
+  } = useEditor();
   const project = state.history.present;
   const darkMode = darkModeOf(project);
   const [siteAddress, setSiteAddress] = useState(readSiteAddress);
@@ -52,7 +60,11 @@ export function EmbedSection(): JSX.Element {
     }
   }, [project, state.width]);
   const chart = typeof documentResult === 'string' ? null : documentResult;
-  const standingRefusal = typeof documentResult === 'string' ? documentResult : undefined;
+  // The notice row already says why a stale chart cannot leave, so the section does not repeat it.
+  const standingRefusal =
+    typeof documentResult === 'string' && stalePreparation === undefined
+      ? documentResult
+      : undefined;
   const slug = embedSlug(project);
   useEffect(() => {
     if (code !== 'iframe' || !chart || !hasData || state.renderError !== null || !themeFonts)
@@ -107,7 +119,8 @@ export function EmbedSection(): JSX.Element {
         : embedSnippets(slug, snippetTitle, height ?? 0, siteAddress),
     [slug, snippetTitle, height, siteAddress],
   );
-  const disabled = !hasData || state.renderError !== null || state.exporting;
+  const disabled =
+    !hasData || state.renderError !== null || state.exporting || stalePreparation !== undefined;
   async function run(action: 'download' | 'test') {
     setWorking(action);
     setFeedback(undefined);
@@ -197,7 +210,8 @@ export function EmbedSection(): JSX.Element {
           onChange={setCode}
         />
       </Field>
-      {refusal ? null : snippets && (code === 'responsive' || height !== undefined) ? (
+      {refusal || stalePreparation ? null : snippets &&
+        (code === 'responsive' || height !== undefined) ? (
         <CodeBlock title="Embed code" code={snippets[code]} language="xml" />
       ) : (
         !measurementError && <p className="type-caption text-muted">Measuring iframe height…</p>

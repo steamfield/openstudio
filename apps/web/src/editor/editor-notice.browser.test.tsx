@@ -1,5 +1,6 @@
 /** Browser coverage for save state and its recovery notices. */
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { brokenFilterChart } from '@openstudio/core/test/fixtures/broken-recipe';
 import { openDB, unwrap } from 'idb';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -8,7 +9,9 @@ import { render } from 'vitest-browser-react/pure';
 import { App } from '../app/App';
 import { LIBRARY_DB } from '../store/open-store';
 import { holdAutosave, saveStatus } from '../test/autosave';
+import { downloadProject } from '../test/data-step';
 import { captureProjectDownload, RENDERED_DOWNLOAD, renameDocument } from '../test/document-menu';
+import { recipeStep } from '../test/recipe-controls';
 import { failChartWrites, restoreChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';
 import { whenVisible } from '../test/when-visible';
@@ -453,4 +456,38 @@ test('An older export timer leaves a newer failure visible', async () => {
     .toBeVisible();
   advanceClock(3000);
   expect(failure.query()).not.toBeNull();
+});
+
+test('Visualize keeps the previous picture under a standing warning that routes to the broken step from the keyboard', async () => {
+  const project = brokenFilterChart();
+  const studio = await renderStudio({ hash: '#/visualize/refine', project });
+  const warning = notice(studio).getByRole('status').filter({ hasText: 'Showing previous data' });
+  await expect
+    .element(warning)
+    .toHaveTextContent(
+      'Showing previous dataFilter needs Region. Repair the recipe before using these rows.Review filter',
+    );
+  await expect
+    .element(warning.getByRole('button', { name: 'Review filter', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(warning.getByRole('button', { name: 'Dismiss notification' }))
+    .not.toBeInTheDocument();
+  // Opening the project drops the missing Region from the kept rows; the recipe stays whole.
+  const kept = project.spec.data.map(({ Region: _gone, ...row }: Record<string, unknown>) => row);
+  const backup = await downloadProject(studio);
+  expect([backup.recipe, backup.spec.data]).toEqual([project.recipe, kept]);
+
+  (await warning.getByRole('button', { name: 'Review filter', exact: true }).findElement()).focus();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect
+    .element(studio.getByText('Broken: Region is missing', { exact: true }))
+    .toHaveFocus();
+  await expect
+    .element(recipeStep(studio, 'Filtered: Region = West'))
+    .toMatchTextContent('Broken: Region is missing');
+  await expect.element(warning).toBeVisible();
+  await expect
+    .element(warning.getByRole('button', { name: 'Review filter', exact: true }))
+    .not.toBeInTheDocument();
 });

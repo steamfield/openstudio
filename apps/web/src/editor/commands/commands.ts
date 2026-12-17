@@ -26,6 +26,7 @@ import {
   testCurrentEmbed,
 } from './downloads';
 import { applyJson, type DocumentEdits, importDocument, importTable } from './importing';
+import { downloadPrepared, type PreparedFormat } from './prepared-download';
 import {
   type AssistantReply,
   applyAssistantCall,
@@ -153,6 +154,8 @@ export interface EditorCommands {
   exportImage(options?: ImageOptions, previewWidth?: number): Promise<ExportFailure | undefined>;
   /** Downloads the shipped rows as CSV and reports success or failure. */
   downloadData(): ExportFailure | undefined;
+  /** Downloads Data's prepared rows; a stale snapshot is refused in the notice row. */
+  downloadPrepared(format: PreparedFormat): void;
   /** Downloads the embed; returns a failure for the inline message. */
   downloadEmbed(): Promise<ExportFailure | undefined>;
   /** Opens a local embed; returns a failure for the inline message. */
@@ -299,6 +302,7 @@ export function createCommands(deps: CommandDeps): EditorCommands {
     },
     exportImage: (options, previewWidth) => exportImage(deps, options, previewWidth),
     downloadData: () => downloadData(deps),
+    downloadPrepared: (format) => downloadPrepared(deps, format),
     downloadEmbed: () => downloadCurrentEmbed(deps),
     openTestEmbed: () => testCurrentEmbed(deps),
     downloadProject: () => downloadProject(deps),

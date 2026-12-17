@@ -7,6 +7,7 @@ import { storeWords } from '../charts/store-words';
 import { Button, Disclosure, Notice } from '../ui';
 import { useEditor } from './EditorProvider';
 import { RepeatFixes } from './RepeatFixes';
+import { StalePreparationNotice } from './StalePreparationNotice';
 import { selectActionVariant, selectNoticeOffersDownload } from './state/selectors';
 import type { EditorNoticeAction, EditorNotice as EditorNoticeState } from './state/state';
 
@@ -202,7 +203,7 @@ function ExportNoticeTimer({
 
 /** Announces new notices through a mounted status region or the visible alert. */
 export function EditorNotice(): JSX.Element {
-  const { state } = useEditor();
+  const { state, stalePreparation } = useEditor();
   const { notice } = state;
   const { location } = useChartStore();
   const words = storeWords(location);
@@ -220,7 +221,11 @@ export function EditorNotice(): JSX.Element {
       <output aria-label="Notifications" className="sr-only">
         <span key={serial}>{notice?.tone === 'info' ? notice.message : ''}</span>
       </output>
-      {(state.storeStopped || showsStorageFull || showsConflict || otherNotice) && (
+      {(state.storeStopped ||
+        showsStorageFull ||
+        showsConflict ||
+        otherNotice ||
+        stalePreparation) && (
         <section aria-label="Notification" className="min-w-0 px-4 col-span-2 row-start-2">
           {state.storeStopped && (
             <Notice
@@ -239,6 +244,7 @@ export function EditorNotice(): JSX.Element {
           )}
           {showsStorageFull && <StorageFullNotice />}
           {showsConflict && <ConflictNotice />}
+          {stalePreparation && <StalePreparationNotice problem={stalePreparation} />}
           {otherNotice && (
             <ExportNoticeTimer key={serial} notice={otherNotice}>
               <NoticeContent notice={otherNotice} />

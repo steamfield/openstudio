@@ -1,6 +1,7 @@
 /** Provides the open chart, editor state and commands to the editor frame. */
 
 import { redoLabel as nextRedoLabel, undoLabel as nextUndoLabel } from '@openstudio/core/history';
+import { preparationProblem } from '@openstudio/core/preparation';
 import {
   createContext,
   type Dispatch,
@@ -88,6 +89,11 @@ export interface EditorApi extends EditorCommands {
   isTable: boolean;
   /** Whether the visualization has any rows to draw. */
   hasData: boolean;
+  /**
+   * Why the canvas shows the previous rows, starting "Showing previous data.", while a broken
+   * recipe step blocks reader output; undefined when the rows are current.
+   */
+  stalePreparation: string | undefined;
   /** The years "Preview through year" offers. */
   years: string[];
   /** The year the preview runs through, if the chart has years. */
@@ -106,6 +112,8 @@ export interface EditorApi extends EditorCommands {
   undoLabel: string | null;
   /** The label of the change Redo applies again; null when there is none. */
   redoLabel: string | null;
+  /** The first broken step on Data, focused only after a request to review the recipe. */
+  brokenStepRef: RefObject<HTMLSpanElement | null>;
   /** The canvas preview, for selection and clearing a pinned observation. */
   previewRef: RefObject<PreviewHandle | null>;
   /** The editor's command dependencies for surfaces that run operations directly. */
@@ -126,6 +134,7 @@ type DerivedValues = Pick<
   | 'isChart'
   | 'isTable'
   | 'hasData'
+  | 'stalePreparation'
   | 'selectedYear'
   | 'failedChecks'
   | 'saveBadge'
@@ -149,6 +158,7 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
   const isChart = selectIsChart(spec);
   const isTable = selectIsTable(spec);
   const hasData = selectHasData(spec);
+  const stalePreparation = useMemo(() => preparationProblem(history.present), [history.present]);
   const selectedYear = selectSelectedYear(years, previewYear);
   const failedChecks = selectFailedChecks(diagnostics);
   const saveBadge = selectSaveBadge(state);
@@ -163,6 +173,7 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
     isChart,
     isTable,
     hasData,
+    stalePreparation,
     selectedYear,
     failedChecks,
     saveBadge,
@@ -196,6 +207,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     latestState.current = next;
     setState(next);
   }, []);
+  const brokenStepRef = useRef<HTMLSpanElement | null>(null);
   const previewRef = useRef<PreviewHandle | null>(null);
   const { store, unavailableReason, location: storeLocation } = useChartStore();
   const { themes } = useThemeStore();
@@ -315,6 +327,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     route,
     navigate,
     previewRef,
+    brokenStepRef,
     commandDeps,
     takeOver,
   };

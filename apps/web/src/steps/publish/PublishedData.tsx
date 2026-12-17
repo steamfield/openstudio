@@ -12,20 +12,26 @@ export type PublishedDataProps = Record<never, never>;
 
 /** States which columns and rows leave with the chart. */
 export function PublishedData(_props: PublishedDataProps = {}): JSX.Element {
-  const { state, downloadData } = useEditor();
+  const { state, stalePreparation, downloadData } = useEditor();
+  const disabled = state.exporting || stalePreparation !== undefined;
   const project = state.history.present;
-  const { lead, text } = useMemo(() => publishedSentence(shippedData(project)), [project]);
+  const sentence = useMemo(
+    () => (stalePreparation ? undefined : publishedSentence(shippedData(project))),
+    [project, stalePreparation],
+  );
   const [feedback, setFeedback] = useState<{ project: typeof project; failure?: ExportFailure }>();
   const failure = feedback?.project === project ? feedback.failure : undefined;
   const message = failure ? splitNoticeMessage(failure.message) : undefined;
   const run = () => setFeedback({ project, failure: downloadData() });
   return (
     <fieldset aria-label="Published data" className="grid gap-2 p-3">
-      <p className="type-body wrap-anywhere text-ink-2">
-        <strong className="type-body-strong text-ink">{lead}</strong> {text}
-      </p>
+      {sentence && (
+        <p className="type-body wrap-anywhere text-ink-2">
+          <strong className="type-body-strong text-ink">{sentence.lead}</strong> {sentence.text}
+        </p>
+      )}
       <div className="flex">
-        <Button variant="text" isDisabled={state.exporting} onPress={run}>
+        <Button variant="text" isDisabled={disabled} onPress={run}>
           Download data
         </Button>
       </div>
@@ -34,7 +40,7 @@ export function PublishedData(_props: PublishedDataProps = {}): JSX.Element {
           tone={failure.tone}
           title={message.message}
           actions={
-            <Button variant="secondary" isDisabled={state.exporting} onPress={run}>
+            <Button variant="secondary" isDisabled={disabled} onPress={run}>
               Try again
             </Button>
           }

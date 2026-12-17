@@ -32,7 +32,7 @@ function brokenText({ missing, taken }: BrokenStep): string {
 
 /** The Recipe section's step list, or the help text when the recipe is empty. */
 export function RecipeList(): JSX.Element {
-  const { state, apply } = useEditor();
+  const { state, apply, brokenStepRef } = useEditor();
   const project = state.history.present;
   const { recipe } = project;
   if (!recipe.length) return <p className="type-caption text-muted">{EMPTY_HELP}</p>;
@@ -41,6 +41,7 @@ export function RecipeList(): JSX.Element {
   const brokenByStep = new Map(
     brokenSteps(project.source, recipe).map((broken) => [broken.step.id, broken]),
   );
+  const firstBroken = brokenByStep.keys().next().value;
   const canMove = (id: string, to: number) =>
     to >= 0 && to < recipe.length && !moveRefusal(recipe, id, to);
   const move = (id: string, to: number) => apply({ name: 'recipe.moveStep', input: { id, to } });
@@ -53,7 +54,15 @@ export function RecipeList(): JSX.Element {
         return (
           <li key={step.id} className="grid gap-1 border-b border-line py-2 last:border-b-0">
             <span className="type-body wrap-anywhere">{label}</span>
-            {broken && <span className="type-caption text-danger">{brokenText(broken)}</span>}
+            {broken && (
+              <span
+                ref={step.id === firstBroken ? brokenStepRef : undefined}
+                tabIndex={-1}
+                className="type-caption text-danger focus-visible:focus-ring-inset"
+              >
+                {brokenText(broken)}
+              </span>
+            )}
             {step.owner === 'columns' ? (
               <span className="type-caption text-muted">
                 {KIND_NAMES[step.kind]} · Managed in Columns

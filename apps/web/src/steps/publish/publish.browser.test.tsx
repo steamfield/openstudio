@@ -1,15 +1,19 @@
+import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
 import { stockPerformance } from '@openstudio/core/samples/data/index';
 import { brokenFilterChart } from '@openstudio/core/test/fixtures/broken-recipe';
 import { csvParseRows } from 'd3-dsv';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { editorOver } from '../../charts/geography-editor.test-support';
+import type { CommandDeps } from '../../editor/commands/commands';
 import {
   downloadCurrentEmbed,
   downloadData,
   exportImage,
   testCurrentEmbed,
 } from '../../editor/commands/downloads';
+import { downloadPrepared } from '../../editor/commands/prepared-download';
 import { choose, goToTab, importData, select } from '../../test/data-step';
+import { captureProjectDownload } from '../../test/document-menu';
 import { stepLink as step } from '../../test/fixtures/editor-controls';
 import { editCell } from '../../test/grid';
 import { removeStep } from '../../test/recipe-controls';
@@ -231,10 +235,10 @@ test('Publish routes a stale chart to its broken filter and restores the control
   await studio.getByRole('button', { name: 'Download', exact: true }).click();
   for (const format of ['CSV', 'JSON']) {
     await expect
-      .element(studio.getByRole('menuitem', { name: 'Prepared data as ' + format }))
+      .element(studio.getByRole('menuitem', { name: `Prepared data as ${format}` }))
       .toBeDisabled();
     await expect
-      .element(studio.getByRole('menuitem', { name: 'Source data as ' + format }))
+      .element(studio.getByRole('menuitem', { name: `Source data as ${format}` }))
       .toBeEnabled();
   }
   await studio.userEvent.keyboard('{Escape}');
@@ -244,17 +248,59 @@ test('Publish routes a stale chart to its broken filter and restores the control
   for (const action of actions) await expect.element(action).toBeEnabled();
 });
 
+const STALE_REFUSAL =
+  'Showing previous data. Filter needs Region. Repair the recipe before using these rows.';
+
+test('Undo of the repair brings back the warning and disables every reader export', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: brokenFilterChart() });
+  const warning = studio.getByText('Showing previous data', { exact: true });
+  await removeStep(studio, 'Filtered: Region = West');
+  await expect.element(warning).not.toBeInTheDocument();
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(warning).toBeVisible();
+  await step(studio, /^Publish/).click();
+  for (const name of ['Download data', 'Export image', 'Download embed', 'Test locally'])
+    await expect.element(studio.getByRole('button', { name, exact: true })).toBeDisabled();
+});
+
 test.each([
   ['CSV', downloadData],
   ['image', exportImage],
+  // Try again resends the options and width of the failed attempt.
+  ['image retry', (deps: CommandDeps) => exportImage(deps, DEFAULT_IMAGE_OPTIONS, 640)],
   ['embed', downloadCurrentEmbed],
   ['local test', testCurrentEmbed],
 ] as const)('%s refuses a stale snapshot even without the Publish controls', async (_name, command) => {
-  const { deps } = editorOver(brokenFilterChart());
-  const refusal = {
-    tone: 'warning',
-    message:
-      'Showing previous data. Filter needs Region. Repair the recipe before using these rows.',
-  };
-  expect(await command(deps)).toEqual(refusal);
+  const files = captureProjectDownload();
+  const { deps, state } = editorOver(brokenFilterChart());
+  expect(await command(deps)).toEqual({ tone: 'warning', message: STALE_REFUSAL });
+  expect(files).toEqual([]);
+  expect(state().exporting).toBe(false);
+});
+
+test.each([
+  'csv',
+  'json',
+] as const)('prepared %s refuses a stale snapshot in the notice row without a file', (format) => {
+  const files = captureProjectDownload();
+  const { deps, state } = editorOver(brokenFilterChart());
+  downloadPrepared(deps, format);
+  expect(files).toEqual([]);
+  expect(state().notice).toEqual({ tone: 'warning', message: STALE_REFUSAL, source: 'command' });
+});
+
+test('a broken recipe pauses Publish checks and the reader row count', async () => {
+  const studio = await renderStudio({ hash: '#/publish', project: brokenFilterChart() });
+  await expect.element(checks(studio).getByRole('button', { name: 'Checks Paused' })).toBeVisible();
+  await expect
+    .element(
+      checks(studio).getByText(
+        'Repair the recipe to check the chart and see which rows readers will receive.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(checks(studio).getByText(/What leaves with the chart/))
+    .not.toBeInTheDocument();
 });
