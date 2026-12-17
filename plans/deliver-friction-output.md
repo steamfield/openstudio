@@ -135,6 +135,8 @@ Phase 3 replay. A matched-font Census chart used a 320 × 511.9 layout and a 320
 
 Final review found missing assertions for unavailable table and map proofs and a settled step's font substitution. Both new tests failed when the messages changed. The browser and server now use the same fixed map height, parse SVG bounds once and distinguish a malformed image from an oversized one. Sequence layout has its own function. The recheck confirmed all five findings. It also caught the old default map height mismatch and a table width error that said “chart.” Fixed both and removed an unreachable refusal. The browser's default map download was 768 × 500. The live MCP returned that exact SVG viewBox and a 1536 × 1000 PNG.
 
+The full local gate passed with 12,634 Vitest cases, 1,880 server cases and five embed build checks. Playwright passed 173 editor cases, 125 site cases and 23 deploy routes. The editor skipped one case and the site skipped 95 across its viewport projects. No new skips were added. MCP conformance matched the existing baselines of 70 failed checks for 2026-07-28 and 26 for 2025-11-25. All review findings were accepted. The search announcement follow-up below depends on OpenChart.
+
 ## Follow-ups
 
 OpenChart 9.18.1 announces the current page size as the search result count. Confirmed in a standalone table and filed [OpenChart #216](https://github.com/tryopendata/openchart/issues/216). Studio corrects the announcement and supplies a visible count. Remove the announcement override when the engine fixes it. The visible count still depends on the search control markup. No new engine UI is requested.
