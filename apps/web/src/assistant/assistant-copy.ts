@@ -162,8 +162,14 @@ export const FIND_DATA_MODEL_COPY = 'Model';
 export const USE_DATA_COPY = 'Use this data';
 export const DATA_SHAPING_COPY = 'How it was shaped';
 export const DATA_LIMITATION_COPY = 'Known limitation';
-export const VIEW_OPENDATA_COPY = 'View on OpenData';
-export const SHOW_QUERY_COPY = 'Show query';
+
+/**
+ * Who can read the query a plan saves, shown before the author accepts it. The query and its
+ * parameters go into the project document, so they travel with every copy and backup and return
+ * to the assistant on a later data change, but never into the published chart or its data download.
+ */
+export const PLAN_PROVENANCE_COPY =
+  '“Use this data” saves the query and parameters in the project. Anyone with a copy or backup can read them. The assistant reuses them if you ask to change the data. Reader files leave them out.';
 
 /** The table request guidance shown before the author sends anything. */
 export const DESCRIBE_DATA_COPY =

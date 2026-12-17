@@ -1,13 +1,16 @@
-/** The previous picture can stay on the desk while a broken recipe blocks current output. */
+/** Reader files and calculations need actual observations and a working recipe. */
 
 import { ProjectFormatError } from './errors';
+import { isPendingData } from './pending-data';
 import type { StudioProject } from './project';
 import { brokenSteps } from './recipe/broken';
 import { KIND_NAMES } from './recipe/labels';
 import { rowIdentities } from './row-identities';
 
-/** Explain the first repair without quoting predicates or values from the old rows. */
+/** Explain a pending import or the first repair without quoting predicates or values from the old rows. */
 export function preparationProblem(project: StudioProject): string | undefined {
+  if (isPendingData(project))
+    return 'Waiting for data. Go to the Data step to continue setup or import a table.';
   if (!project.recipe.length) return;
   const [problem] = brokenSteps(project.source, project.recipe);
   if (!problem) return;
@@ -28,8 +31,8 @@ export function preparationProblem(project: StudioProject): string | undefined {
 }
 
 /**
- * Refuse reader output from the fallback picture. Project backups remain available.
- * @throws {ProjectFormatError} When the recipe cannot produce current rows.
+ * Refuse reader output from a placeholder or the last good picture. Project backups remain available.
+ * @throws {ProjectFormatError} When data is missing or a recipe cannot produce current rows.
  */
 export function requireCurrentRows(project: StudioProject): StudioProject {
   const issue = preparationProblem(project);

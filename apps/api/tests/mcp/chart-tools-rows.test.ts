@@ -5,6 +5,7 @@ import { newChartFromText } from '@openstudio/core/new-chart';
 import { MAX_PROJECT_BYTES, parseProject } from '@openstudio/core/project';
 import { createChart } from '../../src/mcp/chart-tools';
 import { textResult, writeResult } from '../../src/mcp/results';
+import { KEYED_ROWS_MESSAGE } from '../../src/mcp/rows-csv';
 import { mcpClient } from '../helpers/mcp-client';
 import { clean } from './chart-tools.test-support';
 
@@ -25,7 +26,6 @@ test('too many rows are refused before a chart is saved', async () => {
 
 test.each([
   [{ rows: { a: 1 } }, 'rows: Invalid input: expected array, received object'],
-  [{ rows: [1] }, 'rows.0: Invalid input: expected record, received number'],
   [
     { csv: 'a\n1', type: 'bad' },
     'type: Invalid option: expected one of "bar"|"stacked-bar"|"grouped-bar"|"split-bars"|"lollipop"|"dot"|"range"|"column"|"stacked-column"|"grouped-column"|"line"|"area"|"stacked-area"|"pie"|"donut"|"election-donut"|"histogram"|"point"|"table"|"choropleth"|"symbolMap"',
@@ -45,6 +45,69 @@ test.each([
       isError: true,
     });
     expect(await store.list()).toEqual(before);
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('create_chart answers OpenData array rows with one conversion example, not one error per row (%s)', async (era) => {
+  const { client, store } = await mcpClient({ era });
+  try {
+    // The shape an OpenData result carries: a columns list and array rows the agent must convert.
+    const rows = Array.from({ length: 12 }, (_, index) => [index, 'MD', 50000 + index]);
+    const result = await client.callTool({ name: 'create_chart', arguments: { rows } });
+    expect(clean(result)).toEqual({
+      ...textResult(
+        `Input validation error: Invalid arguments for tool create_chart: rows: ${KEYED_ROWS_MESSAGE}`,
+      ),
+      isError: true,
+    });
+    expect(await store.list({ includeDeleted: true })).toEqual([]);
+  } finally {
+    await client.close();
+  }
+});
+
+test('create_chart converts the OpenData columns and rows into the same chart as the CSV', async () => {
+  const { client, store } = await mcpClient({ era: 'modern' });
+  try {
+    // The conversion the handoff documents: pair each OpenData column with its value in every row.
+    const columns = ['state', 'year', 'median_income'];
+    const sourceRows = [
+      ['MD', 2019, 86738],
+      ['UT', 2019, 75780],
+    ];
+    const rows = sourceRows.map((row) =>
+      Object.fromEntries(columns.map((name, index) => [name, row[index]])),
+    );
+    const result = await client.callTool({
+      name: 'create_chart',
+      arguments: { rows, type: 'table', image: false },
+    });
+    expect(result.isError).not.toBe(true);
+    const saved = await store.get('chart-1');
+    if (!saved) throw new Error('Missing created chart');
+    const expected = newChartFromText('state,year,median_income\nMD,2019,86738\nUT,2019,75780');
+    expect(buildAssistantContext(parseProject(saved.body), { sendRows: true })).toEqual(
+      buildAssistantContext(expected, { sendRows: true }),
+    );
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('create_chart refuses empty rows without writing a chart (%s)', async (era) => {
+  const { client, store } = await mcpClient({ era });
+  try {
+    const result = await client.callTool({ name: 'create_chart', arguments: { rows: [] } });
+    expect(clean(result)).toEqual({ ...textResult('Supply at least one row.'), isError: true });
+    expect(await store.list({ includeDeleted: true })).toEqual([]);
   } finally {
     await client.close();
   }
@@ -104,7 +167,7 @@ test('oversized CSV and non-plain rows are refused before import or saving', asy
   try {
     for (const [input, message] of [
       [{ csv: 'é'.repeat(MAX_PROJECT_BYTES / 2 + 1) }, 'Choose a document smaller than 20 MB.'],
-      [{ rows: [new Date()] }, 'Supply rows as an array of plain objects keyed by column name.'],
+      [{ rows: [new Date()] }, KEYED_ROWS_MESSAGE],
     ] as const) {
       expect(await createChart(input, context)).toEqual({ ...textResult(message), isError: true });
       expect(await store.list({ includeDeleted: true })).toEqual([]);
@@ -206,6 +269,51 @@ test('row serialization stops when UTF-8 values exceed its byte budget', async (
     const rows = Array.from({ length: 4000 }, () => ({ value }));
     expect(await createChart({ rows }, context)).toEqual({
       ...textResult('These rows come to more than 5 MB as CSV. Send fewer rows or columns.'),
+      isError: true,
+    });
+    expect(await store.list({ includeDeleted: true })).toEqual([]);
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s keeps the published row schema precise for both data tools', async (era) => {
+  const { client } = await mcpClient({ era });
+  try {
+    const { tools } = await client.listTools();
+    for (const name of ['create_chart', 'replace_data']) {
+      expect(tools.find((tool) => tool.name === name)?.inputSchema.properties?.rows).toEqual({
+        description: 'Rows keyed by column name. Supply exactly one of csv or rows.',
+        type: 'array',
+        items: {
+          type: 'object',
+          propertyNames: { type: 'string' },
+          additionalProperties: { type: ['string', 'number', 'boolean', 'null'] },
+        },
+      });
+    }
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s gives one correction for a column of nested values without echoing its name', async (era) => {
+  const { client, store } = await mcpClient({ era });
+  try {
+    const rows = Array.from({ length: 12 }, () => ({
+      'private column': { text: 'private value' },
+    }));
+    const result = await client.callTool({ name: 'create_chart', arguments: { rows } });
+    expect(clean(result)).toEqual({
+      ...textResult(
+        'Input validation error: Invalid arguments for tool create_chart: rows: Row values must be text, finite numbers, booleans or null.',
+      ),
       isError: true,
     });
     expect(await store.list({ includeDeleted: true })).toEqual([]);

@@ -63,3 +63,7 @@ export const READING_DATASET_COPY = 'Reading the dataset details';
 
 /** A refused consent is an outcome, not a connection failure. */
 export const CONNECT_DENIED_COPY = 'OpenData wasn’t connected.';
+
+/** Shared by the assistant’s plan and the saved source on Data. */
+export const VIEW_OPENDATA_COPY = 'View on OpenData';
+export const SHOW_QUERY_COPY = 'Show query';

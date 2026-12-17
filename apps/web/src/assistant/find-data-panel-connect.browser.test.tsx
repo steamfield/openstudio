@@ -7,6 +7,7 @@ import { CONNECT_CALLBACK, CONNECT_RESUME, CONNECT_SESSION } from '../opendata/c
 import { openStore } from '../store/open-store';
 import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdAutosave } from '../test/autosave';
+import { renameDocument } from '../test/document-menu';
 import {
   buildFindDataChart,
   findDataKeys,
@@ -14,6 +15,7 @@ import {
   proposalAnswers,
   RESULT,
   sendFindData,
+  tabStorageBesideKeptSearch,
 } from '../test/find-data';
 import { MODEL_BASE, modelText, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
@@ -282,7 +284,7 @@ it.each([
       .element(panel.getByRole('button', { name: 'Connect OpenData', exact: true }))
       .toBeVisible();
   }
-  expect(Object.fromEntries(Object.entries(sessionStorage))).toEqual({});
+  expect(await tabStorageBesideKeptSearch(route.id)).toEqual({});
   expect(
     network.requests
       .filter(({ path }) => path === '/v1/auth/app-keys')
@@ -361,6 +363,8 @@ it.each([
     '/v1/auth/app-keys': connectedResponse,
   });
   const studio = await buildFindDataChart();
+  const route = parseAppRoute(location.hash);
+  if (route.name !== 'chart') throw new Error('Expected chart');
   await studio.rerender(<p>Chart closed for navigation</p>);
   // The app unmounts only once this placeholder commits, so the next render mounts afresh.
   await expect
@@ -386,7 +390,7 @@ it.each([
   expect(
     network.requests.filter(({ path }) => path === '/v1/auth/app-keys').map(({ body }) => body),
   ).toEqual([{ code: 'returned-code', code_verifier: 'a'.repeat(43) }]);
-  expect(Object.entries(sessionStorage)).toEqual([]);
+  expect(await tabStorageBesideKeptSearch(route.id)).toEqual({});
 });
 
 it('shows finishing instead of another handoff while a same-tab exchange is pending', async () => {
@@ -436,9 +440,8 @@ it('a failed chart flush keeps the OpenData handoff in this tab without saving c
   const studio = await buildFindDataChart();
   holdAutosave();
   failChartWrites();
-  await studio.getByRole('link', { name: 'Visualize', exact: true }).click();
-  await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
-  await studio.getByRole('textbox', { name: 'Title', exact: true }).fill('Unsaved OpenData chart');
+  // A draft can be renamed before import. Annotation controls need real rows.
+  await renameDocument(studio, 'Unsaved OpenData chart');
   await expect
     .element(
       studio.getByRole('button', { name: 'Unsaved OpenData chart, document menu', exact: true }),

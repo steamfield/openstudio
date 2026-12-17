@@ -1,12 +1,12 @@
 /** Explains the table request and offers local, editable examples. */
 import type { DatasetSummary } from '../opendata/client';
+import { VIEW_OPENDATA_COPY } from '../opendata/copy';
 import { Button } from '../ui';
 import {
   DESCRIBE_DATA_COPY,
   FIND_DATA_EXAMPLES_COPY,
   FIND_DATA_REQUEST_COPY,
   findDataPrivacyCopy,
-  VIEW_OPENDATA_COPY,
 } from './assistant-copy';
 import { exampleRequests } from './example-requests';
 

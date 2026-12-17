@@ -80,6 +80,7 @@ describe('propose_data', () => {
     expect(proposals).toEqual([
       {
         proposal: PROPOSAL,
+        retrievedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
         result: {
           columns: ['state', 'rent'],
           types: ['VARCHAR', 'DOUBLE'],
@@ -129,6 +130,30 @@ describe('propose_data', () => {
     expect(proposals.map((proposed) => proposed.dataset)).toEqual([RENT_SUMMARY]);
   });
 
+  it.each([
+    ['a non-row', { rows: [['Iowa', 500], 'invalid'] }],
+    ['a shifted type', { types: [null, 'DATE'] }],
+    ['an invalid heading', { columns: [null, 'rent'] }],
+    ['an inconsistent count', { row_count: 3 }],
+    ['a malformed truncation flag', { truncated: 'true' }],
+    [
+      'a nested value',
+      {
+        rows: [
+          ['Iowa', 500],
+          ['Ohio', { amount: 100 }],
+        ],
+      },
+    ],
+  ] as const)('refuses %s before offering data for approval', async (_, change) => {
+    const { tools, proposals } = setup(() => json(queryBody(change)));
+    expect(await toolNamed(tools, 'propose_data').run(PROPOSAL, live)).toEqual({
+      ok: false,
+      message: 'OpenData returned inconsistent rows. Check the columns and run the query again.',
+    });
+    expect(proposals).toEqual([]);
+  });
+
   it('refuses a result cut at the row limit and proposes nothing', async () => {
     const { tools, proposals } = setup(() => json(queryBody({ truncated: true })));
 
@@ -152,7 +177,14 @@ describe('propose_data', () => {
 
   it('passes the importer’s refusal to the model and proposes nothing', async () => {
     const { tools, proposals } = setup(() =>
-      json(queryBody({ columns: ['rent', 'rent'], types: ['DOUBLE', 'DOUBLE'], rows: [[1, 2]] })),
+      json(
+        queryBody({
+          columns: ['rent', 'rent'],
+          types: ['DOUBLE', 'DOUBLE'],
+          rows: [[1, 2]],
+          row_count: 1,
+        }),
+      ),
     );
 
     expect(await toolNamed(tools, 'propose_data').run(PROPOSAL, live)).toEqual({

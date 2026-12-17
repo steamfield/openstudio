@@ -10,7 +10,7 @@ import { StoreProvider } from '../app/StoreProvider';
 import type { AssistantSession, AssistantView } from '../assistant/assistant-session';
 import { useAssistant } from '../assistant/useAssistant';
 import { type EditorApi, EditorProvider, useEditor } from '../editor/EditorProvider';
-import { FIND_DATA_STATE_KEY } from '../opendata/request';
+import { stageOpeningSearch } from '../opendata/opening-search';
 import { DataStep, ImportDialog } from '../steps/data';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { THEMES_DB } from '../store/open-theme-store';
@@ -52,11 +52,8 @@ export async function renderFindDataImportSession(project: StudioProject) {
       </EditorProvider>
     </StoreProvider>
   );
-  history.replaceState(
-    { [FIND_DATA_STATE_KEY]: FIND_REQUEST },
-    '',
-    chartHash(meta.id, { name: 'data' }),
-  );
+  history.replaceState(null, '', chartHash(meta.id, { name: 'data' }));
+  stageOpeningSearch(meta.id, FIND_REQUEST, null);
   const rendered = await render(screen());
   const read = () => {
     if (!current) throw new Error('The import session has not mounted.');

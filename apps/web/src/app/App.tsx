@@ -101,7 +101,20 @@ function FolderPresence({ route }: { route: AppRoute }) {
         queueMicrotask(() => {
           if (!isCurrent()) return;
           requestLeave(() => {
-            if (isCurrent()) openLibraryChart(id);
+            if (!isCurrent()) return;
+            // Read the step after the save, so a chart waiting for data opens on Data as its row does.
+            void library.store
+              .getMeta(id)
+              .then(
+                (meta) => meta ?? { id },
+                (cause: unknown) => {
+                  console.error('Could not read the requested chart.', cause);
+                  return { id };
+                },
+              )
+              .then((meta) => {
+                if (isCurrent()) openLibraryChart(meta);
+              });
           });
         });
       },

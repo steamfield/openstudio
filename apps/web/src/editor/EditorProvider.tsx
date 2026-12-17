@@ -29,7 +29,7 @@ import { AuthoringDrafts } from './AuthoringDrafts';
 import { useAutosave } from './autosave';
 import type { PreviewHandle, SupportedSpec } from './canvas/Preview';
 import { type CommandDeps, createCommands, type EditorCommands } from './commands/commands';
-import { useFindDataRequest } from './find-data-request';
+import { type PendingOffer, useFindDataRequest } from './find-data-request';
 import { useFirstSuggestion } from './first-suggestion';
 import { openLibrary, useOpenChart } from './open-chart';
 import { SocialLossDialog } from './SocialLossDialog';
@@ -71,6 +71,8 @@ export interface EditorProviderProps {
 
 /** Everything a component in the editor reads and calls, from {@link useEditor}. */
 export interface EditorApi extends EditorCommands {
+  /** The private data search offered on reopening an unfinished draft. */
+  pendingSearch: PendingOffer;
   /** The reducer's state. */
   state: EditorState;
   /** First families that are not bundled and themeAssets cannot resolve; feeds Publish’s fallback notice. */
@@ -98,8 +100,7 @@ export interface EditorApi extends EditorCommands {
   /** Whether the visualization has any rows to draw. */
   hasData: boolean;
   /**
-   * Why the canvas shows the previous rows, starting "Showing previous data.", while a broken
-   * recipe step blocks reader output; undefined when the rows are current.
+   * Why a pending import or a broken recipe blocks reader output. Undefined for current rows.
    */
   stalePreparation: string | undefined;
   /** The years "Preview through year" offers. */
@@ -170,7 +171,7 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
   const title = selectTitle(spec);
   const isChart = selectIsChart(spec);
   const isTable = selectIsTable(spec);
-  const hasData = selectHasData(spec);
+  const hasData = selectHasData(history.present);
   const stalePreparation = useMemo(() => preparationProblem(history.present), [history.present]);
   const selectedYear = selectSelectedYear(years, previewYear);
   const project = history.present;
@@ -338,11 +339,12 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
   );
   const commands = useMemo(() => createCommands(commandDeps), [commandDeps]);
   useFirstSuggestion(session, commands, state.history.present.spec);
-  useFindDataRequest(session, dispatch);
+  const pendingSearch = useFindDataRequest(session, dispatch, chartId, state);
   const derived = useDerivedValues(state, route);
   const api: EditorApi = {
     ...commands,
     ...derived,
+    pendingSearch,
     state,
     dispatch,
     chartId,

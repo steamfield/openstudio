@@ -3,7 +3,7 @@ title: Find public data
 description: Find a public dataset, review its coverage and bring a smaller table into your chart.
 section: add-data
 order: 3
-updated: 2026-12-06
+updated: 2026-12-17
 ---
 
 import Walkthrough from '../../../components/docs/Walkthrough.astro';
@@ -19,13 +19,35 @@ You'll find a public dataset and bring the rows you need into your chart with Op
 
 From **New chart**, open **Search public data** and describe what you need. In the editor, **Search** sends your search text to OpenData. Picking a result lets you read its years, columns and limitations before you use it.
 
-Press **Use this dataset** to open a new chart with the assistant. Connect OpenData and a model provider before sending a request; [Ask the assistant](/docs/assistant/ask-the-assistant/) explains the provider connection. Nothing goes to a model until you press **Send**.
+Press **Use this dataset** to save a draft and open the assistant. To ask for rows, connect OpenData and [a model provider](/docs/assistant/ask-the-assistant/). Nothing goes to the model until you press **Send**. You can also use **Import data** in the Data step to paste a table or choose a file without connecting either account.
 
 In **Request**, say what to measure, which places or groups to include, and the period you need. Your question, dataset names and queries go to OpenData. Your question, the dataset's columns and up to 50 preview rows go to your connected provider.
 
-Review the assistant's **Data plan** before pressing **Use this data**. A dataset can be larger than the editor's 20,000-row limit: ask for a shorter period, fewer places or a summary so the plan fits. The example reduces a 23,232-row dataset to 50 rows, one for each year and energy source.
+Review the assistant's **Data plan** before pressing **Use this data**. A data plan can import up to 10,000 rows. For a larger dataset, ask for a shorter period, fewer places or a summary. The example reduces a 23,232-row dataset to 50 rows, one for each year and energy source.
 
 **Use this data** imports the table and its source as one change. **Undo** takes back **Use OpenData data**. You can then choose a chart type in **Visualize**.
+
+## Check what you’re saving
+
+Read the sample, dataset and row count. If the result doesn't say whether it’s complete, compare the returned places and dates with what you requested. Studio refuses results marked as truncated.
+
+Review the exact query and parameters before accepting a plan. **Use this data** saves them in the project. Anyone with the project, a copy or a backup can read them. Leave credentials and private values out of your request. To read it later, open **Data**, expand **Data source** and choose **Show query**. Replacing the data from a file or paste removes the saved query. Check whether the reader credit still describes the new rows.
+
+The public chart and embed show the source credit. The embed and downloadable reader CSV leave out the saved query and parameters.
+
+## Bring in a chart made in OpenData
+
+Copy the entire JSON result from OpenData’s `openchart` tool, including `spec` and `data`. In **New chart**, paste it into **Your data** and press **Create chart**. Check the drawing’s title, sample rows and reader credit. Choose **Create snapshot** to save a separate editable chart. You can also open a JSON file or paste the result through **Import data** on the Data step.
+
+A snapshot keeps the rows and drawing, including the original axis choices. Studio neither runs nor saves the query from a pasted chart. If you need a query you can revisit, start with **Search public data** instead.
+
+## Return to a draft
+
+In **Charts**, open the chart marked **Waiting for data**. If you’re still in the same tab and session, **Resume search** brings your question back to the assistant. You can edit it before pressing **Send**. **Discard search** removes the question saved for that draft. It keeps the chart. Your browser history can still include the original search page with the search terms in its URL.
+
+If the search is unavailable, use **Import data** to fill the draft. **Search public data** starts a separate chart when you choose a dataset.
+
+You can download the project while you set up the assistant. The saved search stays in the tab. Checks and reader downloads become available when you add data.
 
 ## Free searches and an OpenData account
 

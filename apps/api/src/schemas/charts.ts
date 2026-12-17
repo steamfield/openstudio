@@ -25,6 +25,7 @@ export const ChartMetaSchema = z
     statusReason: z.string().optional(),
     thumbnail: z.string().optional(),
     themeId: z.string().optional(),
+    pendingData: z.boolean().optional(),
     deletedAt: z.number().optional(),
   })
   .openapi('ChartMeta');

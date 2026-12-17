@@ -2,9 +2,13 @@
 
 ## Progress and next work
 
-**Next up** · [RFC 10, QA 13](10-opendata.md#qa-13) at rank 29. Explain setup before starting an OpenData chart and let authors resume it. The [drafts delivery](../deliver-friction-drafts.md) completed ranks 24, 25, 33 and 35. The [editing delivery](../deliver-friction-editing.md) completed ranks 19–23 and 26. The [output delivery](../deliver-friction-output.md) completed ranks 11–15, 18, 27 and 28.
+**Next up** · [RFC 11, Product 7](11-editor-navigation.md#product-7) at rank 31. Distinguish the editor’s panel arrangement from chart appearance. Then explain sequence eligibility at rank 32. [QA 15](10-opendata.md#qa-15), missing years per series, follows at rank 34.
 
-As of 2026-12-17, **30 of 36 findings are done**. Five are planned and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request. The [refresh delivery](02-refresh.md#verification) completed ranks 8–10.
+[QA 16](10-opendata.md#qa-16) is complete at `friction-opendata-phase-2`. The [OpenData delivery](../deliver-friction-opendata.md#qa-16-integration-and-evidence) records both import paths and the checks on downloaded files. [QA 13](10-opendata.md#qa-13) remains in progress at rank 29. Draft recovery and output checks passed at `friction-opendata-phase-1`. Verify cancellation and connection expiry with a live provider when a connected account is available.
+
+The [drafts delivery](../deliver-friction-drafts.md) completed ranks 24, 25, 33 and 35. The [editing delivery](../deliver-friction-editing.md) completed ranks 19–23 and 26. The [output delivery](../deliver-friction-output.md) completed ranks 11–15, 18, 27 and 28.
+
+As of 2026-12-17, **31 of 36 findings are done**. One is in progress, three are planned and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request. The [refresh delivery](02-refresh.md#verification) completed ranks 8–10.
 
 | Completed | Verified behavior | Remaining work in this RFC |
 | --- | --- | --- |
@@ -17,6 +21,7 @@ As of 2026-12-17, **30 of 36 findings are done**. Five are planned and QA 21 is 
 | [06 · QA 3, QA 4 and QA 24](06-table-output.md#acceptance) | Images include every row and disclose narrow layouts. Authors choose columns to sum and see how many rows match their search. Alignment fits the inspector. | Complete |
 | [08 · QA 22, QA 25, QA 26 and Product 6](08-agent-discovery.md#verification) | CLI help works before startup. Agents can discover operations, identify the visible target and report the saved theme. | Complete. Apply a different theme in the editor. |
 | [09 · QA 20, Product 4, QA 23 and Product 3](09-drafts.md#verification) | Duplicates keep their public title. Restored charts have direct links. MCP can copy a pinned revision. A fresh browser can review the latest agent batch. | Complete for one batch on the running server. |
+| [10 · QA 16](10-opendata.md#qa-16) | The Census snapshot kept its axes and credit. MCP import reproduced all 12 rows in the reader CSV. Only approved Studio plans retain the query. | QA 13 live account checks and QA 15 annual gaps. |
 
 After each delivery, update this summary, the [feedback tracker](#feedback-tracker) and the affected RFCs. Resume at the highest-ranked actionable item.
 
@@ -39,7 +44,7 @@ The size estimates cover the first change in each group. Small means a local cha
 | 14 | [06 · Make table images and totals reconcile](06-table-output.md) | Done | QA 3 · Medium | A cropped image can mislead readers. Column selection already exists in OpenChart, so Studio can ship it independently. |
 | 20 | [08 · Make agent setup and commands discoverable](08-agent-discovery.md) | Done | QA 22 · Small | Describing the available commands removes repeated trial calls. Most clients can recover today without losing work. |
 | 24 | [09 · Keep copies separate and review agent edits](09-drafts.md) | Done | QA 20 · Small | Correct public headings before handing a draft to another editor or agent. Keep the review limited to the latest batch. |
-| 29 | [10 · Resume a public-data task and verify its source](10-opendata.md) | Planned | QA 13 · Medium | Setup can strand a draft. The signed-in path is unverified and query retention needs explicit consent. |
+| 29 | [10 · Resume a public-data task and verify its source](10-opendata.md) | In progress | QA 13 · Medium | QA 16 is done. Verify cancellation and expiry for QA 13 with connected providers. QA 15 follows at rank 34. |
 | 31 | [11 · Keep editing controls within reach](11-editor-navigation.md) | Planned | Product 7 · Small | The two Layout controls and the sequence launcher cause detours. Keep the editor's laptop scope. |
 
 **Start** is the rank of the first item in that RFC. Work down the item queue below. The RFC number stays fixed when priorities change. If a dependency blocks one part, continue with the next unblocked item and return to the blocked part after verification.
@@ -80,8 +85,8 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 | 26 | [Product 2](../friction-report.md#product-2) | UX | [07](07-marks.md#product-2) | Use the clicked branch for Highlight and Text. | Done · Clicked Central with Lake first, then verified the highlight and note after sorting, rotation and reload. |
 | 27 | [QA 24](../friction-report.md#24-right-alignment-is-clipped-at-the-default-inspector-width) | UX | [06](06-table-output.md#qa-24) | Fit all four alignment choices in the inspector. | Done |
 | 28 | [Product 5](../friction-report.md#product-5) | UX | [05](05-first-chart.md#product-5) | Show the imported chart and name where each action leads. | Done |
-| 29 | [QA 13](../friction-report.md#13-public-data-setup-saves-a-chart-before-it-has-data-then-loses-the-task) | UX + AX | [10](10-opendata.md#qa-13) | Explain setup, resume pending work and stop empty exports. | Planned |
-| 30 | [QA 16](../friction-report.md#16-the-opendata-handoff-loses-the-recipe-for-reproducing-a-chart) | UX + AX | [10](10-opendata.md#qa-16) | Accept the OpenData handoff and distinguish credit from query history. | Planned |
+| 29 | [QA 13](../friction-report.md#13-public-data-setup-saves-a-chart-before-it-has-data-then-loses-the-task) | UX + AX | [10](10-opendata.md#qa-13) | Explain setup, resume pending work and stop empty exports. | In progress |
+| 30 | [QA 16](../friction-report.md#16-the-opendata-handoff-loses-the-recipe-for-reproducing-a-chart) | UX + AX | [10](10-opendata.md#qa-16) | Accept the OpenData handoff and distinguish credit from query history. | Done · [12-row replay and file checks](../deliver-friction-opendata.md#qa-16-integration-and-evidence) |
 | 31 | [Product 7](../friction-report.md#product-7) | UX | [11](11-editor-navigation.md#product-7) | Distinguish panel arrangement from chart appearance. | Planned |
 | 32 | [Product 10](../friction-report.md#product-10) | UX | [11](11-editor-navigation.md#product-10) | Explain sequence eligibility before opening the dialog. | Planned |
 | 33 | [QA 23](../friction-report.md#23-a-successful-backup-restore-leaves-duplicate-titles-with-no-visible-origin) | UX | [09](09-drafts.md#qa-23) | Identify restored copies without overwriting later work. | Done · Restored both archived charts by ID alongside three existing entries. Removing the last filtered copy revealed the originals. |

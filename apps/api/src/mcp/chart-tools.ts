@@ -94,7 +94,7 @@ export async function listCharts(input: unknown, context: ToolContext): Promise<
           .slice(0, 200)
           .map(
             (meta) =>
-              `${meta.id}  ${meta.title}  ${meta.typeLabel}  revision ${meta.revision}${listStatus(meta.status)}${meta.id === openChart ? '  (visible in the editor)' : ''}`,
+              `${meta.id}  ${meta.title}  ${meta.typeLabel}  revision ${meta.revision}${listStatus(meta.status)}${meta.pendingData ? '  (waiting for data; fill it with replace_data)' : ''}${meta.id === openChart ? '  (visible in the editor)' : ''}`,
           ),
         ...(charts.length > 200 ? [`and ${charts.length - 200} more; narrow with query.`] : []),
       ].join('\n'),

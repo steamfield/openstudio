@@ -17,7 +17,10 @@ import { writeModelChoice } from '../assistant/model-choice';
 import { useAssistant } from '../assistant/useAssistant';
 import { type EditorApi, EditorProvider, useEditor } from '../editor/EditorProvider';
 import type { DatasetSummary, QueryResult } from '../opendata/client';
-import { FIND_DATA_STATE_KEY, type FindDataRequest } from '../opendata/request';
+import { stageOpeningSearch } from '../opendata/opening-search';
+import { pendingOwner } from '../opendata/pending-owner';
+import { forgetPendingRequest, readPendingRequest } from '../opendata/pending-request';
+import type { FindDataRequest } from '../opendata/request';
 import { importedFromResult } from '../opendata/rows';
 import type { ProposedData } from '../opendata/tools';
 import { LIBRARY_DB, openStore } from '../store/open-store';
@@ -89,6 +92,7 @@ export const RESULT: QueryResult = {
 /** Builds a complete proposed plan and its already fetched rows. */
 export function proposedData(): ProposedData {
   return {
+    retrievedAt: '2026-12-02T09:30:00Z',
     proposal: {
       sql: SQL,
       params: [],
@@ -201,10 +205,11 @@ export async function renderFindDataSession({
     </StoreProvider>
   );
   history.replaceState(
-    flagged ? { [FIND_DATA_STATE_KEY]: FIND_REQUEST, unrelated: 'preserved' } : null,
+    flagged ? { unrelated: 'preserved' } : null,
     '',
     chartHash(id, { name: 'data' }),
   );
+  if (flagged) stageOpeningSearch(id, FIND_REQUEST, null);
   const rendered = await render(screen(id));
   const read = () => {
     if (!current) throw new Error('The real editor session has not mounted.');
@@ -218,6 +223,8 @@ export async function renderFindDataSession({
     await cleanup();
     await Promise.all([deleteDB(LIBRARY_DB), deleteDB(THEMES_DB)]);
     localStorage.clear();
+    // A draft's search is kept in tab storage; drop it so the next test starts with none.
+    sessionStorage.clear();
     history.replaceState(null, '', location.pathname);
   });
   return {
@@ -246,10 +253,14 @@ export async function renderFindDataSession({
   };
 }
 
-/** Starts at the actual public-data page, so the app sets history.state after changing the hash. */
-export async function buildFindDataChart() {
+/** Starts at the actual public-data page, including the initial handoff to the editor. */
+export async function buildFindDataChart({ charts }: { charts?: StudioProject[] } = {}) {
   const { renderStudio } = await import('./studio');
-  const studio = await renderStudio({ hash: '#/new/find', viewport: { width: 1280, height: 900 } });
+  const studio = await renderStudio({
+    hash: '#/new/find',
+    viewport: { width: 1280, height: 900 },
+    ...(charts ? { charts } : {}),
+  });
   await studio.getByRole('textbox', { name: 'Search public data', exact: true }).fill(QUESTION);
   await studio.getByRole('button', { name: 'Search', exact: true }).click();
   await studio.getByRole('button', { name: 'Use this dataset', exact: true }).click();
@@ -274,4 +285,19 @@ export async function sendSessionFindData(studio: { read(): { session: Assistant
   await expect.poll(() => studio.read().session.view().readOnly).toBe(false);
   await expect.poll(() => studio.read().session.view().findData?.needs).toBe('send');
   studio.read().session.sendFindData(studio.read().session.view().findData?.request.question ?? '');
+}
+
+/**
+ * Checks that the tab kept `chartId`'s original search, as a draft waiting for data does by
+ * design, removes it, and returns everything else tab storage still holds.
+ */
+export async function tabStorageBesideKeptSearch(chartId: string): Promise<Record<string, string>> {
+  const owner = await pendingOwner({ kind: 'browser' }, null);
+  if (!owner) throw new Error('A browser library always has an owner.');
+  expect(readPendingRequest({ chartId, ...owner })).toEqual({
+    kind: 'found',
+    request: FIND_REQUEST,
+  });
+  forgetPendingRequest(chartId);
+  return Object.fromEntries(Object.entries(sessionStorage));
 }

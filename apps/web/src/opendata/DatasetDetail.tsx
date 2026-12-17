@@ -1,6 +1,7 @@
 /** The selected public dataset in full, with the action that builds a chart. */
 
-import { Button, classes, Notice } from '../ui';
+import { useId } from 'react';
+import { Button, Notice } from '../ui';
 import { CoverageBar } from './CoverageBar';
 import type { DatasetSummary } from './client';
 import { updatedDate } from './updated-date';
@@ -46,6 +47,7 @@ function typeLabel(type: string): string {
 
 /** Renders the selected dataset and its chart action. */
 export function DatasetDetail({ dataset, pending, disabled, failure, onUse }: DatasetDetailProps) {
+  const setupId = useId();
   const updated = dataset.lastUpdated && updatedDate(dataset.lastUpdated);
   const facts = [
     ['Rows', dataset.rows?.toLocaleString('en-US')],
@@ -137,28 +139,26 @@ export function DatasetDetail({ dataset, pending, disabled, failure, onUse }: Da
           </div>
         )}
       </div>
-      <footer
-        className={classes(
-          'grid shrink-0 gap-2 border-t border-line-strong bg-canvas px-6 pb-4',
-          !failure && 'pt-4',
-        )}
-      >
+      <footer className="grid shrink-0 gap-2 border-t border-line-strong bg-canvas px-6 py-4">
+        <p id={setupId} className="type-caption text-muted">
+          This saves a draft. The assistant needs OpenData and a model provider. Nothing goes to the
+          model until you press Send. You can also paste a table without connecting.
+        </p>
         {failure && (
-          // Share the footer boundary with the notice's top rule.
-          <div className="-mt-px">
-            <Notice tone="danger" title="Could not create the chart">
-              {failure}
-            </Notice>
-          </div>
+          <Notice tone="danger" title="Could not create the chart">
+            {failure}
+          </Notice>
         )}
         <div className="justify-self-start">
-          <Button variant="primary" isDisabled={disabled} onPress={onUse}>
+          <Button
+            variant="primary"
+            aria-describedby={setupId}
+            isDisabled={disabled}
+            onPress={onUse}
+          >
             {pending ? 'Creating chart' : 'Use this dataset'}
           </Button>
         </div>
-        <p className="type-caption text-muted">
-          Opens a new chart with the assistant. Nothing is sent to a model until you send it.
-        </p>
       </footer>
     </section>
   );

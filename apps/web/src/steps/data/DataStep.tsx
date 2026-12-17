@@ -2,16 +2,20 @@
 
 import { CHART_TYPE_LABELS } from '@openstudio/core/chart-type';
 import { measureSummary } from '@openstudio/core/chart-types/measure';
+import { isPendingData } from '@openstudio/core/pending-data';
 import { type StudioProject, sourceIdentityField } from '@openstudio/core/project';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
 import { type JSX, useImperativeHandle, useMemo, useState } from 'react';
+import { formatAppRoute } from '../../app/routes';
 import { applyBatchResult, applyOperationResult } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
+import { ResumeFindData, SearchAgain } from '../../opendata/PendingRequestNotice';
 import { svgDataUrl } from '../../shared/svg-data-url';
 import { Section } from '../../ui';
 import { StepFooter } from '../StepFooter';
 import { ColumnNotices } from './ColumnNotices';
 import { DataGrid } from './DataGrid';
+import { DataOrigin } from './DataOrigin';
 import { DataToolbar } from './DataToolbar';
 import { sourceGridColumns } from './grid';
 import { PreparedRows } from './PreparedRows';
@@ -79,7 +83,15 @@ function CurrentChart({ project }: { project: StudioProject }): JSX.Element {
 
 /** The Data grids beside the current chart, recipe and separate samples. */
 export function DataStep(): JSX.Element {
-  const { state, spec, hasData, stalePreparation, brokenStepRef, reviewRecipeRef } = useEditor();
+  const {
+    state,
+    pendingSearch: offer,
+    spec,
+    hasData,
+    stalePreparation,
+    brokenStepRef,
+    reviewRecipeRef,
+  } = useEditor();
   const [reviewing, setReviewing] = useState(false);
   useImperativeHandle(reviewRecipeRef, () => () => setReviewing(true), []);
   const focusRequest = useMemo(
@@ -91,7 +103,7 @@ export function DataStep(): JSX.Element {
   );
   const project = state.history.present;
   const waitingFor = state.findDataRequest;
-  const waiting = waitingFor !== null;
+  const waiting = waitingFor !== null || isPendingData(project);
   usePasteData();
 
   return (
@@ -101,6 +113,14 @@ export function DataStep(): JSX.Element {
         {!waiting && <TableBar />}
         {waitingFor ? (
           <FindingData name={waitingFor.summary.name} />
+        ) : offer ? (
+          <ResumeFindData
+            request={offer.request}
+            onResume={offer.resume}
+            onDiscard={offer.discard}
+          />
+        ) : waiting ? (
+          <SearchAgain href={formatAppRoute({ name: 'new', view: 'find' })} />
         ) : state.dataView === 'source' ? (
           <>
             <ColumnNotices />
@@ -119,6 +139,11 @@ export function DataStep(): JSX.Element {
           {!waiting && (
             <Section title="Recipe" meta={recipeMeta(project.recipe)} focusRequest={focusRequest}>
               <Recipe />
+            </Section>
+          )}
+          {!waiting && project.dataOrigin && (
+            <Section title="Data source" defaultExpanded={false}>
+              <DataOrigin origin={project.dataOrigin} />
             </Section>
           )}
           <Section title="Open a separate sample">

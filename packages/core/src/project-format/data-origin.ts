@@ -1,12 +1,14 @@
 /** Shape check for a project's `dataOrigin`: where its source rows came from. */
 
+import type { QueryParam } from '../assistant/find-data';
 import { ProjectFormatError } from '../errors';
 import { isPlainObject, isStringList } from './fields';
 
 /** `YYYY-MM-DDTHH:MM` followed by anything `Date.parse` accepts (seconds, fraction, zone). */
 const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
-function isQueryParam(value: unknown): boolean {
+/** A scalar that can bind to one query placeholder. */
+export function isQueryParam(value: unknown): value is QueryParam {
   if (typeof value === 'number') return Number.isFinite(value);
   return value === null || typeof value === 'string' || typeof value === 'boolean';
 }

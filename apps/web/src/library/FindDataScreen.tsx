@@ -27,7 +27,7 @@ import { DatasetDetail } from '../opendata/DatasetDetail';
 import { DatasetRow } from '../opendata/DatasetRow';
 import { FindDataPlaceholder } from '../opendata/FindDataPlaceholder';
 import { pendingChartProject } from '../opendata/pending-chart';
-import { FIND_DATA_STATE_KEY, type FindDataRequest } from '../opendata/request';
+import type { FindDataRequest } from '../opendata/request';
 import { type DatasetSearchCache, useDatasetSearch } from '../opendata/use-dataset-search';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { defaultTheme } from '../themes/theme-library';
@@ -55,7 +55,7 @@ export function FindDataScreen({ query, cache }: FindDataScreenProps) {
   const [chartAction, setChartAction] = useState<
     { kind: 'dataset'; ref: string } | { kind: 'paste' }
   >();
-  const startFromPaste = useStartFromPaste((buildProject, options) =>
+  const { startFromPaste, dialog } = useStartFromPaste((buildProject, options) =>
     start(() => {
       setChartAction({ kind: 'paste' });
       return buildProject();
@@ -69,7 +69,7 @@ export function FindDataScreen({ query, cache }: FindDataScreenProps) {
       },
       {
         firstSuggestion: false,
-        historyState: { [FIND_DATA_STATE_KEY]: request },
+        search: request,
       },
     );
   const [text, setText] = useState(query ?? '');
@@ -185,6 +185,7 @@ export function FindDataScreen({ query, cache }: FindDataScreenProps) {
           />
         )}
       </main>
+      {dialog}
     </div>
   );
 }

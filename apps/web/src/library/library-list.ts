@@ -2,7 +2,16 @@
 
 import type { ChartPerson } from '@openstudio/library/chart-person';
 import type { ChartMeta } from '@openstudio/library/types';
+import { chartHash, DEFAULT_ROUTE } from '../app/routes';
 import { personName } from '../charts/store-words';
+
+/** Open a waiting draft on Data, where the author can resume or paste a table. */
+export function libraryChartHash({
+  id,
+  pendingData,
+}: Pick<ChartMeta, 'id' | 'pendingData'>): string {
+  return chartHash(id, pendingData ? { name: 'data' } : DEFAULT_ROUTE);
+}
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

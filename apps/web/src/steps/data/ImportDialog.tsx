@@ -8,6 +8,7 @@ import { type ImportedData, importDelimited } from '@openstudio/core/document';
 import { ImportRefusedError, ProjectFormatError, type Result } from '@openstudio/core/errors';
 import { tableFromCells } from '@openstudio/core/import/table';
 import { isJsonDocument } from '@openstudio/core/new-chart';
+import { chartSnapshot } from '@openstudio/core/opendata/chart-result';
 import { MAX_PROJECT_BYTES } from '@openstudio/core/project';
 import { type JSX, useMemo, useRef, useState } from 'react';
 import { useChartStore } from '../../app/StoreProvider';
@@ -16,6 +17,7 @@ import { storeWords } from '../../charts/store-words';
 import type { ImportOptions } from '../../editor/commands/commands';
 import { useEditor } from '../../editor/EditorProvider';
 import { useSheetChoice } from '../../shared/SheetPicker';
+import { useSnapshotReview } from '../../shared/SnapshotReview';
 import { Button, Dialog, Dropzone, Notice, Select, type SelectOption, TextArea } from '../../ui';
 import { type HeldSheet, HeldSheetCaption, heldSheetLabel } from './HeldSheet';
 import { useReplacement } from './ReplacementColumns';
@@ -69,6 +71,7 @@ function isRefusal(error: unknown): error is Error {
 export function ImportDialog(): JSX.Element {
   const { location } = useChartStore();
   const { state, dispatch, commandDeps, importDocument, importTable } = useEditor();
+  const { review, dialog } = useSnapshotReview();
   const { chooseSheet, sheetPicker } = useSheetChoice();
   const [text, setText] = useState('');
   const [mode, setMode] = useState<ImportMode>('new');
@@ -79,7 +82,8 @@ export function ImportDialog(): JSX.Element {
   const [adoptedDraft, setAdoptedDraft] = useState<string | null>(null);
   const [held, setHeld] = useState<HeldSheet | null>(null);
   const project = state.history.present;
-  const replacing = useMemo(() => mode === 'replace' && !isJsonDocument(text), [mode, text]);
+  const json = useMemo(() => isJsonDocument(text), [text]);
+  const replacing = mode === 'replace' && !json;
   const parsed = useMemo(
     () => (replacing && text.trim() ? previewDelimited(text) : null),
     [replacing, text],
@@ -158,11 +162,12 @@ export function ImportDialog(): JSX.Element {
   }
 
   /** Runs an import command, clearing the dialog on success and showing why on failure. */
-  async function runImport(importing: () => Promise<Result>) {
+  async function runImport(importing: () => Promise<Result | null>) {
     setImporting(true);
     setImportError(null);
     try {
       const result = await importing();
+      if (!result) return;
       if (result.ok) reset();
       else setImportError(result.message);
     } catch (error) {
@@ -178,7 +183,12 @@ export function ImportDialog(): JSX.Element {
   }
 
   function submit() {
-    if (!replacing) return runImport(() => importDocument(text, { mode: 'new', mapping: {} }));
+    if (!replacing)
+      return runImport(async () => {
+        const snapshot = json && chartSnapshot(text);
+        if (snapshot && !(await review(snapshot))) return null;
+        return importDocument(text, { mode: 'new', mapping: {} });
+      });
     if (!replacement?.ready) return;
     if (commandDeps.getState().history.present !== project) {
       setImportError(CHANGED_PROJECT);
@@ -230,8 +240,8 @@ export function ImportDialog(): JSX.Element {
       >
         <fieldset className="grid min-w-0 gap-3" disabled={isImporting}>
           <p>
-            Paste CSV, TSV, an OpenChart spec, or a saved Studio project. JSON opens a new chart.
-            CSV and TSV can replace data in the current design. {storeWords(location).dataPrivacy}
+            Paste CSV, TSV, an OpenData chart, an OpenChart spec or a Studio project. CSV and TSV
+            can replace data in the current design. {storeWords(location).dataPrivacy}
           </p>
           <Dropzone
             title="Drop a file here"
@@ -251,7 +261,16 @@ export function ImportDialog(): JSX.Element {
             placeholder={PASTE_PLACEHOLDER}
           />
           {held && <HeldSheetCaption held={held} onClear={() => changeText('')} />}
-          <Select label="Import action" options={MODE_OPTIONS} value={mode} onChange={changeMode} />
+          {json ? (
+            <p className="type-body-strong">This JSON opens as a separate chart.</p>
+          ) : (
+            <Select
+              label="Import action"
+              options={MODE_OPTIONS}
+              value={mode}
+              onChange={changeMode}
+            />
+          )}
         </fieldset>
         {replacement?.controls}
         {(error || replacement) && (
@@ -263,6 +282,7 @@ export function ImportDialog(): JSX.Element {
         )}
       </div>
       {sheetPicker}
+      {dialog}
     </Dialog>
   );
 }

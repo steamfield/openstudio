@@ -2,6 +2,7 @@
 
 import { beforeAll, expect, it } from 'vitest';
 import { parseAppRoute } from '../app/routes';
+import { SHOW_QUERY_COPY, VIEW_OPENDATA_COPY } from '../opendata/copy';
 import { openStore } from '../store/open-store';
 import { openSentOptions, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import {
@@ -24,13 +25,26 @@ import {
   DATA_LIMITATION_COPY,
   DATA_SHAPING_COPY,
   OPENDATA_KEY_COPY,
-  SHOW_QUERY_COPY,
+  PLAN_PROVENANCE_COPY,
   USE_DATA_COPY,
-  VIEW_OPENDATA_COPY,
 } from './assistant-copy';
 import { openDataNetwork } from './find-data-panel.test-support';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
+
+it('warns when the data service gives no completeness flag', async () => {
+  await findDataKeys();
+  stubFindDataModel(proposalAnswers());
+  stubOpenData({
+    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+    '/v1/query': () => Response.json({ ...RESULT, truncated: undefined }),
+  });
+  const studio = await buildFindDataChart();
+  await sendFindData(studio);
+  const plan = studio.getByRole('region', { name: 'Data plan', exact: true });
+  await expect.element(plan.getByText('Completeness unknown', { exact: true })).toBeVisible();
+  await expect.element(plan.getByRole('button', { name: 'Use this data' })).toBeEnabled();
+});
 
 it('shows progress and the complete plan with an outline and eight rows', async () => {
   await findDataKeys();
@@ -41,6 +55,7 @@ it('shows progress and the complete plan with an outline and eight rows', async 
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   const plan = panel.getByRole('region', { name: 'Data plan', exact: true });
   await expect.element(plan.getByRole('heading', { name: 'Rent by state' })).toBeVisible();
+  await expect.element(plan.getByText('Reported as complete', { exact: true })).toBeVisible();
   await expect.element(plan.getByText('9 rows · 2 columns', { exact: true })).toBeVisible();
   const table = plan.getByRole('grid', { name: 'First 8 rows' });
   await expect.element(table.getByRole('columnheader', { name: 'State' })).toBeVisible();
@@ -78,7 +93,10 @@ it('shows progress and the complete plan with an outline and eight rows', async 
   ]) {
     await expect.element(plan.getByText(sentence, { exact: true })).toBeVisible();
   }
-  await expect.element(plan.getByText(SQL, { exact: true })).not.toBeInTheDocument();
+  await expect.element(plan.getByText(PLAN_PROVENANCE_COPY, { exact: true })).toBeVisible();
+  await plan.getByRole('button', { name: SHOW_QUERY_COPY, exact: true }).click();
+  await expect.element(plan.getByRole('region', { name: 'Query' })).toHaveTextContent(SQL);
+  await expect.element(plan.getByRole('region', { name: 'Parameters' })).not.toBeInTheDocument();
   await expect.element(plan.getByRole('heading', { name: DATA_LIMITATION_COPY })).toBeVisible();
   await expect.element(plan.getByText(DATASET.limitations[0], { exact: true })).toBeVisible();
   await expect
@@ -318,6 +336,11 @@ it('shows parameter values in filter fragments', async () => {
   await expect.element(plan.getByText('Year >= 2020', { exact: true })).toBeVisible();
   await expect.element(plan.getByText("State = 'Iowa'", { exact: true })).toBeVisible();
   await expect.element(plan.getByText("Note <> '?'", { exact: true })).toBeVisible();
+  await plan.getByRole('button', { name: 'Show query', exact: true }).click();
+  await expect.element(plan.getByRole('region', { name: 'Query' })).toHaveTextContent(proposal.sql);
+  await expect
+    .element(plan.getByRole('region', { name: 'Parameters' }))
+    .toHaveTextContent('[42,2020,"Iowa"]');
 });
 
 it('Back to chat leaves an OpenData replacement unapplied and ordinary edits work again', async () => {

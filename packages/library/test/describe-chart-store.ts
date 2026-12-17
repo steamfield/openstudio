@@ -5,7 +5,7 @@ import type { AssistantRecord } from '../src/assistant-record';
 import { deriveMeta } from '../src/derive-meta';
 import { ChartNotFoundError, StaleWriteError } from '../src/errors';
 import type { ChartMeta, ChartStore } from '../src/types';
-import { chartFixture, socialChartFixture } from './chart-fixtures';
+import { chartFixture, pendingChartFixture, socialChartFixture } from './chart-fixtures';
 
 /**
  * Runs the observable chart storage contract against each adapter, comparing optional attribution
@@ -275,6 +275,20 @@ export function describeChartStore(
       expect(await store.purge(200)).toBe(0);
     });
 
+    it('lists a chart waiting for data as pending until a body with data replaces it', async () => {
+      const store = await createStore();
+      const pending = await store.put(pendingChartFixture(), { expectedRevision: null });
+      expect(pending.pendingData).toBe(true);
+      expect(await store.list()).toEqual([pending]);
+      expect(await store.getMeta(pending.id)).toEqual(pending);
+      const filled = await store.put(chartFixture(pending.id), {
+        expectedRevision: pending.revision,
+      });
+      expect(filled.pendingData).toBeUndefined();
+      expect(await store.list()).toEqual([filled]);
+      expect(await store.getMeta(filled.id)).toEqual(filled);
+    });
+
     it('returns copies from put, get, getMeta and list', async () => {
       const store = await createStore();
       const record = chartFixture();
@@ -305,6 +319,7 @@ export function describeChartStore(
           statusReason: 'Wrong reason',
           thumbnail: 'Wrong thumbnail',
           themeId: 'wrong-theme',
+          pendingData: true,
           bytes: 1,
           createdAt: -1,
           updatedAt: -1,
@@ -317,6 +332,20 @@ export function describeChartStore(
           revision: 1,
         });
         expect(stored).toEqual({ meta, body: stored.body });
+      });
+
+      it('marks a body waiting for data as pending even when the caller omits the flag', async () => {
+        const clock = { time: 1_000 };
+        const store = await make({ now: () => clock.time });
+        const { pendingData: _pending, ...meta } = pendingChartFixture().meta;
+        const stored = await store.put({ ...pendingChartFixture(), meta });
+        const { body } = (await store.get(stored.id))!;
+        expect(stored).toEqual({
+          ...deriveMeta(stored.id, body, null, clock.time),
+          ...options?.attribution,
+          revision: 1,
+        });
+        expect(stored.pendingData).toBe(true);
       });
 
       it('advances revision and retains creation time when a later body replaces the first', async () => {

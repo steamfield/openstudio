@@ -1,8 +1,9 @@
 /** Covers read_chart, list_charts and list_chart_types results. */
 import { expect, test } from 'bun:test';
 import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
-import { newChartFromText } from '@openstudio/core/new-chart';
+import { newChartFromText, pendingTableProject } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
+import { serializeProject } from '@openstudio/core/project';
 import { filteredPublication } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { ChartNotFoundError } from '@openstudio/library/errors';
@@ -220,6 +221,51 @@ test('read_chart withholds identity values while exposing prepared rows', async 
         'Revision: 1',
         chartLinkLine(context.origin, 'chart-1'),
       ),
+    );
+  } finally {
+    await client.close();
+  }
+});
+
+test('list_charts says a chart is waiting for data until replace_data fills it', async () => {
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    await saveChart(context, 'pending', pendingTableProject('HUD Fair Market Rents'), {
+      expectedRevision: null,
+    });
+    const waiting =
+      'pending  HUD Fair Market Rents  Table  revision 1  (waiting for data; fill it with replace_data)';
+    expect(clean(await client.callTool({ name: 'list_charts', arguments: {} }))).toEqual(
+      textResult(`1 chart\n${waiting}`),
+    );
+    expect(
+      clean(await client.callTool({ name: 'list_charts', arguments: { query: 'hud' } })),
+    ).toEqual(textResult(`1 chart\n${waiting}`));
+    expect(
+      clean(await client.callTool({ name: 'list_charts', arguments: { query: 'census' } })),
+    ).toEqual(textResult('No charts match "census".'));
+    const filled = await client.callTool({
+      name: 'replace_data',
+      arguments: { id: 'pending', csv, image: false },
+    });
+    expect(filled.isError).toBeFalsy();
+    expect(clean(await client.callTool({ name: 'list_charts', arguments: {} }))).toEqual(
+      textResult('1 chart\npending  HUD Fair Market Rents  Table  revision 2'),
+    );
+  } finally {
+    await client.close();
+  }
+});
+
+test('list_charts makes no readiness claim for a row stored before the flag', async () => {
+  const { client, store } = await mcpClient({ era: 'modern' });
+  try {
+    const project = pendingTableProject('HUD Fair Market Rents');
+    const body = serializeProject(project);
+    const { pendingData: _pending, ...legacy } = deriveMeta('legacy', body, null, 100);
+    await store.put({ meta: legacy, body });
+    expect(clean(await client.callTool({ name: 'list_charts', arguments: {} }))).toEqual(
+      textResult('1 chart\nlegacy  HUD Fair Market Rents  Table  revision 1'),
     );
   } finally {
     await client.close();

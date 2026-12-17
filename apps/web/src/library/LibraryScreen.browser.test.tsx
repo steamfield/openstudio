@@ -1,5 +1,6 @@
 /** Exercises the library against the real browser store. */
 
+import { pendingTableProject } from '@openstudio/core/new-chart';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
@@ -371,4 +372,24 @@ test('a download of a chart removed in another tab says it is gone, without the 
       'Could not download the chart. This chart is no longer in this browser. Refresh the list.',
     );
   expect(files).toEqual([]);
+});
+
+test.each([
+  undefined,
+  'local',
+] as const)('a chart waiting for data says so on its row and a chart with data does not (%s)', async (store) => {
+  const studio = await renderStudio({
+    store,
+    hash: '#/',
+    charts: [pendingTableProject('HUD Fair Market Rents')],
+    project: chartProject('bar', { title: 'Rent by state' }),
+  });
+  const rows = studio.getByRole('main').getByRole('listitem');
+  const pending = rows.filter({ hasText: 'HUD Fair Market Rents' });
+  await expect.element(pending.getByText('Waiting for data', { exact: true })).toBeVisible();
+  const filled = rows.filter({ hasText: 'Rent by state' });
+  await expect.element(filled.getByRole('link', { name: 'Rent by state' })).toBeVisible();
+  await expect
+    .element(filled.getByText('Waiting for data', { exact: true }))
+    .not.toBeInTheDocument();
 });

@@ -96,6 +96,52 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 
 Agents change charts with the same operations as the in-app assistant, and `change_chart` accepts only the ones the assistant may use. Anything the agent makes can be opened and edited by hand, and anything you make can be changed by the agent.
 
+## Bring an OpenData result into Studio
+
+OpenData's `query_sql` returns column names and arrays of values. Studio's `create_chart` and `replace_data` take one object per row. Check the result before pairing the values with their names. Duplicate headings would overwrite a value, and a short row could move a figure under the wrong heading.
+
+```js
+function studioRows(result) {
+  const { columns, rows, rowCount, truncated } = result
+  if (!Array.isArray(columns) || !columns.length ||
+      columns.some(name => typeof name !== 'string' || !name.trim()) ||
+      new Set(columns.map(name => name.trim())).size !== columns.length) {
+    throw new Error('Give each column a distinct, nonempty name in the query.')
+  }
+  if (!Array.isArray(rows) || !rows.length || rows.length > 20000 ||
+      truncated === true || (rowCount != null && rowCount !== rows.length)) {
+    throw new Error('Request a complete, nonempty result of at most 20,000 rows.')
+  }
+  const scalar = value => value === null || typeof value === 'string' ||
+    typeof value === 'boolean' || Number.isFinite(value)
+  return rows.map(row => {
+    if (!Array.isArray(row) || row.length !== columns.length || !row.every(scalar)) {
+      throw new Error('Check the number and type of values in each row.')
+    }
+    return Object.fromEntries(columns.map((name, i) => [name, row[i]]))
+  })
+}
+```
+
+Show the author the dataset, row count and a few rows. If `truncated` is absent, completeness is unknown. Ask the author to verify the selection. Pass `{ rows: studioRows(result), type: 'table' }` to `create_chart` to inspect every column first. The whole MCP request must fit in 4 MiB. Studio also limits the expanded CSV to 5 MB. Narrow the query if necessary.
+
+With the author's approval, use the returned ID and revision for this `change_chart` batch. Put the source text first so the link has a label. This example describes the [ACS income dataset](https://tryopendata.ai/datasets/census/median-household-income) and the observations selected for the chart.
+
+```json
+{
+  "id": "replace-with-chart-id",
+  "revision": 1,
+  "operations": [
+    {"name":"text.set","input":{"key":"source","text":"U.S. Census Bureau, ACS median household income in current dollars, Maryland and Utah, 2018–2024 (2020 unavailable)"}},
+    {"name":"text.setSourceLink","input":{"href":"https://tryopendata.ai/datasets/census/median-household-income"}}
+  ]
+}
+```
+
+Inspect the field types, sample and credit with `read_chart` and the drawing with `check_chart`. Studio reads keyed rows like CSV, so the year values in this example become dates. Compare the reader CSV with the requested observations. A reader credit is public. Leave SQL, parameter values and credentials out of the credit. Keyed rows do not carry query history.
+
+For a chart already drawn by OpenData's `openchart`, paste the complete JSON result with `spec` and `data` into **New chart**. Review the sample, credit and completeness, then choose **Create snapshot**. Studio keeps the drawing and rows. To save a query for later review, use **Search public data** and review the data plan in Studio.
+
 ## Make an alternate without changing the original
 
 Use `read_chart` to get the source ID and revision. Send both to `duplicate_chart`. Omit `operations` to keep the public title and all the chart settings. To try a different headline on the copy, send a batch like this one.
@@ -135,6 +181,12 @@ Suppose a horizontal bar chart shows 8,700 visits to Central and 6,700 to Valley
 ```
 
 A text note uses both coordinates. Older calls can still supply `axis` as `"x"` or `"y"`. A reference line or range requires it. Check the preview, then send the same request to `change_chart` to save both edits together. If the revision changed, read the chart again before deciding whether the note still fits.
+
+## Fill a chart that is waiting for data
+
+Choosing a public dataset creates a draft. `list_charts` marks it as waiting for data. Older listings can lack the marker, so use `read_chart` to check the draft and get its ID and revision. The placeholder has no observations. Checks, renders and calculations pause until the first import.
+
+If the author provides a table, call `replace_data` with the ID, revision and CSV. The first import takes every column. Omit mapping and column choices. The author can also finish setup in the Data step. The listing does not include their private search question.
 
 ## Replace source data
 

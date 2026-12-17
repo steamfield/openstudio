@@ -63,12 +63,27 @@ it('stops the data run inside its panel and disables Retry in a viewer', async (
   await expect.element(retry).toBeDisabled();
 });
 
-it('the plan reports imported rows and formats inferred numeric fields', async () => {
+it('cannot approve nine rows when the service claims to have supplied 999', async () => {
+  await findDataKeys();
+  const reply = 'Please check the number of rows.';
+  stubFindDataModel([proposalAnswers()[1], () => modelText(reply)]);
+  stubOpenData({
+    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+    '/v1/query': () => Response.json({ ...RESULT, row_count: 999 }),
+  });
+  const studio = await buildFindDataChart();
+  await sendFindData(studio);
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await expect.element(panel.getByText(reply)).toBeVisible();
+  await expect.element(panel.getByRole('button', { name: USE_DATA_COPY })).not.toBeInTheDocument();
+});
+
+it('the plan counts returned rows without a declared total and formats inferred numeric fields', async () => {
   await findDataKeys();
   stubFindDataModel(proposalAnswers());
   stubOpenData({
     '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
-    '/v1/query': () => Response.json({ ...RESULT, row_count: 999, types: ['VARCHAR', 'INT'] }),
+    '/v1/query': () => Response.json({ ...RESULT, types: ['VARCHAR', 'INT'] }),
   });
   const studio = await buildFindDataChart();
   await sendFindData(studio);

@@ -1,6 +1,7 @@
 /** Provides the signed-in member's account actions in library and admin top bars. */
 import { useEffect, useState } from 'react';
 import { useAccount, useAccountsApi } from '../../accounts/use-account';
+import { forgetPendingSearches } from '../../opendata/pending-request';
 import { Button, Icon, Menu, type MenuSection, Notice } from '../../ui';
 import { AssistantUsage } from './AssistantUsage';
 import { PasswordDialog } from './PasswordDialog';
@@ -40,6 +41,7 @@ export function AccountMenu() {
       setSigningOut(false);
       return;
     }
+    forgetPendingSearches();
     window.location.assign('/sign-in');
   }
   const sections: MenuSection[] = [

@@ -11,7 +11,7 @@ import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors'
 import { MAX_PROJECT_BYTES, parseProject } from '@openstudio/core/project';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { ChartNotFoundError, StaleWriteError, StoreFullError } from '@openstudio/library/errors';
-import { chartFixture } from '@openstudio/library/test/chart-fixtures';
+import { chartFixture, pendingChartFixture } from '@openstudio/library/test/chart-fixtures';
 import { describeChartStore } from '@openstudio/library/test/describe-chart-store';
 import { createFileStore, type FileStore, type FileStoreFs } from '../../src/file-store/file-store';
 import { readIndex } from '../../src/file-store/index-file';
@@ -305,6 +305,38 @@ for (const corruption of [
     expect(index?.charts['chart-1'].meta.revision).toBe(1);
   });
 }
+
+test('a reopened folder lists a chart waiting for data from its index without reading the body', async () => {
+  const folder = await temp();
+  const store = await open(folder);
+  const pending = await store.put(pendingChartFixture());
+  await store.close();
+  await fs.chmod(chartPath(folder), 0o000);
+  permissions.push(chartPath(folder));
+  const reopened = await open(folder);
+  expect(await reopened.list()).toEqual([pending]);
+  expect(pending.pendingData).toBe(true);
+});
+
+test('an indexed row from before the flag claims nothing until the next save derives it', async () => {
+  const folder = await temp();
+  const store = await open(folder);
+  const pending = await store.put(pendingChartFixture());
+  await store.close();
+  const index = await readIndex(folder);
+  if (!index) throw new Error('Missing index');
+  const { pendingData: _pending, ...legacy } = index.charts['chart-1'].meta;
+  index.charts['chart-1'].meta = legacy;
+  await fs.writeFile(join(folder, '.openstudio/library.json'), JSON.stringify(index));
+  const reopened = await open(folder);
+  const { pendingData: _flag, ...unflagged } = pending;
+  const listed = await reopened.list();
+  expect(listed).toEqual([unflagged]);
+  expect(listed[0].pendingData).toBeUndefined();
+  const saved = await reopened.put(pendingChartFixture(), { expectedRevision: pending.revision });
+  expect(saved.pendingData).toBe(true);
+  expect((await readIndex(folder))?.charts['chart-1'].meta.pendingData).toBe(true);
+});
 
 test('an unchanged indexed list reads no chart bodies', async () => {
   const folder = await temp();

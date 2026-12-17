@@ -42,7 +42,7 @@ export function Dropzone({ onFile, onChoose }: DropzoneProps) {
             {over ? 'Drop to import' : 'Paste a table or drop a file'}
           </h2>
           <p className="text-ink-2 text-[13px] leading-[18px]">
-            Copy cells from a spreadsheet and paste them here, or anywhere on this page.
+            Paste spreadsheet cells or an OpenData chart here or anywhere on this page.
           </p>
         </div>
         <textarea

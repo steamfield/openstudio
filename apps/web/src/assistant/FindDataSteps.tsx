@@ -1,7 +1,8 @@
 /** Progress sentences and the queries the author may inspect. */
+
+import { SHOW_QUERY_COPY } from '../opendata/copy';
 import { inlineQueryParams, sandboxUrl } from '../opendata/sandbox-link';
 import { CodeBlock, Disclosure } from '../ui';
-import { SHOW_QUERY_COPY } from './assistant-copy';
 import type { FindDataStep } from './assistant-session';
 
 export interface FindDataStepsProps {

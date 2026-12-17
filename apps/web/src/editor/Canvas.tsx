@@ -240,7 +240,7 @@ function useReaderSelection(resets: number): {
 
 /** The desk with its toolbar, the paper holding the chart, and the observation details. @throws Never. */
 export function Canvas({ isHidden, column }: CanvasProps): JSX.Element {
-  const { state, spec, previewSpec, route, previewRef, dispatch } = useEditor();
+  const { state, spec, previewSpec, route, previewRef, dispatch, hasData } = useEditor();
   const social = state.social.enabled;
   const canvasRef = useRef<HTMLElement>(null);
   const paperRef = useRef<HTMLElement>(null);
@@ -483,7 +483,7 @@ export function Canvas({ isHidden, column }: CanvasProps): JSX.Element {
               </div>
             </div>
           </div>
-          {canvasInteraction(route, previewSpec, spec) === 'read' && (
+          {hasData && canvasInteraction(route, previewSpec, spec) === 'read' && (
             <div className="min-w-0">
               <ObservationDetails
                 selection={selection.current}

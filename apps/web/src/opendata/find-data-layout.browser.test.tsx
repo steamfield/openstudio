@@ -104,6 +104,11 @@ test('columns scroll on their own and the action stays in view for long and spar
   const top = heading.element().getBoundingClientRect().top;
   const action = studio.getByRole('button', { name: 'Use this dataset' });
   expectInViewport(action.element());
+  await expect
+    .element(action)
+    .toHaveAccessibleDescription(
+      'This saves a draft. The assistant needs OpenData and a model provider. Nothing goes to the model until you press Send. You can also paste a table without connecting.',
+    );
   const actionTop = action.element().getBoundingClientRect().top;
   const last = studio.getByRole('option', { name: datasets[9].name, exact: true });
   expect(last.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
@@ -148,7 +153,7 @@ test('columns scroll on their own and the action stays in view for long and spar
     .element(detail.getByRole('heading', { name: 'Sparse data', exact: true }))
     .toBeVisible();
   expect(detail.element().textContent).toBe(
-    'Sparse dataFREDView on OpenDataUse this datasetOpens a new chart with the assistant. Nothing is sent to a model until you send it.',
+    'Sparse dataFREDView on OpenDataThis saves a draft. The assistant needs OpenData and a model provider. Nothing goes to the model until you press Send. You can also paste a table without connecting.Use this dataset',
   );
   expectInViewport(action.element());
   expect(action.element().getBoundingClientRect().top).toBe(actionTop);
@@ -193,12 +198,12 @@ test('a create-chart failure stays beside the action while the results list is a
   const captionRect = studio
     .getByRole('region', { name: 'Dataset detail' })
     .getByText(
-      'Opens a new chart with the assistant. Nothing is sent to a model until you send it.',
+      'This saves a draft. The assistant needs OpenData and a model provider. Nothing goes to the model until you press Send. You can also paste a table without connecting.',
       { exact: true },
     )
     .element()
     .getBoundingClientRect();
-  expect(captionRect.top - actionRect.bottom).toBeGreaterThanOrEqual(8);
+  expect(noticeRect.top - captionRect.bottom).toBeGreaterThanOrEqual(8);
   expect(noticeRect.left).toBeGreaterThanOrEqual(detailRect.left);
   expect(noticeRect.right).toBeLessThanOrEqual(detailRect.right);
   expect(log.mock.calls.map(([message]) => message)).toEqual(['Could not create the chart.']);

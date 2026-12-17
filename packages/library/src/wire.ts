@@ -105,6 +105,7 @@ function isChartMeta(value: unknown): value is ChartMeta {
     ['statusReason', 'thumbnail', 'themeId'].every(
       (key) => value[key] === undefined || typeof value[key] === 'string',
     ) &&
+    (value.pendingData === undefined || typeof value.pendingData === 'boolean') &&
     (value.deletedAt === undefined || typeof value.deletedAt === 'number') &&
     (value.createdBy === undefined || isChartPerson(value.createdBy)) &&
     (value.updatedBy === undefined || isChartPerson(value.updatedBy))

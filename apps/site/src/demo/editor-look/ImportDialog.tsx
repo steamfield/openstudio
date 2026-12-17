@@ -146,8 +146,9 @@ export function ImportDialog(props: ImportDialogProps) {
       </div>
       <div ref={body} data-import-body="" className="grid min-h-0 gap-3 overflow-auto px-4 pb-4">
         <p>
-          Paste CSV, TSV, an OpenChart spec, or a saved Studio project. JSON opens a new chart. CSV
-          and TSV can replace data in the current design. Your data stays in this browser.
+          Paste CSV, TSV, an OpenData chart, an OpenChart spec or a Studio project. JSON opens a new
+          chart. CSV and TSV can replace data in the current design. Your data stays in this
+          browser.
         </p>
         <div className="border-line-strong grid justify-items-center gap-2 border border-dashed px-4 py-6">
           <p className="font-display text-xl leading-[26px] font-medium text-ink">

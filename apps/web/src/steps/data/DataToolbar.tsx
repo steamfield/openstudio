@@ -108,7 +108,9 @@ export function DataToolbar({ waiting }: { waiting: boolean }): JSX.Element {
     <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2">
       <Button
         variant="secondary"
-        onPress={() => dispatch({ type: 'dialogOpened', dialog: 'import' })}
+        onPress={() =>
+          dispatch({ type: 'dialogOpened', dialog: 'import', importDraft: waiting ? '' : null })
+        }
       >
         Import data
       </Button>

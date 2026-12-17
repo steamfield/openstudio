@@ -143,7 +143,9 @@ it('builds an empty table with no columns and no rows block', () => {
   const { data: _data, ...settings } = project.spec;
   expect(settings).toEqual({ type: 'table', columns: [] });
   expect(buildAssistantContext(project, { sendRows: true })).toEqual({
-    settings,
+    settings: {},
+    preparationProblem:
+      'Waiting for data. Go to the Data step to continue setup or import a table.',
     columns: [],
     recipe: [],
   });

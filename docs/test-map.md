@@ -31,7 +31,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | Publish: image, embed and data | `packages/embed/src`, `packages/embed/test`, `packages/core/src` (`embed-*`, `export-options*`, `shipped-data`, `publication`), `packages/core/src/render-report` | `apps/web/src/steps/publish`, `apps/web/src/editor/commands` (`image-export-*`, `embed-maps`) | `apps/api/tests/mcp` (`chart-tools-read`) | `e2e/local-mode.spec.ts` (MCP and actual downloads), `e2e/embed.spec.ts`, `e2e/embed-themes.spec.ts`, `e2e/table-export.spec.ts` |
 | Themes and fonts | `packages/core/src/theme`, `apps/web/src/store` (`theme-contract`) | `apps/web/src/theme-editor`, `apps/web/src/themes` | `apps/api/tests/theme-store`, `apps/api/tests/theme-routes`, `apps/api/tests/http-theme-store` | `e2e/themes.spec.ts`, `e2e/theme-files.spec.ts` |
 | The assistant | `packages/assistant/src`, `packages/assistant/src/adapters`, `packages/assistant/eval`, `packages/core/src/assistant` | `apps/web/src/assistant`, `apps/web/src/admin/assistant` | `apps/api/tests/assistant-proxy` | `e2e/assistant-*.spec.ts` |
-| Find public data (OpenData) | `packages/core/src/opendata`, `apps/web/src/opendata` (`client-*`, `tools-*`) | `apps/web/src/opendata`, `apps/web/src/assistant` (`find-data-*`) | | `e2e/opendata-connect.spec.ts` |
+| Find public data (OpenData) | `packages/core/src/opendata`, `apps/web/src/opendata` (`client-*`, `tools-*`) | `apps/web/src/opendata`, `apps/web/src/assistant` (`find-data-*`), `apps/web/src/library`, `apps/web/src/steps/data`, `apps/web/src/steps/publish` | `apps/api/tests/mcp` (`pending-data`, `chart-tools-read`), shared store contract | `e2e/opendata-connect.spec.ts`, `e2e/accounts.spec.ts` (private search after sign-out or a session change) |
 | MCP server | | | `apps/api/tests/mcp` | |
 | Accounts, members and admin | | `apps/web/src/accounts`, `apps/web/src/admin`, `apps/web/src/library/account-menu` | `apps/api/tests/accounts`, `apps/api/tests/routes/accounts`, `apps/api/tests/pages`, `apps/api/tests/presence` | `e2e/accounts.spec.ts`, `e2e/account-pages.spec.ts`, `e2e/account-menu.spec.ts` |
 | Local server, CLI and release | | | `apps/api/tests/cli`, `apps/api/tests/local-mode`, `apps/api/tests/http`, `apps/api/tests/release`, `apps/api/tests/docker` | `e2e/local-mode.spec.ts` |
@@ -52,7 +52,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `packages/core/src/evaluation` | Assistant evaluation cases and their runner. |
 | `packages/core/src/geography` | Matching places to regions and Region id keys, map data checks (`data-checks-*`), coverage (`map-data`) and legend values (`colored-rows`), attaching and saving bundled boundaries (`reference-*`), the feature index and shipped keys. |
 | `packages/core/src/import` | Importing delimited and pasted tables, and import limits. |
-| `packages/core/src/opendata` | OpenData SQL query outlines. |
+| `packages/core/src/opendata` | OpenData SQL query outlines and chart result validation. |
 | `packages/core/src/operations` | Every operation, one family per file prefix: `map-*`, `columns-*`, `annotat*`, `axis-*`, `refine-*`, `recipe-*`, `should-*`, `source-*`, `table-*`, chart type, layout, publish, plus `apply` and refusals. |
 | `packages/core/src/project-format` | Parsing, migrating (v1, render) and saving project files, annotation ids, data origin and source reading. |
 | `packages/core/src/reading` | Reading cells and columns: dates, numbers, alternatives, column detection, summary and usage. |
@@ -98,7 +98,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/web/src/editor/canvas` | The chart preview: zoom, resize, clicked marks, selection, focus, observations, the repeats banner, renderer identity and symbol names. |
 | `apps/web/src/editor/commands` | Running operations and commands: `one-path` (the single writer), the assistant call, boundary presses, image export of maps, embed maps, importing, repeat fixes and the seeded theme. |
 | `apps/web/src/editor/state` | The editor reducer (Node): document, UI and saving, assistant, per-chart reset, personal size persistence, boundaries attached, selectors and source data. |
-| `apps/web/src/library` | The library and new-chart screens, backup of projects and themes, import links, public titles, same-title copies, thumbnails, notices and locked charts. |
+| `apps/web/src/library` | The library and new-chart screens, backup of projects and themes, OpenData snapshot review, import links, public titles, same-title copies, thumbnails, notices and locked charts. |
 | `apps/web/src/library/account-menu` | The account menu: password, tokens and assistant usage. |
 | `apps/web/src/opendata` | The OpenData client and host tools (Node, `client-*`, `tools-*`), Find public data (`find-data-screen-*`, `find-data-search-*`), connecting and sandbox links. |
 | `apps/web/src/steps` | The shared text field and field options used by every step. |

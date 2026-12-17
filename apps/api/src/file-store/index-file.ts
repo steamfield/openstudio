@@ -38,6 +38,7 @@ const metaSchema = z.object({
   status: z.enum(['ok', 'damaged', 'newer']),
   statusReason: z.string().optional(),
   themeId: z.string().optional(),
+  pendingData: z.boolean().optional(),
   deletedAt: z.number().optional(),
 });
 const indexSchema = z.object({

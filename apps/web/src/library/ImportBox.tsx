@@ -66,7 +66,7 @@ export function ImportBox({ pending, onText, onFile }: ImportBoxProps) {
                 {isDropTarget ? 'Drop to import' : 'Paste a table or drop a file'}
               </h2>
               <p className="type-body text-ink-2">
-                Copy cells from a spreadsheet and paste them here, or anywhere on this page.
+                Paste spreadsheet cells or an OpenData chart here or anywhere on this page.
               </p>
             </div>
             <TextArea
