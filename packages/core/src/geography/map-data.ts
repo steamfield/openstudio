@@ -104,11 +104,16 @@ function fieldTypesOf(project: StudioProject): FieldTypes {
   );
 }
 
-/** Readings already worked out, per project, then loaded set (`NO_SET` for none), then others. */
-const readings = new WeakMap<StudioProject, WeakMap<object, WeakMap<object, MapDataReading>>>();
+interface CachedReading {
+  name: string | undefined;
+  keyParts: LoadedGeography['keyParts'] | undefined;
+  base: MapDataReading;
+  suggestions: WeakMap<readonly FeatureIndex[], MapDataReading>;
+}
+
+/** The attached and catalog sets share an index even when their geo settings differ. */
+const readings = new WeakMap<StudioProject, WeakMap<object, CachedReading>>();
 const NO_SET = {};
-/** The others key while the other sets' names load: the report has no near matches yet. */
-const NO_OTHERS: readonly FeatureIndex[] = [];
 
 /**
  * The match report and data checks for `project`'s map against `geography`, the set it names once
@@ -127,28 +132,42 @@ export function mapDataOf(
   geography: LoadedGeography | undefined,
   others?: readonly FeatureIndex[],
 ): MapDataReading {
-  const bySet = readings.get(project) ?? new WeakMap();
+  const index = geography ? featureIndex(geography.geo) : undefined;
+  const bySet = readings.get(project) ?? new WeakMap<object, CachedReading>();
   readings.set(project, bySet);
-  const byOthers = bySet.get(geography ?? NO_SET) ?? new WeakMap<object, MapDataReading>();
-  bySet.set(geography ?? NO_SET, byOthers);
-  const known = byOthers.get(others ?? NO_OTHERS);
+  let cached = bySet.get(index ?? NO_SET);
+  if (!cached || cached.name !== geography?.name || cached.keyParts !== geography?.keyParts) {
+    cached = {
+      name: geography?.name,
+      keyParts: geography?.keyParts,
+      base: readMapData(project, geography, index),
+      suggestions: new WeakMap(),
+    };
+    bySet.set(index ?? NO_SET, cached);
+  }
+
+  // Only the suggestions depend on the other sets. Loading them never rereads a table cell.
+  const { base, suggestions } = cached;
+  if (!others || !index || !base.report) return base;
+  const known = suggestions.get(others);
   if (known) return known;
-  const reading = readMapData(project, geography, others);
-  byOthers.set(others ?? NO_OTHERS, reading);
+  const match = regionKeyMatch(project);
+  if (!match) return base;
+  const reading = { ...base, report: withNearMatches(base.report, match, index, others) };
+  suggestions.set(others, reading);
   return reading;
 }
 
-/** {@link mapDataOf} worked out afresh. */
+/** The checks, coverage and match report shared by every view of this set. */
 function readMapData(
   project: StudioProject,
   geography: LoadedGeography | undefined,
-  others: readonly FeatureIndex[] | undefined,
+  index: FeatureIndex | undefined,
 ): MapDataReading {
   const map = mapOf(project.spec);
   if (!map) return { report: undefined, issues: [] };
   // A symbol map placed by coordinates keeps its match for a return to regions, unused till then.
   const match = regionKeyMatch(project);
-  const index = geography ? featureIndex(geography.geo) : undefined;
   const issues = mapDataChecks({
     rows: map.data,
     fields: fieldTypesOf(project),
@@ -165,9 +184,8 @@ function readMapData(
   });
   if (!index || !match || !geography) return { report: undefined, issues };
   const matched = matchRegions(map.data, match, index);
-  const report = others ? withNearMatches(matched.report, match, index, others) : matched.report;
   return {
-    report,
+    report: matched.report,
     issues,
     ...(!map.points &&
       !map.encoding.time && { coverage: coverageOf(project, map, geography, matched) }),

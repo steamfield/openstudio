@@ -5,6 +5,7 @@ import { callRef } from '@openstudio/core/assistant/call-ref';
 import { assistantReplyLabel } from '@openstudio/core/assistant/labels';
 import { formatRef } from '@openstudio/core/chart-ref';
 import { attachedGeographyOf, mapDataOf } from '@openstudio/core/geography/map-data';
+import { regionKeyMatch } from '@openstudio/core/geography/predicates';
 import { recordOperation } from '@openstudio/core/history';
 import { applyOperation, applyOperations } from '@openstudio/core/operations/apply';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
@@ -158,7 +159,8 @@ export function applyOperationResult(
 
 /** A refresh can reintroduce spellings the author corrected before summarizing. */
 function withMapReplacementNotice(result: OperationResult): OperationResult {
-  if (!result.ok || !result.project.geography || preparationProblem(result.project)) return result;
+  if (!result.ok || !regionKeyMatch(result.project) || preparationProblem(result.project))
+    return result;
   const geography = attachedGeographyOf(result.project);
   const duplicate =
     geography &&

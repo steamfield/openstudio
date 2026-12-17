@@ -1,7 +1,9 @@
 import { ProjectFormatError } from '@openstudio/core/errors';
+import { withoutBundledGeometry } from '@openstudio/core/geography/reference';
 import { tableFromCells } from '@openstudio/core/import/table';
 import { tableProject } from '@openstudio/core/new-chart';
 import { replaceSource } from '@openstudio/core/project';
+import { pastedTable, symbolMapOf } from '@openstudio/core/test/fixtures/symbol-map-tables';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { createMemoryStore } from '@openstudio/library/memory-store';
@@ -87,6 +89,38 @@ describe('importTable', () => {
       { type: 'imported' },
     ]);
     expect(navigated).toEqual([{ name: 'data' }]);
+  });
+
+  it('refreshes a coordinate map without sending the author to Match while boundaries load', async () => {
+    const project = withoutBundledGeometry(
+      symbolMapOf(
+        pastedTable([
+          { City: 'Austin', Lat: 30.27, Lon: -97.74, Visits: 120 },
+          { City: 'Columbus', Lat: 39.96, Lon: -83, Visits: 80 },
+        ]),
+      ),
+    );
+    const imported = tableFromCells(
+      [
+        ['City', 'Lat', 'Lon', 'Visits'],
+        ['Austin', 30.27, -97.74, 155],
+      ],
+      counter(),
+    );
+    const mapping = { City: 'City', Lat: 'Lat', Lon: 'Lon', Visits: 'Visits' };
+    const { commands, dispatched } = commandsOver(project);
+    await expect(commands.importTable(imported, { mode: 'replace', mapping })).resolves.toEqual({
+      ok: true,
+      value: undefined,
+    });
+    expect(dispatched).toEqual([
+      {
+        type: 'operationApplied',
+        project: replaceSource(project, imported, mapping),
+        label: 'Replace data',
+      },
+      { type: 'imported' },
+    ]);
   });
 
   it('keeps the dialog open with the reason when the replace is refused, and changes nothing', async () => {

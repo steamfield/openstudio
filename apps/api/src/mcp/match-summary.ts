@@ -154,21 +154,22 @@ export function matchSummary(project: StudioProject): string | undefined {
   const geography = attachedGeographyOf(project);
   if (match && !geography) return 'Map checks incomplete. Load the boundaries and try again.';
   const { rows } = withheldColumns(project);
-  if (match?.columns.some((column) => rows.has(column)))
-    return 'Place names are withheld. Ask the author to review Match in Visualize → Refine.';
   const { report, issues, coverage } = mapDataOf(project, geography);
   const lines: string[] = [];
-  if (match && report) {
+  if (match?.columns.some((column) => rows.has(column))) {
+    if (coverage) lines.push(coverageSentence(coverage));
+    lines.push('Place names are withheld. Ask the author to review Match in Visualize → Refine.');
+  } else if (match && report) {
     const index = featureIndex(map.geo);
     const names = new Map(index.features.map(({ id, name }) => [id, name]));
     const details = nearFirstFew(report, match, index);
     const repeated = issues.some(duplicateIssue);
     lines.push(matchLine(repeated ? details : { ...details, duplicates: [] }, names, coverage));
   }
-  for (const issue of issues) {
-    // Match details above include candidate ids and name the supported repair for each collision.
-    if (report && (issue.code === 'partly-matched' || duplicateIssue(issue))) continue;
-    lines.push(issueText(issue, rows));
-  }
+  // The match details above already cover missing names and duplicate regions.
+  const remaining = report
+    ? issues.filter((issue) => issue.code !== 'partly-matched' && !duplicateIssue(issue))
+    : issues;
+  lines.push(...remaining.map((issue) => issueText(issue, rows)));
   return lines.length ? lines.join('\n') : undefined;
 }

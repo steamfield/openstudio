@@ -31,6 +31,83 @@ const PARTLY_MATCHED = {
 };
 
 describe('mapDataOf', () => {
+  it('reuses prepared checks across attached and catalog boundaries when suggestions arrive', () => {
+    const original = choroplethProject({
+      rows: [
+        { State: 'Texs', Rate: 7 },
+        { State: 'Ohio', Rate: 4 },
+      ],
+    });
+    const map = mapIn(original);
+    // Bound the work by cells read, independent of machine speed. All three views read the same project.
+    let reads = 0;
+    const data = map.data.map((row) => ({
+      ...row,
+      get Rate() {
+        reads++;
+        return row.Rate;
+      },
+    }));
+    const project = { ...original, spec: { ...map, data } };
+    const initial = mapDataOf(project, attachedGeographyOf(project));
+    expect(initial.report?.unmatched).toEqual([{ place: 'Texs', rows: 1 }]);
+    expect(reads).toBeGreaterThan(0);
+    reads = 0;
+    expect(mapDataOf(project, attachedGeographyOf(project))).toEqual(initial);
+    expect(mapDataOf(project, US_STATES, [])).toEqual({
+      ...initial,
+      report: { ...initial.report, unmatched: [{ place: 'Texs', rows: 1, near: ['48'] }] },
+    });
+    expect(mapDataOf(project, US_STATES).report?.unmatched).toEqual([{ place: 'Texs', rows: 1 }]);
+    expect(reads).toBe(0);
+  });
+
+  it('uses the current boundary name even when two sets share the same shapes', () => {
+    const original = choroplethProject({
+      rows: [
+        { State: 'Texs', Rate: 7 },
+        { State: 'Ohio', Rate: 4 },
+      ],
+    });
+    const project = { ...original, geography: undefined };
+    const first = mapDataOf(project, US_STATES);
+    const second = mapDataOf(project, { ...US_STATES, name: 'Districts' });
+    expect([first.issues, second.issues]).toEqual(
+      ['US states', 'Districts'].map((name) => [
+        {
+          code: 'no-place-column',
+          severity: 'blocks',
+          message: `No column matches ${name}. The closest is State, with 1 of 2 rows matched.`,
+          columns: ['State'],
+          fixes: [{ kind: 'choose-columns' }, { kind: 'change-geography' }],
+        },
+      ]),
+    );
+  });
+
+  it('only asks for a parent state on two-part boundaries over the same county shapes', () => {
+    const project = choroplethProject({
+      set: US_COUNTIES,
+      rows: [
+        { State: 'Washington County', Rate: 7 },
+        { State: 'Multnomah County', Rate: 4 },
+      ],
+    });
+    const partial = { ...PARTLY_MATCHED, message: '1 of 2 places matched.' };
+    expect(mapDataOf(project, { ...US_COUNTIES, keyParts: 1 }).issues).toEqual([partial]);
+    expect(mapDataOf(project, US_COUNTIES).issues).toEqual([
+      {
+        code: 'county-needs-state',
+        severity: 'blocks',
+        message:
+          'Counties like “Washington County” are in 2 states. Add a state column, or use 5-digit county codes (FIPS).',
+        columns: ['State'],
+        fixes: [{ kind: 'choose-columns' }],
+      },
+      partial,
+    ]);
+  });
+
   it('reports what matched and what did not, with the checks for the loaded set', () => {
     expect(mapDataOf(choroplethProject(), US_STATES)).toEqual({
       report: {

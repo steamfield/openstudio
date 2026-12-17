@@ -1,8 +1,10 @@
 /** Covers the match line and region assignment for maps built on real tables. */
 import { afterEach, expect, test } from 'bun:test';
+import { exportCSV } from '@opendata-ai/openchart-vanilla';
+import { shippedData } from '@openstudio/core/shipped-data';
 import { loadGeography } from '@openstudio/geography/load';
 import { createMemoryStore } from '@openstudio/library/memory-store';
-import { saveChart } from '../../src/mcp/chart-target';
+import { readLiveChart, saveChart } from '../../src/mcp/chart-target';
 import { mcpClient } from '../helpers/mcp-client';
 import {
   attachedChoropleth,
@@ -12,6 +14,7 @@ import {
   folderStore,
   matchLineFor,
   outcome,
+  serverWithLoader,
   stored,
   textOf,
 } from './map-loader.test-support';
@@ -170,24 +173,24 @@ const applications =
   'State,Applications\nCalifornia,120\nTexs,85\nOhio,40\nOhio,60\nNew York,80\nNevada,35\nFlorida,95';
 
 test('the regions with a value increase after assignment and again after combining identical names', async () => {
-  const client = await clientWithLoader(createMemoryStore(), loadGeography);
+  const { client, context } = await serverWithLoader(createMemoryStore(), loadGeography);
   const created = await client.callTool({
     name: 'create_chart',
     arguments: { csv: applications, type: 'choropleth', geography: 'us-states', image: false },
   });
   const repeated =
     '1 region with more than one row (Ohio: 2 rows). Give each region one value with a summary step (data.setSummary).';
+  const frames = ['chart (768 x 480 px)', 'phone (320 x 400 px)'].map((size) =>
+    [
+      size,
+      'title: "What does your data show?"; 1 line',
+      'Legend: "Applications", "35", "60", "80", "100", "120", "No data"',
+      'Map: 51 regions',
+    ].join('\n'),
+  );
   expect(textOf(created).split('\n\n').slice(-4)).toEqual([
     'Map showing 51 regions. 4 have quantitative data. Color ramp from 35 to 120.',
-    ...['chart (768 x 480 px)', 'phone (320 x 400 px)'].map((size) =>
-      [
-        size,
-        'title: "What does your data show?"; 1 line',
-        'Legend: "Applications", "35", "60", "80", "100", "120", "No data"',
-        'Map: 51 regions',
-        'Map warning: 1 data row(s) have no map key.',
-      ].join('\n'),
-    ),
+    ...frames.map((frame) => `${frame}\nMap warning: 1 data row(s) have no map key.`),
     [
       '7 source rows. 5 of 6 names matched. 4 regions with values.',
       '1 not matched (“Texs” (maybe Texas (48))). Fix them with map.assignRegion, or leave them off with map.ignorePlace.',
@@ -203,13 +206,23 @@ test('the regions with a value increase after assignment and again after combini
       }),
     )
       .split('\n\n')
-      .at(-1);
-  expect(await change('map.assignRegion', { place: 'Texs', featureId: 'Texas' })).toBe(
+      .slice(-4);
+  expect(await change('map.assignRegion', { place: 'Texs', featureId: 'Texas' })).toEqual([
+    'Map showing 51 regions. 5 have quantitative data. Color ramp from 35 to 120.',
+    ...frames,
     `7 source rows. 6 of 6 names matched. 5 regions with values.\n${repeated}`,
-  );
+  ]);
   expect(
     await change('data.setSummary', { groupby: ['State'], field: 'Applications', op: 'sum' }),
-  ).toBe('7 source rows. 6 of 6 names matched. 6 regions with values.');
+  ).toEqual([
+    'Map showing 51 regions. 6 have quantitative data. Color ramp from 35 to 120.',
+    ...frames,
+    '7 source rows. 6 of 6 names matched. 6 regions with values.',
+  ]);
+  const { project } = await readLiveChart(context, 'chart-1');
+  expect(exportCSV(shippedData(project).rows)).toBe(
+    'State,Applications\nCalifornia,120\nTexs,85\nOhio,100\nNew York,80\nNevada,35\nFlorida,95',
+  );
 });
 
 test('a refresh that brings back two spellings explains why the existing summary leaves Texas uncolored', async () => {
@@ -277,7 +290,11 @@ test('hidden place cells stay out of match warnings, assignments and ignored pla
   );
   const checked = await client.callTool({ name: 'check_chart', arguments: { id: 'hidden' } });
   expect(textOf(checked).split('\n\n').at(-1)).toBe(
-    'Place names are withheld. Ask the author to review Match in Visualize → Refine.',
+    [
+      '7 source rows. 0 of 0 names matched. 0 regions with values.',
+      'Place names are withheld. Ask the author to review Match in Visualize → Refine.',
+      'A map needs a column of places and a column of values.',
+    ].join('\n'),
   );
   const read = await client.callTool({ name: 'read_chart', arguments: { id: 'hidden' } });
   expect(textOf(read).split('\n\n').at(-3)).toBe(
