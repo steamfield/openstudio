@@ -36,6 +36,7 @@ Test cases: unpinned, pinned match, missing ID, stale after save, stale after Un
 
 ### Phase 2: Keep old figures out of output
 Scaffold: de4bb65b
+Tag: friction-first-phase-2
 
 Depends on: phase 1
 Demo: Replay the loans refresh, reopen and repair Region from Area. The sum changes from a withheld answer to 300.
@@ -65,7 +66,15 @@ Demo: Change a sorted and annotated Bar to Column and back, then cancel a lossy 
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/chart-types/, packages/core/src/operations/, apps/web/src/steps/visualize/chart-type/, apps/api/src/mcp/, apps/api/tests/mcp/ | RFC 07 | | opus | pending | | Product 1 survives rotation and warns of losses |
+| a | M | packages/core/src/chart-types/, packages/core/src/operations/, apps/web/src/steps/visualize/chart-type/, apps/api/src/mcp/, apps/api/tests/mcp/, packages/core/test/generate/branch-visits.ts, docs/authoring.md, docs/agents.md, plans/friction-improvements/README.md, plans/deliver-friction-first.md | RFC 07 | | opus | pending | | Product 1 survives rotation and warns of losses |
+
+#### Lane a brief
+
+- Test the original attendance chart through operations, the editor and the MCP SDK. A switch in either direction keeps the category ranking, the highlight, and the note's ID, text and coordinates. A different measure or a missing branch must not inherit an unrelated callout.
+- Use a shared sort helper for axis references. Limit rotation to Bar and Column. Check the destination rows before retaining anchors or highlights. Keep existing transfers for other chart types.
+- Compare the authored edits with the actual candidate in core. Return a bounded loss notice in the operation result. Preview tools show the notice with the base revision, and write receipts use the same words. Keep one operation and one Undo on confirmation.
+- Both suggestions and gallery tiles ask before losing edits. Use the existing dialog, return focus on cancel, and forget an unanswered choice on a project change. The geography picker remains the only path to choose boundaries. At 1280 × 800 check that the callout, category ranking and dialog controls are legible.
+- Verify that restoring the original transfer, removing a preview notice or bypassing confirmation fails its case. Test cancel without an Undo and Undo after confirmation.
 
 ## Log
 

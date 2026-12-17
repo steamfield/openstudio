@@ -3,6 +3,7 @@ import { expect, spyOn, test } from 'bun:test';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { parseProject, serializeProject } from '@openstudio/core/project';
 import { fixture } from '@openstudio/core/test/assistant-fixtures';
+import { branchVisits } from '@openstudio/core/test/generate/branch-visits';
 import { monthlyRates, springSequence } from '@openstudio/core/test/generate/sequence';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { applyAndSave } from '../../src/mcp/change-tools';
@@ -16,6 +17,7 @@ import {
   normalize,
   replacementAfterRace,
 } from './change-tools.test-support';
+import { render } from './render.test-support';
 
 test.each([
   'modern',
@@ -542,6 +544,38 @@ test.each([
       ),
     );
     expect(await store.get(id)).toEqual(saved);
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  'check_chart',
+  'render_chart',
+] as const)('%s warns about the exact edits lost on a proposed Pie without writing', async (name) => {
+  const { client, context, store } = await mcpClient({ era: 'modern', render });
+  try {
+    const id = 'branches';
+    await saveChart(context, id, branchVisits(), { expectedRevision: null });
+    const before = await store.get(id);
+    const result = await client.callTool({
+      name,
+      arguments: {
+        id,
+        revision: 1,
+        operations: [{ name: 'chartType.choose', input: { type: 'pie' } }],
+        ...(name === 'render_chart' ? { format: 'svg' } : {}),
+      },
+    });
+    const first = result.content[0];
+    if (first?.type !== 'text') throw Error('Expected a preview receipt.');
+    expect(first.text.split('\n\n').slice(0, 4)).toEqual([
+      'Preview only. No changes saved.',
+      'Chart: branches',
+      'Base revision: 1',
+      'Removes the note “2,000 ahead of Valley”. Removes the highlight on Central. Resets the Branch sort.',
+    ]);
+    expect(await store.get(id)).toEqual(before);
   } finally {
     await client.close();
   }
