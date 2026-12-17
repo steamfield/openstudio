@@ -78,7 +78,7 @@ function SnapshotDetails({ snapshot }: { snapshot: ChartSnapshot }) {
         columns={fields.map((field, index) => ({
           id: String(index),
           label: field,
-          numeric: typeof rows[0][field] === 'number',
+          numeric: typeof rows.find((row) => row[field] != null)?.[field] === 'number',
         }))}
         rows={rows}
         rowId={(_, index) => `row-${index}`}

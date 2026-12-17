@@ -152,3 +152,13 @@ test('pasting a chart on Data offers a separate chart even in replace mode', asy
   await expectCell(studio, 'revenue', 1, '280');
   expect(await downloadProject(studio)).toEqual(before);
 });
+
+test('a numeric sample aligns values even when the first observation is missing', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  const data = [{ year: 2019, income: null }, chart.data[1]];
+  await paste(document.body, JSON.stringify({ ...chart, data }));
+  const sample = studio.getByRole('dialog', review).getByRole('grid', { name: 'Sample rows' });
+  const amount = sample.getByRole('gridcell', { name: '79449', exact: true });
+  await expect.element(amount).toBeVisible();
+  expect(getComputedStyle(amount.element()).justifyContent).toBe('flow-end');
+});

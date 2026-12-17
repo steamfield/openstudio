@@ -93,6 +93,28 @@ describe('leaving other pasted documents to ordinary import', () => {
     expect(chartSnapshot(JSON.stringify({ ...spec, data }))).toBeUndefined();
   });
 
+  it('leaves a raw drawing with a spec extension to normal import', () => {
+    expect(
+      chartSnapshot(JSON.stringify({ ...spec, data, spec: { extension: true } })),
+    ).toBeUndefined();
+  });
+
+  it('leaves a top-level table with a spec extension to normal import', () => {
+    expect(
+      chartSnapshot(JSON.stringify({ type: 'table', columns: [{ key: 'state' }], data, spec: {} })),
+    ).toBeUndefined();
+  });
+
+  it('refuses a tagged chart result missing its rows', () => {
+    expect(() => chartSnapshot(chartResult({ data: undefined }))).toThrow(
+      new ProjectFormatError('This OpenData chart result has no rows to import.'),
+    );
+  });
+
+  it('leaves a document with only a spec extension to normal import', () => {
+    expect(chartSnapshot(JSON.stringify({ spec: { extension: true } }))).toBeUndefined();
+  });
+
   it('returns undefined for a saved Studio project', () => {
     const project = parseProject(JSON.stringify({ ...spec, data }));
     expect(chartSnapshot(serializeProject(project))).toBeUndefined();
@@ -225,6 +247,7 @@ describe('the boundary between a pasted drawing and its private metadata', () =>
     'https://user:password@example.org',
     'https://example.org/?api_key=private',
     'mailto:user@example.org',
+    'not a URL',
   ])('refuses a non-public source link %s', (href) => {
     const chrome = { source: { text: 'Census', href } };
     expect(() => chartSnapshot(chartResult({ spec: { ...spec, chrome } }))).toThrow(

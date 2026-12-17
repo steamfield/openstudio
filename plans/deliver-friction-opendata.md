@@ -8,7 +8,7 @@ Runner: plain commands and rr vitest-ci. Worktree setup: `bun install --frozen-l
 
 ## Spec
 
-Start [RFC 10](friction-improvements/10-opendata.md) with QA 13 at rank 29. The RFC received product and technical review before implementation. An interrupted search should leave a recognizable draft, a private way back to the request and a way to use pasted data. A placeholder must never become a reported observation or a reader file. Keep QA 16 (data handoff and provenance) and QA 15 (annual continuity) as the next slices.
+Deliver [RFC 10](friction-improvements/10-opendata.md) in slices. Start with QA 13 at rank 29, then QA 16 at rank 30. The RFC received product and technical review before implementation. An interrupted search should leave a recognizable draft, a private way back to the request and a way to use pasted data. A placeholder must never become a reported observation or a reader file. A reviewed handoff must keep reader credit separate from the exact query retained in an editable project. QA 15 (annual continuity) remains a later slice.
 
 ## Contracts
 
@@ -128,7 +128,8 @@ All gate components passed after reruns. The combined command failed on a runner
 ## Follow-ups
 
 - QA 13 remains in progress until live provider verification. Cancel a request after Send and confirm no rows import. Expire the connection, reconnect, and verify that the question returns and waits for Send. Live anonymous OpenData worked. The third-party sign-ins in the tests used simulated providers.
-- QA 16 is the next implementation slice. Check the two input formats and the author’s approval of any query saved in the project before moving to QA 15.
+- External results remain snapshots. To retain their query in future, decide how to verify it, obtain approval for sharing it with a model and record its retrieval context.
+- The next planned items by ROI are Product 7 and Product 10 in RFC 11. Within RFC 10 the next build is QA 15, annual gaps by series. Preserve the imported categorical axis.
 
 ## QA 16 integration and evidence
 
@@ -143,3 +144,4 @@ All gate components passed after reruns. The combined command failed on a runner
 - Five unrelated browser clicks exceeded their deadlines during parallel development. Replayed them together with the corrected Data paste test on Linux five times. All 30 runs passed with the standard timeouts. The full MCP suite passed 520 tests, including the settled frame that timed out during development. The five embed build checks and eight test layout checks passed.
 - The assistant work in 72354ba4 passed its ownership check. The later edits to the same files are integration changes on top of that commit. Kept the saved source panel and disclosure. Added a separate completeness line and recorded the actual query result time, so time spent reviewing does not change the reported retrieval time.
 - A simulated response reproduced three more failures. A short row was padded, a non-row disappeared and a reported count of 999 could describe a nine-row plan. Refuse inconsistent shapes before they reach the model preview or author approval. The old test deliberately used 999 to make sure the plan counted the rows. Split it into a contradiction that blocks approval and an absent count that still displays the nine returned rows. A missing truncation flag now means unknown for both the author and model. The real browser replay offered approval only for the structurally valid response and showed unknown completeness. Restoring the old count, short-row, preview and timestamp behavior broke all four regression checks.
+- Opus reviewed cb02b2e4 through 72354ba4. Accepted all three suggestions. Source links use the same URL constructor as other imports, a missing first observation no longer misaligns a numeric sample, and a project or drawing with a spec extension takes the ordinary import path. The new tests caught each original behavior or the equivalent missing guard. All 333 focused data and assistant tests passed and all three built redirect and reload cases passed again.

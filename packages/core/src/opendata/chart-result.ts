@@ -76,14 +76,20 @@ function parseJson(text: string): unknown {
 }
 
 /**
- * A chart result is a plain object carrying its drawing under `spec`. A raw OpenChart spec keeps
- * `mark`, `encoding` and `data` at the top level with no nested `spec`, and a Studio project is an
- * envelope, so neither is mistaken for one.
+ * Studio projects and raw drawings take precedence, even if they carry a spec extension.
+ * A chart result pairs a nested drawing with rows or an explicit chart view tag.
  */
 function isChartResult(
   value: unknown,
 ): value is Record<string, unknown> & { spec: Record<string, unknown> } {
-  return isPlainObject(value) && value.format !== 'openchart-studio' && isPlainObject(value.spec);
+  return (
+    isPlainObject(value) &&
+    value.format !== 'openchart-studio' &&
+    !('mark' in value) &&
+    !('type' in value) &&
+    ('data' in value || value._view === 'chart') &&
+    isPlainObject(value.spec)
+  );
 }
 
 /**
@@ -169,13 +175,18 @@ function checkDrawing(spec: Record<string, unknown>): void {
     }
   }
   if (typeof source.href !== 'string') return;
-  const url = URL.parse(source.href);
+  const message = 'Use a public HTTP or HTTPS source link without credentials.';
+  let url: URL;
+  try {
+    url = new URL(source.href);
+  } catch (cause) {
+    throw new ProjectFormatError(message, { cause });
+  }
   if (
-    !url ||
     !['https:', 'http:'].includes(url.protocol) ||
     url.username ||
     url.password ||
     [...url.searchParams.keys()].some((key) => PRIVATE_FIELD.test(key))
   )
-    throw new ProjectFormatError('Use a public HTTP or HTTPS source link without credentials.');
+    throw new ProjectFormatError(message);
 }
