@@ -23,7 +23,7 @@ import {
 } from '../test/find-data';
 import { renderFindDataImportSession } from '../test/find-data-import';
 import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
-import { stubOpenData, untilAborted } from '../test/opendata';
+import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
 import AssistantPanel from './AssistantPanel';
 import { forgetOpenDataKey, keepOpenDataKey } from './keys/vault';
 
@@ -322,6 +322,7 @@ it('chat reopens the saved OpenData query and imports all years only after revie
     handoff,
     () =>
       modelTools([
+        { name: 'find_datasets', input: { queries: ['rent'] } },
         {
           name: 'preview_query',
           input: { sql: trendQuery, params: [], description: 'Checking years.' },
@@ -331,6 +332,8 @@ it('chat reopens the saved OpenData query and imports all years only after revie
     () => modelText(),
   ]);
   const network = stubOpenData({
+    '/v1/discover/batch': () =>
+      discoverResponse([{ ...FAIR_MARKET_RENTS, provider_name: 'Renamed agency' }]),
     '/v1/query': ({ body }) =>
       (body as { sql: string }).sql === trendQuery
         ? Response.json({
@@ -373,7 +376,12 @@ it('chat reopens the saved OpenData query and imports all years only after revie
       '\n</data>',
   });
   expect(JSON.stringify(model.bodies)).not.toContain(OD_KEY);
-  expect(network.requests.slice(2).map(({ body }) => body)).toEqual(
+  expect(
+    network.requests
+      .filter(({ path }) => path === '/v1/query')
+      .slice(2)
+      .map(({ body }) => body),
+  ).toEqual(
     [50, 10000].map((row_limit) => ({
       sql: trendQuery,
       params: [],
@@ -467,5 +475,33 @@ it('a revision missing a mapped column explains the refusal and keeps the origin
   await expect.poll(() => studio.read().view.running).toBe(false);
   expect(await session.useProposal()).toBe(false);
   expect(session.view().findData?.error).toBe('Map the replacement fields: Rent.');
+  expect(editor.commandDeps.getState().history).toEqual(before);
+});
+
+it('a mixed data and chart request explains that other edits were deferred and keeps the chart intact', async () => {
+  await findDataKeys();
+  stubFindDataModel([
+    ...proposalAnswers(),
+    () =>
+      modelTools([
+        { name: 'text_set', input: { key: 'title', text: 'A new title' } },
+        { name: 'revise_opendata', input: { question: TREND } },
+      ]),
+    ...proposalAnswers(),
+  ]);
+  const studio = await readyPlan();
+  const { session, editor } = studio.read();
+  expect(await session.useProposal()).toBe(true);
+  const before = editor.commandDeps.getState().history;
+  session.send('Change the title and fetch more years');
+  await expect
+    .poll(() => studio.read().view.findData?.proposal?.proposal)
+    .toEqual(proposedData().proposal);
+  await expect.poll(() => studio.read().view.running).toBe(false);
+  session.cancelDataRevision();
+  expect(session.view().transcript.entries.at(-1)).toMatchObject({
+    role: 'assistant',
+    text: 'I’ll check OpenData first. I haven’t applied the other chart edits.',
+  });
   expect(editor.commandDeps.getState().history).toEqual(before);
 });

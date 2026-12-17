@@ -521,3 +521,40 @@ it('a truncated default suggestion still offers a local chart without changing t
     .element(studio.getByRole('button', { name: 'Undo', exact: true }))
     .toHaveAccessibleDescription('Assistant: Bar chart');
 });
+
+it('a prose-only default suggestion offers a local chart and dismissal leaves it pickable', async () => {
+  await findDataKeys();
+  stubFindDataModel([() => modelText('Try a bar chart.')]);
+  const { panel, next } = await rentGuidance();
+  await next.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  const section = panel.getByRole('region', { name: 'Chart suggestions' });
+  await expect
+    .element(section.getByRole('status'))
+    .toHaveTextContent(
+      'The model didn’t suggest a chart. OpenStudio suggested a chart from your columns.',
+    );
+  await section.getByRole('button', { name: 'Dismiss notification' }).click();
+  await expect
+    .element(section.getByRole('button', { name: 'Bar chart', exact: true }))
+    .toHaveAccessibleDescription('Suggested by OpenStudio');
+});
+
+it('dismissing a suggestion warning lets a running chat reply finish', async () => {
+  await findDataKeys();
+  const answer = Promise.withResolvers<Response>();
+  onTestFinished(() => answer.resolve(modelText()));
+  stubFindDataModel([() => modelText('Try a bar chart.'), () => answer.promise]);
+  const { panel, request, next } = await rentGuidance();
+  await next.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  const dismiss = panel.getByRole('button', { name: 'Dismiss notification' });
+  await expect.element(dismiss).toBeVisible();
+  await request.fill('Which states are in the table?');
+  await panel.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(panel.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+  await dismiss.click();
+  answer.resolve(modelText('Illinois and Wisconsin.'));
+  await expect
+    .element(panel.getByRole('log'))
+    .toHaveTextContent('Which states are in the table?Illinois and Wisconsin.');
+  await expect.element(dismiss).not.toBeInTheDocument();
+});

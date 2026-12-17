@@ -393,7 +393,10 @@ export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
         typeof input.question === 'string' &&
         input.question.trim()
       ) {
-        const note = 'I’ll check OpenData for a revised table.';
+        const note =
+          toolCalls.length === 1
+            ? 'I’ll check OpenData for a revised table.'
+            : 'I’ll check OpenData first. I haven’t applied the other chart edits.';
         options.onEvent({ type: 'text', delta: note });
         conversation.push(options.client.assistantMessage(note));
         return {

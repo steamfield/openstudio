@@ -296,14 +296,7 @@ export function createSessionFindData(host: FindDataHost) {
   async function useProposal(): Promise<boolean> {
     const pending = findDataView;
     const editor = deps.commands.getState();
-    if (
-      state.disposed ||
-      state.running ||
-      !pending?.proposal ||
-      !revisionCurrent() ||
-      editor.access === 'viewer'
-    )
-      return false;
+    if (state.disposed || state.running || !pending?.proposal || !revisionCurrent()) return false;
     const result = applyOperationResult(
       deps.commands,
       proposalCall(editor.history.present, pending.proposal, Boolean(revisionProject)),

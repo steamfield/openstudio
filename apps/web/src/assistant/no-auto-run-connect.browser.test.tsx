@@ -1,10 +1,13 @@
 /** Exercises connecting OpenData and a provider without spending: model choice, stored choice, storage failures and auth failures. */
 
 import { FIND_DATA_PROMPT } from '@openstudio/assistant/loop';
+import { parseProject } from '@openstudio/core/project';
 import { beforeAll, expect, it, onTestFinished, vi } from 'vitest';
 import { App } from '../app/App';
 import { parseAppRoute } from '../app/routes';
+import { CONNECT_RESUME } from '../opendata/connect-names';
 import { FIND_DATA_RESUME_KEY } from '../opendata/request';
+import { openStore } from '../store/open-store';
 import { forgetProvider, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import {
   buildFindDataChart,
@@ -12,6 +15,7 @@ import {
   FIND_REQUEST,
   findDataKeys,
   OD_KEY,
+  proposalAnswers,
   QUESTION,
   renderFindDataSession,
   sendFindData,
@@ -396,4 +400,48 @@ it('a kept endpoint without a model choice restores an explicit choice prompt', 
   await expect.element(composer.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   expect(model.bodies).toEqual([]);
   await forgetProvider(studio);
+});
+
+it('a same-tab OpenData return restores a revision on a populated chart without resending', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel(proposalAnswers());
+  network();
+  const studio = await buildFindDataChart();
+  await sendFindData(studio);
+  await studio.getByRole('button', { name: 'Use this data' }).click();
+  await expect.element(studio.getByRole('region', { name: 'Next step' })).toBeVisible();
+  const route = parseAppRoute(location.hash);
+  if (route.name !== 'chart') throw new Error('Expected chart');
+  const { store } = await openStore();
+  await expect
+    .poll(async () => {
+      const chart = await store.get(route.id);
+      return chart && parseProject(chart.body).dataOrigin?.datasets;
+    })
+    .toEqual([DATASET.ref]);
+  const sent = structuredClone(model.bodies);
+  await studio.rerender(<p>Left for OpenData</p>);
+  await expect.element(studio.getByText('Left for OpenData', { exact: true })).toBeVisible();
+  savedOpenDataReturn(route.id);
+  const question = 'Get another year of rent data';
+  sessionStorage.setItem(
+    CONNECT_RESUME,
+    JSON.stringify({
+      surface: 'chart',
+      chartId: route.id,
+      request: { ...FIND_REQUEST, revision: true, question },
+    }),
+  );
+  await studio.rerender(<App />);
+  await expect.element(studio.getByRole('button', { name: 'Back to chat' })).toBeVisible();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
+    .toHaveValue(question);
+  await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+  await expect
+    .element(
+      studio.getByRole('grid', { name: 'Data editor' }).getByText('Illinois', { exact: true }),
+    )
+    .toBeVisible();
+  expect(model.bodies).toEqual(sent);
 });

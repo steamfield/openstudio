@@ -38,7 +38,15 @@ export function createFindDataRun(request: FindDataRequest) {
                 ...(params?.length ? { params } : {}),
               });
             },
-            onProposal: options.onProposal,
+            onProposal(plan) {
+              // A metadata lookup must not change the credit for the same source.
+              if (request.revision && plan.proposal.dataset === request.dataset) {
+                options.onProposal({
+                  ...plan,
+                  dataset: { ...(plan.dataset ?? request.summary), agency: request.summary.agency },
+                });
+              } else options.onProposal(plan);
+            },
           },
           { summaries },
         ),
