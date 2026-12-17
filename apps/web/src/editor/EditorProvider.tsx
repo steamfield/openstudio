@@ -114,6 +114,8 @@ export interface EditorApi extends EditorCommands {
   redoLabel: string | null;
   /** The first broken step on Data, focused only after a request to review the recipe. */
   brokenStepRef: RefObject<HTMLSpanElement | null>;
+  /** Request focus once the recipe disclosure is open. */
+  reviewRecipeRef: RefObject<(() => void) | null>;
   /** The canvas preview, for selection and clearing a pinned observation. */
   previewRef: RefObject<PreviewHandle | null>;
   /** The editor's command dependencies for surfaces that run operations directly. */
@@ -207,6 +209,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     latestState.current = next;
     setState(next);
   }, []);
+  const reviewRecipeRef = useRef<(() => void) | null>(null);
   const brokenStepRef = useRef<HTMLSpanElement | null>(null);
   const previewRef = useRef<PreviewHandle | null>(null);
   const { store, unavailableReason, location: storeLocation } = useChartStore();
@@ -328,6 +331,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     navigate,
     previewRef,
     brokenStepRef,
+    reviewRecipeRef,
     commandDeps,
     takeOver,
   };

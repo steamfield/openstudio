@@ -487,7 +487,22 @@ test('Visualize keeps the previous picture under a standing warning that routes 
     .element(recipeStep(studio, 'Filtered: Region = West'))
     .toMatchTextContent('Broken: Region is missing');
   await expect.element(warning).toBeVisible();
+  const review = warning.getByRole('button', { name: 'Review filter', exact: true });
+  await expect.element(review).toBeVisible();
+  await review.click();
   await expect
-    .element(warning.getByRole('button', { name: 'Review filter', exact: true }))
-    .not.toBeInTheDocument();
+    .element(studio.getByText('Broken: Region is missing', { exact: true }))
+    .toHaveFocus();
+});
+
+test('Review filter reopens a collapsed recipe on Data and focuses the problem', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: brokenFilterChart() });
+  const recipe = studio.getByRole('button', { name: /^Recipe\b/ });
+  await recipe.click();
+  await expect.element(recipe).toHaveAttribute('aria-expanded', 'false');
+  await studio.getByRole('button', { name: 'Review filter', exact: true }).click();
+  await expect.element(recipe).toHaveAttribute('aria-expanded', 'true');
+  await expect
+    .element(studio.getByText('Broken: Region is missing', { exact: true }))
+    .toHaveFocus();
 });

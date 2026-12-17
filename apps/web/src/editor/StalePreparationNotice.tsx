@@ -27,26 +27,29 @@ const STEP_NOUNS: Record<RecipeStep['kind'], string> = {
  * lasts as long as the broken step, and reader exports refuse on their own either way.
  */
 export function StalePreparationNotice({ problem }: { problem: string }): JSX.Element {
-  const { state, route, navigate, brokenStepRef } = useEditor();
+  const { state, route, navigate, reviewRecipeRef } = useEditor();
   const { source, recipe } = state.history.present;
   const [broken] = useMemo(() => brokenSteps(source, recipe), [source, recipe]);
   const reviewing = useRef(false);
   useEffect(() => {
     if (reviewing.current && route.name === 'data') {
       reviewing.current = false;
-      brokenStepRef.current?.focus();
+      reviewRecipeRef.current?.();
     }
-  }, [route.name, brokenStepRef]);
+  }, [route.name, reviewRecipeRef]);
   const { body } = splitNoticeMessage(problem);
   return (
     <Notice
       tone="warning"
       title={STALE_TITLE}
       actions={
-        broken &&
-        route.name !== 'data' && (
+        broken && (
           <Button
             onPress={() => {
+              if (route.name === 'data') {
+                reviewRecipeRef.current?.();
+                return;
+              }
               reviewing.current = true;
               navigate({ name: 'data' });
             }}

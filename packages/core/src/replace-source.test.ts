@@ -37,13 +37,18 @@ function savedWith(project: StudioProject, recipe: RecipeStep[]): StudioProject 
   return { ...project, recipe };
 }
 
+function targetNames(project: StudioProject) {
+  const { paired, repairs } = replacementTargets(project, imported(AREA_ROWS), {});
+  return [...paired, ...repairs].map(([field]) => field);
+}
+
 describe('replacementTargets', () => {
   it('offers the current fields and then the missing filter input, never the row identity', () => {
-    expect(replacementTargets(brokenFilterChart())).toEqual(['year', 'value', 'Region']);
+    expect(targetNames(brokenFilterChart())).toEqual(['year', 'value', 'Region']);
   });
 
   it('offers only the current fields when the recipe runs', () => {
-    expect(replacementTargets(prepareProject(brokenFilterChart(), []))).toEqual(['year', 'value']);
+    expect(targetNames(prepareProject(brokenFilterChart(), []))).toEqual(['year', 'value']);
   });
 
   it('leaves out a name only missing because an earlier summary removed it', () => {
@@ -59,7 +64,7 @@ describe('replacementTargets', () => {
     expect(brokenSteps(project.source, project.recipe).map(({ missing }) => missing)).toEqual([
       ['Region'],
     ]);
-    expect(replacementTargets(project)).toEqual(['year', 'value']);
+    expect(targetNames(project)).toEqual(['year', 'value']);
   });
 
   it('leaves out a name a later step derives, since supplying it would collide', () => {
@@ -73,7 +78,7 @@ describe('replacementTargets', () => {
     expect(brokenSteps(project.source, project.recipe).map(({ missing }) => missing)).toEqual([
       ['Region'],
     ]);
-    expect(replacementTargets(project)).toEqual(['year', 'value']);
+    expect(targetNames(project)).toEqual(['year', 'value']);
   });
 });
 
@@ -186,10 +191,7 @@ it('never suggests a field a later stack generates for its labels', () => {
     key: 'Region',
     value: 'Sales',
   };
-  expect(replacementTargets(savedWith(brokenFilterChart(), [westOnly, stack]))).toEqual([
-    'year',
-    'value',
-  ]);
+  expect(targetNames(savedWith(brokenFilterChart(), [westOnly, stack]))).toEqual(['year', 'value']);
 });
 
 it('excludes reserved column names from the repair choices', () => {
@@ -197,7 +199,7 @@ it('excludes reserved column names from the repair choices', () => {
     ...westOnly,
     conditions: [{ column: 'constructor', op: 'equals', value: 'West' }],
   };
-  expect(replacementTargets(savedWith(brokenFilterChart(), [filter]))).toEqual(['year', 'value']);
+  expect(targetNames(savedWith(brokenFilterChart(), [filter]))).toEqual(['year', 'value']);
 });
 
 it('restores a valid heading even when it shares a name with a method on Object', () => {

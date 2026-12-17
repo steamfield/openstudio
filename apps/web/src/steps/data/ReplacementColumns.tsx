@@ -11,7 +11,7 @@ import { Select } from '../../ui';
 /** Props for {@link ReplacementColumns}. */
 export interface ReplacementColumnsProps {
   /** The fields a replacement column can feed: current fields, then missing recipe inputs. */
-  fields: string[];
+  fields: readonly (readonly [field: string, column: string])[];
   /** The columns the new data offers. */
   columns: string[];
   /** The author's choices so far, existing field to replacement column. */
@@ -28,11 +28,7 @@ export function ReplacementColumns({
   onMappingChange,
 }: ReplacementColumnsProps): JSX.Element {
   const options = columns.map((column) => ({ value: column, label: column }));
-  const chosen = (field: string) => mapping[field] ?? (columns.includes(field) ? field : null);
-  const renamed = fields.flatMap((field) => {
-    const column = chosen(field);
-    return column !== null && column !== field ? [[field, column] as const] : [];
-  });
+  const renamed = fields.filter(([field, column]) => column && column !== field);
   return (
     <fieldset className="grid gap-2">
       <legend className="type-label-strong text-ink">Match replacement columns</legend>
@@ -40,12 +36,12 @@ export function ReplacementColumns({
         Existing field names and preparation are retained. New observations receive new row
         identities.
       </p>
-      {fields.map((field) => (
+      {fields.map(([field, chosen]) => (
         <Select
           key={field}
           label={field}
           options={options}
-          value={chosen(field)}
+          value={chosen || null}
           placeholder="Choose replacement column"
           onChange={(column) => onMappingChange({ ...mapping, [field]: column })}
         />

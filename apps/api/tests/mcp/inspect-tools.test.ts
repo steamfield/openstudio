@@ -333,3 +333,33 @@ test('a second replacement can map a dropped filter input and compute the new to
     await client.close();
   }
 });
+
+test('replace_data leaves a repair unassigned when another field takes its default heading', async () => {
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    const id = 'western';
+    await saveChart(context, id, brokenFilterChart(), { expectedRevision: null });
+    const result = await client.callTool({
+      name: 'replace_data',
+      arguments: {
+        id,
+        revision: 1,
+        csv: 'year,Region\n2024,7\n2025,8',
+        mapping: { value: 'Region' },
+        image: false,
+      },
+    });
+    expect(clean(result)).toEqual(
+      textResult(
+        'Replace data',
+        'The new data has no Region column. 1 recipe step is broken: remap or remove it.',
+        'Chart: western',
+        'Revision: 2',
+        'Editor: http://127.0.0.1/#/chart/western',
+        oldRows,
+      ),
+    );
+  } finally {
+    await client.close();
+  }
+});

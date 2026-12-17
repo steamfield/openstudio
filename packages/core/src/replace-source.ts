@@ -157,8 +157,27 @@ function repairTargets(project: StudioProject): string[] {
  * import dialog offers one choice per field and the replace accepts a mapping only for these.
  * @throws Never.
  */
-export function replacementTargets(project: StudioProject): string[] {
-  return [...currentFields(project), ...repairTargets(project)];
+export function replacementTargets(
+  project: StudioProject,
+  imported: ImportedData,
+  mapping: Record<string, string>,
+) {
+  const expected = currentFields(project);
+  const mapped = (field: string) => (Object.hasOwn(mapping, field) ? mapping[field] : undefined);
+  const paired = expected.map(
+    (field): ResolvedColumn => [
+      field,
+      mapped(field) ?? matchingHeading(project, imported, field, expected),
+    ],
+  );
+  const claimed = new Set(paired.map(([, column]) => column));
+  const repairs = repairTargets(project).map(
+    (field): ResolvedColumn => [
+      field,
+      mapped(field) ?? (Object.hasOwn(imported.fields, field) && !claimed.has(field) ? field : ''),
+    ],
+  );
+  return { paired, repairs };
 }
 
 /**
@@ -185,30 +204,14 @@ function resolvedColumns(
   imported: ImportedData,
   mapping: Record<string, string>,
 ): ResolvedColumns {
-  const expected = currentFields(project);
-  const mapped = (field: string) => (Object.hasOwn(mapping, field) ? mapping[field] : undefined);
-  const paired = expected.map(
-    (field): ResolvedColumn => [
-      field,
-      mapped(field) ?? matchingHeading(project, imported, field, expected),
-    ],
-  );
+  const { paired, repairs } = replacementTargets(project, imported, mapping);
   const found = ([, from]: ResolvedColumn) => from !== '' && Object.hasOwn(imported.fields, from);
   const missing = paired.filter((column) => !found(column)).map(([field]) => field);
   const charted = new Set(chartColumns(project.spec));
   const needed = missing.filter((field) => charted.has(field));
   if (needed.length)
     throw new ProjectFormatError(`Map the replacement fields: ${needed.join(', ')}.`);
-  const claimed = new Set(Object.values(mapping));
-  const repaired = repairTargets(project)
-    .map(
-      (field): ResolvedColumn => [
-        field,
-        mapped(field) ??
-          (Object.hasOwn(imported.fields, field) && !claimed.has(field) ? field : ''),
-      ],
-    )
-    .filter(found);
+  const repaired = repairs.filter(found);
   const resolved = [...paired.filter(found), ...repaired];
   if (new Set(resolved.map(([, from]) => from)).size !== resolved.length)
     throw new ProjectFormatError('Map each existing field to a different replacement column.');

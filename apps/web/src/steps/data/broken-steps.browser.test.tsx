@@ -379,3 +379,24 @@ test('a reopened filter stays broken when the replacement leaves its missing inp
     project.spec.data.map(({ Region: _gone, ...row }: Record<string, unknown>) => row),
   );
 });
+
+test('assigning the Region heading to value clears the suggested filter repair', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: brokenFilterChart() });
+  const dialog = await openImport(studio);
+  await dialog.getByRole('textbox', { name: 'Or paste data' }).fill('year,Region\n2024,7\n2025,8');
+  await choose(studio, 'Import action', 'Replace data · keep this design', dialog);
+  const fields = dialog.getByRole('group', { name: 'Match replacement columns' });
+  await expect
+    .element(fields.getByRole('button', { name: 'Region Region', exact: true }))
+    .toBeVisible();
+  await choose(studio, 'value', 'Region', fields);
+  await expect
+    .element(fields.getByRole('button', { name: 'Choose replacement column Region', exact: true }))
+    .toBeVisible();
+  await expect.element(fields.getByText('Use Region for value', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Preview your data' }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect
+    .element(recipeStep(studio, FILTER_LABEL))
+    .toMatchTextContent('Broken: Region is missing');
+});

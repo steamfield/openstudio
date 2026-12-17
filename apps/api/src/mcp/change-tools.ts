@@ -255,10 +255,9 @@ export async function replaceData(input: unknown, context: ToolContext): Promise
     const text = value.csv === undefined ? rowsText(value.rows) : readString(value, 'csv');
     const imported = importDelimited(text);
     const explicit = readOptional(value, 'mapping', readObject) ?? {};
-    const mapping = Object.fromEntries([
-      ...Object.keys(imported.fields).map((field) => [field, field]),
-      ...Object.keys(explicit).map((field) => [field, readString(explicit, field)]),
-    ]);
+    const mapping = Object.fromEntries(
+      Object.keys(explicit).map((field) => [field, readString(explicit, field)]),
+    );
     const missing = Object.keys(explicit).filter(
       (field) => !Object.hasOwn(imported.fields, mapping[field]),
     );

@@ -86,10 +86,15 @@ export function ImportDialog(): JSX.Element {
   const [held, setHeld] = useState<HeldSheet | null>(null);
   const parsedPreview = useMemo(() => previewDelimited(text), [text]);
   const replacementSource = held?.table ?? parsedPreview;
-  const targets = useMemo(
-    () => (mode === 'replace' ? replacementTargets(state.history.present) : []),
-    [mode, state.history.present],
-  );
+  const targets = useMemo(() => {
+    if (mode !== 'replace' || !replacementSource) return [];
+    const { paired, repairs } = replacementTargets(
+      state.history.present,
+      replacementSource,
+      mapping,
+    );
+    return [...paired, ...repairs];
+  }, [mode, state.history.present, replacementSource, mapping]);
 
   // Adjusting state during render, so the draft is in place on the dialog's first frame.
   if (state.importDraft !== adoptedDraft) {
