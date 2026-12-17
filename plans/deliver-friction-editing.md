@@ -56,6 +56,9 @@ Pass onMarkClick through chart mount only when requested. Derive a unique mark f
 - Lane b kept the existing preview and sequence write checks separate. The preview error now identifies the proposed operation. The SDK rejects unknown areas at schema validation. A malformed object with a null toString produced “No default value” during review, so the refusal now asks for an area name without coercing input. Confirmed both hidden-tab paths in the browser.
 - In local mode the example command listed all ten tools at its printed address. The editor applied Broadsheet at revision 2. An unpinned MCP read returned the same chart ID and the saved theme without its definition. Reload showed Broadsheet in use.
 
+- Lane a accepts axis-free point notes. Reference lines and ranges still require an axis but can omit unused anchors. Restoring the old parser failed all three new MCP tests. The integrated annotation, assistant and provider schema suites passed.
+- Replayed the [RFC 07 example](friction-improvements/07-marks.md#verification) and [RFC 08 tab handoff](friction-improvements/08-agent-discovery.md#verification) with a live local folder. Used Chromium with focus emulation off so that opening a second tab actually hid the first. A pinned source edit appeared only on the original chart.
+
 ## Follow-ups
 
 None yet.

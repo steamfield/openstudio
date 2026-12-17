@@ -2,7 +2,7 @@
 
 [Execution order and status](README.md) · Product 1 · Product 2 · Product 9
 
-**In progress.** [Product 1](#product-1) is done. Resume with [Product 9](#product-9) at rank 19, then [Product 2](#product-2) at rank 26.
+**In progress.** [Product 1](#product-1) is done. [Product 9](#product-9) passes the live preview and save checks. [Product 2](#product-2) is in progress.
 
 Use Central's identity throughout the [branch assignment](../friction-report.md#the-assignment). A click, a text note and a chart rotation should keep referring to Central even when the first row is Lake.
 
@@ -37,3 +37,7 @@ Split text and reference-line variants in the [agent schema](../../packages/core
 Start with Lake first. Click Central, apply Highlight and then use Text on the same bar. Sort descending. Undo and redo each operation. The note stays with Central and the selected bar remains distinct. Run the JSON above through preview and commit on a clean Bar. Reject a missing point and verify the batch makes no changes.
 
 Switch to Column and back, reopen and compare the rendered marks, note ID, text and order with the original. For an incompatible assignment, check the precise losses in both clients. Cancel without a revision change. Repeat with duplicate labels, a stale selection, keyboard navigation and a fresh MCP read.
+
+## Verification
+
+Ran the Product 9 call above in local mode on the five branches with Lake first. Chart and Phone previews showed the note and left revision 1 unchanged. Omitting `y` on the second call of a batch refused the entire batch. The valid note saved at revision 2. A stale rename against revision 1 failed. The same note passes through both MCP protocol versions. Core tests cover older calls that include an axis, line and range anchors, invalid axes, empty text and undo labels.
