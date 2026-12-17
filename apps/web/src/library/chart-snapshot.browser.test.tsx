@@ -23,7 +23,7 @@ const chart = {
     { year: 2019, income: 75780 },
     { year: 2021, income: 79449 },
   ],
-  sql: 'SELECT year, income FROM census/median-household-income WHERE state_name = ?',
+  sql: 'SELECT year, income FROM census/median-household-income WHERE state_name = ? LIMIT 2',
   sql_params: ['Utah'],
 };
 const text = JSON.stringify(chart);
@@ -54,6 +54,10 @@ test('a pasted chart shows its rows, credit and uncertain completeness before sa
       ),
     )
     .toBeVisible();
+  await expect
+    .element(dialog.getByText("Query filters: state_name = 'Utah'", { exact: true }))
+    .toBeVisible();
+  await expect.element(dialog.getByText('Query limit: 2 rows', { exact: true })).toBeVisible();
   const sample = dialog.getByRole('grid', { name: 'Sample rows' });
   await expect.element(sample.getByRole('columnheader', { name: 'year' })).toBeVisible();
   expect(

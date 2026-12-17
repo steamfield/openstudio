@@ -48,7 +48,7 @@ export function useSnapshotReview() {
 }
 
 function SnapshotDetails({ snapshot }: { snapshot: ChartSnapshot }) {
-  const { project, datasets, completeness } = snapshot;
+  const { project, datasets, filters, limit, completeness } = snapshot;
   const { title, source } = project.spec.chrome ?? {};
   const rows = project.source.slice(0, SAMPLE_ROWS);
   const fields = [...new Set(rows.flatMap(Object.keys))];
@@ -61,6 +61,12 @@ function SnapshotDetails({ snapshot }: { snapshot: ChartSnapshot }) {
       </h3>
       <div className="grid gap-1">
         <p>Dataset: {datasets.join(', ') || 'Not supplied'}</p>
+        {filters.length > 0 && <p>Query filters: {filters.join(' · ')}</p>}
+        {limit !== undefined && (
+          <p>
+            Query limit: {limit.toLocaleString('en-US')} {limit === 1 ? 'row' : 'rows'}
+          </p>
+        )}
         <p>
           {count > SAMPLE_ROWS && `First ${SAMPLE_ROWS} of `}
           {count.toLocaleString('en-US')} {count === 1 ? 'row' : 'rows'} ·{' '}

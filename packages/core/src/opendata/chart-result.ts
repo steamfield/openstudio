@@ -2,6 +2,7 @@
 import { checkImportSize, sameJson } from '../document';
 import { ImportRefusedError, ProjectFormatError } from '../errors';
 import { parseProject, type StudioProject } from '../project';
+import { isQueryParam } from '../project-format/data-origin';
 import { isPlainObject, isPlainObjectList, isStringList } from '../project-format/fields';
 import { outlineQuery } from './query-outline';
 
@@ -9,6 +10,8 @@ import { outlineQuery } from './query-outline';
 export interface ChartSnapshot {
   project: StudioProject;
   datasets: string[];
+  filters: string[];
+  limit?: number;
   completeness: 'unknown' | 'complete';
 }
 
@@ -45,7 +48,21 @@ export function chartSnapshot(text: string): ChartSnapshot | undefined {
 
   // Pass only the drawing and its rows to normal import. Keep the wrapper out of the project.
   const project = parseProject(JSON.stringify({ ...spec, data }));
-  return { project, datasets: datasetsOf(value), completeness };
+  const params = value.sql_params;
+  const query =
+    typeof value.sql === 'string'
+      ? outlineQuery(
+          value.sql,
+          Array.isArray(params) && params.every(isQueryParam) ? params : undefined,
+        )
+      : undefined;
+  return {
+    project,
+    datasets: query?.sources.length ? query.sources : datasetsOf(value),
+    filters: query?.filters ?? [],
+    limit: query?.limit,
+    completeness,
+  };
 }
 
 /** The text as JSON, ignoring a leading byte-order mark; undefined when it does not parse. */
@@ -120,15 +137,8 @@ function describeCount(value: unknown): string {
   return typeof value === 'number' ? String(value) : `a ${typeof value}`;
 }
 
-/**
- * The datasets the result reads, for the review panel only. Read from the query when it has one,
- * otherwise an explicit `dataset` or `datasets` field, otherwise none.
- */
+/** A result may supply dataset names even when its SQL is missing or opaque. */
 function datasetsOf(value: Record<string, unknown>): string[] {
-  if (typeof value.sql === 'string') {
-    const sources = outlineQuery(value.sql).sources;
-    if (sources.length) return sources;
-  }
   if (typeof value.dataset === 'string' && value.dataset.trim()) return [value.dataset];
   if (isStringList(value.datasets)) return value.datasets.filter((name) => name.trim() !== '');
   return [];

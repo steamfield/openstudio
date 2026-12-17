@@ -49,6 +49,7 @@ describe('reading an OpenData chart result', () => {
     expect(snapshot).toEqual({
       project: parseProject(JSON.stringify({ ...spec, data })),
       datasets: ['census/median-household-income'],
+      filters: ["state IN ('Maryland', 'Utah')"],
       completeness: 'unknown',
     });
   });
