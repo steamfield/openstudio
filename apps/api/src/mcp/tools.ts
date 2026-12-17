@@ -8,6 +8,7 @@ import {
 import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
 import { BUNDLED_GEOGRAPHY_IDS } from '@openstudio/core/geography/types';
 import { changeChart, replaceData } from './change-tools';
+import { CHART_ID_DESCRIPTION } from './chart-target';
 import { createChart, listCharts, listChartTypes, readChart } from './chart-tools';
 import {
   checkChart,
@@ -17,10 +18,11 @@ import {
   renderChart,
   renderInput,
 } from './inspect-tools';
+import { operationAreas, unknownAreaMessage } from './operation-areas';
 import type { McpTool } from './run';
 
 const target = {
-  id: z.string().optional().describe('Chart id; omit to use the open editor chart.'),
+  id: z.string().optional().describe(CHART_ID_DESCRIPTION),
 };
 const write = {
   ...target,
@@ -112,7 +114,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'read_chart',
     description:
-      'Read a chart’s columns, settings, prepared rows, recipe and publication scope for CSV, embed and Get the data, plus its revision and editor link. Use this before editing; identity and hidden columns are withheld and row output is bounded. Supply stepId to read just one sequence destination and its referenced notes.',
+      'Read the chart ID, revision, theme, settings, columns, prepared rows, recipe, publication scope and editor link before editing. Row samples exclude identity and hidden values. Supply stepId to read just one sequence destination and its referenced notes.',
     inputSchema: z.strictObject({ ...target, stepId: z.string().min(1).optional() }),
     handler: readChart,
   },
@@ -131,7 +133,10 @@ export const MCP_TOOLS: readonly McpTool[] = [
           ),
         title: z.string().optional(),
         image: z.boolean().optional(),
-        open: z.boolean().optional().describe('Open the chart in the editor (default true).'),
+        open: z
+          .boolean()
+          .optional()
+          .describe('Ask a visible editor tab to open the chart (default true).'),
       })
       .refine(oneDataSource, dataMessage),
     handler: createChart,
@@ -179,7 +184,14 @@ export const MCP_TOOLS: readonly McpTool[] = [
     name: 'list_operations',
     description:
       'List the operations an agent may apply, with descriptions and input schemas, optionally filtered by area. Use these operation names and schemas to build change_chart calls.',
-    inputSchema: z.strictObject({ area: z.string().optional() }),
+    inputSchema: z.strictObject({
+      area: z
+        .enum(operationAreas(), { error: (issue) => unknownAreaMessage(issue.input) })
+        .optional()
+        .describe(
+          'One area, such as text for the title, subtitle, source credit, byline or notes, or axis for axes. Omit to list every operation.',
+        ),
+    }),
     handler: listOperations,
   },
   {

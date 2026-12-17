@@ -28,7 +28,12 @@ test('the presence route selects the most recently visible chart, clears and exp
     const actual = await client.callTool({ name: 'read_chart', arguments: {} });
     if (id === null)
       expect({ content: actual.content, isError: actual.isError }).toEqual({
-        content: [{ type: 'text', text: 'No chart is open in the editor. Name one with id.' }],
+        content: [
+          {
+            type: 'text',
+            text: 'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
+          },
+        ],
         isError: true,
       });
     else {

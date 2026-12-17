@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { z } from '@hono/zod-openapi';
 import { parseComputeInput } from '@openstudio/core/assistant/compute';
+import { assistantTools } from '@openstudio/core/assistant/tools';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { saveChart } from '../../src/mcp/chart-target';
 import { textResult } from '../../src/mcp/results';
@@ -296,6 +297,53 @@ test('the default tool error log excludes replacement review details and incomin
         revisionAfter: null,
       },
     ]);
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s tools/list offers every exposed operation area and describes chart targeting', async (era) => {
+  const { client } = await mcpClient({ era });
+  try {
+    const { tools } = await client.listTools();
+    const areas = [
+      ...new Set(
+        assistantTools().map(({ operation }) => operation.slice(0, operation.indexOf('.'))),
+      ),
+    ];
+    expect(tools.find(({ name }) => name === 'list_operations')?.inputSchema).toEqual({
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        area: {
+          type: 'string',
+          enum: areas,
+          description:
+            'One area, such as text for the title, subtitle, source credit, byline or notes, or axis for axes. Omit to list every operation.',
+        },
+      },
+      additionalProperties: false,
+    });
+    expect(areas).toContain('text');
+    const targets = Object.fromEntries(
+      tools.flatMap(({ name, inputSchema }) => {
+        const id = inputSchema.properties?.id as { description?: string } | undefined;
+        return id ? [[name, id.description]] : [];
+      }),
+    );
+    const description =
+      'Use the ID from list_charts or read_chart, including for a background tab. Omit it only to target the most recently active visible editor tab. If unsure, ask before writing.';
+    expect(targets).toEqual({
+      read_chart: description,
+      change_chart: description,
+      replace_data: description,
+      compute_rows: description,
+      check_chart: description,
+      render_chart: description,
+    });
   } finally {
     await client.close();
   }

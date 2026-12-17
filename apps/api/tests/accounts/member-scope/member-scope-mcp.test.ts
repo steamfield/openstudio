@@ -115,7 +115,7 @@ test('MCP creation opens only a tab of the request member when another member re
           revision: 1,
           labels: [`Created ${saved.meta.typeLabel} "${saved.meta.title}"`],
           notes: [
-            'Theme: Clarity, as new charts start. Change it with the theme operations.',
+            'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
             'No chart type fits these columns, so it stays a table.',
           ],
           project: parseProject(saved.body),

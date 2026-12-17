@@ -433,7 +433,12 @@ test.each([
   expect(await studio.local.mcp('read_chart', {})).toMatchObject({
     result: {
       isError: true,
-      content: [{ type: 'text', text: 'No chart is open in the editor. Name one with id.' }],
+      content: [
+        {
+          type: 'text',
+          text: 'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
+        },
+      ],
     },
   });
 });

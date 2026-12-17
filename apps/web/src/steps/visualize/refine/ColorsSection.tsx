@@ -17,9 +17,11 @@ import {
 } from '@openstudio/core/series-style';
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
+import { markTargetOf } from '../../../editor/state/selected-mark';
 import { ColorField, Field, PalettePicker, Section } from '../../../ui';
 import { ContrastNote } from './ContrastNote';
 import { ColorModeControls } from './HighlightRows';
+import { MarkActions } from './MarkActions';
 import { RefineRowMarkContext } from './refine-mark';
 import { ValueColors } from './ValueColors';
 
@@ -63,7 +65,7 @@ function colorSummary(chart: ChartSpec, count: number): string {
 
 /** Shows color controls with operation refusals inline. @throws Error When theme resolution fails. */
 export function ColorsSection({ chart, operations }: ColorsSectionProps) {
-  const { applyInDialog, state } = useEditor();
+  const { applyInDialog, applyAll, state } = useEditor();
   const project = state.history.present;
   const [error, setError] = useState<{ project: StudioProject; message: string } | null>(null);
   if (error && error.project !== project) setError(null);
@@ -81,22 +83,46 @@ export function ColorsSection({ chart, operations }: ColorsSectionProps) {
     mode !== 'value' &&
     (mode === 'single' || names.length <= MAX_SERIES_ROWS);
   const { colors, single } = useSeriesColors(chart, canUseSingle);
+  const target = state.selectedMark && markTargetOf(chart, state.selectedMark);
   const change: typeof applyInDialog = (call) => {
     const outcome = applyInDialog(call);
     setError(outcome.ok ? null : { project, message: outcome.message });
     return outcome;
   };
+  const highlight = (values: string[]) => {
+    if (mode !== 'value') {
+      change({ name: 'colors.setHighlight', input: { values } });
+      return;
+    }
+    applyAll(
+      [
+        { name: 'colors.setByValue', input: { scheme: null } },
+        { name: 'colors.setHighlight', input: { values } },
+      ],
+      `Highlight ${values[0]}`,
+      (message) => setError({ project, message }),
+    );
+  };
   return (
     <Section title="Colors" meta={colorSummary(chart, names.length)}>
+      {target && (
+        <MarkActions
+          key={JSON.stringify([target.field, target.category])}
+          chart={chart}
+          target={target}
+          operations={operations}
+          onHighlight={highlight}
+        />
+      )}
       <ColorModeControls
         chart={chart}
+        preferred={target?.category}
         operations={operations}
         names={names}
         colors={colors}
         bar={bar}
         change={change}
-        onRefused={(message) => setError({ project, message })}
-        onChange={(values) => change({ name: 'colors.setHighlight', input: { values } })}
+        onChange={highlight}
       >
         {mode === 'value' ? (
           operations.includes('colors.setByValue') && <ValueColors chart={chart} change={change} />

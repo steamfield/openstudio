@@ -29,6 +29,8 @@ There are no MCP sessions. Each POST stands alone, and GET, DELETE, PUT and PATC
 
 The transport handling was ported from opendata's MCP server along with its transport tests, because those tests encode fixes found under real traffic: JSON (not SSE) responses on the legacy leg, parse errors before anything else, and the protocol-version matrix. The rest of that server (its own service, auth and UI) didn't fit, since local mode's tools have to write through the file store's folder lock and change events on port 6170. The plan's log records why the official SDK won over Effect's MCP server.
 
+A normal `read_chart` reports the resolved chart ID even if the caller used the visible tab. A client can pin later previews and writes to that ID and revision. The shared assistant context excludes raw theme settings, which can include a private logo. The MCP read and creation receipt use `chartTheme` to identify the saved reference without consulting a theme store.
+
 ## One writer
 
 Agents change charts only through core operations, the same ones the editor's controls and the in-app assistant call. `change_chart` takes a list of operation calls and applies them with `applyOperation`; if any call is refused, nothing is written. `change_chart` accepts only operations the assistant may use (`assistantTools()`). `replace_data` is the one tool that calls an operation outside that list, `data.replaceData`, with its own input checks.

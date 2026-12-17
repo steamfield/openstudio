@@ -76,7 +76,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `packages/geography/src` | Loading bundled boundary sets (US counties, Europe), name tables and the names index, arc subsets, uploaded boundaries and the package's import boundary. |
 | `packages/geography/test` | Matching places against real boundary sets end to end: columns, match rate, near matches, warnings, uploaded projects, a full choropleth, and the fixture generator's places held to the real sets. |
 | `packages/library/src` | Chart and theme stores over HTTP and in memory, the wire format and errors, events, derived meta, locations and thumbnails. `packages/library/test` holds the shared store contracts the stores run (`describe-chart-store.ts`, `describe-theme-store.ts`). |
-| `packages/mount/src` | Browser: `mountVisualization` for charts, tables and maps: drawing and export, dark mode, selection focus, map kinds, region focus and names, size key, upload fit. |
+| `packages/mount/src` | Browser: `mountVisualization` for charts, tables and maps: drawing and export, dark mode, mark click handling, selection focus, map kinds, region focus and names, size key, upload fit. |
 | `packages/embed/src` | Browser: the embed runtime (charts and tables, maps, display options, height) and the loader. |
 | `packages/embed/test` | The built embed folder: manifest, hashes and gzip budgets. |
 
@@ -94,7 +94,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/web/src/assistant/keys` | The key vault, OpenRouter sign-in and the OpenData key. |
 | `apps/web/src/charts` | Chart sessions (`chart-session-*`: open and save, failures, outside and agent changes), the chart lock, bootstrap, import and backup, library events and the events stream, and loading boundaries (`geography-*`). |
 | `apps/web/src/editor` | Editor-wide flows: autosave, outside and live changes, notices, navigation and leaving a chart, viewer and local mode, storage full, undo shortcuts, the top bar and panel layout. |
-| `apps/web/src/editor/canvas` | The chart preview: zoom, resize, selection, focus, observations, the repeats banner, renderer identity and symbol names. |
+| `apps/web/src/editor/canvas` | The chart preview: zoom, resize, clicked marks, selection, focus, observations, the repeats banner, renderer identity and symbol names. |
 | `apps/web/src/editor/commands` | Running operations and commands: `one-path` (the single writer), the assistant call, boundary presses, image export of maps, embed maps, importing, repeat fixes and the seeded theme. |
 | `apps/web/src/editor/state` | The editor reducer (Node): document, UI and saving, assistant, per-chart reset, boundaries attached, selectors and source data. |
 | `apps/web/src/library` | The library and new-chart screens, backup of projects and themes, import, thumbnails, notices and locked charts. |
@@ -107,7 +107,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/web/src/steps/visualize/annotate` | The Annotate tab: notes, placement tools, tooltips, text and source. |
 | `apps/web/src/steps/visualize/chart-type` | The Chart type tab: the gallery, Columns and Values, the geography picker, uploaded boundaries and the symbol-map picker. |
 | `apps/web/src/steps/visualize/layout` | The Layout tab: theme, dark mode and output. |
-| `apps/web/src/steps/visualize/refine` | The Refine tab: axes, labels, bars, lines, colors, sorting, legend, table columns and the format builder. |
+| `apps/web/src/steps/visualize/refine` | The Refine tab: axes, labels, bars, lines, mark actions, colors, sorting, legend, table columns and the format builder. |
 | `apps/web/src/steps/visualize/refine/map` | Refine for maps: the Color, Match, Symbols, Readers and Geography sections. |
 | `apps/web/src/steps/visualize/refine/map/match` | Match helpers and duplicate repair previews, including source edits and reader columns (Node). |
 | `apps/web/src/store` | The IndexedDB chart and theme stores, capacity and the store contract (Node). |
@@ -134,7 +134,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/api/tests/assistant-proxy/turn` | A proxied turn: streams, lifecycle, concurrency, refusals, error logging, usage limits and reports. |
 | `apps/api/tests/backup` | Backup and restore: the command, routes, snapshots, streams, holds and recovery. |
 | `apps/api/tests/boundaries` | Probes the server's Biome import-rule plugin. |
-| `apps/api/tests/cli` | The CLI: arguments, startup, lifecycle, asset checks, the local token and folder failures. |
+| `apps/api/tests/cli` | The CLI: arguments, help pages, startup, lifecycle, asset checks, the local token and folder failures. |
 | `apps/api/tests/db` | Database migrations and the Better Auth schema. |
 | `apps/api/tests/deploy` | The publish configuration. |
 | `apps/api/tests/docker` | The Docker image (outside the gate, `bun run test:docker`). |

@@ -1,9 +1,10 @@
 /** Tests editor state for the document and history, the selected table column and the placement tool. */
 import { applyOperation } from '@openstudio/core/operations/apply';
-import { newProject, updateSpec } from '@openstudio/core/project';
+import { newProject, type StudioProject, updateSpec } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { describe, expect, it, test, vi } from 'vitest';
+import { BRANCH_ROWS, branchesProject } from '../../test/fixtures/branches-projects';
 import { run, titled, withHistory } from '../../test/fixtures/editor-state-fixtures';
 import { type EditorAction, type EditorState, editorReducer, initialEditorState } from './state';
 
@@ -317,4 +318,111 @@ test('closing an already closed edit group preserves editor state identity', () 
   expect(closed.history.present).toBe(grouped.history.present);
   expect(closed.history.future).toBe(grouped.history.future);
   expect(editorReducer(closed, { type: 'editGroupClosed' })).toBe(closed);
+});
+
+describe('editor state: the clicked mark', () => {
+  const central = { field: 'Branch', category: 'Central' };
+  const withoutCentral = branchesProject(
+    'bar',
+    BRANCH_ROWS.filter((row) => row.Branch !== 'Central'),
+  );
+
+  function clicked(project = branchesProject()): EditorState {
+    return run(
+      { ...initialEditorState(), history: { past: [], present: project, future: [] } },
+      { type: 'markSelected', mark: central },
+    );
+  }
+
+  function sortedBy(project: StudioProject): StudioProject {
+    const sorted = applyOperation(
+      project,
+      { name: 'sorting.setOrder', input: { axis: 'y', by: 'value', descending: true } },
+      { now: () => 0, newId: () => 'unused' },
+    );
+    if (!sorted.ok) throw new Error(sorted.message);
+    return sorted.project;
+  }
+
+  it('keeps the mark through an edit, Undo and Redo that keep its row', () => {
+    const start = clicked();
+    const sorted = run(start, {
+      type: 'operationApplied',
+      project: sortedBy(start.history.present),
+      label: 'Sort',
+    });
+    expect([
+      sorted.selectedMark,
+      run(sorted, { type: 'undone' }).selectedMark,
+      run(sorted, { type: 'undone' }, { type: 'redone' }).selectedMark,
+    ]).toEqual([central, central, central]);
+  });
+
+  it('drops the mark when an edit removes its row', () => {
+    const edited = run(clicked(), {
+      type: 'operationApplied',
+      project: withoutCentral,
+      label: 'Delete Central',
+    });
+    expect(edited.selectedMark).toBeNull();
+  });
+
+  it('drops the mark when Undo or Redo returns to a chart without its row', () => {
+    const before = {
+      ...clicked(),
+      history: {
+        past: [{ project: withoutCentral, label: 'Add Central' }],
+        present: branchesProject(),
+        future: [],
+      },
+    };
+    const back = run(before, { type: 'undone' });
+    expect(back.selectedMark).toBeNull();
+    const forward = run(
+      {
+        ...clicked(),
+        history: {
+          past: [],
+          present: branchesProject(),
+          future: [{ project: withoutCentral, label: 'Delete Central' }],
+        },
+      },
+      { type: 'redone' },
+    );
+    expect(forward.selectedMark).toBeNull();
+  });
+
+  it('checks the mark against an outside write', () => {
+    const start = clicked();
+    const base = start.history.present;
+    const kept = run(start, { type: 'outsideChartChanged', project: sortedBy(base), base });
+    const dropped = run(start, { type: 'outsideChartChanged', project: withoutCentral, base });
+    expect([kept.selectedMark, dropped.selectedMark]).toEqual([central, null]);
+  });
+
+  it('keeps the clicked mark when moving to Annotate', () => {
+    const state = run(clicked(), {
+      type: 'routeChanged',
+      route: { name: 'visualize', tab: 'annotate' },
+    });
+    expect(state.selectedMark).toEqual(central);
+  });
+
+  it('drops the clicked mark when the author leaves Visualize', () => {
+    const state = run(clicked(), { type: 'routeChanged', route: { name: 'publish' } });
+    expect(state.selectedMark).toBeNull();
+  });
+
+  it('drops the clicked mark when revealing an assistant change', () => {
+    const state = run(clicked(), {
+      type: 'changeMarked',
+      change: { operation: 'text.set', key: 'k', replyId: 'r', changeIndex: 0 },
+    });
+    expect(state.selectedMark).toBeNull();
+  });
+
+  it('keeps the state when the same mark is clicked again', () => {
+    const start = clicked();
+    expect(editorReducer(start, { type: 'markSelected', mark: { ...central } })).toBe(start);
+  });
 });

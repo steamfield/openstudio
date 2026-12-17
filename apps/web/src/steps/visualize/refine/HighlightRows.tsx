@@ -5,7 +5,7 @@ import type { OperationName } from '@openstudio/core/operations/types';
 import { colorModeOf, highlightOf } from '@openstudio/core/refine/color-controls';
 import { paletteSwatches } from '@openstudio/core/refine/palettes';
 import { type ReactNode, useContext } from 'react';
-import { useEditor } from '../../../editor/EditorProvider';
+import type { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, ColorField, Field, Segmented, Select } from '../../../ui';
 import { ContrastNote } from './ContrastNote';
 import { RefineRowMarkContext } from './refine-mark';
@@ -137,9 +137,14 @@ export function BarHighlight({
   );
 }
 
-/** Switches between normal colors and the chart's highlight controls. @throws Error When theme resolution fails. */
+/**
+ * Switches between normal colors and the chart's highlight controls. Highlight starts on the
+ * `preferred` name, such as the clicked bar, or else the first.
+ * @throws Error When theme resolution fails.
+ */
 export function ColorModeControls({
   chart,
+  preferred,
   operations,
   names,
   colors,
@@ -147,9 +152,9 @@ export function ColorModeControls({
   onChange,
   children,
   change,
-  onRefused,
 }: {
   chart: ChartSpec;
+  preferred?: string;
   operations: readonly OperationName[];
   names: string[];
   colors: Map<string, string> | undefined;
@@ -157,11 +162,10 @@ export function ColorModeControls({
   onChange(values: string[]): void;
   children: ReactNode;
   change: ReturnType<typeof useEditor>['applyInDialog'];
-  onRefused(message: string): void;
 }) {
-  const { applyAll } = useEditor();
   const highlighted = highlightOf(chart);
   const canHighlight = operations.includes('colors.setHighlight') && names.length > 0;
+  const first = preferred !== undefined && names.includes(preferred) ? preferred : names[0];
   const modeControl = (
     <Segmented
       fullWidth
@@ -177,20 +181,11 @@ export function ColorModeControls({
           change({ name: 'colors.setByValue', input: { scheme: 'blue' } });
           return;
         }
-        if (colorModeOf(chart) === 'value') {
-          if (mode === 'normal') change({ name: 'colors.setByValue', input: { scheme: null } });
-          else
-            applyAll(
-              [
-                { name: 'colors.setByValue', input: { scheme: null } },
-                { name: 'colors.setHighlight', input: { values: names.slice(0, 1) } },
-              ],
-              `Highlight ${names[0]}`,
-              onRefused,
-            );
+        if (mode === 'normal' && colorModeOf(chart) === 'value') {
+          change({ name: 'colors.setByValue', input: { scheme: null } });
           return;
         }
-        onChange(mode === 'highlight' ? names.slice(0, 1) : []);
+        onChange(mode === 'highlight' && first !== undefined ? [first] : []);
       }}
     />
   );

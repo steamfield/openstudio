@@ -4,7 +4,7 @@ description: Run OpenStudio on your computer, with each chart saved as a file in
 section: local-mode
 slug: overview
 order: 1
-updated: 2026-12-09
+updated: 2026-12-17
 ---
 
 # Local mode
@@ -23,6 +23,9 @@ bun install --frozen-lockfile
 bun run --cwd apps/api build
 bun apps/api/dist/main.js local
 ```
+
+Run `bun apps/api/dist/main.js --help` to list commands or add `local --help`
+to see the local options. Both pages work before you create a chart folder.
 
 Startup prints `OpenStudio 0.1.0, local mode` for this build, followed by the
 chart folder, editor URL, MCP connection command and logs path. The version
@@ -129,9 +132,9 @@ to edit in the second. This browser lock is separate from the folder lock that
 prevents two servers from opening one folder.
 
 Themes and uploaded fonts stay in this browser's storage. A different port or
-browser starts with separate themes. An agent or another machine reading the
-folder sees each chart's theme snapshot, but not your theme collection. If a
-snapshot uses an uploaded font missing there, it draws with a fallback font.
+browser starts with separate themes. Each chart file includes a snapshot of its
+theme. MCP reports the theme name and ID when available and leaves the snapshot
+out of chart settings. A missing uploaded font draws with a fallback font.
 
 ## Back up and update
 

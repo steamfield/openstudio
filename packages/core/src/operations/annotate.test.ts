@@ -3,7 +3,9 @@ import { describe, expect, it, test } from 'vitest';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { rates } from '../../test/fixtures/phase-3-projects';
 import { refineProject } from '../../test/fixtures/refine-projects';
+import { branchBar } from '../../test/generate/branch-visits';
 import { newProject, updateSpec } from '../project';
+import { chartOf } from '../spec-kind';
 import type { AnnotationDraft } from './annotate';
 import type { OperationName } from './types';
 
@@ -267,5 +269,94 @@ test('range ends on a categorical axis keep their entered order', () => {
     project: {
       spec: { annotations: [{ id: 'phase-3-id', type: 'range', x1: 'Z', x2: 'A', label: '' }] },
     },
+  });
+});
+
+describe('text, line and range drafts', () => {
+  it('adds a text note without an axis at the value and category of a bar', () => {
+    const project = branchBar();
+    const chart = chartOf(project.spec);
+    if (!chart) throw new Error('Expected a bar chart');
+    expectEdit(
+      project,
+      {
+        name: 'annotation.add',
+        input: { draft: { kind: 'text', x: '8700', y: 'Central', text: '2,000 ahead of Valley' } },
+      },
+      updateSpec(project, {
+        ...chart,
+        annotations: [
+          { id: 'phase-3-id', type: 'text', x: 8700, y: 'Central', text: '2,000 ahead of Valley' },
+        ],
+      }),
+      'Add the note “2,000 ahead of Valley”',
+    );
+  });
+
+  it.each([
+    [
+      'a line on x without the unused y',
+      { kind: 'refline', axis: 'x', x: '2021-03-01', text: 'Launch' },
+      { id: 'phase-3-id', type: 'refline', x: '2021-03-01', label: 'Launch', style: 'dashed' },
+      'Add a line at 2021-03-01',
+    ],
+    [
+      'a range on y without the unused anchors',
+      { kind: 'range', axis: 'y', start: '100', end: '300', text: 'Band' },
+      { id: 'phase-3-id', type: 'range', y1: 100, y2: 300, label: 'Band' },
+      'Add the range “Band”',
+    ],
+  ] as const)('adds %s', (_name, draft, note, label) => {
+    const project = newProject(rates);
+    expectEdit(
+      project,
+      { name: 'annotation.add', input: { draft } },
+      updateSpec(project, { ...rates, annotations: [note] }),
+      label,
+    );
+  });
+
+  it.each([
+    [
+      'a text note with an invalid axis',
+      { kind: 'text', axis: 'z', x: '8700', y: 'Central', text: 'Lead' },
+      '“draft.axis” must be one of x, y; received "z".',
+    ],
+    [
+      'a text note without its y point',
+      { kind: 'text', x: '8700', text: 'Lead' },
+      '“draft.y” must be text.',
+    ],
+    [
+      'a line without an axis',
+      { kind: 'refline', y: '8700', text: '' },
+      '“draft.axis” is missing. It must be one of x, y.',
+    ],
+    [
+      'a line without the anchor its axis names',
+      { kind: 'refline', axis: 'x', y: '8700', text: '' },
+      '“draft.x” must be text.',
+    ],
+    [
+      'a range with an invalid axis',
+      { kind: 'range', axis: 'Visits', start: '1', end: '2', text: '' },
+      '“draft.axis” must be one of x, y; received "Visits".',
+    ],
+  ] as const)('refuses %s as input', (_name, draft, message) => {
+    const project = branchBar();
+    expect(run(project, 'annotation.add', { draft })).toEqual({
+      ok: false,
+      reason: 'input',
+      message,
+    });
+  });
+
+  it('refuses a text note whose text is blank', () => {
+    const project = branchBar();
+    expect(
+      run(project, 'annotation.add', {
+        draft: { kind: 'text', x: '8700', y: 'Central', text: ' \n ' },
+      }),
+    ).toEqual({ ok: false, reason: 'refused', message: 'Enter text for the annotation.' });
   });
 });

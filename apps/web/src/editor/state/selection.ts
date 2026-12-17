@@ -41,6 +41,10 @@ export const partReducers = {
       focusRequest: !same && field ? { key: crypto.randomUUID(), field } : null,
     };
   },
+  markSelected: (state, { mark }) =>
+    mark?.field === state.selectedMark?.field && mark?.category === state.selectedMark?.category
+      ? state
+      : { ...state, selectedMark: mark },
   partDeselected: (state, { part }) =>
     samePart(state.selectedPart, part)
       ? { ...state, selectedPart: null, focusRequest: null }

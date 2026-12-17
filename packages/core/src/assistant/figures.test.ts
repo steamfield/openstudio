@@ -111,14 +111,12 @@ it('refuses invented figures in text.set', () => {
   );
 });
 
-it('checks the note text in annotation.add', () => {
+it('checks the note text in an annotation.add text draft without an axis', () => {
   expectRefusal(
     checkDraftingCall(
       {
         name: 'annotation.add',
-        input: {
-          draft: { kind: 'text', axis: 'y', x: '2019-01-01', y: '280', text: 'Revenue was 9999' },
-        },
+        input: { draft: { kind: 'text', x: '2019-01-01', y: '280', text: 'Revenue was 9999' } },
       },
       source,
     ),

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { computeRows } from '@openstudio/core/assistant/compute';
+import { assistantTools } from '@openstudio/core/assistant/tools';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { formatReport } from '@openstudio/core/render-report/format';
 import { renderReport } from '@openstudio/core/render-report/report';
@@ -9,7 +10,7 @@ import { brokenFilterChart } from '@openstudio/core/test/fixtures/broken-recipe'
 import { saveChart } from '../../src/mcp/chart-target';
 import { textResult } from '../../src/mcp/results';
 import { mcpClient } from '../helpers/mcp-client';
-import { clean } from '../helpers/mcp-results';
+import { clean, textOf } from '../helpers/mcp-results';
 import { render } from './render.test-support';
 
 test.each(['modern', 'legacy'] as const)('%s checks the complete revenue report', async (era) => {
@@ -111,23 +112,6 @@ test.each([
   }
 });
 
-test('list_operations refuses an unknown area and names the areas', async () => {
-  const { assistantTools } = await import('@openstudio/core/assistant/tools');
-  const { client } = await mcpClient({ era: 'modern' });
-  try {
-    const areas = [...new Set(assistantTools().map((tool) => tool.operation.split('.')[0]))];
-    const result = await client.callTool({ name: 'list_operations', arguments: { area: 'axes' } });
-    expect(clean(result)).toEqual({
-      content: [
-        { type: 'text', text: `No operations in area “axes”. Areas: ${areas.join(', ')}.` },
-      ],
-      isError: true,
-    });
-  } finally {
-    await client.close();
-  }
-});
-
 test('compute_rows names the invalid transform operand', async () => {
   const { parseComputeInput } = await import('@openstudio/core/assistant/compute');
   const { client, context } = await mcpClient({ era: 'modern' });
@@ -152,19 +136,79 @@ test('compute_rows names the invalid transform operand', async () => {
   }
 });
 
-test('a long unknown area has a bounded refusal', async () => {
-  const { assistantTools } = await import('@openstudio/core/assistant/tools');
+const AREAS = [
+  ...new Set(assistantTools().map(({ operation }) => operation.slice(0, operation.indexOf('.')))),
+].join(', ');
+
+test('list_operations refuses an object area without coercing its properties to text', async () => {
   const { client } = await mcpClient({ era: 'modern' });
   try {
-    const areas = [...new Set(assistantTools().map((tool) => tool.operation.split('.')[0]))];
     const result = await client.callTool({
       name: 'list_operations',
-      arguments: { area: 'x'.repeat(100_000) },
+      arguments: { area: { toString: null } },
     });
     expect(clean(result)).toEqual({
-      ...textResult(`No operations in area “${'x'.repeat(80)}…”. Areas: ${areas.join(', ')}.`),
+      ...textResult(
+        `Input validation error: Invalid arguments for tool list_operations: area: Choose an area by name. Areas: ${AREAS}.`,
+      ),
       isError: true,
     });
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  ['modern', 'axes', 'axes'],
+  ['legacy', 'axes', 'axes'],
+  ['modern', 'x'.repeat(100_000), `${'x'.repeat(80)}…`],
+] as const)('%s list_operations refuses an unknown area with a bounded name and every area', async (era, area, shown) => {
+  const { client, records } = await mcpClient({ era });
+  try {
+    const result = await client.callTool({ name: 'list_operations', arguments: { area } });
+    expect(clean(result)).toEqual({
+      ...textResult(
+        `Input validation error: Invalid arguments for tool list_operations: area: No operations in area “${shown}”. Areas: ${AREAS}.`,
+      ),
+      isError: true,
+    });
+    expect(records.filter((record) => record.event === 'mcp.tool').map((r) => r.outcome)).toEqual([
+      'rejected',
+    ]);
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s the text area lists the source credit operations in one lookup', async (era) => {
+  const { client } = await mcpClient({ era });
+  try {
+    const result = await client.callTool({ name: 'list_operations', arguments: { area: 'text' } });
+    expect(result.isError).not.toBe(true);
+    expect(
+      (JSON.parse(textOf(result)) as { name: string; description: string }[]).map(
+        ({ name, description }) => ({ name, description }),
+      ),
+    ).toEqual([
+      {
+        name: 'text.set',
+        description:
+          'Set the title, subtitle (description), source, byline or footer (notes) text. Empty text clears the selected text.',
+      },
+      {
+        name: 'text.setAltText',
+        description:
+          'Set the accessible description of the visualization. Empty or whitespace-only text restores automatic alt text.',
+      },
+      {
+        name: 'text.setSourceLink',
+        description:
+          'Link the existing source name to an http:// or https:// URL; adding a link is refused when there is no source name yet. Empty or whitespace-only href removes the link and keeps the source name.',
+      },
+    ]);
   } finally {
     await client.close();
   }

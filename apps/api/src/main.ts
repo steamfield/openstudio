@@ -25,6 +25,7 @@ import { type LocalArgs, mcpOrigin, parseLocalArgs, UsageError } from './cli/arg
 import { editorUrl, startLines } from './cli/banner';
 import { checkAssets } from './cli/check-assets';
 import { folderFailure } from './cli/folder-failure';
+import { helpPage } from './cli/help';
 import { localToken } from './cli/local-token';
 import { NewerDatabaseError } from './db/migrate';
 import type { FileStore } from './file-store/file-store';
@@ -505,6 +506,11 @@ function runCommand(
   runtime: ServerRuntime,
 ): Promise<void> {
   const argv = process.argv.slice(2);
+  const help = helpPage(argv);
+  if (help !== undefined) {
+    process.stdout.write(help);
+    return Promise.resolve();
+  }
   return argv[0] === 'backup' || argv[0] === 'restore'
     ? runBackupCommand(argv, process.env, {
         stdout: (line) => {

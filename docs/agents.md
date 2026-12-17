@@ -4,7 +4,7 @@ description: Connect Claude Code or any MCP client to local mode, and watch its 
 section: agents
 slug: connect-an-agent
 order: 1
-updated: 2026-12-09
+updated: 2026-12-17
 ---
 
 # Working with an agent
@@ -83,9 +83,9 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | Tool | What it does |
 | --- | --- |
 | `list_chart_types` | Lists chart types in gallery order, with what each is for. A map's line says what it needs and which geographies it takes. |
-| `list_charts` | Lists the folder's charts (at most 200 lines), optionally matching a title. |
-| `read_chart` | Columns, settings, prepared rows, recipe and publication details, plus the revision and editor link. Values in identity and hidden columns are withheld; their names and types are not. |
-| `create_chart` | Makes a chart from CSV text or rows, taking the first suggested type unless one is named, and opens it in the editor. A map type also takes `geography`. |
+| `list_charts` | Lists up to 200 charts, optionally filtered by title, and marks the default visible target. |
+| `read_chart` | Chart ID, revision, editor link, theme, columns, settings, prepared rows, recipe and publication details. Values in identity and hidden columns are withheld; their names and types are not. |
+| `create_chart` | Makes a chart from CSV text or rows, taking the first suggested type unless one is named, and asks the visible editor tab to open it. A map type also takes `geography`. |
 | `change_chart` | Applies a list of operation calls as one all-or-nothing change. |
 | `replace_data` | Previews or [replaces source data](#replace-source-data). A risky replacement requires confirmation against the chart ID and revision. |
 | `list_operations` | The operations `change_chart` accepts and the input each one takes, by area. |
@@ -94,6 +94,27 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | `render_chart` | A PNG (default) or SVG at a size preset or explicit size, light or dark. |
 
 Agents change charts with the same operations as the in-app assistant, and `change_chart` accepts only the ones the assistant may use. Anything the agent makes can be opened and edited by hand, and anything you make can be changed by the agent.
+
+## Preview a credit and a note
+
+Read the chart first. If the editor tab is in the background, call `list_charts` and pass its ID to `read_chart`. Ask the author which chart they mean if several titles match. Use the returned ID and revision for the preview and the eventual edit, even if the author switches tabs.
+
+The schema for `list_operations` lists the available areas. Use `{"area":"text"}` for a source credit and `{"area":"annotation"}` for a note. Omit the area for the full list.
+
+Suppose a horizontal bar chart shows 8,700 visits to Central and 6,700 to Valley. Send this to `check_chart`, substituting the ID and revision from your read.
+
+```json
+{
+  "id": "branches",
+  "revision": 1,
+  "operations": [
+    {"name":"text.set","input":{"key":"source","text":"Library attendance records"}},
+    {"name":"annotation.add","input":{"draft":{"kind":"text","x":"8700","y":"Central","text":"2,000 ahead of Valley"}}}
+  ]
+}
+```
+
+A text note uses both coordinates. Older calls can still supply `axis` as `"x"` or `"y"`. A reference line or range requires it. Check the preview, then send the same request to `change_chart` to save both edits together. If the revision changed, read the chart again before deciding whether the note still fits.
 
 ## Replace source data
 
@@ -362,15 +383,15 @@ A check that has a fix prints it as `Advice:` with the changes it would make. Th
 
 ## What you see in the editor
 
-A chart the agent creates opens in your editor tab, and the tab follows later changes without a reload. Each agent write becomes an Undo step labelled with the change and the client, such as "Set the title to “Revenue grew in every region” (Claude Code)" or "3 changes (Claude Code)". When the tab catches up on several writes at once, they become one step, labelled with the client only when one client made all of them. On the Visualize step, the inspector section the change touched opens so you can see the setting it moved, unless you're typing in the inspector.
+A chart the agent creates opens in your visible editor tab, and the tab follows later changes without a reload. Each agent write becomes an Undo step labelled with the change and the client, such as "Set the title to “Revenue grew in every region” (Claude Code)" or "3 changes (Claude Code)". When the tab catches up on several writes at once, they become one step, labelled with the client only when one client made all of them. On the Visualize step, the inspector section the change touched opens so you can see the setting it moved, unless you're typing in the inspector.
 
-When the agent gives no chart id, it works on the chart open in the editor. With two tabs visible, that is the one you most recently brought to the front or switched to another chart. Hidden tabs don't count, and a tab that stops reporting (closed, crashed, or asleep) drops out after a minute.
+When the agent omits the ID, the server looks for a chart in a visible editor tab. With two tabs visible, that is the one you most recently brought to the front or switched to another chart. Hidden tabs don't count, and a tab that stops reporting (closed, crashed, or asleep) drops out after a minute.
 
 You can keep editing while the agent works. If the agent writes while your tab has edits it hasn't saved yet, the tab keeps your edits and doesn't load the agent's change, and your next save goes through the editor's usual conflict handling. If your save lands just before the agent's, the agent's tool reads the newer revision and applies its change once more on top of yours; if that also collides, it gets a refusal asking it to read the chart again.
 
 ## Limits
 
-Themes and uploaded fonts live in the browser, so the agent sees the theme names saved in each chart but not your theme library or uploaded font files. Pictures for a chart whose theme uses an uploaded font draw with a bundled font instead, and the report says which.
+To switch themes, open **Visualize**, choose the **Layout** tab in the inspector and select a theme such as **Broadsheet**. The agent can read back the saved theme name and ID. If OpenStudio cannot identify the theme, the result says it has a saved snapshot. MCP cannot apply a theme or read the theme library or uploaded font files. When a picture uses a substitute font, the report names it.
 
 For a wide CSV, check the “Showing” line from `create_chart` for the selected measure and other available numeric columns. Automatic selection favors measures over likely identifiers such as a route number. Bar takes one value. To compare two years in separate columns, preview `chartType.choose` with `{"type":"grouped-bar","assignment":{"labels":["State"],"values":["2023","2024"]}}`. For one observation per row, use `{"type":"grouped-bar","assignment":{"labels":["State"],"values":["Income"],"groupBy":["Period"]}}` with a text Period column.
 
@@ -380,8 +401,7 @@ PNG pictures have a long edge of at most 1,568 px, whatever size is asked for, b
 
 | What you see | Why, and what to do |
 | --- | --- |
-| "No chart is open in the editor. Name one with id." | No visible editor tab has a chart open. Open one, or have the agent pass an id from `list_charts`. |
-| "No editor tab is open to show it; the Editor link below opens it." after `create_chart` | The chart was made, but there was no visible tab to open it in. Follow the Editor link in the result. |
+| "No visible editor tab. Bring the chart forward or use list_charts and supply its ID." | Bring the intended chart forward or pass its ID. After `create_chart`, the chart is already saved. Use the Editor link in the receipt to open it. |
 | "The US states boundaries could not be loaded on the server. Retry the call; the chart was not changed." | A map's boundary set did not load on the server, so the call did nothing. Call it again. |
 | "The chart was saved, but the US states boundaries could not be loaded on the server to report on it or draw it. Call check_chart to try again." | The write landed and only its report or picture is missing. Call `check_chart`. |
 | 403 on `/mcp` | Token mode is enabled and the client sent no bearer token, or the wrong one. Re-add the server with the printed command. |

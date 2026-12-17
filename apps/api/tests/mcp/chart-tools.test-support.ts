@@ -17,9 +17,9 @@ export async function createdResult(
     revision: 1,
     labels: [`Created ${meta.typeLabel} "${meta.title}"`],
     notes: [
-      'Theme: Clarity, as new charts start. Change it with the theme operations.',
+      'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
       'Showing value by place.',
-      'No editor tab is open to show it; the Editor link below opens it.',
+      'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
     ],
     project,
   });

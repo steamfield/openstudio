@@ -38,6 +38,7 @@ import { optionalChartRef } from '../../shared/optional-chart-ref';
 import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
 import { perChartReset } from './per-chart';
+import { markAfterEdit, type SelectedMark } from './selected-mark';
 import { partAfterHistory, partReducers } from './selection';
 import { hasSourceColumns } from './source-data';
 import { selectionAfterHistory } from './table-column-selection';
@@ -174,6 +175,11 @@ export interface EditorState {
   tableColumn: TableColumnSelection | null;
   /** The chart part selected on the canvas, or null. */
   selectedPart: ChartRef | null;
+  /**
+   * The bar or column clicked inside the selected series, by category. Transient: never saved,
+   * cleared by any other selection, and kept through an edit only while it names one mark.
+   */
+  selectedMark: SelectedMark | null;
   /** Whether the visible assistant setup owns the primary action. */
   assistantSetupVisible: boolean;
   /** The assistant change whose inspector section is revealed; each press has a fresh key. */
@@ -254,6 +260,7 @@ export function initialEditorState(): EditorState {
     diagnostics: [],
     tableColumn: null,
     selectedPart: null,
+    selectedMark: null,
     assistantSetupVisible: false,
     markedChange: null,
     changeReveal: null,
@@ -316,6 +323,7 @@ export type EditorAction =
   | { type: 'mapReviewRequested'; group: 'Several rows' | 'Not matched' | 'Matches two regions' }
   | { type: 'focusRequestHandled'; key: string }
   | { type: 'partDeselected'; part: ChartRef }
+  | { type: 'markSelected'; mark: SelectedMark | null }
   | { type: 'placementReported'; ids: string[] }
   | { type: 'ticksReported'; ticks: DrawnTicks }
   | { type: 'placementToolChanged'; tool: AnnotationPlacementTool | null }
@@ -382,6 +390,7 @@ function applyHistory(state: EditorState, history: NamedHistory): EditorState {
     autosaveArmed: true,
     unsavedSince: state.unsavedSince ?? Date.now(),
     notice: state.notice?.refusal ? null : state.notice,
+    selectedMark: markAfterEdit(state.selectedMark, history.present.spec),
   };
 }
 
@@ -455,6 +464,7 @@ const documentReducers = {
       autosaveArmed: false,
       tableColumn: selectionAfterHistory(state.tableColumn, project.spec),
       selectedPart: partAfterHistory(state.selectedPart, project.spec),
+      selectedMark: markAfterEdit(state.selectedMark, project.spec),
     };
   },
   // A set finished loading: every project in the history waiting for it gets its boundaries.
@@ -530,6 +540,7 @@ const inspectorReducers = {
         changeReveal: null,
         focusRequest: null,
         selectedPart: null,
+        selectedMark: null,
       },
       change,
     ),
@@ -575,7 +586,11 @@ const reducers: ActionReducers = {
     const stepChanged = state.routeStep !== null && state.routeStep !== route.name;
     const next = stepChanged && routed.notice?.refusal ? { ...routed, notice: null } : routed;
     const stays = route.name === 'visualize' && route.tab === state.changeReveal?.tab;
-    return state.changeReveal === null || stays ? next : { ...next, changeReveal: null };
+    const revealed = state.changeReveal === null || stays ? next : { ...next, changeReveal: null };
+    // Outside Visualize the chart only reads, so a clicked mark has no actions left to offer.
+    return route.name === 'visualize' || revealed.selectedMark === null
+      ? revealed
+      : { ...revealed, selectedMark: null };
   },
   ...overlayReducers,
 };

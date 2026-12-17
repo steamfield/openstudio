@@ -1,6 +1,7 @@
 /** Covers MCP tools acting on the chart the editor reports as open, and the change labels they emit. */
 import { expect, onTestFinished, test } from 'bun:test';
 import { identityColumns } from '@openstudio/core/assistant/withheld';
+import { applyOperation } from '@openstudio/core/operations/apply';
 import { parseProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { fixture } from '@openstudio/core/test/assistant-fixtures';
@@ -8,9 +9,14 @@ import { createFileStore } from '../../src/file-store/file-store';
 import { saveChart } from '../../src/mcp/chart-target';
 import { textResult } from '../../src/mcp/results';
 import { mcpClient } from '../helpers/mcp-client';
+import { clean, textOf } from '../helpers/mcp-results';
 import { tempFolder } from '../helpers/temp-folder';
 
-async function report(app: Awaited<ReturnType<typeof mcpClient>>['app'], chart: string | null) {
+async function report(
+  app: Awaited<ReturnType<typeof mcpClient>>['app'],
+  chart: string | null,
+  visible = true,
+) {
   const response = await app.request('/_studio/v1/presence', {
     method: 'PUT',
     headers: {
@@ -19,7 +25,7 @@ async function report(app: Awaited<ReturnType<typeof mcpClient>>['app'], chart: 
       'x-openstudio-token': 'test-token',
       'content-type': 'application/json',
     },
-    body: JSON.stringify({ tab: 'tab-1', chart, visible: true }),
+    body: JSON.stringify({ tab: 'tab-1', chart, visible }),
   });
   expect(response.status).toBe(204);
 }
@@ -69,7 +75,9 @@ test.each([
   if (name === 'read_chart') {
     const absent = await client.callTool({ name, arguments: {} });
     expect({ content: absent.content, isError: absent.isError }).toEqual({
-      ...textResult('No chart is open in the editor. Name one with id.'),
+      ...textResult(
+        'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
+      ),
       isError: true,
     });
   }
@@ -98,7 +106,7 @@ test.each([
   'check_chart',
   'change_chart',
   'replace_data',
-] as const)('%s refuses an absent target when no chart is open', async (name) => {
+] as const)('%s refuses an absent target when no editor tab is visible', async (name) => {
   const { client } = await mcpClient({ era: 'modern' });
   onTestFinished(() => client.close());
   let args: Record<string, unknown> = {};
@@ -107,7 +115,9 @@ test.each([
   if (name === 'replace_data') args = { csv: 'x\n1' };
   const result = await client.callTool({ name, arguments: args });
   expect({ content: result.content, isError: result.isError }).toEqual({
-    ...textResult('No chart is open in the editor. Name one with id.'),
+    ...textResult(
+      'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
+    ),
     isError: true,
   });
 });
@@ -115,7 +125,7 @@ test.each([
 test.each([
   'modern',
   'legacy',
-] as const)('%s list_charts marks only the open chart', async (era) => {
+] as const)('%s list_charts marks only the visible target', async (era) => {
   const { app, client, context } = await mcpClient({ era });
   onTestFinished(() => client.close());
   await saveChart(context, 'chart-1', fixture('revenue'), { expectedRevision: null });
@@ -126,7 +136,7 @@ test.each([
   const listing =
     '2 charts\nchart-1  Amazon pulls away from its peers  Line chart  revision 1\nchart-2  Amazon pulls away from its peers  Line chart  revision 1';
   expect(before.content).toEqual(textResult(listing).content);
-  expect(after.content).toEqual(textResult(`${listing}  (open in the editor)`).content);
+  expect(after.content).toEqual(textResult(`${listing}  (visible in the editor)`).content);
 });
 
 test.each(
@@ -228,7 +238,7 @@ test.each([
     arguments: { csv: 'year,value\n2022,10\n2023,20', image: false },
   });
   expect(created.isError).not.toBe(true);
-  expect(JSON.stringify(created.content)).not.toContain('No editor tab is open');
+  expect(JSON.stringify(created.content)).not.toContain('No visible editor tab.');
   const barrier = await client.callTool({
     name: 'create_chart',
     arguments: { csv: 'year,value\n2022,10\n2023,20', open: false, image: false },
@@ -287,4 +297,63 @@ test('a batch emits every change label and formatted target in operation order',
       },
     },
   ]);
+});
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s an explicit id and revision keep editing the named chart while the editor hides and switches charts', async (era) => {
+  const { app, client, context, store } = await mcpClient({ era });
+  onTestFinished(() => client.close());
+  await saveChart(context, 'chart-1', fixture('revenue'), { expectedRevision: null });
+  await saveChart(context, 'chart-2', fixture('revenue'), { expectedRevision: null });
+  const call = async (name: string, args: Record<string, unknown>) =>
+    clean(await client.callTool({ name, arguments: args }));
+  const rename = (title: string, revision: number) => ({
+    id: 'chart-2',
+    revision,
+    operations: [{ name: 'document.rename' as const, input: { title } }],
+    image: false,
+  });
+  await report(app, 'chart-2');
+  const visible = await call('read_chart', {});
+  expect(visible.isError).toBeUndefined();
+  expect(visible).toEqual(await call('read_chart', { id: 'chart-2' }));
+  await report(app, 'chart-2', false);
+  expect(await call('read_chart', {})).toEqual({
+    ...textResult(
+      'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
+    ),
+    isError: true,
+  });
+  expect(await call('change_chart', { operations: rename('Hidden', 1).operations })).toEqual({
+    ...textResult(
+      'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
+    ),
+    isError: true,
+  });
+  expect(textOf(await client.callTool({ name: 'list_charts', arguments: {} }))).toBe(
+    '2 charts\nchart-1  Amazon pulls away from its peers  Line chart  revision 1\nchart-2  Amazon pulls away from its peers  Line chart  revision 1',
+  );
+  const untouched = await store.get('chart-1');
+  expect((await call('change_chart', rename('Background edit', 1))).isError).toBeUndefined();
+  await report(app, 'chart-1');
+  expect((await call('change_chart', rename('Pinned edit', 2))).isError).toBeUndefined();
+  const before = await store.get('chart-2');
+  expect(await call('change_chart', rename('Stale edit', 2))).toEqual({
+    ...textResult(
+      'This chart is at revision 3, not 2. Read it again with read_chart before changing it.',
+    ),
+    isError: true,
+  });
+  expect(await store.get('chart-2')).toEqual(before);
+  let expected = fixture('revenue');
+  for (const title of ['Background edit', 'Pinned edit']) {
+    const renamed = applyOperation(expected, rename(title, 1).operations[0], context);
+    if (!renamed.ok) throw new Error(renamed.message);
+    expected = renamed.project;
+  }
+  expect(before?.meta.revision).toBe(3);
+  expect(parseProject(before?.body ?? '')).toEqual(expected);
+  expect(await store.get('chart-1')).toEqual(untouched);
 });

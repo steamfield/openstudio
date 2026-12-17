@@ -4,7 +4,7 @@ import { pastedProject } from './projects';
 import { dataTable } from './tables-custom';
 
 /** Central leads Valley by 2,000 visits. Lake is first in the source. */
-export function branchVisits() {
+export function branchBar() {
   const source = pastedProject(
     dataTable([
       { Branch: 'Lake', Visits: 3200 },
@@ -14,10 +14,19 @@ export function branchVisits() {
       { Branch: 'West', Visits: 3500 },
     ]),
   );
+  const result = applyOperations(source, [{ name: 'chartType.choose', input: { type: 'bar' } }], {
+    now: () => 0,
+    newId: () => 'unused',
+  });
+  if (!result.ok) throw Error(result.message);
+  return result.project;
+}
+
+/** The same chart sorted by attendance, with a highlight and note on Central. */
+export function branchVisits() {
   const result = applyOperations(
-    source,
+    branchBar(),
     [
-      { name: 'chartType.choose', input: { type: 'bar' } },
       { name: 'sorting.setOrder', input: { axis: 'y', by: 'value', descending: true } },
       { name: 'colors.setHighlight', input: { values: ['Central'] } },
       {

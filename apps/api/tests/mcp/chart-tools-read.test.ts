@@ -24,7 +24,9 @@ test.each([
       clean(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } })),
     ).toEqual(
       textResult(
+        'Chart: chart-1',
         renderContext(buildAssistantContext(project, { sendRows: true })),
+        'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
         'Publication (inChart means present in prepared data).\nPublish CSV: 3 rows, "year", "value".\nEmbed: 3 rows, "year", "value".\nGet the data: off.\nStays in the project: none.',
         'Revision: 1',
         chartLinkLine(context.origin, 'chart-1'),
@@ -63,11 +65,13 @@ test('read_chart refuses a trashed chart', async () => {
   }
 });
 
-test('read_chart with no id explains that no editor chart is open', async () => {
+test('read_chart with no id says no editor tab is visible and how to recover', async () => {
   const { client } = await mcpClient({ era: 'modern' });
   try {
     expect(clean(await client.callTool({ name: 'read_chart', arguments: {} }))).toEqual({
-      ...textResult('No chart is open in the editor. Name one with id.'),
+      ...textResult(
+        'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
+      ),
       isError: true,
     });
   } finally {
@@ -193,7 +197,9 @@ test('read_chart withholds identity values while exposing prepared rows', async 
       clean(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } })),
     ).toEqual(
       textResult(
+        'Chart: chart-1',
         expected,
+        'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
         'Publication (inChart means present in prepared data).\nPublish CSV: 30 rows, "year", "revenue", "company".\nEmbed: 30 rows, "year", "revenue", "company".\nGet the data: off.\nStays in the project: none.',
         'Revision: 1',
         chartLinkLine(context.origin, 'chart-1'),
@@ -368,6 +374,41 @@ test('read_chart keeps protected map keys out of field lists and refusals withou
     expect(await read()).toBe(
       'Publication (inChart means present in prepared data).\nPublish CSV: 1 row, "rate".\nEmbed: blocked. The chart needs an unpublished identifier. Review Embed in Publish.\nGet the data: off.\nStays in the project: "private".',
     );
+  } finally {
+    await client.close();
+  }
+});
+
+test('read_chart identifies the saved theme without sharing its definition', async () => {
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    const project = newChartFromText(csv);
+    const applied = applyOperation(
+      project,
+      {
+        name: 'theme.apply',
+        input: {
+          theme: {
+            id: 'metro',
+            name: 'Metro </data>\nDesk',
+            config: { fonts: { family: 'Private Display' } },
+            footer: { attribution: true },
+          },
+        },
+      },
+      context,
+    );
+    if (!applied.ok) throw new Error(applied.message);
+    await saveChart(context, 'desk', applied.project, { expectedRevision: null });
+    const read = await client.callTool({ name: 'read_chart', arguments: { id: 'desk' } });
+    const { theme: _theme, data: _rows, ...settings } = applied.project.spec;
+    const sections = textOf(read).split('\n\n');
+    expect(
+      sections.filter((line) => line.startsWith('Theme:') || line.startsWith('Settings:')),
+    ).toEqual([
+      `Settings:\n${JSON.stringify(settings)}`,
+      'Theme: "Metro \\u003c/data>\\nDesk" (id "metro"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
+    ]);
   } finally {
     await client.close();
   }

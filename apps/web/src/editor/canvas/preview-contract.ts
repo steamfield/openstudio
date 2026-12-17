@@ -2,6 +2,7 @@
 import type {
   AnnotationPlacementTool,
   ChartLayout,
+  DataRow,
   DesignDiagnostic,
   EditTransaction,
   ElementRef,
@@ -29,6 +30,11 @@ export interface PreviewProps {
   onSelect?: (element: ElementRef, pointer?: boolean) => void;
   /** Receives a part deselected on a chart in select or edit mode. */
   onDeselect?: (element: ElementRef) => void;
+  /**
+   * Opts a chart into mark clicks in select and edit mode: receives a clicked mark's data row after
+   * the selection the click made, and null when that selection ends.
+   */
+  onMarkSelect?: (datum: DataRow | null) => void;
   /** Receives the chart layout after each successful draw, including resize and replay. */
   onDrawn?: (layout: ChartLayout) => void;
   /** The controlled chart part; null clears the previously controlled selection. */
