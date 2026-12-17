@@ -1,6 +1,18 @@
 # OpenStudio friction improvements
 
-The first two changes protect a handoff. RFC 01 checks the revision an agent actually inspected. RFC 02 keeps the last working picture available for editing while withholding figures until the recipe runs again.
+## Progress and next work
+
+**Next up is rank 4, [RFC 03 · QA 9](03-publishing.md#qa-9).** In Data, disclose hidden columns and generated row IDs before someone downloads a working CSV. Keep the source round trip intact and point authors to Publish for reader data. Then implement [QA 18](03-publishing.md#qa-18) for agent inspection and [Product 8](03-publishing.md#product-8) for export navigation.
+
+As of 2026-12-17, **3 of 36 findings are done**. Of the rest, 31 are planned, Product 3 needs validation and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) reached local main with OpenChart 9.18.1 and the review fixes through `acf5d0e5`. The three RFCs below remain open.
+
+| Completed | Verified behavior | Remaining work in this RFC |
+| --- | --- | --- |
+| [01 · QA 10](01-mcp-checks.md#qa-10) | A pinned MCP check refuses a stale revision. Previews identify their base revision. | [Phone sizing and step checks](01-mcp-checks.md#qa-19) at rank 18 |
+| [02 · QA 1](02-refresh.md#qa-1) | A broken refresh blocks stale output. Reimport can repair the missing input. | [Replacement preview](02-refresh.md#qa-11), [changed headings](02-refresh.md#qa-2) and [playback checks](02-refresh.md#qa-14) at ranks 8–10 |
+| [07 · Product 1](07-marks.md#product-1) | Bar and Column retain compatible edits. The editor and MCP warn about losses. | [Text note inputs](07-marks.md#product-9) at rank 19 and [clicked marks](07-marks.md#product-2) at rank 26 |
+
+After each delivery, update this summary, the [feedback tracker](#feedback-tracker) and the affected RFCs. Resume at the highest-ranked actionable item.
 
 The [audit](../friction-report.md) records 26 QA findings and 10 product findings at `25141ca1`. It preserves the original expectations, replay data and [independent design review](../friction-report.md#product-and-design-review). These 11 proposals group the work by the decision an author or agent needs to make. The statuses below track implementation. Three independent reviewers checked the overall plan and the RFCs before implementation.
 
@@ -24,7 +36,7 @@ The size estimates cover the first change in each group. Small means a local cha
 | 29 | [10 · Resume a public-data task and verify its source](10-opendata.md) | Planned | QA 13 · Medium | Setup can strand a draft. The signed-in path is unverified and query retention needs explicit consent. |
 | 31 | [11 · Keep editing controls within reach](11-editor-navigation.md) | Planned | Product 7 · Small | The two Layout controls and the sequence launcher cause detours. Keep the editor's laptop scope. |
 
-**Start** is the rank of the first item in that RFC. Work down the item queue below. The RFC number stays fixed when priorities change. After QA 10, block stale output in QA 1 before building the replacement preview. Product 1 can ship independently of the placement fix. If a dependency blocks one part, continue with the next unblocked item and return to the blocked part after verification.
+**Start** is the rank of the first item in that RFC. Work down the item queue below. The RFC number stays fixed when priorities change. If a dependency blocks one part, continue with the next unblocked item and return to the blocked part after verification.
 
 ## Feedback tracker
 
@@ -75,7 +87,7 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 
 - Derive readiness in core. RFC 02 owns stale preparation and invalid playback. RFC 10 adds pending data. RFC 03 displays those results at the output choices. RFC 01 identifies the inspected snapshot. A clean layout cannot overrule blocked data.
 - Apply [the repository invariants](../../AGENTS.md). Keep one operation path, one undo entry per accepted batch and no writes during preview. Use existing store attribution, publication filtering and geometry rules. Preserve the [MCP boundary](../../docs/mcp-architecture.md) and assistant withholding. Update client discovery and guides with any contract change.
-- RFC 05 can ship accurate picker help before RFC 07 adds loss warnings. RFC 09 needs its own title correction before agent duplication. RFC 10 reuses the replacement assessment for an existing document. Signed-in OpenData and later-reviewer behavior still need direct validation.
+- RFC 05 can reuse RFC 07’s loss warnings when updating picker help. RFC 09 needs its own title correction before agent duplication. RFC 10 reuses the replacement assessment for an existing document. Signed-in OpenData and later-reviewer behavior still need direct validation.
 
 ### OpenChart dependencies
 

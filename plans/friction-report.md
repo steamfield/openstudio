@@ -1,5 +1,7 @@
 # OpenStudio friction report
 
+This audit describes the original behavior at `25141ca1`. See the [implementation tracker](friction-improvements/README.md#progress-and-next-work) for fixes, remaining work and the next task.
+
 **Make design changes easier to try safely.** Trying a column chart removed a reporter’s highlight and note. The agent’s preview gave no warning about either loss. See [10 ranked product findings](#product-experience-in-openstudio) for this walkthrough, or [the original 26 findings](#how-to-read-the-ranking) for the broader QA review.
 
 **Fix data refresh first.** A chart with updated source values of 120 and 180 still exported 20 and 80. On that saved revision, `compute_rows` returned a sum of 100 instead of 300. Publish showed “Checks 0 open.” A second refresh case put 2025 figures under a 2024 heading. Both can survive a handoff to someone who never saw the import.

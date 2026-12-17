@@ -2,7 +2,7 @@
 
 [Execution order and status](README.md) · QA 1 · QA 11 · QA 2 · QA 14
 
-Keep unfinished imports editable. A reporter who reopens a broken refresh must see why the picture is old, and an agent must be unable to report the old sum as current. Ship that protection before building the replacement controls.
+**In progress.** [QA 1](#qa-1) is done. The [preparation check](../../packages/core/src/preparation.ts) keeps the last good picture available for editing and blocks stale output. Resume at rank 8 with [QA 11](#qa-11), then [QA 2](#qa-2) and [QA 14](#qa-14).
 
 ## QA 1
 
@@ -21,7 +21,7 @@ Exercise every entry point above and add a caller enumeration check patterned on
 
 ### Repair after reopening
 
-[Replacement](../../packages/core/src/replace-source.ts) derives targets from current source keys, so a second attempt loses Region. Include missing recipe inputs as explicit repair candidates on a later import in both the core resolver and the dialog's `replaceableFields`. Preserve the operation's mapping direction, for example `{"Region":"Area"}`. A name that is absent from the current source is eligible only if it resolves a specific missing recipe input. Exclude identity keys, generated fields, outputs of earlier steps and name collisions. Restore source metadata and order where known. Require the replacement file again if the incoming column was discarded. Show "Use Area for Region" before rerunning the whole recipe.
+The resolver and dialog share [replacementTargets](../../packages/core/src/replace-source.ts), including missing recipe inputs. MCP refuses unknown targets and row identifiers before writing. Verified a second import after reopening by mapping Area to Region and computing 300. Preserve the operation's mapping direction, for example `{"Region":"Area"}`. A name that is absent from the current source is eligible only if it resolves a specific missing recipe input. Exclude identity keys, generated fields, outputs of earlier steps and name collisions. Restore source metadata and order where known. Require the replacement file again if the incoming column was discarded. Show "Use Area for Region" before rerunning the whole recipe.
 
 ## QA 11
 

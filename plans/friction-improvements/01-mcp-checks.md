@@ -2,11 +2,11 @@
 
 [Execution order and status](README.md) · QA 10 · QA 19
 
-An agent that asks to check Draft A can get a clean report for Draft B. Reject that request before drawing. Then make the dimensions in a successful check reproducible in a second call.
+**In progress.** [QA 10](#qa-10) is done. [QA 19](#qa-19) remains at rank 18. Use the browser Phone export as the reference when resuming.
 
 ## QA 10
 
-[Plain checks](../../apps/api/src/mcp/inspect-tools.ts) currently discard the revision when attaching boundaries. Resolve the target once. Compare any supplied revision with the record returned by `readLiveChart` before attaching a copy. Return a stale error with a request to read again and compare. Never retry a pinned check against a newer revision.
+[Plain checks](../../apps/api/src/mcp/inspect-tools.ts), renders and previews now use [readInspection](../../apps/api/src/mcp/chart-target.ts) to compare the revision before attaching boundaries. Verified stale pins after a save and a restore in both MCP protocol eras. A stale check asks the caller to read again.
 
 | Request | Expected result |
 | --- | --- |

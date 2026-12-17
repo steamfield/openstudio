@@ -2,10 +2,16 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
-Started: 2026-12-16. Timebox: none. Landing branch: deliver/friction-first.
+Status: Done for ROI ranks 1–3 on 2026-12-17. Started: 2026-12-16. Timebox: none. Landing branch: deliver/friction-first.
 Gate: `rr gate` plus `bun run test:embed-build` or `bun run gate` locally. Filtered tests: `bun test apps/api/tests/mcp`, `bun run test -- <path>`. Typecheck: `bun run typecheck`.
 Runner: plain commands for focused runs. Use rr for the distributed gate.
 Worktree setup: `bun install --frozen-lockfile`.
+
+## Result
+
+Merged into local main on 2026-12-17. The three phase tags below are demo checkpoints. Use the final implementation at `acf5d0e5` or later for the reviewed fixes. The [tracker](friction-improvements/README.md#progress-and-next-work) owns the remaining work, starting with RFC 03 at rank 4.
+
+Manual QA covered stale pins, a broken refresh and repair, and switching a marked Bar to Column and back. The final local gate and all six Linux shards passed, including 12,438 Vitest tests. The server suite passed 1,838 tests, including 390 MCP cases. All 31 release tests passed. MCP conformance matched the existing baseline.
 
 ## Spec
 

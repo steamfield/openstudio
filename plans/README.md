@@ -19,6 +19,8 @@ Every spec in this folder follows from that:
 
 ## What to work on next
 
+For OpenStudio UX and agent experience work, follow the [friction tracker](friction-improvements/README.md#progress-and-next-work). It records completed fixes and the next item in ROI order.
+
 Work top to bottom. Take the first row that is not done whose "Starts after" rows are all done; rows marked "alongside" can run in parallel with the row above them. Each row's documents are listed in the document map below. Update this table and the spec's Status line at every landing.
 
 | Order | Spec | State (2026-12-01) | Next action | Starts after |

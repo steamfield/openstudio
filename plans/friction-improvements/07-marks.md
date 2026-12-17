@@ -2,13 +2,15 @@
 
 [Execution order and status](README.md) · Product 1 · Product 2 · Product 9
 
+**In progress.** [Product 1](#product-1) is done. Resume with [Product 9](#product-9) at rank 19, then [Product 2](#product-2) at rank 26.
+
 Use Central's identity throughout the [branch assignment](../friction-report.md#the-assignment). A click, a text note and a chart rotation should keep referring to Central even when the first row is Lake.
 
 ## Product 1
 
 Preserve sort, highlight and note when Bar and Column use the same category and measure. In [carryOver](../../packages/core/src/chart-types/carry-over.ts), recognize the orientation swap before checking anchor compatibility. Swap the category and value coordinates for a compatible point note, preserve its ID and text, and transfer the category sort and highlight to the new encoding. Check the result against the destination rows. Never transfer solely by screen position or numeric coincidence.
 
-Return specific consequences from the actual `chartType.choose` candidate. Show them beside the [gallery tile](../../apps/web/src/steps/visualize/chart-type/TypeGallery.tsx) and in MCP operation previews. For example, "Removes the Central note and returns to source order." Allow cancellation before a lossy change. Recheck if the project changes while the author decides. Keep a lossless switch immediate and reversible.
+Return specific consequences from the actual `chartType.choose` candidate. The editor shows them in a [confirmation dialog](../../apps/web/src/steps/visualize/chart-type/TypeChange.tsx) when the author chooses a gallery tile or suggestion. MCP operation previews report the same losses. For example, "Removes the Central note and returns to source order." Allow cancellation before a lossy change. Recheck if the project changes while the author decides. Keep a lossless switch immediate and reversible.
 
 Limit the first release to the orientation pair and warnings for incompatible transfers. A full two-up comparison can wait. [RFC 09](09-drafts.md) covers retaining both documents. A chart change remains one history entry.
 
@@ -20,7 +22,7 @@ Pass `onMarkClick` through [the chart mount](../../packages/mount/src/chart.ts).
 
 Only the editor preview opts into the callback. Keep the series as the mount's selected element and attach a transient category to that selection in the editor. Clear it on deselection, another series or a chart change. Reset it through [perChartReset](../../apps/web/src/editor/state/per-chart.ts) and revalidate after outside edits, Undo, Redo and mount updates. Cover the per-chart state contract. Verify the image mount and embed have no editing handler and that table and map interactions remain unchanged.
 
-[OpenChart #214](https://github.com/tryopendata/openchart/issues/214) tracks a separate focus defect where the placement gesture also selects an underlying mark. Verify that fix before closing Text placement. OpenStudio owns the decision to anchor a branch note to its measured value. Offer a selected-mark action for that precise anchor while retaining ordinary free placement. A tooltip string or the nearest bar in the DOM is unreliable. For repeated labels or multiple series, require a unique target or present a choice. Keep generated identities out of notes and published files.
+Verified the placement focus fix in [OpenChart #214](https://github.com/tryopendata/openchart/issues/214) on 9.18.1. Selecting the intended mark in Studio remains open. OpenStudio owns the decision to anchor a branch note to its measured value. Offer a selected-mark action for that precise anchor while retaining ordinary free placement. A tooltip string or the nearest bar in the DOM is unreliable. For repeated labels or multiple series, require a unique target or present a choice. Keep generated identities out of notes and published files.
 
 ## Product 9
 

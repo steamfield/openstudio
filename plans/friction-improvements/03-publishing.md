@@ -2,6 +2,8 @@
 
 [Execution order and status](README.md) · QA 9 · QA 18 · Product 8
 
+**Planned.** This is the next group after the [first delivery](../deliver-friction-first.md). Start with [QA 9](#qa-9) at rank 4, then [QA 18](#qa-18) at rank 5 and [Product 8](#product-8) at rank 6. Keep the existing stale-data protection in every output command.
+
 Put Image, Interactive embed and Reader data within sight when Publish opens. Keep the disclosure and applicable checks visible for each choice. A reporter should know which file to send before downloading anything.
 
 ## QA 9
