@@ -1,11 +1,14 @@
 /**
  * The chart's name and actions in the top bar. A popover lets the author move
  * focus between the Name field and the buttons. Escape discards the typed name.
+ * On a server-backed chart it also opens the read-only "Last agent edit" dialog.
  */
 
 import { type JSX, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import { useChartStore } from '../app/StoreProvider';
 import { Button, Field, Icon, Popover, TextField } from '../ui';
 import { useEditor } from './EditorProvider';
+import { LastAgentEdit } from './LastAgentEdit';
 
 const ACTION_ROWS = 'grid [&>button]:justify-start [&>button]:data-focused:bg-panel';
 
@@ -60,7 +63,14 @@ function DocumentMenuTrigger({ title }: { title: string }): JSX.Element {
   );
 }
 
-function ChartActions({ closeThenRun }: { closeThenRun(run: () => void): void }): JSX.Element {
+function ChartActions({
+  closeThenRun,
+  openLastAgentEdit,
+}: {
+  closeThenRun(run: () => void): void;
+  /** Opens the last agent edit dialog; absent when the chart is not on a server. */
+  openLastAgentEdit?: () => void;
+}): JSX.Element {
   const { dispatch, duplicateChart, downloadProject, deleteChart } = useEditor();
   const projectFormatId = useId();
   return (
@@ -86,6 +96,11 @@ function ChartActions({ closeThenRun }: { closeThenRun(run: () => void): void })
         >
           View JSON
         </Button>
+        {openLastAgentEdit && (
+          <Button variant="ghost" onPress={() => closeThenRun(openLastAgentEdit)}>
+            Last agent edit
+          </Button>
+        )}
       </div>
       <hr className="my-1 border-line" />
       <div className={ACTION_ROWS}>
@@ -109,29 +124,44 @@ function ChartActions({ closeThenRun }: { closeThenRun(run: () => void): void })
 
 /** The title's menu for renaming, copying, downloading and deleting a chart. */
 export function DocumentMenu(): JSX.Element {
-  const { title, rename, state } = useEditor();
+  const { title, rename, state, chartId } = useEditor();
+  const { token } = useChartStore();
   const { isOpen, name, setName, changeOpen, markEscape, closeThenRun } = useDocumentName(
     title,
     rename,
   );
+  const [isLastEditOpen, setLastEditOpen] = useState(false);
   return (
-    <Popover
-      label={title}
-      trigger={<DocumentMenuTrigger title={title} />}
-      isOpen={isOpen}
-      onOpenChange={changeOpen}
-    >
-      <div className="grid w-60 max-w-full gap-2" onKeyDownCapture={markEscape}>
-        <Field label="Name" layout="stack">
-          <TextField
-            label="Name"
-            value={name}
-            onChange={setName}
-            isDisabled={state.access === 'viewer'}
+    <>
+      <Popover
+        label={title}
+        trigger={<DocumentMenuTrigger title={title} />}
+        isOpen={isOpen}
+        onOpenChange={changeOpen}
+      >
+        <div className="grid w-60 max-w-full gap-2" onKeyDownCapture={markEscape}>
+          <Field label="Name" layout="stack" help="Readers see this title">
+            <TextField
+              label="Name"
+              value={name}
+              onChange={setName}
+              isDisabled={state.access === 'viewer'}
+            />
+          </Field>
+          <ChartActions
+            closeThenRun={closeThenRun}
+            openLastAgentEdit={token ? () => setLastEditOpen(true) : undefined}
           />
-        </Field>
-        <ChartActions closeThenRun={closeThenRun} />
-      </div>
-    </Popover>
+        </div>
+      </Popover>
+      {token && (
+        <LastAgentEdit
+          chartId={chartId}
+          token={token}
+          isOpen={isLastEditOpen}
+          onClose={() => setLastEditOpen(false)}
+        />
+      )}
+    </>
   );
 }
