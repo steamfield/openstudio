@@ -77,7 +77,7 @@ test('a pasted replacement keeps a numeric Year a number on a quantitative axis'
   await goToStep(studio, 'Data');
   await paste(document.body, 'Year,value\n2023,5\n2024,6');
   const dialog = importDialog(studio);
-  await dialog.getByRole('button', { name: 'Preview your data' }).click();
+  await dialog.getByRole('button', { name: 'Replace data', exact: true }).click();
   await expect.element(dialog).not.toBeInTheDocument();
   const project = await downloadProject(studio);
   expect(

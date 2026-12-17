@@ -79,9 +79,10 @@ export async function startImport(
   return dialog;
 }
 
-/** Presses "Preview your data" in the open import dialog. */
-export async function submitImport(page: Page): Promise<void> {
-  await importDialog(page).getByRole('button', { name: 'Preview your data', exact: true }).click();
+/** Commits the import with the selected action. */
+export async function submitImport(page: Page, mode?: ImportOptions['mode']): Promise<void> {
+  const name = mode === 'replace' ? 'Replace data' : 'Preview your data';
+  await importDialog(page).getByRole('button', { name, exact: true }).click();
 }
 
 /** {@link startImport} then {@link submitImport}, waiting for the dialog to close. */
@@ -91,6 +92,6 @@ export async function importData(
   options?: ImportOptions,
 ): Promise<void> {
   const dialog = await startImport(page, text, options);
-  await submitImport(page);
+  await submitImport(page, options?.mode);
   await expect(dialog).toBeHidden();
 }

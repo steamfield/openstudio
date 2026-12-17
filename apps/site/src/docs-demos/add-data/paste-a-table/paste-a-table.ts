@@ -132,8 +132,8 @@ export const PASTE_TABLE_SCRIPT: readonly DemoChapter[] = [
     { calls: [], ui: REPLACING },
   ),
   chapter(
-    'Press Preview your data. The grid shows the new rows.',
-    [click({ role: 'button', name: 'Preview your data' }), settle()],
+    'Press Replace data. The grid shows the new rows.',
+    [click({ role: 'button', name: 'Replace data' }), settle()],
     { calls: [], ui: MATCHED },
   ),
   chapter(

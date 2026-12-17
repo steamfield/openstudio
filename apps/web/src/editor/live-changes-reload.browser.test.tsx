@@ -3,6 +3,7 @@ import { parseProject } from '@openstudio/core/project';
 import { chartOf } from '@openstudio/core/spec-kind';
 import { branchVisits } from '@openstudio/core/test/generate/branch-visits';
 import { chartProject } from '@openstudio/core/test/generate/charts';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { chartTitle } from '@openstudio/library/chart-record';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
@@ -11,6 +12,7 @@ import { openStore } from '../store/open-store';
 import { addTypedNote, annotationRow } from '../test/annotate-step';
 import { holdAutosave, saveStatus } from '../test/autosave';
 import { holdChartLock } from '../test/chart-lock';
+import { choose, select } from '../test/data-step';
 import { documentMenu, renameDocument, retitled } from '../test/document-menu';
 import { network } from '../test/network/browser';
 import { forwardToServer, localRoute, recordStudioExchanges } from '../test/network/studio-server';
@@ -91,13 +93,29 @@ test('an outside write keeps typed text in a focused commit-on-blur field', asyn
   });
 });
 
-test('an outside write leaves Import and its pasted table open', async () => {
-  const initial = chartProject('line', { title: 'Original chart', refine: 0, subtitle: '' });
+test('an outside write leaves Import and its pasted table open but resets replacement choices', async () => {
+  const initial = chartProject('line', {
+    title: 'Original chart',
+    refine: 0,
+    table: dataTable(
+      [
+        { region: 'North', total: 1 },
+        { region: 'South', total: 2 },
+      ],
+      { roles: { labels: ['region'], values: ['total'] } },
+    ),
+  });
   const studio = await renderStudio({ store: 'local', project: initial, hash: '#/data' });
   await studio.getByRole('button', { name: 'Import data', exact: true }).click();
   const dialog = studio.getByRole('dialog', { name: 'Start with your data', exact: true });
   const paste = dialog.getByRole('textbox', { name: 'Or paste data', exact: true });
   await paste.fill('region,value\nNorth,3\nSouth,8');
+  await choose(studio, 'Import action', 'Replace data · keep this design', dialog);
+  const columns = dialog.getByRole('group', { name: 'Match replacement columns' });
+  await choose(studio, 'total', 'value', columns);
+  await expect.element(select(columns, 'total')).toHaveTextContent('value');
+  const submit = dialog.getByRole('button', { name: 'Replace data', exact: true });
+  await expect.element(submit).toBeEnabled();
   await outsideWrite(studio, retitled(initial, 'Outside with Import open'));
   await expect
     .element(
@@ -110,6 +128,11 @@ test('an outside write leaves Import and its pasted table open', async () => {
     .toBeInTheDocument();
   await expect.element(dialog).toBeVisible();
   await expect.element(paste).toHaveValue('region,value\nNorth,3\nSouth,8');
+  await expect.element(select(columns, 'total')).toHaveTextContent('Choose replacement column');
+  await expect.element(submit).toBeDisabled();
+  await expect
+    .element(dialog.getByRole('alert'))
+    .toHaveTextContent('Map the replacement fields: total.');
   await studio.userEvent.keyboard('{Escape}');
   await expect.element(documentMenu(studio, 'Outside with Import open')).toBeVisible();
 });

@@ -91,7 +91,7 @@ async function mount({
         .getByRole('button', { name: 'Choose replacement column Trips', exact: true })
         .click();
       await root.getByRole('option', { name: 'Rides', exact: true }).click();
-      await root.getByRole('button', { name: 'Preview your data', exact: true }).click();
+      await root.getByRole('button', { name: 'Replace data', exact: true }).click();
     },
     reset: async () => {
       await undo(root).click();
@@ -197,7 +197,7 @@ describe('W2 replacement data', () => {
     await view.root
       .getByRole('textbox', { name: 'Or paste data' })
       .fill(PASTE_TABLE_TSV.replace('140', '155'));
-    await view.root.getByRole('button', { name: 'Preview your data' }).click();
+    await view.root.getByRole('button', { name: 'Replace data', exact: true }).click();
     expect(view.read().rows).toEqual([
       ...NEW_ROWS.slice(0, -1),
       ['2024-03', 'Student pass', '155'],

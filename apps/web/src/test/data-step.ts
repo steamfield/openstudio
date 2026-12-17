@@ -59,7 +59,12 @@ export async function openImport(studio: Studio) {
 
 /** Drop a CSV into the open import dialog. A file sets the full text in one change, avoiding
  * Chromium editing thousands of individual lines during a locator fill. */
-export async function importCsvFile(dialog: Locator, csv: string, name: string) {
+export async function importCsvFile(
+  dialog: Locator,
+  csv: string,
+  name: string,
+  action: 'Replace data' | 'Preview your data' = 'Preview your data',
+) {
   await drag(
     dialog.getByRole('button', { name: 'Choose a local file', exact: true }),
     'drop',
@@ -68,7 +73,7 @@ export async function importCsvFile(dialog: Locator, csv: string, name: string) 
   await expect
     .element(dialog.getByRole('textbox', { name: 'Or paste data', exact: true }))
     .toHaveValue(csv);
-  const submit = dialog.getByRole('button', { name: 'Preview your data' });
+  const submit = dialog.getByRole('button', { name: action, exact: true });
   await expect.element(submit).toBeEnabled();
   await submit.click();
   await expect.element(dialog).not.toBeInTheDocument();
@@ -93,7 +98,9 @@ export async function importData(
       );
     }
   }
-  await dialog.getByRole('button', { name: 'Preview your data' }).click();
+  await dialog
+    .getByRole('button', { name: mapping ? 'Replace data' : 'Preview your data', exact: true })
+    .click();
   await expect.element(dialog).not.toBeInTheDocument();
 }
 

@@ -1,6 +1,6 @@
 /**
  * The workbook sheet the import dialog holds while replacing data: the table it read, and the
- * caption that tells the author it is the data a "Preview your data" press will use.
+ * caption that tells the author it is the data a "Replace data" press will use.
  */
 
 import type { ImportedData } from '@openstudio/core/document';
@@ -33,7 +33,7 @@ export function HeldSheetCaption({
 }): JSX.Element {
   return (
     <div className="flex items-center justify-between gap-3">
-      <p className="type-caption text-muted">{held.label}</p>
+      <p className="type-caption wrap-anywhere text-muted">{held.label}</p>
       <Button variant="secondary" onPress={onClear}>
         Clear
       </Button>

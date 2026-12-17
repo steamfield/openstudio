@@ -3,7 +3,7 @@ title: Paste a table
 description: Replace a chart's data with rows from a spreadsheet while keeping its title, colors and notes.
 section: add-data
 order: 1
-updated: 2026-12-06
+updated: 2026-12-17
 ---
 
 import Walkthrough from '../../../components/docs/Walkthrough.astro';
@@ -23,9 +23,11 @@ After importing, turn off **First row is header** on the **Data** step if your f
 
 ## Keep the design or start a new chart
 
-Choose **Replace data · keep this design** under **Import action** to update a chart you've already styled. Under **Match replacement columns**, choose which new column supplies each existing column. For example, match **Trips** to **Rides** if the heading changed. The chart keeps the name **Trips**, so its design still refers to the same column.
+Choose **Replace data · keep this design** under **Import action** to update a chart you've already styled. Under **Match replacement columns**, choose which new column supplies each existing column. For example, match **Trips** to **Rides** if the heading changed. The chart keeps the name **Trips** by default. You can also rename it to **Rides**.
 
-Press **Preview your data** to replace the rows. Check them on **Data**, then go to **Visualize** to check the chart and its title. A title about last year's figures may need rewriting even though the design still fits. **Undo** takes back the replacement in one step, labeled "Replace data".
+Review the sample values, the columns the replacement will drop or ignore, and the columns readers will receive. You can keep an extra column in **Data** without adding it to the chart. If a heading changes from **2024** to **2025**, choose whether to keep the old heading or use the new one.
+
+Press **Replace data** to save the new rows. Check them on **Data**, then go to **Visualize** to check the chart and its title. A title about last year's figures may need rewriting even though the design still fits. **Undo** takes back the replacement in one step, labeled "Replace data".
 
 Choose **Start a new chart** instead when you want a separate chart with its own design. This opens the pasted table as a new chart and leaves your existing chart in your charts.
 

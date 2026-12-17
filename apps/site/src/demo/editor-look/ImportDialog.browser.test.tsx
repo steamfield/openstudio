@@ -70,7 +70,7 @@ it('matches replacement columns with the editor’s trigger names and submits al
   await expect
     .element(view.getByRole('button', { name: 'Rides Trips', exact: true }))
     .toBeVisible();
-  await submit.click();
+  await view.getByRole('button', { name: 'Replace data', exact: true }).click();
   await expect
     .element(view.getByRole('status', { name: 'Import result' }))
     .toHaveTextContent(JSON.stringify({ text, mode: 'replace', mapping: { Trips: 'Rides' } }));
