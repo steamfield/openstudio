@@ -49,6 +49,7 @@ Reuse the thumbnail path. Put the assignment near the grid, distinguish samples 
 Demote likely numeric identifiers when other measures exist. Keep explicit assignments authoritative. Share the actual assignment and numeric alternatives with the preview and creation receipt, excluding private columns. Document wide and long inputs in discovery.
 
 ### Phase 2: Reconcile table totals and files
+Scaffold: a74c2f2c
 Depends on: phase 1
 
 Demo: Sum Trips, search Downtown, clear it and export the second page at Desktop and Phone.
@@ -59,10 +60,10 @@ Test cases include a partial legacy selection, repeated fields, bad indexes, hid
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/ | RFC 06 | | Codex | pending | | Total selection survives changes to the table |
-| b | M | apps/web/src/steps/visualize/refine/, packages/mount/, packages/embed/ | RFC 06 | | Codex | pending | | Select and read sums and alignment |
-| c | M | apps/web/src/editor/, apps/web/src/steps/publish/, e2e/ | RFC 06 | | Codex | pending | | Proof, image and fallback agree |
-| d | M | apps/api/, docs/agents.md, docs/authoring.md, apps/site/src/content/docs/make-the-chart/tables.mdx | RFC 06 | | Codex | pending | | MCP reports selection and uses shared static export |
+| a | M | packages/core/src/ | RFC 06 | | Codex | merged | deliver/friction-output | Total selection survives changes to the table |
+| b | M | apps/web/src/steps/visualize/refine/, packages/mount/, packages/embed/, bun.lock | RFC 06 | | Codex | merged | deliver/friction-output | Select and read sums and alignment |
+| c | M | apps/web/src/editor/, apps/web/src/steps/publish/, e2e/ | RFC 06 | | Codex | merged | deliver/friction-output | Proof, image and fallback agree |
+| d | M | apps/api/, docs/agents.md, docs/authoring.md, apps/site/src/content/docs/make-the-chart/tables.mdx | RFC 06 | | Codex | merged | deliver/friction-output | MCP reports selection and uses shared static export |
 
 #### Lane a brief
 
@@ -84,6 +85,8 @@ Own the selection operation, schema, safe readout and the static preparation con
 Depends on: phase 2
 
 Demo: Compare MCP check and render against the browser Phone PNG and verify a pinned step at both widths.
+
+Use core/export-frame.ts for the export copy and requested frame. Core/render-report/automatic-height.ts models the width-only chart budget. Use the engine layout for charts and maps, and check the drawing when a table or step needs it. Keep playback validation independent. Reuse the typed project and operation refusals. Tests cover a Census line, title wrapping, authored height, a narrow table, a growing chart, a fixed size, fallback fonts, the pixel cap, a stale pin, an unavailable renderer and the East destination from the sequence replay.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -107,6 +110,10 @@ Phase 1 manual checks used the local editor at 1024, 1280 and 1536 px and its HT
 The full run found a map accessibility check that still expected an unemployment rate without its unit. Updated the assertion to require the rate and percent sign. In a live table the values 92 and 0.92 both read 92.0% with the corresponding presets in Phone details, PNG and the extracted embed. The independent editor replay used the audit data. No outside participants were recruited.
 
 Phase 1 review found no blockers. Accepted all three follow-ups. Column comparisons now keep their orientation. A changed design question clears the previous refusal. Symbol size and color use source units on shared rows and preserve the format on a radius change. All three regression cases failed on the previous implementation and passed after the fixes. The full Vitest rerun before review passed all 12,563 tests.
+
+Phase 2 replay. On page two the routes fixture still showed 6,307 Trips. Downtown showed one matching row and 800, a nonsense query showed zero with no total, and clearing restored all eight rows. The extracted embed behaved the same way. The UI uses “matching row” for any table, with no assumption about what a row represents. At 1024 and 1536 px the four alignment choices were fully legible. Right and ArrowLeft selected Right and Center.
+
+The Desktop and Phone SVG downloads contained the same labels, rows and sum as their enlarged proofs. Browser PNGs were 2560 × 1205 and 640 × 1005 at 2×. MCP rendered all eight rows with the same sole sum, a capped 1568 px Desktop PNG and the omitted Phone headings. The 500-row case refused Image without blocking Download embed. The fallback identified five rows and omitted totals. The live embed sorted Stop 500 first and showed 125,250 across 500 rows. The MCP operation returned the saved revision despite the picture refusal.
 
 ## Follow-ups
 
