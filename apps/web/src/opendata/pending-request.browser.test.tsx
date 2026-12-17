@@ -17,6 +17,7 @@ import { stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { renderStudio } from '../test/studio';
 import { CONNECT_RESUME } from './connect-names';
+import { stageOpeningSearch, takeOpeningSearch } from './opening-search';
 import { openSessionOwner, pendingOwner } from './pending-owner';
 import {
   claimPendingSearches,
@@ -86,10 +87,12 @@ it('leaving the moment Use this dataset opens the chart still keeps its search',
   await studio.getByRole('textbox', { name: 'Search public data', exact: true }).fill(QUESTION);
   await studio.getByRole('button', { name: 'Search', exact: true }).click();
   const opened = Promise.withResolvers<string>();
+  let openingState: unknown;
   const leave = () => {
     const route = parseAppRoute(location.hash);
     if (route.name !== 'chart') return;
     removeEventListener('hashchange', leave);
+    openingState = history.state;
     // Before the editor has read the chart, so only what Use this dataset kept remains.
     location.hash = '#/';
     opened.resolve(route.id);
@@ -98,6 +101,8 @@ it('leaving the moment Use this dataset opens the chart still keeps its search',
   onTestFinished(() => removeEventListener('hashchange', leave));
   await studio.getByRole('button', { name: 'Use this dataset', exact: true }).click();
   const id = await opened.promise;
+  // Back can revisit this entry even after the author has discarded the saved search.
+  expect(openingState).toBeNull();
   await expect.element(studio.getByRole('link', { name: DATASET.name, exact: true })).toBeVisible();
   location.hash = chartHash(id, { name: 'data' });
   await expect
@@ -297,6 +302,24 @@ it('a served library opened again for the same owner keeps the sign-in returns',
   ]).toEqual([null, null]);
 });
 
+it('a served library drops unowned sign-in returns left before session tracking', async () => {
+  const owner = await pendingOwner({ kind: 'server', host: 'studio.example' }, 'session-b');
+  if (!owner) throw new Error('Web Crypto is missing from the browser test.');
+  sessionStorage.setItem(
+    FIND_DATA_RESUME_KEY,
+    JSON.stringify({ chartId: 'their-draft', request: FIND_REQUEST }),
+  );
+  sessionStorage.setItem(
+    CONNECT_RESUME,
+    JSON.stringify({ surface: 'chart', chartId: 'their-draft', request: FIND_REQUEST }),
+  );
+  claimPendingSearches(owner);
+  expect([
+    sessionStorage.getItem(FIND_DATA_RESUME_KEY),
+    sessionStorage.getItem(CONNECT_RESUME),
+  ]).toEqual([null, null]);
+});
+
 it('a served library without Web Crypto keeps no search', async () => {
   await leaveAnotherOwnersSearches();
   vi.stubGlobal('crypto', {});
@@ -308,6 +331,18 @@ it('a served library without Web Crypto keeps no search', async () => {
   vi.unstubAllGlobals();
   expect(owner).toBeNull();
   expect(JSON.stringify({ ...sessionStorage })).not.toContain(QUESTION);
+});
+
+it('changing session before the editor opens invalidates the initial search', async () => {
+  let value = 'session-a';
+  const owner = await openSessionOwner({
+    location: { kind: 'server', host: 'studio.example' },
+    token: { currentToken: () => value, refreshToken: async () => value },
+  });
+  if (!owner) throw new Error('Web Crypto is missing from the browser test.');
+  stageOpeningSearch('draft', FIND_REQUEST, owner);
+  value = 'session-b';
+  expect(takeOpeningSearch('draft')).toBeNull();
 });
 
 it('the page’s owner stops applying once its session is replaced or its folder changes', async () => {

@@ -11,7 +11,7 @@ import {
   type PendingScope,
   readPendingRequest,
 } from '../opendata/pending-request';
-import { FIND_DATA_STATE_KEY, type FindDataRequest, isFindDataRequest } from '../opendata/request';
+import type { FindDataRequest } from '../opendata/request';
 import type { EditorAction, EditorState } from './state/state';
 
 /**
@@ -35,9 +35,8 @@ function usePendingScope(chartId: string): { scope: PendingScope | null; replace
 }
 
 /**
- * Consumes the opening request once, keeping other navigation state intact, and mirrors the
- * chart's pending request into this tab's storage. The new-chart screen stores the opening
- * request as it creates the chart (`keepOpeningSearch`), so leaving at once still keeps it. The
+ * Mirrors the chart's pending request into this tab's storage. The new-chart screen saves it
+ * during creation (`keepOpeningSearch`), so leaving at once still keeps the search. The
  * stored copy goes once the open chart's request is answered (an import, a paste or an accepted
  * data plan), once the chart is no longer a waiting table, or when the editor is signed out. A
  * search is never kept or offered under a session other than the one the page opened with.
@@ -51,15 +50,6 @@ export function useFindDataRequest(
   const { findDataRequest: request, signedOut } = state;
   const pending = session !== null && isPendingData(state.history.present);
   const { scope, replaced } = usePendingScope(chartId);
-
-  useEffect(() => {
-    if (!session || !history.state?.[FIND_DATA_STATE_KEY]) return;
-    const { [FIND_DATA_STATE_KEY]: opening, ...rest } = history.state;
-    history.replaceState(rest, '');
-    if (!isFindDataRequest(opening)) return;
-    dispatch({ type: 'findDataRequested', request: opening });
-    dispatch({ type: 'assistantRequested', text: '', checks: [] });
-  }, [session, dispatch]);
 
   useEffect(() => {
     if (!session) return;

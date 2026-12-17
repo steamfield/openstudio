@@ -1,9 +1,9 @@
-/** The find-data request a search result hands to the editor through `history.state`. */
+/** The find-data request a search result hands to the editor on first open. */
 
 import { isDatasetRef } from '@openstudio/core/assistant/find-data';
 import { type DatasetSummary, datasetPageUrl } from './client';
 
-/** What the assistant is asked to find when the chart opens. Plain JSON, so history can clone it. */
+/** What the assistant is asked to find when the chart opens. */
 export interface FindDataRequest {
   /** The author's search text. */
   question: string;
@@ -12,9 +12,6 @@ export interface FindDataRequest {
   /** What the search said about that dataset, so the editor can describe it without searching again. */
   summary: DatasetSummary;
 }
-
-/** The `history.state` key that carries a `FindDataRequest` to the opened chart. */
-export const FIND_DATA_STATE_KEY = 'findData';
 
 /** Same-tab model sign-in keeps the pending request separate from credentials. */
 export const FIND_DATA_RESUME_KEY = 'openstudio-openrouter-find-data';

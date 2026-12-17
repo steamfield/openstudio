@@ -95,17 +95,33 @@ it('recovers from three different structured SQL refusals and shows the data pla
   await expect.element(panel.getByRole('alert')).not.toBeInTheDocument();
 });
 
-it('opens the assistant when a dataset card opens its new chart with the history flag', async () => {
+it('opens the assistant directly without flashing recovery actions on a new dataset', async () => {
   await findDataKeys({ openData: false, model: false });
   const model = stubFindDataModel([]);
   stubOpenData({ '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]) });
   const studio = await renderStudio({ hash: '#/new/find', viewport: { width: 1440, height: 900 } });
   await studio.getByRole('textbox', { name: 'Search public data', exact: true }).fill(QUESTION);
   await studio.getByRole('button', { name: 'Search', exact: true }).click();
-  await studio.getByRole('button', { name: 'Use this dataset', exact: true }).click();
-  await expect
-    .element(studio.getByRole('region', { name: 'Assistant', exact: true }))
-    .toBeVisible();
+  const recovery = new Set<string>();
+  const watch = new MutationObserver((changes) => {
+    for (const change of changes) {
+      for (const node of change.addedNodes) {
+        for (const action of ['Resume search', 'Discard search']) {
+          if (node.textContent?.includes(action)) recovery.add(action);
+        }
+      }
+    }
+  });
+  watch.observe(document.body, { childList: true, subtree: true });
+  try {
+    await studio.getByRole('button', { name: 'Use this dataset', exact: true }).click();
+    await expect
+      .element(studio.getByRole('region', { name: 'Assistant', exact: true }))
+      .toBeVisible();
+  } finally {
+    watch.disconnect();
+  }
+  expect([...recovery]).toEqual([]);
   expect(model.bodies).toEqual([]);
 });
 
@@ -152,7 +168,7 @@ it('requests OpenData before the model and waits for Send with the original ques
   expect(studio.read().session.view().transcript.entries).toEqual([]);
 });
 
-it('consumes only the find-data flag and does not rerun on reopening or opening later without it', async () => {
+it('keeps unrelated navigation state and only opens the search once', async () => {
   await findDataKeys();
   const model = stubFindDataModel(proposalAnswers());
   queryNetwork();

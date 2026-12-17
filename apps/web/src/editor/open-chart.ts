@@ -9,6 +9,7 @@ import { type ChartSession, createChartSession, openChart } from '../charts/char
 import { attachOpened } from '../charts/geography';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { storeWords } from '../charts/store-words';
+import { takeOpeningSearch } from '../opendata/opening-search';
 import { forgetWaitingPresses } from './commands/run-operation';
 import type { EditorAction, EditorState } from './state/state';
 
@@ -67,6 +68,11 @@ export function useOpenChart(
         unavailableReason,
         assistant: opened.assistant ?? null,
       });
+      const search = takeOpeningSearch(chartId);
+      if (search) {
+        dispatch({ type: 'findDataRequested', request: search });
+        dispatch({ type: 'assistantRequested', text: '', checks: [] });
+      }
       setSession(
         createChartSession(
           store,

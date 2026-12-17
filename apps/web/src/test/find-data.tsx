@@ -17,9 +17,10 @@ import { writeModelChoice } from '../assistant/model-choice';
 import { useAssistant } from '../assistant/useAssistant';
 import { type EditorApi, EditorProvider, useEditor } from '../editor/EditorProvider';
 import type { DatasetSummary, QueryResult } from '../opendata/client';
+import { stageOpeningSearch } from '../opendata/opening-search';
 import { pendingOwner } from '../opendata/pending-owner';
 import { forgetPendingRequest, readPendingRequest } from '../opendata/pending-request';
-import { FIND_DATA_STATE_KEY, type FindDataRequest } from '../opendata/request';
+import type { FindDataRequest } from '../opendata/request';
 import { importedFromResult } from '../opendata/rows';
 import type { ProposedData } from '../opendata/tools';
 import { LIBRARY_DB, openStore } from '../store/open-store';
@@ -203,10 +204,11 @@ export async function renderFindDataSession({
     </StoreProvider>
   );
   history.replaceState(
-    flagged ? { [FIND_DATA_STATE_KEY]: FIND_REQUEST, unrelated: 'preserved' } : null,
+    flagged ? { unrelated: 'preserved' } : null,
     '',
     chartHash(id, { name: 'data' }),
   );
+  if (flagged) stageOpeningSearch(id, FIND_REQUEST, null);
   const rendered = await render(screen(id));
   const read = () => {
     if (!current) throw new Error('The real editor session has not mounted.');
@@ -250,7 +252,7 @@ export async function renderFindDataSession({
   };
 }
 
-/** Starts at the actual public-data page, so the app sets history.state after changing the hash. */
+/** Starts at the actual public-data page, including the initial handoff to the editor. */
 export async function buildFindDataChart({ charts }: { charts?: StudioProject[] } = {}) {
   const { renderStudio } = await import('./studio');
   const studio = await renderStudio({

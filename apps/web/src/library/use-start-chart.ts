@@ -7,8 +7,9 @@ import { chartHash } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
 import { createChart } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
+import { stageOpeningSearch } from '../opendata/opening-search';
 import { keepOpeningSearch } from '../opendata/pending-owner';
-import { FIND_DATA_STATE_KEY } from '../opendata/request';
+import type { FindDataRequest } from '../opendata/request';
 
 /** Whether `cause` is a refusal of the author's file or text, with a message written to be shown. */
 export function isRefusal(cause: unknown): cause is Error {
@@ -36,14 +37,13 @@ export function useStartChart() {
   /**
    * Creates and opens the chart `buildProject` resolves with; null means the author backed out.
    * Reads opening options after building the project so file refusals use the same notice.
-   * `historyState` is merged into the opened chart's history entry, for the editor to read.
    * Resolves with the failure sentence when the chart couldn't be created, else undefined.
    */
   async function start(
     buildProject: () => StudioProject | Promise<StudioProject | null>,
     options: {
       firstSuggestion: boolean;
-      historyState?: Record<string, unknown>;
+      search?: FindDataRequest;
     },
   ): Promise<string | undefined> {
     if (saving.current) return undefined;
@@ -57,20 +57,11 @@ export function useStartChart() {
       if (!project || !isCurrent()) return undefined;
       const chart = await createChart(store, project, Date.now(), storeLocation);
       if (isCurrent()) {
-        keepOpeningSearch(
-          pendingOwner,
-          chart.id,
-          project,
-          options.historyState?.[FIND_DATA_STATE_KEY],
-        );
+        const { search, firstSuggestion } = options;
+        if (search) keepOpeningSearch(pendingOwner, chart.id, project, search);
         location.hash = chartHash(chart.id, { name: 'data' });
-        // The hash change starts a new history entry, so its state is set only after it.
-        const openingState = {
-          ...(options.firstSuggestion ? { firstSuggestion: true } : {}),
-          ...options.historyState,
-        };
-        if (Object.keys(openingState).length > 0)
-          history.replaceState({ ...history.state, ...openingState }, '');
+        if (search) stageOpeningSearch(chart.id, search, pendingOwner);
+        if (firstSuggestion) history.replaceState({ ...history.state, firstSuggestion: true }, '');
       }
       return undefined;
     } catch (cause) {

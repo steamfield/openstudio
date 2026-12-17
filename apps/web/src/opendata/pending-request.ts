@@ -95,8 +95,8 @@ export function forgetPendingRequest(chartId: string): void {
 
 /**
  * Removes every search this tab holds for another owner or library, and entries it cannot read.
- * The two sign-in return paths name no owner, so they go when the tab last opened a served
- * library for someone else. Only a served library leaves a note of its owner: a browser library
+ * The two sign-in return paths name no owner, so a served library may only keep them
+ * for a known, matching owner. Only a served library leaves a note of its owner: a browser library
  * has one owner. Never throws for refused storage.
  */
 export function claimPendingSearches(owner: PendingOwner): void {
@@ -107,7 +107,7 @@ export function claimPendingSearches(owner: PendingOwner): void {
     }
     const marker = sessionStorage.getItem(OWNER_KEY);
     const last = marker === null ? null : ownerOf(parseJson(marker));
-    if (marker !== null && (!last || !sameOwner(last, owner))) {
+    if (marker === null ? owner.owner !== LOCAL_OWNER : !last || !sameOwner(last, owner)) {
       sessionStorage.removeItem(CONNECT_RESUME);
       sessionStorage.removeItem(FIND_DATA_RESUME_KEY);
     }
