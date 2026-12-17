@@ -133,11 +133,17 @@ describe('the tables demo', () => {
     const observer = new MutationObserver(recordOffset);
     observer.observe(bar.element(), { subtree: true, childList: true, characterData: true });
     const recording = recordBarCaptions(bar);
+    // The search types every 55 ms. Give React a frame between keystrokes so the
+    // recorder sees the initial Search caption as well as each prefix.
     await expect
-      .poll(async () => {
-        await vi.advanceTimersByTimeAsync(100);
-        return rowsOf(island);
-      })
+      .poll(
+        async () => {
+          await vi.advanceTimersByTimeAsync(25);
+          await new Promise(requestAnimationFrame);
+          return rowsOf(island);
+        },
+        { interval: 0 },
+      )
       .toEqual([ROW.gas, ROW.coal, ROW.oil]);
     await expect.element(sortHeader(island)).toHaveAttribute('aria-sort', 'ascending');
     await playUntil(island.getByRole('button', { name: 'Replay demo' }));
