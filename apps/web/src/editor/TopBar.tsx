@@ -55,13 +55,13 @@ function otherSide(side: PanelSide): PanelSide {
 }
 
 /** Moves either panel to the other edge. */
-function LayoutMenu({ prefs }: { prefs: LayoutPrefs }): JSX.Element {
+function ArrangePanelsMenu({ prefs }: { prefs: LayoutPrefs }): JSX.Element {
   const assistantTo = otherSide(prefs.assistantSide);
   const inspectorTo = otherSide(prefs.inspectorSide);
   return (
     <Menu
-      label="Layout"
-      trigger={<Button variant="ghost">Layout</Button>}
+      label="Arrange panels"
+      trigger={<Button variant="ghost">Arrange panels</Button>}
       sections={[
         {
           id: 'sides',
@@ -83,7 +83,7 @@ function LayoutMenu({ prefs }: { prefs: LayoutPrefs }): JSX.Element {
   );
 }
 
-/** Renders the document controls, step links, panel toggles and Layout menu. @throws Never. */
+/** Renders the document controls, step links, panel toggles and Arrange panels menu. @throws Never. */
 export function TopBar({
   assistantOpen,
   onToggleAssistant,
@@ -133,7 +133,7 @@ export function TopBar({
       >
         Inspector
       </Button>
-      <LayoutMenu prefs={prefs} />
+      <ArrangePanelsMenu prefs={prefs} />
     </header>
   );
 }

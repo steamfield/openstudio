@@ -6,6 +6,7 @@ import {
   Tabs as AriaTabs,
   TabListStateContext,
 } from 'react-aria-components';
+import { classes } from './classes';
 
 /**
  * Tabs: React Aria's Tabs as text on an ink rule, the current tab marked by a
@@ -22,12 +23,22 @@ export interface TabsProps<T extends string> {
   onChange: (value: T) => void;
   /** A {@link TabList} followed by the {@link TabPanel}s. */
   children: ReactNode;
+  /**
+   * Fill the flex parent as a column so the tab row stays fixed and each
+   * {@link TabPanel} marked `fill` scrolls its own body. The parent must be a
+   * flex container with a bounded height.
+   */
+  fill?: boolean;
 }
 
 /** The tab set that owns the selection. */
-export function Tabs<T extends string>({ value, onChange, children }: TabsProps<T>) {
+export function Tabs<T extends string>({ value, onChange, children, fill = false }: TabsProps<T>) {
   return (
-    <AriaTabs selectedKey={value} onSelectionChange={(key) => onChange(String(key) as T)}>
+    <AriaTabs
+      selectedKey={value}
+      onSelectionChange={(key) => onChange(String(key) as T)}
+      className={fill ? 'flex min-h-0 flex-1 flex-col' : undefined}
+    >
       {children}
     </AriaTabs>
   );
@@ -83,6 +94,11 @@ export interface TabPanelProps {
   id: string;
   /** The panel's content. */
   children: ReactNode;
+  /**
+   * Scroll this panel's body when it overflows, so the {@link Tabs} `fill`
+   * column keeps the tab row above it in place.
+   */
+  fill?: boolean;
 }
 
 /**
@@ -93,7 +109,7 @@ export interface TabPanelProps {
  * tree. An inner wrapper carries the role and the tab's text as the name while
  * the panel is not selected; it is always rendered so the content keeps its state.
  */
-export function TabPanel({ id, children }: TabPanelProps) {
+export function TabPanel({ id, children, fill = false }: TabPanelProps) {
   const tabs = useContext(TabListStateContext);
   const isSelected = tabs?.selectedKey === id;
   const tabName = tabs?.collection.getItem(id)?.textValue;
@@ -103,7 +119,10 @@ export function TabPanel({ id, children }: TabPanelProps) {
     <AriaTabPanel
       id={id}
       shouldForceMount
-      className="data-inert:hidden data-focus-visible:focus-ring"
+      className={classes(
+        'data-inert:hidden data-focus-visible:focus-ring',
+        fill && 'min-h-0 flex-1 overflow-auto',
+      )}
     >
       <div className="contents" {...unselectedNaming}>
         {children}

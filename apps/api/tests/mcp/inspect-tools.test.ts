@@ -409,3 +409,19 @@ test('replace_data leaves a repair unassigned when another field takes its defau
     await client.close();
   }
 });
+
+test('sequence discovery names the required fields and the entrance alternative', async () => {
+  const { client } = await mcpClient({ era: 'modern' });
+  try {
+    const response = await client.callTool({
+      name: 'list_operations',
+      arguments: { area: 'sequence' },
+    });
+    const operations = JSON.parse(textOf(response)) as { name: string; description: string }[];
+    expect(operations.find(({ name }) => name === 'sequence.set')?.description).toBe(
+      'A timed sequence needs a single-panel line chart without layers, with dates on x, numbers on y and a series field for color. For an entrance effect use layout.setMotion. Use absolute nonoverlapping milliseconds, repeat every desired override per step, use spec {} to restore the base and replace only with explicit approval.',
+    );
+  } finally {
+    await client.close();
+  }
+});

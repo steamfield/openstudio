@@ -49,11 +49,7 @@ export function LayoutTab(): JSX.Element {
               />
             </Field>
           )}
-          {chart && (
-            <Field label="Sequence">
-              <SequenceLauncher />
-            </Field>
-          )}
+          {chart && <SequenceLauncher />}
         </Section>
       </SectionMarkContext.Provider>
       <SectionMarkContext.Provider value={section === 'output' ? mark : null}>

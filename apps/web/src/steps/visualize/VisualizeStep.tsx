@@ -40,9 +40,11 @@ export function VisualizeStep({ tab, onTabChange }: VisualizeStepProps): JSX.Ele
     <>
       {social.enabled && <SocialScope />}
       {social.enabled && social.scope === 'size' ? (
-        <SocialInspector />
+        <div className="min-h-0 flex-1 overflow-auto">
+          <SocialInspector />
+        </div>
       ) : (
-        <Tabs value={tab} onChange={onTabChange}>
+        <Tabs value={tab} onChange={onTabChange} fill>
           <TabList aria-label="Visualize">
             {VISUALIZE_TABS.map((name) => (
               <Tab key={name} id={name}>
@@ -53,7 +55,7 @@ export function VisualizeStep({ tab, onTabChange }: VisualizeStepProps): JSX.Ele
           {VISUALIZE_TABS.map((name) => {
             const Panel = PANELS[name];
             return (
-              <TabPanel key={name} id={name}>
+              <TabPanel key={name} id={name} fill>
                 {hasData ? (
                   name !== 'refine' || tab === name ? (
                     <Panel />

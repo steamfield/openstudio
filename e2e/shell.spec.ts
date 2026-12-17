@@ -38,16 +38,25 @@ test('shell: back and forward walk steps and tabs', async ({ page }) => {
   await expectPlace(page, 'Visualize', 'Annotate');
 });
 
-test('shell: the editor page never scrolls vertically; the panes scroll instead', async ({
+test('shell: scrolling the settings keeps the page, tabs and footer in place', async ({
   page,
 }) => {
   await openEditor(page);
   const pageScroll = () =>
     page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
   const inspector = page.getByRole('complementary', { name: 'Inspector' });
-  await expect
-    .poll(() => inspector.evaluate((aside) => aside.scrollHeight > aside.clientHeight))
-    .toBe(true);
+  const panel = inspector.getByRole('tabpanel', { name: 'Refine', exact: true });
+  const tabs = inspector.getByRole('tablist', { name: 'Visualize' });
+  const proceed = inspector.getByRole('button', { name: 'Proceed', exact: true });
+  await expect(tabs).toBeInViewport({ ratio: 1 });
+  await expect(proceed).toBeInViewport({ ratio: 1 });
+  const positions = () => Promise.all([tabs.boundingBox(), proceed.boundingBox()]);
+  const before = await positions();
+  await panel.hover();
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => panel.evaluate((body) => body.scrollTop)).toBeGreaterThan(0);
+  expect(await positions()).toEqual(before);
+  expect(await pageScroll()).toBe(0);
   for (const tab of ['Refine', 'Annotate', 'Layout'] as const) {
     await goToTab(page, tab);
     await expect.poll(pageScroll).toBe(0);

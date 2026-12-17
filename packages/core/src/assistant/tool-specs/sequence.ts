@@ -102,7 +102,7 @@ const sequence: JsonSchema = {
 export const sequenceToolSpecs: ToolSpecs = {
   'sequence.set': {
     description:
-      'Create a timed sequence on a temporal line chart with a color series. Use absolute nonoverlapping milliseconds, repeat every desired override per step, use spec {} to restore the base and replace only with explicit approval.',
+      'A timed sequence needs a single-panel line chart without layers, with dates on x, numbers on y and a series field for color. For an entrance effect use layout.setMotion. Use absolute nonoverlapping milliseconds, repeat every desired override per step, use spec {} to restore the base and replace only with explicit approval.',
     input: object({ sequence, replace: flag }, ['sequence']),
     examples: {
       accepted: [

@@ -214,7 +214,11 @@ Read the review for field choices, preparation, playback, map matches and what r
 
 ## Author a timed sequence
 
-Start with `read_chart` and `list_operations` with `{"area":"sequence"}`. Use a temporal line chart with a color series. Check available series and dates before choosing the target. If the chart has a sequence, preserve its IDs and use `sequence.edit` for timing. Replacing it with `sequence.set` needs `replace: true`. Use `sequence.remove` only to discard the whole sequence and its temporary notes.
+Start with `read_chart` and `list_operations` with `{"area":"sequence"}`. A timed sequence needs one line chart panel without layers. Bind dates to the horizontal axis, numbers to the vertical axis and a series field to color. Check the available series and dates before choosing the target.
+
+For an entrance effect on a Bar or another chart, use `layout.setMotion` with a choice such as `{"choice":"subtle"}`. Authors can choose **Visualize → Layout → Motion**. Keep a branch comparison as a Bar unless the author asks to change it.
+
+If the chart has a sequence, preserve its IDs and use `sequence.edit` for timing. Replacing it with `sequence.set` needs `replace: true`. Use `sequence.remove` only to discard the whole sequence and its temporary notes.
 
 For a new sequence, pass the [version 1 example](../plans/29-timed-chart-sequences.md#the-proposed-spec) as `input.sequence` to `sequence.set`. Each step starts from the base chart. Repeat the filter and fitted Y domain when zooming to keep the same line isolated. An empty step spec restores the base. Times are absolute milliseconds from playback start.
 
@@ -481,7 +485,7 @@ You can keep editing while the agent works. If the agent writes while your tab h
 
 ## Limits
 
-To switch themes, open **Visualize**, choose the **Layout** tab in the inspector and select a theme such as **Broadsheet**. The agent can read back the saved theme name and ID. If OpenStudio cannot identify the theme, the result says it has a saved snapshot. MCP cannot apply a theme or read the theme library or uploaded font files. When a picture uses a substitute font, the report names it.
+**Arrange panels** moves the inspector or assistant in this browser. To switch themes, open **Visualize**, choose the **Layout** tab in the inspector and select a theme such as **Broadsheet**. The agent can read back the saved theme name and ID. If OpenStudio cannot identify the theme, the result says it has a saved snapshot. MCP cannot apply a theme or read the theme library or uploaded font files. When a picture uses a substitute font, the report names it.
 
 For a wide CSV, check the “Showing” line from `create_chart` for the selected measure and other available numeric columns. Automatic selection favors measures over likely identifiers such as a route number. Bar takes one value. To compare two years in separate columns, preview `chartType.choose` with `{"type":"grouped-bar","assignment":{"labels":["State"],"values":["2023","2024"]}}`. For one observation per row, use `{"type":"grouped-bar","assignment":{"labels":["State"],"values":["Income"],"groupBy":["Period"]}}` with a text Period column.
 
