@@ -11,6 +11,8 @@ import type { StudioProject } from '@openstudio/core/project';
 import { type MeasureText, renderReport } from '@openstudio/core/render-report/report';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import { tableOf } from '@openstudio/core/spec-kind';
+import { verifyTableImage } from '@openstudio/core/table/static-image';
 import type { RenderDeps } from './run';
 
 function families(stack: string): string[] {
@@ -58,13 +60,16 @@ export function createRenderDeps(fonts: StaticFont[]): RenderDeps {
       const sized = viewportSpec(spec, size);
       const svg = drawSVG(sized, size, dark, measure);
       const bounds = /\bviewBox="0 0 ([\d.e+-]+) ([\d.e+-]+)"/.exec(svg);
+      const width = Number(bounds?.[1]);
+      if (!Number.isFinite(width) || width <= 0)
+        throw new StaticPNGError('The chart has no positive, finite image width.');
       const height = Number(bounds?.[2]);
       if (!Number.isFinite(height) || height <= 0)
         throw new StaticPNGError('The chart has no positive, finite image height.');
       return renderStaticPNG(viewportSpec(spec, size), {
-        width: size.width,
+        width,
         height,
-        scale: Math.min(2, 1568 / Math.max(size.width, height)),
+        scale: Math.min(2, 1568 / Math.max(width, height)),
         darkMode: dark ? 'force' : 'off',
         fonts,
       });
@@ -116,11 +121,14 @@ function drawSVG(
   dark: boolean,
   measure: MeasureText,
 ): string {
-  return renderStaticSVG(spec, {
+  const svg = renderStaticSVG(spec, {
     ...size,
     darkMode: dark ? 'force' : 'off',
     measureText: measureFor(spec, measure),
   });
+  const table = tableOf(spec);
+  if (table) verifyTableImage(table, size.width, svg);
+  return svg;
 }
 
 const chromeParts: Exclude<keyof Chrome, 'logo'>[] = [

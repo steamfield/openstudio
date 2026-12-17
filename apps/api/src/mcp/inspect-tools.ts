@@ -4,6 +4,7 @@ import { renderSequenceStepSVG } from '@opendata-ai/openchart-vanilla/static';
 import { StaticPNGError } from '@opendata-ai/openchart-vanilla/static-png';
 import { computeRows, parseComputeInput } from '@openstudio/core/assistant/compute';
 import { assistantTools } from '@openstudio/core/assistant/tools';
+import { ProjectFormatError } from '@openstudio/core/errors';
 import {
   DEFAULT_IMAGE_OPTIONS,
   imageSpec,
@@ -17,12 +18,14 @@ import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
 import { playbackProblem, sequenceProblem, sequenceWithheld } from '@openstudio/core/sequence';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import { staticImage } from '@openstudio/core/table/static-image';
 import { changeChart } from './change-tools';
 import { attachedInspection, readInspection, readLiveChart, resolveChartId } from './chart-target';
 import { renderRefusal } from './map-weight';
 import { measuredReport, measureFor, pngResult } from './render';
 import { agentInput, operationFailure, reportParts, textResult } from './results';
 import type { ToolContext } from './run';
+import { tablePictureNotes } from './table-summary';
 
 /** Identify the exact saved draft behind a report, or preview a batch on that draft. */
 export async function checkChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
@@ -120,7 +123,7 @@ function imageAtSize(project: StudioProject, size: z.infer<typeof renderInput>['
     size: typeof size === 'string' ? { preset: size } : DEFAULT_IMAGE_OPTIONS.size,
   };
   const source = typeof size === 'object' ? fixedSizeSpec(project.spec, size) : project.spec;
-  const spec = imageSpec(source, options);
+  const spec = staticImage(imageSpec(source, options), dimensions.width);
   return { spec, dimensions };
 }
 
@@ -140,8 +143,8 @@ async function renderProject(
   const tooHeavy = renderRefusal(project);
   if (tooHeavy)
     return operationFailure({ ok: false, reason: 'refused', message: tooHeavy }, context.logger);
-  const { spec, dimensions } = imageAtSize(project, size);
   try {
+    const { spec, dimensions } = imageAtSize(project, size);
     const content: CallToolResult['content'] = render
       .fallbackFonts(spec)
       .map(({ wanted, drawn }) => ({
@@ -181,6 +184,7 @@ async function renderProject(
         type: 'text',
         text: 'Playback blocked. Static images show the base chart only.',
       });
+    content.push(...tablePictureNotes(project, dimensions.width));
     content.push(
       format === 'svg'
         ? { type: 'text', text: render.svg(spec, dimensions, dark) }
@@ -227,7 +231,7 @@ function renderFailure(
   project: Parameters<typeof measuredReport>[0],
   context: ToolContext,
 ): CallToolResult {
-  if (error instanceof StaticPNGError)
+  if (error instanceof StaticPNGError || error instanceof ProjectFormatError)
     return operationFailure({ ok: false, reason: 'input', message: error.message }, context.logger);
   const report = measuredReport(project, context.render);
   if (report.failure)

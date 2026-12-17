@@ -8,6 +8,7 @@ import type { StudioProject } from '@openstudio/core/project';
 import { formatReport } from '@openstudio/core/render-report/format';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
 import { sequenceReport } from '@openstudio/core/sequence';
+import { staticImage } from '@openstudio/core/table/static-image';
 import { chartPath } from '@openstudio/library/chart-link';
 import { statusFor } from '@openstudio/library/wire';
 import { stdSerializers } from 'pino';
@@ -16,6 +17,7 @@ import { pictureLeftOut } from './map-weight';
 import { matchSummary } from './match-summary';
 import { measuredReport, pngResult } from './render';
 import type { ToolContext } from './run';
+import { tablePictureNotes, tableSummary } from './table-summary';
 
 const UNEXPECTED = 'OpenStudio could not finish that. The server log has the details.';
 
@@ -87,7 +89,12 @@ export function reportParts(
   report: ReturnType<typeof measuredReport>,
 ): string[] {
   const match = matchSummary(project);
-  return [formatReport(report), match ?? '', sequenceReport(project, report)].filter(Boolean);
+  return [
+    formatReport(report),
+    tableSummary(project),
+    match ?? '',
+    sequenceReport(project, report),
+  ].filter(Boolean);
 }
 
 /**
@@ -148,17 +155,13 @@ export async function writeResult(
   const result = textResult(...parts);
   if (context.render && drawsPicture) {
     try {
-      result.content.push(
-        await pngResult(
-          context.render,
-          imageSpec(project.spec, DEFAULT_IMAGE_OPTIONS),
-          reportSizes(project)[0],
-          false,
-        ),
-      );
+      const size = reportSizes(project)[0];
+      const prepared = staticImage(imageSpec(project.spec, DEFAULT_IMAGE_OPTIONS), size.width);
+      result.content.push(...tablePictureNotes(project, size.width));
+      result.content.push(await pngResult(context.render, prepared, size, false));
     } catch (error) {
       let note: string;
-      if (error instanceof StaticPNGError)
+      if (error instanceof StaticPNGError || error instanceof ProjectFormatError)
         note = `The chart was saved, but its picture could not be rendered: ${error.message}`;
       else {
         context.logger.error({ cause: loggedCause(error) }, 'MCP image failed');

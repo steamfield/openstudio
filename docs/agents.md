@@ -390,3 +390,9 @@ Every tool call writes one line to `.openstudio/logs/mcp.log` with the tool, cli
 
 - [Security model](https://studio.steamfield.io/docs/local-mode/security-model/)
 - [Troubleshooting](https://studio.steamfield.io/docs/configuration/troubleshooting/)
+
+### Table totals and static images
+
+Use `read_chart` to check the field keys and the zero-based positions in the table's columns. To sum only Trips, send `{"name":"table.setTotalRow","input":{"show":true,"columns":[{"ref":"column:Trips","columnIndex":2}]}}` in the operations list. The index is optional for a field shown once. Use `{"show":false}` to turn totals off. Omitting `columns` keeps the existing choice. Older tables can sum every eligible number, including route IDs and rates.
+
+The interactive total includes every matching row, even across pages. The static picture includes all prepared rows in the saved sort and ignores search. Check the rendering response for columns and sums omitted at Phone width. A refusal to draw an oversized picture after a write leaves the reported revision saved.

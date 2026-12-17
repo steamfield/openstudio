@@ -40,10 +40,12 @@ export async function expectedPNG(
     measureText: (text, size, weight, family) =>
       render.measure(text, size, weight, family ?? resolveTheme(spec.theme).fonts.family),
   });
-  const height = Number(/viewBox="0 0 [^ ]+ ([^"]+)"/.exec(svg)?.[1]);
-  const scale = Math.min(2, 1568 / Math.max(size.width, height));
+  const [, w, h] = /viewBox="0 0 ([^ ]+) ([^"]+)"/.exec(svg) ?? [];
+  const width = Number(w),
+    height = Number(h);
+  const scale = Math.min(2, 1568 / Math.max(width, height));
   const bytes = await renderStaticPNG(spec, {
-    width: size.width,
+    width,
     height,
     scale,
     fonts,

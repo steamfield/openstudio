@@ -104,12 +104,18 @@ test.each(['table', 'map'] as const)('render_chart draws a saved %s', async (kin
     ...project,
     spec:
       'type' in project.spec && project.spec.type === 'table'
-        ? { ...project.spec, width: 500 }
+        ? { ...project.spec, width: 500, pagination: false, search: false }
         : { ...project.spec, width: 500, height: 400, chromeLayout: 'subtract' },
   };
   const { image } = await expectedPNG(sized, { width: 500, height: 400 });
   expect({ content: result.content, isError: result.isError }).toEqual({
-    content: [image],
+    content:
+      kind === 'table'
+        ? [
+            { type: 'text', text: '20 rows in saved order, across all pages. Search is ignored.' },
+            image,
+          ]
+        : [image],
     isError: undefined,
   });
 });

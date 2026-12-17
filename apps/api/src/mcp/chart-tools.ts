@@ -21,6 +21,7 @@ import { publicationSummary } from './publication-summary';
 import { chartLinkLine, operationFailure, textResult, thrownFailure, writeResult } from './results';
 import { rowsText } from './rows-csv';
 import type { ToolContext } from './run';
+import { tableSummary } from './table-summary';
 
 /** True when a chart type is drawn on a boundary set: core lists a geography section to refine it. */
 const isBuiltOnGeography = (item: (typeof CHART_TYPE_METADATA)[number]) =>
@@ -111,6 +112,7 @@ export async function readChart(input: unknown, context: ToolContext): Promise<C
       );
     return textResult(
       renderContext(built),
+      tableSummary(project),
       publicationSummary(project),
       geographySummary(project) ?? '',
       `Revision: ${revision}`,

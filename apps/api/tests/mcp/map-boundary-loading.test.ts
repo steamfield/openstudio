@@ -368,7 +368,7 @@ test('read_chart and a table chart need no boundaries, so they work while every 
   );
   expect(outcome(table)).toEqual({
     isError: undefined,
-    text: [
+    text: `${[
       'Created Table "What does your data show?"',
       'Theme: Clarity, as new charts start. Change it with the theme operations.',
       'No editor tab is open to show it; the Editor link below opens it.',
@@ -377,7 +377,7 @@ test('read_chart and a table chart need no boundaries, so they work while every 
       'Editor: http://127.0.0.1/#/chart/offline-1',
       '2 columns, 4 rows',
       ...tableSizes,
-    ].join('\n\n'),
+    ].join('\n\n')}\n4 rows in saved order, across all pages. Search is ignored.`,
   });
 });
 
