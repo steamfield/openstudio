@@ -1,14 +1,17 @@
-/** Covers replace_data through change_chart: column mapping, dropped columns, CSV rows and refusals. */
-import { expect, spyOn, test } from 'bun:test';
+/** Covers replace_data through MCP, including review, confirmation and concurrent edits. */
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { importDelimited } from '@openstudio/core/document';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
-import { parseProject } from '@openstudio/core/project';
+import { parseProject, serializeProject } from '@openstudio/core/project';
 import { fixture } from '@openstudio/core/test/assistant-fixtures';
 import { brokenFilterChart } from '@openstudio/core/test/fixtures/broken-recipe';
+import { filteredPublication } from '@openstudio/core/test/fixtures/phase-3-projects';
+import { createMemoryStore } from '@openstudio/library/memory-store';
 import { saveChart } from '../../src/mcp/chart-target';
 import { textResult, writeResult } from '../../src/mcp/results';
 import { mcpClient } from '../helpers/mcp-client';
+import { textOf } from '../helpers/mcp-results';
 import { clean, normalize } from './change-tools.test-support';
 
 test.each([
@@ -85,7 +88,10 @@ test('replace_data honors an explicit column mapping', async () => {
         id: 'chart-1',
         revision: 2,
         labels: [expected.label],
-        notes: expected.notice ? [expected.notice] : [],
+        notes: [
+          'Values from region will appear under place.',
+          'Values from amount will appear under value.',
+        ],
         project: expected.project,
       }),
     );
@@ -199,7 +205,7 @@ test('replace_data reports dropped unused columns in its complete result', async
     if (!chosen.ok) throw new Error(chosen.message);
     const project = chosen.project;
     await saveChart(context, 'chart-1', project, { expectedRevision: null });
-    const csv = 'year,value\n2021,3\n2022,4';
+    const csv = 'year,value,2025\n2021,3,7\n2022,4,9';
     nextRow = 0;
     const expected = applyOperation(
       project,
@@ -220,7 +226,10 @@ test('replace_data reports dropped unused columns in its complete result', async
         id: 'chart-1',
         revision: 2,
         labels: [expected.label],
-        notes: [expected.notice],
+        notes: [
+          'Ignored incoming columns: 2025. Use keepExtra to retain them in Data.',
+          'Removed columns: Note.',
+        ],
         project: expected.project,
       }),
     );
@@ -509,4 +518,241 @@ test.each([
   } finally {
     await client.close();
   }
+});
+
+test('preview and acceptance each require an explicit chart id and revision', async () => {
+  const { client, context, store } = await mcpClient({ era: 'modern' });
+  onTestFinished(() => client.close());
+  const id = 'rates';
+  await saveChart(context, id, filteredPublication(), { expectedRevision: null });
+  const before = await store.get(id);
+  for (const action of [{ preview: true }, { accept: ['recipe:north:missing:Region'] }]) {
+    for (const target of [{ id }, { revision: 1 }]) {
+      const result = await client.callTool({
+        name: 'replace_data',
+        arguments: { ...action, ...target, csv: 'Year,Rate\n2025,0.5' },
+      });
+      expect(clean(result)).toEqual({
+        ...textResult('Supply the chart id and revision from read_chart.'),
+        isError: true,
+      });
+      expect(await store.get(id)).toEqual(before);
+    }
+  }
+});
+
+test('preview and confirmation review the same year mapping and retain only selected extras', async () => {
+  const { client, context, store } = await mcpClient({ era: 'legacy' });
+  onTestFinished(() => client.close());
+  const id = 'income';
+  const original = newChartFromText('State,2024\nMaryland,90000\nUtah,91000');
+  await saveChart(context, id, original, { expectedRevision: null });
+  const before = await store.get(id);
+  const csv = 'State,2025,Note,Extra\nMaryland,109500,A,x\nUtah,99000,B,y';
+  const choices = { mapping: { '2024': '2025' }, keepExtra: ['Note'] };
+  const codes = ['period:2024<-2025'];
+  const replace = (args: Record<string, unknown>) =>
+    client.callTool({
+      name: 'replace_data',
+      arguments: { id, revision: 1, csv, ...choices, ...args },
+    });
+  expect(clean(await replace({ preview: true, accept: codes }))).toEqual({
+    ...textResult('Omit accept when previewing a replacement.'),
+    isError: true,
+  });
+  const preview = await replace({ preview: true });
+  expect(preview.isError).toBeUndefined();
+  expect(preview.structuredContent).toEqual({
+    id,
+    revision: 1,
+    codes,
+    lines: [
+      'Matched columns: State.',
+      'Sample from 2025: Maryland · 109,500.',
+      'Values from 2025 will appear under 2024.',
+      'Ignored incoming columns: Extra. Use keepExtra to retain them in Data.',
+      'Kept in Data only: Note.',
+      'Preparation current. Base chart draws.',
+      'Publish CSV: 2024, State.',
+      'Embed: 2024, State.',
+      'Get the data: off.',
+    ],
+  });
+  expect(textOf(preview).split('\n\n').at(-1)).toBe(
+    JSON.stringify({ id, revision: 1, accept: codes }),
+  );
+  expect(await store.get(id)).toEqual(before);
+  for (const args of [{}, { accept: ['period:2024<-2026'] }, { accept: [...codes, ...codes] }]) {
+    const refused = await replace(args);
+    expect(refused.isError).toBe(true);
+    expect(refused.structuredContent).toEqual(preview.structuredContent);
+    expect(await store.get(id)).toEqual(before);
+  }
+  const renameMapped = ['2024'];
+  const accept = ['rename-period:2024<-2025'];
+  const changed = await replace({ renameMapped, accept: codes });
+  expect(changed.isError).toBe(true);
+  expect(changed.structuredContent).toEqual({
+    id,
+    revision: 1,
+    codes: accept,
+    lines: expect.any(Array),
+  });
+  expect(await store.get(id)).toEqual(before);
+  const saved = await replace({ renameMapped, accept });
+  expect(saved.isError).toBeUndefined();
+  const after = await store.get(id);
+  if (!after) throw new Error('Missing chart');
+  const expected = applyOperation(
+    original,
+    {
+      name: 'data.replaceData',
+      input: { imported: importDelimited(csv), ...choices, renameMapped },
+    },
+    context,
+  );
+  if (!expected.ok) throw new Error(expected.message);
+  expect(after.meta.revision).toBe(2);
+  expect(normalize(parseProject(after.body))).toEqual(normalize(expected.project));
+  const stale = await replace({ renameMapped, accept });
+  expect(clean(stale)).toEqual({
+    ...textResult(
+      'This chart is at revision 2, not 1. Read it again with read_chart before changing it.',
+    ),
+    isError: true,
+  });
+  expect(await store.get(id)).toEqual(after);
+});
+
+test('the complete current consequences are required before a broken draft can be saved', async () => {
+  const { client, context, store } = await mcpClient({ era: 'modern' });
+  onTestFinished(() => client.close());
+  const id = 'rates';
+  const project = {
+    ...filteredPublication(),
+    published: { columns: 'chart' as const, getTheData: ['Note'] },
+  };
+  await saveChart(context, id, project, { expectedRevision: null });
+  const before = await store.get(id);
+  const csv = 'Year,Rate\n2026,0.7';
+  const replace = (args: Record<string, unknown>) =>
+    client.callTool({ name: 'replace_data', arguments: { id, csv, ...args } });
+  const codes = ['getTheData:Note', 'recipe:north:missing:Region'];
+  const refused = await replace({});
+  expect(refused.isError).toBe(true);
+  expect(refused.structuredContent).toEqual({
+    id,
+    revision: 1,
+    codes,
+    lines: expect.any(Array),
+  });
+  expect(await store.get(id)).toEqual(before);
+  for (const args of [
+    { accept: [codes[0]] },
+    { accept: [...codes, 'unexpected'] },
+    { accept: codes, csv: 'Year,Rate,Note,Region\n2026,0.7,ok,North' },
+  ]) {
+    const changed = await replace({ revision: 1, ...args });
+    expect(changed.isError).toBe(true);
+    expect(await store.get(id)).toEqual(before);
+  }
+  const saved = await replace({ revision: 1, accept: [...codes].reverse() });
+  expect(saved.isError).toBeUndefined();
+  expect(textOf(saved).split('\n\n').slice(-4)).toEqual([
+    'Chart: rates',
+    'Revision: 2',
+    'Editor: http://127.0.0.1/#/chart/rates',
+    'Showing previous data. Filter needs Region. Repair the recipe before using these rows.',
+  ]);
+  expect(await store.get(id)).toMatchObject({ meta: { revision: 2 } });
+});
+
+test('a race that adds a filter stops the automatic retry before its source disappears', async () => {
+  const underlying = createMemoryStore();
+  const id = 'rates';
+  const filtered = filteredPublication();
+  let competing: Awaited<ReturnType<typeof underlying.get>> = null;
+  const store = {
+    ...underlying,
+    async put(
+      record: Parameters<typeof underlying.put>[0],
+      options?: Parameters<typeof underlying.put>[1],
+    ) {
+      if (options?.expectedRevision === 1) {
+        const current = await underlying.get(id);
+        if (!current) throw new Error('Missing chart');
+        await underlying.put({ ...current, body: serializeProject(filtered) }, options);
+        competing = await underlying.get(id);
+      }
+      return underlying.put(record, options);
+    },
+  };
+  const { client, context } = await mcpClient({ era: 'modern', store });
+  onTestFinished(() => client.close());
+  const base = newChartFromText('Year,Rate\n2024,0.1\n2025,0.2');
+  await saveChart(context, id, base, { expectedRevision: null });
+  const result = await client.callTool({
+    name: 'replace_data',
+    arguments: { id, csv: 'Year,Rate\n2026,0.3' },
+  });
+  expect(result.isError).toBe(true);
+  expect(result.structuredContent).toEqual({
+    id,
+    revision: 2,
+    codes: ['recipe:north:missing:Region'],
+    lines: expect.any(Array),
+  });
+  expect(await underlying.get(id)).toEqual(competing);
+});
+
+test('a hidden column omitted by the replacement stays out of preview and write notices', async () => {
+  const { client, context, store } = await mcpClient({ era: 'modern' });
+  onTestFinished(() => client.close());
+  const id = 'rates';
+  const project = { ...filteredPublication(), columns: { Note: { hidden: true } } };
+  await saveChart(context, id, project, { expectedRevision: null });
+  const before = await store.get(id);
+  const csv = 'Year,Rate,Region\n2026,0.5,North';
+  const args = { id, revision: 1, csv };
+  const preview = await client.callTool({
+    name: 'replace_data',
+    arguments: { ...args, preview: true },
+  });
+  const lines = [
+    'Matched columns: Year, Rate, Region.',
+    'Preparation current. Base chart draws.',
+    'Publish CSV: Year, Rate.',
+    'Embed: Year, Rate.',
+    'Get the data: off.',
+  ];
+  expect(preview.structuredContent).toEqual({ id, revision: 1, codes: [], lines });
+  expect(clean(preview)).toEqual(
+    textResult(
+      'Preview only. No changes saved.',
+      'Chart: rates',
+      'Base revision: 1',
+      ...lines,
+      'No confirmation required. Omit accept.',
+    ),
+  );
+  expect(await store.get(id)).toEqual(before);
+  const applied = applyOperation(
+    project,
+    {
+      name: 'data.replaceData',
+      input: { imported: importDelimited(csv), mapping: {} },
+    },
+    context,
+  );
+  if (!applied.ok) throw new Error(applied.message);
+  expect(applied.notice).toBe('Note was not in the new data and was removed.');
+  const written = await client.callTool({ name: 'replace_data', arguments: args });
+  expect(clean(written)).toEqual(
+    await writeResult(context, {
+      id,
+      revision: 2,
+      labels: ['Replace data'],
+      project: applied.project,
+    }),
+  );
 });

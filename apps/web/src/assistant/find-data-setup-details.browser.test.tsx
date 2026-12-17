@@ -217,7 +217,7 @@ it('keeps pasted rows after connecting a pending OpenData popup', async () => {
   await paste(document.body, 'City,Population\nChicago,2700000\nDes Moines,210000');
   await studio
     .getByRole('dialog', { name: 'Start with your data' })
-    .getByRole('button', { name: 'Preview your data', exact: true })
+    .getByRole('button', { name: 'Replace data', exact: true })
     .click();
   await expect
     .element(panel.getByRole('region', { name: 'Find data steps' }))

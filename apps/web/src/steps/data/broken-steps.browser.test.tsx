@@ -313,6 +313,21 @@ test('a reopened filter accepts a replacement column that restores its missing i
     .getByRole('textbox', { name: 'Or paste data' })
     .fill('year,Area,value\n2024,West,120\n2025,East,140\n2026,West,180');
   await choose(studio, 'Import action', 'Replace data · keep this design', dialog);
+  const review = dialog.getByRole('list', { name: 'Replacement preview' });
+  await expect
+    .element(review.getByText('Filter (west) needs Region.', { exact: true }))
+    .toBeVisible();
+  expect(
+    review
+      .getByRole('listitem')
+      .elements()
+      .map((item) => item.textContent),
+  ).toEqual([
+    'Showing previous data. Filter needs Region. Repair the recipe before using these rows.',
+    'Ignored incoming columns: Area.',
+    'Filter (west) needs Region.',
+    'Drawing and playback paused until preparation succeeds.',
+  ]);
   await choose(
     studio,
     'Region',
@@ -320,7 +335,13 @@ test('a reopened filter accepts a replacement column that restores its missing i
     dialog.getByRole('group', { name: 'Match replacement columns' }),
   );
   await expect.element(dialog.getByText('Use Area for Region', { exact: true })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Preview your data' }).click();
+  await expect
+    .element(review.getByText('Filter (west) needs Region.', { exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(review.getByText('Preparation current. Base chart draws.', { exact: true }))
+    .toBeVisible();
+  await dialog.getByRole('button', { name: 'Replace data', exact: true }).click();
   await expect.element(dialog).not.toBeInTheDocument();
   await expect
     .element(studio.getByRole('button', { name: 'Undo', exact: true }))
@@ -355,7 +376,7 @@ test('a reopened filter stays broken when the replacement leaves its missing inp
   const columns = dialog.getByRole('group', { name: 'Match replacement columns' });
   await expect.element(select(columns, 'Region')).toHaveTextContent('Choose replacement column');
   await expect.element(columns.getByRole('listitem')).not.toBeInTheDocument();
-  await dialog.getByRole('button', { name: 'Preview your data' }).click();
+  await dialog.getByRole('button', { name: 'Replace data', exact: true }).click();
   await expect.element(dialog).not.toBeInTheDocument();
   await expect
     .element(
@@ -394,7 +415,7 @@ test('assigning the Region heading to value clears the suggested filter repair',
     .element(fields.getByRole('button', { name: 'Choose replacement column Region', exact: true }))
     .toBeVisible();
   await expect.element(fields.getByText('Use Region for value', { exact: true })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Preview your data' }).click();
+  await dialog.getByRole('button', { name: 'Replace data', exact: true }).click();
   await expect.element(dialog).not.toBeInTheDocument();
   await expect
     .element(recipeStep(studio, FILTER_LABEL))

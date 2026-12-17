@@ -100,7 +100,7 @@ test('waiting controls return after pasting data', async () => {
   await paste(document.body, 'City,Population\nChicago,2700000\nIowa,100');
   await studio
     .getByRole('dialog', { name: 'Start with your data' })
-    .getByRole('button', { name: 'Preview your data' })
+    .getByRole('button', { name: 'Replace data', exact: true })
     .click();
   await full(studio);
 });
@@ -150,7 +150,12 @@ test('waiting controls return after importing a file', async () => {
     .getByRole('button', { name: 'Start a new chart Import action', exact: true })
     .click();
   await studio.getByRole('option', { name: 'Replace data · keep this design' }).click();
-  await importCsvFile(dialog, 'City,Population\nChicago,2700000\nIowa,100', 'cities.csv');
+  await importCsvFile(
+    dialog,
+    'City,Population\nChicago,2700000\nIowa,100',
+    'cities.csv',
+    'Replace data',
+  );
   await full(studio);
 });
 

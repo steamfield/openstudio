@@ -87,7 +87,7 @@ export function reportParts(
   report: ReturnType<typeof measuredReport>,
 ): string[] {
   const match = matchSummary(project);
-  return [formatReport(report), match ?? '', sequenceReport(project)].filter(Boolean);
+  return [formatReport(report), match ?? '', sequenceReport(project, report)].filter(Boolean);
 }
 
 /**

@@ -205,7 +205,7 @@ it.each([
     await paste(document.body, 'City,Population\nChicago,2700000\nDes Moines,210000');
     await studio
       .getByRole('dialog', { name: 'Start with your data' })
-      .getByRole('button', { name: 'Preview your data' })
+      .getByRole('button', { name: 'Replace data', exact: true })
       .click();
   }
   await expect.element(panel.getByRole('region', { name: 'Data plan' })).not.toBeInTheDocument();

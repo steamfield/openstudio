@@ -8,6 +8,7 @@ import type { ImageOptions } from '@openstudio/core/export-options';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
+import type { ReplacementInput } from '@openstudio/core/replacement-review';
 import { chartTitle } from '@openstudio/library/chart-record';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ThemeStore } from '@openstudio/library/theme-types';
@@ -47,11 +48,9 @@ import {
 import type { ChartExportSession } from './test-embed';
 
 /** How an import of delimited text treats the current document. */
-export interface ImportOptions {
+export interface ImportOptions extends Omit<ReplacementInput, 'imported'> {
   /** 'new' starts a new document; 'replace' swaps the rows and keeps the design. */
   mode: 'new' | 'replace';
-  /** For 'replace': each current field name to the imported column that replaces it. */
-  mapping: Record<string, string>;
 }
 
 /** What the commands read and call. */

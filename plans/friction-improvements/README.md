@@ -2,14 +2,14 @@
 
 ## Progress and next work
 
-**Next up is rank 8, [RFC 02 · QA 11](02-refresh.md#qa-11).** Preview the incoming data, field mappings, ignored columns and downstream effects before replacing the source. Carry the [map checks](04-map-repair.md#verification) into that preview. Then address changed headings and playback at ranks 9 and 10.
+**Next up at rank 11, [RFC 05 · QA 8](05-first-chart.md#qa-8).** Keep percent signs and currency units visible when data moves from the grid to the chart. Then clarify value selection and the suggested measure at ranks 12 and 13.
 
-As of 2026-12-17, **9 of 36 findings are done**. Of the rest, 25 are planned, Product 3 needs validation and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request.
+As of 2026-12-17, **12 of 36 findings are done**. Of the rest, 22 are planned, Product 3 needs validation and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request. The [refresh delivery](02-refresh.md#verification) completed ranks 8–10.
 
 | Completed | Verified behavior | Remaining work in this RFC |
 | --- | --- | --- |
 | [01 · QA 10](01-mcp-checks.md#qa-10) | A pinned MCP check refuses a stale revision. Previews identify their base revision. | [Phone sizing and step checks](01-mcp-checks.md#qa-19) at rank 18 |
-| [02 · QA 1](02-refresh.md#qa-1) | A broken refresh blocks stale output. Reimport can repair the missing input. | [Replacement preview](02-refresh.md#qa-11), [changed headings](02-refresh.md#qa-2) and [playback checks](02-refresh.md#qa-14) at ranks 8–10 |
+| [02 · QA 1, QA 11, QA 2 and QA 14](02-refresh.md#verification) | The editor and MCP preview a replacement, disclose changed headings and check playback. Reimport repairs a missing input while stale output stays blocked. | Complete |
 | [07 · Product 1](07-marks.md#product-1) | Bar and Column retain compatible edits. The editor and MCP warn about losses. | [Text note inputs](07-marks.md#product-9) at rank 19 and [clicked marks](07-marks.md#product-2) at rank 26 |
 | [03 · QA 9, QA 18 and Product 8](03-publishing.md#verification) | Working downloads disclose hidden fields and generated IDs. Publish and MCP distinguish reader files. Three buttons move keyboard focus to the chosen output. | Complete |
 | [04 · QA 5, QA 6 and QA 12](04-map-repair.md#verification) | Match previews sums, averages and spelling edits. Publish and MCP distinguish matched names from regions with values. | Complete. A weight picker and persistent aliases remain outside this RFC. |
@@ -27,7 +27,7 @@ The size estimates cover the first change in each group. Small means a local cha
 | Start | RFC | Group status | First change | Why here |
 | ---: | --- | --- | --- | --- |
 | 1 | [01 · Check the right revision and frame](01-mcp-checks.md) | In progress | QA 10 · Small | A stale approval survives handoff. The revision guard is local to MCP. |
-| 2 | [02 · Replace data without publishing stale figures](02-refresh.md) | In progress | QA 1 · Medium | One broken filter can leave old figures in every output. Block stale results first, then add the larger replacement preview. |
+| 2 | [02 · Replace data without publishing stale figures](02-refresh.md) | Done | QA 1 · Medium | One broken filter can leave old figures in every output. Block stale results first, then add the larger replacement preview. |
 | 3 | [07 · Keep highlights and notes on the right mark](07-marks.md) | In progress | Product 1 · Small | One type change can discard a finished callout. Start by preserving compatible anchors in core. |
 | 4 | [03 · Choose a file and see what it contains](03-publishing.md) | Done | QA 9 · Small | The reader policy already exists. Showing it at download can prevent sharing hidden notes. |
 | 7 | [04 · Explain missing regions and repair duplicates](04-map-repair.md) | Done | QA 5 · Small | Bad advice changes a survey result. Correct that first, then reuse the match report in Publish. |
@@ -55,9 +55,9 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 | 5 | [QA 18](../friction-report.md#18-an-agent-cannot-tell-the-author-exactly-what-will-leave-the-project) | AX | [03](03-publishing.md#qa-18) | Let agents inspect the fields readers receive. | Done · Compared four live revisions with the exported files. The optional 2024 download, missing selection and off state were distinct. |
 | 6 | [Product 8](../friction-report.md#product-8) | UX | [03](03-publishing.md#product-8) | Expose PNG and embed entry points together on a laptop. | Done · At 1280 × 800, keyboard navigation reached both sections. The 2× Social card matched the displayed filename and measured 2400 × 1260. |
 | 7 | [QA 5](../friction-report.md#5-map-repair-recommends-an-unweighted-mean-for-percentages) | UX | [04](04-map-repair.md#qa-5) | Explain equal row weights and preview Ohio at 50%. | Done · Ohio preview showed 50% with equal weights. The guide works through the 18% pooled rate. |
-| 8 | [QA 11](../friction-report.md#11-preview-your-data-commits-a-replacement-and-drops-incoming-fields) | UX + AX | [02](02-refresh.md#qa-11) | Preview extra and ignored columns without saving. | Planned |
-| 9 | [QA 2](../friction-report.md#2-a-mapped-replacement-can-label-2025-observations-as-2024) | UX + AX | [02](02-refresh.md#qa-2) | Show where 2025 values will land and let the author update the heading. | Planned |
-| 10 | [QA 14](../friction-report.md#14-refreshing-a-timed-chart-can-leave-its-saved-steps-unusable) | AX | [02](02-refresh.md#qa-14) | List every affected step and distinguish drawing from playback. | Planned |
+| 8 | [QA 11](../friction-report.md#11-preview-your-data-commits-a-replacement-and-drops-incoming-fields) | UX + AX | [02](02-refresh.md#qa-11) | Preview extra and ignored columns without saving. | Done · Cancel kept revision 1. Keeping 2025 added it to Data and left it out of the reader CSV. A routine MCP write named the ignored year. |
+| 9 | [QA 2](../friction-report.md#2-a-mapped-replacement-can-label-2025-observations-as-2024) | UX + AX | [02](02-refresh.md#qa-2) | Show where 2025 values will land and let the author update the heading. | Done · The Maryland sample showed 109,500. Choosing Rename changed the binding in one save. Undo restored the chart. MCP rejected a mismatched confirmation. |
+| 10 | [QA 14](../friction-report.md#14-refreshing-a-timed-chart-can-leave-its-saved-steps-unusable) | AX | [02](02-refresh.md#qa-14) | List every affected step and distinguish drawing from playback. | Done · Preview named east and back. Static output was labeled. After repair the downloaded embed played to back at four seconds. |
 | 11 | [QA 8](../friction-report.md#8-data-recognizes-units-that-the-visualization-loses) | UX | [05](05-first-chart.md#qa-8) | Keep percentage scale and currency legible in reader output. | Planned |
 | 12 | [QA 17](../friction-report.md#17-the-starter-chart-recommends-a-multi-select-that-is-actually-single-select) | UX + AX | [05](05-first-chart.md#qa-17) | Explain single-value Bar and offer the two-year Grouped bar. | Planned |
 | 13 | [QA 7](../friction-report.md#7-the-suggested-chart-can-answer-the-wrong-question) | UX + AX | [05](05-first-chart.md#qa-7) | Name the measure and avoid suggesting route identifiers as values. | Planned |

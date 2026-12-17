@@ -15,7 +15,7 @@ import { OperationInputError } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
-import { sequenceProblem, sequenceWithheld } from '@openstudio/core/sequence';
+import { playbackProblem, sequenceProblem, sequenceWithheld } from '@openstudio/core/sequence';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { changeChart } from './change-tools';
 import { attachedInspection, readInspection, readLiveChart, resolveChartId } from './chart-target';
@@ -124,6 +124,13 @@ function imageAtSize(project: StudioProject, size: z.infer<typeof renderInput>['
   return { spec, dimensions };
 }
 
+/** Check all destinations before a settled render, even if the requested frame still works. */
+function checkedSequence(project: StudioProject) {
+  const { sequence, spec } = project;
+  if (!sequence || sequenceWithheld(project)) return {};
+  return { sequence, problem: playbackProblem(spec, sequence) };
+}
+
 async function renderProject(
   project: StudioProject,
   { size, format, dark = false, stepId }: z.infer<typeof renderInput>,
@@ -141,17 +148,19 @@ async function renderProject(
         type: 'text',
         text: `Drawn with ${drawn} in place of ${wanted}.`,
       }));
+    const { sequence, problem } = checkedSequence(project);
     if (stepId) {
       if (format === 'png')
         return {
           ...textResult('Choose SVG for a sequence step. PNG shows the base chart.'),
           isError: true,
         };
-      if (!project.sequence || sequenceWithheld(project))
+      if (!sequence)
         return { ...textResult('Choose a sequence with visible data columns.'), isError: true };
+      if (problem) return { ...textResult(`Playback blocked. ${problem}`), isError: true };
       const frame = renderSequenceStepSVG(
         structuredClone(spec),
-        structuredClone(project.sequence),
+        structuredClone(sequence),
         stepId,
         {
           ...dimensions,
@@ -167,6 +176,11 @@ async function renderProject(
       content.push({ type: 'text', text: frame.value });
       return { content };
     }
+    if (problem)
+      content.push({
+        type: 'text',
+        text: 'Playback blocked. Static images show the base chart only.',
+      });
     content.push(
       format === 'svg'
         ? { type: 'text', text: render.svg(spec, dimensions, dark) }

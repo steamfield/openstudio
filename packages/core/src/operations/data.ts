@@ -10,6 +10,7 @@ import { isPlainObject } from '../project-format/fields';
 import type { ColumnMeta } from '../project-format/types';
 import type { ColumnFormat } from '../reading/types';
 import { PERIOD_UNITS } from '../recipe/summarize';
+import type { ReplacementInput } from '../replacement-review';
 import {
   type ColumnTypeChange,
   columnTypeEdit,
@@ -75,7 +76,14 @@ function readColumnReadings(input: unknown, field: FieldPath): Record<string, Co
   return readings;
 }
 
-function readReplacement(input: unknown) {
+function readChoices(input: unknown, field: FieldPath): string[] {
+  const names = readColumnNames(input, field);
+  if (names.some((name) => !name.trim()) || new Set(names).size !== names.length)
+    throw new OperationInputError(`“${nameOf(field)}” must contain unique, nonempty column names.`);
+  return names;
+}
+
+function readReplacement(input: unknown): ReplacementInput {
   readObject(input, 'imported');
   const types = readObject(input, ['imported', 'fields']);
   const requested = readObject(input, 'mapping');
@@ -93,6 +101,8 @@ function readReplacement(input: unknown) {
   if (columns) replacement.columns = columns;
   return {
     imported: replacement,
+    keepExtra: readOptional(input, 'keepExtra', readChoices),
+    renameMapped: readOptional(input, 'renameMapped', readChoices),
     mapping: Object.fromEntries(
       Object.keys(requested).map((column) => [column, readString(input, ['mapping', column])]),
     ),
@@ -281,12 +291,12 @@ export const dataOperations = [
   }),
   defineOperation({
     name: 'data.replaceData',
-    callInput: callInput<{ imported: ImportedData; mapping: Record<string, string> }>(),
+    callInput: callInput<ReplacementInput>(),
     parse: readReplacement,
     label: () => 'Replace data',
-    run: (project, { imported, mapping }) => {
+    run: (project, { imported, mapping, ...choices }) => {
       const { dataOrigin: _origin, ...withoutOrigin } = project;
-      const { project: replaced, notice } = replacedData(withoutOrigin, imported, mapping);
+      const { project: replaced, notice } = replacedData(withoutOrigin, imported, mapping, choices);
       return notice === undefined ? replaced : { project: replaced, notice };
     },
   }),

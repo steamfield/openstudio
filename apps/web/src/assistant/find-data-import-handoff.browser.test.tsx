@@ -50,7 +50,7 @@ it('a regular data import retires the earlier public-data plan', async () => {
   await paste(document.body, 'City,Population\nChicago,2700000\nDes Moines,210000');
   await studio
     .getByRole('dialog', { name: 'Start with your data' })
-    .getByRole('button', { name: 'Preview your data' })
+    .getByRole('button', { name: 'Replace data', exact: true })
     .click();
   await expect.poll(() => studio.read().view.findData).toBeUndefined();
   const history = studio.read().editor.commandDeps.getState().history;
@@ -146,7 +146,7 @@ it('importing other data aborts a held public-data query and leaves only the rep
   await paste(document.body, 'City,Population\nChicago,2700000\nDes Moines,210000');
   await studio
     .getByRole('dialog', { name: 'Start with your data' })
-    .getByRole('button', { name: 'Preview your data' })
+    .getByRole('button', { name: 'Replace data', exact: true })
     .click();
   await expect.poll(() => signal?.aborted).toBe(true);
   await expect.poll(() => studio.read().view.running).toBe(false);
@@ -284,7 +284,7 @@ it('refuses a resumed data request after a paste populated the chart', async () 
   await paste(document.body, 'City,Population\nChicago,2700000\nDes Moines,210000');
   await studio
     .getByRole('dialog', { name: 'Start with your data' })
-    .getByRole('button', { name: 'Preview your data' })
+    .getByRole('button', { name: 'Replace data', exact: true })
     .click();
   await expect.poll(() => studio.read().view.findData).toBeUndefined();
   const history = structuredClone(studio.read().editor.commandDeps.getState().history);

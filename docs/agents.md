@@ -87,13 +87,37 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | `read_chart` | Columns, settings, prepared rows, recipe and publication details, plus the revision and editor link. Values in identity and hidden columns are withheld; their names and types are not. |
 | `create_chart` | Makes a chart from CSV text or rows, taking the first suggested type unless one is named, and opens it in the editor. A map type also takes `geography`. |
 | `change_chart` | Applies a list of operation calls as one all-or-nothing change. |
-| `replace_data` | Swaps the source data. Each mapping key must be a source field other than a row identifier, or a missing recipe input. The value names the incoming column. Unknown keys stop the write. |
+| `replace_data` | Previews or [replaces source data](#replace-source-data). A risky replacement requires confirmation against the chart ID and revision. |
 | `list_operations` | The operations `change_chart` accepts and the input each one takes, by area. |
 | `compute_rows` | Summaries and derived values from the chart's rows, without changing the chart. At most 50 rows back. |
 | `check_chart` | The inspected chart ID, revision and report at chart size and Phone (320 wide, saved height or 400). Supply both `id` and `revision` to require that snapshot. Add `operations` to preview a change without saving. |
 | `render_chart` | A PNG (default) or SVG at a size preset or explicit size, light or dark. |
 
 Agents change charts with the same operations as the in-app assistant, and `change_chart` accepts only the ones the assistant may use. Anything the agent makes can be opened and edited by hand, and anything you make can be changed by the agent.
+
+## Replace source data
+
+Send `replace_data` either CSV with headings or a `rows` array. Without a mapping, matching headings update in place. A routine refresh still saves in one call. The receipt names ignored incoming fields and removed unused columns. To keep selected incoming fields in Data without adding them to the chart or publishing them, list them in `keepExtra`.
+
+For a review without a save, use the ID and revision from `read_chart` and set `preview` to `true`. For example, this request previews renaming the 2024 series to 2025 and keeping a note in Data.
+
+```json
+{
+  "id": "income",
+  "revision": 4,
+  "preview": true,
+  "csv": "State,2025,Note\nMaryland,109500,Estimate\nUtah,99000,Final",
+  "mapping": {"2024": "2025"},
+  "renameMapped": ["2024"],
+  "keepExtra": ["Note"]
+}
+```
+
+Each mapping key names an existing source field or a missing recipe input. Its value names the incoming column. By default the chart keeps its old heading, so mapping 2025 to 2024 would display the new figures under 2024. Include the **existing** heading in `renameMapped` to change it throughout the chart. Check the title and other written text yourself.
+
+Read the review for field choices, preparation, playback, map matches and what readers will receive. A preview returns `structuredContent` with `id`, `revision`, `lines` and `codes`. The same review accompanies a refused write that needs confirmation. If you decide to proceed, resend the reviewed rows and choices with that ID and revision, omit `preview`, and supply the full set of returned codes in `accept`. For the example above, if only the period changes, include `"accept":["rename-period:2024<-2025"]`. Omit `accept` when no codes are returned.
+
+**Existing scripts** must now confirm changes to a period or unit, the loss of a field used elsewhere, or broken preparation or playback. A changed revision or mismatched code list stops the write. Read the chart again and review any differences. Confirmation covers the listed consequences only. The server does not store the proposed rows. Unknown mapping keys, row identifiers, duplicate mappings, missing plotted fields and nonnumeric data on a numeric axis still need correction.
 
 ## Author a timed sequence
 
@@ -124,6 +148,8 @@ To move an existing Zoom to 7.5 seconds and keep the next start fixed, substitut
 ```
 
 Check the settled series, bounds and times at chart and phone sizes. Send the same request to `change_chart` to save. A stale revision means you must reread the chart and compare the user's intervening edits. The PNG shows the base chart. To verify a proposed picture before saving, send the same request to `render_chart` with `"stepId":"zoom","format":"svg","size":"phone"` added. Omit `operations` to see the saved view at the inspected revision. Open **Steps** in the editor to inspect motion.
+
+If playback fails, `check_chart` identifies the confirmed failure and any other steps that may reference a missing series. A static image can still show the base chart when preparation is current. A step render remains unavailable until the whole story plays. Check each affected step and its notes. If the fixes need to land together, send the complete repaired sequence with `sequence.set` and `replace: true`, preserving the original IDs and times.
 
 For a repair, read `{"id":"rates","stepId":"zoom"}` through `read_chart`. The result includes the saved step and its referenced temporary notes. Check `sequence.valid` separately from chart support. In `sequence.edit`, omit unchanged fields. A supplied `spec` replaces the target's framing. A supplied `annotations` list writes just those IDs. Copy a shared note to a new ID and update its reference when only this step should change.
 

@@ -94,7 +94,7 @@ function parseJsonSpec(text: string): SupportedSpec {
 
 /**
  * Imports a table that is already read, from delimited text or a workbook sheet: starts a new
- * table chart from it, or replaces the current chart's rows with `options.mapping` and opens
+ * table chart from it, or replaces the current chart's rows with the reviewed choices and opens
  * Data. Resolves with the reason when the replace is refused or the new chart cannot be
  * started; the dialog stays open and shows the reason, and nothing changes.
  * @throws Whatever an unexpected failure throws, for the dialog to report.
@@ -106,11 +106,12 @@ export function importTable(
   edits: DocumentEdits,
 ): Promise<Result> {
   return refusing(async () => {
-    if (options.mode === 'new')
+    const { mode, ...choices } = options;
+    if (mode === 'new')
       return edits.startNew((theme) => tableProject(imported, theme ?? undefined), true);
     const replaced = edits.applyInDialog({
       name: 'data.replaceData',
-      input: { imported, mapping: options.mapping },
+      input: { imported, ...choices },
     });
     if (!replaced.ok) return failedResult(replaced);
     deps.dispatch({ type: 'imported' });

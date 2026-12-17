@@ -63,7 +63,11 @@ test('replacing with a workbook whose heading differs maps Rate to it and keeps 
   const mapping = dialog.getByRole('group', { name: 'Match replacement columns' });
   await expect.element(mapping).toBeVisible();
   await choose(studio, 'Rate', 'Unemployment rate', mapping);
-  await dialog.getByRole('button', { name: 'Preview your data', exact: true }).click();
+  await expect
+    .element(mapping.getByText('Use Unemployment rate for Rate', { exact: true }))
+    .toBeVisible();
+  await expect.element(mapping.getByRole('radio', { name: 'Keep Rate' })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Replace data', exact: true }).click();
   await expect.element(dialog).not.toBeInTheDocument();
   await expect.element(studio.getByText('2 rows, 2 columns', { exact: true })).toBeVisible();
 
@@ -137,7 +141,7 @@ async function expectNothingHeld(dialog: Dialog) {
     .element(dialog.getByRole('group', { name: 'Match replacement columns' }))
     .not.toBeInTheDocument();
   await expect
-    .element(dialog.getByRole('button', { name: 'Preview your data', exact: true }))
+    .element(dialog.getByRole('button', { name: 'Replace data', exact: true }))
     .toBeDisabled();
 }
 
@@ -173,5 +177,30 @@ test('closing the dialog and opening it again leaves nothing held', async () => 
 test('Clear drops the held sheet', async () => {
   const { dialog } = await holdRatesSheet();
   await dialog.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expectNothingHeld(dialog);
+});
+
+test('a refused workbook clears the previous sheet and its ready replacement', async () => {
+  const { studio, dialog } = await holdRatesSheet();
+  const fields = dialog.getByRole('group', { name: 'Match replacement columns' });
+  await choose(studio, 'Rate', 'Unemployment rate', fields);
+  await expect
+    .element(dialog.getByRole('button', { name: 'Replace data', exact: true }))
+    .toBeEnabled();
+  await dropFile(
+    studio,
+    workbookFile([
+      {
+        name: 'Broken',
+        rows: [
+          ['Rate', 'Rate'],
+          [1, 2],
+        ],
+      },
+    ]),
+  );
+  await expect
+    .element(dialog.getByRole('alert'))
+    .toHaveTextContent('Give every column a unique, nonempty heading.');
   await expectNothingHeld(dialog);
 });

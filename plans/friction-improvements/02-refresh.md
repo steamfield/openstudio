@@ -2,7 +2,15 @@
 
 [Execution order and status](README.md) · QA 1 · QA 11 · QA 2 · QA 14
 
-**In progress.** [QA 1](#qa-1) is done. The [preparation check](../../packages/core/src/preparation.ts) keeps the last good picture available for editing and blocks stale output. Resume at rank 8 with [QA 11](#qa-11), then [QA 2](#qa-2) and [QA 14](#qa-14).
+**Done · 2026-12-17.** The [preparation check](../../packages/core/src/preparation.ts) keeps the last good picture available for editing and blocks stale output. The [refresh delivery](../deliver-friction-refresh.md) added replacement previews, heading choices and playback checks. See [the MCP example](../../docs/agents.md#replace-source-data) for the confirmation flow.
+
+## Verification
+
+All three live replays passed in local mode on OpenChart 9.18.1, first on `f74a9e97` and again on `cd1c4dde` after review.
+
+- QA 11 · In live local mode the one-call update saved revision 2 and disclosed the ignored year. Preview and refusing a dropped filter input left the file unchanged. A confirmed broken draft blocked all four Publish actions and refused compute, render and check in fresh MCP sessions. Mapping Area to Region in the editor restored A 120 and C 180 in the downloaded CSV, embedded data and PNG. MCP computed 300.
+- QA 2 · At 1024 and 1280 pixels, mapping 2025 to 2024 showed Maryland 109,500. The committing button stayed disabled until a heading was chosen. MCP refused a rename that acknowledged only the alias. Cancel kept revision 1. Keeping the extra 2025 column left it out of the reader CSV. Renaming changed the binding and preserved the title for review. Each change saved once and Undo restored the full project.
+- QA 14 · A live preview named east and back when both selected a missing series. The saved broken sequence permitted a labeled base PNG and refused a settled step. One sequence edit repaired both filters without changing the step IDs or timing. Both settled views rendered. In the downloaded embed, Replay reached the final back step at four seconds and displayed North.
 
 ## QA 1
 
@@ -61,7 +69,7 @@ Use the existing [rename logic](../../packages/core/src/rename-column.ts) inside
 
 Return independent answers for preparation, drawing and playback. For a drawable base with a broken story, allow a clearly labeled static base image and block timed output. If preparation is stale, it takes precedence. Preserve the existing privacy check before inspecting any predicate.
 
-[Sequence reporting](../../packages/core/src/sequence.ts) currently takes the first diagnostic. Inspect the intro and every step for lost series references, including referenced point notes, then run the engine's whole-story validation at both sizes. Distinguish a suspect reference from a confirmed playback failure. If the engine stops early, list remaining affected IDs from the reference scan and mark unverified steps as such. Preserve the [targeted repair path](../../packages/core/src/operations/sequence.ts) that can validate one broken view at a time. Validate the complete repaired sequence in one `sequence.set` when intermediate edits would fail. Never assume North means East.
+[Sequence reporting](../../packages/core/src/sequence.ts) can receive only the first diagnostic from the engine. Inspect the intro and every step for lost series references, including referenced point notes, then run the engine's whole-story validation at both sizes. Distinguish a suspect reference from a confirmed playback failure. If the engine stops early, list remaining affected IDs from the reference scan and mark unverified steps as such. Preserve the [targeted repair path](../../packages/core/src/operations/sequence.ts) that can validate one broken view at a time. Validate the complete repaired sequence in one `sequence.set` when intermediate edits would fail. Never assume North means East.
 
 ## Release checks
 

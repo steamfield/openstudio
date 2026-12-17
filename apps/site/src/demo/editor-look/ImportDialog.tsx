@@ -183,10 +183,7 @@ export function ImportDialog(props: ImportDialogProps) {
         {props.mode === 'replace' && props.columns.length ? (
           <fieldset className="grid gap-2 text-caption leading-[18px]">
             <legend className="text-label font-semibold text-ink">Match replacement columns</legend>
-            <p>
-              Existing field names and preparation are retained. New observations receive new row
-              identities.
-            </p>
+            <p>Match each existing field to an incoming column. The recipe runs on the new rows.</p>
             {props.fields.map((field) => (
               <Select
                 key={field}
@@ -207,7 +204,7 @@ export function ImportDialog(props: ImportDialogProps) {
           disabled={!props.text.trim()}
           onClick={props.onSubmit}
         >
-          Preview your data
+          {props.mode === 'replace' ? 'Replace data' : 'Preview your data'}
         </button>
       </div>
     </section>

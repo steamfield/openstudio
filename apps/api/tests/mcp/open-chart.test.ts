@@ -146,6 +146,27 @@ test.each(
   await saveChart(context, 'chart-1', fixture('revenue'), { expectedRevision: null });
   const events: unknown[] = [];
   onTestFinished(store.subscribe((event) => events.push(event)));
+  if (name === 'replace_data') {
+    const before = await store.get('chart-1');
+    const preview = await client.callTool({
+      name,
+      arguments: {
+        id: 'chart-1',
+        revision: 1,
+        csv: 'company,year,revenue\nAmazon,2024,100',
+        preview: true,
+      },
+    });
+    expect(preview.isError).toBeUndefined();
+    expect(preview.structuredContent).toEqual({
+      id: 'chart-1',
+      revision: 1,
+      codes: [],
+      lines: expect.any(Array),
+    });
+    expect(events).toEqual([]);
+    expect(await store.get('chart-1')).toEqual(before);
+  }
   const result = await client.callTool({
     name,
     arguments:

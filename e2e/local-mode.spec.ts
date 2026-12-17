@@ -103,7 +103,12 @@ test('read_chart follows the reader download through selection, refresh and turn
 
   // Only refreshing a saved selection can leave Get the data on without a current column.
   await page.goto('about:blank');
-  call('replace_data', { id, csv: 'State,2023\nMaryland,98461\nUtah,91750', image: false });
+  const revision = Number(/^Revision: (\d+)$/m.exec(call('read_chart', { id }))?.[1]);
+  const candidate = { id, revision, csv: 'State,2023\nMaryland,98461\nUtah,91750', image: false };
+  const review = call('replace_data', { ...candidate, preview: true });
+  const confirmation = JSON.parse(review.trim().split('\n').at(-1) ?? '');
+  expect(confirmation).toEqual({ id, revision, accept: ['getTheData:2024'] });
+  call('replace_data', { ...candidate, ...confirmation });
   await page.goto(publish);
   await checkFiles('configured with no current columns. No reader link', 'none');
   await toggle.click();

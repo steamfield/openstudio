@@ -1,9 +1,21 @@
 import type { SequenceDiagnostic, SequencePoint, SequenceSpec } from '@opendata-ai/openchart-core';
 import { prepareSequence } from '@opendata-ai/openchart-engine';
 import { withheldColumns } from './assistant/withheld';
+import { sameJson } from './document';
 import type { StudioProject } from './project';
+import { type RenderReport, renderReport } from './render-report/report';
 import { reportSizes } from './render-report/sizes';
 import type { SupportedSpec } from './spec-kind';
+
+/** Point notes may still identify a row after its value has changed. */
+export function pointNoteReminder(before: StudioProject, after: StudioProject): string | undefined {
+  if (
+    before.sequence &&
+    after.sequence?.annotations?.some((note) => 'point' in note) &&
+    !sameJson(before.spec.data, after.spec.data)
+  )
+    return 'The data changed. Review the wording of point notes in Steps.';
+}
 
 /** Keep the engine's field and remedy together for the editor and operation errors. */
 export function sequenceProblem(d: SequenceDiagnostic): string {
@@ -44,17 +56,70 @@ function reportText(value: string) {
   return JSON.stringify(value).slice(1, -1);
 }
 
-/** Settled views for an MCP inspection. Never include individual point coordinates. */
-export function sequenceReport(project: StudioProject): string {
-  const { spec, sequence } = project;
-  if (!sequence) return '';
-  if (sequenceWithheld(project))
-    return 'Sequence details withheld because the chart uses a hidden or identity column.';
+/** Check every destination, even when the engine stops at the first one it cannot play. */
+function suspectViews(sequence: SequenceSpec, field: string, report: RenderReport): string[] {
+  if (report.failure) return [];
+  const series = new Set(report.sizes.flatMap((size) => size.series.map((item) => item.name)));
+  function missing(point: SequencePoint): boolean {
+    if ('and' in point) return point.and.some(missing);
+    if (point.field !== field) return false;
+    const values = 'equal' in point ? [point.equal] : 'oneOf' in point ? point.oneOf : [];
+    return values.some((value) => !series.has(String(value)));
+  }
+  const notes = new Set(
+    sequence.annotations?.flatMap((note) =>
+      'point' in note && missing(note.point) ? [note.id] : [],
+    ),
+  );
+  const views = [{ id: 'intro', spec: sequence.intro?.spec }, ...sequence.steps];
+  return views.flatMap(({ id, spec }) =>
+    spec?.transform?.some(({ filter }) => missing(filter)) ||
+    spec?.annotations?.some(({ ref, visible }) => visible !== false && notes.has(ref))
+      ? [id]
+      : [],
+  );
+}
+
+/** A missing name is a lead, not proof. A oneOf filter may still match another series. */
+export function inspectPlayback(project: StudioProject, report?: RenderReport) {
+  const { sequence, spec } = project;
+  if (!sequence || sequenceWithheld(project)) return;
+  const sizes = reportSizes(project);
+  const color = !('type' in spec) && spec.encoding.color;
+  const suspects =
+    color && 'field' in color && color.field
+      ? suspectViews(sequence, color.field, report ?? renderReport(project, sizes))
+      : [];
+  const plans = sizes.map((size) => ({
+    size,
+    plan: prepareSequence(structuredClone(spec), structuredClone(sequence), size),
+  }));
+  const failures = plans.flatMap(({ plan }) => (plan.ok ? [] : plan.diagnostics));
+  const confirmed = [...new Set(failures.flatMap((d) => (d.stepId ? [d.stepId] : [])))];
+  const unverified = suspects.filter((id) => !confirmed.includes(id));
   const lines: string[] = [];
-  for (const size of reportSizes(project)) {
-    const plan = prepareSequence(structuredClone(spec), structuredClone(sequence), size);
+  if (failures.length) lines.push('Playback blocked. Static images show the base chart only.');
+  if (unverified.length) {
+    const names = unverified.map(reportText).join(', ');
+    lines.push(
+      failures.length
+        ? `Unverified steps with missing series: ${names}.`
+        : `Review missing series in ${names}. Playback still works.`,
+    );
+  }
+  return { plans, failures, confirmed, unverified, lines };
+}
+
+/** Settled views for an MCP inspection. Never include individual point coordinates. */
+export function sequenceReport(project: StudioProject, report?: RenderReport): string {
+  if (!project.sequence) return '';
+  const playback = inspectPlayback(project, report);
+  if (!playback)
+    return 'Sequence details withheld because the chart uses a hidden or identity column.';
+  const lines = [...playback.lines];
+  for (const { size, plan } of playback.plans) {
     if (!plan.ok) {
-      lines.push(`${size.id} · ${sequenceProblem(plan.diagnostics[0])}`);
+      for (const d of plan.diagnostics) lines.push(`${size.id} · ${sequenceProblem(d)}`);
       continue;
     }
     lines.push(`${size.id} · ${plan.value.motion ? 'Timed sequence' : 'Instant steps'}`);
