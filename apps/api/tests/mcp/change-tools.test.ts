@@ -484,6 +484,10 @@ test.each([
     const call = async (name: string, args: Record<string, unknown>) =>
       clean(await client.callTool({ name, arguments: args }));
     const proposal = { id, revision: 1, operations };
+    expect(await call('check_chart', { id, operations })).toEqual({
+      ...textResult('Supply the id and revision from read_chart to preview a change.'),
+      isError: true,
+    });
     const preview = await call('check_chart', proposal);
     expect(preview.isError).toBeFalsy();
     expect(preview.content).toEqual([

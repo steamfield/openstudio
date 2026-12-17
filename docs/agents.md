@@ -90,7 +90,7 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | `replace_data` | Swaps the source data, optionally mapping old column names to new ones. |
 | `list_operations` | The operations `change_chart` accepts and the input each one takes, by area. |
 | `compute_rows` | Summaries and derived values from the chart's rows, without changing the chart. At most 50 rows back. |
-| `check_chart` | The text render report at chart size and at Phone (320 wide, saved height or 400). Include operations, id and revision to preview a change without saving. |
+| `check_chart` | The inspected chart ID, revision and report at chart size and Phone (320 wide, saved height or 400). Supply both `id` and `revision` to require that snapshot. Add `operations` to preview a change without saving. |
 | `render_chart` | A PNG (default) or SVG at a size preset or explicit size, light or dark. |
 
 Agents change charts with the same operations as the in-app assistant, and `change_chart` accepts only the ones the assistant may use. Anything the agent makes can be opened and edited by hand, and anything you make can be changed by the agent.
@@ -100,6 +100,8 @@ Agents change charts with the same operations as the in-app assistant, and `chan
 Start with `read_chart` and `list_operations` with `{"area":"sequence"}`. Use a temporal line chart with a color series. Check available series and dates before choosing the target. If the chart has a sequence, preserve its IDs and use `sequence.edit` for timing. Replacing it with `sequence.set` needs `replace: true`. Use `sequence.remove` only to discard the whole sequence and its temporary notes.
 
 For a new sequence, pass the [version 1 example](../plans/29-timed-chart-sequences.md#the-proposed-spec) as `input.sequence` to `sequence.set`. Each step starts from the base chart. Repeat the filter and fitted Y domain when zooming to keep the same line isolated. An empty step spec restores the base. Times are absolute milliseconds from playback start.
+
+An unpinned check reads the latest saved draft. A revision by itself could match another tab’s chart, so always pair it with the ID. If the revision changed, call `read_chart` again and compare edits before proceeding. Both check and render previews identify the base revision.
 
 To move an existing Zoom to 7.5 seconds and keep the next start fixed, substitute the chart ID and revision you read and send this to `check_chart`.
 

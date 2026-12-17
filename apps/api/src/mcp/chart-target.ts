@@ -1,7 +1,7 @@
 import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
 import { isChartId } from '@openstudio/library/chart-id';
 import { deriveMeta } from '@openstudio/library/derive-meta';
-import { ChartNotFoundError } from '@openstudio/library/errors';
+import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
 import type { ChartMeta, ChartRecord, PutOptions } from '@openstudio/library/types';
 import { agentInput } from './results';
 import type { ToolContext } from './run';
@@ -30,6 +30,20 @@ export async function readLiveChart(
   context.call.chartId = id;
   context.call.revisionBefore = record.meta.revision;
   return { project: parseProject(record.body), revision: record.meta.revision, record };
+}
+
+/**
+ * Read the requested snapshot once, before loading map boundaries or applying preview edits.
+ * @throws {StaleWriteError} When the caller inspected a different revision.
+ */
+export async function readInspection(context: ToolContext, id: string, revision?: number) {
+  const current = await readLiveChart(context, id);
+  if (revision !== undefined && current.revision !== revision)
+    throw new StaleWriteError(
+      'The chart has changed. Read it again with read_chart.',
+      current.record.meta,
+    );
+  return current;
 }
 
 /** Match the HTTP chart routes' derived-meta and caller-meta save branches. */

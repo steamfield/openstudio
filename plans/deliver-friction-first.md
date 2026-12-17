@@ -18,13 +18,14 @@ The catalog owns all OpenChart versions. The API reads one live record for each 
 ## Phases
 
 ### Phase 1: Check the right draft
+Scaffold: 636d4798
 
 Demo: Save a draft twice. Check the first revision and then the current one through MCP.
 Test cases: unpinned, pinned match, missing ID, stale after save, stale after Undo, unsaved report and picture, saved feedback even when PNG fails. Verify updated map summaries, labeled totals and note placement on 9.18.1.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/mcp/, apps/api/tests/mcp/, docs/agents.md, docs/mcp-architecture.md | RFC 01 | | opus | pending | | QA 10 passes in both protocol eras |
+| a | M | apps/api/src/mcp/, apps/api/tests/mcp/, docs/agents.md, docs/mcp-architecture.md | RFC 01 | | opus | merged | deliver/friction-first | QA 10 passes in both protocol eras |
 
 #### Lane a brief
 
@@ -43,6 +44,18 @@ Demo: Replay the loans refresh, reopen and repair Region from Area. The sum chan
 | b | M | apps/web/src/editor/, apps/web/src/steps/publish/, packages/core/src/embed-document.ts | RFC 02 | | opus | pending | | Reader files and previews are guarded |
 | c | M | packages/core/src/replace-source.ts, apps/web/src/steps/data/, packages/core/src/operations/ | RFC 02 | | opus | pending | | Reimport repairs a missing input |
 
+#### Lane a brief
+
+Use the core preparation decision before row computation, context building, raw step reads, attached copies, preview reports, renders and write feedback. Return the diagnosis alone with the chart identity on ordinary reads. Refuse calculations and current proofs. A saved write keeps the ID and revision. Check proposed results after applying operations so a repair can preview safely. Do not expose hidden values in a diagnostic. Test both proof paths, filtered totals, reads and previews against the real MCP client. A missing gate on any call must fail. Keep the existing sequence and projection policy.
+
+#### Lane b brief
+
+Keep the previous picture in the editor. Put “Showing previous data” and a route to the affected step on Data, Visualize and Publish. No reader CSV, embed, test tab or image may leave a stale snapshot. Check the project inside the command even on retry. Preserve project download and source access. Cover the warning, the recovery route and every command through the editor harness. Dropping any guard or trusting a dismissed toast must fail. Verify the UI on a laptop after reopening, including keyboard access to the repair action.
+
+#### Lane c brief
+
+Share the set of valid targets across the replacement resolver and the dialog. Include missing recipe inputs but exclude identity fields, generated fields, collisions and fields a previous step produced or removed. Use the current mapping direction and metadata, update source columns, keep the single undo label and show the mapping before commit. Cover mapped repair after reopen, an unchanged broken recipe, and collisions. Do not implement the later replacement protocol. A resolver using only the current source or allowing an arbitrary destination must fail.
+
 ### Phase 3: Preserve the marked branch
 
 Depends on: phase 2
@@ -55,6 +68,9 @@ Demo: Change a sorted and annotated Bar to Column and back, then cancel a lossy 
 ## Log
 
 - Base 25141ca1. The prior plan critiques covered the RFCs and execution order. This run follows the first three increments. It leaves each group open for its remaining items.
+
+- The 9.18.1 map descriptions distinguish the regions drawn from those with data. Kept the fixture-specific counts, including 50 of 51 for the color controls. Saw all three upstream probes change on the installed packages.
+- After the unguarded implementation failed 16 MCP cases, 373 passed on the shared read guard. The guide and tool discovery name both pins. A separate mutation of the missing-preview refusal failed the sequence test.
 
 ## Follow-ups
 

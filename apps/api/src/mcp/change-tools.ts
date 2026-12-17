@@ -22,7 +22,7 @@ import {
 } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { StaleWriteError } from '@openstudio/library/errors';
-import { readLiveChart, resolveChartId, saveChart } from './chart-target';
+import { readInspection, readLiveChart, resolveChartId, saveChart } from './chart-target';
 import { measuredReport } from './render';
 import { operationFailure, reportParts, textResult, writeResult } from './results';
 import { rowsText } from './rows-csv';
@@ -169,24 +169,34 @@ type Preview = (project: StudioProject) => Promise<CallToolResult>;
 /** Resolve a proposed batch against exactly the version read by the agent. */
 async function previewChanges(
   context: ToolContext,
-  id: string,
+  id: string | undefined,
   calls: OperationCall[],
   { revision, preview }: { revision?: number; preview: true | Preview },
 ): Promise<CallToolResult> {
-  const current = await readLiveChart(context, id);
-  if (current.revision !== revision)
-    throw new StaleWriteError(
-      'The chart has changed. Read it again with read_chart.',
-      current.record.meta,
+  if (!id || revision === undefined)
+    return operationFailure(
+      {
+        ok: false,
+        reason: 'input',
+        message: 'Supply the id and revision from read_chart to preview a change.',
+      },
+      context.logger,
     );
+  const current = await readInspection(context, id, revision);
   const applied = await applyCalls(current.project, calls, context);
   if (!applied.ok) return operationFailure(applied.failure, context.logger, applied.call);
   const project = await context.boundaries.attachedCopy(applied.project);
-  if (typeof preview === 'function') return preview(project);
-  return textResult(
+  const label = [
     'Preview only. No changes saved.',
-    ...reportParts(project, measuredReport(project, context.render)),
-  );
+    `Chart: ${id}`,
+    `Base revision: ${current.revision}`,
+  ];
+  if (typeof preview === 'function') {
+    const picture = await preview(project);
+    if (picture.isError) return picture;
+    return { ...picture, content: [...textResult(...label).content, ...picture.content] };
+  }
+  return textResult(...label, ...reportParts(project, measuredReport(project, context.render)));
 }
 
 /** Only the opt-in assistant operation set can be called through change_chart. */
@@ -217,15 +227,16 @@ export async function changeChart(
       calls.push({ name: tool.operation, input: readObject(item, 'input') });
     }
     const suppliedId = readOptional(value, 'id', readString);
+    if (preview)
+      return previewChanges(context, suppliedId, calls, { revision: options.revision, preview });
     if (
-      (preview || calls.some((c) => c.name.startsWith('sequence.'))) &&
+      calls.some((c) => c.name.startsWith('sequence.')) &&
       (!suppliedId || options.revision === undefined)
     )
       throw new OperationInputError(
         'Read the chart first and supply its id and revision for sequence changes.',
       );
     const id = resolveChartId({ id: suppliedId }, context);
-    if (preview) return previewChanges(context, id, calls, { revision: options.revision, preview });
     const saved = await applyAndSave(context, id, calls, options);
     return saved.ok
       ? savedResult(context, id, saved, options.image)
