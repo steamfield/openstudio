@@ -102,7 +102,7 @@ export function DataStep(): JSX.Element {
   );
   const project = state.history.present;
   const waitingFor = state.findDataRequest;
-  const waiting = isPendingData(project);
+  const waiting = waitingFor !== null || isPendingData(project);
   usePasteData();
 
   return (

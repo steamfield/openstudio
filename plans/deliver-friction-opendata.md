@@ -51,6 +51,12 @@ Keep a validated pending request in the originating tab scoped to chart, library
 - Both built redirect tests passed with simulated providers. The test now follows the accepted proposal through to the Data grid. Writing the simulated key to tab storage made it fail. The two-tab case failed on the old fresh-tab download and is pending integration with lane b.
 - The deployed drafts group passed the manual duplicate check. CI on 0204c1d5 missed a 55 ms demo caption. Commit 536cd61e on main gives React time to paint between simulated keystrokes. Five single-CPU Linux runs passed and suppressing the first caption still failed.
 
+- Merged lane b at 66702b67. Commit 6a7ed12d uses the same pending table check for the reducer, Data screen and recovery. All library links for known waiting drafts open Data. Starting a fresh search makes a separate chart. Pasting fills the existing draft.
+- Reproduced an inherited search in a window opened by the original tab, a question left in storage after sign-out and both deleted searches coming back after Undo. The built editor now passes the new window and real two-member account cases. Both delete paths pass in the browser suite. The two simulated sign-in redirects also passed. The focused suite passed 149 tests.
+- Repeated anonymous search against live OpenData at 1024 px. The ACS income draft reopened with Resume search and Discard search. I resumed, returned through Charts, discarded the search and reloaded. At 1280 px the tab had no remaining search or Download control. Pasting two rows kept the chart URL and restored Download.
+
+- The existing point-chart regression failed when I used the pending-table predicate for the active assistant request. A JSON edit can change the drawing to a point chart without adding source columns. Restored the source-column rule for the active proposal. Only a waiting table gets a saved search on reopen.
+
 ## Follow-ups
 
 - Verify signed-in cancellation and connection expiry against a configured service before marking the live path complete.
