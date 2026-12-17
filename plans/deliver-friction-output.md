@@ -2,7 +2,7 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
-Status: In progress. Started: 2026-12-17. Timebox: none. Landing branch: deliver/friction-output.
+Status: Done for ROI ranks 11–15, 18, 27 and 28 on 2026-12-17. Started: 2026-12-17. Timebox: none. Landing branch: deliver/friction-output.
 Gate: `bun run gate`. Filtered tests: `bun run test -- <path>`, `bun test apps/api/tests/mcp`. Typecheck: `bun run typecheck`.
 Runner: plain commands and rr for CI shards. Worktree setup: `bun install --frozen-lockfile`.
 
@@ -137,6 +137,10 @@ Phase 3 replay. A matched-font Census chart used a 320 × 511.9 layout and a 320
 Final review found missing assertions for unavailable table and map proofs and a settled step's font substitution. Both new tests failed when the messages changed. The browser and server now use the same fixed map height, parse SVG bounds once and distinguish a malformed image from an oversized one. Sequence layout has its own function. The recheck confirmed all five findings. It also caught the old default map height mismatch and a table width error that said “chart.” Fixed both and removed an unreachable refusal. The browser's default map download was 768 × 500. The live MCP returned that exact SVG viewBox and a 1536 × 1000 PNG.
 
 The full local gate passed with 12,634 Vitest cases, 1,880 server cases and five embed build checks. Playwright passed 173 editor cases, 125 site cases and 23 deploy routes. The editor skipped one case and the site skipped 95 across its viewport projects. No new skips were added. MCP conformance matched the existing baselines of 70 failed checks for 2026-07-28 and 26 for 2025-11-25. All review findings were accepted. The search announcement follow-up below depends on OpenChart.
+
+The nested-path CSP run passed nine cases with one skip. The six Linux shards did not pass in a single run. Seven browser failures in the earlier build cleared on the final code. The final run passed 12,633 of 12,634 cases. Clicking Refine in the county picker exceeded five seconds. Repeating shard 4 cleared that case but the editor heartbeat test observed an extra report before its expected boundary. All 50 tests in the nine affected files then passed together on Linux with the same worker count and CPU allocation. No timeouts or assertions were relaxed.
+
+Merged into local main on 2026-12-17. The final tag `friction-output-phase-3` includes the iframe and totals corrections made after phase 2. The [tracker](friction-improvements/README.md#progress-and-next-work) continues at RFC 07, Product 9.
 
 ## Follow-ups
 
