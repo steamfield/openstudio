@@ -2,7 +2,7 @@
 
 [Execution order and status](README.md) · QA 26 · QA 25 · QA 22 · Product 6
 
-**Implemented.** The [editing delivery](../deliver-friction-editing.md) keeps theme selection in the editor.
+**Done.** The [editing delivery](../deliver-friction-editing.md) keeps theme selection in the editor.
 
 Make a first agent session possible from the CLI and advertised tools alone. The client should be able to find its target, add a source credit and explain how to apply the desk's style without guessing operation names.
 
@@ -33,7 +33,7 @@ If built-in selection ships, expose a constrained operation taking an available 
 
 ## Verification
 
-- Ran both usage commands in an empty home. Each exited successfully without creating a folder or token. An unknown flag still exited 1. The example command started local mode and the printed address exposed all ten tools.
+- Ran both usage commands in an empty home through the source entry, the packaged JavaScript and the compiled macOS binary. All three returned identical output. Each exited successfully without creating a folder or token. An unknown flag still exited 1. The example command started local mode and the printed address exposed all ten tools.
 - Created a Bar with no visible editor. The receipt named the chart, revision, Clarity and the route to Broadsheet. Switched a second chart to Broadsheet in Layout, reloaded it and checked the reference in `read_chart`. Tests cover private definitions and snapshots without a reference.
 - In Chromium, hid the only chart behind a blank tab. The server recorded the tab as hidden and refused an untargeted read. Opened another chart in the foreground and used the original ID and revision to preview and save a source credit. The foreground chart stayed unchanged. The credit appeared when the original tab came forward.
 - Found `text.set` through the advertised `text` area. A rename preview missing its revision named `document.rename`. The corrected preview returned the new title without writing. Both MCP protocol versions exercise discovery and target selection.
