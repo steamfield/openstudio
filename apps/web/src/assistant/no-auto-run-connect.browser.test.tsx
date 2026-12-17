@@ -215,8 +215,8 @@ it('choosing a model preserves the question, waits, remembers it across forget a
   await studio.rerender(<p>Reloading</p>);
   // The app unmounts only once this placeholder commits, so the next render mounts afresh.
   await expect.element(studio.getByText('Reloading', { exact: true })).toBeVisible();
-  history.replaceState({ findData: FIND_REQUEST }, '', location.href);
   await studio.rerender(<App />);
+  await studio.getByRole('button', { name: 'Resume search', exact: true }).click();
   await waiting(studio, model, LABEL);
   await forgetProvider(studio);
 });
