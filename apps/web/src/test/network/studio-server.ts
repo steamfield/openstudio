@@ -259,3 +259,28 @@ export function recordStudioExchanges(
   });
   return exchanges;
 }
+
+const LAST_AGENT_EDIT_PATH = new RegExp(`^${STUDIO_V1}/charts/([^/]+)/last-agent-edit$`);
+
+/**
+ * Answers `GET /charts/{id}/last-agent-edit` with what `answer` returns for the decoded chart
+ * id, in place of the server. Use `Response.json({ edit })` for the route's body, or a refusal
+ * Response. Requests to other paths, and other methods on this one, go on to the real server.
+ */
+export function answerLastAgentEdit(
+  answer: (id: string) => Response | Promise<Response>,
+): HttpHandler {
+  return localRoute(
+    'GET',
+    (path) => LAST_AGENT_EDIT_PATH.test(path),
+    ({ request }) => {
+      const [, id = ''] = LAST_AGENT_EDIT_PATH.exec(requestPath(request)) ?? [];
+      return answer(decodeURIComponent(id));
+    },
+  );
+}
+
+/** The server's error body for a refused request, as `refuseRequests` would answer it. */
+export function refusalAnswer(refusal: Refusal): Response {
+  return refusalResponse(refusal);
+}
