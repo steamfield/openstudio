@@ -1,5 +1,5 @@
 /** Reads a chart handoff separately from a Studio project or a raw drawing. */
-import { sameJson } from '../document';
+import { checkImportSize, sameJson } from '../document';
 import { ImportRefusedError, ProjectFormatError } from '../errors';
 import { parseProject, type StudioProject } from '../project';
 import { isPlainObject, isPlainObjectList, isStringList } from '../project-format/fields';
@@ -31,7 +31,9 @@ export function chartSnapshot(text: string): ChartSnapshot | undefined {
   const value = parseJson(text);
   if (!isChartResult(value)) return undefined;
 
+  checkImportSize(text);
   const { spec, data } = value;
+  checkDrawing(spec);
   if (!isPlainObjectList(data) || data.length === 0)
     throw new ProjectFormatError('This OpenData chart result has no rows to import.');
   if (spec.data !== undefined && !sameJson(spec.data, data))
@@ -41,8 +43,7 @@ export function chartSnapshot(text: string): ChartSnapshot | undefined {
   checkCells(data);
   const completeness = completenessOf(value, data.length);
 
-  // Only the spec and its rows reach normal import: the query, parameters and every other wrapper
-  // field are left behind, and spec normalization drops any extras the spec itself carries.
+  // Pass only the drawing and its rows to normal import. Keep the wrapper out of the project.
   const project = parseProject(JSON.stringify({ ...spec, data }));
   return { project, datasets: datasetsOf(value), completeness };
 }
@@ -65,9 +66,7 @@ function parseJson(text: string): unknown {
 function isChartResult(
   value: unknown,
 ): value is Record<string, unknown> & { spec: Record<string, unknown> } {
-  return (
-    isPlainObject(value) && value.format !== 'openchart-studio' && isPlainObject(value.spec)
-  );
+  return isPlainObject(value) && value.format !== 'openchart-studio' && isPlainObject(value.spec);
 }
 
 /**
@@ -99,6 +98,8 @@ function checkCells(rows: Record<string, unknown>[]): void {
  */
 function completenessOf(value: Record<string, unknown>, rowCount: number): 'unknown' | 'complete' {
   const { truncated, rowCount: declared, originalRowCount } = value;
+  if (truncated !== undefined && typeof truncated !== 'boolean')
+    throw new ProjectFormatError('The chart result’s truncated flag must be true or false.');
   if (truncated === true)
     throw new ImportRefusedError(
       'This OpenData chart result is marked as truncated. Re-run the query without a row limit before importing.',
@@ -131,4 +132,40 @@ function datasetsOf(value: Record<string, unknown>): string[] {
   if (typeof value.dataset === 'string' && value.dataset.trim()) return [value.dataset];
   if (isStringList(value.datasets)) return value.datasets.filter((name) => name.trim() !== '');
   return [];
+}
+
+// OpenChart preserves extension keys. Check the drawing and credit separately from the
+// wrapper so a misplaced origin or key cannot travel to a reader with the spec.
+const PRIVATE_FIELD =
+  /^(?:sql|sql_?params|resultRef|dataOrigin|api[_-]?key|(?:access[_-]?)?token|authorization|password|credentials)$/i;
+
+function checkDrawing(spec: Record<string, unknown>): void {
+  if (spec.format === 'openchart-studio')
+    throw new ProjectFormatError('Paste the Studio project on its own, outside the chart result.');
+  const chrome = isPlainObject(spec.chrome) ? spec.chrome : {};
+  const source = isPlainObject(chrome.source) ? chrome.source : {};
+  // Field names and row keys belong to the dataset, even when a column is named “token”.
+  const pending: unknown[] = [spec];
+  while (pending.length) {
+    const record = pending.pop();
+    if (!record || typeof record !== 'object') continue;
+    for (const [key, child] of Object.entries(record)) {
+      if (record === spec && key === 'data') continue;
+      if (record !== spec.fields && PRIVATE_FIELD.test(key))
+        throw new ProjectFormatError(
+          'Remove query details and credentials from the drawing before importing.',
+        );
+      if (child && typeof child === 'object') pending.push(child);
+    }
+  }
+  if (typeof source.href !== 'string') return;
+  const url = URL.parse(source.href);
+  if (
+    !url ||
+    !['https:', 'http:'].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    [...url.searchParams.keys()].some((key) => PRIVATE_FIELD.test(key))
+  )
+    throw new ProjectFormatError('Use a public HTTP or HTTPS source link without credentials.');
 }

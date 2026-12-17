@@ -184,3 +184,56 @@ describe('refusing a chart result that cannot be used', () => {
     );
   });
 });
+
+describe('the boundary between a pasted drawing and its private metadata', () => {
+  it('counts the whole result against the plain JSON import limit', () => {
+    expect(() => chartSnapshot(chartResult({ sql: 'x'.repeat(5_000_000) }))).toThrow(
+      new ImportRefusedError('Choose a document smaller than 5 MB.'),
+    );
+  });
+
+  it('refuses malformed completeness rather than silently treating it as unknown', () => {
+    expect(() => chartSnapshot(chartResult({ truncated: 'true' }))).toThrow(
+      new ProjectFormatError('The chart result’s truncated flag must be true or false.'),
+    );
+  });
+
+  it('refuses a Studio project nested in the drawing slot', () => {
+    const project = parseProject(JSON.stringify({ ...spec, data }));
+    expect(() => chartSnapshot(chartResult({ spec: project }))).toThrow(
+      new ProjectFormatError('Paste the Studio project on its own, outside the chart result.'),
+    );
+  });
+
+  it.each([
+    ['query', { sql: 'private query' }],
+    ['extension', { metadata: { query: { sql: 'private query' } } }],
+    ['saved origin', { dataOrigin: { sql: 'private query' } }],
+    ['key', { apiKey: 'private key' }],
+    ['credit token', { chrome: { source: { text: 'Census', token: 'private token' } } }],
+    ['query parameters', { sql_params: ['private place'] }],
+  ])('refuses a misplaced %s inside the drawing without quoting it', (_, extra) => {
+    expect(() => chartSnapshot(chartResult({ spec: { ...spec, ...extra } }))).toThrow(
+      new ProjectFormatError(
+        'Remove query details and credentials from the drawing before importing.',
+      ),
+    );
+  });
+
+  it.each([
+    'https://user:password@example.org',
+    'https://example.org/?api_key=private',
+    'mailto:user@example.org',
+  ])('refuses a non-public source link %s', (href) => {
+    const chrome = { source: { text: 'Census', href } };
+    expect(() => chartSnapshot(chartResult({ spec: { ...spec, chrome } }))).toThrow(
+      new ProjectFormatError('Use a public HTTP or HTTPS source link without credentials.'),
+    );
+  });
+});
+
+it('keeps data fields named like metadata when the nested rows agree', () => {
+  const rows = data.map((row) => ({ ...row, token: 'A' }));
+  const drawing = { ...spec, data: rows, fields: { token: { type: 'text' } } };
+  expect(chartSnapshot(chartResult({ spec: drawing, data: rows }))?.project.source).toEqual(rows);
+});

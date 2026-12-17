@@ -47,7 +47,7 @@ Demo: Replay the Census example through keyed rows and through a pasted chart. C
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/api/src/mcp/, apps/api/tests/mcp/ | QA 16 | | opus | running | deliver/friction-opendata | One actionable error in both protocols, no partial save |
 | b | M | apps/web/src/assistant/, apps/web/src/opendata/, apps/web/src/steps/data/DataStep.tsx, apps/web/src/steps/data/DataOrigin.tsx, apps/web/src/steps/data/DataOrigin.browser.test.tsx | QA 16 | | opus | running | deliver/friction-opendata | Exact proposal and saved source are inspectable |
-| c | M | packages/core/src/opendata/, packages/core/src/new-chart.ts, packages/core/src/new-chart.test.ts | QA 16 | | opus | running | deliver/friction-opendata | Safe, validated chart snapshots preserve the drawing |
+| c | M | packages/core/src/opendata/, packages/core/src/new-chart.ts, packages/core/src/new-chart.test.ts | QA 16 | | opus | merged | deliver/friction-opendata | Safe, validated chart snapshots preserve the drawing |
 
 #### Lane a brief
 
@@ -129,3 +129,11 @@ All gate components passed after reruns. The combined command failed on a runner
 
 - QA 13 remains in progress until live provider verification. Cancel a request after Send and confirm no rows import. Expire the connection, reconnect, and verify that the question returns and waits for Send. Live anonymous OpenData worked. The third-party sign-ins in the tests used simulated providers.
 - QA 16 is the next implementation slice. Check the two input formats and the author’s approval of any query saved in the project before moving to QA 15.
+
+## QA 16 integration and evidence
+
+- Integrated main at cb02b2e4 so the work also covers revisions to an existing OpenData result. Keep the original chart’s source until the author approves a new plan.
+- Replayed the audit’s Census query through OpenData. The chart result has a separate spec and 12 keyed rows. Its wrapper includes SQL, parameters and a result reference, but no reliable retrieval time or completeness flag. The initial paste failed with a missing mark. At 1024 and 1280 pixels the new review showed the two-state dataset, eight sample rows, the source credit and unknown completeness. All 12 rows survived reload. A pasted drawing never opts the author into sending SQL to a model later.
+- OpenChart preserves unknown spec properties. A second probe found query metadata inside the drawing and a source with embedded credentials survived ordinary validation. Added typed refusals for those cases, a nested Studio project, malformed truncation and plain JSON exceeding the import budget. Verified the new tests failed before the checks. Removing the field-name exemption rejected a legitimate data column called token.
+- Replayed query_sql against a real local MCP server. Passing all 12 array rows produced a single 272-character refusal in each protocol, with no write. Ran the conversion and source text and link example in docs/agents.md. The editor’s downloaded reader CSV matched every heading and value from the original query. The year is read as a date by the ordinary CSV importer.
+- Verified the saved query and parameters at both laptop widths. In a local library, read_chart and check_chart showed the public credit without SQL. The built editor test exercised approval, a real reload, project download, library backup, reader CSV and embed with simulated model and service responses. Adding the origin to the embed made that test fail. All three OpenData Playwright cases passed after restoring the boundary.
