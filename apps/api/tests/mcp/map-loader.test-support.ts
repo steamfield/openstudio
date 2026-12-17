@@ -121,12 +121,18 @@ export async function withWorldGeometry(project: StudioProject): Promise<Record<
   return sent;
 }
 
+/** A width-only Phone map uses a 500 px canvas. The 400 px viewport is for checks only. */
+export const MAP_CAPTIONS = [
+  'chart · Layout input 768 x 480 px (fixed). SVG 768 x 480 px. Browser PNG at 1x 768 x 480 px. MCP PNG 1536 x 960 px.',
+  'phone · Layout input 320 x 500 px (automatic height). SVG 320 x 500 px. Browser PNG at 1x 320 x 500 px. MCP PNG 640 x 1000 px.',
+] as const;
+
 /** The chart and phone sections of a US states map report with 51 regions drawn. */
 // A new choropleth draws a continuous ramp, whose legend ticks thin out at phone width.
 export const mapSizes = (
   [
-    ['chart (768 x 480 px)', '"3", "4", "6", "8", "10", "12.50"'],
-    ['phone (320 x 400 px)', '"3", "4", "6", "8", "12.50"'],
+    [MAP_CAPTIONS[0], '"3", "4", "6", "8", "10", "12.50"'],
+    [MAP_CAPTIONS[1], '"3", "4", "6", "8", "12.50"'],
   ] as const
 )
   .map(([size, ticks]) =>
@@ -141,8 +147,11 @@ export const mapSizes = (
 
 /** The chart and phone sections of the bar chart report for `STATES_CSV`. */
 export const barSizes = [
-  ['chart (768 x 480 px)', 'x axis: "0", "2", "4", "6", "8", "10", "12"'],
-  ['phone (320 x 400 px)', 'x axis: "0", "5", "10"'],
+  [MAP_CAPTIONS[0], 'x axis: "0", "2", "4", "6", "8", "10", "12"'],
+  [
+    'phone · Layout input 320 x 467.75 px (automatic height). SVG 320 x 467.75 px. Browser PNG at 1x 320 x 467 px. MCP PNG 640 x 936 px.',
+    'x axis: "0", "5", "10"',
+  ],
 ]
   .map(([size, axis]) =>
     [

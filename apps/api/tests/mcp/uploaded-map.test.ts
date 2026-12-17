@@ -7,16 +7,16 @@
 import { afterEach, expect, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import { parseProject, serializeProject } from '@openstudio/core/project';
-import { reportSizes } from '@openstudio/core/render-report/sizes';
 import { uploadedChoropleth, uploadFixture } from '@openstudio/geography/test/uploaded-project';
 import { createFileStore, type FileStore } from '../../src/file-store/file-store';
 import { saveChart } from '../../src/mcp/chart-target';
 import { unreachable } from '../helpers/geography';
 import { mcpClient } from '../helpers/mcp-client';
 import { tempFolder } from '../helpers/temp-folder';
-import { render } from './render.test-support';
+import { expectedSvg } from './map.test-support';
+import { MAP_CAPTIONS } from './map-loader.test-support';
+import { pngDimensions, render } from './render.test-support';
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -66,8 +66,7 @@ test('render_chart draws a map on uploaded boundaries from its file, loading no 
     name: 'render_chart',
     arguments: { id: 'chart-1', format: 'svg' },
   });
-  const { width, height } = reportSizes(saved)[0];
-  const svg = render.svg(imageSpec(saved.spec, DEFAULT_IMAGE_OPTIONS), { width, height }, false);
+  const svg = expectedSvg(saved);
   expect({ content: drawn.content, isError: drawn.isError }).toEqual({
     content: [{ type: 'text', text: svg }],
     isError: undefined,
@@ -79,5 +78,45 @@ test('render_chart draws a map on uploaded boundaries from its file, loading no 
     { name: 'Eastfield', noData: true },
     { name: 'Harbor', noData: false },
   ]);
+  // The same embedded shapes must produce the dimensions promised in the pinned check.
+  const target = { id: 'chart-1', revision: 1 };
+  const check = await client.callTool({ name: 'check_chart', arguments: target });
+  expect(check.isError).toBeUndefined();
+  expect(check.content).toEqual([
+    {
+      type: 'text',
+      text: [
+        'Chart: chart-1',
+        'Revision: 1',
+        'Map showing 5 regions. 3 have quantitative data. Color ranges: Less than 3; 3 inclusive to 3.50 exclusive; 3.50 inclusive to 4 exclusive; 4 or greater.',
+        ...MAP_CAPTIONS.map((caption) =>
+          [
+            caption,
+            'title: "Rate by ward"; 1 line',
+            'Legend: "Rate", "3", "3.50", "4", "No data"',
+            'Map: 5 regions',
+          ].join('\n'),
+        ),
+        '3 source rows. 3 of 3 names matched. 3 regions with values.',
+      ].join('\n\n'),
+    },
+  ]);
+  const phone = async (format: 'svg' | 'png') => {
+    const result = await client.callTool({
+      name: 'render_chart',
+      arguments: { ...target, size: 'phone', format },
+    });
+    expect(result.isError).toBeUndefined();
+    expect(result.content.slice(1)).toEqual([]);
+    return result.content[0];
+  };
+  const vector = await phone('svg');
+  if (vector?.type !== 'text') throw new Error('Missing Phone SVG');
+  expect(/viewBox="([^"]+)"/.exec(vector.text)?.[1]).toBe('0 0 320 500');
+  expect(regionsOf(vector.text)).toEqual(regionsOf(svg));
+  const raster = await phone('png');
+  if (raster?.type !== 'image') throw new Error('Missing Phone PNG');
+  expect(raster.mimeType).toBe('image/png');
+  expect(pngDimensions(raster)).toEqual({ width: 640, height: 1000 });
   expect(await readFile(path, 'utf8')).toBe(before);
 });

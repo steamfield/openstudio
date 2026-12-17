@@ -32,6 +32,7 @@ import {
   unreachable,
   withWorldGeometry,
 } from './map-loader.test-support';
+import { pngDimensions } from './render.test-support';
 
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup();
@@ -357,18 +358,29 @@ test('read_chart and a table chart need no boundaries, so they work while every 
     name: 'create_chart',
     arguments: { csv: STATES_CSV, type: 'table', geography: 'us-states' },
   });
-  const tableSizes = ['chart (768 x 480 px)', 'phone (320 x 400 px)'].map((size) =>
+  const scope = '4 rows in saved order, across all pages. Search is ignored.';
+  const phoneScope = `${scope} Omitted at 320 px: "Rate".`;
+  const tableSizes = [
+    [
+      `chart · Layout input 768 px wide (row height). SVG 768 x 358.5 px. Browser PNG at 1x 768 x 358 px. MCP PNG 1536 x 717 px. ${scope}`,
+      '"State", "Rate"',
+    ],
+    [
+      `phone · Layout input 320 px wide (row height). SVG 320 x 298.75 px. Browser PNG at 1x 320 x 298 px. MCP PNG 640 x 598 px. ${phoneScope}`,
+      '"State"',
+    ],
+  ].map(([size, columns]) =>
     [
       size,
       'title: "What does your data show?"; 1 line',
       'Legend: none',
-      'Table: 4 of 4 rows; columns "State", "Rate"; phone overflow: no',
+      `Table: 4 of 4 rows; columns ${columns}; phone overflow: no`,
       'Checks: none',
     ].join('\n'),
   );
   expect(outcome(table)).toEqual({
     isError: undefined,
-    text: `${[
+    text: [
       'Created Table "What does your data show?"',
       'Theme: Clarity, as new charts start. Change it with the theme operations.',
       'No editor tab is open to show it; the Editor link below opens it.',
@@ -377,9 +389,103 @@ test('read_chart and a table chart need no boundaries, so they work while every 
       'Editor: http://127.0.0.1/#/chart/offline-1',
       '2 columns, 4 rows',
       ...tableSizes,
-    ].join('\n\n')}\n4 rows in saved order, across all pages. Search is ignored.`,
+    ].join('\n\n'),
   });
+  const picture = table.content.at(-1);
+  if (picture?.type !== 'image') throw new Error('Missing table picture');
+  expect(picture.mimeType).toBe('image/png');
+  expect(pngDimensions(picture)).toEqual({ width: 1536, height: 717 });
+  const phone = await offline.callTool({
+    name: 'render_chart',
+    arguments: { id: 'offline-1', revision: 1, format: 'svg', size: 'phone' },
+  });
+  expect(phone.isError).toBeUndefined();
+  expect(phone.content.slice(0, -1)).toEqual([{ type: 'text', text: phoneScope }]);
+  const svg = textOf(phone);
+  expect(/viewBox="([^"]+)"/.exec(svg)?.[1]).toBe('0 0 320 298.75');
+  expect([...svg.matchAll(/data-column="([^"]+)"/g)].map((match) => match[1])).toEqual([
+    'State',
+    'State',
+    'State',
+    'State',
+    'State',
+  ]);
 });
+
+const estimated =
+  'Text widths are estimated. Sizes are check viewports only. File bounds are unavailable.';
+const checkViewports = ['chart (768 x 480 px)', 'phone (320 x 400 px)'];
+
+for (const [type, label, report] of [
+  [
+    'choropleth',
+    'Choropleth map',
+    [
+      `${estimated}\nMap showing 51 regions. 3 have quantitative data. Color ramp from 7.30 to 12.50.`,
+      ...checkViewports.map((viewport) =>
+        [
+          viewport,
+          'title: "What does your data show?"; 1 line',
+          'Legend: "Rate", "7.30", "9", "10", "11", "12.50", "No data"',
+          'Map: 51 regions',
+          'Map warning: 1 data row(s) have no map key.',
+        ].join('\n'),
+      ),
+      '4 source rows. 3 of 4 names matched. 3 regions with values.\n1 not matched (“Atlantis”). Fix them with map.assignRegion, or leave them off with map.ignorePlace.',
+    ],
+  ],
+  [
+    'table',
+    'Table',
+    [
+      `${estimated}\n2 columns, 4 rows`,
+      ...checkViewports.map((viewport, index) =>
+        [
+          viewport,
+          `title: "What does your data show?"; ${index === 0 ? '1 line' : '2 lines'}`,
+          'Legend: none',
+          'Table: 4 of 4 rows; columns "State", "Rate"; phone overflow: no',
+          'Checks: none',
+        ].join('\n'),
+      ),
+    ],
+  ],
+] as const) {
+  test(`without a renderer the ${type} receipt and pinned check label both viewports as estimates`, async () => {
+    const { client } = await mcpClient({ era: 'modern' });
+    cleanups.push(() => client.close());
+    const created = await client.callTool({
+      name: 'create_chart',
+      arguments: { csv: STATES_CSV, type, geography: 'us-states' },
+    });
+    expect(created.isError).toBeUndefined();
+    expect(created.content).toEqual([
+      {
+        type: 'text',
+        text: [
+          `Created ${label} "What does your data show?"`,
+          'Theme: Clarity, as new charts start. Change it with the theme operations.',
+          'No editor tab is open to show it; the Editor link below opens it.',
+          'Chart: chart-1',
+          'Revision: 1',
+          EDITOR_LINK,
+          ...report,
+        ].join('\n\n'),
+      },
+    ]);
+    const checked = await client.callTool({
+      name: 'check_chart',
+      arguments: { id: 'chart-1', revision: 1 },
+    });
+    expect(checked.isError).toBeUndefined();
+    expect(checked.content).toEqual([
+      {
+        type: 'text',
+        text: ['Chart: chart-1', 'Revision: 1', ...report].join('\n\n'),
+      },
+    ]);
+  });
+}
 
 test('create_chart with geography but no type says the geography was ignored and loads nothing', async () => {
   const { asked, load } = counting();

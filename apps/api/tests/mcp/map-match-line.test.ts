@@ -12,6 +12,7 @@ import {
   clientWithLoader,
   EDITOR_LINK,
   folderStore,
+  MAP_CAPTIONS,
   matchLineFor,
   outcome,
   serverWithLoader,
@@ -156,8 +157,7 @@ test('create_chart matches a county table on its County and State columns, so sa
       EDITOR_LINK,
       // OpenChart's own description, which counts the drawn regions and does not group digits.
       'Map showing 3142 regions. 5 have quantitative data. Color ramp from 2.20 to 6.10.',
-      countySize('chart (768 x 480 px)'),
-      countySize('phone (320 x 400 px)'),
+      ...MAP_CAPTIONS.map(countySize),
       matchLine,
     ].join('\n\n'),
   });
@@ -180,7 +180,7 @@ test('the regions with a value increase after assignment and again after combini
   });
   const repeated =
     '1 region with more than one row (Ohio: 2 rows). Give each region one value with a summary step (data.setSummary).';
-  const frames = ['chart (768 x 480 px)', 'phone (320 x 400 px)'].map((size) =>
+  const frames = MAP_CAPTIONS.map((size) =>
     [
       size,
       'title: "What does your data show?"; 1 line',
