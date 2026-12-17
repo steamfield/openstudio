@@ -1,6 +1,7 @@
 /** Builds the project a new chart starts from, shared by the library and the editor's import. */
 
 import { clarity, type FieldMetadata } from '@opendata-ai/openchart-core';
+import { tableUnits } from './chart-types/unit-defaults';
 import { type ImportedData, importDelimited } from './document';
 import { IDENTITY_KEY } from './import/table';
 import { newProject, parseProject, type StudioProject } from './project';
@@ -54,7 +55,10 @@ export function tableProject(imported: ImportedData, theme?: ThemeInput): Studio
       [imported.key]: { type: 'text', role: 'identity' },
     },
     data: imported.rows,
-    columns: Object.keys(imported.fields).map((key) => ({ key, label: key, sortable: true })),
+    columns: tableUnits(
+      Object.keys(imported.fields).map((key) => ({ key, label: key, sortable: true })),
+      imported.columns,
+    ),
     pagination: { pageSize: 10 },
     chrome: {
       title: 'What does your data show?',

@@ -1,9 +1,10 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
+import { applyOk, expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { rates } from '../../test/fixtures/phase-3-projects';
 import { authored, expectRefineEdit } from '../../test/fixtures/refine-assertions';
 import { refineProject } from '../../test/fixtures/refine-projects';
+import { newChartFromText } from '../new-chart';
 import { newProject, updateSpec } from '../project';
 import type { OperationName } from './types';
 
@@ -279,5 +280,43 @@ describe('axis format validation', () => {
       },
       'Use automatic formatting on the vertical axis',
     );
+  });
+});
+
+it('changing the axis field reads the unit of the new measure', () => {
+  const start = newChartFromText('Branch,Visits,Rate\nNorth,10,92%\nSouth,12,95%');
+  const bar = applyOk(start, 'chartType.choose', {
+    type: 'bar',
+    assignment: { labels: ['Branch'], values: ['Visits'] },
+  });
+  expect(bar.label).toBe('Change chart type to Bar');
+  const changed = applyOk(bar.project, 'axis.setField', { axis: 'x', field: 'Rate' });
+  expect(changed.label).toBe('Set the horizontal axis field to Rate');
+  if ('type' in changed.project.spec) throw new Error('Expected a chart');
+  expect(changed.project.spec.encoding).toEqual({
+    x: { field: 'Rate', type: 'quantitative', format: '.1f%' },
+    y: { field: 'Branch', type: 'nominal' },
+    key: { field: '_rowId', type: 'nominal' },
+  });
+});
+
+it('the new interval endpoint keeps its currency on the same axis as the start', () => {
+  const table = newChartFromText('Branch,Low,High,Target\nNorth,$10,$12,$13\nSouth,$8,$11,$14');
+  const range = applyOk(table, 'chartType.choose', {
+    type: 'range',
+    assignment: { labels: ['Branch'], values: ['Low'], end: ['High'] },
+  });
+  expect(range.label).toBe('Change chart type to Range plot');
+  const changed = applyOk(range.project, 'axis.setIntervalEndpoint', {
+    axis: 'x',
+    field: 'Target',
+  });
+  expect(changed.label).toBe('Set the horizontal axis interval endpoint to Target');
+  if ('type' in changed.project.spec) throw new Error('Expected a chart');
+  expect(changed.project.spec.encoding).toEqual({
+    x: { field: 'Low', type: 'quantitative', format: 'currency' },
+    x2: { field: 'Target', type: 'quantitative', format: 'currency' },
+    y: { field: 'Branch', type: 'nominal' },
+    key: { field: '_rowId', type: 'nominal' },
   });
 });

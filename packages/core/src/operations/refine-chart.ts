@@ -1,6 +1,7 @@
 /** Applies chart Refine settings and names each change for history. */
 
 import { markOf } from '../chart-type';
+import { channelUnits } from '../chart-types/unit-defaults';
 import { fieldChannel } from '../composition';
 import { isDateFormat } from '../date-format';
 import { isNumberFormat } from '../number-format';
@@ -57,7 +58,11 @@ export const refineChartOperations = [
     parse: (input) => ({ axis: axisInput(input), field: readString(input, 'field') }),
     label: ({ axis, field }) => `Set the ${AXIS_NAMES[axis]} field to ${field}`,
     run: (project, { axis, field }) =>
-      axisEdit(project, axis, (channel, chart) => fieldChannel(chart, field, channel)),
+      axisEdit(project, axis, (channel, chart) =>
+        channel.field === field
+          ? channel
+          : channelUnits(fieldChannel(chart, field), project.columns),
+      ),
   }),
   defineOperation({
     name: 'axis.setTitle',
@@ -128,7 +133,9 @@ export const refineChartOperations = [
           throw new OperationRefusedError(
             'Interval endpoints apply to the horizontal axis of an interval chart.',
           );
-        return checkedEncoding(chart, withIntervalEndpoint(chart, field));
+        if (chart.encoding.x2?.field === field) return chart;
+        const endpoint = channelUnits({ field, type: 'quantitative' }, project.columns);
+        return checkedEncoding(chart, withIntervalEndpoint(chart, endpoint));
       }),
   }),
   defineOperation({

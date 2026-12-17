@@ -72,8 +72,8 @@ export function withZeroBaseline(
 }
 
 /** Sets the field for the quantitative end of a horizontal interval. @throws Never. */
-export function withIntervalEndpoint(chart: ChartSpec, field: string): Encoding {
-  return { ...chart.encoding, x2: { field, type: 'quantitative' } };
+export function withIntervalEndpoint(chart: ChartSpec, endpoint: EncodingChannel): Encoding {
+  return { ...chart.encoding, x2: endpoint };
 }
 
 /** Sets endpoint visibility while retaining the authored label options. @throws Never. */

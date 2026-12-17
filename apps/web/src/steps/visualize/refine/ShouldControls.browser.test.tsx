@@ -255,7 +255,14 @@ describe('optional Refine controls: transitions and refusals', () => {
     await studio.userEvent.keyboard('{Enter}');
     await expect.element(help('$22.2%')).toBeVisible();
     await expect.element(preview(studio).getByText('Acme $22.2%', { exact: true })).toBeVisible();
-    await choose(studio, 'Label format', 'Whole numbers');
+    await studio.getByRole('button', { name: /Label format$/ }).click();
+    const options = studio.getByRole('listbox');
+    await expect
+      .element(options.getByRole('option', { name: 'Automatic', exact: true }))
+      .toHaveAccessibleDescription('$22.2%');
+    const whole = options.getByRole('option', { name: 'Whole numbers', exact: true });
+    await expect.element(whole).toHaveAccessibleDescription('$20');
+    await whole.click();
     await expect.element(help('$20')).toBeVisible();
     await expect.element(preview(studio).getByText('Acme $20', { exact: true })).toBeVisible();
   });

@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest';
+import { goToTab, importTable } from '../../../test/data-step';
+import { expectUndo } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 import { chooseSample, preview, readDocument, select } from '../../../test/visualize-step';
 import { openColumn } from './open-column.test-support';
@@ -77,4 +79,36 @@ test('enabling reader zoom and pan adds map zoom controls', async () => {
   (await toggle.findElement()).focus();
   await studio.userEvent.keyboard(' ');
   await expect.element(zoom).toBeVisible();
+});
+
+test('percentage choices preview the selected column and Undo restores its original values', async () => {
+  const studio = await renderStudio();
+  await importTable(studio, 'Branch,Ratio,Rate\nEast,,92%\nWest,0.92,88%');
+  await goToTab(studio, 'Refine');
+  const west = preview(studio).getByRole('row', { name: /West/ });
+  const cells = () =>
+    west
+      .getByRole('gridcell')
+      .elements()
+      .map((cell) => cell.textContent);
+  await expect.poll(cells).toEqual(['West', '0.92', '88.0%']);
+  await openColumn(studio, 'Ratio');
+  await studio.getByRole('button', { name: /Number format$/ }).click();
+  const options = studio.getByRole('listbox').getByRole('option');
+  await expect
+    .poll(() => options.elements().map((option) => option.textContent))
+    .toEqual([
+      'Automatic0.92',
+      'Whole numbers1',
+      'Two decimals0.92',
+      'Percent (fraction times 100)92.0%',
+      'Percentage values (0–100)0.9%',
+      'US dollars$1',
+      'Compact920m',
+    ]);
+  await studio.getByRole('option', { name: 'Percent (fraction times 100)', exact: true }).click();
+  await expectUndo(studio, 'Set the Ratio column format to “.1%”');
+  await expect.poll(cells).toEqual(['West', '92.0%', '88.0%']);
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.poll(cells).toEqual(['West', '0.92', '88.0%']);
 });

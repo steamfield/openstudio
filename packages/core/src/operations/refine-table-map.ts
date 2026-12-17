@@ -7,6 +7,7 @@ import {
   resolveNumberFormatter,
   SEQUENTIAL_PALETTES,
 } from '@opendata-ai/openchart-core';
+import { channelUnits } from '../chart-types/unit-defaults';
 import { fieldChannel, visibleFields } from '../composition';
 import { carryColorScale, recolorColorScale } from '../geography/color-scale';
 import { REGION_KEY_FIELD } from '../geography/types';
@@ -148,7 +149,8 @@ export const refineTableMapOperations = [
       requireMapField(spec, field);
       refusePlaceMeasure(project, field);
       if (spec.encoding.color?.field === field) return spec;
-      return carryColorScale(spec, withMapColor(spec, fieldChannel(spec, field)));
+      const color = channelUnits(fieldChannel(spec, field), project.columns);
+      return carryColorScale(spec, withMapColor(spec, color));
     },
   }),
   mapOperation({

@@ -10,6 +10,7 @@
 import type { FieldMetadata } from '@opendata-ai/openchart-core';
 import { autoAssign, profileColumns, readAssignment } from '../chart-types/assign';
 import { chartTypeDef } from '../chart-types/registry';
+import { withUnitDefaults } from '../chart-types/unit-defaults';
 import { encodingRows } from '../composition';
 import { keyedOnRegions, regionKeyMatch } from '../geography/predicates';
 import { REGION_KEY_FIELD } from '../geography/types';
@@ -215,7 +216,7 @@ function preparedAgain(
       readAssignment(previous.spec, previous.recipe),
     ),
   );
-  return { project: updateSpec(table, spec), notice: FIELDS_CHOSEN_AGAIN };
+  return { project: updateSpec(table, withUnitDefaults(spec, table)), notice: FIELDS_CHOSEN_AGAIN };
 }
 
 /**

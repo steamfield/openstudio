@@ -3,6 +3,7 @@ import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { choroplethProject, STATE_ROWS } from '../../test/fixtures/map-geographies';
 import { readColorScale } from '../geography/color-scale';
+import { newChartFromText } from '../new-chart';
 import type { StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
 import { applied, rejectedAs, run, scaleOf, splitRange } from './map.test-support';
@@ -338,5 +339,25 @@ describe('map.setColorScale', () => {
       method: 'quantile',
       classes: 5,
     });
+  });
+});
+
+it('the map measure takes its unit from the chosen column on creation and on a change', () => {
+  const table = newChartFromText('State,Rate,Cost\nTexas,92%,$10\nOhio,95%,$20');
+  const map = applied(table, 'chartType.choose', { type: 'choropleth', geography: 'us-states' });
+  expect(map.label).toBe('Change chart type to Choropleth map');
+  expect(mapOf(map.project.spec)?.encoding.color).toEqual({
+    field: 'Rate',
+    type: 'quantitative',
+    scale: { type: 'linear' },
+    format: '.1f%',
+  });
+  const changed = applied(map.project, 'map.setMeasure', { field: 'Cost' });
+  expect(changed.label).toBe('Set the map measure to Cost');
+  expect(mapOf(changed.project.spec)?.encoding.color).toEqual({
+    field: 'Cost',
+    type: 'quantitative',
+    scale: { type: 'linear' },
+    format: 'currency',
   });
 });
