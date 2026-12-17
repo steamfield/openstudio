@@ -36,7 +36,8 @@ function presetMeta(preset: SizePreset): string | undefined {
 
 /** The image section; settings belong to the editor session, rather than the chart. */
 export function ImageSection(): JSX.Element {
-  const { state, dispatch, isTable, previewSpec, hasData, exportImage } = useEditor();
+  const { state, dispatch, isTable, previewSpec, hasData, stalePreparation, exportImage } =
+    useEditor();
   const stored = state.imageOptions;
   const [webp] = useState(canEncodeWebp);
   const options = useMemo(() => effectiveImageOptions(stored, isTable), [stored, isTable]);
@@ -81,9 +82,9 @@ export function ImageSection(): JSX.Element {
   }
   const vector = options.format === 'svg';
   const maximum = vector || !measurement ? 3 : largestScale(measurement.width, measurement.height);
+  const blocked = state.exporting || !hasData || stalePreparation !== undefined;
   const disabled =
-    state.exporting ||
-    !hasData ||
+    blocked ||
     state.renderError !== null ||
     !finished ||
     (current && !vector && options.scale > maximum);
@@ -222,7 +223,7 @@ export function ImageSection(): JSX.Element {
             failure.tone === 'danger' && (
               <Button
                 variant="secondary"
-                isDisabled={state.exporting || !hasData || state.renderError !== null}
+                isDisabled={blocked || state.renderError !== null}
                 onPress={() => {
                   const retry = currentFeedback?.failure ? currentFeedback : undefined;
                   void run(retry?.options ?? options, retry?.previewWidth ?? state.previewWidth);

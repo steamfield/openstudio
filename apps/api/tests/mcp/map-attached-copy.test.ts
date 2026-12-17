@@ -85,6 +85,8 @@ test('check_chart reports a map from the attached copy: keyed rows raise no unma
   );
   expect(fullReport).toBe(
     [
+      'Chart: full',
+      'Revision: 1',
       formatReport(measuredReport(full, render)),
       'Matched 3 of 3 places; 0 not matched; 0 matching more than one region.',
     ].join('\n\n'),
@@ -101,6 +103,8 @@ test('check_chart reports a map from the attached copy: keyed rows raise no unma
   );
   expect(partialReport).toBe(
     [
+      'Chart: partial',
+      'Revision: 1',
       formatReport(measuredReport(partial, render)),
       'Matched 3 of 4 places; 1 not matched (“Atlantis”); 0 matching more than one region. Fix them with map.assignRegion, or leave them off with map.ignorePlace.',
     ].join('\n\n'),

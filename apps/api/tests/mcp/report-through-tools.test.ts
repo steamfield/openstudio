@@ -19,7 +19,9 @@ test('check_chart reports an annotation outside the scale at both sizes', async 
     expect(report).toContain('Position is not on the chart axes.');
     const result = await client.callTool({ name: 'check_chart', arguments: { id: 'chart-1' } });
     expect(result.isError).not.toBe(true);
-    expect(result.content).toEqual([{ type: 'text', text: report }]);
+    expect(result.content).toEqual([
+      { type: 'text', text: `Chart: chart-1\n\nRevision: 1\n\n${report}` },
+    ]);
   } finally {
     await client.close();
   }
@@ -75,7 +77,9 @@ test.each(['table', 'map'] as const)('check_chart returns the complete %s report
     if (kind === 'table') expect(report).toContain('Table: 10 of 20 rows;');
     const result = await client.callTool({ name: 'check_chart', arguments: { id: 'chart-1' } });
     expect(result.isError).not.toBe(true);
-    expect(result.content).toEqual([{ type: 'text', text: report }]);
+    expect(result.content).toEqual([
+      { type: 'text', text: `Chart: chart-1\n\nRevision: 1\n\n${report}` },
+    ]);
   } finally {
     await client.close();
   }
@@ -116,7 +120,9 @@ test('a chart that cannot compile is still saved and returns its failure report'
     expect(report).toContain('Could not draw this map:');
     const check = await client.callTool({ name: 'check_chart', arguments: { id: 'chart-1' } });
     expect(check.isError).not.toBe(true);
-    expect(check.content).toEqual([{ type: 'text', text: report }]);
+    expect(check.content).toEqual([
+      { type: 'text', text: `Chart: chart-1\n\nRevision: 1\n\n${report}` },
+    ]);
     const operation = applyOperation(
       project,
       { name: 'document.rename', input: { title: 'Still saved' } },

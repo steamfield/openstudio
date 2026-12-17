@@ -2,7 +2,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import { callRef } from '@openstudio/core/assistant/call-ref';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import { type ChartRef, formatRef } from '@openstudio/core/chart-ref';
-import { importDelimited } from '@openstudio/core/document';
+import { type ImportedData, importDelimited } from '@openstudio/core/document';
 import { GeographyLoadError, ProjectFormatError } from '@openstudio/core/errors';
 import { needsGeography, withoutBundledGeometry } from '@openstudio/core/geography/reference';
 import { applyOperation } from '@openstudio/core/operations/apply';
@@ -21,10 +21,18 @@ import {
   type OperationResult,
 } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
+import { replacementTargets } from '@openstudio/core/replace-source';
+import { rowIdentities } from '@openstudio/core/row-identities';
 import { StaleWriteError } from '@openstudio/library/errors';
-import { readLiveChart, resolveChartId, saveChart } from './chart-target';
+import {
+  attachedInspection,
+  readInspection,
+  readLiveChart,
+  resolveChartId,
+  saveChart,
+} from './chart-target';
 import { measuredReport } from './render';
-import { operationFailure, reportParts, textResult, writeResult } from './results';
+import { agentInput, operationFailure, reportParts, textResult, writeResult } from './results';
 import { rowsText } from './rows-csv';
 import type { ToolContext } from './run';
 
@@ -111,7 +119,7 @@ export async function applyAndSave(
   context: ToolContext,
   id: string,
   calls: readonly OperationCall[],
-  options: { revision?: number } = {},
+  options: { revision?: number; validate?: (project: StudioProject) => void } = {},
 ): Promise<SavedBatch> {
   for (let attempt = 0; ; attempt++) {
     const current = await readLiveChart(context, id);
@@ -120,6 +128,7 @@ export async function applyAndSave(
         `This chart is at revision ${current.revision}, not ${options.revision}. Read it again with read_chart before changing it.`,
         current.record.meta,
       );
+    options.validate?.(current.project);
     const applied = await applyCalls(current.project, calls, context);
     if (!applied.ok) return applied;
     try {
@@ -169,24 +178,26 @@ type Preview = (project: StudioProject) => Promise<CallToolResult>;
 /** Resolve a proposed batch against exactly the version read by the agent. */
 async function previewChanges(
   context: ToolContext,
-  id: string,
+  id: string | undefined,
   calls: OperationCall[],
   { revision, preview }: { revision?: number; preview: true | Preview },
 ): Promise<CallToolResult> {
-  const current = await readLiveChart(context, id);
-  if (current.revision !== revision)
-    throw new StaleWriteError(
-      'The chart has changed. Read it again with read_chart.',
-      current.record.meta,
-    );
+  const current = await readInspection(context, { id, revision, preview: true });
   const applied = await applyCalls(current.project, calls, context);
   if (!applied.ok) return operationFailure(applied.failure, context.logger, applied.call);
-  const project = await context.boundaries.attachedCopy(applied.project);
-  if (typeof preview === 'function') return preview(project);
-  return textResult(
+  const project = await attachedInspection(context, applied.project);
+  const label = [
     'Preview only. No changes saved.',
-    ...reportParts(project, measuredReport(project, context.render)),
-  );
+    `Chart: ${current.id}`,
+    `Base revision: ${current.revision}`,
+    ...applied.changes.flatMap((change) => (change.notice ? [change.notice] : [])),
+  ];
+  if (typeof preview === 'function') {
+    const picture = await preview(project);
+    if (picture.isError) return picture;
+    return { ...picture, content: [...textResult(...label).content, ...picture.content] };
+  }
+  return textResult(...label, ...reportParts(project, measuredReport(project, context.render)));
 }
 
 /** Only the opt-in assistant operation set can be called through change_chart. */
@@ -217,15 +228,16 @@ export async function changeChart(
       calls.push({ name: tool.operation, input: readObject(item, 'input') });
     }
     const suppliedId = readOptional(value, 'id', readString);
+    if (preview)
+      return previewChanges(context, suppliedId, calls, { revision: options.revision, preview });
     if (
-      (preview || calls.some((c) => c.name.startsWith('sequence.'))) &&
+      calls.some((c) => c.name.startsWith('sequence.')) &&
       (!suppliedId || options.revision === undefined)
     )
       throw new OperationInputError(
         'Read the chart first and supply its id and revision for sequence changes.',
       );
     const id = resolveChartId({ id: suppliedId }, context);
-    if (preview) return previewChanges(context, id, calls, { revision: options.revision, preview });
     const saved = await applyAndSave(context, id, calls, options);
     return saved.ok
       ? savedResult(context, id, saved, options.image)
@@ -234,6 +246,32 @@ export async function changeChart(
     if (!(error instanceof OperationInputError)) throw error;
     return operationFailure({ ok: false, reason: 'input', message: error.message }, context.logger);
   }
+}
+
+/**
+ * A misspelled target would otherwise save the replacement without applying the requested repair.
+ * @throws {OperationInputError} When a mapping names a field the replacement cannot feed.
+ */
+function checkMappingTargets(
+  project: StudioProject,
+  imported: ImportedData,
+  mapping: Record<string, string>,
+): void {
+  const keys = Object.keys(mapping);
+  if (!keys.length) return;
+  const { paired, repairs } = replacementTargets(project, imported, mapping);
+  const targets = new Set([...paired, ...repairs].map(([name]) => name));
+  const unknown = keys.find((key) => !targets.has(key));
+  if (unknown === undefined) return;
+  if (rowIdentities(project).has(unknown))
+    throw new OperationInputError(
+      `“${agentInput(unknown)}” identifies rows and cannot be mapped. Omit it from mapping.`,
+    );
+  const visible = [...targets].filter((name) => !project.columns?.[name]?.hidden);
+  const hint = visible.length
+    ? `Choose a field to replace from ${visible.map(agentInput).join(', ')}.`
+    : 'Omit mapping to use matching names.';
+  throw new OperationInputError(`Unknown mapping target “${agentInput(unknown)}”. ${hint}`);
 }
 
 /** Source replacement is intentionally separate from the assistant's exposed calls. */
@@ -247,10 +285,9 @@ export async function replaceData(input: unknown, context: ToolContext): Promise
     const text = value.csv === undefined ? rowsText(value.rows) : readString(value, 'csv');
     const imported = importDelimited(text);
     const explicit = readOptional(value, 'mapping', readObject) ?? {};
-    const mapping = Object.fromEntries([
-      ...Object.keys(imported.fields).map((field) => [field, field]),
-      ...Object.keys(explicit).map((field) => [field, readString(explicit, field)]),
-    ]);
+    const mapping = Object.fromEntries(
+      Object.keys(explicit).map((field) => [field, readString(explicit, field)]),
+    );
     const missing = Object.keys(explicit).filter(
       (field) => !Object.hasOwn(imported.fields, mapping[field]),
     );
@@ -260,7 +297,11 @@ export async function replaceData(input: unknown, context: ToolContext): Promise
       context,
       id,
       [{ name: 'data.replaceData', input: { imported, mapping } }],
-      options,
+      {
+        ...options,
+        // Check the snapshot being written, including after a concurrent edit and retry.
+        validate: (project) => checkMappingTargets(project, imported, mapping),
+      },
     );
     return saved.ok
       ? savedResult(context, id, saved, options.image)

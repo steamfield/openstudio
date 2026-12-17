@@ -152,7 +152,7 @@ test('create_chart matches a county table on its County and State columns, so sa
       'Revision: 1',
       EDITOR_LINK,
       // OpenChart's own description, which counts the drawn regions and does not group digits.
-      'Map showing 3142 regions with quantitative data. Color ramp from 2.20 to 6.10.',
+      'Map showing 3142 regions. 5 have quantitative data. Color ramp from 2.20 to 6.10.',
       countySize('chart (768 x 480 px)'),
       countySize('phone (320 x 400 px)'),
       matchLine,

@@ -154,7 +154,12 @@ test('check_chart and read_chart on a coordinate symbol map report no match line
   const checked = await client.callTool({ name: 'check_chart', arguments: { id: 'chart-1' } });
   expect(outcome(checked)).toEqual({
     isError: undefined,
-    text: ['Map showing 51 regions with 2 point markers', symbolSizes].join('\n\n'),
+    text: [
+      'Chart: chart-1',
+      'Revision: 1',
+      'Map showing 51 regions with 2 point markers',
+      symbolSizes,
+    ].join('\n\n'),
   });
   const read = textOf(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } }));
   expect(read.split('\n\n').slice(-3)).toEqual([

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
 import { applyOk } from '../../test/fixtures/operation-assertions';
 import { refineProject } from '../../test/fixtures/refine-projects';
+import { branchVisits } from '../../test/generate/branch-visits';
 import { pastedProject } from '../../test/generate/projects';
 import { dataTable } from '../../test/generate/tables-custom';
 import { applyOperation } from '../operations/apply';
@@ -15,6 +16,7 @@ import {
   serializeProject,
   updateSpec,
 } from '../project';
+import { categoryOrderOf } from '../refine/category-order';
 import { chartOf } from '../spec-kind';
 import { carryOver } from './carry-over';
 
@@ -464,4 +466,90 @@ it('ignores non-stringifiable color cells while copying matching scale pairs', (
       scale: { domain: ['A'], range: ['#ff0000'] },
     },
   );
+});
+
+it('turns the branch ranking, highlight and anchored note with the bars in either direction', () => {
+  const project = branchVisits();
+  const before = chart(project);
+  const column = applyOk(project, 'chartType.choose', { type: 'column' });
+  expect(column.label).toBe('Change chart type to Column');
+  expect(column.notice).toBeUndefined();
+  const rotated = chart(column.project);
+  expect(rotated.encoding).toEqual({
+    ...before.encoding,
+    x: { ...before.encoding.y, sort: '-y' },
+    y: before.encoding.x,
+  });
+  expect(categoryOrderOf(rotated, 'x')).toEqual(['Central', 'Valley', 'Hill', 'West', 'Lake']);
+  expect(rotated.annotations).toEqual([
+    { id: 'lead', type: 'text', x: 'Central', y: 8700, text: '2,000 ahead of Valley' },
+  ]);
+  const back = applyOk(column.project, 'chartType.choose', { type: 'bar' });
+  expect(back.label).toBe('Change chart type to Bar');
+  expect(back.notice).toBeUndefined();
+  expect(chart(back.project)).toEqual(before);
+});
+
+it('does not attach an old callout to the same numbers in a different measure', () => {
+  const before = chart(branchVisits());
+  const rows = before.data.map((row) => ({ ...row, Renewals: row.Visits }));
+  const result = chartOf(
+    carryOver(before, {
+      mark: 'bar',
+      data: rows,
+      encoding: {
+        x: { field: 'Branch', type: 'nominal', sort: '-x' },
+        y: { field: 'Renewals', type: 'quantitative' },
+      },
+    }),
+  );
+  expect(result?.annotations).toEqual([]);
+  expect(result?.encoding).toEqual({
+    x: { field: 'Branch', type: 'nominal' },
+    y: { field: 'Renewals', type: 'quantitative' },
+  });
+});
+
+it('omits a branch absent from the destination even when its value is still in range', () => {
+  const before = chart(branchVisits());
+  if (!before.encoding.x || !before.encoding.y) throw Error('Expected axes');
+  const rows = before.data.map((row) => ({
+    ...row,
+    Branch: row.Branch === 'Central' ? 'North' : row.Branch,
+  }));
+  const result = chartOf(
+    carryOver(before, {
+      mark: 'bar',
+      data: rows,
+      encoding: { x: before.encoding.y, y: before.encoding.x },
+    }),
+  );
+  expect(result?.annotations).toEqual([]);
+  expect(result?.encoding).toEqual({
+    x: { ...before.encoding.y, sort: '-y' },
+    y: before.encoding.x,
+  });
+});
+
+it('rotates reference lines and both range endpoints and keeps a manual branch order', () => {
+  const before = chart(branchVisits());
+  if (!before.encoding.y || !before.encoding.x) throw Error('Expected a category');
+  const order = ['Valley', 'Lake', 'West', 'Hill', 'Central'];
+  before.encoding.y.sort = order;
+  before.annotations = [
+    { type: 'refline', x: 5000, id: 'goal' },
+    { type: 'range', x1: 3200, x2: 6700, id: 'band' },
+  ];
+  const rotated = chartOf(
+    carryOver(before, {
+      mark: 'bar',
+      data: before.data,
+      encoding: { x: before.encoding.y, y: before.encoding.x },
+    }),
+  );
+  expect(rotated?.encoding.x?.sort).toEqual(order);
+  expect(rotated?.annotations).toEqual([
+    { type: 'refline', y: 5000, id: 'goal' },
+    { type: 'range', y1: 3200, y2: 6700, id: 'band' },
+  ]);
 });

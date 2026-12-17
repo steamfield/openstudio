@@ -1,4 +1,12 @@
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Button as AriaButton, Disclosure, DisclosurePanel, Heading } from 'react-aria-components';
 import { Button } from './Button';
 import { classes } from './classes';
@@ -39,7 +47,9 @@ export interface SectionProps {
   /** The section body, usually {@link Field} rows. Hidden while collapsed. */
   children: ReactNode;
   /** A pointer-selected field when this section has no selection mark. */
-  focusRequest?: SectionMark['focus'];
+  focusRequest?:
+    | SectionMark['focus']
+    | { key: string; target: RefObject<HTMLElement | null>; onHandled(): void };
 }
 
 const HEAD_CLASSES =
@@ -131,6 +141,11 @@ export function Section({
     // OpenChart focuses its SVG after reporting selection. Wait until that event and the
     // disclosure's expansion finish, and cancel when a newer selection or chart replaces it.
     const frame = requestAnimationFrame(() => {
+      if ('target' in focus) {
+        focus.target.current?.focus();
+        focus.onHandled();
+        return;
+      }
       const scope = focus.group
         ? Array.from(
             section.current?.querySelectorAll<HTMLElement>('[role="group"], fieldset') ?? [],

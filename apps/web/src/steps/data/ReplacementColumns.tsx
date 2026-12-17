@@ -1,7 +1,8 @@
 /**
  * The "Match replacement columns" section of the import dialog: one Select per existing field,
  * so a replace names which column of the new data feeds it. Used for pasted text and for a
- * chosen workbook sheet alike.
+ * chosen workbook sheet alike. A field fed by a column of another name is listed as
+ * "Use Area for Region" before the replace commits.
  */
 
 import type { JSX } from 'react';
@@ -9,8 +10,8 @@ import { Select } from '../../ui';
 
 /** Props for {@link ReplacementColumns}. */
 export interface ReplacementColumnsProps {
-  /** The existing fields that need a replacement column. */
-  fields: string[];
+  /** The fields a replacement column can feed: current fields, then missing recipe inputs. */
+  fields: readonly (readonly [field: string, column: string])[];
   /** The columns the new data offers. */
   columns: string[];
   /** The author's choices so far, existing field to replacement column. */
@@ -27,6 +28,7 @@ export function ReplacementColumns({
   onMappingChange,
 }: ReplacementColumnsProps): JSX.Element {
   const options = columns.map((column) => ({ value: column, label: column }));
+  const renamed = fields.filter(([field, column]) => column && column !== field);
   return (
     <fieldset className="grid gap-2">
       <legend className="type-label-strong text-ink">Match replacement columns</legend>
@@ -34,16 +36,23 @@ export function ReplacementColumns({
         Existing field names and preparation are retained. New observations receive new row
         identities.
       </p>
-      {fields.map((field) => (
+      {fields.map(([field, chosen]) => (
         <Select
           key={field}
           label={field}
           options={options}
-          value={mapping[field] ?? (columns.includes(field) ? field : null)}
+          value={chosen || null}
           placeholder="Choose replacement column"
           onChange={(column) => onMappingChange({ ...mapping, [field]: column })}
         />
       ))}
+      {renamed.length > 0 && (
+        <ul className="type-body grid gap-1">
+          {renamed.map(([field, column]) => (
+            <li key={field}>{`Use ${column} for ${field}`}</li>
+          ))}
+        </ul>
+      )}
     </fieldset>
   );
 }

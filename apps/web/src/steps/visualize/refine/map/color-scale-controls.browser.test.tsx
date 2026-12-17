@@ -81,7 +81,7 @@ test('A Value change keeps the scale: continuous stays continuous, equal ranges 
   await expect
     .element(mapImage(studio))
     .toHaveAccessibleName(
-      'Map showing 51 regions with quantitative data. Color ranges: Less than 3.33; 3.33 inclusive to 3.75 exclusive; 3.75 inclusive to 4.17 exclusive; 4.17 or greater.',
+      'Map showing 51 regions. 5 have quantitative data. Color ranges: Less than 3.33; 3.33 inclusive to 3.75 exclusive; 3.75 inclusive to 4.17 exclusive; 4.17 or greater.',
     );
 });
 

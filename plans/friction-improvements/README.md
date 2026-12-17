@@ -1,0 +1,112 @@
+# OpenStudio friction improvements
+
+## Progress and next work
+
+**Next up is rank 4, [RFC 03 · QA 9](03-publishing.md#qa-9).** In Data, disclose hidden columns and generated row IDs before someone downloads a working CSV. Keep the source round trip intact and point authors to Publish for reader data. Then implement [QA 18](03-publishing.md#qa-18) for agent inspection and [Product 8](03-publishing.md#product-8) for export navigation.
+
+As of 2026-12-17, **3 of 36 findings are done**. Of the rest, 31 are planned, Product 3 needs validation and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) reached local main with OpenChart 9.18.1 and the review fixes through `acf5d0e5`. The three RFCs below remain open.
+
+| Completed | Verified behavior | Remaining work in this RFC |
+| --- | --- | --- |
+| [01 · QA 10](01-mcp-checks.md#qa-10) | A pinned MCP check refuses a stale revision. Previews identify their base revision. | [Phone sizing and step checks](01-mcp-checks.md#qa-19) at rank 18 |
+| [02 · QA 1](02-refresh.md#qa-1) | A broken refresh blocks stale output. Reimport can repair the missing input. | [Replacement preview](02-refresh.md#qa-11), [changed headings](02-refresh.md#qa-2) and [playback checks](02-refresh.md#qa-14) at ranks 8–10 |
+| [07 · Product 1](07-marks.md#product-1) | Bar and Column retain compatible edits. The editor and MCP warn about losses. | [Text note inputs](07-marks.md#product-9) at rank 19 and [clicked marks](07-marks.md#product-2) at rank 26 |
+
+After each delivery, update this summary, the [feedback tracker](#feedback-tracker) and the affected RFCs. Resume at the highest-ranked actionable item.
+
+The [audit](../friction-report.md) records 26 QA findings and 10 product findings at `25141ca1`. It preserves the original expectations, replay data and [independent design review](../friction-report.md#product-and-design-review). These 11 proposals group the work by the decision an author or agent needs to make. The statuses below track implementation. Three independent reviewers checked the overall plan and the RFCs before implementation.
+
+## Execution order
+
+The queue ranks individual changes by expected return. Errors that can reach readers unnoticed come first, especially when one small change protects several workflows. Reproducible failures carry more weight than untested preferences. Reach is inferred from authoring paths because there is no usage telemetry.
+
+The size estimates cover the first change in each group. Small means a local change using an existing contract. Medium means coordinated changes across surfaces. Later work in the same RFC can be much larger.
+
+| Start | RFC | Group status | First change | Why here |
+| ---: | --- | --- | --- | --- |
+| 1 | [01 · Check the right revision and frame](01-mcp-checks.md) | In progress | QA 10 · Small | A stale approval survives handoff. The revision guard is local to MCP. |
+| 2 | [02 · Replace data without publishing stale figures](02-refresh.md) | In progress | QA 1 · Medium | One broken filter can leave old figures in every output. Block stale results first, then add the larger replacement preview. |
+| 3 | [07 · Keep highlights and notes on the right mark](07-marks.md) | In progress | Product 1 · Small | One type change can discard a finished callout. Start by preserving compatible anchors in core. |
+| 4 | [03 · Choose a file and see what it contains](03-publishing.md) | Planned | QA 9 · Small | The reader policy already exists. Showing it at download can prevent sharing hidden notes. |
+| 7 | [04 · Explain missing regions and repair duplicates](04-map-repair.md) | Planned | QA 5 · Small | Bad advice changes a survey result. Correct that first, then reuse the match report in Publish. |
+| 11 | [05 · Show what the first chart measures](05-first-chart.md) | Planned | QA 8 · Small | A supported format corrects the percentage preset. Then fix misleading roles in the starter chart. |
+| 14 | [06 · Make table images and totals reconcile](06-table-output.md) | Planned | QA 3 · Medium | A cropped image can mislead readers. Column selection already exists in OpenChart, so Studio can ship it independently. |
+| 20 | [08 · Make agent setup and commands discoverable](08-agent-discovery.md) | Planned | QA 22 · Small | Describing the available commands removes repeated trial calls. Most clients can recover today without losing work. |
+| 24 | [09 · Keep copies separate and review agent edits](09-drafts.md) | Planned | QA 20 · Small | Label public titles immediately. Faithful copies need more storage and access checks, and review history needs validation. |
+| 29 | [10 · Resume a public-data task and verify its source](10-opendata.md) | Planned | QA 13 · Medium | Setup can strand a draft. The signed-in path is unverified and query retention needs explicit consent. |
+| 31 | [11 · Keep editing controls within reach](11-editor-navigation.md) | Planned | Product 7 · Small | The two Layout controls and the sequence launcher cause detours. Keep the editor's laptop scope. |
+
+**Start** is the rank of the first item in that RFC. Work down the item queue below. The RFC number stays fixed when priorities change. If a dependency blocks one part, continue with the next unblocked item and return to the blocked part after verification.
+
+## Feedback tracker
+
+Each finding links to its original observation. Its RFC link opens the proposed behavior. Update the item and group rows together. When reranking, update the Start column to match the first item in each group.
+
+Use **Planned** for proposed work and **Validate** for an open product question. Move work to **In progress** when it starts. Mark **Blocked** with the dependency or **Deferred** with a reason and revisit condition. Mark an item **Done** with a PR or verification result. Close the group when all items are verified or explicitly deferred, and name any deferrals.
+
+| ROI rank | Evidence | Surface | RFC | Outcome to verify | Status and evidence |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | [QA 10](../friction-report.md#10-a-stale-revision-passes-a-plain-mcp-check) | AX | [01](01-mcp-checks.md#qa-10) | Refuse stale checks and identify the inspected revision. | Done · Both MCP eras, stale after restore and live check at revision 2. |
+| 2 | [QA 1](../friction-report.md#1-a-failed-refresh-leaves-old-figures-in-exports-and-calculations) | UX + AX | [02](02-refresh.md#qa-1) | Flag stale rows on reopen, stop reader output and support a later repair. | Done · Reopened a broken chart, restored Region from Area, downloaded 120 and 180 and computed 300 through MCP. Undo blocks output again. |
+| 3 | [Product 1](../friction-report.md#product-1) | UX + AX | [07](07-marks.md#product-1) | Keep Central first, highlighted and annotated when switching orientation. | Done · Rotated the annotated Bar to Column. The editor and MCP both named the three losses for Pie. Cancel and Undo preserved the original edits. |
+| 4 | [QA 9](../friction-report.md#9-a-source-csv-can-send-hidden-notes-to-the-wrong-audience) | UX | [03](03-publishing.md#qa-9) | Identify hidden fields and generated IDs before a working CSV leaves Data. | Planned |
+| 5 | [QA 18](../friction-report.md#18-an-agent-cannot-tell-the-author-exactly-what-will-leave-the-project) | AX | [03](03-publishing.md#qa-18) | Let agents inspect the fields readers receive. | Planned |
+| 6 | [Product 8](../friction-report.md#product-8) | UX | [03](03-publishing.md#product-8) | Expose PNG and embed entry points together on a laptop. | Planned |
+| 7 | [QA 5](../friction-report.md#5-map-repair-recommends-an-unweighted-mean-for-percentages) | UX | [04](04-map-repair.md#qa-5) | Explain equal row weights and preview Ohio at 50%. | Planned |
+| 8 | [QA 11](../friction-report.md#11-preview-your-data-commits-a-replacement-and-drops-incoming-fields) | UX + AX | [02](02-refresh.md#qa-11) | Preview extra and ignored columns without saving. | Planned |
+| 9 | [QA 2](../friction-report.md#2-a-mapped-replacement-can-label-2025-observations-as-2024) | UX + AX | [02](02-refresh.md#qa-2) | Show where 2025 values will land and let the author update the heading. | Planned |
+| 10 | [QA 14](../friction-report.md#14-refreshing-a-timed-chart-can-leave-its-saved-steps-unusable) | AX | [02](02-refresh.md#qa-14) | List every affected step and distinguish drawing from playback. | Planned |
+| 11 | [QA 8](../friction-report.md#8-data-recognizes-units-that-the-visualization-loses) | UX | [05](05-first-chart.md#qa-8) | Keep percentage scale and currency legible in reader output. | Planned |
+| 12 | [QA 17](../friction-report.md#17-the-starter-chart-recommends-a-multi-select-that-is-actually-single-select) | UX + AX | [05](05-first-chart.md#qa-17) | Explain single-value Bar and offer the two-year Grouped bar. | Planned |
+| 13 | [QA 7](../friction-report.md#7-the-suggested-chart-can-answer-the-wrong-question) | UX + AX | [05](05-first-chart.md#qa-7) | Name the measure and avoid suggesting route identifiers as values. | Planned |
+| 14 | [QA 3](../friction-report.md#3-the-table-image-shows-one-page-and-totals-every-page) | UX | [06](06-table-output.md#qa-3) | Export all rows and disclose the columns visible at the chosen width. | Planned |
+| 15 | [QA 4](../friction-report.md#4-totals-treat-every-number-as-additive) | UX + AX | [06](06-table-output.md#qa-4) | Choose Trips alone for totals and state which rows count. | Planned |
+| 16 | [QA 6](../friction-report.md#6-a-map-can-match-every-place-name-and-still-omit-a-state) | UX + AX | [04](04-map-repair.md#qa-6) | Report colored regions separately from matched names. | Planned |
+| 17 | [QA 12](../friction-report.md#12-the-duplicate-place-fix-fails-when-two-spellings-name-one-region) | UX + AX | [04](04-map-repair.md#qa-12) | Normalize Texas and TX before summing to 53. | Planned |
+| 18 | [QA 19](../friction-report.md#19-phone-is-a-different-proof-depending-on-the-tool) | AX | [01](01-mcp-checks.md#qa-19) | Make Phone checks and renders reproducible for the same view. | Planned |
+| 19 | [Product 9](../friction-report.md#product-9) | AX | [07](07-marks.md#product-9) | Accept a point note without a meaningless axis. | Planned |
+| 20 | [QA 22](../friction-report.md#22-operation-discovery-makes-a-simple-edit-expensive) | AX | [08](08-agent-discovery.md#qa-22) | List operation areas up front and give relevant preview errors. | Planned |
+| 21 | [QA 25](../friction-report.md#25-a-background-editor-is-described-as-absent) | AX | [08](08-agent-discovery.md#qa-25) | Explain how to target a background chart safely. | Planned |
+| 22 | [QA 26](../friction-report.md#26-the-command-to-start-an-agent-session-has-no-built-in-help) | AX | [08](08-agent-discovery.md#qa-26) | Show local CLI help without starting the server. | Planned |
+| 23 | [Product 6](../friction-report.md#product-6) | AX | [08](08-agent-discovery.md#product-6) | Report the saved theme and offer an accurate path to Broadsheet. | Planned |
+| 24 | [QA 20](../friction-report.md#20-renaming-a-working-copy-changes-the-public-headline) | UX + AX | [09](09-drafts.md#qa-20) | Make public title edits explicit and catch the starter question. | Planned |
+| 25 | [Product 4](../friction-report.md#product-4) | UX + AX | [09](09-drafts.md#product-4) | Save an editable alternate without recreating it from sampled rows. | Planned |
+| 26 | [Product 2](../friction-report.md#product-2) | UX | [07](07-marks.md#product-2) | Use the clicked branch for Highlight and Text. | Planned |
+| 27 | [QA 24](../friction-report.md#24-right-alignment-is-clipped-at-the-default-inspector-width) | UX | [06](06-table-output.md#qa-24) | Fit all four alignment choices in the inspector. | Planned |
+| 28 | [Product 5](../friction-report.md#product-5) | UX | [05](05-first-chart.md#product-5) | Show the imported chart and name where each action leads. | Planned |
+| 29 | [QA 13](../friction-report.md#13-public-data-setup-saves-a-chart-before-it-has-data-then-loses-the-task) | UX + AX | [10](10-opendata.md#qa-13) | Explain setup, resume pending work and stop empty exports. | Planned |
+| 30 | [QA 16](../friction-report.md#16-the-opendata-handoff-loses-the-recipe-for-reproducing-a-chart) | UX + AX | [10](10-opendata.md#qa-16) | Accept the OpenData handoff and distinguish credit from query history. | Planned |
+| 31 | [Product 7](../friction-report.md#product-7) | UX | [11](11-editor-navigation.md#product-7) | Distinguish panel arrangement from chart appearance. | Planned |
+| 32 | [Product 10](../friction-report.md#product-10) | UX | [11](11-editor-navigation.md#product-10) | Explain sequence eligibility before opening the dialog. | Planned |
+| 33 | [QA 23](../friction-report.md#23-a-successful-backup-restore-leaves-duplicate-titles-with-no-visible-origin) | UX | [09](09-drafts.md#qa-23) | Identify restored copies without overwriting later work. | Planned |
+| 34 | [QA 15](../friction-report.md#15-the-same-public-series-can-imply-two-different-time-intervals) | UX + AX | [10](10-opendata.md#qa-15) | Explain missing years per series and preserve imported axis choices. | Planned |
+| 35 | [Product 3](../friction-report.md#product-3) | UX + AX | [09](09-drafts.md#product-3) | Let a reviewer identify the last agent batch after a manual edit. | Validate |
+| n/a | [QA 21](../friction-report.md#21-at-a-narrow-width-the-next-step-can-be-off-screen) | UX | [11](11-editor-navigation.md#qa-21) | Verify access below 1024 px. | Deferred until the laptop minimum changes. |
+
+## Shared decisions and dependencies
+
+- Derive readiness in core. RFC 02 owns stale preparation and invalid playback. RFC 10 adds pending data. RFC 03 displays those results at the output choices. RFC 01 identifies the inspected snapshot. A clean layout cannot overrule blocked data.
+- Apply [the repository invariants](../../AGENTS.md). Keep one operation path, one undo entry per accepted batch and no writes during preview. Use existing store attribution, publication filtering and geometry rules. Preserve the [MCP boundary](../../docs/mcp-architecture.md) and assistant withholding. Update client discovery and guides with any contract change.
+- RFC 05 can reuse RFC 07’s loss warnings when updating picker help. RFC 09 needs its own title correction before agent duplication. RFC 10 reuses the replacement assessment for an existing document. Signed-in OpenData and later-reviewer behavior still need direct validation.
+
+### OpenChart dependencies
+
+OpenChart 9.18.1 is installed. All three issue reproductions failed on 9.18.0 and passed on the new packages. The map described 2 of 51 regions with values, the total kept “All trips” beside 2,000 and an armed click over Central focused the text box and produced one edit. Verify the separate Studio behavior below before closing each item.
+
+| Issue | Affected check | Work that stays in OpenStudio |
+| --- | --- | --- |
+| [#212 · Map coverage in alt text](https://github.com/tryopendata/openchart/issues/212) | RFC 04, QA 6 | Match repair, partial coverage policy and Publish warnings |
+| [#213 · Missing total label](https://github.com/tryopendata/openchart/issues/213) | RFC 06, QA 4 | Choose totals with existing per-column settings. Decide which rows a static file includes. |
+| [#214 · Placement loses focus](https://github.com/tryopendata/openchart/issues/214) | RFC 07, Product 2 | Use the clicked datum for highlighting and decide how a note attaches. |
+
+OpenChart already accepts a literal percent suffix, filters table totals across pages and distinguishes categorical from elapsed time. Choosing a display scale, deciding that a year is missing and interpreting weights belong to the authoring workflow. Keep the upstream requests limited to behavior reproducible without Studio.
+
+## Review decisions
+
+The product review moved orientation changes up to third and deferred phone authoring. The technical reviews made browser export the reference for Phone sizing and separated static tables from interactive embeds. Routine refreshes keep their one-call path. Risky replacements require acknowledgment of the specific consequences. The [original review](../friction-report.md#product-and-design-review) remains intact, including its earlier assumption that selective totals needed new engine support. OpenChart 9.18 already provides that control.
+
+## Verification before closing a group
+
+Use the [replay inputs](../friction-report.md#replay-inputs) and [branch assignment](../friction-report.md#the-assignment). Compare real CSV, embedded payload and images with a fresh client read and a reopened editor where applicable. Record the build, fixture and result in the tracker. For schema or storage changes, include legacy input, a refusal and a concurrent edit. Follow [testing guidance](../../.claude/rules/testing.md) and [visual checks](../../.claude/rules/ux-polish.md).
+
+For uncertain design choices, give five authors the same tasks without hints. Record wrong artifacts, accidental projects, requests for help and unaided recovery. Ask a second editor to explain the agent's work without the external transcript. Use these observations to rerank the remaining work. A wrong result presented as current blocks completion of the affected item.

@@ -183,7 +183,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'check_chart',
     description:
-      'Check a chart and return its text render report at chart size and Phone (320 x 400). Supply operations with id and revision to preview an edit without saving. Sequence reports include settled timings and domains.',
+      'Return the chart id, revision and render report at chart size and Phone (320 x 400), including sequence timings and domains. Supply id and revision together to require that snapshot or to preview operations without saving.',
     inputSchema: z.strictObject({
       ...target,
       revision: write.revision,

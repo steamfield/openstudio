@@ -2,11 +2,12 @@
  * Refine's Symbols section for a symbol map, one test per control group of the `MapSymbols`
  * board. Every case starts from 30 US cities pasted as text and chosen as a symbol map on the US
  * states (`fixtures/symbol-map-project.ts`), which lands placed by Lat and Lon and sized by
- * Visits. Each control's result is read back from the saved spec through View JSON.
+ * Visits. View JSON shows the point layer. The project file also records which column matched.
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { mapOf } from '@openstudio/core/spec-kind';
 import { expect, test } from 'vitest';
+import { downloadProject } from '../../../../test/data-step';
 import { expectUndo, pressChoice, typeNumber } from '../../../../test/refine-controls';
 import { renderStudio } from '../../../../test/studio';
 import { readDocument, type Studio, sectionHead } from '../../../../test/visualize-step';
@@ -298,5 +299,8 @@ test('Region centers on a table whose places match under half the rows asks for 
   await expectUndo(studio, 'Place symbols on regions');
   await expectHead(studio, 'SymbolsAt region centers');
   await expect.element(selectNamed(studio, 'Place column')).not.toBeInTheDocument();
-  expect((await savedPoints(studio))?.feature).toEqual({ field: 'Region id', type: 'nominal' });
+  // The project keeps the chosen match column and omits the bundled US geometry.
+  const project = await downloadProject(studio);
+  expect(project.geography.match.columns).toEqual(['City']);
+  expect(project.spec.points.feature).toEqual({ field: 'Region id', type: 'nominal' });
 });

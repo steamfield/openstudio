@@ -22,13 +22,13 @@ test('A US states map is described by the 51 regions it draws, before and after 
   await expect
     .element(mapImage(studio, /^Map showing/))
     .toHaveAccessibleName(
-      'Map showing 51 regions with quantitative data. Color ranges: Less than 3; 3 inclusive to 4.20 exclusive; 4.20 or greater.',
+      'Map showing 51 regions. 50 have quantitative data. Color ranges: Less than 3; 3 inclusive to 4.20 exclusive; 4.20 or greater.',
     );
   await pressChoice(studio, 'Scale', 'Continuous');
   await expect
     .element(mapImage(studio, /^Map showing/))
     .toHaveAccessibleName(
-      'Map showing 51 regions with quantitative data. Color ramp from 1.80 to 5.40.',
+      'Map showing 51 regions. 50 have quantitative data. Color ramp from 1.80 to 5.40.',
     );
 });
 

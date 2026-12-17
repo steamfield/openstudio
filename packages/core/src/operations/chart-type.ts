@@ -7,6 +7,7 @@ import { CHART_TYPE_LABELS, type ChartTypeId, deriveChartType } from '../chart-t
 import { autoAssign, profileColumns, readAssignment } from '../chart-types/assign';
 import { CHART_TYPES, chartTypeDef } from '../chart-types/registry';
 import { suggestChartTypes } from '../chart-types/suggest';
+import { switchNotice } from '../chart-types/switch-notice';
 import { type Coordinates, symbolColumns } from '../chart-types/symbol-map';
 import type { ChartTypeDef, ColumnAssignment, RoleId } from '../chart-types/types';
 import { CompositionError, encodingRows } from '../composition';
@@ -168,6 +169,11 @@ function firstSuggestion(project: StudioProject, context: OperationContext): Stu
   throw new OperationRefusedError('Choose a chart type.');
 }
 
+function withSwitchNotice(before: StudioProject, project: StudioProject) {
+  const notice = switchNotice(before.spec, project.spec);
+  return notice ? { project, notice } : project;
+}
+
 /**
  * The chart type operations in registry order.
  * @throws {OperationInputError} When an input has an unknown type, geography or invalid assignment.
@@ -187,7 +193,8 @@ export const chartTypeOperations = [
     }),
     label: ({ type }) =>
       `Change chart type to ${chartTypeDef(type)?.name ?? CHART_TYPE_LABELS[type]}`,
-    run: (project, request, context) => choose(project, request, context),
+    run: (project, request, context) =>
+      withSwitchNotice(project, choose(project, request, context)),
   }),
   defineOperation({
     name: 'chartType.applyFirstSuggestion',
@@ -198,6 +205,6 @@ export const chartTypeOperations = [
     },
     label: (_input, _before, after) =>
       `Change chart type to ${chartTypeDef(deriveChartType(after.spec))?.name}`,
-    run: (project, _input, context) => firstSuggestion(project, context),
+    run: (project, _input, context) => withSwitchNotice(project, firstSuggestion(project, context)),
   }),
 ] as const satisfies readonly AnyOperationDef[];

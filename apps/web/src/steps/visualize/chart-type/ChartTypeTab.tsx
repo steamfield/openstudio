@@ -23,6 +23,7 @@ import { CommitAlert } from './CommitAlert';
 import { CustomChartNotice } from './CustomChartNotice';
 import { GeographyPicker } from './GeographyPicker';
 import { Suggestions } from './Suggestions';
+import { useTypeChange } from './TypeChange';
 import { Gallery } from './TypeGallery';
 import { UploadBoundaries } from './UploadBoundaries';
 import { usePickerMemory } from './use-picker-memory';
@@ -41,7 +42,13 @@ export function ChartTypeTab(): JSX.Element {
   const assignment = readAssignment(spec, project.recipe);
   const commit = useCommitFailure(spec);
   const [mapType, setMapType] = useState<UploadMapType>('choropleth');
+  const [acknowledgedNotice, setAcknowledgedNotice] = useState<string>();
   const [dialog, setDialog] = useState<'picker' | 'upload' | undefined>();
+  const change = useTypeChange(commit, (type, notice) => {
+    setAcknowledgedNotice(notice);
+    setMapType(type);
+    setDialog('picker');
+  });
   const memory = usePickerMemory();
   const close = () => {
     setDialog(undefined);
@@ -54,17 +61,13 @@ export function ChartTypeTab(): JSX.Element {
       <ColumnsSection {...props} assignment={assignment} />
       <Suggestions
         {...props}
+        propose={change.propose}
         inputSpec={inputSpec}
         assignment={assignment}
         question={commands.state.question ?? undefined}
       />
-      <Gallery
-        {...props}
-        onChooseMap={(type) => {
-          setMapType(type);
-          setDialog('picker');
-        }}
-      />
+      <Gallery {...props} propose={change.propose} />
+      {change.dialog}
       <GeographyPicker
         isOpen={dialog === 'picker'}
         onClose={close}
@@ -72,7 +75,7 @@ export function ChartTypeTab(): JSX.Element {
         type={mapType}
         current={mapSet(project, mapType)}
         onChosen={(id, choice, signal) =>
-          chooseGeography(commands.commandDeps, mapType, id, choice, signal)
+          chooseGeography(commands.commandDeps, mapType, id, choice, signal, acknowledgedNotice)
         }
         onUpload={() => setDialog('upload')}
         onTypeChange={setMapType}
@@ -115,6 +118,7 @@ function chooseGeography(
   id: BundledGeographyId,
   { columns, coordinates }: { columns?: string[]; coordinates?: Coordinates },
   signal: AbortSignal | undefined,
+  acknowledgedNotice?: string,
 ): Promise<BoundaryRun> {
   const current = mapSet(deps.getState().history.present, type);
   const rematch: OperationCall[] = columns
@@ -130,7 +134,11 @@ function chooseGeography(
             input: { type, geography: id, ...(coordinates ? { coordinates } : {}) },
           }
         : { name: 'map.setGeography', input: { id } };
-    return runOperationWithBoundaries(deps, call, { signal, alsoApply: rematch });
+    return runOperationWithBoundaries(deps, call, {
+      signal,
+      alsoApply: rematch,
+      acknowledgedNotice,
+    });
   }
   const matched = deps.getState().history.present.geography?.match?.columns;
   const [call] = rematch;

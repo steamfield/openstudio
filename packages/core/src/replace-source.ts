@@ -4,11 +4,14 @@ import type { FieldMetadata } from '@opendata-ai/openchart-core';
 import { runTransforms } from '@opendata-ai/openchart-engine';
 import { type FieldType, fieldType, type ImportedData } from './document';
 import { ProjectFormatError } from './errors';
+import { RESERVED_HEADINGS } from './import/table';
+import { writtenColumns } from './last-good-rows';
 import { prepareSpec } from './prepare-spec';
 import type { ColumnMeta, StudioProjectV2 } from './project-format/types';
 import { cellText, columnFormat, readValue } from './reading/cells';
 import { isPercentFormat } from './reading/numbers';
 import type { ColumnFormat } from './reading/types';
+import { brokenSteps } from './recipe/broken';
 import { replaceNotice } from './replace-notice';
 import { chartColumns } from './shipped-data';
 
@@ -91,23 +94,109 @@ function matchingHeading(
   field: string,
   expected: readonly string[],
 ): string {
-  if (field in imported.fields) return field;
+  if (Object.hasOwn(imported.fields, field)) return field;
   const importedAs = project.columns?.[field]?.importedAs;
-  return importedAs !== undefined && importedAs in imported.fields && !expected.includes(importedAs)
+  return importedAs !== undefined &&
+    Object.hasOwn(imported.fields, importedAs) &&
+    !expected.includes(importedAs)
     ? importedAs
     : '';
 }
 
-/** The current columns a replace feeds from the new data, and those the new data lacks. */
+/** Whether `field` identifies rows rather than holding values, so no replacement can feed it. */
+function isIdentity(project: StudioProject, field: string): boolean {
+  return (
+    field === project.sourceKey ||
+    project.sourceFields?.[field]?.role === 'identity' ||
+    project.spec.fields?.[field]?.role === 'identity'
+  );
+}
+
+/** The project's current source fields a replacement feeds, without the row identity. */
+function currentFields(project: StudioProject): string[] {
+  return [...new Set(project.source.flatMap(Object.keys))].filter(
+    (field) => !isIdentity(project, field),
+  );
+}
+
+/**
+ * Test the headings alone. Adding one field must let its reader see it after any earlier
+ * stack or summary. A summary can write its measure back under the same name it reads.
+ */
+function repairTargets(project: StudioProject): string[] {
+  const { source, recipe } = project;
+  if (!recipe.length) return [];
+  const headings = Object.fromEntries(
+    [...new Set(source.flatMap(Object.keys))].map((key) => [key, null]),
+  );
+  const broken = brokenSteps([headings], recipe);
+  if (!broken.length) return [];
+  const generated = new Set(
+    writtenColumns(
+      [headings],
+      recipe.filter((step) => step.kind !== 'summarize' || step.op === 'count'),
+    ),
+  );
+  const missing = new Set(broken.flatMap((step) => step.missing));
+  return [...missing].filter((field) => {
+    if (
+      Object.hasOwn(headings, field) ||
+      RESERVED_HEADINGS.has(field) ||
+      isIdentity(project, field) ||
+      generated.has(field)
+    )
+      return false;
+    const supplied = brokenSteps([{ ...headings, [field]: null }], recipe);
+    return !supplied.some((step) => step.missing.includes(field) || step.taken.includes(field));
+  });
+}
+
+/**
+ * The fields a replacement may feed, in order: the current source fields without the row
+ * identity, then the missing recipe inputs it can restore (see {@link repairTargets}). The
+ * import dialog offers one choice per field and the replace accepts a mapping only for these.
+ * @throws Never.
+ */
+export function replacementTargets(
+  project: StudioProject,
+  imported: ImportedData,
+  mapping: Record<string, string>,
+) {
+  const expected = currentFields(project);
+  const mapped = (field: string) => (Object.hasOwn(mapping, field) ? mapping[field] : undefined);
+  const paired = expected.map(
+    (field): ResolvedColumn => [
+      field,
+      mapped(field) ?? matchingHeading(project, imported, field, expected),
+    ],
+  );
+  const claimed = new Set(paired.map(([, column]) => column));
+  const repairs = repairTargets(project).map(
+    (field): ResolvedColumn => [
+      field,
+      mapped(field) ?? (Object.hasOwn(imported.fields, field) && !claimed.has(field) ? field : ''),
+    ],
+  );
+  return { paired, repairs };
+}
+
+/**
+ * The current columns a replace feeds from the new data, those the new data lacks, and the
+ * missing recipe inputs it restores.
+ */
 interface ResolvedColumns {
   resolved: ResolvedColumn[];
   missing: string[];
+  restored: string[];
 }
 
 /**
  * Pairs every current column (without the row identity) with the new data's column that feeds it:
  * the author's `mapping`, else {@link matchingHeading}. A column with no match is missing; only
- * one the chart reads refuses the replace, since the chart cannot draw without it.
+ * one the chart reads refuses the replace, since the chart cannot draw without it. A missing
+ * recipe input is restored by its `mapping` entry, else by a new column of the same name that no
+ * mapping already uses; unmatched, it stays absent and its step stays broken. Mapping entries for
+ * any other name are ignored.
  * @throws ProjectFormatError when a column the chart reads has no match, or two columns share one.
  */
 function resolvedColumns(
@@ -115,25 +204,18 @@ function resolvedColumns(
   imported: ImportedData,
   mapping: Record<string, string>,
 ): ResolvedColumns {
-  const expected = [...new Set(project.source.flatMap(Object.keys))].filter(
-    (key) => project.sourceFields?.[key]?.role !== 'identity',
-  );
-  const paired = expected.map(
-    (field): ResolvedColumn => [
-      field,
-      mapping[field] ?? matchingHeading(project, imported, field, expected),
-    ],
-  );
-  const found = ([, from]: ResolvedColumn) => from !== '' && from in imported.fields;
+  const { paired, repairs } = replacementTargets(project, imported, mapping);
+  const found = ([, from]: ResolvedColumn) => from !== '' && Object.hasOwn(imported.fields, from);
   const missing = paired.filter((column) => !found(column)).map(([field]) => field);
   const charted = new Set(chartColumns(project.spec));
   const needed = missing.filter((field) => charted.has(field));
   if (needed.length)
     throw new ProjectFormatError(`Map the replacement fields: ${needed.join(', ')}.`);
-  const resolved = paired.filter(found);
+  const repaired = repairs.filter(found);
+  const resolved = [...paired.filter(found), ...repaired];
   if (new Set(resolved.map(([, from]) => from)).size !== resolved.length)
     throw new ProjectFormatError('Map each existing field to a different replacement column.');
-  return { resolved, missing };
+  return { resolved, missing, restored: repaired.map(([field]) => field) };
 }
 
 /**
@@ -220,15 +302,16 @@ export function replacedSource(
   imported: ImportedData,
   mapping: Record<string, string>,
 ): ReplacedSource {
-  const { resolved, missing } = resolvedColumns(project, imported, mapping);
-  const next = replacedProject(project, imported, resolved, missing);
+  const { resolved, missing, restored } = resolvedColumns(project, imported, mapping);
+  const next = replacedProject(project, imported, resolved, missing, restored);
   const notice = replaceNotice(next, missing);
   return notice ? { project: next, notice } : { project: next };
 }
 
 /**
  * The project with the new data in place of the current columns `resolved` names; the `missing`
- * columns leave the source, its fields and a table's columns.
+ * columns leave the source, its fields and a table's columns, and the `restored` recipe inputs
+ * join the end of a table's columns.
  * @throws ProjectFormatError and TypeError as {@link replaceSource} does.
  */
 function replacedProject(
@@ -236,6 +319,7 @@ function replacedProject(
   imported: ImportedData,
   resolved: readonly ResolvedColumn[],
   missing: readonly string[],
+  restored: readonly string[],
 ): StudioProject {
   const kept = new Map(
     resolved.flatMap((column) => {
@@ -265,7 +349,12 @@ function replacedProject(
     sourceFields,
     sourceKey: key,
     ...(project.sourceColumns && {
-      sourceColumns: project.sourceColumns.filter((column) => !missing.includes(column.key)),
+      sourceColumns: [
+        ...project.sourceColumns.filter((column) => !missing.includes(column.key)),
+        ...restored
+          .filter((key) => !project.sourceColumns?.some((column) => column.key === key))
+          .map((key) => ({ key })),
+      ],
     }),
     ...(imported.columns && {
       columns: replacedColumns(project.columns, imported.columns, resolved, kept),

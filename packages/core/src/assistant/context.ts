@@ -7,6 +7,7 @@ import { readAssignment } from '../chart-types/assign';
 import type { RoleId } from '../chart-types/types';
 import { type FieldType, fieldType } from '../document';
 import { pointsShareMapRows } from '../geography/predicates';
+import { preparationProblem } from '../preparation';
 import type { StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
 import { stepLabel } from '../recipe/labels';
@@ -59,6 +60,8 @@ type RowBlock = { rows: DataRow[]; total: number; sample: boolean };
 
 /** Structured context payload describing the open chart for one assistant turn. */
 export interface AssistantContext {
+  /** The only chart information sent while the recipe cannot run. */
+  preparationProblem?: string;
   /** Cloned spec without data values (no `data`, no map `points.data`, map `geo.features` summarized). */
   settings: unknown;
   sequence?: {
@@ -336,6 +339,8 @@ export function buildAssistantContext(
   project: StudioProject,
   options: AssistantContextOptions,
 ): AssistantContext {
+  const problem = preparationProblem(project);
+  if (problem) return { preparationProblem: problem, settings: {}, columns: [], recipe: [] };
   const withheld = withheldColumns(project);
   // Summaries keep hidden names and types, but omit identities even when hidden.
   const identities = identityColumns(project);
@@ -369,6 +374,7 @@ function escapedJson(value: unknown): string {
  * @throws {Error} Never for a valid context.
  */
 export function renderContext(context: AssistantContext): string {
+  if (context.preparationProblem) return escapedJson(context.preparationProblem).slice(1, -1);
   const columns = context.columns.map(({ values: _values, ...column }) => column);
   const categories = context.columns.flatMap(({ name, values, valueCount, points }) =>
     values === undefined ? [] : [{ name, values, valueCount, ...(points ? { points } : {}) }],

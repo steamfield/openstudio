@@ -5,6 +5,7 @@ import {
   type TableSpec,
 } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
+import { brokenFilterChart } from '../test/fixtures/broken-recipe';
 import { filteredPublication, ratesTable } from '../test/fixtures/phase-3-projects';
 import { monthlyRates, springSequence } from '../test/generate/sequence';
 import { EmbedRefusedError, embedDocument } from './embed-document';
@@ -487,5 +488,13 @@ it('removes unreferenced sequence notes and refuses a point predicate on a withh
   point.point.and.push({ field: 'Secret', valid: false });
   expect(() => embedDocument({ ...project, sequence }, { runtime: 'test', width: 640 })).toThrow(
     EmbedRefusedError,
+  );
+});
+
+it('refuses a project whose broken recipe left the previous rows in the spec', () => {
+  expect(() => embedDocument(brokenFilterChart(), input)).toThrow(
+    new ProjectFormatError(
+      'Showing previous data. Filter needs Region. Repair the recipe before using these rows.',
+    ),
   );
 });

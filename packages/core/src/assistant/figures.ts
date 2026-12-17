@@ -1,4 +1,5 @@
 /** Checks drafted figures against prepared rows and computations at their source display precision. */
+
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { resolveNumberFormatter } from '@opendata-ai/openchart-core';
 import { readAssignment } from '../chart-types/assign';
@@ -6,6 +7,7 @@ import { fieldType } from '../document';
 import { decimalsIn } from '../number-format';
 import { operations } from '../operations/registry';
 import type { OperationCall, OperationName } from '../operations/types';
+import { preparationProblem } from '../preparation';
 import type { StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
 import type { ComputeResult } from './compute';
@@ -174,6 +176,11 @@ function supports(figure: string, column: FigureColumn): boolean {
  */
 export function checkFigures(text: string, source: FigureSource): FigureCheck {
   const { project, computed } = source;
+  const problem = preparationProblem(project);
+  if (problem) {
+    const [figure] = claims(text, project, []);
+    return figure ? { ok: false, figure, message: problem } : { ok: true };
+  }
   const points = 'points' in project.spec ? (project.spec.points?.data ?? []) : [];
   const rows = [...project.spec.data, ...points];
   const figures = claims(text, project, rows);

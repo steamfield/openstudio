@@ -32,6 +32,8 @@ The source stays intact. **Prepared data** shows the rows passed to the visualiz
 
 **Import data**, with **Import action** set to **Replace data · keep this design**, maps every existing field to a different replacement column. It retains the headline, appearance and preparation. Replacement observations receive new imported identities when an internal identity field is used. Undo restores the preceding source and design together.
 
+If an import removes a field your recipe needs, **Showing previous data** marks the last working picture. Publish checks pause and reader files and prepared downloads stay unavailable. You can still download the source or the whole project. Choose **Review filter** to inspect a broken filter. To restore Region from a column now called Area, import the file again, choose **Replace data · keep this design** and select Area for Region. Check **Use Area for Region** before applying the replacement. You can do this after closing and reopening the chart.
+
 Repeated category/series observations require an explicit filter or summary before composition. Source replacement, source edits, regrouping and changes to the plotted grouping cannot silently collapse observations into an implicit total. Change to a table when you want to expose every source row before choosing a new summary. An explicitly authored chart imported through JSON can retain its existing aggregation semantics.
 
 ## Compose and design
@@ -46,7 +48,7 @@ Repeated category/series observations require an explicit filter or summary befo
 | Refine: tables | Column order, headings, formats, priorities, inline bars, heatmaps, change chips, search, pagination and phone layouts |
 | Refine: maps | Geography (the boundary set and the place columns), Match (what matched, what did not, and a fix for each place), Color (measure, palette, continuous or stepped scale, histogram), Symbols (symbol maps), Readers (tooltip, keys, zoom). A map made outside the map types keeps the older join-field controls |
 
-Choosing another type on the **Chart type** tab retains data, headline and source while resetting composition-specific axes, labels and annotations. Undo restores them. Lines use dates or ordered categories along X. Lollipops require a numeric X field and a category Y field. Interval authoring uses numeric X/start and endpoint fields with a category Y field; supplied bounds are used as supplied and are not calculated confidence intervals.
+Choosing another type on the **Chart type** tab keeps the data, headline and source. Switching between Bar and Column keeps the ranking, highlights and compatible notes when the category and measure stay the same. If the new type would discard a note, highlight or sort, the editor lists the losses before you switch. Choose **Keep current** to cancel or use Undo to restore the previous chart after switching. Lines use dates or ordered categories along X. Lollipops require a numeric X field and a category Y field. Interval authoring uses numeric X/start and endpoint fields with a category Y field; supplied bounds are used as supplied and are not calculated confidence intervals.
 
 When an imported spec falls outside the available chart types, Chart type and Refine show the **Custom chart** notice.
 

@@ -29,5 +29,5 @@ export async function choose(studio: Studio, label: string, option: string) {
 /** The accessible name of a stepped map, with its complete class list. */
 export const rangesOf = (count: number) =>
   new RegExp(
-    `^Map showing \\d+ regions with quantitative data\\. Color ranges: ([^;]+; ){${count - 1}}[^;]+\\.$`,
+    `^Map showing \\d+ regions\\. \\d+ have quantitative data\\. Color ranges: ([^;]+; ){${count - 1}}[^;]+\\.$`,
   );

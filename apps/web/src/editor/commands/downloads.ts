@@ -8,6 +8,7 @@ import {
   type ImageOptions,
   imageFileName,
 } from '@openstudio/core/export-options';
+import { requireCurrentRows } from '@openstudio/core/preparation';
 import { shippedData } from '@openstudio/core/shipped-data';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import { downloadBlob } from '../../shared/download';
@@ -28,10 +29,20 @@ export interface ExportFailure {
   tone: 'warning' | 'danger';
 }
 
+/**
+ * The project as it is when the command runs, refused while a broken recipe leaves the previous
+ * rows on the canvas. Controls disable themselves too, but a retry or a stale button still lands
+ * here, so every reader file checks the snapshot it is about to write.
+ * @throws {ProjectFormatError} When the recipe cannot produce current rows.
+ */
+function currentRows(deps: CommandDeps) {
+  return requireCurrentRows(deps.getState().history.present);
+}
+
 /** Downloads the shipped rows as CSV, returning failures for inline feedback. */
 export function downloadData(deps: CommandDeps): ExportFailure | undefined {
   try {
-    const project = deps.getState().history.present;
+    const project = currentRows(deps);
     saveFile(
       exportCSV(shippedData(project).rows),
       imageFileName(project, 'csv'),
@@ -39,6 +50,7 @@ export function downloadData(deps: CommandDeps): ExportFailure | undefined {
     );
     deps.dispatch({ type: 'exportEnded', message: 'Your CSV export is ready.' });
   } catch (error) {
+    if (error instanceof ProjectFormatError) return { tone: 'warning', message: error.message };
     console.error('Data download failed.', error);
     return { tone: 'danger', message: 'The data could not be downloaded. Try again.' };
   }
@@ -64,7 +76,7 @@ export async function exportImage(
     deps,
     () =>
       downloadImageFile(
-        state.history.present,
+        currentRows(deps),
         selectImageSource(state),
         options,
         retryPreviewWidth ?? state.previewWidth,

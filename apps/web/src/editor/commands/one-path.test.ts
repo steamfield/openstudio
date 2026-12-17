@@ -219,3 +219,45 @@ it('names every registered operation in an operation test', () => {
     );
   expect(offenders).toEqual([]);
 });
+
+it('keeps reader output and agent proofs on the checked project paths', () => {
+  const sources = [
+    'apps/web/src',
+    'apps/api/src/mcp',
+    'packages/core/src',
+    'packages/assistant/src',
+  ]
+    .flatMap(sourceFiles)
+    .map(readSource);
+  // Include repeated calls in one module so a second, unchecked export cannot hide in a known file.
+  const calls =
+    /(?<!function )\b(imageSpec|shippedData|embedDocument|measuredReport|sequenceReport|buildAssistantContext|computeRows)\s*\(/g;
+  const callers = sources
+    .flatMap(({ file, text }) =>
+      Array.from(text.matchAll(calls), ([, name]) => `${file} → ${name}`),
+    )
+    .sort();
+  expect(callers).toEqual([
+    'apps/api/src/mcp/change-tools.ts → measuredReport',
+    'apps/api/src/mcp/chart-tools.ts → buildAssistantContext',
+    'apps/api/src/mcp/inspect-tools.ts → computeRows',
+    'apps/api/src/mcp/inspect-tools.ts → imageSpec',
+    'apps/api/src/mcp/inspect-tools.ts → measuredReport',
+    'apps/api/src/mcp/inspect-tools.ts → measuredReport',
+    'apps/api/src/mcp/results.ts → imageSpec',
+    'apps/api/src/mcp/results.ts → measuredReport',
+    'apps/api/src/mcp/results.ts → sequenceReport',
+    'apps/web/src/assistant/assistant-preview.ts → buildAssistantContext',
+    'apps/web/src/editor/commands/downloads.ts → embedDocument',
+    'apps/web/src/editor/commands/downloads.ts → embedDocument',
+    'apps/web/src/editor/commands/downloads.ts → shippedData',
+    'apps/web/src/editor/commands/embed-download.ts → shippedData',
+    'apps/web/src/editor/commands/image-export.ts → imageSpec',
+    'apps/web/src/steps/publish/EmbedSection.tsx → embedDocument',
+    'apps/web/src/steps/publish/GetTheData.tsx → shippedData',
+    'apps/web/src/steps/publish/PublishedData.tsx → shippedData',
+    'packages/assistant/src/tool-execution.ts → computeRows',
+    'packages/core/src/embed-document.ts → shippedData',
+    'packages/core/src/evaluation/run.ts → shippedData',
+  ]);
+});

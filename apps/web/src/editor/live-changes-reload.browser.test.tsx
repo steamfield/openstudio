@@ -1,6 +1,7 @@
 /** Exercises how an outside write reloads the open chart: undo steps, focused fields, open dialogs, selection, fix previews and live typing. */
 import { parseProject } from '@openstudio/core/project';
 import { chartOf } from '@openstudio/core/spec-kind';
+import { branchVisits } from '@openstudio/core/test/generate/branch-visits';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { chartTitle } from '@openstudio/library/chart-record';
 import { expect, onTestFinished, test, vi } from 'vitest';
@@ -390,4 +391,20 @@ test('a formatting-only outside edit adopts its revision without adding an undo 
   await expect
     .element(undo)
     .toHaveAccessibleDescription('Rename to “Saved after formatting outside”');
+});
+
+test('an outside edit invalidates an unanswered chart type warning', async () => {
+  const project = branchVisits();
+  const studio = await renderStudio({ store: 'local', project, hash: '#/visualize/chart-type' });
+  const grid = studio.getByRole('grid', { name: 'Parts of a whole', exact: true });
+  await grid.getByRole('row', { name: 'Pie', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Switch to Pie?' });
+  await expect.element(dialog).toBeVisible();
+  const newer = retitled(project, 'Attendance revised');
+  await outsideWrite(studio, newer);
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(documentMenu(studio, 'Attendance revised')).toBeVisible();
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expectTooltip(studio, undo, /^Undo: change made outside the editor$/);
+  expect(await studio.local?.readFile(path())).toEqual(pretty(newer));
 });

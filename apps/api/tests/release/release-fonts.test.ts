@@ -115,7 +115,7 @@ test.each([
     expect(report).not.toMatch(/Drawn with|Text widths are estimated/);
     const checked = await client.callTool({ name: 'check_chart', arguments: { id } });
     expect({ content: checked.content, isError: checked.isError }).toEqual({
-      content: [{ type: 'text', text: report }],
+      content: [{ type: 'text', text: `Chart: ${id}\n\nRevision: 1\n\n${report}` }],
       isError: undefined,
     });
     const result = await client.callTool({ name: 'render_chart', arguments: { id } });

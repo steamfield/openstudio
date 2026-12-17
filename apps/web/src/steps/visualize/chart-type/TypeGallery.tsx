@@ -5,10 +5,9 @@ import type { ColumnProfile, GalleryTypeId } from '@openstudio/core/chart-types/
 import type { UploadMapType } from '@openstudio/core/operations/map-upload';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
-import type { EditorCommands } from '../../../editor/commands/commands';
 import { ChartThumbnail } from '../../../shared/ChartThumbnail';
 import { TileGrid } from '../../../ui';
-import type { useCommitFailure } from './useCommitFailure';
+import type { useTypeChange } from './TypeChange';
 
 /**
  * The spec, operation commands and shared refusal state supplied by the tab.
@@ -17,10 +16,7 @@ import type { useCommitFailure } from './useCommitFailure';
 export interface GalleryProps {
   spec: SupportedSpec;
   profile: ColumnProfile;
-  commands: EditorCommands;
-  commit: ReturnType<typeof useCommitFailure>;
-  /** Opens the geography picker for `type`, which a map tile does instead of applying anything itself. */
-  onChooseMap: (type: UploadMapType) => void;
+  propose: ReturnType<typeof useTypeChange>['propose'];
 }
 
 /** The tiles whose type needs a geography, so pressing one opens the picker. */
@@ -34,7 +30,7 @@ function isMapTile(type: GalleryTypeId): type is UploadMapType {
  * Shows all seven groups, with focusable reasons for types the data cannot fill.
  * @throws Never.
  */
-export function Gallery({ spec, profile, commands, commit, onChooseMap }: GalleryProps) {
+export function Gallery({ spec, profile, propose }: GalleryProps) {
   const current = deriveChartType(spec);
   return (
     <>
@@ -46,19 +42,15 @@ export function Gallery({ spec, profile, commands, commit, onChooseMap }: Galler
             tiles={galleryTiles(group.types, profile)}
             selected={group.types.find((type) => type === current) ?? null}
             onSelect={(type) => {
-              if (isMapTile(type)) return onChooseMap(type);
               const call = {
                 name: 'chartType.choose',
                 input: { type },
               } satisfies TypedOperationCall;
-              commit.attempt(() => commands.applyInDialog(call), call);
+              propose(call);
             }}
           />
         </section>
       ))}
-      <p className="type-caption px-3 pb-3 text-muted">
-        Notes that no longer fit the chart are removed. Undo brings them back.
-      </p>
     </>
   );
 }

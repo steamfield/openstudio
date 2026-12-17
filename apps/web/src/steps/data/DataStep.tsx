@@ -1,7 +1,7 @@
 /** The Data step's source and prepared grids, recipe and samples. */
 
 import { sourceIdentityField } from '@openstudio/core/project';
-import { type JSX, useMemo } from 'react';
+import { type JSX, useImperativeHandle, useMemo, useState } from 'react';
 import { applyBatchResult, applyOperationResult } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
 import { Section } from '../../ui';
@@ -33,7 +33,7 @@ function SourceGrid(): JSX.Element {
       columns={columns}
       onApply={apply}
       onApplyResult={(call) => applyOperationResult(commandDeps, call)}
-      onApplyBatch={(calls, label) => applyBatchResult(commandDeps, calls, label)}
+      onApplyBatch={(calls, label) => applyBatchResult(commandDeps, calls, { label })}
     />
   );
 }
@@ -55,7 +55,16 @@ function FindingData({ name }: { name: string }): JSX.Element {
 
 /** The Data step's controls and grids beside recipe and samples; while waiting, omit the table bar, grid, recipe and Proceed. A paste outside a cell opens the import. */
 export function DataStep(): JSX.Element {
-  const { state, spec } = useEditor();
+  const { state, spec, brokenStepRef, reviewRecipeRef } = useEditor();
+  const [reviewing, setReviewing] = useState(false);
+  useImperativeHandle(reviewRecipeRef, () => () => setReviewing(true), []);
+  const focusRequest = useMemo(
+    () =>
+      reviewing
+        ? { key: 'broken-step', target: brokenStepRef, onHandled: () => setReviewing(false) }
+        : undefined,
+    [reviewing, brokenStepRef],
+  );
   const project = state.history.present;
   const waitingFor = state.findDataRequest;
   const waiting = waitingFor !== null;
@@ -83,7 +92,7 @@ export function DataStep(): JSX.Element {
       >
         <div className="grow">
           {!waiting && (
-            <Section title="Recipe" meta={recipeMeta(project.recipe)}>
+            <Section title="Recipe" meta={recipeMeta(project.recipe)} focusRequest={focusRequest}>
               <Recipe />
             </Section>
           )}

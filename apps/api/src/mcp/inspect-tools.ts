@@ -10,7 +10,7 @@ import {
   MAX_IMAGE_DIMENSION,
   SIZE_PRESETS,
 } from '@openstudio/core/export-options';
-import { readOptional, readString } from '@openstudio/core/operations/define';
+import { readNumber, readOptional, readString } from '@openstudio/core/operations/define';
 import { OperationInputError } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
@@ -18,27 +18,25 @@ import { reportSizes } from '@openstudio/core/render-report/sizes';
 import { sequenceProblem, sequenceWithheld } from '@openstudio/core/sequence';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { changeChart } from './change-tools';
-import { readLiveChart, resolveChartId } from './chart-target';
+import { attachedInspection, readInspection, readLiveChart, resolveChartId } from './chart-target';
 import { renderRefusal } from './map-weight';
 import { measuredReport, measureFor, pngResult } from './render';
 import { agentInput, operationFailure, reportParts, textResult } from './results';
 import type { ToolContext } from './run';
 
+/** Identify the exact saved draft behind a report, or preview a batch on that draft. */
 export async function checkChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
   if (isPlainObject(input) && input.operations !== undefined)
     return changeChart(input, context, true);
-  const id = resolveChartId({ id: readOptional(input, 'id', readString) }, context);
-  const project = await attachedChart(context, id);
-  return textResult(...reportParts(project, measuredReport(project, context.render)));
-}
-
-/**
- * The live chart `id`, with a bundled map's boundaries attached to a copy for drawing or reporting.
- * @throws {GeographyLoadError} When the map's set fails to load.
- */
-async function attachedChart(context: ToolContext, id: string) {
-  const { project } = await readLiveChart(context, id);
-  return context.boundaries.attachedCopy(project);
+  const supplied = readOptional(input, 'id', readString);
+  const revision = readOptional(input, 'revision', readNumber);
+  const current = await readInspection(context, { id: supplied, revision });
+  const project = await attachedInspection(context, current.project);
+  return textResult(
+    `Chart: ${current.id}`,
+    `Revision: ${current.revision}`,
+    ...reportParts(project, measuredReport(project, context.render)),
+  );
 }
 
 export async function computeChartRows(
@@ -97,21 +95,14 @@ export async function renderChart(input: unknown, context: ToolContext): Promise
     };
   const request = renderInput.parse(input);
   const { stepId, operations, revision } = request;
-  if ((operations || stepId || revision !== undefined) && (!request.id || revision === undefined))
-    return {
-      ...textResult('Supply the id and revision from read_chart to preview a step or change.'),
-      isError: true,
-    };
-  const id = resolveChartId(request, context);
   const draw = (project: StudioProject) => renderProject(project, request, context, render);
   if (operations) return changeChart(request, context, draw);
-  const current = await readLiveChart(context, id);
-  if (revision !== undefined && current.revision !== revision)
-    return {
-      ...textResult('The chart has changed. Read it again with read_chart.'),
-      isError: true,
-    };
-  return draw(await context.boundaries.attachedCopy(current.project));
+  const current = await readInspection(context, {
+    id: request.id,
+    revision,
+    preview: stepId !== undefined,
+  });
+  return draw(await attachedInspection(context, current.project));
 }
 
 function imageAtSize(project: StudioProject, size: z.infer<typeof renderInput>['size']) {

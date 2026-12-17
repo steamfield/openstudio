@@ -8,11 +8,10 @@ import type { ColumnAssignment, ColumnProfile } from '@openstudio/core/chart-typ
 import { encodingRows } from '@openstudio/core/composition';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
-import type { EditorCommands } from '../../../editor/commands/commands';
 import { useEditor } from '../../../editor/EditorProvider';
 import { ChartThumbnail } from '../../../shared/ChartThumbnail';
 import { Field, Select, type SelectOption, TileGrid } from '../../../ui';
-import type { useCommitFailure } from './useCommitFailure';
+import type { useTypeChange } from './TypeChange';
 
 const QUESTION_OPTIONS: readonly SelectOption<DesignQuestion | 'anything'>[] = [
   { value: 'anything', label: 'Anything' },
@@ -33,8 +32,7 @@ export interface SuggestionsProps {
   profile: ColumnProfile;
   assignment: ColumnAssignment;
   question?: DesignQuestion;
-  commands: EditorCommands;
-  commit: ReturnType<typeof useCommitFailure>;
+  propose: ReturnType<typeof useTypeChange>['propose'];
 }
 
 /**
@@ -47,8 +45,7 @@ export function Suggestions({
   profile,
   assignment,
   question,
-  commands,
-  commit,
+  propose,
 }: SuggestionsProps) {
   const current = deriveChartType(spec);
   const tiles = suggestionTiles(profile, current, inputSpec, question);
@@ -69,7 +66,7 @@ export function Suggestions({
               name: 'chartType.choose',
               input: type === current ? { type } : { type, assignment: nextAssignment },
             } satisfies TypedOperationCall;
-            commit.attempt(() => commands.applyInDialog(call), call);
+            propose(call);
           }}
         />
       </section>

@@ -87,10 +87,10 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | `read_chart` | Columns, settings, prepared rows and recipe, plus the revision and editor link. Values in identity and hidden columns are withheld; their names and types are not. |
 | `create_chart` | Makes a chart from CSV text or rows, taking the first suggested type unless one is named, and opens it in the editor. A map type also takes `geography`. |
 | `change_chart` | Applies a list of operation calls as one all-or-nothing change. |
-| `replace_data` | Swaps the source data, optionally mapping old column names to new ones. |
+| `replace_data` | Swaps the source data. Each mapping key must be a source field other than a row identifier, or a missing recipe input. The value names the incoming column. Unknown keys stop the write. |
 | `list_operations` | The operations `change_chart` accepts and the input each one takes, by area. |
 | `compute_rows` | Summaries and derived values from the chart's rows, without changing the chart. At most 50 rows back. |
-| `check_chart` | The text render report at chart size and at Phone (320 wide, saved height or 400). Include operations, id and revision to preview a change without saving. |
+| `check_chart` | The inspected chart ID, revision and report at chart size and Phone (320 wide, saved height or 400). Supply both `id` and `revision` to require that snapshot. Add `operations` to preview a change without saving. |
 | `render_chart` | A PNG (default) or SVG at a size preset or explicit size, light or dark. |
 
 Agents change charts with the same operations as the in-app assistant, and `change_chart` accepts only the ones the assistant may use. Anything the agent makes can be opened and edited by hand, and anything you make can be changed by the agent.
@@ -100,6 +100,12 @@ Agents change charts with the same operations as the in-app assistant, and `chan
 Start with `read_chart` and `list_operations` with `{"area":"sequence"}`. Use a temporal line chart with a color series. Check available series and dates before choosing the target. If the chart has a sequence, preserve its IDs and use `sequence.edit` for timing. Replacing it with `sequence.set` needs `replace: true`. Use `sequence.remove` only to discard the whole sequence and its temporary notes.
 
 For a new sequence, pass the [version 1 example](../plans/29-timed-chart-sequences.md#the-proposed-spec) as `input.sequence` to `sequence.set`. Each step starts from the base chart. Repeat the filter and fitted Y domain when zooming to keep the same line isolated. An empty step spec restores the base. Times are absolute milliseconds from playback start.
+
+An unpinned check reads the latest saved draft. A revision by itself could match another tab’s chart, so always pair it with the ID. If the revision changed, call `read_chart` again and compare edits before proceeding. Both check and render previews identify the base revision.
+
+Before switching type, preview `chartType.choose` through `check_chart` or `render_chart` with the chart ID, revision and proposed operations. Both previews name any notes, highlights or sorting the change would remove. Switching between Bar and Column keeps compatible edits on the same fields. If the result is right, send the same operations and revision to `change_chart`.
+
+If `read_chart` says “Showing previous data”, the editor is displaying an older picture for reference. The saved revision is current, but its recipe cannot prepare the new rows. Calculations, step details, checks and pictures are unavailable until the recipe runs. A saved edit still returns its revision. You can preview a repair with `check_chart` and `operations`, or send the replacement data again. For example, if the filter needs Region and the new heading is Area, pass `"mapping":{"Region":"Area"}` to `replace_data`. Check the new revision before reporting figures.
 
 To move an existing Zoom to 7.5 seconds and keep the next start fixed, substitute the chart ID and revision you read and send this to `check_chart`.
 
@@ -279,7 +285,7 @@ The Atlantis row is left off on purpose, so it raises no warning and does not sh
 ```text
 Color the map in 4 steps with equal counts
 ...
-Map showing 51 regions with quantitative data. Color ranges: Less than 7.90; 7.90 inclusive to 9.10 exclusive; 9.10 inclusive to 10.80 exclusive; 10.80 or greater.
+Map showing 51 regions. 3 have quantitative data. Color ranges: Less than 7.90; 7.90 inclusive to 9.10 exclusive; 9.10 inclusive to 10.80 exclusive; 10.80 or greater.
 ```
 
 `read_chart` now carries the geography line, after the rows and before the revision:

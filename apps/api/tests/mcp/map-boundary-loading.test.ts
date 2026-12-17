@@ -64,7 +64,7 @@ test('one change_chart batch makes a map and matches a place on the set an earli
       'Chart: chart-1',
       'Revision: 2',
       EDITOR_LINK,
-      'Map showing 51 regions with quantitative data. Color ramp from 3 to 12.50.',
+      'Map showing 51 regions. 4 have quantitative data. Color ramp from 3 to 12.50.',
       mapSizes,
       'Matched 4 of 4 places; 0 not matched; 0 matching more than one region.',
     ].join('\n\n'),
@@ -275,6 +275,11 @@ test('check_chart and render_chart say the load failed in the server sentence an
   const before = await stored(folder, 'chart-1');
   const offline = await clientWithLoader(store, unreachable);
   for (const name of ['check_chart', 'render_chart']) {
+    const stale = await offline.callTool({ name, arguments: { id: 'chart-1', revision: 2 } });
+    expect(outcome(stale)).toEqual({
+      isError: true,
+      text: 'The chart has changed. Read it again with read_chart.',
+    });
     const failed = await offline.callTool({ name, arguments: { id: 'chart-1' } });
     expect([name, outcome(failed)]).toEqual([name, { isError: true, text: LOAD_FAILURE }]);
   }
