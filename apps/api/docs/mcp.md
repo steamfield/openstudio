@@ -112,6 +112,22 @@ tools as `McpDeps.boundaries`.
   columns, places assigned by hand and places left off). It, `compute_rows`,
   `list_charts` and `deriveMeta` read the saved form and load nothing.
 
+## Social sizes
+
+The `social.*` calls (`packages/core/src/assistant/tool-specs/social.ts`) reach agents like any
+other operation: `list_operations` lists them under `social` and `change_chart` and
+`duplicate_chart` apply them, with the usual revisions, all-or-nothing batches and labels. Each
+call names its size; the editor's open size is never consulted. The editor's assistant holds them
+in `PENDING_CONTROLS` until the size-scoped inspector shows them.
+
+- `read_chart` lists the chart's adjusted sizes through core's `socialContext`
+  (`packages/core/src/assistant/social-context.ts`), capped at 8 sizes and 12 note offsets per
+  size with counts of the rest. The settings JSON stays the shared spec.
+- `render_chart` draws the shared chart only. `socialSize` is refused with
+  `SOCIAL_PICTURE_UNSUPPORTED` before any read, so no picture without the size's choices is
+  returned. The refusal names no size, so the log carries none.
+- A write's picture and report draw the shared chart; its labels name the size.
+
 ## Dev loop
 
 Run from the worktree root:

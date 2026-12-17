@@ -16,6 +16,7 @@ import type { RecipeStep } from '../recipe/types';
 import { playbackProblem, sequenceWithheld } from '../sequence';
 import type { SupportedSpec } from '../spec-kind';
 import { mapOf } from '../spec-kind';
+import { SOCIAL_CONTEXT_HEADING, type SocialContext, socialContext } from './social-context';
 import { identityColumns, withheldColumns } from './withheld';
 
 /** Options controlling what `buildAssistantContext` includes for a turn. */
@@ -90,6 +91,8 @@ export interface AssistantContext {
   recipe: RecipeSummary[];
   /** Formatted `ChartRef` string for the active selection, if any. */
   selected?: string;
+  /** The bounded list of sizes this chart adjusts, when it adjusts any. */
+  social?: SocialContext;
   /** Open publish checks, when present. */
   checks?: string[];
   /** Prepared rows when `sendRows` is true, sampled above `ROW_LIMITS.full`. */
@@ -355,6 +358,7 @@ export function buildAssistantContext(
     ? allowedRows(mapOf(project.spec)?.points?.data ?? [], withheld.points, options.sendRows)
     : undefined;
   const sequence = sequenceContext(project, options.sendRows);
+  const social = socialContext(project);
   return {
     ...(sequence ? { sequence } : {}),
     settings: settingsWithoutRows(project.spec, project.geography),
@@ -363,6 +367,7 @@ export function buildAssistantContext(
       ...(ownPoints ? pointColumns(project, identities.points) : []),
     ],
     recipe: summarizeRecipe(project.recipe),
+    ...(social ? { social } : {}),
     ...(options.selected === undefined ? {} : { selected: formatRef(options.selected) }),
     ...(options.checks === undefined ? {} : { checks: [...options.checks] }),
     ...(rows === undefined ? {} : { rows }),
@@ -390,6 +395,7 @@ export function renderContext(context: AssistantContext): string {
     `Columns:\n${escapedJson(columns)}`,
     `Recipe:\n${escapedJson(context.recipe)}`,
   ];
+  if (context.social) sections.push(`${SOCIAL_CONTEXT_HEADING}\n${escapedJson(context.social)}`);
   if (context.selected !== undefined) sections.push(`Selected: ${escapedJson(context.selected)}`);
   if (context.checks !== undefined) sections.push(`Checks:\n${escapedJson(context.checks)}`);
   if (
