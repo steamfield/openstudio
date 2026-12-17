@@ -208,6 +208,7 @@ test('only the originating tab can resume a draft after reloading', async ({ pag
   await page.evaluate((url) => { window.open(url); }, chartUrl);
   const other = await popup;
   await expect(other.getByRole('button', { name: 'Import data', exact: true })).toBeVisible();
+  await expect(other.getByRole('link', { name: 'Search public data', exact: true })).toBeVisible();
   await expect(other.getByRole('button', { name: /^Resume/ })).toHaveCount(0);
   await expect(other.getByText(question, { exact: false })).toHaveCount(0);
   await expect(other.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0);
