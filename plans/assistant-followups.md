@@ -2,7 +2,7 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
-Started: 2026-12-17. Timebox: none. Landing branch: deliver/assistant-followups.
+Started: 2026-12-17. Completed: 2026-12-17. Timebox: none. Landing branch: deliver/assistant-followups.
 Gate: `rr gate` plus embed build. Filtered tests: `bun run test -- <path> -t <name>`. Typecheck: `bun run typecheck`.
 Runner: plain commands locally and rr across hosts.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -25,6 +25,7 @@ The landing branch owns packages/assistant/src/{loop,tool-execution}.ts and the 
 
 ### Phase 1: Follow up on an imported chart
 Scaffold: a2d6d2473265b3257014f5b14600e32fccf3b89d
+Tag: assistant-followups-phase-1
 
 Demo: Accept public data, suggest charts, dismiss a limit, ask for more years, review and undo.
 Test cases: empty and partial failure dismissal with draft intact, Markdown headers and cells and overflow, default suggestions stop after successful batch, chat to revised data and undo, stale import and reconnect.
@@ -60,6 +61,10 @@ The follow-up review confirmed the fixes. Its concern about missing viewer cover
 Manual check at 1280 by 900 used a saved EIA chart with four source rows from one year. The browser replayed a model handoff and fresh OpenData results from a real public query for three years in Alabama. The 12-row replacement was visible for review before acceptance. Accepting added a Year column, the default suggestion chose a grouped line chart in one response and two Undo actions recovered the four-row chart. The 319-pixel assistant panel kept wide Markdown tables within their own scrolling frame. The live model used in the report was not available for a latency comparison.
 
 Only chart operations in a mixed batch trigger the note about deferred edits. With no numeric column, the gallery can have no suggestion. A browser test checks the explanation, retry action and unchanged chart in that case.
+
+Verification covered the full gate in separate commands after the shared runners hit queue limits. Lint reported two existing site warnings. Type checking, the site check and embed build passed. The full Vitest halves passed 5,595 and 7,187 tests. All 1,964 server tests passed. The editor and nested deployment checks passed 174 and 9 tests respectively, with the usual duplicate policy check skipped in WebKit. Site build, desktop and mobile, and route checks passed 101, 125 and 23 tests respectively.
+
+The extra six-shard Linux run timed out on ten map and account cases in eight files. All 44 tests in those files passed in a single-worker run and in five consecutive runs on Linux at two workers. No timeout or assertion was relaxed. Under load the local run also timed out on mount and embed tests. Both files passed on one worker and in the full halves. The server watcher test passed five times separately and in the full server suite.
 
 ## Follow-ups
 
