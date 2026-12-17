@@ -225,36 +225,36 @@ Developers expect a library's page to say it is a library and to show code early
 
 ### Phase 0, before anything that reverses shipped work
 
-- [ ] Find the PostHog project both sites report to and read `demo_interacted` by section, `install_copied` and `docs_link_clicked` per landing visit, and referrers to `/`.
+- [ ] Find the PostHog project both sites report to and read `demo_interacted` by section, `install_copied` and `docs_link_clicked` per landing visit, and referrers to `/`. Dropped 2026-12-07: there are no analytics to read.
 - [ ] Run a five-second test of the current OpenChart hero with five people, as a baseline.
 
 ### Must have (v1, safe now)
 
-- [ ] OpenChart: lede says it is a library.
-- [ ] OpenChart: OpenStudio in the header navigation and footer.
-- [ ] OpenChart: hero spec open under the chart, collapsed to changed lines.
-- [ ] OpenChart: every section lede rewritten to say what the developer writes and what the engine did.
-- [ ] OpenChart: the OpenStudio bridge line at the end of the agents section; the reporter role-play dropped from its lede.
-- [ ] OpenChart: server and CI rendering named in the publish section.
-- [ ] OpenChart: the callout section reweighted toward `onEdit`: transaction log, handler code, Undo, and an edit that survives a reload.
-- [ ] OpenChart: README and `docs/workbench.md` point at the right OpenStudio repo and site.
+- [x] OpenChart: lede says it is a library. Done 2026-12-07.
+- [x] OpenChart: OpenStudio in the header navigation and footer. Done 2026-12-07.
+- [x] OpenChart: hero spec open under the chart, collapsed to changed lines. Done 2026-12-07. Shipped as a short fixed excerpt at 700px and wider; the full spec stays in the closed disclosure.
+- [x] OpenChart: every section lede rewritten to say what the developer writes and what the engine did. Done 2026-12-07.
+- [x] OpenChart: the OpenStudio bridge line at the end of the agents section; the reporter role-play dropped from its lede. Done 2026-12-07.
+- [x] OpenChart: server and CI rendering named in the publish section. Done 2026-12-07.
+- [x] OpenChart: the callout section reweighted toward `onEdit`: transaction log, handler code, Undo, and an edit that survives a reload. Done 2026-12-07. Includes in-place title editing.
+- [x] OpenChart: README and `docs/workbench.md` point at the right OpenStudio repo and site. Done 2026-12-07.
 - [x] OpenStudio: the portability line and the run-section developer line. Done 2026-12-05.
 
 ### Should have (polish, one section first)
 
-- [ ] OpenChart: replace "no autoplay" with OpenStudio's rule (decided 2026-12-05): once in view, yields to first input, Pause and Replay, off under reduced motion and on coarse pointers. Update `rfc-landing-world-class.md:105` and the hero's contract comment and e2e check ("no autoplay/advancing") to match.
-- [ ] OpenChart: the agents session plays by itself, as the sample to review.
-- [ ] OpenChart: the remaining self-playing demos per the polish table, driven by spec changes.
-- [ ] OpenChart: one demo control, one status line and one spec panel across sections.
-- [ ] OpenChart: a height budget of about 1,300px per section, the scroll story excepted.
+- [x] OpenChart: replace "no autoplay" with OpenStudio's rule (decided 2026-12-05): once in view, yields to first input, Pause and Replay, off under reduced motion and on coarse pointers. Update `rfc-landing-world-class.md:105` and the hero's contract comment and e2e check ("no autoplay/advancing") to match. Done 2026-12-07. Shipped without the coarse-pointer gate, matching what OpenStudio does today.
+- [x] OpenChart: the agents session plays by itself, as the sample to review. Done 2026-12-07.
+- [x] OpenChart: the remaining self-playing demos per the polish table, driven by spec changes. Done 2026-12-07. Scoped to the hero, motion and edit sections on the copied OpenStudio player.
+- [ ] OpenChart: one demo control, one status line and one spec panel across sections. Decided against 2026-12-07; the demo control is shared through the copied player.
+- [ ] OpenChart: a height budget of about 1,300px per section, the scroll story excepted. Not done; the page keeps its total height caps.
 
 ### Should have (after phase 0)
 
-- [ ] OpenChart: install second, agents third, per the table above.
-- [ ] OpenChart: closing band in place of the facts table.
-- [ ] OpenChart: theme scrub replaced by tabs, if unused.
-- [ ] OpenChart: the hero line to OpenStudio, if non-coders arrive at `/`.
-- [ ] Both: an analytics event for cross-site link clicks.
+- [x] OpenChart: install second, agents third, per the table above. Done 2026-12-07.
+- [x] OpenChart: closing band in place of the facts table. Done 2026-12-07.
+- [ ] OpenChart: theme scrub replaced by tabs, if unused. Decided against 2026-12-07: the scrub stays.
+- [ ] OpenChart: the hero line to OpenStudio, if non-coders arrive at `/`. Decided against 2026-12-07: the nav and footer carry the link.
+- [ ] Both: an analytics event for cross-site link clicks. Dropped 2026-12-07 with the analytics pass.
 
 ### Won't have (this version)
 
