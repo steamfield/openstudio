@@ -24,13 +24,13 @@ export const EMBED_FILES: readonly EmbedFile[] = [
   { path: 'embed.js', purpose: 'The loader the paste-in snippet calls' },
   { path: 'runtime/', purpose: 'The code that draws the chart' },
   { path: 'fonts/', purpose: 'The chart’s fonts and their fonts.css' },
-  { path: 'fallback.png', purpose: 'The image readers see without JavaScript' },
+  { path: 'fallback.png', purpose: 'The image shown without JavaScript' },
   { path: 'data.csv', purpose: 'The data, when Get the data is on' },
 ];
 
 /** The section's words. */
 export const publishCopy = {
-  lede: 'See how the labels fit on a phone, a tablet or a desktop. Download the actual PNG, SVG or CSV for this chart to check the result yourself.',
+  lede: 'Check how the labels fit on a phone or desktop. Download this chart as a PNG for a PowerPoint slide or social post, or as an SVG for print.',
   widthGroup: 'Preview width',
   frameLabel: 'Chart preview',
   resizeLabel: 'Custom width',
@@ -41,7 +41,7 @@ export const publishCopy = {
   downloadLabel: (format: string) => `Download ${format.toUpperCase()}`,
   embedHeading: 'Embed folder',
   embedText:
-    'The Embed export is a folder of static files. Upload it to your CMS or web server and paste its snippet into the article. To fix a published chart, export it again and replace the folder.',
+    'Upload the Embed folder to your CMS or web server and paste the snippet into your page. To update the interactive chart, export it again and replace the folder.',
   docsLink: 'Read the Publish and embed guide',
   notYet: 'OpenStudio doesn’t host the embed for you.',
 };

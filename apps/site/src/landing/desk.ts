@@ -30,7 +30,7 @@ export const DESK_TITLE = 'Amazon topped $600 billion in 2024';
 /** The compact chart omits its subtitle, so the caption keeps the dates in view. */
 export const deskCopy = {
   period: 'Revenue, 2019–2024',
-  invitation: 'Try a headline in Refine.',
+  invitation: 'Edit the title in Refine.',
 };
 
 /** The series the script highlights. */

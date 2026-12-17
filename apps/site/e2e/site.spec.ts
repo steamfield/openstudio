@@ -218,7 +218,7 @@ test('the first screen includes the revenue graphic and a way to try it', async 
   ]);
   await page.goto('/');
   const hero = page.getByRole('region', { name: landingCopy.headline });
-  const invitation = hero.getByText('Try a headline in Refine.');
+  const invitation = hero.getByText('Edit the title in Refine.');
   await expect(invitation).toBeVisible();
   await expect(invitation).toBeInViewport();
   await expect(hero.getByText('Revenue, 2019–2024', { exact: true })).toBeInViewport();
@@ -384,7 +384,7 @@ test.describe('without JavaScript', () => {
     const hero = page.getByRole('region', { name: landingCopy.headline });
     await expect(hero.getByRole('link', { name: 'Open the editor' })).toBeVisible();
     await expect(hero.getByText('Revenue, 2019–2024', { exact: true })).toBeVisible();
-    await expect(hero.getByText('Try a headline in Refine.')).toBeHidden();
+    await expect(hero.getByText('Edit the title in Refine.')).toBeHidden();
     await expect(hero.getByRole('img', { name: `Line chart showing ${DESK_TITLE}` })).toBeVisible();
     await expect(hero).toContainText('OpenStudio is free and open source. No sign-up.');
     await expect(hero.getByRole('link', { name: 'OpenChart' })).toHaveAttribute(

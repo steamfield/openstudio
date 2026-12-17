@@ -1,7 +1,7 @@
 {
   "name": "OpenStudio",
   "short_name": "OpenStudio",
-  "description": "A chart and table editor for newsroom graphics desks.",
+  "description": "A free, open-source editor for charts, tables and maps.",
   "start_url": "/",
   "display": "browser",
   "background_color": "#ffffff",
