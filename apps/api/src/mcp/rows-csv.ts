@@ -10,7 +10,7 @@ const encoder = new TextEncoder();
  * this converter so both protocols read the same.
  */
 export const KEYED_ROWS_MESSAGE =
-  'Supply rows as objects keyed by column name, not as arrays. For an OpenData result, convert its columns and rows first: rows.map((row) => Object.fromEntries(columns.map((name, i) => [name, row[i]]))).';
+  'Supply rows keyed by column name. For OpenData, check that column names are unique and each row has one value per column. Then use rows.map(row => Object.fromEntries(columns.map((name, i) => [name, row[i]]))).';
 
 function checkCsvBytes(bytes: number): void {
   if (bytes > MAX_IMPORT_BYTES)

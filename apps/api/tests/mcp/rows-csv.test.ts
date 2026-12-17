@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { ImportRefusedError } from '@openstudio/core/errors';
 import { MAX_IMPORT_BYTES } from '@openstudio/core/import/limits';
-import { KEYED_ROWS_MESSAGE, rowsText } from '../../src/mcp/rows-csv';
+import { rowsText } from '../../src/mcp/rows-csv';
 
 test('rows CSV quotes every heading, escapes delimiters and preserves sparse scalar cells', () => {
   expect(
@@ -43,7 +43,11 @@ test.each([
   [[], 'array rows'],
   [[1, 2], 'scalar rows'],
 ])('rows CSV refuses %s with the keyed-row conversion example', (row) => {
-  expect(() => rowsText([row])).toThrow(new ImportRefusedError(KEYED_ROWS_MESSAGE));
+  expect(() => rowsText([row])).toThrow(
+    new ImportRefusedError(
+      'Supply rows keyed by column name. For OpenData, check that column names are unique and each row has one value per column. Then use rows.map(row => Object.fromEntries(columns.map((name, i) => [name, row[i]]))).',
+    ),
+  );
 });
 
 test('rows CSV refuses an empty row list with a nonempty-row message', () => {
