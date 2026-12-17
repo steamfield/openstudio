@@ -25,7 +25,9 @@ import {
 import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import type { StudioProject } from '@openstudio/core/project';
 import { optionalChartRef } from '../shared/optional-chart-ref';
+import { REVISION_PRIVACY_COPY } from './assistant-copy';
 import type { Connection, SendContext, SentPreview } from './assistant-session';
+import { chatMode } from './open-data-revision';
 
 /** Inputs needed to build the "See what is sent" preview without any API key. */
 export interface PreviewRequest {
@@ -75,22 +77,25 @@ function wireBody(
   model: string,
   nativeMessages: readonly NativeMessage[],
   text: string,
+  mode: ReturnType<typeof chatMode>,
 ): Record<string, unknown> {
   const tools = editorAssistantTools();
   const adapter = PROVIDERS[provider].adapter;
   if (adapter === 'anthropic-messages') {
     const messages = [...nativeMessages, anthropicUserMessage(text)];
     return anthropicRequestBody(
-      buildTurnRequest({ model, system: SYSTEM_PROMPT, tools }, messages),
+      buildTurnRequest({ mode, model, system: SYSTEM_PROMPT, tools }, messages),
     );
   }
   if (adapter === 'gemini') {
     const messages = [...nativeMessages, geminiUserMessage(provider, text)];
-    return geminiRequestBody(buildTurnRequest({ model, system: SYSTEM_PROMPT, tools }, messages));
+    return geminiRequestBody(
+      buildTurnRequest({ mode, model, system: SYSTEM_PROMPT, tools }, messages),
+    );
   }
   const messages = [...nativeMessages, openAIChatUserMessage(provider, text)];
   return openAIChatRequestBody(
-    buildTurnRequest({ model, system: SYSTEM_PROMPT, tools }, messages),
+    buildTurnRequest({ mode, model, system: SYSTEM_PROMPT, tools }, messages),
     provider,
   );
 }
@@ -154,7 +159,13 @@ export function buildSentPreview(input: PreviewRequest): SentPreview {
     { label: 'Rows', text: summarizeRows(input.project, built, input.sendRows) },
     { label: 'Tools', text: 'Every edit it can make, described so the model can call it' },
   ];
+  const mode = chatMode(input.project);
+  if (mode === 'opendata-edit')
+    parts.push({
+      label: 'OpenData',
+      text: REVISION_PRIVACY_COPY,
+    });
   if (target === null) return { parts };
-  const body = wireBody(target.provider, target.model, input.nativeMessages, text);
+  const body = wireBody(target.provider, target.model, input.nativeMessages, text, mode);
   return { parts, body: JSON.stringify(body, null, 2) };
 }

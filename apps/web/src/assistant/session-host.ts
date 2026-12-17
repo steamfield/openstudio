@@ -43,7 +43,7 @@ export interface SessionHost {
   resumeFindData(): void;
   startRequestedFindData(): void;
   proposalImported(): void;
-  replyFinished(replyId: string, recordVersion: number): void;
+  replyFinished(replyId: string, recordVersion: number, dataQuestion?: string): void;
 }
 
 /** The shared state and coordinator actions used by the connection controller. */

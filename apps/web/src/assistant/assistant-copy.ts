@@ -175,6 +175,10 @@ export const FIND_DATA_REQUEST_COPY = 'Data request';
 export const NEXT_STEP_SUGGEST_REQUEST =
   'Suggest charts that show what this data says, each with a title and description.';
 
+/** A new public preview is separate from sharing the chart's current rows. */
+export const REVISION_PRIVACY_COPY =
+  'For data changes, the model can review the saved query and up to 50 public preview rows. OpenData receives searches and queries.';
+
 /** Names the services that receive a find-data request and what each receives. */
 export function findDataPrivacyCopy(provider: string): string {
   return `Your question, the dataset names and the queries the assistant writes go to OpenData. Your question, the dataset's columns and up to 50 preview rows go to ${provider}.`;

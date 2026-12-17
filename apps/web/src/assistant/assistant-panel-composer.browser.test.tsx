@@ -226,7 +226,7 @@ it('shows title options, applies Use this, previews the exact next body and forg
   await expect
     .element(studio.getByRole('dialog', { name: 'What is sent', exact: true }))
     .toHaveTextContent(
-      'What is sentEach request goes from this browser to the provider you connect and nowhere else. This is the next one.Your wordsThe request you are writingThe chartIts settings: type, title, colors, axes, labels and notesColumnsyear, date, 2019-01-01 to 2024-01-01; revenue, number, 71 to 638; company, text, 5 valuesRowsAll 30 rows.ToolsEvery edit it can make, described so the model can call itConnect a provider to see the request body.Close',
+      'What is sentThis is the next chart request from your browser to the provider you connect.Your wordsThe request you are writingThe chartIts settings: type, title, colors, axes, labels and notesColumnsyear, date, 2019-01-01 to 2024-01-01; revenue, number, 71 to 638; company, text, 5 valuesRowsAll 30 rows.ToolsEvery edit it can make, described so the model can call itConnect a provider to see the request body.Close',
     );
 });
 

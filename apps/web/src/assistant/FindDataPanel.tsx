@@ -167,6 +167,17 @@ export function FindDataPanel({
   const keyFormVisible = pasting && !view.readOnly && !openData.finishing && !openData.waiting;
   return (
     <div className="min-h-0 flex-1 overflow-auto border-b border-line">
+      {data.request.revision && (
+        <div className="flex flex-col items-start gap-2 border-b border-line p-3">
+          <Button variant="text" onPress={session.cancelDataRevision}>
+            Back to chat
+          </Button>
+          <p className="type-body-strong text-ink">{data.request.question}</p>
+          <p className="type-caption text-muted">
+            Review the new rows before replacing your chart’s data. You can undo the replacement.
+          </p>
+        </div>
+      )}
       {ready ? (
         <section
           aria-label={`OpenData and ${provider} connected`}

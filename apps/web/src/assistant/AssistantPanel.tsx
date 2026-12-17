@@ -20,6 +20,7 @@ import { connectedBefore, markConnected } from './connected-before';
 import { FindDataPanel } from './FindDataPanel';
 import type { KeyLine } from './keys/vault';
 import { NextStep } from './NextStep';
+import { chatMode } from './open-data-revision';
 import { ProviderMenu } from './ProviderMenu';
 import { SentDialog } from './SentDialog';
 import { SetupCard } from './SetupCard';
@@ -464,6 +465,7 @@ export default function AssistantPanel({
           disabled={!connected || view.readOnly || Boolean(view.findData?.needs && !waiting)}
           running={view.running}
           refocusAfterRun={!findingData && !view.candidates}
+          openData={chatMode(project) === 'opendata-edit'}
           sendRows={view.sendRows}
           rowsBlocked={view.organization?.rows === false}
           onSend={send}

@@ -1,7 +1,10 @@
-/** Renders assistant markdown in the panel's type, with inline color previews. */
+/** Renders assistant markdown in the panel's type, with inline color previews and tables. */
+import { gfmTableFromMarkdown } from 'mdast-util-gfm-table';
+import { gfmTable } from 'micromark-extension-gfm-table';
 import { createContext, useContext } from 'react';
 import { Group } from 'react-aria-components';
 import ReactMarkdown, { type Components } from 'react-markdown';
+import type { Processor } from 'unified';
 import { highlight } from '../ui/highlight';
 
 const CodeBlockContext = createContext(false);
@@ -35,6 +38,43 @@ const ReplyHeading: Components['h1'] = ({ children }) => (
   <p className="type-body-strong text-ink">
     <strong className="type-body-strong">{children}</strong>
   </p>
+);
+
+/** Teaches the markdown parser pipe tables and nothing else from GitHub's dialect. */
+function remarkTables(this: Processor) {
+  // remark-parse declares these keys on unified's `Data`, but it is not a direct dependency here.
+  const data = this.data() as ReturnType<Processor['data']> & {
+    micromarkExtensions?: ReturnType<typeof gfmTable>[];
+    fromMarkdownExtensions?: ReturnType<typeof gfmTableFromMarkdown>[];
+  };
+  data.micromarkExtensions = [...(data.micromarkExtensions ?? []), gfmTable()];
+  data.fromMarkdownExtensions = [...(data.fromMarkdownExtensions ?? []), gfmTableFromMarkdown()];
+}
+
+/** Scrolls a wide table inside its own frame so it never widens the conversation. */
+const ReplyTable: Components['table'] = ({ children }) => (
+  <Group aria-label="Reply table" className="min-w-0 max-w-full overflow-x-auto border border-line">
+    <table className="type-body min-w-full border-collapse text-ink [&_tbody_tr:last-child_td]:border-b-0">
+      {children}
+    </table>
+  </Group>
+);
+
+/** Keeps the parser's explicit column alignment, which arrives as an inline style. */
+const ReplyHeaderCell: Components['th'] = ({ children, style }) => (
+  <th
+    scope="col"
+    className="type-body-strong whitespace-nowrap border-b border-line-strong px-3 py-2 text-left"
+    style={style}
+  >
+    {children}
+  </th>
+);
+
+const ReplyCell: Components['td'] = ({ children, style }) => (
+  <td className="whitespace-nowrap border-b border-line px-3 py-2 text-left" style={style}>
+    {children}
+  </td>
 );
 
 const components: Components = {
@@ -75,6 +115,9 @@ const components: Components = {
     </a>
   ),
   img: () => null,
+  table: ReplyTable,
+  th: ReplyHeaderCell,
+  td: ReplyCell,
 };
 
 /** Shows one reply, preserving unfinished markdown as the parser's safe text. */
@@ -82,7 +125,9 @@ export function ReplyText({ text }: { text: string }) {
   if (!text) return null;
   return (
     <div className="flex min-w-0 flex-col gap-2 wrap-anywhere">
-      <ReactMarkdown components={components}>{text}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={[remarkTables]} components={components}>
+        {text}
+      </ReactMarkdown>
     </div>
   );
 }

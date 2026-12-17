@@ -64,6 +64,8 @@ export const projects = [
         include: [
           'react-dom',
           'react-dom/client',
+          'mdast-util-gfm-table',
+          'micromark-extension-gfm-table',
           'msw',
           'msw/experimental',
           '@mswjs/interceptors/fetch',
