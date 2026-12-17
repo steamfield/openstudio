@@ -120,7 +120,10 @@ omitted from tool logs unless `--log-mcp-args` is set. The generated
 
 You can edit chart files with other tools; the editor notices outside changes.
 A chart file is indented for reading, and at most 20 MB measured without the
-indentation. Timed sequences use format version 4 so older builds refuse the file
+indentation. Charts with saved social placements use version 5. The frame and its
+adjustments travel with the chart. The reusable personal size list stays in this
+browser on this origin, so changing the server port gives you a separate list.
+Without saved placements, timed sequences use format version 4 so older builds refuse the file
 instead of losing the steps. Maps without a sequence use format version 3. A map on a bundled set (world
 countries, US states, US counties, Europe countries) stores the set's id and how
 its rows match, not the boundaries; an uploaded map stores its boundaries, up to

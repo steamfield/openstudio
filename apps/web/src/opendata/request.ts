@@ -7,6 +7,8 @@ import { type DatasetSummary, datasetPageUrl } from './client';
 export interface FindDataRequest {
   /** The author's search text. */
   question: string;
+  /** An explicitly requested revision, kept outside the editor's initial data request. */
+  revision?: true;
   /** The dataset the author picked, `provider/slug`. */
   dataset: string;
   /** What the search said about that dataset, so the editor can describe it without searching again. */
@@ -21,6 +23,7 @@ export function isFindDataRequest(value: unknown): value is FindDataRequest {
   if (
     !isRecord(value) ||
     typeof value.question !== 'string' ||
+    (value.revision !== undefined && value.revision !== true) ||
     typeof value.dataset !== 'string' ||
     !isDatasetRef(value.dataset)
   )

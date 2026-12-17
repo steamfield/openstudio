@@ -2,10 +2,12 @@
 import { useState } from 'react';
 import { Button, Popover, Switch } from '../ui';
 import { AssistantAction } from './AssistantAction';
+import { REVISION_PRIVACY_COPY } from './assistant-copy';
 
 /** Shows the current row-sharing choice without adding controls under the request. */
 export function SentPopover({
   sendRows,
+  openData,
   rowsBlocked = false,
   disabled,
   suggesting,
@@ -14,6 +16,7 @@ export function SentPopover({
 }: {
   sendRows: boolean;
   rowsBlocked?: boolean;
+  openData?: boolean;
   disabled: boolean;
   suggesting: boolean;
   onRows(on: boolean): void;
@@ -45,11 +48,14 @@ export function SentPopover({
             ? "This workspace doesn't send rows to the assistant."
             : sendRows
               ? 'Rows are sent for this chart.'
-              : 'No rows are sent.'}
+              : openData
+                ? 'No current chart rows are sent.'
+                : 'No rows are sent.'}
           {suggesting &&
             !rowsBlocked &&
             ` A suggestion sends the column names and types${sendRows ? ' and rows' : ''}.`}
         </p>
+        {openData && <p className="type-caption text-muted">{REVISION_PRIVACY_COPY}</p>}
         <Button
           variant="text"
           onPress={() => {

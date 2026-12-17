@@ -16,6 +16,7 @@ import { useCanvasEdit, useCanvasParts } from './canvas/useCanvasParts';
 import { useRevealInView } from './canvas/useRevealInView';
 import { steppedZoom, ZOOM_LEVELS, ZoomControl } from './canvas/ZoomControl';
 import { useEditor } from './EditorProvider';
+import { SocialCanvas } from './SocialCanvas';
 import { EMPTY_SELECTION } from './state/selection';
 import { canvasInteraction } from './state/selectors';
 import type { TableColumnSelection } from './state/state';
@@ -240,6 +241,7 @@ function useReaderSelection(resets: number): {
 /** The desk with its toolbar, the paper holding the chart, and the observation details. @throws Never. */
 export function Canvas({ isHidden, column }: CanvasProps): JSX.Element {
   const { state, spec, previewSpec, route, previewRef, dispatch, hasData } = useEditor();
+  const social = state.social.enabled;
   const canvasRef = useRef<HTMLElement>(null);
   const paperRef = useRef<HTMLElement>(null);
   const deskRef = useRef<HTMLElement>(null);
@@ -294,7 +296,7 @@ export function Canvas({ isHidden, column }: CanvasProps): JSX.Element {
   }, [scale]);
   useEffect(() => {
     const desk = deskRef.current;
-    if (!desk || isHidden) {
+    if (!desk || isHidden || social) {
       pointerInside.current = false;
       setSpace(false);
       setPanning(false);
@@ -382,8 +384,8 @@ export function Canvas({ isHidden, column }: CanvasProps): JSX.Element {
       window.removeEventListener('keyup', keyUp);
       window.removeEventListener('blur', release);
     };
-  }, [dispatch, isHidden, level, scale]);
-  useRevealInView(canvasRef, isHidden);
+  }, [dispatch, isHidden, level, scale, social]);
+  useRevealInView(canvasRef, isHidden || social);
   const closeObservationDetails = (): void => {
     previewRef.current?.clearSelection();
     paperRef.current?.focus();
@@ -400,7 +402,11 @@ export function Canvas({ isHidden, column }: CanvasProps): JSX.Element {
     >
       <CanvasToolbar draftHeight={draftHeight} />
       <div
-        className="relative min-h-0 min-w-0"
+        className={classes(
+          'relative min-h-0 min-w-0 row-start-2 col-start-1',
+          social && 'invisible pointer-events-none',
+        )}
+        inert={social}
         onPointerEnter={() => {
           pointerInside.current = true;
         }}
@@ -493,6 +499,11 @@ export function Canvas({ isHidden, column }: CanvasProps): JSX.Element {
           onFit={() => dispatch({ type: 'zoomChanged', zoom: { fit: true } })}
         />
       </div>
+      {social && !isHidden && (
+        <div className="col-start-1 row-start-2 grid min-h-0 min-w-0">
+          <SocialCanvas key={state.social.activeId} />
+        </div>
+      )}
     </section>
   );
 }

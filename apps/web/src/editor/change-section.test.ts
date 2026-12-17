@@ -8,6 +8,9 @@ import { changeSection } from './change-section';
 const line = chartProject('line', { refine: 0 }).spec;
 
 const EXPECTED: Record<string, ReturnType<typeof changeSection>> = {
+  'social.setNoteOffset': { route: { name: 'visualize', tab: 'annotate' } },
+  'social.setLegendPosition': { route: { name: 'visualize', tab: 'annotate' } },
+  'social.reset': { route: { name: 'visualize', tab: 'annotate' } },
   'document.rename': { route: null },
   'data.setColumnType': { route: { name: 'data' } },
   'data.setFilter': { route: { name: 'data' } },

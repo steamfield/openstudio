@@ -21,9 +21,8 @@ export function SentDialog({
       actions={<Button onPress={onClose}>Close</Button>}
     >
       <p>
-        Each request goes from this browser
-        {provider ? ` to ${provider}` : ' to the provider you connect'} and nowhere else. This is
-        the next one.
+        This is the next chart request from your browser to {provider ?? 'the provider you connect'}
+        .
       </p>
       <dl className="border-b border-line">
         {preview.parts.map((part) => (

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Editing one chart at several sizes · OpenStudio</title>
+<style>
+ @font-face{font-family:Studio;src:url(../../../packages/fonts/files/SchibstedGrotesk-Variable.woff2)}
+ *{box-sizing:border-box}
+ body{margin:0 auto;max-width:1504px;padding:1.2rem 2vw 2rem;font:14px/1.5 Studio,system-ui,sans-serif;color:#111114;background:#f6f6f5}
+ header,nav{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+ header{justify-content:space-between;margin-bottom:1rem}
+ h1{font-size:1.25rem;margin:0}
+ a{color:#00667a}
+ button{font:inherit;background:white;color:inherit;cursor:pointer;border:1px solid #a1a1aa;padding:.35rem .75rem;border-radius:2px}
+ button[aria-pressed=true]{color:white;background:#111114;border-color:#111114}
+ button:focus-visible{outline:2px solid #007e96;outline-offset:2px}
+ img{display:block;width:100%;height:auto;border:1px solid #d4d4d8}
+ p{margin:.8rem 0}
+</style>
+<header><h1>One chart, two layouts</h1><a href="SocialSizes.dc.html">Try the original size picker and export mock</a></header>
+<nav aria-label="Editing walkthrough"></nav>
+<p aria-live="polite"></p>
+<img width="1440" height="900" alt="">
+<script>
+ const steps=[
+ ['local','This size','In Instagram portrait, the author moved “Sales jump” above its anchor. The note text is shared. Only the label position is local.'],
+ ['global','Global','The same frame shows the shared placement while the author edits the chart. Switch back to This size to see the local offset.'],
+ ['loss','Remove a note','Removing the shared note also clears its saved position. The dialog names the affected size before either change happens. One undo restores both.'],
+ ['note-pub','Publish','After cancelling removal, the author checks Instagram portrait and LinkedIn landscape. The preview shows the final portrait. Only that file has an adjustment.']
+ ];
+ const nav=document.querySelector('nav'),image=document.querySelector('img');
+ const buttons=steps.map(([id,name])=>{
+  const button=document.createElement('button');
+  button.textContent=name;
+  button.onclick=()=>{location.hash=id};
+  nav.append(button);
+  return button;
+ });
+ function show(){
+  const index=Math.max(0,steps.findIndex(([id])=>location.hash==='#'+id));
+  const [id,name,text]=steps[index];
+  buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(index===i)));
+  document.querySelector('p').textContent=text;
+  image.alt='OpenStudio editor · '+name+' · '+text;
+  image.src='../renders/SocialSizes/editor-'+id+'.png';
+ }
+ window.addEventListener('hashchange',show);
+ show();
+</script>
+</html>

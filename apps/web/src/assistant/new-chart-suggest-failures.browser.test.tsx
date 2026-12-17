@@ -160,6 +160,14 @@ it('shows the session limit message and allows a new suggestion run', async () =
     { exact: true },
   );
   await expect.element(message).toBeVisible();
+  const draft = studio.getByRole('textbox', { name: HEADING, exact: true });
+  await draft.fill('Show changes over time');
+  await studio.getByRole('button', { name: 'Dismiss notification', exact: true }).click();
+  await expect
+    .element(studio.getByRole('region', { name: 'Chart suggestions' }))
+    .not.toBeInTheDocument();
+  await expect.element(draft).toHaveValue('Show changes over time');
+  await expect.element(draft).toHaveFocus();
   await expect
     .element(studio.getByRole('group', { name: 'Suggested charts' }))
     .not.toBeInTheDocument();
@@ -263,4 +271,28 @@ it('Shift+Enter and IME composition keep the shared suggestion draft editable', 
       .map((button) => button.textContent),
   ).toEqual(TITLES.map((title, index) => `${title}${CAPTIONS[index]}`));
   await expect.element(request).toHaveFocus();
+});
+
+it('dismissing a warning keeps the finished suggestions pickable', async () => {
+  provider([candidates.exchanges[0], ...length.exchanges]);
+  const studio = await renderStudio({ hash: '#/data' });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await connect(studio);
+  await suggest(studio);
+  const section = studio.getByRole('region', { name: 'Chart suggestions' });
+  const warning = section.getByRole('status');
+  await expect.element(warning.getByText(/reached its limit/)).toBeVisible();
+  await warning.getByRole('button', { name: 'Dismiss notification' }).click();
+  await expect.element(warning).not.toBeInTheDocument();
+  const choices = section.getByRole('group', { name: 'Suggested charts' });
+  expect(
+    choices
+      .getByRole('button')
+      .elements()
+      .map((choice) => choice.textContent),
+  ).toEqual([TITLES[0] + CAPTIONS[0]]);
+  await choices.getByRole('button', { name: TITLES[0] }).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Assistant: Revenue by company');
 });

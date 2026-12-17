@@ -1,13 +1,15 @@
 /** Searches public data, revises proposals and hands accepted data to the coordinator. */
-import { openDataImportCall } from '@openstudio/core/opendata/import-call';
+import { isAttachedCopy } from '@openstudio/core/geography/reference';
+import type { StudioProject } from '@openstudio/core/project';
 import { applyOperationResult } from '../editor/commands/run-operation';
-import { datasetPageUrl, OpenDataError } from '../opendata/client';
+import { OpenDataError } from '../opendata/client';
 import { OPENDATA_EXPIRED_COPY } from '../opendata/copy';
 import type { FindDataRequest } from '../opendata/request';
 import { endingDetail, findDataEndingCopy, UNEXPECTED_REPLY_COPY } from './assistant-copy';
 import type { FindDataView } from './assistant-session';
 import { createFindDataRun } from './find-data-run';
 import { forgetOpenDataKey, getOpenDataKey, KeyStorageError, keepOpenDataKey } from './keys/vault';
+import { proposalCall, revisionRequest } from './open-data-revision';
 import type { FindDataHost } from './session-host';
 /** Creates the public-data controller for a chart session. */
 export function createSessionFindData(host: FindDataHost) {
@@ -15,6 +17,38 @@ export function createSessionFindData(host: FindDataHost) {
   let findDataView: FindDataView | undefined;
   let findDataRun: ReturnType<typeof createFindDataRun> | undefined;
   let findDataWaitingForOwner = false;
+  let revisionProject: StudioProject | undefined;
+
+  function reviseData(question: string, resume?: FindDataRequest) {
+    const { history, access } = deps.commands.getState();
+    const request = revisionRequest(history.present, question);
+    if (
+      state.disposed ||
+      state.running ||
+      !request ||
+      (resume && resume.dataset !== request.dataset)
+    )
+      return;
+    if (!resume && access === 'viewer') return;
+    reset();
+    revisionProject = history.present;
+    findDataView = { request, steps: [], running: false };
+    void runFindData(undefined, !resume);
+  }
+
+  function cancelRevision() {
+    if (state.disposed || !revisionProject) return;
+    state.activeAbort?.abort();
+    state.findingEpoch++;
+    reset();
+    host.notify();
+  }
+  function revisionCurrent() {
+    if (!revisionProject) return true;
+    const project = deps.commands.getState().history.present;
+    if (isAttachedCopy(revisionProject, project)) revisionProject = project;
+    return revisionProject === project;
+  }
   function updateFindData(next: Partial<FindDataView>): void {
     if (!findDataView) return;
     findDataView = { ...findDataView, ...next };
@@ -22,6 +56,10 @@ export function createSessionFindData(host: FindDataHost) {
   }
 
   function findData(request: FindDataRequest): void {
+    if (request.revision) {
+      reviseData(request.question, request);
+      return;
+    }
     if (state.disposed || state.running) return;
     if (deps.commands.getState().findDataRequest !== request)
       deps.commands.dispatch({ type: 'findDataRequested', request });
@@ -80,7 +118,7 @@ export function createSessionFindData(host: FindDataHost) {
   }
 
   async function runFindData(revision?: string, pressed = false): Promise<void> {
-    if (state.disposed || state.running || !findDataView) return;
+    if (state.disposed || state.running || !findDataView || !revisionCurrent()) return;
     const pending = findDataView;
     if (pressed) findDataWaitingForOwner = false;
     updateFindData({ completed: undefined, ...(pressed ? { needs: undefined } : {}) });
@@ -257,13 +295,11 @@ export function createSessionFindData(host: FindDataHost) {
 
   async function useProposal(): Promise<boolean> {
     const pending = findDataView;
-    if (state.disposed || state.running || !pending?.proposal) return false;
+    const editor = deps.commands.getState();
+    if (state.disposed || state.running || !pending?.proposal || !revisionCurrent()) return false;
     const result = applyOperationResult(
       deps.commands,
-      openDataImportCall(pending.proposal, {
-        pageUrl: datasetPageUrl(pending.proposal.proposal.dataset),
-        retrievedAt: new Date().toISOString(),
-      }),
+      proposalCall(editor.history.present, pending.proposal, Boolean(revisionProject)),
     );
     if (!result.ok) {
       updateFindData({ error: result.message });
@@ -273,6 +309,7 @@ export function createSessionFindData(host: FindDataHost) {
     return true;
   }
   function reset() {
+    revisionProject = undefined;
     findDataView = undefined;
     findDataWaitingForOwner = false;
     findDataRun = undefined;
@@ -280,7 +317,8 @@ export function createSessionFindData(host: FindDataHost) {
   function modelDisconnected() {
     if (findDataView && findDataView.needs !== 'opendata') updateFindData({ needs: 'model' });
   }
-  function ownerChanged() {
+  function editorChanged() {
+    if (!revisionCurrent()) return cancelRevision();
     if (findDataWaitingForOwner && deps.commands.getState().access !== 'viewer') resumeFindData();
   }
   return {
@@ -293,7 +331,9 @@ export function createSessionFindData(host: FindDataHost) {
     resumeFindData,
     reset,
     modelDisconnected,
-    ownerChanged,
+    editorChanged,
+    reviseData,
+    cancelRevision,
     read: () => findDataView,
   };
 }

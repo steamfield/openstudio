@@ -5,7 +5,7 @@
  */
 import type { DataProposal } from '../assistant/find-data';
 import type { ImportedData } from '../document';
-import type { OperationCall } from '../operations/types';
+import type { ImportOpenDataInput } from '../operations/import-open-data';
 import { outlineQuery } from './query-outline';
 
 /** What a search said about the proposal's dataset that the credit uses. */
@@ -40,7 +40,7 @@ export interface ImportCallOptions {
 export function openDataImportCall(
   accepted: AcceptedProposal,
   options: ImportCallOptions,
-): OperationCall {
+): { name: 'data.importOpenData'; input: ImportOpenDataInput } {
   const { proposal, imported, dataset } = accepted;
   const url = dataset?.pageUrl ?? options.pageUrl;
   const sources = outlineQuery(proposal.sql).sources;

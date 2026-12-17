@@ -102,7 +102,7 @@ export function isAbortError(error: unknown, signal: AbortSignal): boolean {
 
 /** Whether the reply builds chart candidates. */
 export function isCandidates(options: Pick<ReplyOptions, 'mode'>): boolean {
-  return options.mode === 'candidates';
+  return options.mode === 'candidates' || options.mode === 'quick-candidates';
 }
 
 /** Whether the reply finds data with the caller's host tools. */
@@ -216,7 +216,7 @@ function executeChartToolCall(
   state: LoopState,
 ): ToolExecution | Promise<ToolExecution> {
   const candidates = isCandidates(options);
-  if (toolCall.name === COMPUTE_TOOL.name) {
+  if (toolCall.name === COMPUTE_TOOL.name && options.mode !== 'quick-candidates') {
     if (typeof toolCall.input === 'string') return invalidJsonFailure();
     return runComputeTool(toolCall.input, options, state.computed);
   }
@@ -228,6 +228,11 @@ function executeChartToolCall(
     if (typeof toolCall.input === 'string') return invalidJsonFailure();
     return runCandidateTool(toolCall.input, options, state);
   }
+  if (options.mode === 'opendata-edit' && toolCall.name === 'revise_opendata')
+    return {
+      ok: false,
+      message: 'Call revise_opendata with a non-empty question before making any chart changes.',
+    };
   const operation = toolOperation(toolCall.name, options.tools);
   if (operation === undefined) return { ok: false, message: UNKNOWN_TOOL_MESSAGE };
   if (candidates && state.candidates === 0) return { ok: false, message: CANDIDATE_FIRST_MESSAGE };

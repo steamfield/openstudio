@@ -186,3 +186,22 @@ describe('candidates-mode reply loop', () => {
     expect(edit.client.requests[0].system).toBe('System');
   });
 });
+
+it('bounds the default suggestion when the model keeps editing text without choosing a chart', async () => {
+  const s = setup(
+    [
+      [start('start', 'Revenue'), done(1, 'toolCalls')],
+      ...['First', 'Second', 'Third', 'Fourth'].map((title, index) => [
+        setTitle(title, title),
+        done(index + 2, 'toolCalls'),
+      ]),
+      [done(6)],
+    ],
+    'quick-candidates',
+  );
+  expect(await runReply(s.options)).toEqual({
+    ending: { kind: 'limit', which: 'turns' },
+    messages: [],
+    changes: ['First', 'Second', 'Third'].map(titleChange),
+  });
+});

@@ -20,10 +20,12 @@ import {
   redoHistory,
   undoHistory,
 } from '@openstudio/core/history';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { RepeatRetry } from '@openstudio/core/operations/repeat-fixes';
 import type { OperationName } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import type { SocialLayout } from '@openstudio/core/social-layout';
 import { tableOf } from '@openstudio/core/spec-kind';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import type { ChartPerson } from '@openstudio/library/chart-person';
@@ -40,6 +42,7 @@ import { overlayReducers } from './overlayReducers';
 import { perChartReset } from './per-chart';
 import { markAfterEdit, type SelectedMark } from './selected-mark';
 import { partAfterHistory, partReducers } from './selection';
+import { changeSocial, initialSocial, reconcileSocial, type SocialSelection } from './social';
 import { hasSourceColumns } from './source-data';
 import { selectionAfterHistory } from './table-column-selection';
 
@@ -99,6 +102,21 @@ export interface EditorNotice {
   kind?: SaveFailureKind;
   /** The repeated categories and refused change offered for recovery. */
   repeats?: { error: RepeatedObservationsError; retry?: RepeatRetry };
+  /** A shared-chart change refused because it would drop saved size adjustments. */
+  socialLoss?: SocialLossChange;
+}
+
+/**
+ * A shared-chart change that would drop saved size adjustments: the calls of the change, exactly
+ * what they would lose, and the project they were checked on, so the author can confirm the change
+ * only while that project is still current. `acknowledgedNotice` is the change's warning the
+ * author already saw with the losses.
+ */
+export interface SocialLossChange {
+  calls: readonly TypedOperationCall[];
+  acknowledgedNotice?: string;
+  losses: readonly SocialLayout[];
+  project: StudioProject;
 }
 
 /** A source cell the Data grid should bring into view and focus: the row's identity value and the column. */
@@ -215,6 +233,7 @@ export interface EditorState {
 
   /** Image settings for this editor session, never saved with the project. */
   imageOptions: ImageOptions;
+  social: SocialSelection;
   /** Rounded DOM measurement of the paper, kept for Publish's Chart size and table default. */
   previewWidth: number;
   /** True while an export is being produced. */
@@ -271,6 +290,7 @@ export function initialEditorState(): EditorState {
     renderError: null,
     dataView: 'source',
     revealedCell: null,
+    social: initialSocial(),
     imageOptions: structuredClone(DEFAULT_IMAGE_OPTIONS),
     previewWidth: 768,
     exporting: false,
@@ -283,6 +303,7 @@ export function initialEditorState(): EditorState {
 
 /** Something that happened, which the reducer turns into the next state. */
 export type EditorAction =
+  | { type: 'socialChanged'; change: Partial<SocialSelection> }
   | {
       type: 'chartOpened';
       project: StudioProject;
@@ -358,6 +379,7 @@ export type EditorAction =
       refusal?: true;
       actions?: readonly EditorNoticeAction[];
       repeats?: EditorNotice['repeats'];
+      socialLoss?: EditorNotice['socialLoss'];
     }
   | { type: 'noticeDismissed' }
   | { type: 'storeStopped' }
@@ -570,6 +592,7 @@ const inspectorReducers = {
 } satisfies Partial<ActionReducers>;
 
 const reducers: ActionReducers = {
+  socialChanged: (state, { change }) => changeSocial(state, change),
   storeStopped: (state) => (state.storeStopped ? state : { ...state, storeStopped: true }),
   storeResumed: (state) =>
     state.storeStopped || state.signedOut
@@ -608,7 +631,7 @@ const reducers: ActionReducers = {
 /** The next state after `action`. Never mutates `state`. */
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
   const reduce = reducers[action.type] as (state: EditorState, action: EditorAction) => EditorState;
-  const next = reduce(state, action);
+  const next = reconcileSocial(state, reduce(state, action), action.type);
   return next.findDataRequest !== null && hasSourceColumns(next.history.present)
     ? { ...next, findDataRequest: null }
     : next;

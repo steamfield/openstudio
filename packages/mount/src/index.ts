@@ -10,6 +10,7 @@ import type {
   ElementRef,
   MarkEvent,
   ReaderSelection,
+  ResolvedChrome,
   SequenceSpec,
 } from '@opendata-ai/openchart-core';
 import type {
@@ -60,11 +61,20 @@ export interface MountOptions {
   onError?: (message: string | null) => void;
 }
 
-/** A request to export the drawn visualization. */
-export interface ExportRequest {
-  format: 'svg' | 'png' | 'jpg' | 'webp';
-  scale: 1 | 2 | 3;
-  fonts?: ExportFont[];
+/**
+ * A request to export the drawn visualization. A PNG may take any positive finite scale, so an
+ * exact frame can be rasterized at a fractional density; the other formats keep 1, 2 or 3.
+ */
+export type ExportRequest =
+  | { format: 'svg' | 'jpg' | 'webp'; scale: 1 | 2 | 3; fonts?: ExportFont[] }
+  | { format: 'png'; scale: number; fonts?: ExportFont[] };
+
+/** The chrome and background the engine resolved for a drawn chart or map. */
+export interface DrawnChrome {
+  /** Only the chrome elements the engine kept, with their text and positions. */
+  chrome: ResolvedChrome;
+  /** The resolved theme background, adapted for the current dark mode. */
+  background: string;
 }
 
 /** A visualization drawn into a container. */
@@ -94,6 +104,8 @@ export interface MountedVisualization {
   whenDrawn(): Promise<void>;
   /** The drawn figure's size in CSS pixels. @throws Never. */
   size(): { width: number; height: number };
+  /** The drawn chart's or map's resolved chrome and background; null for tables and before a draw. @throws Never. */
+  chrome(): DrawnChrome | null;
   /**
    * Exports the drawn visualization: svg as 'svg-with-fonts', scale as dpi.
    * @throws {Error} When nothing is drawn, or a table is asked for jpg.
@@ -281,6 +293,12 @@ export function mountVisualization(
       return signals.wait(remeasure);
     },
     size,
+    chrome() {
+      const drawn = renderer?.drawn;
+      if (!drawn || drawn.kind === 'table') return null;
+      const { chrome, theme } = drawn.instance.layout;
+      return { chrome, background: theme.colors.background };
+    },
     async export(request) {
       if (!renderer || signals.error)
         throw new Error(signals.error || 'The visualization has not rendered yet.');

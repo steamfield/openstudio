@@ -180,6 +180,10 @@ const EXPECTED: Record<string, (ChartRef | undefined)[]> = {
   'layout.setHeight': [undefined, undefined],
   'theme.setDarkMode': [undefined, undefined],
   'theme.setLocale': [undefined, undefined],
+  // A size-specific change selects nothing: the inspector's selection is a part of the shared chart.
+  'social.setNoteOffset': [undefined, undefined],
+  'social.setLegendPosition': [undefined, undefined],
+  'social.reset': [undefined, undefined, undefined],
 };
 const project = newProject({
   ...revenueSpec,

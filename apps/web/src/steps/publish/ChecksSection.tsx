@@ -279,7 +279,13 @@ export function ChecksSection({
     <section aria-label="Checks">
       <Section
         title="Checks"
-        meta={mapChecks === 'pending' ? 'Incomplete' : `${failedChecks} open`}
+        meta={
+          state.social.enabled
+            ? `Devices · ${state.width} px`
+            : mapChecks === 'pending'
+              ? 'Incomplete'
+              : `${failedChecks} open`
+        }
       >
         <p className="type-caption text-muted">
           Checks explain measurable issues. They never rewrite your finding.

@@ -3,6 +3,7 @@
 import type { ApplyOutcome } from '@openstudio/assistant/loop';
 import { callRef } from '@openstudio/core/assistant/call-ref';
 import { formatRef } from '@openstudio/core/chart-ref';
+import { CHART_TYPE_LABELS, deriveChartType } from '@openstudio/core/chart-type';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
@@ -36,6 +37,8 @@ export interface CandidateBuilder {
   apply(call: OperationCall): Promise<ApplyOutcome>;
   /** Finishes the open candidate when the reply ends done; any other ending leaves it unfinished. */
   finish(): void;
+  /** Try the gallery on the original table, without any partial model edits. */
+  localSuggestion(): ChartCandidate | undefined;
 }
 
 /**
@@ -97,5 +100,20 @@ export function createCandidateBuilder(
       };
     },
     finish: closeOpen,
+    localSuggestion() {
+      const call: OperationCall = { name: 'chartType.applyFirstSuggestion', input: {} };
+      const applied = applyOperation(requestProject, call, OPERATION_CONTEXT);
+      if (!applied.ok) {
+        if (applied.reason === 'unexpected')
+          console.error('Could not suggest a chart from the columns.', applied.cause);
+        return;
+      }
+      return {
+        title: CHART_TYPE_LABELS[deriveChartType(applied.project.spec)],
+        caption: 'Suggested by OpenStudio',
+        calls: [call],
+        project: applied.project,
+      };
+    },
   };
 }

@@ -1,6 +1,8 @@
 import { pendingTableProject } from '@openstudio/core/new-chart';
+import { applyOperations } from '@openstudio/core/operations/apply';
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { SOCIAL_TARGETS } from '@openstudio/core/social-sizes';
 import { recordFor } from '../src/chart-record';
 import type { ChartMeta, ChartRecord } from '../src/types';
 
@@ -36,4 +38,40 @@ export function pendingChartFixture(id = 'chart-1', title = 'HUD Fair Market Ren
     meta: { ...recordFor(project, null, 100), id, bytes: new TextEncoder().encode(body).length },
     body,
   };
+}
+
+/**
+ * A store-ready chart with the note `peak` moved on Instagram portrait and the legend placed on
+ * LinkedIn landscape, made through the operations the editor sends and saved at version 5.
+ */
+export function socialChartFixture(id = 'social-chart'): ChartRecord {
+  const base = titledChart('Placed');
+  const [first] = base.spec.data;
+  const [portrait, , , linkedin] = SOCIAL_TARGETS;
+  const result = applyOperations(
+    base,
+    [
+      {
+        name: 'annotation.add',
+        input: {
+          draft: {
+            kind: 'text',
+            axis: 'y',
+            x: String(first.year),
+            y: String(first.revenue),
+            text: 'Peak',
+          },
+        },
+      },
+      {
+        name: 'social.setNoteOffset',
+        input: { target: portrait, annotationId: 'peak', dx: 8, dy: -16 },
+      },
+      { name: 'social.setLegendPosition', input: { target: linkedin, position: 'bottom' } },
+    ],
+    { now: () => 0, newId: () => 'peak' },
+  );
+  if (!result.ok) throw new Error(`The social chart fixture was refused: ${result.message}`);
+  const body = serializeProject(result.project);
+  return { meta: { ...recordFor(result.project, null, 100), id }, body };
 }

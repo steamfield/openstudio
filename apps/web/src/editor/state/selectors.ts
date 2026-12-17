@@ -11,7 +11,13 @@ import type { BadgeTone, ButtonVariant } from '../../ui';
 import type { EditorNotice, EditorState, SaveStatus } from './state';
 
 /** The editor candidate that leads, or `none` when another surface owns the primary action. */
-export type PrimaryAction = 'proceed' | 'export' | 'goToData' | 'downloadProject' | 'none';
+export type PrimaryAction =
+  | 'proceed'
+  | 'social'
+  | 'export'
+  | 'goToData'
+  | 'downloadProject'
+  | 'none';
 
 /** The save state as the top bar's badge shows it. */
 export interface SaveBadge {
@@ -212,7 +218,7 @@ export function selectSaveIsFailing(state: EditorState): boolean {
  * - `none` while the paper shows a render error, whose own action leads, as the
  *   RenderError mock shows.
  * - `export` for Download embed on Publish and `proceed` on Visualize otherwise.
- *   Export image stays secondary.
+ *   Social mode gives its PNG or ZIP download the primary action on Publish.
  */
 export function selectPrimaryAction(state: EditorState, route: EditorRoute): PrimaryAction {
   if (state.assistantSetupVisible) return 'none';
@@ -225,6 +231,7 @@ export function selectPrimaryAction(state: EditorState, route: EditorRoute): Pri
   if (route.name === 'data') return 'proceed';
   if (!selectHasData(state.history.present)) return 'goToData';
   if (state.renderError !== null) return 'none';
+  if (route.name === 'publish' && state.social.enabled) return 'social';
   return route.name === 'publish' ? 'export' : 'proceed';
 }
 

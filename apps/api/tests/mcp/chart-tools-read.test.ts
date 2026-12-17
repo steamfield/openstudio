@@ -278,7 +278,7 @@ test('empty folders and newer charts have complete list results', async () => {
     expect(clean(await client.callTool({ name: 'list_charts', arguments: {} }))).toEqual(
       textResult('No charts in this folder.'),
     );
-    const body = JSON.stringify({ format: 'openchart-studio', version: 5 });
+    const body = JSON.stringify({ format: 'openchart-studio', version: 6 });
     const meta = deriveMeta('future', body, null, context.now());
     await store.put({ meta, body });
     expect(clean(await client.callTool({ name: 'list_charts', arguments: {} }))).toEqual(

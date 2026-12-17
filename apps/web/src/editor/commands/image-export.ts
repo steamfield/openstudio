@@ -106,11 +106,63 @@ async function withDrawing<T>(
 ): Promise<T> {
   signal.throwIfAborted();
   refuseUnattached(spec);
-  const {
-    width,
-    height,
-    spec: drawing,
-  } = exportFrame(spec, options, Math.round(previewWidth), render.target);
+  const frame = exportFrame(spec, options, Math.round(previewWidth), render.target);
+  return mountFrame(
+    frame,
+    signal,
+    render,
+    (mounted, active) =>
+      render.target === 'iframe'
+        ? mounted.size()
+        : imageDimensions(mounted, spec, frame.width, active, render.fonts),
+    read,
+  );
+}
+
+/** A drawing already resolved to the size its host is mounted at. */
+export interface DrawingFrame {
+  spec: SupportedSpec;
+  width: number;
+  /** Left to the rendered content when absent. */
+  height?: number;
+}
+
+/**
+ * Mounts a drawing that is already framed, such as an exact social frame, in the same abortable
+ * off-screen host as every image, and measures it as drawn.
+ * @throws {ProjectFormatError} {@link UNATTACHED_EXPORT_REFUSAL} for a bundled map
+ * whose boundaries are not attached, or a table that cannot be drawn completely.
+ * @throws {DOMException} On cancellation or the ten-second rendering deadline.
+ * @throws {Error} When mounting, drawing or the supplied reader fails.
+ */
+export function drawFrame<T>(
+  frame: DrawingFrame,
+  signal: AbortSignal,
+  render: ImageRender,
+  read: ImageReader<T>,
+): Promise<T> {
+  signal.throwIfAborted();
+  refuseUnattached(frame.spec);
+  return mountFrame(
+    frame,
+    signal,
+    render,
+    (mounted, active) => imageDimensions(mounted, frame.spec, frame.width, active, render.fonts),
+    read,
+  );
+}
+
+/** Owns the host, fonts, deadline and cleanup for one off-screen drawing. */
+async function mountFrame<T>(
+  { spec, width, height }: DrawingFrame,
+  signal: AbortSignal,
+  render: ImageRender,
+  measure: (
+    mounted: ReturnType<typeof mountVisualization>,
+    signal: AbortSignal,
+  ) => Promise<ImageMeasurement> | ImageMeasurement,
+  read: ImageReader<T>,
+): Promise<T> {
   const host = document.createElement('div');
   host.className = 'studio-chart font-chart';
   host.inert = true;
@@ -126,7 +178,7 @@ async function withDrawing<T>(
   document.body.append(host);
   try {
     signal.throwIfAborted();
-    const mounted = mountVisualization(host, drawing, {
+    const mounted = mountVisualization(host, spec, {
       darkMode: render.darkMode,
       reader: false,
       interaction: 'read',
@@ -154,10 +206,7 @@ async function withDrawing<T>(
         (async () => {
           await mounted.whenDrawn();
           active.throwIfAborted();
-          const measurement =
-            render.target === 'iframe'
-              ? mounted.size()
-              : await imageDimensions(mounted, spec, width, active, render.fonts);
+          const measurement = await measure(mounted, active);
           active.throwIfAborted();
           return read(mounted, active, measurement);
         })(),

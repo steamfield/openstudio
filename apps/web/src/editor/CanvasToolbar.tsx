@@ -7,6 +7,7 @@ import { Button, NumberField, Segmented, type SegmentedOption, Select } from '..
 import { useEditor } from './EditorProvider';
 import { HistoryButtons } from './HistoryButtons';
 import { SequenceLauncher } from './SequenceLauncher';
+import { SocialHint, SocialMode, SocialToolbar } from './SocialToolbar';
 import { deskHint } from './state/selectors';
 import { PREVIEW_WIDTH_RANGE } from './state/state';
 
@@ -105,6 +106,7 @@ function HeightControls({
 function HistoryControls(): JSX.Element {
   const { dispatch, state, hasData } = useEditor();
   const spec = state.history.present.spec;
+  if (state.social.enabled) return <HistoryButtons />;
   const line =
     !('type' in spec) &&
     (typeof spec.mark === 'string' ? spec.mark : spec.mark.type) === 'line' &&
@@ -156,26 +158,37 @@ export function CanvasToolbar({ draftHeight }: { draftHeight?: number }): JSX.El
   const reasonId = useId();
   return (
     <div className="grid min-w-0 gap-1 border-b border-line bg-canvas px-4 py-2">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
-        <WidthControls />
-        <HeightControls draftHeight={draftHeight} reasonId={reasonId} />
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+        <SocialMode />
+        {state.social.enabled ? (
+          <SocialToolbar />
+        ) : (
+          <>
+            <WidthControls />
+            <HeightControls draftHeight={draftHeight} reasonId={reasonId} />
+          </>
+        )}
         {showYear && <YearControl captionId={captionId} />}
         <div className="ml-auto">
           <HistoryControls />
         </div>
       </div>
-      {((isChart && hasData) || showYear || isTable) && (
-        <p className="type-caption flex flex-wrap gap-x-2 text-muted">
-          {isChart && hasData && <span>{deskHint(route)}</span>}
-          {isTable && <span id={reasonId}>{TABLE_HEIGHT_REASON}</span>}
-          {showYear && (
-            <span id={captionId}>
-              {state.history.present.sequence
-                ? 'Steps and image exports use all years.'
-                : YEAR_CAPTION}
-            </span>
-          )}
-        </p>
+      {state.social.enabled ? (
+        <SocialHint />
+      ) : (
+        ((isChart && hasData) || showYear || isTable) && (
+          <p className="type-caption flex flex-wrap gap-x-2 text-muted">
+            {isChart && hasData && <span>{deskHint(route)}</span>}
+            {isTable && <span id={reasonId}>{TABLE_HEIGHT_REASON}</span>}
+            {showYear && (
+              <span id={captionId}>
+                {state.history.present.sequence
+                  ? 'Steps and image exports use all years.'
+                  : YEAR_CAPTION}
+              </span>
+            )}
+          </p>
+        )
       )}
     </div>
   );
