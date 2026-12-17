@@ -50,16 +50,14 @@ describe('imageLinks', () => {
   it('collects the links of the column shown as Image, in row order', () => {
     const spec = withLogoImages();
     const links = logosOf(spec);
-    expect(imageLinks(spec)).toEqual([
-      { column: 'logo', heading: 'Logo', links, exportLinks: links },
-    ]);
+    expect(imageLinks(spec)).toEqual([{ column: 'logo', heading: 'Logo', links }]);
   });
 
   it('collects each link once and skips empty cells', () => {
     const spec = withLogoImages({ 1: countriesTable.data[0].logo as string, 2: null });
     const [france, , , ...rest] = logosOf(countriesTable);
     expect(imageLinks(spec)).toEqual([
-      { column: 'logo', heading: 'Logo', links: [france, ...rest], exportLinks: [france, ...rest] },
+      { column: 'logo', heading: 'Logo', links: [france, ...rest] },
     ]);
   });
 
@@ -81,33 +79,26 @@ describe('imageLinks', () => {
         column: 'logo',
         heading: 'Logo',
         links: links.slice(0, MAX_IMAGE_LINKS),
-        exportLinks: links.slice(0, 10),
+        incomplete: true,
       },
     ]);
   });
 
-  it('checks the links the PNG draws first when the table has more than 200', () => {
-    const links = Array.from(
-      { length: 250 },
-      (_, index) => `https://flags.example.org/${index}.png`,
-    );
-    const spec: TableSpec = {
+  it('flags a partial check only after 200 distinct links, even across columns', () => {
+    const data = Array.from({ length: 200 }, (_, i) => ({ flag: String(i), logo: String(i) }));
+    const spec = {
       ...withLogoImages(),
-      data: links.map((logo, index) => ({
-        ...countriesTable.data[0],
-        country: `Country ${index + 1}`,
-        population: index,
-        logo,
-      })),
-      sort: { column: 'population', direction: 'desc' },
+      columns: [
+        { key: 'flag', image: {} },
+        { key: 'logo', image: {} },
+      ],
+      data,
     };
-    expect(imageLinks(spec)).toEqual([
-      {
-        column: 'logo',
-        heading: 'Logo',
-        links: [...links.slice(0, MAX_IMAGE_LINKS - 10), ...links.slice(240)],
-        exportLinks: links.slice(240),
-      },
+    expect(imageCheckMessages(checked(spec))).toEqual([]);
+    expect(
+      imageCheckMessages(checked({ ...spec, data: [...data, { flag: '1', logo: '200' }] })),
+    ).toEqual([
+      'Only the first 200 distinct image links were checked. Review the remaining links in Data.',
     ]);
   });
 
@@ -152,7 +143,7 @@ describe('imageCheckMessages', () => {
   });
 });
 
-describe('the PNG export draws only the first page', () => {
+describe('the PNG export draws all pages', () => {
   const twoPerPage: TableSpec = { ...withLogoImages(), pagination: { pageSize: 2 } };
   const brokenRow = countriesTable.data.findIndex((row) => row.logo === BROKEN_LOGO);
   const blockedOn = (row: number): TableSpec => ({
@@ -162,9 +153,12 @@ describe('the PNG export draws only the first page', () => {
     ),
   });
 
-  it('gives no placeholder message for a blocked link only past page 1', () => {
+  it('gives a placeholder message for a blocked link only past page 1', () => {
     const messages = imageCheckMessages(checked(blockedOn(5)));
-    expect(messages).toEqual([NOT_LOADED]);
+    expect(messages).toEqual([
+      NOT_LOADED,
+      '1 of 8 images in the Logo column will be placeholders in the PNG export, because their site does not allow it. The published table still shows them.',
+    ]);
   });
 
   it('still says a link past page 1 did not load, out of every link in the column', () => {
@@ -172,15 +166,18 @@ describe('the PNG export draws only the first page', () => {
     expect(imageCheckMessages(checked(twoPerPage))).toEqual([NOT_LOADED]);
   });
 
-  it('counts a blocked link on page 1 out of the links the page draws', () => {
+  it('counts a blocked link on page 1 out of all the links', () => {
     expect(imageCheckMessages(checked(blockedOn(1)))).toEqual([
       NOT_LOADED,
-      '1 of 2 images in the Logo column will be placeholders in the PNG export, because their site does not allow it. The published table still shows them.',
+      '1 of 8 images in the Logo column will be placeholders in the PNG export, because their site does not allow it. The published table still shows them.',
     ]);
   });
 
-  it('takes page 1 in the spec sort, not the data order', () => {
+  it('checks the same links after sorting', () => {
     const sorted: TableSpec = { ...blockedOn(1), sort: { column: 'country', direction: 'asc' } };
-    expect(imageCheckMessages(checked(sorted))).toEqual([NOT_LOADED]);
+    expect(imageCheckMessages(checked(sorted))).toEqual([
+      NOT_LOADED,
+      '1 of 8 images in the Logo column will be placeholders in the PNG export, because their site does not allow it. The published table still shows them.',
+    ]);
   });
 });

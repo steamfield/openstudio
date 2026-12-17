@@ -18,6 +18,15 @@ const columnRef: JsonSchema = {
   ],
 };
 const position: JsonSchema = { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER };
+/** The same absolute index disambiguates a repeated field in every column operation. */
+export const columnTargetProperties = {
+  ref: columnRef,
+  columnIndex: {
+    ...position,
+    description:
+      'The zero-based absolute index in the table settings’ columns array, required when the field is shown more than once.',
+  },
+};
 const target = { ref: 'column:Rate' };
 const repeatedTarget = { ref: { kind: 'column', field: 'Rate' }, columnIndex: 1 };
 
@@ -34,12 +43,7 @@ function columnSpec(
       type: 'object',
       additionalProperties: false,
       properties: {
-        ref: columnRef,
-        columnIndex: {
-          ...position,
-          description:
-            'The zero-based absolute index in the table settings’ columns array, required when the field is shown more than once.',
-        },
+        ...columnTargetProperties,
         ...properties,
       },
       required: ['ref', ...required],

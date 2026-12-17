@@ -3,6 +3,7 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import { callInput, readBoolean, readObject, readOneOf } from './define';
 import { requireShownField, tableOperation } from './table-target';
+import { setTotalRow } from './table-totals';
 import { type AnyOperationDef, OperationInputError } from './types';
 
 const DIRECTIONS = ['asc', 'desc'] as const;
@@ -36,7 +37,7 @@ function withSort(spec: TableSpec, sort: SortRequest): TableSpec {
 }
 
 /** `spec` with `key` set to true, or without the key when false; `spec` itself when nothing changes. */
-function withFlag(spec: TableSpec, key: 'stickyFirstColumn' | 'totalRow', on: boolean): TableSpec {
+function withFlag(spec: TableSpec, key: 'stickyFirstColumn', on: boolean): TableSpec {
   if ((spec[key] ?? false) === on) return spec;
   const { [key]: _previous, ...rest } = spec;
   return on ? { ...rest, [key]: true } : rest;
@@ -62,11 +63,5 @@ export const tableSettingsOperations = [
       sticky ? 'Keep the first column in view' : 'Let the first column scroll away',
     edit: (spec, sticky) => withFlag(spec, 'stickyFirstColumn', sticky),
   }),
-  tableOperation({
-    name: 'table.setTotalRow',
-    callInput: callInput<{ show: boolean }>(),
-    parse: (input) => readBoolean(input, 'show'),
-    label: (show) => (show ? 'Show a totals row' : 'Hide the totals row'),
-    edit: (spec, show) => withFlag(spec, 'totalRow', show),
-  }),
+  setTotalRow,
 ] as const satisfies readonly AnyOperationDef[];

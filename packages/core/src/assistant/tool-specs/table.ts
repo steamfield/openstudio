@@ -1,6 +1,8 @@
 /** Describes table reading controls, default sorting and shown fields. */
 import type { ToolSpecs } from '../json-schema';
 
+import { columnTargetProperties } from './table-column';
+
 const TABLE_ONLY = 'Applies to tables only.';
 
 /** Assistant tool specifications for table operations. */
@@ -92,14 +94,42 @@ export const tableToolSpecs: ToolSpecs = {
     },
   },
   'table.setTotalRow': {
-    description: `Show the table’s totals row when show is true, or hide it when false. ${TABLE_ONLY}`,
+    description: `Show or hide totals across all pages of search results. With show true, use columns to choose the displayed numeric fields to sum. Omitting columns keeps the existing choice, which defaults to all summable columns and may include rates or identifiers. ${TABLE_ONLY}`,
     input: {
       type: 'object',
       additionalProperties: false,
-      properties: { show: { type: 'boolean' } },
+      properties: {
+        show: { type: 'boolean' },
+        columns: {
+          type: 'array',
+          minItems: 1,
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            properties: columnTargetProperties,
+            required: ['ref'],
+          },
+        },
+      },
       required: ['show'],
+      anyOf: [
+        { properties: { show: { const: true } } },
+        { properties: { show: { const: false }, columns: { type: 'array', maxItems: 0 } } },
+      ],
     },
-    examples: { accepted: [{ show: true }, { show: false }], rejected: [{ show: 'true' }, {}] },
+    examples: {
+      accepted: [
+        { show: true },
+        { show: false },
+        { show: true, columns: [{ ref: 'column:Trips', columnIndex: 2 }] },
+      ],
+      rejected: [
+        { show: 'true' },
+        {},
+        { show: true, columns: [] },
+        { show: true, columns: [{ ref: 'axis:x' }] },
+      ],
+    },
   },
   'table.showColumn': {
     description: `Append a hidden data field to the table, restoring any kept column settings; the field must exist and must not already be shown. ${TABLE_ONLY}`,

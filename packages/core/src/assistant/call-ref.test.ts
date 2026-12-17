@@ -155,7 +155,7 @@ const EXPECTED: Record<string, (ChartRef | undefined)[]> = {
   'tableColumn.setWidth': [REF.column_Rate, REF.column_Rate],
   'table.setSort': [REF.column_Rate, undefined],
   'table.setStickyFirstColumn': [undefined, undefined],
-  'table.setTotalRow': [undefined, undefined],
+  'table.setTotalRow': [undefined, undefined, undefined],
   'tableColumn.move': [REF.column_Rate, REF.column_Rate],
   'tableColumn.hide': [REF.column_Rate, REF.column_Rate],
   'table.showColumn': [REF.column_Rate, REF.column_Region],
