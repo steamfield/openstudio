@@ -12,8 +12,10 @@ import type { ChartMeta, ChartRecord, ChartStore, PutOptions } from '@openstudio
 import type { Member } from '../accounts/types';
 import type { Attribution } from '../attribution/attribution';
 import { BadRequestError, errorResponse } from '../errors';
+import type { AgentEdit } from '../file-store/agent-edits';
 import { type AppEnv, createRouter } from '../router';
 import { AssistantRecordSchema, ChartMetaSchema } from '../schemas/charts';
+import { lastAgentEditRoutes } from './last-agent-edit';
 import { jsonContent } from './openapi';
 
 /**
@@ -246,6 +248,8 @@ export type RouteStore = ChartStore &
   ) & {
     get(id: string, options?: { assistant: false }): Promise<ChartRecord | null>;
     misnamed?(): Promise<string[]>;
+    /** The file store's remembered last agent batch; other stores remember none. */
+    lastAgentEdit?(id: string): AgentEdit | null;
   };
 
 /** Builds chart routes with shared parsing, revision checks and error envelopes. */
@@ -333,5 +337,6 @@ export function chartRoutes(
         throw new ForbiddenError('Only admins can purge deleted charts.');
       const { before, keep } = c.req.valid('json');
       return c.json({ purged: await s.purge(before, { keep }) }, 200);
-    });
+    })
+    .route('/', lastAgentEditRoutes(store, requestStore));
 }

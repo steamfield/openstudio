@@ -91,6 +91,7 @@ test('accounts OpenAPI documents every path and the account guard refusals', asy
       get: ['200', '404', '500'],
       put: ['204', '400', '404', '413', '415', '500', '507'],
     },
+    '/_studio/v1/charts/{id}/last-agent-edit': { get: ['200', '404', '500'] },
     '/_studio/v1/charts/{id}/meta': { get: ['200', '404', '500'] },
     '/_studio/v1/charts/{id}/restore': { post: ['204', '404', '409', '500', '507'] },
     '/_studio/v1/purge': { post: ['200', '400', '403', '413', '415', '500', '507'] },
