@@ -60,13 +60,14 @@ Keep the previous picture in the editor. Put “Showing previous data” and a r
 Share the set of valid targets across the replacement resolver and the dialog. Include missing recipe inputs but exclude identity fields, generated fields, collisions and fields a previous step produced or removed. Use the current mapping direction and metadata, update source columns, keep the single undo label and show the mapping before commit. Cover mapped repair after reopen, an unchanged broken recipe, and collisions. Do not implement the later replacement protocol. A resolver using only the current source or allowing an arbitrary destination must fail.
 
 ### Phase 3: Preserve the marked branch
+Scaffold: 3f3a49e5
 
 Depends on: phase 2
 Demo: Change a sorted and annotated Bar to Column and back, then cancel a lossy switch.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/chart-types/, packages/core/src/operations/, apps/web/src/steps/visualize/chart-type/, apps/api/src/mcp/, apps/api/tests/mcp/, packages/core/test/generate/branch-visits.ts, docs/authoring.md, docs/agents.md, plans/friction-improvements/README.md, plans/deliver-friction-first.md | RFC 07 | | opus | pending | | Product 1 survives rotation and warns of losses |
+| a | M | packages/core/src/chart-types/, packages/core/src/operations/, apps/web/src/steps/visualize/chart-type/, apps/web/src/editor/live-changes-reload.browser.test.tsx, apps/web/src/editor/commands/, apps/web/src/steps/data/DataStep.tsx, apps/api/src/mcp/, apps/api/tests/mcp/, packages/core/test/generate/branch-visits.ts, docs/authoring.md, docs/agents.md, plans/friction-improvements/README.md, plans/deliver-friction-first.md | RFC 07 | | opus | merged | deliver/friction-first | Product 1 survives rotation and warns of losses |
 
 #### Lane a brief
 
@@ -89,6 +90,10 @@ Demo: Change a sorted and annotated Bar to Column and back, then cancel a lossy 
 - Shared the missing-input choices across import and the resolver. Only headings are needed to check them. Excluded generated and reserved names, including a later stack output. Existing column settings survive when recorded. A field absent from saved source columns is appended on repair.
 - On the 1280 × 800 editor, the old picture stayed under a persistent notice. The first draft still showed zero checks, a stale row count and lost keyboard focus. Now the inspector says Paused, the row count is withheld and Enter on Review filter focuses the broken step. The notice wrapped without covering the controls. After mapping Area to Region and reloading, the CSV contained 120 and 180 and MCP computed 300.
 - Kept prepared downloads separate from reader projections to preserve the existing shippedData rule. All 1,868 focused checks and five embed build tests passed.
+
+- The phase 2 review found that two selectors could claim a replacement column that only one field would get. The resolver now owns the displayed defaults and the API passes explicit mappings only. The other finding was a missing shortcut when opening directly on Data. Review now opens a collapsed recipe and focuses the broken step there too. Both regressions failed before the fixes.
+- The phase 3 tests failed with the old transfer and missing MCP notice. Rotating the real branch chart kept Central first and the note at 8,700. Pie warned about all three losses through MCP and the gallery. The editor asks in a dialog on tile activation so keyboard users can cancel. A map asks before the geography picker because no set keeps these edits. An outside edit cancels an unanswered question.
+- Live Undo restored the note but left its removal notice on screen. The regression caught the stale notice. Pass the acknowledged warning through single and batch commands, including the geography picker, so a different warning can still appear.
 
 ## Follow-ups
 

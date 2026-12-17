@@ -1,5 +1,6 @@
 /** Edits axis ranges, ticks, grids and affixes, or exchanges Cartesian channels. */
 import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
+import { swappedSort } from '../chart-types/bar-rotation';
 import { encodingRows } from '../composition';
 import { requireRefineOperation } from '../refine/controls';
 import { authoredDomainOf, axisConfigOf } from '../refine/readers';
@@ -78,14 +79,6 @@ function shownAxisConfig(channel: EncodingChannel, axis: Axis) {
   if (channel.axis === false || channel.axis === null)
     throw new OperationRefusedError(`Show the ${AXIS_NAMES[axis]} first.`);
   return axisConfigOf(channel);
-}
-
-function swappedSort(channel: EncodingChannel | undefined): EncodingChannel | undefined {
-  if (!channel) return channel;
-  const sort = channel.sort;
-  if (sort === 'x' || sort === '-x') return { ...channel, sort: sort === 'x' ? 'y' : '-y' };
-  if (sort === 'y' || sort === '-y') return { ...channel, sort: sort === 'y' ? 'x' : '-x' };
-  return channel;
 }
 
 function tickCountInput(input: unknown) {

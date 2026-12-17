@@ -106,8 +106,11 @@ function commit(
   deps: CommandDeps,
   result: OperationResult,
   before: StudioProject,
-  group?: string,
-  label?: string,
+  {
+    group,
+    label,
+    acknowledgedNotice,
+  }: { group?: string; label?: string; acknowledgedNotice?: string } = {},
 ): void {
   if (!result.ok || result.project === before) return;
   deps.dispatch({
@@ -116,7 +119,8 @@ function commit(
     label: label ?? result.label,
     group,
   });
-  if (result.notice && group === undefined)
+  // A confirmation has already shown this notice. Keep any different warning from the commit.
+  if (result.notice && group === undefined && result.notice !== acknowledgedNotice)
     deps.dispatch({ type: 'noticeShown', message: result.notice, tone: 'info' });
 }
 
@@ -130,7 +134,7 @@ function commit(
 export function applyOperationResult(
   deps: CommandDeps,
   call: OperationCall,
-  group?: string,
+  { group, acknowledgedNotice }: { group?: string; acknowledgedNotice?: string } = {},
 ): OperationResult {
   const refusal = viewerRefusal(deps);
   if (refusal) return refusal;
@@ -142,7 +146,7 @@ export function applyOperationResult(
     applyOperation(project, call, OPERATION_CONTEXT, labelBefore),
   );
   logUnexpected(call.name, applied);
-  commit(deps, applied, project, group);
+  commit(deps, applied, project, { group, acknowledgedNotice });
   return applied;
 }
 
@@ -175,7 +179,7 @@ export function applyAssistantCall(
   const recordedLabel = existingLabel ?? assistantReplyLabel(applied.label);
   const nextHistory = recordOperation(history, applied.project, recordedLabel, group);
   if (nextHistory !== history) {
-    commit(deps, applied, project, group, recordedLabel);
+    commit(deps, applied, project, { group, label: recordedLabel });
     reply.recorded = split || nextHistory.group === baseGroup;
   }
   const ref = callRef(call, applied.project);
@@ -297,7 +301,7 @@ export function runOperations(
   report: OperationReport,
   label?: string,
 ): boolean {
-  const applied = applyBatchResult(deps, calls, label);
+  const applied = applyBatchResult(deps, calls, { label });
   if (!applied.ok) report(applied.message, applied);
   return applied.ok;
 }
@@ -309,7 +313,7 @@ export function runOperations(
 export function applyBatchResult(
   deps: CommandDeps,
   calls: readonly OperationCall[],
-  label?: string,
+  { label, acknowledgedNotice }: { label?: string; acknowledgedNotice?: string } = {},
 ): OperationResult {
   const refusal = viewerRefusal(deps);
   const project = deps.getState().history.present;
@@ -317,6 +321,6 @@ export function applyBatchResult(
     refusal ??
     applyWithBoundaries(project, () => applyOperations(project, calls, OPERATION_CONTEXT, label));
   logUnexpected(calls.map(({ name }) => name).join(', '), applied);
-  commit(deps, applied, project);
+  commit(deps, applied, project, { acknowledgedNotice });
   return applied;
 }

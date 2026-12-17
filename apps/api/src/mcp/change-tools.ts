@@ -187,6 +187,7 @@ async function previewChanges(
     'Preview only. No changes saved.',
     `Chart: ${id}`,
     `Base revision: ${current.revision}`,
+    ...applied.changes.flatMap((change) => (change.notice ? [change.notice] : [])),
   ];
   if (typeof preview === 'function') {
     const picture = await preview(project);

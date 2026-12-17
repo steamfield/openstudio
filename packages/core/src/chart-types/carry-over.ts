@@ -10,6 +10,7 @@ import { deriveChartType } from '../chart-type';
 import { encodingFields, encodingRows } from '../composition';
 import type { OperationName } from '../operations/types';
 import { chartOf, type SupportedSpec } from '../spec-kind';
+import { barRotation } from './bar-rotation';
 import { chartTypeMetadata } from './metadata';
 import { seriesField } from './shape';
 
@@ -31,21 +32,24 @@ export function carryOver(previous: SupportedSpec, next: SupportedSpec): Support
   if (!chart) return { ...next, a11y };
   const rows = encodingRows(next);
   const before = chartOf(previous);
+  const rotation = before && barRotation(before, chart, rows);
+  const notes = rotation ? rotation.annotations : before?.annotations;
   const carried = {
     ...chart,
     a11y,
-    annotations: before?.annotations?.filter((note) => annotationFits(note, chart, rows)),
+    annotations: notes?.filter((note) => annotationFits(note, chart, rows)),
   };
   if (before?.description !== undefined) carried.description = before.description;
   else delete carried.description;
-  carried.encoding = { ...chart.encoding };
+  carried.encoding = { ...(rotation?.encoding ?? chart.encoding) };
   const fields = new Set(encodingFields(next));
   const tooltip = before?.encoding.tooltip;
   const channels = Array.isArray(tooltip) ? tooltip : tooltip ? [tooltip] : [];
   const keptTooltip = channels.filter(({ field }) => fields.has(field));
   if (keptTooltip.length) carried.encoding.tooltip = keptTooltip;
   else delete carried.encoding.tooltip;
-  carried.encoding.color = carryColors(before?.encoding.color, chart.encoding.color, rows);
+  if (!rotation)
+    carried.encoding.color = carryColors(before?.encoding.color, chart.encoding.color, rows);
   return carryDocumentSettings(before, carried, rows);
 }
 

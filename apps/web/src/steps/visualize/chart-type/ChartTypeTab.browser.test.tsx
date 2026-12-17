@@ -275,6 +275,13 @@ test('a lossy gallery choice asks before removing a note and Undo restores it', 
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expect.element(undo).toHaveAccessibleDescription('Change chart type to Pie');
   await undo.click();
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification', exact: true })
+        .getByText('Removes the note “Keep this note”.', { exact: true }),
+    )
+    .not.toBeInTheDocument();
   expect(await readDocument(studio)).toEqual(before);
   await expect.element(preview(studio).getByText('Keep this note', { exact: true })).toBeVisible();
 });
@@ -453,4 +460,18 @@ test('canceling a suggested Donut leaves the original Bar and history intact', a
   await expect.element(dialog).not.toBeInTheDocument();
   expect(await readDocument(studio)).toEqual(before);
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+});
+
+test('a map tile warns before the geography picker and leaves the original chart until a set is applied', async () => {
+  const studio = await renderStudio({ hash: chartType, project: branchVisits() });
+  const before = await readDocument(studio);
+  await tile(studio, 'Tables and maps', 'Choropleth map').click();
+  const confirm = studio.getByRole('dialog', { name: 'Switch to Choropleth map?' });
+  await expect.element(confirm.getByText(/Removes the note “2,000 ahead of Valley”/)).toBeVisible();
+  await confirm.getByRole('button', { name: 'Use Choropleth map' }).click();
+  const picker = studio.getByRole('dialog', { name: 'Choose a geography for the map' });
+  await expect.element(picker).toBeVisible();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(picker).not.toBeInTheDocument();
+  expect(await readDocument(studio)).toEqual(before);
 });

@@ -33,7 +33,7 @@ function SourceGrid(): JSX.Element {
       columns={columns}
       onApply={apply}
       onApplyResult={(call) => applyOperationResult(commandDeps, call)}
-      onApplyBatch={(calls, label) => applyBatchResult(commandDeps, calls, label)}
+      onApplyBatch={(calls, label) => applyBatchResult(commandDeps, calls, { label })}
     />
   );
 }

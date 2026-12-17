@@ -495,7 +495,7 @@ it('does not attach an old callout to the same numbers in a different measure', 
   const rows = before.data.map((row) => ({ ...row, Renewals: row.Visits }));
   const result = chartOf(
     carryOver(before, {
-      ...before,
+      mark: 'bar',
       data: rows,
       encoding: {
         x: { field: 'Branch', type: 'nominal', sort: '-x' },
@@ -512,13 +512,14 @@ it('does not attach an old callout to the same numbers in a different measure', 
 
 it('omits a branch absent from the destination even when its value is still in range', () => {
   const before = chart(branchVisits());
+  if (!before.encoding.x || !before.encoding.y) throw Error('Expected axes');
   const rows = before.data.map((row) => ({
     ...row,
     Branch: row.Branch === 'Central' ? 'North' : row.Branch,
   }));
   const result = chartOf(
     carryOver(before, {
-      ...before,
+      mark: 'bar',
       data: rows,
       encoding: { x: before.encoding.y, y: before.encoding.x },
     }),
@@ -528,4 +529,27 @@ it('omits a branch absent from the destination even when its value is still in r
     x: { ...before.encoding.y, sort: '-y' },
     y: before.encoding.x,
   });
+});
+
+it('rotates reference lines and both range endpoints and keeps a manual branch order', () => {
+  const before = chart(branchVisits());
+  if (!before.encoding.y || !before.encoding.x) throw Error('Expected a category');
+  const order = ['Valley', 'Lake', 'West', 'Hill', 'Central'];
+  before.encoding.y.sort = order;
+  before.annotations = [
+    { type: 'refline', x: 5000, id: 'goal' },
+    { type: 'range', x1: 3200, x2: 6700, id: 'band' },
+  ];
+  const rotated = chartOf(
+    carryOver(before, {
+      mark: 'bar',
+      data: before.data,
+      encoding: { x: before.encoding.y, y: before.encoding.x },
+    }),
+  );
+  expect(rotated?.encoding.x?.sort).toEqual(order);
+  expect(rotated?.annotations).toEqual([
+    { type: 'refline', y: 5000, id: 'goal' },
+    { type: 'range', y1: 3200, y2: 6700, id: 'band' },
+  ]);
 });

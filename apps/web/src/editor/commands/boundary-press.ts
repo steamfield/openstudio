@@ -70,6 +70,8 @@ export interface BoundaryRunOptions {
   signal?: AbortSignal;
   /** Calls applied after `call` in the same undo step, labeled by `call`; all apply or none. */
   alsoApply?: readonly OperationCall[];
+  /** A warning the author already confirmed before choosing boundaries. */
+  acknowledgedNotice?: string;
 }
 
 /** What a press that may wait for map boundaries came to. */
@@ -152,7 +154,7 @@ export async function runOperationWithBoundaries(
   call: OperationCall,
   options: BoundaryRunOptions = {},
 ): Promise<BoundaryRun> {
-  const { signal, alsoApply = [] } = options;
+  const { signal, alsoApply = [], acknowledgedNotice } = options;
   const chartId = routedChartId();
   const presses = waitingOn(chartId);
   const key = JSON.stringify(alsoApply.length ? [call, ...alsoApply] : call);
@@ -177,8 +179,8 @@ export async function runOperationWithBoundaries(
   const open = { chartId: routedChartId(), project: deps.getState().history.present };
   if (!loadStillApplies(started, open)) return { status: 'dropped', reason: 'chart-changed' };
   const result = alsoApply.length
-    ? applyBatchResult(deps, [call, ...alsoApply])
-    : applyOperationResult(deps, call);
+    ? applyBatchResult(deps, [call, ...alsoApply], { acknowledgedNotice })
+    : applyOperationResult(deps, call, { acknowledgedNotice });
   return result.ok ? { status: 'applied' } : { status: 'refused', message: result.message };
 }
 

@@ -106,7 +106,7 @@ export interface EditorCommands {
     onRefused?: (message: string) => void,
   ): boolean;
   /** Applies the operation `call` for a dialog or field, which shows a refusal's message itself. */
-  applyInDialog(call: TypedOperationCall): OperationResult;
+  applyInDialog(call: TypedOperationCall, acknowledgedNotice?: string): OperationResult;
   /** Steps back one edit. */
   undo(): void;
   /** Steps forward one edit. */
@@ -241,7 +241,8 @@ function downloadProject(deps: CommandDeps): void {
 }
 
 function dialogCommands(deps: CommandDeps) {
-  const applyInDialog = (call: TypedOperationCall) => applyOperationResult(deps, call);
+  const applyInDialog = (call: TypedOperationCall, acknowledgedNotice?: string) =>
+    applyOperationResult(deps, call, { acknowledgedNotice });
   const dialogEdits: DocumentEdits = {
     applyInDialog,
     startNew(project, delimited = false) {
@@ -269,7 +270,7 @@ function dialogCommands(deps: CommandDeps) {
 export function createCommands(deps: CommandDeps): EditorCommands {
   return {
     ...dialogCommands(deps),
-    applyLive: (call, group) => applyOperationResult(deps, call, group).ok,
+    applyLive: (call, group) => applyOperationResult(deps, call, { group }).ok,
     closeEditGroup: (group) =>
       deps.dispatch(
         group === undefined ? { type: 'editGroupClosed' } : { type: 'editGroupClosed', group },
