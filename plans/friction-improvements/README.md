@@ -2,9 +2,9 @@
 
 ## Progress and next work
 
-**Next up is rank 8, [RFC 02 · QA 11](02-refresh.md#qa-11).** Preview the incoming data, field mappings, ignored columns and downstream effects before replacing the source. Carry the [map checks](04-map-repair.md#verification) into that preview. Then address changed headings and playback at ranks 9 and 10.
+**In progress at ranks 8–10, [RFC 02](02-refresh.md).** Preview the incoming data, field mappings, ignored columns and downstream effects before replacing the source. Carry the [map checks](04-map-repair.md#verification) into that preview. Then address changed headings and playback at ranks 9 and 10.
 
-As of 2026-12-17, **9 of 36 findings are done**. Of the rest, 25 are planned, Product 3 needs validation and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request.
+As of 2026-12-17, **9 of 36 findings are done**. Of the rest, 3 are in progress, 22 are planned, Product 3 needs validation and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request.
 
 | Completed | Verified behavior | Remaining work in this RFC |
 | --- | --- | --- |
@@ -55,9 +55,9 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 | 5 | [QA 18](../friction-report.md#18-an-agent-cannot-tell-the-author-exactly-what-will-leave-the-project) | AX | [03](03-publishing.md#qa-18) | Let agents inspect the fields readers receive. | Done · Compared four live revisions with the exported files. The optional 2024 download, missing selection and off state were distinct. |
 | 6 | [Product 8](../friction-report.md#product-8) | UX | [03](03-publishing.md#product-8) | Expose PNG and embed entry points together on a laptop. | Done · At 1280 × 800, keyboard navigation reached both sections. The 2× Social card matched the displayed filename and measured 2400 × 1260. |
 | 7 | [QA 5](../friction-report.md#5-map-repair-recommends-an-unweighted-mean-for-percentages) | UX | [04](04-map-repair.md#qa-5) | Explain equal row weights and preview Ohio at 50%. | Done · Ohio preview showed 50% with equal weights. The guide works through the 18% pooled rate. |
-| 8 | [QA 11](../friction-report.md#11-preview-your-data-commits-a-replacement-and-drops-incoming-fields) | UX + AX | [02](02-refresh.md#qa-11) | Preview extra and ignored columns without saving. | Planned |
-| 9 | [QA 2](../friction-report.md#2-a-mapped-replacement-can-label-2025-observations-as-2024) | UX + AX | [02](02-refresh.md#qa-2) | Show where 2025 values will land and let the author update the heading. | Planned |
-| 10 | [QA 14](../friction-report.md#14-refreshing-a-timed-chart-can-leave-its-saved-steps-unusable) | AX | [02](02-refresh.md#qa-14) | List every affected step and distinguish drawing from playback. | Planned |
+| 8 | [QA 11](../friction-report.md#11-preview-your-data-commits-a-replacement-and-drops-incoming-fields) | UX + AX | [02](02-refresh.md#qa-11) | Preview extra and ignored columns without saving. | In progress |
+| 9 | [QA 2](../friction-report.md#2-a-mapped-replacement-can-label-2025-observations-as-2024) | UX + AX | [02](02-refresh.md#qa-2) | Show where 2025 values will land and let the author update the heading. | In progress |
+| 10 | [QA 14](../friction-report.md#14-refreshing-a-timed-chart-can-leave-its-saved-steps-unusable) | AX | [02](02-refresh.md#qa-14) | List every affected step and distinguish drawing from playback. | In progress |
 | 11 | [QA 8](../friction-report.md#8-data-recognizes-units-that-the-visualization-loses) | UX | [05](05-first-chart.md#qa-8) | Keep percentage scale and currency legible in reader output. | Planned |
 | 12 | [QA 17](../friction-report.md#17-the-starter-chart-recommends-a-multi-select-that-is-actually-single-select) | UX + AX | [05](05-first-chart.md#qa-17) | Explain single-value Bar and offer the two-year Grouped bar. | Planned |
 | 13 | [QA 7](../friction-report.md#7-the-suggested-chart-can-answer-the-wrong-question) | UX + AX | [05](05-first-chart.md#qa-7) | Name the measure and avoid suggesting route identifiers as values. | Planned |

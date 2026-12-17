@@ -1,0 +1,50 @@
+# Plan: Review a data refresh before it changes the chart
+
+Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
+plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
+Started: 2026-12-17. Timebox: none. Landing branch: deliver/friction-refresh.
+Gate: `bun run gate`. Filtered tests: `bun run test -- <path>`, `bun test apps/api/tests/mcp`. Typecheck: `bun run typecheck`.
+Runner: plain commands and rr for CI shards.
+Worktree setup: `bun install --frozen-lockfile`.
+
+## Spec
+
+Complete [RFC 02](friction-improvements/02-refresh.md) ranks 8–10 in one release. The existing plan has had independent product and technical review. Keep the operation and project format. Refuse invalid inputs through existing operation errors. Save an intentionally broken draft only after disclosing the consequences.
+
+## Contracts
+
+[ReplacementInput and ReplacementReview](../packages/core/src/replacement-review.ts) connect source choices, operation results, the dialog and MCP. The assessment runs on the successfully applied candidate. A failed operation is already a refusal. Only the agent needs machine-readable confirmation codes. Map checks and reader policy come from the same functions that power Publish.
+
+## Phases
+
+### Phase 1: Review and confirm a replacement
+
+Demo: Replay loans, the two-state comparison and the two-filter story from RFC 02.
+Test cases: Keep a new field private, rename a period in one operation, reject conflicting choices, show ignored and removed columns, cancel without a write, repair a missing recipe input, refuse stale and mismatched confirmations, find missing series in more than one step and protect private predicates.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/core/src/replace-source.ts, packages/core/src/operations/, packages/core/src/replace-source.test.ts | RFC 02 | | Codex | pending | | Validated choices work on both operations |
+| b | M | apps/web/src/, e2e/ | RFC 02 | | Codex | pending | | The dialog shows effects and commits once |
+| c | M | apps/api/, docs/agents.md, docs/mcp-architecture.md | RFC 02 | | Codex | pending | | A preview never saves and risky changes require confirmation |
+| d | M | packages/core/src/replacement-review.ts, packages/core/src/replacement-review.test.ts, packages/core/src/sequence.ts, packages/core/src/sequence.test.ts | RFC 02 | | Codex | pending | | The same review handles both surfaces and every affected step |
+
+#### Lane a brief
+
+Parse keepExtra and renameMapped once. Exercise the existing rename logic, reserved and duplicate destinations, hidden data, source and publication settings, and OpenData credit. Removing validation or dropping references must fail a test.
+
+#### Lane b brief
+
+Use the real operation for files, paste and workbooks. Discard outdated choices and check the current project on commit. Require the heading decision, show a sample and the reader projection. Test cancellation, Undo and stale choices. Inspect the laptop layout for scrolling and clipped text.
+
+#### Lane c brief
+
+Pin preview and confirmation to chart and revision. Compare the exact codes after each application, including retries. Keep routine updates compatible. Test the store after invalid, missing and stale confirmation. Check protocol schemas and document the change.
+
+#### Lane d brief
+
+Inspect the current and proposed projects. Separate preparation, drawing and playback and check references before reporting engine failures. Exercise both sizes, repeated filters, point notes, private inputs and a repaired story. Check review output against the map and publication projections.
+
+## Log
+
+- Base 0d13a78f. One shared delivery worktree with disjoint file ownership. Test changes travel with each implementation so behavioral failures can be verified against the previous code.

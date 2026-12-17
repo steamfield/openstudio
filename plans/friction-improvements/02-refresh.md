@@ -2,7 +2,7 @@
 
 [Execution order and status](README.md) · QA 1 · QA 11 · QA 2 · QA 14
 
-**In progress.** [QA 1](#qa-1) is done. The [preparation check](../../packages/core/src/preparation.ts) keeps the last good picture available for editing and blocks stale output. Resume at rank 8 with [QA 11](#qa-11), then [QA 2](#qa-2) and [QA 14](#qa-14).
+**In progress.** [QA 1](#qa-1) is done. The [preparation check](../../packages/core/src/preparation.ts) keeps the last good picture available for editing and blocks stale output. [Delivery](../deliver-friction-refresh.md) is underway for [QA 11](#qa-11), [QA 2](#qa-2) and [QA 14](#qa-14).
 
 ## QA 1
 
