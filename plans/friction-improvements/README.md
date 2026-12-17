@@ -2,9 +2,9 @@
 
 ## Progress and next work
 
-**Next up is rank 7, [RFC 04 · QA 5](04-map-repair.md#qa-5).** Replace the recommendation to average percentages with a preview that explains equal row weights. The Ohio example gives 50% with equal weights and 18% when pooling disjoint samples. Then return to [RFC 02 · QA 11](02-refresh.md#qa-11) at rank 8 for the replacement preview.
+**Next up is rank 8, [RFC 02 · QA 11](02-refresh.md#qa-11).** Preview the incoming data, field mappings, ignored columns and downstream effects before replacing the source. Carry the [map checks](04-map-repair.md#verification) into that preview. Then address changed headings and playback at ranks 9 and 10.
 
-As of 2026-12-17, **6 of 36 findings are done**. Of the rest, 28 are planned, Product 3 needs validation and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6.
+As of 2026-12-17, **9 of 36 findings are done**. Of the rest, 25 are planned, Product 3 needs validation and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request.
 
 | Completed | Verified behavior | Remaining work in this RFC |
 | --- | --- | --- |
@@ -12,6 +12,7 @@ As of 2026-12-17, **6 of 36 findings are done**. Of the rest, 28 are planned, Pr
 | [02 · QA 1](02-refresh.md#qa-1) | A broken refresh blocks stale output. Reimport can repair the missing input. | [Replacement preview](02-refresh.md#qa-11), [changed headings](02-refresh.md#qa-2) and [playback checks](02-refresh.md#qa-14) at ranks 8–10 |
 | [07 · Product 1](07-marks.md#product-1) | Bar and Column retain compatible edits. The editor and MCP warn about losses. | [Text note inputs](07-marks.md#product-9) at rank 19 and [clicked marks](07-marks.md#product-2) at rank 26 |
 | [03 · QA 9, QA 18 and Product 8](03-publishing.md#verification) | Working downloads disclose hidden fields and generated IDs. Publish and MCP distinguish reader files. Three buttons move keyboard focus to the chosen output. | Complete |
+| [04 · QA 5, QA 6 and QA 12](04-map-repair.md#verification) | Match previews sums, averages and spelling edits. Publish and MCP distinguish matched names from regions with values. | Complete. A weight picker and persistent aliases remain outside this RFC. |
 
 After each delivery, update this summary, the [feedback tracker](#feedback-tracker) and the affected RFCs. Resume at the highest-ranked actionable item.
 
@@ -29,7 +30,7 @@ The size estimates cover the first change in each group. Small means a local cha
 | 2 | [02 · Replace data without publishing stale figures](02-refresh.md) | In progress | QA 1 · Medium | One broken filter can leave old figures in every output. Block stale results first, then add the larger replacement preview. |
 | 3 | [07 · Keep highlights and notes on the right mark](07-marks.md) | In progress | Product 1 · Small | One type change can discard a finished callout. Start by preserving compatible anchors in core. |
 | 4 | [03 · Choose a file and see what it contains](03-publishing.md) | Done | QA 9 · Small | The reader policy already exists. Showing it at download can prevent sharing hidden notes. |
-| 7 | [04 · Explain missing regions and repair duplicates](04-map-repair.md) | Planned | QA 5 · Small | Bad advice changes a survey result. Correct that first, then reuse the match report in Publish. |
+| 7 | [04 · Explain missing regions and repair duplicates](04-map-repair.md) | Done | QA 5 · Small | Bad advice changes a survey result. Correct that first, then reuse the match report in Publish. |
 | 11 | [05 · Show what the first chart measures](05-first-chart.md) | Planned | QA 8 · Small | A supported format corrects the percentage preset. Then fix misleading roles in the starter chart. |
 | 14 | [06 · Make table images and totals reconcile](06-table-output.md) | Planned | QA 3 · Medium | A cropped image can mislead readers. Column selection already exists in OpenChart, so Studio can ship it independently. |
 | 20 | [08 · Make agent setup and commands discoverable](08-agent-discovery.md) | Planned | QA 22 · Small | Describing the available commands removes repeated trial calls. Most clients can recover today without losing work. |
@@ -53,7 +54,7 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 | 4 | [QA 9](../friction-report.md#9-a-source-csv-can-send-hidden-notes-to-the-wrong-audience) | UX | [03](03-publishing.md#qa-9) | Identify hidden fields and generated IDs before a working CSV leaves Data. | Done · Monthly source retained Staff note and IDs. Reader CSV and embed contained only Month and Sales. |
 | 5 | [QA 18](../friction-report.md#18-an-agent-cannot-tell-the-author-exactly-what-will-leave-the-project) | AX | [03](03-publishing.md#qa-18) | Let agents inspect the fields readers receive. | Done · Compared four live revisions with the exported files. The optional 2024 download, missing selection and off state were distinct. |
 | 6 | [Product 8](../friction-report.md#product-8) | UX | [03](03-publishing.md#product-8) | Expose PNG and embed entry points together on a laptop. | Done · At 1280 × 800, keyboard navigation reached both sections. The 2× Social card matched the displayed filename and measured 2400 × 1260. |
-| 7 | [QA 5](../friction-report.md#5-map-repair-recommends-an-unweighted-mean-for-percentages) | UX | [04](04-map-repair.md#qa-5) | Explain equal row weights and preview Ohio at 50%. | Planned |
+| 7 | [QA 5](../friction-report.md#5-map-repair-recommends-an-unweighted-mean-for-percentages) | UX | [04](04-map-repair.md#qa-5) | Explain equal row weights and preview Ohio at 50%. | Done · Ohio preview showed 50% with equal weights. The guide works through the 18% pooled rate. |
 | 8 | [QA 11](../friction-report.md#11-preview-your-data-commits-a-replacement-and-drops-incoming-fields) | UX + AX | [02](02-refresh.md#qa-11) | Preview extra and ignored columns without saving. | Planned |
 | 9 | [QA 2](../friction-report.md#2-a-mapped-replacement-can-label-2025-observations-as-2024) | UX + AX | [02](02-refresh.md#qa-2) | Show where 2025 values will land and let the author update the heading. | Planned |
 | 10 | [QA 14](../friction-report.md#14-refreshing-a-timed-chart-can-leave-its-saved-steps-unusable) | AX | [02](02-refresh.md#qa-14) | List every affected step and distinguish drawing from playback. | Planned |
@@ -62,8 +63,8 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 | 13 | [QA 7](../friction-report.md#7-the-suggested-chart-can-answer-the-wrong-question) | UX + AX | [05](05-first-chart.md#qa-7) | Name the measure and avoid suggesting route identifiers as values. | Planned |
 | 14 | [QA 3](../friction-report.md#3-the-table-image-shows-one-page-and-totals-every-page) | UX | [06](06-table-output.md#qa-3) | Export all rows and disclose the columns visible at the chosen width. | Planned |
 | 15 | [QA 4](../friction-report.md#4-totals-treat-every-number-as-additive) | UX + AX | [06](06-table-output.md#qa-4) | Choose Trips alone for totals and state which rows count. | Planned |
-| 16 | [QA 6](../friction-report.md#6-a-map-can-match-every-place-name-and-still-omit-a-state) | UX + AX | [04](04-map-repair.md#qa-6) | Report colored regions separately from matched names. | Planned |
-| 17 | [QA 12](../friction-report.md#12-the-duplicate-place-fix-fails-when-two-spellings-name-one-region) | UX + AX | [04](04-map-repair.md#qa-12) | Normalize Texas and TX before summing to 53. | Planned |
+| 16 | [QA 6](../friction-report.md#6-a-map-can-match-every-place-name-and-still-omit-a-state) | UX + AX | [04](04-map-repair.md#qa-6) | Report colored regions separately from matched names. | Done · Editor and MCP showed four, five and six regions with values. Verified the PNG, legend, accessible labels and CSV. |
+| 17 | [QA 12](../friction-report.md#12-the-duplicate-place-fix-fails-when-two-spellings-name-one-region) | UX + AX | [04](04-map-repair.md#qa-12) | Normalize Texas and TX before summing to 53. | Done · Texas and TX became 53. Cancel, Undo and reopen worked. A refresh exposed both spellings again in Publish and MCP. |
 | 18 | [QA 19](../friction-report.md#19-phone-is-a-different-proof-depending-on-the-tool) | AX | [01](01-mcp-checks.md#qa-19) | Make Phone checks and renders reproducible for the same view. | Planned |
 | 19 | [Product 9](../friction-report.md#product-9) | AX | [07](07-marks.md#product-9) | Accept a point note without a meaningless axis. | Planned |
 | 20 | [QA 22](../friction-report.md#22-operation-discovery-makes-a-simple-edit-expensive) | AX | [08](08-agent-discovery.md#qa-22) | List operation areas up front and give relevant preview errors. | Planned |
@@ -96,7 +97,7 @@ OpenChart 9.18.1 is installed. All three issue reproductions failed on 9.18.0 an
 
 | Issue | Affected check | Work that stays in OpenStudio |
 | --- | --- | --- |
-| [#212 · Map coverage in alt text](https://github.com/tryopendata/openchart/issues/212) | RFC 04, QA 6 | Match repair, partial coverage policy and Publish warnings |
+| [#212 · Map coverage in alt text](https://github.com/tryopendata/openchart/issues/212) | RFC 04, QA 6 | [Verified](04-map-repair.md#verification) · Partial coverage stays publishable. Match and Publish flag duplicates. |
 | [#213 · Missing total label](https://github.com/tryopendata/openchart/issues/213) | RFC 06, QA 4 | Choose totals with existing per-column settings. Decide which rows a static file includes. |
 | [#214 · Placement loses focus](https://github.com/tryopendata/openchart/issues/214) | RFC 07, Product 2 | Use the clicked datum for highlighting and decide how a note attaches. |
 
