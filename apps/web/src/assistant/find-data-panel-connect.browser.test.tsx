@@ -7,6 +7,7 @@ import { CONNECT_CALLBACK, CONNECT_RESUME, CONNECT_SESSION } from '../opendata/c
 import { openStore } from '../store/open-store';
 import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdAutosave } from '../test/autosave';
+import { renameDocument } from '../test/document-menu';
 import {
   buildFindDataChart,
   findDataKeys,
@@ -436,9 +437,8 @@ it('a failed chart flush keeps the OpenData handoff in this tab without saving c
   const studio = await buildFindDataChart();
   holdAutosave();
   failChartWrites();
-  await studio.getByRole('link', { name: 'Visualize', exact: true }).click();
-  await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
-  await studio.getByRole('textbox', { name: 'Title', exact: true }).fill('Unsaved OpenData chart');
+  // A draft can be renamed before import. Annotation controls need real rows.
+  await renameDocument(studio, 'Unsaved OpenData chart');
   await expect
     .element(
       studio.getByRole('button', { name: 'Unsaved OpenData chart, document menu', exact: true }),
