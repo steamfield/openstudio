@@ -23,3 +23,12 @@ Check the toolbar and Layout with a Bar, a supported Line, a layered chart and a
 The [design guide](../../DESIGN.md) sets a laptop target with horizontal scrolling below 1024 px. The audit measured Search beginning beyond the document width at 390 px. The document width alone cannot establish whether a nested scroll area exposes it. The original reviewer disagreed with treating mobile reflow as required.
 
 Defer phone authoring under the current [testing policy](../../.claude/rules/testing.md). Retain the 390 px observation in the audit. Reopen it if the supported editor width changes. As part of Product 7, check Search, import, Visualize, the next step and the route back to Charts by pointer and keyboard at the supported 1024 px minimum. Treat an unreachable control there as a laptop defect. Keep Phone tests for the visualization and exported file.
+
+## Verification
+
+**Products 7 and 10 passed manual QA.** See the [delivery log](../deliver-friction-navigation.md) for regression coverage and the release checks. QA 21 stays deferred while the minimum editor width is 1024 px.
+
+- At 1024 × 800 and 1280 × 800, with the inspector on either side, highlighting Central kept the Visualize tabs and Proceed in view. Layout opened directly by keyboard and pointer. Applying Broadsheet and then undoing twice restored the original chart. Moving the inspector alone changed neither the project download nor the PNG, compared byte for byte.
+- At both sizes, Search, Create chart, Import data, Visualize, Proceed and the link back to Charts were reachable. The new menu label fit alongside a long document title. The toolbar explanation fit in the viewport and Escape returned focus to Sequence info.
+- A Bar and an imported layered line explained the single-panel line requirement. A Bar still accepted the Subtle entrance effect. Both launchers on a supported line opened creation and respected reduced motion. A saved sequence with a missing point still opened for inspection, editing and removal. The regression tests also cover a missing series, a logarithmic axis and a saved sequence on an imported table.
+- The modern and legacy MCP clients both saw the requirements and the entrance alternative in `list_operations`. The Bar refused `sequence.set`. Previewing `layout.setMotion` left the saved revision unchanged.

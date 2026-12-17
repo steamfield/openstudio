@@ -50,6 +50,8 @@ The panel currently scrolls the tab row offscreen. The toolbar checks only the l
 
 QA 21 stays deferred until the editor supports phone authoring.
 
+Profile large-chart edits if editor latency becomes an issue. A cheap engine-supported eligibility check could avoid cloning the rows for unsupported charts.
+
 ## Evidence before integration
 
 The T3 isolated branches use the shared base 5ff3ec38. The landing branch holds the additional read-only tests at 00dfd2f7. Check ownership relative to the common base before merging each branch. The integrated run repeats both sets of tests.
@@ -69,3 +71,18 @@ At 1024 × 800 and 1280 × 800, the five-branch Bar retained identical project a
 Accepted a57a1114 with three integration changes. The editor selector supplies the base specification. Both launchers share the eligibility result for it, and the dialog remains lazy. SequenceLauncher owns the field and its explanation so a map or table without a sequence skips the capability check. Saved sequences retain their toolbar controls even when the imported base is a table.
 
 The first integrated tests failed on a Bar, a layered line, a logarithmic axis and a saved story on a table. A Bar and an imported layered line now explain the single-panel line requirement, a missing series gets field guidance, and other failures keep the engine remedy. The six related files passed all 33 cases and typecheck passed. Reverting each launcher guard and the pinned panel or Social body individually broke its regression test.
+
+### Integrated checks
+
+Manually exercised the local editor and MCP server at both laptop sizes. The [RFC verification](friction-improvements/11-editor-navigation.md#verification) records the routes and outcomes. The project and PNG were identical before and after docking at 1,945 and 69,721 bytes respectively. Focus returned after dismissing the toolbar explanation. Both entry points on the monthly line opened with reduced motion. The saved story still exposed Edit view and Confirm removal. Neither route raised a browser error.
+
+All six changed sequence cases passed individually after failing on the previous guidance or missing controls. The test layout check passed eight cases and the embed manifest and gzip budget passed five.
+
+### Review and release checks
+
+The Opus review of 5ff3ec38 through dd9e333c found no blockers. Two suggestions received separate checks.
+
+- Keep the engine as the authority for eligibility. It already refuses non-line marks before compiling. Adding a second list of supported marks to the editor could diverge when the engine changes. A shared weak cache limits the clone to once per distinct base specification across the two launchers. Cloning a synthetic four-field, 20,000-row chart took a median 5 ms over 11 samples in local Chromium. Track large-chart edit costs as a follow-up.
+- Keep the short explanation for an author considering a new sequence. A saved sequence bypasses that explanation entirely and opens the existing dialog, which shows the specific engine error and remedy. The two messages cannot appear for the same saved state. Tests pin the messages before and after removal.
+
+Nine of ten distributed gate jobs passed. The shell test was still checking whether the outer inspector could scroll. The new built-editor check turns the wheel over Refine, verifies that the body moved, and compares both the tab row and footer geometry. It still checks page height on all three steps. Reverting the inspector to outer scrolling left the panel at zero and failed the new check. Restoring the change passed the case alone.
