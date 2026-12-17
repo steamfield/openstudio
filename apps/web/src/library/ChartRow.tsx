@@ -69,6 +69,7 @@ export function ChartRow({
         </a>
         <span className="type-caption flex flex-wrap items-center gap-x-3 text-muted">
           {meta.typeLabel}
+          {meta.pendingData && <Badge>Waiting for data</Badge>}
           {recent && <Badge>{RECENT_BADGES[recent]}</Badge>}
         </span>
       </div>

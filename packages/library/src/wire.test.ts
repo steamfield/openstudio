@@ -3,7 +3,7 @@
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { ThemeFormatError } from '@openstudio/core/theme/parse';
 import { describe, expect, it } from 'vitest';
-import { chartFixture } from '../test/chart-fixtures';
+import { chartFixture, pendingChartFixture } from '../test/chart-fixtures';
 import { tokenHolder } from '../test/store-token';
 import { AssistantRecordError } from './assistant-record';
 import {
@@ -137,6 +137,19 @@ describe('store failures on the wire', () => {
   });
 });
 
+it('rebuilds a stale write whose current chart is waiting for data, keeping the flag', () => {
+  const current = pendingChartFixture().meta;
+  const wire = statusFor(new StaleWriteError('Changed outside the editor.', current), {
+    conditional: true,
+  });
+  if (!wire) throw new Error('Expected wire mapping');
+  const { status, ...failure } = wire;
+  const rebuilt = errorFor(status, { error: { ...failure, requestId: 'pending' } });
+  expect(rebuilt).toBeInstanceOf(StaleWriteError);
+  expect(rebuilt).toMatchObject({ current });
+  expect(current.pendingData).toBe(true);
+});
+
 it('rebuilds a 404 from the id rather than the server message', () => {
   const error = errorFor(404, {
     error: {
@@ -173,6 +186,16 @@ it.each([
         code: 'precondition_failed',
         message: 'Wrong current',
         current: { ...chartFixture().meta, status: 'unknown' },
+      },
+    },
+  ],
+  [
+    412,
+    {
+      error: {
+        code: 'precondition_failed',
+        message: 'Wrong current',
+        current: { ...pendingChartFixture().meta, pendingData: 'yes' },
       },
     },
   ],

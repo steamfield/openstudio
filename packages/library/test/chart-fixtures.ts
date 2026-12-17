@@ -1,3 +1,4 @@
+import { pendingTableProject } from '@openstudio/core/new-chart';
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { recordFor } from '../src/chart-record';
@@ -24,5 +25,15 @@ export function chartFixture(
       ...fields,
     },
     body: raw,
+  };
+}
+
+/** A store-ready record of the identity-only table a find-data request starts, waiting for data. */
+export function pendingChartFixture(id = 'chart-1', title = 'HUD Fair Market Rents'): ChartRecord {
+  const project = pendingTableProject(title);
+  const body = serializeProject(project);
+  return {
+    meta: { ...recordFor(project, null, 100), id, bytes: new TextEncoder().encode(body).length },
+    body,
   };
 }
