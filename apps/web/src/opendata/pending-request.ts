@@ -1,21 +1,29 @@
 /**
  * Keeps a chart's find-data request in this tab's storage, so reopening the chart in the same
  * tab can offer to resume it. Each entry names the library and the signed-in owner it belongs
- * to; an entry read under another owner or library is removed without being shown.
+ * to; an entry read under another owner or library is removed without being shown. The owner is
+ * worked out in `pending-owner.ts`.
  */
-import type { StoreLocation } from '@openstudio/library/location';
 import { CONNECT_RESUME } from './connect-names';
 import { FIND_DATA_RESUME_KEY, type FindDataRequest, isFindDataRequest } from './request';
 
 const PREFIX = 'openstudio-opendata-pending:';
+/** The served library's owner the tab last opened for, to check the sign-in return paths. */
+const OWNER_KEY = 'openstudio-opendata-pending-owner';
+/** The owner of a library without a session token. */
+export const LOCAL_OWNER = 'local';
 
-/** Whose pending request this is: one chart, in one library, for one signed-in owner. */
-export interface PendingScope {
-  chartId: string;
+/** Whose searches these are: one library, for one signed-in owner. */
+export interface PendingOwner {
   /** The library, as `browser`, `folder:<path>` or `server:<host>`. */
   library: string;
   /** A one-way digest of the library's session token, or `local` when it has none. */
   owner: string;
+}
+
+/** Whose pending request this is: one chart, in one library, for one signed-in owner. */
+export interface PendingScope extends PendingOwner {
+  chartId: string;
 }
 
 /** What tab storage holds for a chart. */
@@ -31,35 +39,6 @@ interface StoredEntry {
   library: string;
   owner: string;
   request: FindDataRequest;
-}
-
-/**
- * The scope for `chartId` in the library at `location`. The owner is a SHA-256 digest of the
- * session token, so the token itself never reaches storage; in accounts mode the token is the
- * session's, so signing out or in as someone else changes the owner. Returns null when the
- * owner cannot be verified because this page has no Web Crypto (an insecure origin).
- */
-export async function pendingScope(
-  chartId: string,
-  location: StoreLocation,
-  token: string | null,
-): Promise<PendingScope | null> {
-  const library =
-    location.kind === 'browser'
-      ? 'browser'
-      : location.kind === 'folder'
-        ? `folder:${location.path}`
-        : `server:${location.host}`;
-  if (!token) return location.kind === 'server' ? null : { chartId, library, owner: 'local' };
-  if (!globalThis.crypto?.subtle) return null;
-  const digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(`openstudio-pending-owner:${token}`),
-  );
-  const owner = Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, '0'),
-  ).join('');
-  return { chartId, library, owner };
 }
 
 /**
@@ -88,7 +67,7 @@ export function readPendingRequest(scope: PendingScope): PendingRead {
     let read: PendingRead = { kind: 'none' };
     for (const key of pendingKeys()) {
       const entry = parseEntry(sessionStorage.getItem(key));
-      const theirs = entry && (entry.owner !== scope.owner || entry.library !== scope.library);
+      const theirs = entry && !sameOwner(entry, scope);
       // An unreadable entry can't show whose it is, so it goes too.
       if (!entry || theirs) sessionStorage.removeItem(key);
       if (key === own)
@@ -114,6 +93,35 @@ export function forgetPendingRequest(chartId: string): void {
   }
 }
 
+/**
+ * Removes every search this tab holds for another owner or library, and entries it cannot read.
+ * The two sign-in return paths name no owner, so they go when the tab last opened a served
+ * library for someone else. Only a served library leaves a note of its owner: a browser library
+ * has one owner. Never throws for refused storage.
+ */
+export function claimPendingSearches(owner: PendingOwner): void {
+  try {
+    for (const key of pendingKeys()) {
+      const entry = parseEntry(sessionStorage.getItem(key));
+      if (!entry || !sameOwner(entry, owner)) sessionStorage.removeItem(key);
+    }
+    const marker = sessionStorage.getItem(OWNER_KEY);
+    const last = marker === null ? null : ownerOf(parseJson(marker));
+    if (marker !== null && (!last || !sameOwner(last, owner))) {
+      sessionStorage.removeItem(CONNECT_RESUME);
+      sessionStorage.removeItem(FIND_DATA_RESUME_KEY);
+    }
+    if (owner.owner === LOCAL_OWNER) sessionStorage.removeItem(OWNER_KEY);
+    else
+      sessionStorage.setItem(
+        OWNER_KEY,
+        JSON.stringify({ library: owner.library, owner: owner.owner }),
+      );
+  } catch (cause) {
+    if (!(cause instanceof DOMException)) throw cause;
+  }
+}
+
 /** Clear this session's private searches, including the two sign-in return paths. */
 export function forgetPendingSearches(): void {
   try {
@@ -133,25 +141,36 @@ function pendingKeys(): string[] {
   return keys;
 }
 
-function parseEntry(text: string | null): StoredEntry | null {
-  if (text === null) return null;
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch (cause) {
-    if (cause instanceof SyntaxError) return null;
-    throw cause;
-  }
+function sameOwner(a: PendingOwner, b: PendingOwner): boolean {
+  return a.owner === b.owner && a.library === b.library;
+}
+
+function ownerOf(value: unknown): PendingOwner | null {
   if (
     !value ||
     typeof value !== 'object' ||
     !('library' in value) ||
     typeof value.library !== 'string' ||
     !('owner' in value) ||
-    typeof value.owner !== 'string' ||
-    !('request' in value) ||
-    !isFindDataRequest(value.request)
+    typeof value.owner !== 'string'
   )
     return null;
-  return { library: value.library, owner: value.owner, request: value.request };
+  return { library: value.library, owner: value.owner };
+}
+
+function parseJson(text: string | null): unknown {
+  if (text === null) return null;
+  try {
+    return JSON.parse(text);
+  } catch (cause) {
+    if (cause instanceof SyntaxError) return null;
+    throw cause;
+  }
+}
+
+function parseEntry(text: string | null): StoredEntry | null {
+  const value = parseJson(text);
+  const owner = ownerOf(value);
+  if (!owner || !value || typeof value !== 'object' || !('request' in value)) return null;
+  return isFindDataRequest(value.request) ? { ...owner, request: value.request } : null;
 }

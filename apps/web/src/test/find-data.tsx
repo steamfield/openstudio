@@ -17,11 +17,8 @@ import { writeModelChoice } from '../assistant/model-choice';
 import { useAssistant } from '../assistant/useAssistant';
 import { type EditorApi, EditorProvider, useEditor } from '../editor/EditorProvider';
 import type { DatasetSummary, QueryResult } from '../opendata/client';
-import {
-  forgetPendingRequest,
-  pendingScope,
-  readPendingRequest,
-} from '../opendata/pending-request';
+import { pendingOwner } from '../opendata/pending-owner';
+import { forgetPendingRequest, readPendingRequest } from '../opendata/pending-request';
 import { FIND_DATA_STATE_KEY, type FindDataRequest } from '../opendata/request';
 import { importedFromResult } from '../opendata/rows';
 import type { ProposedData } from '../opendata/tools';
@@ -292,9 +289,12 @@ export async function sendSessionFindData(studio: { read(): { session: Assistant
  * design, removes it, and returns everything else tab storage still holds.
  */
 export async function tabStorageBesideKeptSearch(chartId: string): Promise<Record<string, string>> {
-  const scope = await pendingScope(chartId, { kind: 'browser' }, null);
-  if (!scope) throw new Error('A browser library always has a scope.');
-  expect(readPendingRequest(scope)).toEqual({ kind: 'found', request: FIND_REQUEST });
+  const owner = await pendingOwner({ kind: 'browser' }, null);
+  if (!owner) throw new Error('A browser library always has an owner.');
+  expect(readPendingRequest({ chartId, ...owner })).toEqual({
+    kind: 'found',
+    request: FIND_REQUEST,
+  });
   forgetPendingRequest(chartId);
   return Object.fromEntries(Object.entries(sessionStorage));
 }

@@ -7,6 +7,8 @@ import { chartHash } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
 import { createChart } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
+import { keepOpeningSearch } from '../opendata/pending-owner';
+import { FIND_DATA_STATE_KEY } from '../opendata/request';
 
 /** Whether `cause` is a refusal of the author's file or text, with a message written to be shown. */
 export function isRefusal(cause: unknown): cause is Error {
@@ -19,7 +21,7 @@ export function isRefusal(cause: unknown): cause is Error {
 
 /** Saves new charts one at a time and reports the pending state and the last failure. */
 export function useStartChart() {
-  const { store, unavailableReason, location: storeLocation } = useChartStore();
+  const { store, unavailableReason, location: storeLocation, pendingOwner } = useChartStore();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
   const saving = useRef(false);
@@ -55,6 +57,12 @@ export function useStartChart() {
       if (!project || !isCurrent()) return undefined;
       const chart = await createChart(store, project, Date.now(), storeLocation);
       if (isCurrent()) {
+        keepOpeningSearch(
+          pendingOwner,
+          chart.id,
+          project,
+          options.historyState?.[FIND_DATA_STATE_KEY],
+        );
         location.hash = chartHash(chart.id, { name: 'data' });
         // The hash change starts a new history entry, so its state is set only after it.
         const openingState = {

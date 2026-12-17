@@ -6,10 +6,14 @@ import { createContext, type ReactNode, useContext, useEffect, useState } from '
 import { bootstrapLibrary } from '../charts/bootstrap';
 import { startEventsStream } from '../charts/events-stream';
 import { announceFolderChanged, onFolderChanged, onLibraryChange } from '../charts/library-events';
+import { openSessionOwner, type SessionOwner } from '../opendata/pending-owner';
 import { forgetPendingRequest, forgetPendingSearches } from '../opendata/pending-request';
 import { Button, Notice } from '../ui';
 
-type LibraryStore = Awaited<ReturnType<typeof bootstrapLibrary>>;
+type LibraryStore = Awaited<ReturnType<typeof bootstrapLibrary>> & {
+  /** Who this page's private data searches belong to; null when that cannot be verified. */
+  pendingOwner: SessionOwner | null;
+};
 
 const StoreContext = createContext<LibraryStore | null>(null);
 
@@ -61,16 +65,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       onVersionChange: () => {
         if (active) setUpdatedElsewhere(true);
       },
-    }).then(
-      (result) => {
-        if (active) setLibrary(result);
-      },
-      // A guard: openStore falls back to memory and later steps are caught, so no known state gets here.
-      (cause: unknown) => {
-        console.error('Could not open the chart library.', cause);
-        if (active) setFailed(true);
-      },
-    );
+    })
+      .then(async (result) => {
+        // Before any screen renders, so none can show another owner's search.
+        const pendingOwner = await openSessionOwner(result);
+        return { ...result, pendingOwner };
+      })
+      .then(
+        (result) => {
+          if (active) setLibrary(result);
+        },
+        // A guard: openStore falls back to memory and later steps are caught, so no known state gets here.
+        (cause: unknown) => {
+          console.error('Could not open the chart library.', cause);
+          if (active) setFailed(true);
+        },
+      );
     return () => {
       active = false;
     };
