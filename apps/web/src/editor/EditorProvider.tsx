@@ -337,7 +337,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
   );
   const commands = useMemo(() => createCommands(commandDeps), [commandDeps]);
   useFirstSuggestion(session, commands, state.history.present.spec);
-  useFindDataRequest(session, dispatch);
+  useFindDataRequest(session, dispatch, chartId, state);
   const derived = useDerivedValues(state, route);
   const api: EditorApi = {
     ...commands,

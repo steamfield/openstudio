@@ -17,6 +17,11 @@ import { writeModelChoice } from '../assistant/model-choice';
 import { useAssistant } from '../assistant/useAssistant';
 import { type EditorApi, EditorProvider, useEditor } from '../editor/EditorProvider';
 import type { DatasetSummary, QueryResult } from '../opendata/client';
+import {
+  forgetPendingRequest,
+  pendingScope,
+  readPendingRequest,
+} from '../opendata/pending-request';
 import { FIND_DATA_STATE_KEY, type FindDataRequest } from '../opendata/request';
 import { importedFromResult } from '../opendata/rows';
 import type { ProposedData } from '../opendata/tools';
@@ -218,6 +223,8 @@ export async function renderFindDataSession({
     await cleanup();
     await Promise.all([deleteDB(LIBRARY_DB), deleteDB(THEMES_DB)]);
     localStorage.clear();
+    // A draft's search is kept in tab storage; drop it so the next test starts with none.
+    sessionStorage.clear();
     history.replaceState(null, '', location.pathname);
   });
   return {
@@ -247,9 +254,13 @@ export async function renderFindDataSession({
 }
 
 /** Starts at the actual public-data page, so the app sets history.state after changing the hash. */
-export async function buildFindDataChart() {
+export async function buildFindDataChart({ charts }: { charts?: StudioProject[] } = {}) {
   const { renderStudio } = await import('./studio');
-  const studio = await renderStudio({ hash: '#/new/find', viewport: { width: 1280, height: 900 } });
+  const studio = await renderStudio({
+    hash: '#/new/find',
+    viewport: { width: 1280, height: 900 },
+    ...(charts ? { charts } : {}),
+  });
   await studio.getByRole('textbox', { name: 'Search public data', exact: true }).fill(QUESTION);
   await studio.getByRole('button', { name: 'Search', exact: true }).click();
   await studio.getByRole('button', { name: 'Use this dataset', exact: true }).click();
@@ -274,4 +285,16 @@ export async function sendSessionFindData(studio: { read(): { session: Assistant
   await expect.poll(() => studio.read().session.view().readOnly).toBe(false);
   await expect.poll(() => studio.read().session.view().findData?.needs).toBe('send');
   studio.read().session.sendFindData(studio.read().session.view().findData?.request.question ?? '');
+}
+
+/**
+ * Checks that the tab kept `chartId`'s original search, as a draft waiting for data does by
+ * design, removes it, and returns everything else tab storage still holds.
+ */
+export async function tabStorageBesideKeptSearch(chartId: string): Promise<Record<string, string>> {
+  const scope = await pendingScope(chartId, { kind: 'browser' }, null);
+  if (!scope) throw new Error('A browser library always has a scope.');
+  expect(readPendingRequest(scope)).toEqual({ kind: 'found', request: FIND_REQUEST });
+  forgetPendingRequest(chartId);
+  return Object.fromEntries(Object.entries(sessionStorage));
 }
