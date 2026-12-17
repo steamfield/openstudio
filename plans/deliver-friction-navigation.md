@@ -1,0 +1,50 @@
+# Plan: Keep chart settings and motion within reach
+
+Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
+plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
+Started: 2026-12-17. Timebox: none. Landing branch: deliver/friction-navigation.
+Gate: `rr gate`. Filtered tests: `bun run test -- <path>` and `bun test apps/api/tests/mcp/inspect-tools.test.ts`. Typecheck: `bun run typecheck`.
+Runner: plain commands and rr vitest-ci. Worktree setup: `bun install --frozen-lockfile`.
+
+## Spec
+
+Deliver [RFC 11](friction-improvements/11-editor-navigation.md), ranks 31 and 32, as one editor change. The RFC already received product and technical review. Keep QA 21 deferred. Do the laptop check at the supported minimum. QA 13 requires connected accounts. Annual continuity in QA 15 is independent.
+
+## Contracts
+
+Base 5ff3ec38. Retain the browser preferences and the chart undo boundary. Arrange panels moves the workspace. Layout edits the chart. Keep controls reachable by pointer and keyboard, with the inspector on either side.
+
+Use OpenChart sequenceCapability on a clone of the current base spec. Keep the full editor lazy. An unsupported chart gets guidance before the steps dialog. A saved story always keeps its editing path, including after refresh broke its playback. Keep the existing operation refusals for invalid sequences. No automatic conversion, new state on disk or extra calls to providers. The landing branch owns the agent operation description, docs, integration and verification. Agent guidance belongs at discovery, with precise engine refusals already returned on a write.
+
+## Phases
+
+### Phase 1: Reach chart settings and choose a supported animation
+
+Demo: Open a Bar, highlight Central and switch to Layout. Choose Broadsheet and see the Motion options. Open a line with dates and series and choose Animate.
+
+Test cases:
+- At 1280 by 800 scroll to Central's highlight in Refine. Layout stays reachable and Broadsheet opens. Confirm both sides and the 1024 minimum by eye. Existing docking, reload, reveal and Undo cases stay green.
+- A Bar has an inline explanation in Layout and a keyboard-accessible explanation in the toolbar. Neither opens Steps or makes an edit. Motion still works.
+- Reject a line with missing series and a layered chart. Keep direct creation for a supported line and preserve repair and removal for saved steps. Preserve reduced motion, Social and non-chart behavior.
+- MCP list_operations explains the same eligibility and entrance alternative. Existing operation and playback refusal cases stay green.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/web/src/editor/TopBar.tsx, apps/web/src/editor/Shell.tsx, apps/web/src/ui/Tabs.tsx, apps/web/src/steps/visualize/VisualizeStep.tsx, apps/web/src/editor/panel-layout.browser.test.tsx, e2e/assistant-lazy.spec.ts | contracts, DESIGN.md | apps/web/src/editor/navigation.browser.test.tsx | opus | pending | | Docking, scroll and keyboard cases pass |
+| b | M | apps/web/src/editor/SequenceLauncher.tsx, apps/web/src/editor/CanvasToolbar.tsx, apps/web/src/editor/SequenceSteps.tsx, apps/web/src/steps/visualize/layout/LayoutTab.tsx, apps/web/src/editor/SequenceSteps.browser.test.tsx, apps/web/src/editor/SequenceLauncher.browser.test.tsx, apps/web/src/editor/SequenceViewEditor.browser.test.tsx | contracts, packages/core/src/sequence.ts | apps/web/src/editor/history.browser.test.tsx | opus | pending | | Supported, unsupported and saved paths pass |
+
+#### Lane a brief
+
+Rename the top menu and trigger to Arrange panels. Keep Layout in Visualize. Confine scrolling to the body, preserving tab state, keyboard, reveal, Social scope, Publish and the footer. Keep other tab sets unchanged. No new persistence. Test ordinary and keyboard access after scrolling, moving and hiding. Update both old button locators. Revert the name and the scroll fix separately to prove the tests. Run bun run test -- panel-layout panel-reveal navigation.browser ui/actions and bun run typecheck. Inspect at 1024 and 1280 for clipping, overlap and unreachable controls during integration.
+
+#### Lane b brief
+
+Replace the toolbar heuristic and unsupported Create sequence with the engine decision. Keep Steps and Edit steps for saved stories. On an ineligible chart explain inline by Motion, and offer a keyboard-accessible Sequence info popover in the toolbar using the existing Popover. Explain a single-panel line needs dates, numeric values and a color series. Direct authors to Layout and Motion for an entrance effect. Do not promise conversion. Keep tables, maps and Social behavior. Preserve all dialog defenses for saved or changing projects. Revert toolbar, Layout and saved-sequence guards separately. Run bun run test -- SequenceSteps SequenceLauncher SequenceViewEditor history.browser and bun run typecheck. Verify controls and wrapping at both laptop sizes during integration.
+
+## Log
+
+The panel currently scrolls the tab row offscreen. The toolbar checks only the line mark and temporal axis, while Layout offers Create sequence for every chart. The existing Step editor delegates eligibility to OpenChart. Captured both laptop sizes before edits.
+
+## Follow-ups
+
+QA 21 stays deferred until the editor supports phone authoring.
