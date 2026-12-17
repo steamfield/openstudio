@@ -225,23 +225,30 @@ test('removing a sequence names the temporary notes and waits for confirmation',
   await expect.element(dialog.getByText('April low', { exact: true })).toBeVisible();
 });
 
-test('choosing None on an unsupported chart keeps the explanation and blocks creation', async () => {
+test('a saved sequence on a chart that can no longer play opens Steps and explains why', async () => {
   const studio = await renderStudio({
     hash: '#/visualize/layout',
-    project: chartProject('bar', { refine: 0 }),
+    project: { ...chartProject('bar', { refine: 0 }), sequence: springSequence() },
   });
-  await studio.getByRole('button', { name: 'Create sequence', exact: true }).click();
+  await studio.getByRole('button', { name: 'Edit steps', exact: true }).click();
   const dialog = studio.getByRole('dialog', { name: 'Sequence steps' });
-  const explanation = dialog.getByRole('alert');
   await expect
-    .element(explanation)
+    .element(dialog.getByRole('alert'))
     .toHaveTextContent(
       'Sequence · Only single-panel line charts support sequences. Use a line mark without layers.',
     );
-  const reason = explanation.element().textContent;
-  await dialog.getByText('None', { exact: true }).click();
-  await expect.element(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
-  expect(explanation.element().textContent).toBe(reason);
+  await expect
+    .element(dialog.getByRole('button', { name: 'Zoom to spring', exact: true }))
+    .toBeVisible();
+  await dialog.getByRole('button', { name: 'Remove sequence', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Confirm removal', exact: true }).click();
+  await expect
+    .element(
+      studio.getByText(
+        'Sequences need dates on the horizontal axis, numbers on the vertical axis and a color for each series. For an entrance effect, choose Motion in Layout.',
+      ),
+    )
+    .toBeVisible();
 });
 
 test.each([

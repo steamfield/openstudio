@@ -3,7 +3,7 @@ import { DARK_MODE_NAMES, DARK_MODES, darkModeOf } from '@openstudio/core/theme/
 import type { DarkModeSetting } from '@openstudio/core/theme/types';
 import type { JSX } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
-import { SequenceLauncher } from '../../../editor/SequenceLauncher';
+import { SequenceLauncher, useSequenceSupport } from '../../../editor/SequenceLauncher';
 import { Field, Section, SectionMarkContext, Segmented, Select, Switch } from '../../../ui';
 import { useChangeMark } from '../useChangeMark';
 import { MOTION_OPTIONS, motionValue } from './motion';
@@ -19,6 +19,8 @@ import { ThemeSection } from './ThemeSection';
 export function LayoutTab(): JSX.Element {
   const { spec, apply, state } = useEditor();
   const chart = chartOf(spec);
+  const supported = useSequenceSupport();
+  const sequenceReady = Boolean(state.history.present.sequence) || supported;
   const { section, mark } = useChangeMark();
   return (
     <div>
@@ -50,7 +52,7 @@ export function LayoutTab(): JSX.Element {
             </Field>
           )}
           {chart && (
-            <Field label="Sequence">
+            <Field label="Sequence" layout={sequenceReady ? 'row' : 'stack'}>
               <SequenceLauncher />
             </Field>
           )}
