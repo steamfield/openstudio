@@ -1,11 +1,10 @@
 import type { Annotation, ChartSpec, EditTransaction } from '@opendata-ai/openchart-core';
 import { describe, expect, it, test } from 'vitest';
-import { applyOk, expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
+import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { rates } from '../../test/fixtures/phase-3-projects';
 import { refineProject } from '../../test/fixtures/refine-projects';
-import { pastedProject } from '../../test/generate/projects';
-import { dataTable } from '../../test/generate/tables-custom';
-import { newProject, type StudioProject, updateSpec } from '../project';
+import { branchBar } from '../../test/generate/branch-visits';
+import { newProject, updateSpec } from '../project';
 import { chartOf } from '../spec-kind';
 import type { AnnotationDraft } from './annotate';
 import type { OperationName } from './types';
@@ -273,26 +272,11 @@ test('range ends on a categorical axis keep their entered order', () => {
   });
 });
 
-/** A clean Bar of branch visits with Lake first and Central leading Valley by 2,000. */
-function branchBar(): { project: StudioProject; chart: ChartSpec } {
-  const table = pastedProject(
-    dataTable([
-      { Branch: 'Lake', Visits: 3200 },
-      { Branch: 'Central', Visits: 8700 },
-      { Branch: 'Hill', Visits: 4200 },
-      { Branch: 'Valley', Visits: 6700 },
-      { Branch: 'West', Visits: 3500 },
-    ]),
-  );
-  const { project } = applyOk(table, 'chartType.choose', { type: 'bar' });
-  const chart = chartOf(project.spec);
-  if (!chart) throw new Error('Expected a bar chart');
-  return { project, chart };
-}
-
 describe('text, line and range drafts', () => {
   it('adds a text note without an axis at the value and category of a bar', () => {
-    const { project, chart } = branchBar();
+    const project = branchBar();
+    const chart = chartOf(project.spec);
+    if (!chart) throw new Error('Expected a bar chart');
     expectEdit(
       project,
       {
@@ -359,7 +343,7 @@ describe('text, line and range drafts', () => {
       '“draft.axis” must be one of x, y; received "Visits".',
     ],
   ] as const)('refuses %s as input', (_name, draft, message) => {
-    const { project } = branchBar();
+    const project = branchBar();
     expect(run(project, 'annotation.add', { draft })).toEqual({
       ok: false,
       reason: 'input',
@@ -368,7 +352,7 @@ describe('text, line and range drafts', () => {
   });
 
   it('refuses a text note whose text is blank', () => {
-    const { project } = branchBar();
+    const project = branchBar();
     expect(
       run(project, 'annotation.add', {
         draft: { kind: 'text', x: '8700', y: 'Central', text: ' \n ' },

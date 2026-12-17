@@ -76,7 +76,7 @@ const changeFields: Readonly<Record<string, JsonSchema>> = {
 export const annotationToolSpecs: ToolSpecs = {
   'annotation.add': {
     description:
-      'Add a note to a chart only. kind text needs x, y (category names on category axes) and nonblank text, and takes no axis. kind refline needs axis and the anchor it names (x or y) and draws a line there. kind range needs axis, start and end. refline and range need a number or date axis, with dates as ISO text, and empty text leaves them unlabeled.',
+      'Add a note to a chart only. kind text needs x, y (category names on category axes) and nonblank text, and ignores an optional x or y axis. kind refline needs axis and the anchor it names (x or y) and draws a line there. kind range needs axis, start and end. refline and range need a number or date axis, with dates as ISO text, and empty text leaves them unlabeled.',
     input: {
       type: 'object',
       additionalProperties: false,
