@@ -49,7 +49,7 @@ Keep a validated pending request in the originating tab scoped to chart, library
 - I ran a real local server and opened an ACS dataset from anonymous search at 1024 px. At revision 1, both the open library and list_charts marked the draft as waiting. read_chart returned a pin and compute_rows refused. I filled it with two example rows via replace_data. At revision 2 the badge cleared without a reload, list_charts agreed and compute_rows returned both rows.
 - All 490 MCP tests passed. One of 1,542 editor and related tests tried to rename an empty chart through Annotate. I switched that setup to the document menu. All 16 tests in that file then passed. Typechecking, lint and test layout passed with the two existing site CSS warnings.
 - Both built redirect tests passed with simulated providers. The test now follows the accepted proposal through to the Data grid. Writing the simulated key to tab storage made it fail. The two-tab case failed on the old fresh-tab download and is pending integration with lane b.
-- The deployed drafts group passed the manual duplicate check. CI on 0204c1d5 missed a 55 ms demo caption. Commit 536cd61e on main gives React time to paint between simulated keystrokes. Five single-CPU Linux runs passed and suppressing the first caption still failed.
+- The deployed drafts group passed the manual duplicate check. CI on 0204c1d5 missed a 55 ms demo caption. Commit 536cd61e on main gives React time to paint between simulated keystrokes. Five single-CPU Linux runs passed and suppressing the first caption still failed. The [CI run](https://github.com/steamfield/openstudio/actions/runs/50067907679) and [Docker build](https://github.com/steamfield/openstudio/actions/runs/50067907654) both passed on main.
 
 - Merged lane b at 66702b67. Commit 6a7ed12d uses the same pending table check for the reducer, Data screen and recovery. All library links for known waiting drafts open Data. Starting a fresh search makes a separate chart. Pasting fills the existing draft.
 - Reproduced an inherited search in a window opened by the original tab, a question left in storage after sign-out and both deleted searches coming back after Undo. The built editor now passes the new window and real two-member account cases. Both delete paths pass in the browser suite. The two simulated sign-in redirects also passed. The focused suite passed 149 tests.
@@ -69,12 +69,14 @@ The first full gate passed 8 of 10 jobs, including 1,981 server tests, the edito
 | --- | --- |
 | Recovery timing and account change | In progress. Resolve ownership before offering a fresh search. A real second sign-in reproduced the old question still in tab storage on the library screen. The new test in 31706c44 checks cleanup before opening the draft, as well as the explicit Sign out path. |
 | Filter with no matching rows | Verified in 867002e3. The replacement candidate has zero prepared rows and keeps the source fields. A real operation refuses to save the empty drawing. Reading prepared rows in the predicate made the new test fail. |
-| Empty results and recipe warnings | In progress. Keep setup wording specific to an unfinished table. |
-| Opening from MCP | In progress. An agent can pass a saved pending project as JSON to create_chart. Check that it opens Data like the library links. |
+| Empty results and recipe warnings | Implemented in ea2f2c8c. An empty result keeps the recipe warning and gets “No rows to draw”. Setup prompts apply only to pending tables. |
+| Opening from MCP | Fixed in 2e2e1dae. A saved waiting project supplied as JSON to create_chart opens Data. A populated chart opens Refine. If metadata cannot be read, the editor logs the error and opens the standard route. All 44 MCP navigation and library tests passed together on the shared branch. |
 | Assistant suggestions | Keep the source-column guard. The editor can draw an identity-only point chart without any fields to suggest. Only a table in that state qualifies for first import. |
 | Recovery responsibilities | In progress with the ownership change. Keep storage checks out of the editor’s navigation handoff. |
 
-Before closing the phase, rerun the built account-switch and opener cases, check the fixes together and run the full gate again.
+The shared build passed both account cases individually. The test now waits for Connect OpenData before reloading because the library can save the search before the editor consumes the opening handoff. The inherited-window and simulated OpenData redirect cases also passed. Three general assistant sign-in tests found a new owner marker in browser storage even without an OpenData draft. Keep those assertions intact and verify that ordinary browser sessions need no marker.
+
+Before closing the phase, rerun both sign-in suites, check the fixes together and run the full gate again.
 
 ## Follow-ups
 

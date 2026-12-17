@@ -117,6 +117,8 @@ for (const exit of ['Sign out', 'Session replacement'] as const) {
     await page.getByRole('button', { name: 'Use this dataset', exact: true }).click();
     await expect(page).toHaveURL(/#\/chart\/[^/]+\/data$/);
     const draft = page.url();
+    // The chart exists before the editor consumes the opening handoff. Reload the active search.
+    await expect(page.getByRole('button', { name: 'Connect OpenData', exact: true })).toBeVisible();
     const stored = () => page.evaluate(() => JSON.stringify(sessionStorage));
     await expect.poll(stored).toContain(question);
     await page.reload();
