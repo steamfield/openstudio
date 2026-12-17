@@ -75,4 +75,4 @@ export function socialContext(project: StudioProject): SocialContext | undefined
 
 /** The heading the rendered context puts above the adjusted sizes. */
 export const SOCIAL_CONTEXT_HEADING =
-  'Social sizes with size-specific choices. Every other size, and every ordinary picture, embed and export, uses the shared chart. In Visualize, choose Social to change or reset placements for one size.';
+  'Social sizes with size-specific choices. Every other size, and every ordinary picture, embed and export, uses the shared chart.';

@@ -50,9 +50,12 @@ describe('social sizes in the assistant context', () => {
         { target: linkedin, legendPosition: 'auto' },
       ],
     });
-    expect(renderContext(context)).toContain(
-      `${SOCIAL_CONTEXT_HEADING}\n${JSON.stringify(context.social)}`,
+    const summary = renderContext(context);
+    expect(summary).toContain(
+      'In Visualize, choose Social to change or reset placements for one size.',
     );
+    expect(summary).not.toContain('social.setNoteOffset');
+    expect(summary).toContain(`${SOCIAL_CONTEXT_HEADING}\n${JSON.stringify(context.social)}`);
   });
 
   it('marks a saved legend position dormant while the shared chart hides its legend', () => {

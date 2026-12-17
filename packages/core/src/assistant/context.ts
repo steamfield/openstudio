@@ -383,7 +383,10 @@ function escapedJson(value: unknown): string {
  * Renders settings and summaries followed by one block of untrusted rows and categories.
  * @throws {Error} Never for a valid context.
  */
-export function renderContext(context: AssistantContext): string {
+export function renderContext(
+  context: AssistantContext,
+  surface: 'editor' | 'mcp' = 'editor',
+): string {
   if (context.preparationProblem) return escapedJson(context.preparationProblem).slice(1, -1);
   const columns = context.columns.map(({ values: _values, ...column }) => column);
   const categories = context.columns.flatMap(({ name, values, valueCount, points }) =>
@@ -395,7 +398,13 @@ export function renderContext(context: AssistantContext): string {
     `Columns:\n${escapedJson(columns)}`,
     `Recipe:\n${escapedJson(context.recipe)}`,
   ];
-  if (context.social) sections.push(`${SOCIAL_CONTEXT_HEADING}\n${escapedJson(context.social)}`);
+  if (context.social) {
+    const guidance =
+      surface === 'mcp'
+        ? 'Use social.setNoteOffset, social.setLegendPosition or social.reset for a specific target.'
+        : 'In Visualize, choose Social to change or reset placements for one size.';
+    sections.push(`${SOCIAL_CONTEXT_HEADING}\n${escapedJson(context.social)}\n${guidance}`);
+  }
   if (context.selected !== undefined) sections.push(`Selected: ${escapedJson(context.selected)}`);
   if (context.checks !== undefined) sections.push(`Checks:\n${escapedJson(context.checks)}`);
   if (

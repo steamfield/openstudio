@@ -121,7 +121,7 @@ export async function readChart(input: unknown, context: ToolContext): Promise<C
       );
     return textResult(
       `Chart: ${target}`,
-      renderContext(built),
+      renderContext(built, 'mcp'),
       themeSummary(project),
       tableSummary(project),
       publicationSummary(project),

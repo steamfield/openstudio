@@ -124,7 +124,12 @@ test('read_chart lists the adjusted sizes, and nothing for a chart with none', a
     const read = async (chart: string) =>
       textOf(await client.callTool({ name: 'read_chart', arguments: { id: chart } }));
 
-    expect(await read(id)).toContain(
+    const summary = await read(id);
+    expect(summary).toContain(
+      'Use social.setNoteOffset, social.setLegendPosition or social.reset for a specific target.',
+    );
+    expect(summary).not.toContain('In Visualize, choose Social');
+    expect(summary).toContain(
       `${SOCIAL_CONTEXT_HEADING}\n${JSON.stringify(socialContext(adjusted))}`,
     );
     expect(socialContext(adjusted)).toEqual({
