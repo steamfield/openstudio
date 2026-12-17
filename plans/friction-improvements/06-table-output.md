@@ -2,6 +2,8 @@
 
 [Execution order and status](README.md) · QA 3 · QA 4 · QA 24
 
+**Done.** Verified OpenChart 9.18.1 with the eight routes in the editor, downloaded images, extracted embed and live MCP. Totals use the saved per-column flags. Switching away from Table retains those choices for re-enabling the total row. New fields start excluded. A real refresh added Cost and a hide, rename and restore changed Trips to Rides. Only Rides totaled, at 6,307. Search updates the sum across all matching rows. A 500-row table exceeded the image limit and kept its interactive embed with an explicitly labeled five-row fallback.
+
 Default to a complete static table. Five visible routes adding to 4,154 trips cannot explain an unlabeled 6,307. Make the export scope explicit even when the live preview is on page two.
 
 ## QA 3

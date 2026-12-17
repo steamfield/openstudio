@@ -115,6 +115,8 @@ Phase 2 replay. On page two the routes fixture still showed 6,307 Trips. Downtow
 
 The Desktop and Phone SVG downloads contained the same labels, rows and sum as their enlarged proofs. Browser PNGs were 2560 × 1205 and 640 × 1005 at 2×. MCP rendered all eight rows with the same sole sum, a capped 1568 px Desktop PNG and the omitted Phone headings. The 500-row case refused Image without blocking Download embed. The fallback identified five rows and omitted totals. The live embed sorted Stop 500 first and showed 125,250 across 500 rows. The MCP operation returned the saved revision despite the picture refusal.
 
+The 412 px site replay caught a 27 px overflow when the count sat below Search. The count now fits beside the field and wraps only when needed. The same test passed on Linux. The live replacement kept Cost out of the sum and restored only Rides after Trips was hidden and renamed.
+
 ## Follow-ups
 
 No open findings yet.
