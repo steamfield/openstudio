@@ -1,7 +1,7 @@
 import { embedDocument } from '@openstudio/core/embed-document';
 import { monthlyRates, springSequence } from '@openstudio/core/test/generate/sequence';
 /** Reader behavior of the embed runtime for charts and tables: first draw, malformed documents, fallback height and failures after drawing. */
-import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
+import { dataTable, tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import '@opendata-ai/openchart-vanilla/styles.css';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, onTestFinished, test, vi } from 'vitest';
@@ -308,4 +308,33 @@ test('Searching the embed counts matches and sums Trips across pages, including 
   await search.clear();
   await expect.poll(cells).toEqual(firstPage);
   await expect.element(empty).not.toBeInTheDocument();
+});
+
+test('a bar embed listens for no mark clicks, which only the editor asks for', async () => {
+  inline({
+    mark: 'bar',
+    data: dataTable([
+      { Branch: 'Lake', Visits: 3200 },
+      { Branch: 'Central', Visits: 8700 },
+    ]).rows,
+    encoding: {
+      x: { field: 'Visits', type: 'quantitative' },
+      y: { field: 'Branch', type: 'nominal' },
+    },
+  });
+  // A listener leaves nothing visible in the drawing, so the spy records each registration and
+  // calls through to the browser's own method.
+  const added = vi.spyOn(EventTarget.prototype, 'addEventListener');
+  onTestFinished(() => added.mockRestore());
+  await boot();
+  const marks = ['Lake: 3.2k', 'Central: 8.7k'].map((label) =>
+    page.getByLabelText(label, { exact: true }).element(),
+  );
+  expect(
+    marks.map((mark) =>
+      added.mock.contexts.some(
+        (target, index) => target === mark && added.mock.calls[index]?.[0] === 'click',
+      ),
+    ),
+  ).toEqual([false, false]);
 });

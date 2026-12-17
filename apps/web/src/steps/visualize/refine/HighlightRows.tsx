@@ -137,9 +137,14 @@ export function BarHighlight({
   );
 }
 
-/** Switches between normal colors and the chart's highlight controls. @throws Error When theme resolution fails. */
+/**
+ * Switches between normal colors and the chart's highlight controls. Highlight starts on the
+ * `preferred` name, such as the clicked bar, or else the first.
+ * @throws Error When theme resolution fails.
+ */
 export function ColorModeControls({
   chart,
+  preferred,
   operations,
   names,
   colors,
@@ -150,6 +155,7 @@ export function ColorModeControls({
   onRefused,
 }: {
   chart: ChartSpec;
+  preferred?: string;
   operations: readonly OperationName[];
   names: string[];
   colors: Map<string, string> | undefined;
@@ -162,6 +168,7 @@ export function ColorModeControls({
   const { applyAll } = useEditor();
   const highlighted = highlightOf(chart);
   const canHighlight = operations.includes('colors.setHighlight') && names.length > 0;
+  const first = preferred !== undefined && names.includes(preferred) ? preferred : names[0];
   const modeControl = (
     <Segmented
       fullWidth
@@ -183,14 +190,17 @@ export function ColorModeControls({
             applyAll(
               [
                 { name: 'colors.setByValue', input: { scheme: null } },
-                { name: 'colors.setHighlight', input: { values: names.slice(0, 1) } },
+                {
+                  name: 'colors.setHighlight',
+                  input: { values: first === undefined ? [] : [first] },
+                },
               ],
-              `Highlight ${names[0]}`,
+              `Highlight ${first}`,
               onRefused,
             );
           return;
         }
-        onChange(mode === 'highlight' ? names.slice(0, 1) : []);
+        onChange(mode === 'highlight' && first !== undefined ? [first] : []);
       }}
     />
   );

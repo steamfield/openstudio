@@ -28,7 +28,7 @@ Demo: Start local mode using help, create the five branches, click Central, high
 | a | M | packages/core/src/assistant/, packages/core/src/operations/annotate.ts, packages/core/src/operations/annotate.test.ts, packages/core/src/operations/annotation-input.test.ts, packages/core/src/operations/annotation-range.test.ts, packages/assistant/src/, apps/api/tests/mcp/change-tools-annotations.test.ts | RFC 07 | | opus | merged | t3/split-annotation-schemas | Axis-free text passes preview and commit |
 | b | M | apps/api/src/mcp/tools.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/src/mcp/change-tools.ts, apps/api/src/mcp/chart-target.ts, apps/api/src/mcp/operation-areas.ts, apps/api/tests/mcp/tools.test.ts, apps/api/tests/mcp/inspect-tools.test.ts, apps/api/tests/mcp/change-tools.test.ts, apps/api/tests/mcp/chart-tools-read.test.ts, apps/api/tests/mcp/open-chart.test.ts, apps/api/tests/mcp/chart-target.test.ts, apps/api/tests/presence/ | RFC 08 | | opus | merged | t3/mcp-discovery-qa | Discovery and safe retargeting work |
 | c | M | apps/api/src/main.ts, apps/api/src/cli/, apps/api/tests/cli/ | RFC 08 | | opus | merged | t3/cli-help-before-startup | Both usage pages exit successfully |
-| d | M | packages/mount/src/, apps/web/src/editor/, apps/web/src/steps/visualize/refine/, apps/web/src/steps/visualize/annotate/, packages/embed/src/runtime-charts-and-tables.browser.test.ts | RFC 07, DESIGN.md | | opus | running | t3-editing-d | Central actions survive valid edits only |
+| d | M | packages/mount/src/, apps/web/src/editor/, apps/web/src/steps/visualize/refine/, apps/web/src/steps/visualize/annotate/, packages/embed/src/runtime-charts-and-tables.browser.test.ts, apps/web/src/test/branches.ts, apps/web/src/test/fixtures/branches-projects.ts | RFC 07, DESIGN.md | | opus | merged | t3/mark-highlighting-text-anchors | Central actions survive valid edits only |
 
 #### Lane a brief
 
@@ -58,6 +58,8 @@ Pass onMarkClick through chart mount only when requested. Derive a unique mark f
 
 - Lane a accepts axis-free point notes. Reference lines and ranges still require an axis but can omit unused anchors. Restoring the old parser failed all three new MCP tests. The integrated annotation, assistant and provider schema suites passed.
 - Replayed the [RFC 07 example](friction-improvements/07-marks.md#verification) and [RFC 08 tab handoff](friction-improvements/08-agent-discovery.md#verification) with a live local folder. Used Chromium with focus emulation off so that opening a second tab actually hid the first. A pinned source edit appeared only on the original chart.
+
+- Lane d shares branch fixtures and accessible locators between the state and browser suites. Accepted the two test helpers outside the initial file list.
 
 ## Follow-ups
 

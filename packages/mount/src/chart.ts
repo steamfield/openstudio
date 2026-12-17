@@ -27,6 +27,8 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
     onSelect: options.onSelect,
     onDeselect: options.onDeselect,
     onPlacementToolChange: options.onPlacementToolChange,
+    // OpenChart wires a listener on every mark when the handler exists, so pass it only on request.
+    ...(options.onMarkClick ? { onMarkClick: options.onMarkClick } : {}),
   });
   if (options.binding && !chart.sequence) {
     chart.destroy();

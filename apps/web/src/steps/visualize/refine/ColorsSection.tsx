@@ -17,9 +17,11 @@ import {
 } from '@openstudio/core/series-style';
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
+import { markTargetOf } from '../../../editor/state/selected-mark';
 import { ColorField, Field, PalettePicker, Section } from '../../../ui';
 import { ContrastNote } from './ContrastNote';
 import { ColorModeControls } from './HighlightRows';
+import { MarkActions } from './MarkActions';
 import { RefineRowMarkContext } from './refine-mark';
 import { ValueColors } from './ValueColors';
 
@@ -81,6 +83,7 @@ export function ColorsSection({ chart, operations }: ColorsSectionProps) {
     mode !== 'value' &&
     (mode === 'single' || names.length <= MAX_SERIES_ROWS);
   const { colors, single } = useSeriesColors(chart, canUseSingle);
+  const target = state.selectedMark && markTargetOf(chart, state.selectedMark);
   const change: typeof applyInDialog = (call) => {
     const outcome = applyInDialog(call);
     setError(outcome.ok ? null : { project, message: outcome.message });
@@ -88,8 +91,10 @@ export function ColorsSection({ chart, operations }: ColorsSectionProps) {
   };
   return (
     <Section title="Colors" meta={colorSummary(chart, names.length)}>
+      {target && <MarkActions chart={chart} target={target} operations={operations} />}
       <ColorModeControls
         chart={chart}
+        preferred={target?.category}
         operations={operations}
         names={names}
         colors={colors}

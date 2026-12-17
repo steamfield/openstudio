@@ -7,6 +7,7 @@ import { refineOf } from '@openstudio/core/refine/controls';
 import { useClearPart } from '../../../editor/canvas/useCanvasParts';
 import type { ChangeSection } from '../../../editor/change-section';
 import { useEditor } from '../../../editor/EditorProvider';
+import { markTargetOf } from '../../../editor/state/selected-mark';
 import { optionalChartRef } from '../../../shared/optional-chart-ref';
 import { type SectionMark, SectionMarkContext } from '../../../ui';
 import { useChangeMark } from '../useChangeMark';
@@ -83,6 +84,18 @@ export function RefineSections({ chart }: { chart: ChartSpec }) {
               },
             }
           : undefined,
+      },
+    });
+  // A clicked bar of a one-color chart selects no named series, so its mark opens Colors itself.
+  const clicked = !selected && state.selectedMark && markTargetOf(chart, state.selectedMark);
+  if (clicked)
+    placements.push({
+      section: 'colors',
+      target: null,
+      mark: {
+        clearLabel: 'Clear the selection',
+        onClear: clearPart,
+        revealKey: `mark:${clicked.field}:${clicked.category}`,
       },
     });
   const markOf = (section: RefineSection, axis?: 'x' | 'y') =>

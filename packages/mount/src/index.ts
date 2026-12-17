@@ -8,6 +8,7 @@ import type {
   DarkMode,
   EditTransaction,
   ElementRef,
+  MarkEvent,
   ReaderSelection,
   SequenceSpec,
 } from '@opendata-ai/openchart-core';
@@ -44,6 +45,11 @@ export interface MountOptions {
   onSelect?: (element: ElementRef) => void;
   /** Receives a deselection. */
   onDeselect?: (element: ElementRef | null) => void;
+  /**
+   * Charts only: receives the data row of a clicked mark, after the selection the click made.
+   * Omitted, the chart listens for no mark clicks; only the editor's preview asks for them.
+   */
+  onMarkClick?: (event: MarkEvent) => void;
   /** Receives placement-tool changes, including completion and cancellation. */
   onPlacementToolChange?: (tool: AnnotationPlacementTool | null) => void;
   /** Called after each draw, resize and replay. */
