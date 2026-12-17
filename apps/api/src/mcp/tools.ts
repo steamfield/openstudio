@@ -10,6 +10,7 @@ import { BUNDLED_GEOGRAPHY_IDS } from '@openstudio/core/geography/types';
 import { changeChart, replaceData } from './change-tools';
 import { CHART_ID_DESCRIPTION } from './chart-target';
 import { createChart, listCharts, listChartTypes, readChart } from './chart-tools';
+import { duplicateChart } from './duplicate-chart';
 import {
   checkChart,
   computeChartRows,
@@ -150,6 +151,24 @@ export const MCP_TOOLS: readonly McpTool[] = [
       operations,
     }),
     handler: changeChart,
+  },
+  {
+    name: 'duplicate_chart',
+    description:
+      "Save a copy of a chart under a new ID, exactly as it was at the revision read_chart returned, optionally applying operation calls to the copy only; the source chart and the open editor stay as they are. Returns both charts' IDs, revisions and editor links. The copy is taken when the call reads the source, so later edits to the source are not in it; if a call's outcome is unclear, check list_charts for the copy before duplicating again.",
+    inputSchema: z.strictObject({
+      id: z.string().describe('The source chart ID from list_charts or read_chart.'),
+      revision: z
+        .number()
+        .int()
+        .positive()
+        .describe('The source revision from read_chart. Refused if the chart has changed since.'),
+      operations: operations
+        .optional()
+        .describe('Calls applied to the copy, as for change_chart. Omit for an exact copy.'),
+      image: write.image,
+    }),
+    handler: duplicateChart,
   },
   {
     name: 'replace_data',

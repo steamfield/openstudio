@@ -13,6 +13,7 @@ import type { OperationCall, OperationResult } from '@openstudio/core/operations
 import { requireCurrentRows } from '@openstudio/core/preparation';
 import { MAX_PROJECT_BYTES, type StudioProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
+import { NewerProjectError } from '@openstudio/core/project-format/version';
 import { sequenceWithheld } from '@openstudio/core/sequence';
 import { isChartId } from '@openstudio/library/chart-id';
 import { NO_VISIBLE_EDITOR, readLiveChart, resolveChartId, saveChart } from './chart-target';
@@ -86,7 +87,7 @@ export async function listCharts(input: unknown, context: ToolContext): Promise<
           .slice(0, 200)
           .map(
             (meta) =>
-              `${meta.id}  ${meta.title}  ${meta.typeLabel}  revision ${meta.revision}${meta.status === 'ok' ? '' : ` (${meta.status === 'damaged' ? 'damaged' : 'newer version'}: ${meta.statusReason})`}${meta.id === openChart ? '  (visible in the editor)' : ''}`,
+              `${meta.id}  ${meta.title}  ${meta.typeLabel}  revision ${meta.revision}${meta.status === 'ok' ? '' : meta.status === 'damaged' ? ' (damaged)' : ` (newer version: ${new NewerProjectError().message})`}${meta.id === openChart ? '  (visible in the editor)' : ''}`,
           ),
         ...(charts.length > 200 ? [`and ${charts.length - 200} more; narrow with query.`] : []),
       ].join('\n'),
