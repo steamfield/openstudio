@@ -102,16 +102,21 @@ export interface EditorNotice {
   kind?: SaveFailureKind;
   /** The repeated categories and refused change offered for recovery. */
   repeats?: { error: RepeatedObservationsError; retry?: RepeatRetry };
-  /**
-   * A shared-chart change refused because it would drop saved size adjustments: the refused
-   * call, exactly what it would lose, and the project it was refused on, so the author can
-   * confirm it only while that project is still current.
-   */
-  socialLoss?: {
-    call: TypedOperationCall;
-    losses: readonly SocialLayout[];
-    project: StudioProject;
-  };
+  /** A shared-chart change refused because it would drop saved size adjustments. */
+  socialLoss?: SocialLossChange;
+}
+
+/**
+ * A shared-chart change that would drop saved size adjustments: the calls of the change, exactly
+ * what they would lose, and the project they were checked on, so the author can confirm the change
+ * only while that project is still current. `acknowledgedNotice` is the change's warning the
+ * author already saw with the losses.
+ */
+export interface SocialLossChange {
+  calls: readonly TypedOperationCall[];
+  acknowledgedNotice?: string;
+  losses: readonly SocialLayout[];
+  project: StudioProject;
 }
 
 /** A source cell the Data grid should bring into view and focus: the row's identity value and the column. */

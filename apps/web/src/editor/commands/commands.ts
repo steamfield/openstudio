@@ -17,7 +17,7 @@ import type { Dispatch } from 'react';
 import type { EditorRoute } from '../../app/routes';
 import { deleteChart } from '../../charts/library-actions';
 import { libraryFailureDetail } from '../../charts/library-failure';
-import type { EditorAction, EditorState } from '../state/state';
+import type { EditorAction, EditorState, SocialLossChange } from '../state/state';
 import {
   downloadCurrentEmbed,
   downloadData,
@@ -112,6 +112,13 @@ export interface EditorCommands {
    * chart changed since. @throws Never.
    */
   confirmSocialLoss(): boolean;
+  /**
+   * Runs a change whose size-adjustment losses the author confirmed in a dialog of its own: the
+   * resets, then the change, as one undo step. Refused, with nothing changed, when the chart
+   * changed since the losses were checked. Shows nothing; the dialog's owner reports a refusal.
+   * @throws Never.
+   */
+  applySocialLossConfirmed(change: SocialLossChange): OperationResult;
   /** Applies the operation `call` for a dialog or field, which shows a refusal's message itself. */
   applyInDialog(call: TypedOperationCall, acknowledgedNotice?: string): OperationResult;
   /** Steps back one edit. */
@@ -295,9 +302,11 @@ export function createCommands(deps: CommandDeps): EditorCommands {
       const loss = deps.getState().notice?.socialLoss;
       if (!loss) return false;
       const result = applySocialLossConfirmed(deps, loss);
-      if (!result.ok) reportOperationFailure(deps, loss.call, result);
+      const [call] = loss.calls;
+      if (!result.ok && call) reportOperationFailure(deps, call, result);
       return result.ok;
     },
+    applySocialLossConfirmed: (change) => applySocialLossConfirmed(deps, change),
     undo: () => deps.dispatch({ type: 'undone' }),
     redo: () => deps.dispatch({ type: 'redone' }),
     chooseSample: (id) => chooseSample(deps, id),

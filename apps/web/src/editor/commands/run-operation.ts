@@ -14,8 +14,9 @@ import { SocialLossError, socialResets } from '@openstudio/core/operations/socia
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import { preparationProblem } from '@openstudio/core/preparation';
 import type { StudioProject } from '@openstudio/core/project';
+import type { SocialLayout } from '@openstudio/core/social-layout';
 import { attachIfLoaded, loadedGeography } from '../../charts/geography';
-import type { EditorNotice } from '../state/state';
+import type { EditorNotice, SocialLossChange } from '../state/state';
 import type { CommandDeps } from './commands';
 
 export {
@@ -325,7 +326,7 @@ export function reportOperationFailure(
     ...(clearsAfterEdit(deps, result) && { refusal: true }),
     ...(error && isRepeatRetry(call) && { repeats: { error, retry: call } }),
     ...(loss && {
-      socialLoss: { call, losses: loss.losses, project: deps.getState().history.present },
+      socialLoss: { calls: [call], losses: loss.losses, project: deps.getState().history.present },
     }),
   });
 }
@@ -333,23 +334,56 @@ export function reportOperationFailure(
 /** Why a confirmed change is not run: the chart it was refused on is no longer current. */
 const SOCIAL_LOSS_STALE = 'The chart changed since this was refused. Make the change again.';
 
+/** The resets that clear `losses`, then `calls`, as one change labeled as the change itself. */
+function clearedChange(
+  project: StudioProject,
+  losses: readonly SocialLayout[],
+  calls: readonly OperationCall[],
+): { resets: OperationCall[]; result: OperationResult } {
+  const resets = socialResets(losses);
+  const cleared = applyOperations(project, resets, OPERATION_CONTEXT);
+  const change = cleared.ok ? applyOperations(cleared.project, calls, OPERATION_CONTEXT) : cleared;
+  const result = change.ok
+    ? applyOperations(project, [...resets, ...calls], OPERATION_CONTEXT, change.label)
+    : change;
+  return { resets, result };
+}
+
 /**
- * Runs a refused shared-chart change the author confirmed: the `social.reset` calls that clear
- * exactly the adjustments it would lose, then the change itself, as one undo step under the
- * change's own label. Refused, with nothing changed, once the project the change was refused on
- * is no longer current; the batch itself rechecks the viewer and size-scope rules and the loss.
+ * What `calls` would lose of the saved size adjustments on `project`, and the result of running
+ * them after the resets that clear those adjustments, labeled as the change itself. No losses,
+ * and the plain result, when the change is not refused for losing any.
+ * @throws Never.
+ */
+export function withSocialResets(
+  project: StudioProject,
+  calls: readonly OperationCall[],
+): { losses: readonly SocialLayout[]; result: OperationResult } {
+  const plain = applyOperations(project, calls, OPERATION_CONTEXT);
+  if (plain.ok || !(plain.cause instanceof SocialLossError)) return { losses: [], result: plain };
+  const { losses } = plain.cause;
+  return { losses, result: clearedChange(project, losses, calls).result };
+}
+
+/**
+ * Runs a shared-chart change the author confirmed after seeing the size adjustments it removes:
+ * the `social.reset` calls that clear exactly those adjustments, then the change, as one undo
+ * step under the change's own label. Refused, with nothing changed, once the project
+ * the change was checked on is no longer current; the batch itself rechecks the viewer and
+ * size-scope rules and refuses any loss the author did not see.
  * @throws Never.
  */
 export function applySocialLossConfirmed(
   deps: CommandDeps,
-  { call, losses, project }: NonNullable<EditorNotice['socialLoss']>,
+  { calls, acknowledgedNotice, losses, project }: SocialLossChange,
 ): OperationResult {
   if (deps.getState().history.present !== project)
     return { ok: false, reason: 'refused', message: SOCIAL_LOSS_STALE };
-  const resets = socialResets(losses);
-  const cleared = applyOperations(project, resets, OPERATION_CONTEXT);
-  const change = cleared.ok ? applyOperation(cleared.project, call, OPERATION_CONTEXT) : cleared;
-  return applyBatchResult(deps, [...resets, call], change.ok ? { label: change.label } : {});
+  const { resets, result } = clearedChange(project, losses, calls);
+  return applyBatchResult(deps, [...resets, ...calls], {
+    ...(result.ok && { label: result.label }),
+    ...(acknowledgedNotice !== undefined && { acknowledgedNotice }),
+  });
 }
 
 /**

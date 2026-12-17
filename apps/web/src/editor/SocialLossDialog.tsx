@@ -51,14 +51,23 @@ export function SocialLossDialog(): JSX.Element | null {
       }
     >
       <p>This change to the shared chart also removes saved adjustments on these sizes:</p>
+      <LostAdjustments losses={loss.losses} />
+    </Dialog>
+  );
+}
+
+/** Each size `losses` names with what it loses, then how to bring them back. */
+export function LostAdjustments({ losses }: { losses: readonly SocialLayout[] }): JSX.Element {
+  return (
+    <>
       <ul aria-label="Adjustments removed" className="grid gap-1">
-        {loss.losses.map((layout) => (
+        {losses.map((layout) => (
           <li key={layout.target.id}>
             {layout.target.name}: {lostWords(layout)}
           </li>
         ))}
       </ul>
       <p>Undo brings them back with the change.</p>
-    </Dialog>
+    </>
   );
 }
