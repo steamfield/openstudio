@@ -129,8 +129,8 @@ describe('derived metadata', () => {
   it.each([
     [undefined, 'Saved by a newer OpenStudio. Update this install to open it.'],
     ['9.0.0', 'Saved by OpenStudio 9.0.0. Update this install to open it.'],
-  ])('lists version 5 as newer, with writer %j and no thumbnail', (writtenBy, reason) => {
-    const text = JSON.stringify({ format: 'openchart-studio', version: 5, writtenBy });
+  ])('lists version 6 as newer, with writer %j and no thumbnail', (writtenBy, reason) => {
+    const text = JSON.stringify({ format: 'openchart-studio', version: 6, writtenBy });
     expect(deriveMeta('future', text, null, 200)).toEqual({
       id: 'future',
       title: 'Untitled chart',
@@ -139,7 +139,7 @@ describe('derived metadata', () => {
       updatedAt: 200,
       revision: 0,
       bytes: new TextEncoder().encode(text).length,
-      formatVersion: 5,
+      formatVersion: 6,
       status: 'newer',
       statusReason: reason,
     });

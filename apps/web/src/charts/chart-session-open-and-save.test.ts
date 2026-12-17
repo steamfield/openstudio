@@ -29,7 +29,7 @@ it.each([
   [
     'a newer version',
     'newer',
-    JSON.stringify({ ...titledChart('Future chart'), version: 5, writtenBy: '3.0.0' }),
+    JSON.stringify({ ...titledChart('Future chart'), version: 6, writtenBy: '3.0.0' }),
   ],
 ] as const)('returns the original body without opening %s', async (_case, status, body) => {
   const store = createMemoryStore();

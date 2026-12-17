@@ -21,6 +21,7 @@ import { refineLegendLabelOperations } from './refine-legend-labels';
 import { refineMarkOperations } from './refine-marks';
 import { refineTableMapOperations } from './refine-table-map';
 import { sequenceOperations } from './sequence';
+import { socialLayoutOperations } from './social-layout';
 import { sourceCellOperations } from './source-cells';
 import { sourceColumnOperations } from './source-columns';
 import { sourceLinkOperations } from './source-link';
@@ -71,6 +72,7 @@ const AREA_OPERATIONS = [
   sourceLinkOperations,
   layoutOperations,
   sequenceOperations,
+  socialLayoutOperations,
   themeOperations,
   publishOperations,
 ] as const satisfies readonly (readonly AnyOperationDef[])[];

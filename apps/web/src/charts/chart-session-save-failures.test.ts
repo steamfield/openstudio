@@ -89,7 +89,7 @@ it.each([
   const raw =
     status === 'damaged'
       ? '{broken'
-      : JSON.stringify({ ...titledChart('Future chart'), version: 5, writtenBy: '3.0.0' });
+      : JSON.stringify({ ...titledChart('Future chart'), version: 6, writtenBy: '3.0.0' });
   const meta = await store.put(
     chartFixture(id, { status, formatVersion: status === 'damaged' ? null : 3 }, raw),
   );

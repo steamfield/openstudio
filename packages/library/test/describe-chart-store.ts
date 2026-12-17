@@ -5,7 +5,7 @@ import type { AssistantRecord } from '../src/assistant-record';
 import { deriveMeta } from '../src/derive-meta';
 import { ChartNotFoundError, StaleWriteError } from '../src/errors';
 import type { ChartMeta, ChartStore } from '../src/types';
-import { chartFixture } from './chart-fixtures';
+import { chartFixture, socialChartFixture } from './chart-fixtures';
 
 /**
  * Runs the observable chart storage contract against each adapter, comparing optional attribution
@@ -38,6 +38,15 @@ export function describeChartStore(
   // Shared cases compare bodies with what the store returned after the put, because a
   // derived-meta store may write different bytes (the file store pretty-prints).
   describe('shared core', () => {
+    it("keeps a chart's size layouts at format version 5 through a put and a read", async () => {
+      const store = await createStore();
+      const record = socialChartFixture();
+      const meta = await store.put(record);
+      const stored = (await store.get(meta.id))!;
+      expect([meta.formatVersion, JSON.parse(stored.body).version]).toEqual([5, 5]);
+      expect(parseProject(stored.body)).toEqual(parseProject(record.body));
+    });
+
     it('reads metadata alone, deleted charts included, and null for an unknown id', async () => {
       const store = await createStore();
       expect(await store.getMeta('chart-1')).toBeNull();
