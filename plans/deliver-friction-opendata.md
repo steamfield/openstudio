@@ -37,6 +37,33 @@ Provide isPendingData(project: StudioProject): boolean in core/pending-data.ts b
 
 Keep a validated pending request in the originating tab scoped to chart, library and owner. Connect the opening handoff, same-tab OAuth return and the Data step. Offer Resume or Discard on reopening. Clear on import, manual paste, discard, deletion and account loss. When unavailable, invalid or unverifiable, offer fresh search and import. Never automatically send a stored question on ordinary reopen. Keep sign-in callback continuation. Test reload-equivalent, wrong chart, account change, unavailable storage, successful import and discarded request, and run the existing find-data tests. Mutate scope, clear and validation. I own dataset disclosure, action buttons outside Data, cross-page tests and integration with the core predicate.
 
+### Phase 2: Review OpenData handoffs and reopen the approved source
+Depends on: 1
+
+Demo: Replay the Census example through keyed rows and through a pasted chart. Compare the 12 observations and reader credit after reload. Inspect a reviewed data plan separately in Data and check the project, backup, CSV and embed.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/api/src/mcp/, apps/api/tests/mcp/ | QA 16 | | opus | pending | | One actionable error in both protocols, no partial save |
+| b | M | apps/web/src/assistant/, apps/web/src/opendata/, apps/web/src/steps/data/DataStep.tsx, apps/web/src/steps/data/DataOrigin.tsx, apps/web/src/steps/data/DataOrigin.browser.test.tsx | QA 16 | | opus | pending | | Exact proposal and saved source are inspectable |
+| c | M | packages/core/src/opendata/, packages/core/src/new-chart.ts, packages/core/src/new-chart.test.ts | QA 16 | | opus | pending | | Safe, validated chart snapshots preserve the drawing |
+
+#### Lane a brief
+
+Own MCP schema and keyed row validation for create and replace. Test malformed arrays at transport, a bounded example, bad cells, empty input, limits and valid keyed rows. Keep the public schema precise. Never echo the submitted rows in an error.
+
+#### Lane b brief
+
+Show the exact query and JSON parameters and project disclosure on reviewed data plans, including requery. Let an author reopen saved origins in Data. Check unknown versus explicit completeness, truncated results, no approval, save, reload and replacement. Keep SQL out of reader files.
+
+#### Lane c brief
+
+Validate the OpenData chart envelope in core before passing the combined drawing through normal import. Refuse malformed, ambiguous, unsafe and truncated results. Preserve ordinary projects, raw specs and CSV. Keep external SQL, credentials and unknown wrapper fields out of the document. Test the real result shape, snapshot, bad credit, limits and false positives.
+
+#### Integration
+
+Base cb02b2e4 includes current main. The RFC was already reviewed. The landing work covers review before saving on paste or file import, credit instructions and real-service checks. Each Opus lane owns its regression tests in the existing feature folders. The live tool returns sql and sql_params but no retrieval time or assurance of completeness. Treat pasted results as snapshots. Only accepted Studio plans have a verified dataset and retrieval context. Do not pass pasted SQL to the assistant's requery path.
+
 ## Log
 
 - Pushed the reviewed RFC 09 merge at 0204c1d5 before starting this slice. Verified the deployed editor bundle on studio.steamfield.io includes Edit chart title, Just duplicated, Readers see this title and Last agent edit.
