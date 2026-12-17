@@ -50,6 +50,7 @@ Demote likely numeric identifiers when other measures exist. Keep explicit assig
 
 ### Phase 2: Reconcile table totals and files
 Scaffold: a74c2f2c
+Tag: friction-output-phase-2
 Depends on: phase 1
 
 Demo: Sum Trips, search Downtown, clear it and export the second page at Desktop and Phone.
