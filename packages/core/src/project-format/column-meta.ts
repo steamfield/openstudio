@@ -4,6 +4,7 @@
  * alone. Also checks the header-row and swap state (`sourceReading`).
  */
 
+import type { TableSpec } from '@opendata-ai/openchart-core';
 import { ProjectFormatError } from '../errors';
 import type { ColumnFormat, DatePattern, NumberFormat } from '../reading/types';
 import { isPlainObject } from './fields';
@@ -58,11 +59,21 @@ function isColumnFormat(value: unknown): value is ColumnFormat {
   );
 }
 
-/** A hidden table column's kept settings: a plain object with no `key` and, if any, a text `label`. */
+/** OpenChart does not check the type of a column's total setting.
+ * @throws ProjectFormatError when an authored flag isn't a boolean.
+ */
+export function checkColumnTotals(columns?: TableSpec['columns']): void {
+  for (const column of columns ?? [])
+    if (column?.total !== undefined && typeof column.total !== 'boolean')
+      throw new ProjectFormatError(`The total setting for “${column.key}” must be true or false.`);
+}
+
+/** The same flag rules apply to the settings of a hidden table column. */
 function isStoredTableColumn(value: unknown): boolean {
   return (
     isPlainObject(value) &&
     !('key' in value) &&
+    (value.total === undefined || typeof value.total === 'boolean') &&
     (value.label === undefined || typeof value.label === 'string')
   );
 }

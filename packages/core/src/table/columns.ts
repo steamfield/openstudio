@@ -78,12 +78,13 @@ export function moveColumn(spec: TableSpec, from: number, to: number): TableSpec
 }
 
 /** The column the Table build (`chart-types/table.ts`) would give `field`, headed by its field label or the field. */
-function defaultColumn(spec: TableSpec, field: string): TableColumn {
+function defaultColumn(spec: TableSpec, field: string, explicit: boolean): TableColumn {
   return {
     key: field,
     label: spec.fields?.[field]?.label || field,
     sortable: true,
     priority: APPENDED_PRIORITY,
+    ...(explicit && { total: false }),
   };
 }
 
@@ -96,8 +97,9 @@ export function withColumnShown(
   spec: TableSpec,
   field: string,
   stored?: StoredTableColumn,
+  explicit = spec.columns.some((column) => column.total !== undefined),
 ): TableSpec {
-  const column = stored ? { ...stored, key: field } : defaultColumn(spec, field);
+  const column = stored ? { ...stored, key: field } : defaultColumn(spec, field, explicit);
   return { ...spec, columns: [...spec.columns, column] };
 }
 

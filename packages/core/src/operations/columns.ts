@@ -6,6 +6,7 @@ import { groupChannel, keyEncoding } from '../chart-types/build-base';
 import { carryOver } from '../chart-types/carry-over';
 import { columnsFold } from '../chart-types/columns-fold';
 import { chartTypeDef } from '../chart-types/registry';
+import { restoreTableTotals } from '../chart-types/table';
 import type { BuildContext, ChartTypeDef, ColumnAssignment, RoleId } from '../chart-types/types';
 import { withUnitDefaults } from '../chart-types/unit-defaults';
 import { assertCompositionObservations, CompositionError, encodingRows } from '../composition';
@@ -157,7 +158,10 @@ export function buildColumnAssignment(
   const series = stack
     ? { value: stack.value, columns: values, previous: previous?.columns ?? previousFold?.fold }
     : undefined;
-  return updateSpec({ ...project, recipe }, withUnitDefaults(carried, project, series));
+  return updateSpec(
+    { ...project, recipe },
+    withUnitDefaults(restoreTableTotals(project, carried), project, series),
+  );
 }
 
 function setColumns(

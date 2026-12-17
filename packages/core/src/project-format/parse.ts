@@ -16,8 +16,9 @@ import { isStepKind } from '../recipe/kinds/types';
 import { checkStepOrder } from '../recipe/order';
 import type { RecipeStep } from '../recipe/types';
 import { sequenceProblem } from '../sequence';
-import { isSupported, type SupportedSpec } from '../spec-kind';
+import { isSupported, type SupportedSpec, tableOf } from '../spec-kind';
 import { readAnnotationLists, withAnnotationIds } from './annotation-ids';
+import { checkColumnTotals } from './column-meta';
 import { checkProjectExtensions, isPlainObject, isPlainObjectList } from './fields';
 import { migrateV1 } from './migrate-v1';
 import { newProject } from './new-project';
@@ -185,6 +186,8 @@ function readEnvelope(value: unknown): StudioProjectV2 {
  */
 export function parseEnvelope(value: unknown): StudioProjectV2 {
   const project = readEnvelope(value);
+  checkColumnTotals(tableOf(project.spec)?.columns);
+  checkColumnTotals(project.sourceColumns);
   const spec = withAnnotationIds(project.spec);
   return spec === project.spec ? project : { ...project, spec };
 }

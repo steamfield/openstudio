@@ -5,6 +5,7 @@ import { deriveChartType } from '../chart-type';
 import { ProjectFormatError } from '../errors';
 import { isSupported } from '../spec-kind';
 import { withAnnotationIds } from './annotation-ids';
+import { checkColumnTotals } from './column-meta';
 import type { StudioProjectV2 } from './types';
 import { APP_VERSION } from './version';
 
@@ -14,6 +15,7 @@ import { APP_VERSION } from './version';
  */
 export function newProject(spec: VizSpec): StudioProjectV2 {
   if (!isSupported(spec)) throw new ProjectFormatError('Choose a chart, map, or table.');
+  if ('type' in spec && spec.type === 'table') checkColumnTotals(spec.columns);
   return {
     format: 'openchart-studio',
     version: 2,

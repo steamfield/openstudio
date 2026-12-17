@@ -23,7 +23,8 @@ import { isPercentFormat } from '../reading/numbers';
 import { brokenSteps } from '../recipe/broken';
 import { stepLabel } from '../recipe/labels';
 import { chartColumns } from '../shipped-data';
-import { mapOf } from '../spec-kind';
+import { mapOf, tableOf } from '../spec-kind';
+import { hasTotalSettings } from '../table/total-selection';
 import { callInput, defineOperation, readBoolean, readObject } from './define';
 import {
   type AnyOperationDef,
@@ -134,6 +135,8 @@ function readColumns(
     Object.entries(imported.columns ?? {}).map(([heading, meta]) => {
       const origin = samePositions ? oldHeadings[newHeadings.indexOf(heading)] : heading;
       const { format: _previous, ...kept } = project.columns?.[origin ?? heading] ?? {};
+      if (kept.tableColumn?.total !== undefined)
+        kept.tableColumn = { ...kept.tableColumn, total: false };
       return [heading, { ...meta, ...kept }];
     }),
   );
@@ -196,7 +199,21 @@ function preparedAgain(
   const table = preparedTable(project);
   const available = new Set(table.spec.data.flatMap(Object.keys));
   const lost = chartReads(previous).find((column) => !available.has(column));
-  if (lost === undefined) return prepareProject(project, project.recipe);
+  if (lost === undefined) {
+    // A transpose can reuse all of the old names for different measures.
+    if (
+      readingOf(previous).transposed !== readingOf(project).transposed &&
+      hasTotalSettings(previous)
+    ) {
+      const columns = project.sourceColumns ?? tableOf(project.spec)?.columns;
+      if (columns)
+        project = {
+          ...project,
+          sourceColumns: columns.map((column) => ({ ...column, total: false })),
+        };
+    }
+    return prepareProject(project, project.recipe);
+  }
   const def = chartTypeDef(previous.chartType);
   if (!def || mapOf(previous.spec)) {
     const action =
@@ -216,7 +233,15 @@ function preparedAgain(
       readAssignment(previous.spec, previous.recipe),
     ),
   );
-  return { project: updateSpec(table, withUnitDefaults(spec, table)), notice: FIELDS_CHOSEN_AGAIN };
+  const built = tableOf(spec);
+  const reset =
+    built && hasTotalSettings(previous)
+      ? { ...built, columns: built.columns.map((column) => ({ ...column, total: false })) }
+      : spec;
+  return {
+    project: updateSpec(table, withUnitDefaults(reset, table)),
+    notice: FIELDS_CHOSEN_AGAIN,
+  };
 }
 
 /**

@@ -20,10 +20,12 @@ import { brokenSteps, stepColumns } from './recipe/broken';
 import type { StepShape } from './recipe/kinds/types';
 import { checkStepOrder, isDerive } from './recipe/order';
 import { runRecipe } from './recipe/run';
+import { stackOutputs } from './recipe/stack';
 import { proposedRecipeShape } from './recipe/step-fields';
 import { groupIdentityField, summaryField } from './recipe/summarize';
 import type { RecipeStep, SummarizeStep } from './recipe/types';
 import { mapOf, type SupportedSpec } from './spec-kind';
+import { hasTotalSettings, reconcileTotals } from './table/total-selection';
 
 interface PreparedSummary {
   step: SummarizeStep;
@@ -72,7 +74,7 @@ function withPreparedRows(
   data: DataRow[],
   available: ReadonlySet<string>,
   shape: StepShape,
-  written: readonly string[],
+  recipe: readonly RecipeStep[],
 ): SupportedSpec {
   const spec = { ...project.spec, data, fields: shape.fields };
   const identity = shape.identity;
@@ -83,11 +85,30 @@ function withPreparedRows(
     return spec;
   }
   if (spec.type !== 'table') return withMapRows(project, spec, data);
-  const columns = (project.sourceColumns ?? spec.columns).filter(({ key }) => available.has(key));
-  for (const key of written)
-    if (available.has(key) && !columns.some((column) => column.key === key))
-      columns.push({ key, label: key, sortable: true });
-  return { ...spec, rowKey: identity, columns };
+  const written = writtenColumns(project.source, recipe);
+  const stacked = stackOutputs(recipe);
+  const columns = (project.sourceColumns ?? spec.columns).filter(
+    ({ key }) => available.has(key) && !stacked.has(key),
+  );
+  if (written.length) {
+    // Derived columns have no sourceColumns entry. Recover their settings and position
+    // from the authored table, including each instance of a repeated output.
+    const shown = new Set(columns.map((column) => column.key));
+    const outputs = new Set(written.filter((key) => available.has(key) && !shown.has(key)));
+    const previousStacked = stackOutputs(project.recipe);
+    for (const [index, column] of spec.columns.entries()) {
+      if (stacked.has(column.key) && !previousStacked.has(column.key)) continue;
+      if (outputs.has(column.key)) {
+        columns.splice(index, 0, column);
+        shown.add(column.key);
+      }
+    }
+    const explicit = hasTotalSettings(project);
+    for (const key of outputs)
+      if (!shown.has(key) && !project.columns?.[key]?.tableColumn)
+        columns.push({ key, label: key, sortable: true, ...(explicit && { total: false }) });
+  }
+  return reconcileTotals(project, { ...spec, rowKey: identity, columns });
 }
 
 function referencedFields(value: unknown, fields: Set<string>): void {
@@ -184,13 +205,7 @@ export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): Sup
     ...[...final.columns].filter((column) => !hidden.has(column)),
     ...(regionKeyMatch(project) ? [REGION_KEY_FIELD] : []),
   ]);
-  const spec = withPreparedRows(
-    project,
-    data,
-    available,
-    shape,
-    writtenColumns(project.source, recipe),
-  );
+  const spec = withPreparedRows(project, data, available, shape, recipe);
   checkVisualization(project, spec, summary, available);
   return spec;
 }

@@ -10,6 +10,7 @@ import {
   withColumnHidden,
   withColumnShown,
 } from '../table/columns';
+import { hasTotalSettings } from '../table/total-selection';
 import { callInput, defineOperation, readNumber, readString } from './define';
 import {
   type ColumnTarget,
@@ -107,7 +108,7 @@ function showColumn(project: StudioProject, field: string): StudioProject {
   const spec = requireTable(project);
   const shown = updateSpec(
     project,
-    withColumnShown(spec, field, project.columns?.[field]?.tableColumn),
+    withColumnShown(spec, field, project.columns?.[field]?.tableColumn, hasTotalSettings(project)),
   );
   if (!project.columns) return shown;
   return { ...shown, columns: withoutStoredColumn(project.columns, field) };
