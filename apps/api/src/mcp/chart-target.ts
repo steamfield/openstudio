@@ -109,6 +109,8 @@ export async function saveChart(
     const meta = deriveMeta(id, body, previous, context.now());
     saved = await context.store.put({ meta, body }, putOptions);
   }
+  // An alternate starts a new history. The revision read earlier belongs to its source.
+  if (options.expectedRevision === null) delete context.call.revisionBefore;
   context.call.chartId = saved.id;
   context.call.revisionAfter = saved.revision;
   return saved;

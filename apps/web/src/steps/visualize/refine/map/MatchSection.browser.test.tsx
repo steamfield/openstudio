@@ -569,8 +569,8 @@ test('Publish takes the author to missing names and duplicate regions and counts
       }),
     )
     .toBeVisible();
-  await expect.element(checks.getByRole('button', { name: 'Checks 2 open' })).toBeVisible();
-  await expect.element(studio.getByRole('link', { name: 'Publish, 2 checks' })).toBeVisible();
+  await expect.element(checks.getByRole('button', { name: 'Checks 3 open' })).toBeVisible();
+  await expect.element(studio.getByRole('link', { name: 'Publish, 3 checks' })).toBeVisible();
   await checks.getByRole('button', { name: 'Match Texs', exact: true }).click();
   const refine = inspector(studio);
   await expect.element(group(refine, 'Not matched', '1')).toHaveFocus();
@@ -599,7 +599,14 @@ test('Publish takes the author to missing names and duplicate regions and counts
       }),
     )
     .toBeVisible();
-  await expect.element(checks.getByRole('button', { name: 'Checks 0 open' })).toBeVisible();
+  await expect.element(checks.getByRole('button', { name: 'Checks 1 open' })).toBeVisible();
+  await expect
+    .element(
+      checks.getByText('Readers will see the starter title “What does your data show?”', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
 });
 
 test('Replacing the source after an alias repair warns when TX and Texas return behind the summary', async () => {

@@ -50,8 +50,8 @@ function isChangeList(value: unknown): value is string[] {
 }
 
 /**
- * Checks the server's `{ edit }` answer. A batch needs a positive whole revision, a client
- * string and at least one non-blank change; anything else is unreadable rather than shown in part.
+ * Checks the server's `{ edit }` answer. A batch needs a positive whole revision, a nonblank client
+ * name and at least one non-blank change; anything else is unreadable rather than shown in part.
  */
 export function readLastAgentEdit(body: unknown): LastAgentEditReading {
   if (!isPlainObject(body) || !('edit' in body)) return { ok: false };
@@ -59,7 +59,12 @@ export function readLastAgentEdit(body: unknown): LastAgentEditReading {
   if (edit === null) return { ok: true, edit: null };
   if (!isPlainObject(edit)) return { ok: false };
   const { revision, client, changes } = edit;
-  if (!isRevision(revision) || typeof client !== 'string' || !isChangeList(changes))
+  if (
+    !isRevision(revision) ||
+    typeof client !== 'string' ||
+    !client.trim() ||
+    !isChangeList(changes)
+  )
     return { ok: false };
   return { ok: true, edit: { revision, client, changes: [...changes] } };
 }

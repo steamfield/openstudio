@@ -79,8 +79,13 @@ export function thrownFailure(error: unknown, logger: Logger): CallToolResult {
   return failure(UNEXPECTED);
 }
 
-export function chartLinkLine(origin: string, id: string): string {
-  return `Editor: ${origin.replace(/\/$/, '')}/${chartPath(id)}`;
+/** A link to the saved chart, or to the pinned source of a duplicate. */
+export function chartLinkLine(
+  origin: string,
+  id: string,
+  label: 'Editor' | 'Source editor' = 'Editor',
+): string {
+  return `${label}: ${origin.replace(/\/$/, '')}/${chartPath(id)}`;
 }
 
 /** The blocks of a chart's report: the measured report, then how a map's places matched. */

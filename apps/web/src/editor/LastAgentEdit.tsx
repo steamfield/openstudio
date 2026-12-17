@@ -17,7 +17,6 @@ import {
 
 const TITLE = 'Last agent edit';
 const NO_EDIT = 'No recent edit available';
-const NO_CLIENT = 'Not reported';
 
 type Reading =
   | { status: 'reading' }
@@ -81,7 +80,7 @@ function EditDetail({ edit }: { edit: Edit }): JSX.Element {
         </div>
         <div className="grid grid-cols-[--spacing(32)_minmax(0,1fr)] gap-3 border-t border-line py-2">
           <dt className="type-caption text-muted">Client, as it reported itself</dt>
-          <dd>{edit.client.trim() || NO_CLIENT}</dd>
+          <dd>{edit.client}</dd>
         </div>
       </dl>
       <ol aria-label="Changes in this edit" className="list-decimal pl-5">

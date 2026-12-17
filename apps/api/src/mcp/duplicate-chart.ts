@@ -88,7 +88,7 @@ function sourceLines(
       : []),
     `Source chart: ${source.id}`,
     `Source revision: ${source.revision}`,
-    chartLinkLine(context.origin, source.id).replace(/^Editor:/, 'Source editor:'),
+    chartLinkLine(context.origin, source.id, 'Source editor'),
   ];
 }
 

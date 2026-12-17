@@ -28,8 +28,12 @@ describe('readLastAgentEdit', () => {
     expect(readLastAgentEdit({ edit: BATCH })).toEqual({ ok: true, edit: BATCH });
   });
 
-  test('keeps a repeated change and an empty client, which the dialog words itself', () => {
-    const edit = { revision: 1, client: '', changes: ['Edited chart text', 'Edited chart text'] };
+  test('keeps a repeated change in the batch', () => {
+    const edit = {
+      revision: 1,
+      client: 'Unnamed client',
+      changes: ['Edited chart text', 'Edited chart text'],
+    };
     expect(readLastAgentEdit({ edit })).toEqual({ ok: true, edit });
   });
 
@@ -45,6 +49,7 @@ describe('readLastAgentEdit', () => {
     ['a fractional revision', { edit: { ...BATCH, revision: 2.5 } }],
     ['a revision sent as text', { edit: { ...BATCH, revision: '7' } }],
     ['a missing client', { edit: { revision: 7, changes: BATCH.changes } }],
+    ['a blank client', { edit: { ...BATCH, client: '  ' } }],
     ['a client that is not text', { edit: { ...BATCH, client: 3 } }],
     ['no changes', { edit: { ...BATCH, changes: [] } }],
     ['changes that are not a list', { edit: { ...BATCH, changes: 'Edited the subtitle' } }],

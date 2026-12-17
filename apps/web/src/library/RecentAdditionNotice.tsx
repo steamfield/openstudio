@@ -30,12 +30,12 @@ export function RecentAdditionNotice({
   onFilterChange,
   onDismiss,
 }: RecentAdditionNoticeProps) {
-  const added = addition.ids.flatMap((id) => charts.filter((chart) => chart.id === id));
-  if (added.length === 0) return null;
   const isImport = addition.kind === 'imported';
+  const count = addition.ids.length;
+  const summary = `Just imported ${count} ${count === 1 ? 'chart' : 'charts'}`;
   return (
     <Notice
-      title={isImport ? 'Just imported' : 'Just duplicated'}
+      title={isImport ? summary : 'Just duplicated'}
       onDismiss={onDismiss}
       actions={
         isImport && (
@@ -45,8 +45,11 @@ export function RecentAdditionNotice({
         )
       }
     >
-      <ul aria-label={isImport ? 'Just imported charts' : 'Just duplicated chart'}>
-        {added.map(({ id, title }) => (
+      <ul
+        className="max-h-40 overflow-y-auto p-1"
+        aria-label={isImport ? 'Just imported charts' : 'Just duplicated chart'}
+      >
+        {charts.map(({ id, title }) => (
           <li key={id}>
             <a href={chartHash(id, DEFAULT_ROUTE)} className="text-ink underline">
               {distinctTitle(title, shortIds.get(id) ?? id.slice(0, SHORT_ID_LENGTH))}

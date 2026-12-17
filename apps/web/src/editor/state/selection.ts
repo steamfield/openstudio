@@ -34,12 +34,11 @@ export function partAfterHistory(part: ChartRef | null, spec: SupportedSpec): Ch
 export const partReducers = {
   partSelected: (state, { part, field }) => {
     const same = samePart(state.selectedPart, part);
-    // A selection echoed by the renderer must not cancel an unhandled focus request.
-    if (same && !field) return state;
+    if (same && !field && state.focusRequest === null) return state;
     return {
       ...state,
       selectedPart: part,
-      focusRequest: field ? { key: crypto.randomUUID(), field } : null,
+      focusRequest: !same && field ? { key: crypto.randomUUID(), field } : null,
     };
   },
   markSelected: (state, { mark }) =>

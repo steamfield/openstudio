@@ -24,6 +24,31 @@ const copyIds = () => {
   return () => `copy-${++next}`;
 };
 
+test('the copy log starts a fresh revision history for its own ID', async () => {
+  const { client, context, records } = await mcpClient({ era: 'modern', newId: copyIds() });
+  try {
+    const project = branchAssignment();
+    await saveChart(context, 'source', project, { expectedRevision: null });
+    await saveChart(context, 'source', project, { expectedRevision: 1 });
+    await client.callTool({
+      name: 'duplicate_chart',
+      arguments: { id: 'source', revision: 2, image: false },
+    });
+    expect(
+      records
+        .filter((record) => record.tool === 'duplicate_chart')
+        .map(({ chartId, revisionBefore, revisionAfter, outcome }) => ({
+          chartId,
+          revisionBefore,
+          revisionAfter,
+          outcome,
+        })),
+    ).toEqual([{ chartId: 'copy-1', revisionBefore: null, revisionAfter: 1, outcome: 'ok' }]);
+  } finally {
+    await client.close();
+  }
+});
+
 test.each([
   'modern',
   'legacy',

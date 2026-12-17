@@ -69,12 +69,27 @@ function SourceLinkField({ value }: { value: string }) {
 
 /** Authored text updates live; alt text commits on blur. @throws Never. */
 export function TextSection(): JSX.Element {
-  const { spec, apply } = useEditor();
+  const { spec, apply, state, dispatch } = useEditor();
+  const focus =
+    state.selectedPart === null && state.focusRequest?.field === 'Title'
+      ? state.focusRequest
+      : null;
   const sourceLink = typeof spec.chrome?.source === 'object' ? (spec.chrome.source.href ?? '') : '';
   const chart = chartOf(spec);
   const [altRevision, setAltRevision] = useState(0);
   return (
-    <Section title="Text" meta={textSummary(spec)}>
+    <Section
+      title="Text"
+      meta={textSummary(spec)}
+      focusRequest={
+        focus
+          ? {
+              ...focus,
+              onHandled: () => dispatch({ type: 'focusRequestHandled', key: focus.key }),
+            }
+          : undefined
+      }
+    >
       {TEXT_FIELDS.map(({ key, label, rows, placeholder, help }) => (
         <div key={key} className="grid gap-2">
           <Field label={label} layout="stack" help={help}>

@@ -59,7 +59,7 @@ async function importSelectedFiles(
   files: File[],
   location: StoreLocation,
   themes: ThemeStore,
-): Promise<BackupFeedback> {
+): Promise<BackupFeedback | null> {
   if (files.length > MAX_IMPORT_FILES) {
     return plainFeedback(
       'danger',
@@ -76,11 +76,11 @@ async function importSelectedFiles(
     imported.created.map(({ id }) => id),
   );
   const restored = await restoreThemeEntries(themes, imported.themeEntries);
+  const failed = [...readFailures, ...imported.failed, ...restored.failed];
+  // The linked chart notice already gives the count for a successful chart-only import.
+  if (imported.created.length && !failed.length && !imported.themeEntries.length) return null;
   return importFeedback(
-    {
-      created: imported.created,
-      failed: [...readFailures, ...imported.failed, ...restored.failed],
-    },
+    { created: imported.created, failed },
     restored.imported.length,
     restored.copied,
     restored.identical,

@@ -12,6 +12,17 @@ import {
   UNKNOWN_CLIENT,
 } from '../../src/file-store/agent-edits';
 
+test('an empty origin leaves the last actual agent edit in place', () => {
+  const edits = new AgentEdits();
+  edits.record('a', 2, { by: 'Cursor', changes: [{ operation: 'annotation.add' }] });
+  edits.record('a', 3, { by: 'Cursor', changes: [] });
+  expect(edits.get('a')).toEqual({
+    revision: 2,
+    client: 'Cursor',
+    changes: ['Added an annotation'],
+  });
+});
+
 test('every registered operation has its own fixed description', () => {
   const missing = Object.keys(operations).filter(
     (operation) => describeChange({ operation: operation as OperationName }) === UNKNOWN_CHANGE,

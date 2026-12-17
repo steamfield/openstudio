@@ -25,7 +25,7 @@ test('Back up all downloads a zip that Import projects restores as new charts', 
     { name: backup.name, mimeType: 'application/zip', buffer: backup.bytes },
   ]);
 
-  await expect(page.getByText('Imported 2 charts.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Just imported 2 charts', { exact: true })).toBeVisible();
   await expect(page.getByText('4 charts', { exact: true })).toBeVisible();
 
   const added = page.getByRole('list', { name: 'Just imported charts', exact: true });

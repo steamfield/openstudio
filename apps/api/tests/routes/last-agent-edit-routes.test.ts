@@ -164,8 +164,8 @@ test('the OpenAPI document declares the route and its response schema', async ()
           type: ['object', 'null'],
           properties: {
             revision: { type: 'integer', exclusiveMinimum: 0 },
-            client: { type: 'string' },
-            changes: { type: 'array', items: { type: 'string' } },
+            client: { type: 'string', minLength: 1 },
+            changes: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
           },
           required: ['revision', 'client', 'changes'],
         },

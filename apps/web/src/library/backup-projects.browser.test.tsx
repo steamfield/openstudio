@@ -86,7 +86,12 @@ test('importing three project files adds them to the library and shows the impor
     ),
   ]);
 
-  await expect.element(studio.getByText('Imported 3 charts.', { exact: true })).toBeVisible();
+  await expect
+    .element(justImported(studio).getByText('Just imported 3 charts', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.getByText('Imported 3 charts.', { exact: true }))
+    .not.toBeInTheDocument();
   for (const title of [SAMPLE_TITLE, 'Imported one', 'Imported two', 'Imported three']) {
     await expect.element(studio.getByRole('link', { name: title, exact: true })).toBeVisible();
   }
@@ -159,6 +164,23 @@ test('Just imported links each new chart by id beside a same-title original, and
   await expect.element(studio.getByText('3 charts', { exact: true })).toBeVisible();
 });
 
+test('a large restore keeps its last keyboard link in a scrollable list above the filter', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const titles = Array.from({ length: 20 }, (_, i) => `Draft ${i + 1}`);
+  await importTitles(studio, titles);
+  const list = studio.getByRole('list', { name: 'Just imported charts', exact: true });
+  const links = list.getByRole('link').elements();
+  const area = list.element();
+  expect(area.scrollHeight).toBeGreaterThan(area.clientHeight);
+  const last = await idOf('Draft 20');
+  expect(links.at(-1)?.getAttribute('href')).toBe(editorHref(last));
+  (
+    await list.getByRole('link', { name: withId('Draft 20', last), exact: true }).findElement()
+  ).focus();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.poll(() => location.hash).toBe(editorHref(last));
+});
+
 test('a second import replaces the Just imported links and ends the filter', async () => {
   const studio = await renderStudio({ hash: '#/' });
   await importTitles(studio, ['First batch']);
@@ -182,6 +204,19 @@ test('a second import replaces the Just imported links and ends the filter', asy
     .toHaveTextContent('Second batchLine chartJust importedEdited just now');
   expect(marked.elements()).toHaveLength(1);
   expect(firstBatch).not.toBe(secondBatch);
+});
+
+test('deleting the last filtered import returns to the original charts', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const original = await idOf(SAMPLE_TITLE);
+  await importTitles(studio, ['Imported one']);
+  await justImported(studio).getByRole('button', { name: 'Show only these', exact: true }).click();
+  const link = listedCharts(studio).getByRole('link', { name: SAMPLE_TITLE, exact: true });
+  await expect.element(link).not.toBeInTheDocument();
+  await studio.getByRole('button', { name: 'Actions for Imported one', exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Delete chart', exact: true }).click();
+  await expect.element(link).toHaveAttribute('href', editorHref(original));
+  await expect.element(justImported(studio)).not.toBeInTheDocument();
 });
 
 test('dismissing Just imported ends its filter and its row markers', async () => {

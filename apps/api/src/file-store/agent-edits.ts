@@ -21,8 +21,11 @@ export const MAX_CHARTS = 200;
 /** Descriptions kept per batch; a longer batch ends with {@link MORE_CHANGES}. */
 export const MAX_CHANGES = 50;
 const MAX_CLIENT = 40;
+/** Marker after the last retained description. */
 export const MORE_CHANGES = 'Made more changes';
+/** Description for an operation this server does not recognize. */
 export const UNKNOWN_CHANGE = 'Changed the chart';
+/** Name used when the reported name has no displayable characters. */
 export const UNKNOWN_CLIENT = 'Unnamed client';
 
 const CHROME_EDITS: Record<ChromeKey, string> = {
@@ -193,6 +196,7 @@ export class AgentEdits {
     revision: number,
     origin: { by: string; changes: readonly Pick<ReplyChange, 'operation' | 'ref'>[] },
   ): void {
+    if (!origin.changes.length) return;
     const changes = origin.changes.slice(0, MAX_CHANGES).map(describeChange);
     if (origin.changes.length > MAX_CHANGES) changes.push(MORE_CHANGES);
     this.edits.delete(id);
@@ -203,15 +207,18 @@ export class AgentEdits {
     }
   }
 
+  /** Returns a detached copy for the caller. */
   get(id: string): AgentEdit | null {
     const edit = this.edits.get(id);
     return edit ? { ...edit, changes: [...edit.changes] } : null;
   }
 
+  /** Drops a summary when its chart identity changes. */
   forget(id: string): void {
     this.edits.delete(id);
   }
 
+  /** Forgets every batch when the store closes. */
   clear(): void {
     this.edits.clear();
   }

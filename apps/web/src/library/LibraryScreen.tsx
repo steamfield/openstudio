@@ -35,7 +35,9 @@ export function LibraryScreen() {
   const recent = useRecentLibraryAddition(store);
   // The filter belongs to one addition, so a later import or a dismissal ends it.
   const [filteredAddition, setFilteredAddition] = useState<RecentLibraryAddition | null>(null);
-  const filter = recent.addition && filteredAddition === recent.addition ? recent.addition : null;
+  const current = new Map(charts?.map((chart) => [chart.id, chart]));
+  const added = recent.addition?.ids.flatMap((id) => current.get(id) ?? []) ?? [];
+  const filter = added.length && filteredAddition === recent.addition ? recent.addition : null;
   const shortIds = collidingTitleIds(charts?.filter(({ status }) => status === 'ok') ?? []);
   return (
     <>
@@ -68,10 +70,10 @@ export function LibraryScreen() {
           </Notice>
         )}
         {backup.feedback && <BackupNotice feedback={backup.feedback} />}
-        {charts && recent.addition && (
+        {added.length > 0 && recent.addition && (
           <RecentAdditionNotice
             addition={recent.addition}
-            charts={charts}
+            charts={added}
             shortIds={shortIds}
             isFiltered={filter !== null}
             onFilterChange={(isFiltered) =>

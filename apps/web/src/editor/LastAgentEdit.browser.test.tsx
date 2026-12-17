@@ -189,12 +189,12 @@ test('a viewer tab can read the last agent edit', async () => {
   if (!chart) throw new Error('Expected the seeded chart in the library.');
   await holdChartLock(chart.id);
   // The server seeds its own sample beside the test's, so pick the held chart's link.
-  const links = studio.getByRole('link', { name: SAMPLE_TITLE, exact: true });
-  await expect.element(links.first()).toBeVisible();
-  const held = links
-    .elements()
-    .findIndex((link) => link.getAttribute('href')?.includes(`/chart/${chart.id}/`));
-  await links.nth(held).click();
+  const held = studio.getByRole('link', {
+    name: `${SAMPLE_TITLE} · ID ${chart.id.slice(0, 6)}`,
+    exact: true,
+  });
+  await expect.element(held).toHaveAttribute('href', `#/chart/${chart.id}/visualize/refine`);
+  await held.click();
   await expect
     .element(studio.getByText('This chart is open in another tab.', { exact: true }))
     .toBeVisible();

@@ -123,11 +123,7 @@ function CheckList({
           <Button
             variant="text"
             onPress={() => {
-              dispatch({
-                type: 'partSelected',
-                part: { kind: 'chrome', key: 'title' },
-                field: 'Title',
-              });
+              dispatch({ type: 'titleReviewRequested' });
               onOpenAnnotate();
             }}
           >
