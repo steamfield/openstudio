@@ -2,7 +2,7 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
-Started: 2026-12-17. Timebox: none. Landing branch: deliver/friction-refresh.
+Status: Done for ROI ranks 8–10 on 2026-12-17. Started: 2026-12-17. Timebox: none. Landing branch: deliver/friction-refresh.
 Gate: `bun run gate`. Filtered tests: `bun run test -- <path>`, `bun test apps/api/tests/mcp`. Typecheck: `bun run typecheck`.
 Runner: plain commands and rr for CI shards.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -19,6 +19,7 @@ Complete [RFC 02](friction-improvements/02-refresh.md) ranks 8–10 in one relea
 
 ### Phase 1: Review and confirm a replacement
 Scaffold: fb662483
+Tag: friction-refresh-phase-1
 
 Demo: Replay loans, the two-state comparison and the two-filter story from RFC 02.
 Test cases: Keep a new field private, rename a period in one operation, reject conflicting choices, show ignored and removed columns, cancel without a write, repair a missing recipe input, refuse stale and mismatched confirmations, find missing series in more than one step and protect private predicates.
@@ -65,5 +66,9 @@ Inspect the current and proposed projects. Separate preparation, drawing and pla
 
 - Local Vitest passed 12,529 tests across 927 files. Lint reported two existing site CSS warnings. TypeScript and the Astro site check passed.
 - The editor Playwright suite passed 172 cases. The site passed 125 cases and 23 deployment routes. The nested-path policy check passed nine cases. Embed build passed all five tests. MCP conformance matched the checked-in baseline for both protocol versions.
-- The server run under concurrent browser load timed out waiting for a directory removal notification. The unchanged watcher suite passed three consecutive runs in isolation.
-- The initial Linux shards synced a test still being edited and timed out on a county map tab click. All 64 tests in the four affected and reviewed files passed together on Linux with the final code.
+- The server run under concurrent browser load timed out waiting for a directory removal notification. The unchanged watcher suite passed three consecutive runs in isolation. The subsequent full server run passed all 1,859 tests.
+- The initial Linux shards synced a test still being edited and timed out on a county map tab click. All 64 tests in the four affected and reviewed files passed together on Linux with the final code. All six Linux CI shards then passed the complete 12,529-test suite.
+
+## Handoff
+
+[Rank 11, RFC 05](friction-improvements/05-first-chart.md#qa-8) is next. The [tracker](friction-improvements/README.md) records all four RFC 02 findings as done. For existing integrations, review [how to confirm a replacement](../docs/agents.md#replace-source-data) before sending changes that affect reader columns or the meaning of a series. The checks recognize common units, quarters and years from 1800 through 2199. Authors still decide whether to change the wording of titles and notes.
