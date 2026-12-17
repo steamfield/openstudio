@@ -32,7 +32,7 @@ Test cases: empty and partial failure dismissal with draft intact, Markdown head
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | S | apps/web/src/assistant/NewChartSuggest.tsx, apps/web/src/assistant/session-candidates.ts | contracts, apps/web/src/ui/Notice.tsx | apps/web/src/assistant/new-chart-suggest-failures.browser.test.tsx | opus | merged | deliver/assistant-followups-1a | warning can be dismissed |
-| b | S | apps/web/src/assistant/ReplyText.tsx | contracts, DESIGN.md | apps/web/src/assistant/reply-text.browser.test.tsx | sonnet | running | deliver/assistant-followups-1b | table fits the panel |
+| b | S | apps/web/src/assistant/ReplyText.tsx | contracts, DESIGN.md | apps/web/src/assistant/reply-text.browser.test.tsx | sonnet | merged | deliver/assistant-followups-1b | table fits the panel |
 
 #### Lane a brief
 
