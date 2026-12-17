@@ -20,6 +20,7 @@ Complete the reviewed [first chart](friction-improvements/05-first-chart.md), [t
 
 ### Phase 1: Show the measure and its units
 Scaffold: 6df69a6d
+Tag: friction-output-phase-1
 
 Demo: Paste the branches and compare Maryland and Utah for two years. Verify the routes rate and monthly Sales.
 Test cases: 92 and 0.92, a plain decimal, mixed units, dollars, an authored format after reopen, Trips over Route, a unique measure, deliberate numeric labels, actual assignments and hidden alternatives, single and multiple Values, refusal and Undo, a separate sample, the waiting state and the Chart type destination.
