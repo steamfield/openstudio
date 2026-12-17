@@ -5,7 +5,7 @@ import type { OperationName } from '@openstudio/core/operations/types';
 import { colorModeOf, highlightOf } from '@openstudio/core/refine/color-controls';
 import { paletteSwatches } from '@openstudio/core/refine/palettes';
 import { type ReactNode, useContext } from 'react';
-import { useEditor } from '../../../editor/EditorProvider';
+import type { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, ColorField, Field, Segmented, Select } from '../../../ui';
 import { ContrastNote } from './ContrastNote';
 import { RefineRowMarkContext } from './refine-mark';
@@ -152,7 +152,6 @@ export function ColorModeControls({
   onChange,
   children,
   change,
-  onRefused,
 }: {
   chart: ChartSpec;
   preferred?: string;
@@ -163,9 +162,7 @@ export function ColorModeControls({
   onChange(values: string[]): void;
   children: ReactNode;
   change: ReturnType<typeof useEditor>['applyInDialog'];
-  onRefused(message: string): void;
 }) {
-  const { applyAll } = useEditor();
   const highlighted = highlightOf(chart);
   const canHighlight = operations.includes('colors.setHighlight') && names.length > 0;
   const first = preferred !== undefined && names.includes(preferred) ? preferred : names[0];
@@ -184,20 +181,8 @@ export function ColorModeControls({
           change({ name: 'colors.setByValue', input: { scheme: 'blue' } });
           return;
         }
-        if (colorModeOf(chart) === 'value') {
-          if (mode === 'normal') change({ name: 'colors.setByValue', input: { scheme: null } });
-          else
-            applyAll(
-              [
-                { name: 'colors.setByValue', input: { scheme: null } },
-                {
-                  name: 'colors.setHighlight',
-                  input: { values: first === undefined ? [] : [first] },
-                },
-              ],
-              `Highlight ${first}`,
-              onRefused,
-            );
+        if (mode === 'normal' && colorModeOf(chart) === 'value') {
+          change({ name: 'colors.setByValue', input: { scheme: null } });
           return;
         }
         onChange(mode === 'highlight' && first !== undefined ? [first] : []);

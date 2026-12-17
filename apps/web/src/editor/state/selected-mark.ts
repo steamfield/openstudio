@@ -35,18 +35,19 @@ function barAxes(chart: ChartSpec): Omit<MarkTarget, keyof SelectedMark | 'value
   const type = deriveChartType(chart);
   if ((type !== 'bar' && type !== 'column') || seriesField(chart)) return null;
   const field = categoryField(chart);
+  if (!field || chart.fields?.[field]?.role === 'identity') return null;
   const categoryAxis = chart.encoding.x?.field === field ? 'x' : 'y';
   const valueAxis = categoryAxis === 'x' ? 'y' : 'x';
   const category = chart.encoding[categoryAxis];
   const value = chart.encoding[valueAxis];
-  if (!field || category?.field !== field || !CATEGORY_TYPES.includes(category.type)) return null;
+  if (category?.field !== field || !CATEGORY_TYPES.includes(category.type)) return null;
   if (value?.type !== 'quantitative' || typeof value.field !== 'string') return null;
   return { categoryAxis, valueAxis, noun: type };
 }
 
 /** A finite measured number, or null for a blank or non-numeric cell. */
 function measured(cell: unknown): number | null {
-  if (cell === null || cell === undefined || cell === '') return null;
+  if (typeof cell !== 'number' && (typeof cell !== 'string' || !cell.trim())) return null;
   const value = typeof cell === 'number' ? cell : Number(cell);
   return Number.isFinite(value) ? value : null;
 }
@@ -55,13 +56,22 @@ function measured(cell: unknown): number | null {
  * Resolves a selected mark in `spec`: it must be a single-series Bar or Column on the same category
  * field, with exactly one prepared row for the category and a measured value in that row.
  * @returns The target, or null when the mark is ambiguous, gone or on an unsupported chart.
- * @throws Error When the chart's transforms cannot prepare its rows.
+ * @throws Never.
  */
 export function markTargetOf(spec: SupportedSpec, mark: SelectedMark): MarkTarget | null {
   const chart = chartOf(spec);
   const axes = chart && barAxes(chart);
   if (!chart || !axes || categoryField(chart) !== mark.field) return null;
-  const rows = encodingRows(chart).filter((row) => String(row[mark.field]) === mark.category);
+  if (!mark.category.trim()) return null;
+  let prepared: DataRow[];
+  try {
+    prepared = encodingRows(chart);
+  } catch (cause) {
+    // An edit must still replace the project when its old selection cannot be resolved.
+    console.error('Could not resolve the selected mark after chart transforms.', cause);
+    return null;
+  }
+  const rows = prepared.filter((row) => String(row[mark.field]) === mark.category);
   const [row] = rows;
   if (rows.length !== 1 || !row) return null;
   const valueField = chart.encoding[axes.valueAxis]?.field;
@@ -72,7 +82,7 @@ export function markTargetOf(spec: SupportedSpec, mark: SelectedMark): MarkTarge
 /**
  * Names the mark behind a clicked row by the chart's category binding.
  * @returns The mark, or null when the row has no category or names no single mark in `spec`.
- * @throws Error When the chart's transforms cannot prepare its rows.
+ * @throws Never.
  */
 export function markFromDatum(spec: SupportedSpec, datum: DataRow): SelectedMark | null {
   const chart = chartOf(spec);
@@ -92,7 +102,7 @@ export function markNoteDraft(target: MarkTarget, text: string): AnnotationDraft
   return { kind: 'text', axis: target.valueAxis, x: anchors.x ?? '', y: anchors.y ?? '', text };
 }
 
-/** Keeps a selected mark only while `spec` still resolves it. @throws Error When transforms fail. */
+/** Keeps a selected mark only while `spec` still resolves it. @throws Never. */
 export function markAfterEdit(mark: SelectedMark | null, spec: SupportedSpec): SelectedMark | null {
   return mark && markTargetOf(spec, mark) ? mark : null;
 }

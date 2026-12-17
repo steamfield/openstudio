@@ -65,7 +65,7 @@ function colorSummary(chart: ChartSpec, count: number): string {
 
 /** Shows color controls with operation refusals inline. @throws Error When theme resolution fails. */
 export function ColorsSection({ chart, operations }: ColorsSectionProps) {
-  const { applyInDialog, state } = useEditor();
+  const { applyInDialog, applyAll, state } = useEditor();
   const project = state.history.present;
   const [error, setError] = useState<{ project: StudioProject; message: string } | null>(null);
   if (error && error.project !== project) setError(null);
@@ -89,9 +89,31 @@ export function ColorsSection({ chart, operations }: ColorsSectionProps) {
     setError(outcome.ok ? null : { project, message: outcome.message });
     return outcome;
   };
+  const highlight = (values: string[]) => {
+    if (mode !== 'value') {
+      change({ name: 'colors.setHighlight', input: { values } });
+      return;
+    }
+    applyAll(
+      [
+        { name: 'colors.setByValue', input: { scheme: null } },
+        { name: 'colors.setHighlight', input: { values } },
+      ],
+      `Highlight ${values[0]}`,
+      (message) => setError({ project, message }),
+    );
+  };
   return (
     <Section title="Colors" meta={colorSummary(chart, names.length)}>
-      {target && <MarkActions chart={chart} target={target} operations={operations} />}
+      {target && (
+        <MarkActions
+          key={JSON.stringify([target.field, target.category])}
+          chart={chart}
+          target={target}
+          operations={operations}
+          onHighlight={highlight}
+        />
+      )}
       <ColorModeControls
         chart={chart}
         preferred={target?.category}
@@ -100,8 +122,7 @@ export function ColorsSection({ chart, operations }: ColorsSectionProps) {
         colors={colors}
         bar={bar}
         change={change}
-        onRefused={(message) => setError({ project, message })}
-        onChange={(values) => change({ name: 'colors.setHighlight', input: { values } })}
+        onChange={highlight}
       >
         {mode === 'value' ? (
           operations.includes('colors.setByValue') && <ValueColors chart={chart} change={change} />

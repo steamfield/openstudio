@@ -145,3 +145,38 @@ describe('markAfterEdit', () => {
     expect(markAfterEdit(null, branchesProject().spec)).toBeNull();
   });
 });
+
+it('drops the selection when a window transform cannot prepare the rows', () => {
+  const chart = branchesProject().spec;
+  if ('type' in chart) throw new Error('Expected a chart.');
+  expect(
+    markAfterEdit(central, {
+      ...chart,
+      transform: [
+        { window: [{ op: 'sum', field: 'Visits', as: 'Total' }], sort: [], frame: [2, 1] },
+      ],
+    }),
+  ).toBeNull();
+});
+
+it('does not offer mark actions for a generated identity field', () => {
+  const chart = branchesProject().spec;
+  if ('type' in chart) throw new Error('Expected a chart.');
+  const field = chart.encoding.key?.field;
+  if (!field) throw new Error('Expected an identity field.');
+  expect(
+    markFromDatum(
+      {
+        ...chart,
+        mark: 'bar',
+        encoding: { x: { field: 'Visits', type: 'quantitative' }, y: { field, type: 'nominal' } },
+      },
+      chart.data[0],
+    ),
+  ).toBeNull();
+});
+
+it('does not offer a note when the category is blank', () => {
+  const project = importedBranches([{ Branch: '   ', Visits: 950 }]);
+  expect(markFromDatum(project.spec, project.spec.data[0])).toBeNull();
+});

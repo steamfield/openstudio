@@ -150,3 +150,51 @@ test('a clicked bar leaves the saved document untouched until an action runs', a
   expect(await readDocument(studio)).toEqual(before);
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 });
+
+test('a draft written for Central never appears on Valley', async () => {
+  const studio = await renderStudio({ project: branchesProject() });
+  await clickCentral(studio);
+  const group = selectedMark(studio);
+  await group.getByRole('textbox', { name: 'Note on Central' }).fill(NOTE);
+  await expect.element(group.getByRole('button', { name: 'Add note to Central' })).toBeEnabled();
+  await bar(studio, 'Valley: 6.7k').click();
+  await expect.element(group.getByRole('textbox', { name: 'Note on Valley' })).toHaveValue('');
+  await expect.element(group.getByRole('button', { name: 'Add note to Valley' })).toBeDisabled();
+});
+
+test('highlighting a bar replaces value colors and Undo restores the full scale', async () => {
+  const studio = await renderStudio({ project: branchesProject() });
+  await pressChoice(studio, 'Color by', 'Value');
+  const before = await readChartDocument(studio);
+  await clickCentral(studio);
+  await selectedMark(studio).getByRole('button', { name: 'Highlight Central' }).click();
+  await expectUndo(studio, 'Highlight Central');
+  expect((await readChartDocument(studio)).encoding.color).toEqual({
+    field: 'Branch',
+    type: 'nominal',
+    legend: null,
+    highlight: ['Central'],
+  });
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect(await readChartDocument(studio)).toEqual(before);
+});
+
+test('long branch names keep both actions inside the inspector with full accessible names', async () => {
+  const name = 'Central library and community services at the northern district headquarters';
+  const studio = await renderStudio({
+    project: branchesProject('bar', [
+      { Branch: 'Lake', Visits: 3200 },
+      { Branch: name, Visits: 8700 },
+    ]),
+  });
+  await bar(studio, `${name}: 8.7k`).click();
+  const group = selectedMark(studio);
+  await expect
+    .element(group.getByRole('button', { name: `Highlight ${name}`, exact: true }))
+    .toBeVisible();
+  await expect
+    .element(group.getByRole('button', { name: `Add note to ${name}`, exact: true }))
+    .toBeVisible();
+  const bounds = group.element();
+  expect(bounds.scrollWidth).toBe(bounds.clientWidth);
+});
