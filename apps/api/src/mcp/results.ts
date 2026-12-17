@@ -1,6 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { StaticPNGError } from '@opendata-ai/openchart-vanilla/static-png';
 import { GeographyLoadError, ProjectFormatError } from '@openstudio/core/errors';
+import { SocialLossError, socialResets } from '@openstudio/core/operations/social-guard';
 import { OperationInputError, type OperationResult } from '@openstudio/core/operations/types';
 import { preparationProblem } from '@openstudio/core/preparation';
 import type { StudioProject } from '@openstudio/core/project';
@@ -61,6 +62,10 @@ export function operationFailure(
   else if (result.reason === 'unexpected') {
     logger.error({ cause: loggedCause(result.cause) }, 'MCP operation failed');
     message = UNEXPECTED;
+  } else if (result.cause instanceof SocialLossError) {
+    const resets = socialResets(result.cause.losses);
+    const sample = JSON.stringify(resets.slice(0, 12));
+    message = `${result.message} Required resets (${Math.min(12, resets.length)} of ${resets.length}) ${sample}`;
   } else message = result.message;
   return failure(call ? `Call ${call.index + 1} (${call.name}): ${message}` : message);
 }

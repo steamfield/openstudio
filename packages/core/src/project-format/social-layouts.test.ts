@@ -171,7 +171,7 @@ describe('reading size layouts', () => {
     [
       'a note outside the frame',
       [{ target: portrait, noteOffsets: [{ ...note, dy: 541 }] }],
-      'A note position saved for “Instagram portrait” is outside its 1080 by 1350 frame.',
+      'A note position saved for “Instagram portrait” is outside its 432 by 540 logical frame.',
     ],
     [
       'a repeated note',

@@ -173,6 +173,36 @@ test.each([
   }
 });
 
+test('a destructive change names the exact size resets and saves nothing', async () => {
+  const { client, context, store } = await mcpClient({ era: 'modern' });
+  try {
+    const project = applied(withLead(), [moveLead], context);
+    await saveChart(context, id, project, { expectedRevision: null });
+    const before = await store.get(id);
+    const result = await client.callTool({
+      name: 'change_chart',
+      arguments: {
+        id,
+        revision: 1,
+        operations: [{ name: 'annotation.remove', input: { ref: 'annotation:lead' } }],
+        image: false,
+      },
+    });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain(
+      JSON.stringify([
+        {
+          name: 'social.reset',
+          input: { targetId: portrait.id, field: 'note', annotationId: 'lead' },
+        },
+      ]),
+    );
+    expect(await store.get(id)).toEqual(before);
+  } finally {
+    await client.close();
+  }
+});
+
 test('a stale revision refuses a size-specific change without writing', async () => {
   const { client, context, store } = await mcpClient({ era: 'modern' });
   try {

@@ -177,6 +177,14 @@ describe('social.setNoteOffset', () => {
     expectBadInput(notedChart(), 'social.setNoteOffset', input, field);
   });
 
+  it('reports the logical bounds an author can use for a move', () => {
+    expect(refused(notedChart(), moveNote(PORTRAIT, 'note-1', 0, 600))).toEqual({
+      ok: false,
+      reason: 'input',
+      message: '“dx” and “dy” must stay inside the 432 by 540 logical frame.',
+    });
+  });
+
   it('accepts an offset of exactly the logical frame', () => {
     const project = applied(notedChart(), [moveNote(PORTRAIT, 'note-1', -432, 540)]);
     expect(project.socialLayouts?.[0].noteOffsets).toEqual([

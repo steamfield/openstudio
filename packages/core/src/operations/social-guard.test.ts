@@ -92,6 +92,27 @@ describe('shared changes that would lose saved size choices', () => {
     });
   });
 
+  it('refuses a JSON replacement that reuses an ID on a different anchor', () => {
+    const project = placedChart();
+    const spec = chartOf(project.spec)!;
+    const [first, second] = spec.annotations!;
+    const result = applyOperation(
+      project,
+      {
+        name: 'document.replaceSpec',
+        input: {
+          spec: { ...spec, annotations: [{ ...first, y: 9999, text: 'New event' }, second] },
+        },
+      },
+      context,
+    );
+    expect(!result.ok && result.reason).toBe('refused');
+    expect(!result.ok && (result.cause as SocialLossError).losses).toEqual([
+      { target: PORTRAIT, noteOffsets: [{ annotationId: 'note-1', dx: 8, dy: -16 }] },
+      { target: LINKEDIN, noteOffsets: [{ annotationId: 'note-1', dx: 2, dy: 2 }] },
+    ]);
+  });
+
   it('keeps every saved position when the notes are reordered', () => {
     const project = placedChart();
     const spec = chartOf(project.spec)!;

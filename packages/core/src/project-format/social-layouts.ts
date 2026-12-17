@@ -64,7 +64,7 @@ function readNoteOffset(value: unknown, target: SocialTarget): NoteOffset {
     throw new ProjectFormatError(`The note positions saved for “${target.name}” are invalid.`);
   if (!offsetFitsFrame(target, value.dx, value.dy))
     throw new ProjectFormatError(
-      `A note position saved for “${target.name}” is outside its ${target.width} by ${target.height} frame.`,
+      `A note position saved for “${target.name}” is outside its ${socialGeometry(target).width} by ${socialGeometry(target).height} logical frame.`,
     );
   return { annotationId: value.annotationId, dx: value.dx, dy: value.dy };
 }

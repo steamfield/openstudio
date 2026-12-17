@@ -64,7 +64,7 @@ function ranProject(
   return 'format' in ran ? { project: ran } : ran;
 }
 
-function validationFailure(project: StudioProject): OperationFailure | null {
+function validationFailure(project: StudioProject, before: StudioProject): OperationFailure | null {
   try {
     serializeProject(project);
     if (!isSupported(project.spec))
@@ -72,7 +72,11 @@ function validationFailure(project: StudioProject): OperationFailure | null {
     const validation = validateSpec(project.spec);
     if (validation.valid) {
       if (project.socialLayouts !== undefined)
-        checkSocialLayouts(project.spec, project.socialLayouts);
+        checkSocialLayouts(
+          project.spec,
+          project.socialLayouts,
+          project.spec === before.spec ? before.socialLayouts : undefined,
+        );
       return null;
     }
     return {
@@ -135,7 +139,7 @@ export function applyOperation(
       };
     }
     return (
-      validationFailure(ran.project) ?? {
+      validationFailure(ran.project, project) ?? {
         ok: true,
         ...ran,
         label: operation.label(parsed, labelBefore, ran.project),

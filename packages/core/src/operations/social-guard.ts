@@ -70,6 +70,10 @@ export function checkSocialChange(name: string, before: StudioProject, after: St
       );
     return;
   }
-  const losses = socialLosses(before, after);
+  const losses = socialLosses(
+    before,
+    after,
+    name === 'document.replaceSpec' || name === 'chartType.choose',
+  );
   if (losses.length) throw new SocialLossError(losses);
 }

@@ -56,10 +56,19 @@ function isBlocked(spec: SupportedSpec, layout: SocialLayout): boolean {
  * @throws {ProjectFormatError} When the shape, a limit or a reference is invalid, or a derived
  * spec fails validation, naming the size.
  */
-export function checkSocialLayouts(spec: SupportedSpec, value: unknown): SocialLayout[] {
+export function checkSocialLayouts(
+  spec: SupportedSpec,
+  value: unknown,
+  verified?: readonly SocialLayout[],
+): SocialLayout[] {
   const layouts = readSocialLayouts(value);
-  checkSocialReferences(spec, layouts);
-  for (const layout of layouts) {
+  // Only operation results on the identical shared spec can reuse previously checked records.
+  const changed =
+    verified && Array.isArray(value)
+      ? layouts.filter((_, index) => !verified.includes(value[index]))
+      : layouts;
+  checkSocialReferences(spec, changed);
+  for (const layout of changed) {
     if (isBlocked(spec, layout)) continue;
     const { valid, errors } = validateSpec(resolveSocialSpec(spec, layout));
     if (!valid)

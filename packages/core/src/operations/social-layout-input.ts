@@ -3,7 +3,7 @@
 import { ProjectFormatError } from '../errors';
 import { offsetFitsFrame, SOCIAL_LEGEND_POSITIONS } from '../project-format/social-layouts';
 import type { SocialLayout } from '../social-layout';
-import { readSocialTarget, type SocialTarget } from '../social-sizes';
+import { readSocialTarget, type SocialTarget, socialGeometry } from '../social-sizes';
 import { readNumber, readObject, readOneOf, readOptional, readString } from './define';
 import { OperationInputError } from './types';
 
@@ -54,7 +54,7 @@ export function readNoteOffsetInput(input: unknown): NoteOffsetInput {
   const dy = readNumber(input, 'dy');
   if (!offsetFitsFrame(target, dx, dy))
     throw new OperationInputError(
-      `“dx” and “dy” must stay inside the ${target.width} by ${target.height} frame.`,
+      `“dx” and “dy” must stay inside the ${socialGeometry(target).width} by ${socialGeometry(target).height} logical frame.`,
     );
   return { target, annotationId, dx, dy };
 }

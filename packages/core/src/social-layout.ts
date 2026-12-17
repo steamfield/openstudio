@@ -10,6 +10,7 @@ import {
   type LegendPosition,
   type TextAnnotation,
 } from '@opendata-ai/openchart-core';
+import { sameJson } from './document';
 import { ProjectFormatError } from './errors';
 import type { StudioProject } from './project';
 import { type SocialTarget, socialGeometry } from './social-sizes';
@@ -151,12 +152,16 @@ function lostPart(
   layout: SocialLayout,
   chart: ChartSpec | null,
   kept: SocialLayout | undefined,
+  original?: ChartSpec | null,
 ): SocialLayout | undefined {
   const keptNotes = new Set(kept?.noteOffsets?.map(({ annotationId }) => annotationId));
-  const lostNotes = (layout.noteOffsets ?? []).filter(
-    ({ annotationId }) =>
-      !chart || !textNoteOf(chart, annotationId) || !keptNotes.has(annotationId),
-  );
+  const lostNotes = (layout.noteOffsets ?? []).filter(({ annotationId }) => {
+    const next = chart && textNoteOf(chart, annotationId);
+    if (!next || !keptNotes.has(annotationId)) return true;
+    if (!original) return false;
+    const old = textNoteOf(original, annotationId);
+    return !old || !sameJson([old.x, old.y], [next.x, next.y]);
+  });
   const lostLegend =
     layout.legendPosition !== undefined && (!chart || kept?.legendPosition === undefined);
   if (!lostNotes.length && !lostLegend) return undefined;
@@ -173,15 +178,26 @@ function lostPart(
  * `after` has no single text note with its id in the base list (deleted, its id repeated, or
  * turned into another kind), or when `after` no longer stores its position. A legend choice is lost
  * when `after` no longer stores it or is not a chart. Reordering notes, editing their text or
- * moving them globally loses nothing. Empty when nothing is lost.
+ * moving them globally loses nothing. On a full spec replacement a reused ID must still point to
+ * the same anchor, since the replacement may have come from a different chart. Empty when nothing is lost.
  *
  * A caller turns the entries into `social.reset` calls (`socialResets` in
  * `operations/social-guard.ts`) placed before the change in one batch, which then loses nothing.
  */
-export function socialLosses(before: StudioProject, after: StudioProject): SocialLayout[] {
+export function socialLosses(
+  before: StudioProject,
+  after: StudioProject,
+  replacingSpec = false,
+): SocialLayout[] {
   const chart = chartOf(after.spec);
   const kept = new Map(after.socialLayouts?.map((layout) => [layout.target.id, layout]));
   return (before.socialLayouts ?? []).flatMap(
-    (layout) => lostPart(layout, chart, kept.get(layout.target.id)) ?? [],
+    (layout) =>
+      lostPart(
+        layout,
+        chart,
+        kept.get(layout.target.id),
+        replacingSpec ? chartOf(before.spec) : undefined,
+      ) ?? [],
   );
 }
