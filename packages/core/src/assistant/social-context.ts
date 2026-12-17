@@ -6,6 +6,7 @@
  */
 import type { LegendPosition } from '@opendata-ai/openchart-core';
 import type { StudioProject } from '../project';
+import { legendConflict, legendDormant, noteConflict } from '../social-layout';
 import type { SocialTarget } from '../social-sizes';
 import { chartOf } from '../spec-kind';
 
@@ -23,7 +24,8 @@ export interface SocialSizeSummary {
   noteOffsetsOmitted?: number;
   legendPosition?: LegendPosition | 'auto';
   /** Set when the shared chart hides its legend, so the saved position draws nothing for now. */
-  legendStatus?: 'hidden globally';
+  legendStatus?: 'hidden globally' | 'responsive position conflicts';
+  noteStatus?: 'responsive notes replace the shared list';
 }
 
 /** The chart's adjusted sizes in saved order, cut to {@link SOCIAL_CONTEXT_LIMITS}. */
@@ -40,7 +42,7 @@ export interface SocialContext {
 export function socialContext(project: StudioProject): SocialContext | undefined {
   const layouts = project.socialLayouts ?? [];
   if (!layouts.length) return undefined;
-  const legendHidden = chartOf(project.spec)?.legend?.show === false;
+  const chart = chartOf(project.spec);
   const sizes = layouts.slice(0, SOCIAL_CONTEXT_LIMITS.sizes).map((layout): SocialSizeSummary => {
     const notes = layout.noteOffsets ?? [];
     const omitted = notes.length - SOCIAL_CONTEXT_LIMITS.notesPerSize;
@@ -55,9 +57,16 @@ export function socialContext(project: StudioProject): SocialContext | undefined
         : {}),
       ...(omitted > 0 ? { noteOffsetsOmitted: omitted } : {}),
       ...(layout.legendPosition === undefined ? {} : { legendPosition: layout.legendPosition }),
-      ...(layout.legendPosition !== undefined && legendHidden
-        ? { legendStatus: 'hidden globally' as const }
+      ...(chart && notes.length && noteConflict(chart, layout.target)
+        ? { noteStatus: 'responsive notes replace the shared list' as const }
         : {}),
+      ...(chart &&
+      layout.legendPosition !== undefined &&
+      legendConflict(chart, layout.target, layout.legendPosition)
+        ? { legendStatus: 'responsive position conflicts' as const }
+        : chart && layout.legendPosition !== undefined && legendDormant(chart, layout.target)
+          ? { legendStatus: 'hidden globally' as const }
+          : {}),
     };
   });
   const sizesOmitted = layouts.length - SOCIAL_CONTEXT_LIMITS.sizes;

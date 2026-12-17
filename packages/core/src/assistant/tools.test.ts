@@ -94,10 +94,14 @@ describe('assistant tools', () => {
     expect(unregistered).toEqual([]);
   });
 
-  it('offers the editor every agent tool, the symbol and reader settings of a map included', () => {
+  it('holds size-specific agent tools until the editor assistant can preview their scope', () => {
     const agentTools = assistantTools();
     const held = agentTools.filter((tool) => PENDING_CONTROLS.has(tool.operation));
-    expect(held.map((tool) => tool.operation)).toEqual([]);
+    expect(held.map((tool) => tool.operation).sort()).toEqual([
+      'social.reset',
+      'social.setLegendPosition',
+      'social.setNoteOffset',
+    ]);
     expect(
       editorAssistantTools()
         .map((tool) => tool.operation)

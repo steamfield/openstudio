@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixture } from '../../test/assistant-fixtures';
 import type { StudioProject } from '../project';
-import type { SocialLayout } from '../social-layout';
+import { type SocialLayout, socialBreakpoint } from '../social-layout';
 import { customSocialTarget, SOCIAL_TARGETS } from '../social-sizes';
 import { chartOf } from '../spec-kind';
 import { buildAssistantContext, renderContext } from './context';
@@ -68,6 +68,42 @@ describe('social sizes in the assistant context', () => {
         { target: portrait, legendPosition: 'bottom', legendStatus: 'hidden globally' },
         { target: linkedin, noteOffsets: [{ annotationId: 'peak', dx: 0, dy: 0 }] },
       ],
+    });
+  });
+
+  it('reports conflicts and visibility from the target breakpoint', () => {
+    const layout: SocialLayout = {
+      target: portrait,
+      legendPosition: 'bottom',
+      noteOffsets: [{ annotationId: 'peak', dx: 0, dy: 0 }],
+    };
+    const project = withLayouts([layout]);
+    const chart = chartOf(project.spec);
+    if (!chart) throw new Error('The visits fixture is a chart.');
+    const key = socialBreakpoint(portrait);
+    const context = (show: boolean) =>
+      buildAssistantContext(
+        {
+          ...project,
+          spec: {
+            ...chart,
+            legend: { show: !show },
+            overrides: { [key]: { legend: { show }, annotations: [] } },
+          },
+        },
+        { sendRows: false },
+      ).social;
+    expect(context(false)).toEqual({
+      sizes: [
+        {
+          ...layout,
+          legendStatus: 'hidden globally',
+          noteStatus: 'responsive notes replace the shared list',
+        },
+      ],
+    });
+    expect(context(true)).toEqual({
+      sizes: [{ ...layout, noteStatus: 'responsive notes replace the shared list' }],
     });
   });
 
