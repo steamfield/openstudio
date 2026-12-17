@@ -1,6 +1,6 @@
 /** A totals choice belongs to a shown column, even after rebuilding or reopening the table. */
 import { expect, it } from 'vitest';
-import { applyOk } from '../../test/fixtures/operation-assertions';
+import { applyOk, run } from '../../test/fixtures/operation-assertions';
 import { tableSpec } from '../../test/generate/tables-custom';
 import { importDelimited } from '../document';
 import { newChartFromText } from '../new-chart';
@@ -69,6 +69,15 @@ it('turns off the last hidden total and restores its settings under a changed na
   expect(reopen(again).sourceColumns).toEqual(columns);
   expect(tableOf(again.spec)?.columns).toEqual(columns);
   expect(tableOf(again.spec)?.totalRow).toBe(true);
+});
+
+it('refuses to turn totals back on without a shown selection', () => {
+  const hidden = edit(select(), 'tableColumn.hide', trips, 'Hide the Trips column', repair);
+  expect(run(reopen(hidden), 'table.setTotalRow', { show: true })).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: 'Choose a visible numeric column to total.',
+  });
 });
 
 it('replaces a hidden choice when the author chooses a different sum', () => {

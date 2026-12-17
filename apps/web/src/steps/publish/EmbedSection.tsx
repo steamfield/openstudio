@@ -11,7 +11,7 @@ import type { Publication } from '@openstudio/core/publication';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { type JSX, useEffect, useId, useMemo, useState } from 'react';
 import type { ExportFailure } from '../../editor/commands/downloads';
-import { withEmbedFallback } from '../../editor/commands/embed-download';
+import { measureEmbed } from '../../editor/commands/image-export';
 import { splitNoticeMessage } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
 import { readSiteAddress, writeSiteAddress } from '../../editor/state/browser-settings';
@@ -72,16 +72,10 @@ export function EmbedSection({
     if (code !== 'iframe' || !chart || !hasData || state.renderError !== null || !themeFonts)
       return;
     const controller = new AbortController();
-    void withEmbedFallback(
-      chart.spec,
-      state.width,
-      controller.signal,
-      {
-        darkMode: exportDarkMode(darkMode),
-        fonts: themeFonts.fonts,
-      },
-      (_, _signal, size) => size,
-    ).then(
+    void measureEmbed(chart.spec, state.width, controller.signal, {
+      darkMode: exportDarkMode(darkMode),
+      fonts: themeFonts.fonts,
+    }).then(
       (size) => {
         if (!controller.signal.aborted)
           setMeasurement({ chart, fonts: themeFonts, width: state.width, height: size.height });

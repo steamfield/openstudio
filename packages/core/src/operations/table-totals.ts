@@ -30,6 +30,8 @@ function readTotals(input: unknown): Totals {
 
 function withTotals(spec: TableSpec, { show, columns }: Totals): TableSpec {
   if (!columns) {
+    if (show && !totalChoices(spec).some((choice) => choice.selected))
+      throw new OperationRefusedError('Choose a visible numeric column to total.');
     if (!!spec.totalRow === show) return spec;
     const { totalRow: _old, ...rest } = spec;
     return show ? { ...rest, totalRow: true } : rest;

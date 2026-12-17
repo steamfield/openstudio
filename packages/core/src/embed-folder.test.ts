@@ -151,6 +151,17 @@ it('overrides both runtime references while preserving every packaged file', () 
   });
 });
 
+it('uses the live table height for the iframe and the static height for its image', () => {
+  const input = folderInput();
+  const folder = embedFolder({ ...input, iframeHeight: 243.25 });
+  expect(folder.snippets.iframe).toBe(
+    '<iframe src="https://YOUR-SITE/rates/index.html" title="Rates" width="100%" height="244" style="border:0"></iframe>',
+  );
+  expect(folder.files.find((file) => file.path === 'rates/index.html')?.contents).toContain(
+    'width="640" height="397"',
+  );
+});
+
 it('uses the site address and measured fallback height in escaped snippets', () => {
   const input = folderInput();
   input.document.title = 'Rates < "2025"';

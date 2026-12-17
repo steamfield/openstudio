@@ -3,7 +3,12 @@
 import { UNATTACHED_EXPORT_REFUSAL } from '@openstudio/core/embed-document';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import { exportFrame } from '@openstudio/core/export-frame';
-import { type ImageOptions, imageFileName, largestScale } from '@openstudio/core/export-options';
+import {
+  DEFAULT_IMAGE_OPTIONS,
+  type ImageOptions,
+  imageFileName,
+  largestScale,
+} from '@openstudio/core/export-options';
 import { isUnattached } from '@openstudio/core/geography/predicates';
 import type { StudioProject } from '@openstudio/core/project';
 import { mapOf, type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
@@ -69,9 +74,43 @@ export async function withImage<T>(
   render: ImageRender,
   read: ImageReader<T>,
 ): Promise<T> {
+  return withDrawing(spec, options, previewWidth, signal, { ...render, target: 'image' }, read);
+}
+
+/** Measure the same initial page and controls mounted in a live embed.
+ * @throws {Error} When the mount fails, times out or is cancelled.
+ */
+export function measureEmbed(
+  spec: SupportedSpec,
+  width: number,
+  signal: AbortSignal,
+  render: ImageRender,
+) {
+  return withDrawing(
+    spec,
+    DEFAULT_IMAGE_OPTIONS,
+    width,
+    signal,
+    { ...render, target: 'iframe' },
+    (_, _signal, size) => size,
+  );
+}
+
+async function withDrawing<T>(
+  spec: SupportedSpec,
+  options: ImageOptions,
+  previewWidth: number,
+  signal: AbortSignal,
+  render: ImageRender & { target: 'image' | 'iframe' },
+  read: ImageReader<T>,
+): Promise<T> {
   signal.throwIfAborted();
   refuseUnattached(spec);
-  const { width, height, spec: drawing } = exportFrame(spec, options, Math.round(previewWidth));
+  const {
+    width,
+    height,
+    spec: drawing,
+  } = exportFrame(spec, options, Math.round(previewWidth), render.target);
   const host = document.createElement('div');
   host.className = 'studio-chart font-chart';
   if ('type' in spec && spec.type === 'map' && spec.height === undefined)
@@ -117,7 +156,10 @@ export async function withImage<T>(
         (async () => {
           await mounted.whenDrawn();
           active.throwIfAborted();
-          const measurement = await imageDimensions(mounted, spec, width, active, render.fonts);
+          const measurement =
+            render.target === 'iframe'
+              ? mounted.size()
+              : await imageDimensions(mounted, spec, width, active, render.fonts);
           active.throwIfAborted();
           return read(mounted, active, measurement);
         })(),

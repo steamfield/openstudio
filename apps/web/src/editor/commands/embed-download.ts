@@ -27,7 +27,7 @@ import { strToU8, type Zippable, zip } from 'fflate';
 import { downloadBlob } from '../../shared/download';
 import { BUNDLED_CHART_FONTS, INTER_FONT } from '../../themes/fonts';
 import { themeAssets } from '../../themes/theme-library';
-import { type ImageReader, type ImageRender, withImage } from './image-export';
+import { type ImageReader, type ImageRender, measureEmbed, withImage } from './image-export';
 
 /** The editor's own runtime, resolved from its base so subpath deployments work too. */
 export function embedAssetURL(path: string): string {
@@ -49,8 +49,8 @@ async function fetchAsset<T>(
   }
 }
 
-/** Measure the same script-free drawing for the iframe snippet and the downloaded folder. */
-export async function withEmbedFallback<T>(
+/** Keep the script-free fallback independent of the live iframe. */
+async function withEmbedFallback<T>(
   spec: SupportedSpec,
   width: number,
   signal: AbortSignal,
@@ -133,11 +133,12 @@ export async function makeEmbedFolder(
     })),
   );
   fonts.push(...uploaded.fonts);
+  const render = { darkMode: exportDarkMode(darkModeOf(project)), fonts: uploaded.fonts };
   const fallback = await withEmbedFallback(
     chart.spec,
     width,
     signal,
-    { darkMode: exportDarkMode(darkModeOf(project)), fonts: uploaded.fonts },
+    render,
     async (mounted, active, size, excerpt) => {
       const maximum = largestScale(Math.ceil(size.width), Math.ceil(size.height));
       if (!maximum)
@@ -162,7 +163,11 @@ export async function makeEmbedFolder(
     throw new Error('Could not render fallback.png.', { cause });
   });
   signal.throwIfAborted();
+  const iframeHeight = tableOf(chart.spec)
+    ? (await measureEmbed(chart.spec, width, signal, render)).height
+    : fallback.height;
   return embedFolder({
+    iframeHeight,
     slug: embedSlug(project),
     document: { ...chart, runtime: manifest.runtime },
     loader: loader.bytes,

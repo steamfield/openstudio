@@ -7,6 +7,7 @@ import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
 import { newProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
+import { mountVisualization } from '@openstudio/mount';
 import { strFromU8, unzipSync } from 'fflate';
 import { StrictMode } from 'react';
 import { expect, onTestFinished, test, vi } from 'vitest';
@@ -125,6 +126,25 @@ for (const kind of ['chart', 'map'] as const) {
   });
 }
 
+async function liveHeight(table: TableSpec) {
+  const host = document.createElement('div');
+  host.style.width = '768px';
+  host.className = 'studio-chart font-chart';
+  document.body.append(host);
+  const mounted = mountVisualization(host, structuredClone(table), {
+    darkMode: 'off',
+    reader: false,
+    interaction: 'read',
+  });
+  try {
+    await mounted.whenDrawn();
+    return Math.ceil(mounted.size().height);
+  } finally {
+    mounted.destroy();
+    host.remove();
+  }
+}
+
 test('A table fallback decodes at twice the reference width and reflects all pages', async () => {
   const table: TableSpec = tableSpec(
     [
@@ -165,7 +185,7 @@ test('A table fallback decodes at twice the reference width and reflects all pag
   await expect
     .element(embed(studio).getByRole('region', { name: 'Embed code' }))
     .toHaveTextContent(
-      `<iframe src="https://YOUR-SITE/rates-growth/index.html" title="Rates &amp; growth" width="100%" height="${Math.ceil(png.height / 2)}" style="border:0"></iframe>`,
+      `<iframe src="https://YOUR-SITE/rates-growth/index.html" title="Rates &amp; growth" width="100%" height="${await liveHeight(table)}" style="border:0"></iframe>`,
     );
   png.close();
 });
@@ -219,7 +239,7 @@ for (const rows of [500, 330]) {
     await expect
       .element(embed(studio).getByRole('region', { name: 'Embed code' }))
       .toHaveTextContent(
-        `<iframe src="https://YOUR-SITE/rates-growth/index.html" title="Rates &amp; growth" width="100%" height="${image?.height}" style="border:0"></iframe>`,
+        `<iframe src="https://YOUR-SITE/rates-growth/index.html" title="Rates &amp; growth" width="100%" height="${await liveHeight(table)}" style="border:0"></iframe>`,
       );
   });
 }

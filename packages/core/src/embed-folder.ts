@@ -48,6 +48,8 @@ export interface EmbedFolderInput {
   styles: string;
   fonts: EmbedFont[];
   fallback: { bytes: Uint8Array; width: number; height: number; excerpt?: string };
+  /** Interactive table height, independent of the full static image or excerpt. */
+  iframeHeight?: number;
   /** Present only when Get the data is on. */
   csv?: string;
   /** Where index.html loads runtime.js from; defaults to "runtime/". */
@@ -158,7 +160,7 @@ ${chart.getTheData && input.csv !== undefined ? `<link rel="alternate" type="tex
     snippets: embedSnippets(
       slug,
       chart.title,
-      fallback.height + (chart.sequence ? PLAYBACK_HEIGHT : 0),
+      (input.iframeHeight ?? fallback.height) + (chart.sequence ? PLAYBACK_HEIGHT : 0),
       input.siteAddress,
       chart.getTheData,
     ),
