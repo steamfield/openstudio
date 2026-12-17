@@ -10,6 +10,7 @@ import { filteredPublication } from '@openstudio/core/test/fixtures/phase-3-proj
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { saveChart } from '../../src/mcp/chart-target';
 import { textResult, writeResult } from '../../src/mcp/results';
+import { KEYED_ROWS_MESSAGE } from '../../src/mcp/rows-csv';
 import { mcpClient } from '../helpers/mcp-client';
 import { textOf } from '../helpers/mcp-results';
 import { clean, normalize } from './change-tools.test-support';
@@ -755,4 +756,29 @@ test('a hidden column omitted by the replacement stays out of preview and write 
       project: applied.project,
     }),
   );
+});
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s replace_data answers OpenData array rows with one conversion example and leaves the chart', async (era) => {
+  const { client, context, store } = await mcpClient({ era });
+  onTestFinished(() => client.close());
+  await saveChart(context, 'chart-1', newChartFromText('place,value\nNorth,1\nSouth,2'), {
+    expectedRevision: null,
+  });
+  const before = await store.get('chart-1');
+  // The array rows an OpenData result carries, which the agent must convert to keyed rows first.
+  const rows = Array.from({ length: 12 }, (_, index) => [index, 50000 + index]);
+  const result = await client.callTool({
+    name: 'replace_data',
+    arguments: { id: 'chart-1', revision: 1, rows },
+  });
+  expect(clean(result)).toEqual({
+    ...textResult(
+      `Input validation error: Invalid arguments for tool replace_data: rows: ${KEYED_ROWS_MESSAGE}`,
+    ),
+    isError: true,
+  });
+  expect(await store.get('chart-1')).toEqual(before);
 });

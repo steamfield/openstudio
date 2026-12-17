@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { ImportRefusedError } from '@openstudio/core/errors';
 import { MAX_IMPORT_BYTES } from '@openstudio/core/import/limits';
-import { rowsText } from '../../src/mcp/rows-csv';
+import { KEYED_ROWS_MESSAGE, rowsText } from '../../src/mcp/rows-csv';
 
 test('rows CSV quotes every heading, escapes delimiters and preserves sparse scalar cells', () => {
   expect(
@@ -25,8 +25,29 @@ test.each([
 ])('rows CSV refuses a non-scalar cell %j with one typed message', (cell) => {
   expect(() => rowsText([{ value: cell }])).toThrow(ImportRefusedError);
   expect(() => rowsText([{ value: cell }])).toThrow(
-    new ImportRefusedError('Row values must be text, numbers, booleans or null.'),
+    new ImportRefusedError('Row values must be text, finite numbers, booleans or null.'),
   );
+});
+
+test.each([
+  Number.NaN,
+  Number.POSITIVE_INFINITY,
+  Number.NEGATIVE_INFINITY,
+])('rows CSV refuses the non-finite number %p with one typed message', (value) => {
+  expect(() => rowsText([{ value }])).toThrow(
+    new ImportRefusedError('Row values must be text, finite numbers, booleans or null.'),
+  );
+});
+
+test.each([
+  [[], 'array rows'],
+  [[1, 2], 'scalar rows'],
+])('rows CSV refuses %s with the keyed-row conversion example', (row) => {
+  expect(() => rowsText([row])).toThrow(new ImportRefusedError(KEYED_ROWS_MESSAGE));
+});
+
+test('rows CSV refuses an empty row list with a nonempty-row message', () => {
+  expect(() => rowsText([])).toThrow(new ImportRefusedError('Supply at least one row.'));
 });
 
 test('rows CSV accepts exactly the import byte limit and refuses the next byte', () => {

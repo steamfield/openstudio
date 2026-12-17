@@ -7,6 +7,7 @@ import {
 } from '@openstudio/core/assistant/compute-schema';
 import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
 import { BUNDLED_GEOGRAPHY_IDS } from '@openstudio/core/geography/types';
+import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { changeChart, replaceData } from './change-tools';
 import { CHART_ID_DESCRIPTION } from './chart-target';
 import { createChart, listCharts, listChartTypes, readChart } from './chart-tools';
@@ -20,6 +21,7 @@ import {
   renderInput,
 } from './inspect-tools';
 import { operationAreas, unknownAreaMessage } from './operation-areas';
+import { KEYED_ROWS_MESSAGE } from './rows-csv';
 import type { McpTool } from './run';
 
 const target = {
@@ -35,8 +37,19 @@ const data = {
     .string()
     .optional()
     .describe('CSV text with a header row. Supply exactly one of csv or rows.'),
+  // Array rows, such as an OpenData result's, fail one issue with a conversion example rather than
+  // one issue per row; keyed rows pass to the precise element schema, which is the published shape.
   rows: z
-    .array(z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])))
+    .preprocess(
+      (value, ctx) => {
+        if (Array.isArray(value) && !value.every(isPlainObject)) {
+          ctx.addIssue({ code: 'custom', message: KEYED_ROWS_MESSAGE });
+          return z.NEVER;
+        }
+        return value;
+      },
+      z.array(z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))),
+    )
     .optional()
     .describe('Rows keyed by column name. Supply exactly one of csv or rows.'),
 };
