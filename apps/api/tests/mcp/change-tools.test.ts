@@ -486,6 +486,14 @@ test.each([
     const proposal = { id, revision: 1, operations };
     const preview = await call('check_chart', proposal);
     expect(preview.isError).toBeFalsy();
+    expect(preview.content).toEqual([
+      {
+        type: 'text',
+        text: expect.stringMatching(
+          /^Preview only\. No changes saved\.\n\nChart: rates\n\nBase revision: 1\n\n/,
+        ),
+      },
+    ]);
     expect(JSON.stringify(preview.content)).toContain('zoom 7000–8000 ms');
     expect(await call('change_chart', { id, operations })).toEqual({
       ...textResult('Read the chart first and supply its id and revision for sequence changes.'),

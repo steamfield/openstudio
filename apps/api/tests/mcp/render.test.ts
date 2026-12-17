@@ -134,7 +134,17 @@ test('renders the same settled Zoom SVG before and after saving without writing 
     arguments: { id, revision: 1, operations, image: false },
   });
   expect(saved.isError).toBeFalsy();
-  expect(await picture({ revision: 2 })).toEqual(proposed);
+  const settled = await picture({ revision: 2 });
+  expect(proposed).toEqual({
+    ...settled,
+    content: [
+      {
+        type: 'text',
+        text: 'Preview only. No changes saved.\n\nChart: zoom-picture\n\nBase revision: 1',
+      },
+      ...settled.content,
+    ],
+  });
   expect((await picture({ revision: 1 })).isError).toBe(true);
   const returned = await picture({ revision: 2, stepId: 'return' });
   const base = await client.callTool({

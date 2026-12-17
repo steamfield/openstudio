@@ -18,7 +18,7 @@ test.each(['modern', 'legacy'] as const)('%s checks the complete revenue report'
     const report = formatReport(renderReport(project, reportSizes(project)));
     expect(
       clean(await client.callTool({ name: 'check_chart', arguments: { id: 'revenue' } })),
-    ).toEqual(textResult(report));
+    ).toEqual(textResult('Chart: revenue', 'Revision: 1', report));
   } finally {
     await client.close();
   }
@@ -161,6 +161,54 @@ test('a long unknown area has a bounded refusal', async () => {
     });
     expect(clean(result)).toEqual({
       ...textResult(`No operations in area “${'x'.repeat(80)}…”. Areas: ${areas.join(', ')}.`),
+      isError: true,
+    });
+  } finally {
+    await client.close();
+  }
+});
+
+test('a pinned check refuses stale revisions even after restoring the original draft', async () => {
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    const project = fixture('revenue');
+    const id = 'revenue';
+    const check = async (revision: number) =>
+      clean(await client.callTool({ name: 'check_chart', arguments: { id, revision } }));
+    await saveChart(context, id, project, { expectedRevision: null });
+    const change = applyOperation(
+      project,
+      { name: 'document.rename', input: { title: 'Draft B' } },
+      context,
+    );
+    if (!change.ok) throw Error(change.message);
+    await saveChart(context, id, change.project, { expectedRevision: 1 });
+    const stale = {
+      ...textResult('The chart has changed. Read it again with read_chart.'),
+      isError: true,
+    };
+    expect(await check(1)).toEqual(stale);
+    await saveChart(context, id, project, { expectedRevision: 2 });
+    expect(await check(1)).toEqual(stale);
+    expect(await check(3)).toEqual(
+      textResult(
+        'Chart: revenue',
+        'Revision: 3',
+        formatReport(renderReport(project, reportSizes(project))),
+      ),
+    );
+  } finally {
+    await client.close();
+  }
+});
+
+test('a revision alone cannot pin whichever chart is visible', async () => {
+  const { client } = await mcpClient({ era: 'legacy' });
+  try {
+    expect(
+      clean(await client.callTool({ name: 'check_chart', arguments: { revision: 1 } })),
+    ).toEqual({
+      ...textResult('Supply the chart id with the revision from read_chart.'),
       isError: true,
     });
   } finally {

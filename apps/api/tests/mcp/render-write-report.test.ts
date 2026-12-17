@@ -151,7 +151,7 @@ test('a missing font is reported once with the bundled fallback selected from it
       arguments: { id: 'chart-1' },
     });
     expect({ content: result.content, isError: result.isError }).toEqual({
-      content: [{ type: 'text', text: formatReport(report) }],
+      content: [{ type: 'text', text: `Chart: chart-1\n\nRevision: 1\n\n${formatReport(report)}` }],
       isError: undefined,
     });
     const rendered = await fixture.client.callTool({
@@ -301,7 +301,7 @@ test('an unavailable title style font is reported once with a bundled body font'
       arguments: { id: 'chart-1' },
     });
     expect({ content: result.content, isError: result.isError }).toEqual({
-      content: [{ type: 'text', text: formatReport(report) }],
+      content: [{ type: 'text', text: `Chart: chart-1\n\nRevision: 1\n\n${formatReport(report)}` }],
       isError: undefined,
     });
   } finally {
