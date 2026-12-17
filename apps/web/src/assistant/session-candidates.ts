@@ -220,12 +220,24 @@ export function createSessionCandidates(host: CandidatesHost) {
     candidates = undefined;
     host.notify();
   }
+  /**
+   * Hides the current error. With no finished charts left to pick, the whole suggestion list
+   * closes; a running suggestion or chat reply keeps going either way.
+   */
+  function dismissCandidateError(): void {
+    if (state.disposed || !candidates?.error) return;
+    if (candidates.items.length === 0 && !candidates.running) {
+      candidates = undefined;
+      host.notify();
+      return;
+    }
+    updateCandidates({});
+  }
+
   return {
     suggestCharts,
     pickCandidate,
-    dismissCandidateError() {
-      throw new Error('not implemented');
-    },
+    dismissCandidateError,
     clearCandidates,
     read: () => candidates,
     reset: () => {
