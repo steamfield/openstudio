@@ -1,0 +1,44 @@
+# Plan: Return to an unfinished OpenData chart
+
+Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
+plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
+Started: 2026-12-17. Timebox: none. Landing branch: deliver/friction-opendata.
+Gate: `rr gate`. Filtered tests: `bun run test -- <path>` and `bun test apps/api/tests/mcp`. Typecheck: `bun run typecheck`.
+Runner: plain commands and rr vitest-ci. Worktree setup: `bun install --frozen-lockfile`.
+
+## Spec
+
+Start [RFC 10](friction-improvements/10-opendata.md) with QA 13 at rank 29. The RFC received product and technical review before implementation. An interrupted search should leave a recognizable draft, a private way back to the request and a way to use pasted data. A placeholder must never become a reported observation or a reader file. Keep QA 16 (data handoff and provenance) and QA 15 (annual continuity) as the next slices.
+
+## Contracts
+
+Base 0204c1d5. Use the same first-import rule in core, editor and library. A table with no source keys other than row identity is pending. A filter returning zero prepared rows leaves authored source fields intact. Do not put questions, credentials or a new flag in the project. An optional pendingData flag in ChartMeta carries only the waiting state. Treat absent as unknown. Project and full-library backups stay available. The shared preparation gate should explain how to continue without claiming a recipe is broken.
+
+The landing branch owns packages/core/src/preparation.ts, first-import reuse, editor readiness and notices, setup disclosure, Publish, agent output checks, cross-boundary QA, docs and the tracker. The metadata lane owns the pure predicate in packages/core/src/pending-data.ts. The recovery lane uses the existing source-data predicate until integration. The browser owns request recovery. A bad or inaccessible saved request never starts a model call. Give a fresh search or import route even without tab storage.
+
+## Phases
+
+### Phase 1: Resume a draft and keep it out of reader output
+
+Demo: Start a dataset without connecting a model. Leave, reopen, resume or discard. Try a second tab. Paste a real table and check the library, agent listing and publish controls.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/core/src/pending-data.ts, packages/core/src/pending-data.test.ts, packages/library/, apps/api/src/file-store/, apps/api/src/schemas/, apps/api/src/mcp/chart-tools.ts, apps/api/tests/, apps/web/src/library/ | QA 13 | | opus | pending | | Waiting survives listing and clears on save |
+| b | M | apps/web/src/opendata/, apps/web/src/assistant/, apps/web/src/editor/find-data-request.ts, apps/web/src/editor/state/state.ts, apps/web/src/editor/EditorProvider.tsx, apps/web/src/steps/data/DataStep.tsx, apps/web/src/charts/, apps/web/src/app/, apps/web/src/test/ | QA 13 | | opus | pending | | Requests return only to their owner |
+
+#### Lane a brief
+
+Provide isPendingData(project: StudioProject): boolean in core/pending-data.ts by extracting the source key test in operations/import-open-data.ts and requiring a table. I will wire first import. Set ChartMeta.pendingData?: boolean only when pending. Preserve it in both metadata paths, the file index, wire and library rows. Show Waiting for data on the row and in list_charts. Keep ordinary and legacy outputs unchanged. Test against real stores including describeChartStore and HTTP, list_charts and the library. Cover pending to filled, unknown and filtered empty. Mutate identity exclusion, persistence and display.
+
+#### Lane b brief
+
+Keep a validated pending request in the originating tab scoped to chart, library and owner. Connect the opening handoff, same-tab OAuth return and the Data step. Offer Resume or Discard on reopening. Clear on import, manual paste, discard, deletion and account loss. When unavailable, invalid or unverifiable, offer fresh search and import. Never automatically send a stored question on ordinary reopen. Keep sign-in callback continuation. Test reload-equivalent, wrong chart, account change, unavailable storage, successful import and discarded request, and run the existing find-data tests. Mutate scope, clear and validation. I own dataset disclosure, action buttons outside Data, cross-page tests and integration with the core predicate.
+
+## Log
+
+- Pushed the reviewed RFC 09 merge at 0204c1d5 before starting this slice.
+
+## Follow-ups
+
+- Verify signed-in cancellation and connection expiry against a configured service before marking the live path complete.
