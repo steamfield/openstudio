@@ -2,6 +2,7 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
+Status: Done · 2026-12-17 · `social-sizes-phase-1`
 Started: 2026-12-17. Timebox: none. Landing branch: deliver/social-sizes.
 Gate: `bun run gate` or the repository’s distributed `rr gate`. Filtered tests: `bun run test -- <path>`. Typecheck: `bun run typecheck`.
 Runner: plain commands.
@@ -28,6 +29,7 @@ Error model: typed format and operation failures. Refuse silent fallback, partia
 
 ### Phase 1: Edit and publish portable social layouts (MVP)
 Scaffold: 1d81aee3
+Tag: social-sizes-phase-1
 
 Demo: open a chart with a note, move its label on Instagram, switch to LinkedIn, choose both in Publish, inspect the files, reopen the saved project in a fresh profile.
 Test cases:
@@ -98,7 +100,19 @@ Accepted all eight critique topics. Real Chromium drags from auto and manual not
 - The format review found no blockers. Corrected offset errors to report logical dimensions, guarded reused note IDs on replacement, included the first twelve required resets in the MCP refusal and avoided repeating unchanged effective-spec checks.
 - In the built app, moved the same note with the pointer and keyboard, inspected Global and LinkedIn, cancelled an attempted deletion and reopened the saved project. Both 1440 by 900 and 1024 by 768 keep the proof and Zoom controls in view. Moved Download to the sticky footer after checking the shorter viewport.
 - On the example chart, Chromium and WebKit downloaded all six built-ins and eight different 2400 by 2400 personal sizes. All four ZIPs passed integrity and filename versus PNG header checks. The six-size batches took approximately 0.9 and 1.3 seconds, respectively. The eight-size batches took 1.9 and 2.8 seconds. These are local observations, not budgets.
-- The initial local gate had browser timeouts in Find Data and a site demo before implementation. During integration, simultaneous suites on this machine caused unrelated browser timing failures. Stopped that run and used the repository’s distributed checks.
+- The initial local gate had browser timeouts in Find Data and a site demo before implementation. During integration several concurrent suites competed for resources. The Publish test now uses the same ten-second deadline as other rendered downloads, since it waits for a real PNG.
+- The final review found a missing chart-type confirmation and a gap in the test for shared edits. A document-menu rename now proves that This size refuses a shared edit without changing the document or history and that Global allows the same change. Automated assistant and JSON edits still stop on a loss. Retrying those implicitly would bypass the author’s review of the changes.
+- The chart-type gallery and suggestions now list lost placements in the switch dialog. Keep current cancels and a confirmed change can be undone in one step. Kept inline refusals in pickers that need a separate data choice, including a new boundary set for maps. An automatic retry there could apply the wrong input. Existing color batches cannot remove positions. Repeat fixes already filter out unsafe batches. The core guard rejects silent losses from every path.
+- The same review found three compatibility and disclosure issues. Hidden legends now take precedence over responsive position conflicts in the bounded read. The assistant points to the Social controls instead of requesting tools it cannot call. A project with an older built-in display label opens using today’s catalog name. Inputs to new operations still require the current tuple.
+- Verified portability through a real project download and import in a second browser profile. A dragged note on a custom size retained its placement, with the option to save the size locally. The recipient downloaded the named 1000 by 800 PNG without recreating the preset. Checked small-text warnings on the sample map across all six built-ins. They report the smallest key text on a 390 px wide screen without changing the exported image.
+- Claude Opus confirmed that all five final review findings were addressed. The recheck noted that MCP and the editor need different instructions. The editor guides authors to Visualize and MCP names its three available operations. Both context tests and the MCP read and write tests passed after this change.
+
+### Verification
+
+- Both Vitest halves passed, 13,069 tests across 956 files. The API passed 1,985 tests with the standard timeout on the distributed runner, and again locally with a longer timeout. Lint passed with two existing site CSS warnings. Both TypeScript checks and the embed build tests passed.
+- Five distributed jobs could not acquire host locks. Completed those checks locally. The full editor Playwright run passed 179 tests and skipped one. The nested-path browser run passed nine and skipped one. The site passed its build checks, 125 browser tests and 23 deployed-route tests, with 95 non-applicable viewport cases skipped.
+- Integrated main at `57f73ccb`, reinstalled from the frozen lockfile and repeated lint, typechecking, 2,111 affected tests, the real social downloads, browser policy checks and the embed build. All passed. Loaded both design walkthroughs from the tagged checkout in Chromium and decoded their images across eleven states.
+- The six-shard Linux run hit eight five-second timeouts in seven existing browser test files. All social tests passed. Repeated those files plus the social tests on the same Linux host at two workers with unchanged timeouts and the original React modes. All 337 tests passed.
 
 ## Follow-ups
 
