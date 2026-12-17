@@ -15,6 +15,7 @@ import { Section } from '../../ui';
 import { StepFooter } from '../StepFooter';
 import { ColumnNotices } from './ColumnNotices';
 import { DataGrid } from './DataGrid';
+import { DataOrigin } from './DataOrigin';
 import { DataToolbar } from './DataToolbar';
 import { sourceGridColumns } from './grid';
 import { PreparedRows } from './PreparedRows';
@@ -138,6 +139,11 @@ export function DataStep(): JSX.Element {
           {!waiting && (
             <Section title="Recipe" meta={recipeMeta(project.recipe)} focusRequest={focusRequest}>
               <Recipe />
+            </Section>
+          )}
+          {!waiting && project.dataOrigin && (
+            <Section title="Data source" defaultExpanded={false}>
+              <DataOrigin origin={project.dataOrigin} />
             </Section>
           )}
           <Section title="Open a separate sample">

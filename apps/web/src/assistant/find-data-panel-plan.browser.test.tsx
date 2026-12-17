@@ -24,6 +24,7 @@ import {
   DATA_LIMITATION_COPY,
   DATA_SHAPING_COPY,
   OPENDATA_KEY_COPY,
+  PLAN_PROVENANCE_COPY,
   SHOW_QUERY_COPY,
   USE_DATA_COPY,
   VIEW_OPENDATA_COPY,
@@ -78,7 +79,10 @@ it('shows progress and the complete plan with an outline and eight rows', async 
   ]) {
     await expect.element(plan.getByText(sentence, { exact: true })).toBeVisible();
   }
-  await expect.element(plan.getByText(SQL, { exact: true })).not.toBeInTheDocument();
+  await expect.element(plan.getByText(PLAN_PROVENANCE_COPY, { exact: true })).toBeVisible();
+  await plan.getByRole('button', { name: SHOW_QUERY_COPY, exact: true }).click();
+  await expect.element(plan.getByRole('region', { name: 'Query' })).toHaveTextContent(SQL);
+  await expect.element(plan.getByRole('region', { name: 'Parameters' })).not.toBeInTheDocument();
   await expect.element(plan.getByRole('heading', { name: DATA_LIMITATION_COPY })).toBeVisible();
   await expect.element(plan.getByText(DATASET.limitations[0], { exact: true })).toBeVisible();
   await expect
@@ -318,6 +322,11 @@ it('shows parameter values in filter fragments', async () => {
   await expect.element(plan.getByText('Year >= 2020', { exact: true })).toBeVisible();
   await expect.element(plan.getByText("State = 'Iowa'", { exact: true })).toBeVisible();
   await expect.element(plan.getByText("Note <> '?'", { exact: true })).toBeVisible();
+  await plan.getByRole('button', { name: 'Show query', exact: true }).click();
+  await expect.element(plan.getByRole('region', { name: 'Query' })).toHaveTextContent(proposal.sql);
+  await expect
+    .element(plan.getByRole('region', { name: 'Parameters' }))
+    .toHaveTextContent('[42,2020,"Iowa"]');
 });
 
 it('Back to chat leaves an OpenData replacement unapplied and ordinary edits work again', async () => {

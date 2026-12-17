@@ -165,6 +165,14 @@ export const DATA_LIMITATION_COPY = 'Known limitation';
 export const VIEW_OPENDATA_COPY = 'View on OpenData';
 export const SHOW_QUERY_COPY = 'Show query';
 
+/**
+ * Who can read the query a plan saves, shown before the author accepts it. The query and its
+ * parameters go into the project document, so they travel with every copy and backup and return
+ * to the assistant on a later data change, but never into the published chart or its data download.
+ */
+export const PLAN_PROVENANCE_COPY =
+  'The query and its parameters are saved in this chart’s project. Anyone who can open the project, a copy or a backup can read them, and the assistant reuses them when you ask it to change the data. They stay out of the published chart and the data it ships.';
+
 /** The table request guidance shown before the author sends anything. */
 export const DESCRIBE_DATA_COPY =
   'The assistant queries this dataset into one table for your chart. Say what to measure, for which places or groups, and over what period. You choose the chart after.';

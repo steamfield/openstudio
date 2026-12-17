@@ -1,12 +1,15 @@
 /** The public-data plan an author reviews before importing. */
 import type { QueryOutline } from '@openstudio/core/opendata/query-outline';
 import { datasetPageUrl } from '../opendata/client';
+import { sandboxUrl } from '../opendata/sandbox-link';
 import type { ProposedData } from '../opendata/tools';
 import { updatedDate } from '../opendata/updated-date';
-import { Button, DataTable } from '../ui';
+import { Button, CodeBlock, DataTable, Disclosure } from '../ui';
 import {
   DATA_LIMITATION_COPY,
   DATA_SHAPING_COPY,
+  PLAN_PROVENANCE_COPY,
+  SHOW_QUERY_COPY,
   USE_DATA_COPY,
   VIEW_OPENDATA_COPY,
 } from './assistant-copy';
@@ -29,6 +32,7 @@ export function DataPlanCard({
   primary = true,
 }: DataPlanCardProps) {
   const { proposal, result, dataset } = proposed;
+  const { sql, params } = proposal;
   const shaped = [
     ...outline.filters,
     ...outline.grouping.map((item) => `Grouped by ${item}`),
@@ -104,6 +108,22 @@ export function DataPlanCard({
           <p className="type-body text-ink-2">{dataset.limitations[0]}</p>
         </div>
       )}
+      <div className="flex flex-col gap-2 border-t border-line pt-3">
+        <Disclosure label={SHOW_QUERY_COPY}>
+          <div className="flex flex-col gap-2">
+            <CodeBlock
+              title="Query"
+              code={sql}
+              language="sql"
+              action={{ label: 'Open in OpenData', href: sandboxUrl(sql, params) }}
+            />
+            {params.length > 0 && (
+              <CodeBlock title="Parameters" code={JSON.stringify(params)} language="json" />
+            )}
+          </div>
+        </Disclosure>
+        <p className="type-caption text-muted">{PLAN_PROVENANCE_COPY}</p>
+      </div>
       <div>
         <Button variant={primary ? 'primary' : 'secondary'} onPress={onUse} isDisabled={busy}>
           {USE_DATA_COPY}
