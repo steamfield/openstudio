@@ -20,6 +20,7 @@ The landing branch owns packages/core/src/preparation.ts, first-import reuse, ed
 
 ### Phase 1: Resume a draft and keep it out of reader output
 Scaffold: e0f7ed66
+Tag: friction-opendata-phase-1
 
 Demo: Start a dataset without connecting a model. Leave, reopen, resume or discard. Try a second tab. Paste a real table and check the library, agent listing and publish controls.
 
@@ -83,6 +84,20 @@ The shared build passed both account cases individually. The test now waits for 
 - The opening handoff stops if the session changes while the chart loads. A served library drops unowned sign-in returns from an older session. Both tests failed before the checks were added. A tab with refused storage still opens the initial request.
 - The second gate passed nine jobs. The remaining test observed the landing demo before its chart mounted. Commit 22364aa3 waits for the entire expected paused state while the clock is held. All 335 focused tests passed together. Merged the current main into this branch at 37b88794 for the final gate.
 
+### Final checks on the feature branch
+
+All gate components passed after reruns. The combined command failed on a runner lock, a test that recreated the removed history entry and server timeouts. The reviewed code is tagged `friction-opendata-phase-1` at 24a88156 on the feature branch. RFC 09 remains the deployed group.
+
+| Check | Result |
+| --- | --- |
+| Editor and setup | All four Playwright groups and the nested CSP test passed. All 11 focused account, OpenData and assistant sign-in cases also passed on the combined branch. They used real OpenStudio accounts and simulated third-party redirects. |
+| Vitest | All 12,813 tests passed across the two gate groups. One model-choice test had recreated the old private history entry. It now presses Resume after a reload. That case passed alone and the full group passed in 24a88156. All six CI-style shards passed locally after separate reruns of shards 4 and 5. A 9.9 MB file import and a docs demo drag exceeded their timeouts under concurrent load. The limits are unchanged. |
+| Site | The Linux worker was occupied. The local site check, assembly and 101 build tests passed. The default port was in use, so I ran the built site on ports 16673 and 16674. All 125 applicable browser tests and 23 deployment route tests passed. |
+| Demo timing | The original stacked demo failed once on macOS with the sample data in place but no chart. On Linux the original passed five isolated runs, so the race did not reproduce there. The corrected test also passed five isolated Linux runs and the full Vitest group. |
+| Server | Nine tests exceeded their deadlines on the busy local machine. A diagnostic run of the six files with a longer command timeout passed. The affected cases then passed at their original limits and the final checkout passed all 1,981 server tests together on m1-mini in 173 seconds with the normal command. |
+| Static checks | Typecheck, lint, test layout, plan validation and whitespace checks passed. Two existing CSS warnings remain. |
+
 ## Follow-ups
 
-- Verify signed-in cancellation and connection expiry against a configured service before marking the live path complete.
+- QA 13 remains in progress until live provider verification. Cancel a request after Send and confirm no rows import. Expire the connection, reconnect, and verify that the question returns and waits for Send. Live anonymous OpenData worked. The third-party sign-ins in the tests used simulated providers.
+- QA 16 is the next implementation slice. Check the two input formats and the author’s approval of any query saved in the project before moving to QA 15.
