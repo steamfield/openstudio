@@ -190,6 +190,53 @@ describe('provider schema lowering', () => {
   });
 });
 
+it('keeps the text, line and range shapes of an annotation draft for Gemini', () => {
+  const tool = lowerTools(tools(), 'gemini').tools.find(({ name }) => name === 'annotation_add');
+  const anchor = { type: 'string' };
+  const line = (axis: 'x' | 'y') => ({
+    properties: {
+      kind: { type: 'string', enum: ['refline'] },
+      axis: { type: 'string', enum: [axis] },
+      x: anchor,
+      y: anchor,
+      text: anchor,
+    },
+    required: ['kind', 'axis', axis, 'text'],
+    additionalProperties: false,
+  });
+  expect(tool?.input.properties?.draft).toEqual({
+    type: 'object',
+    anyOf: [
+      {
+        properties: {
+          kind: { type: 'string', enum: ['text'] },
+          x: anchor,
+          y: anchor,
+          text: { type: 'string', pattern: '\\S' },
+          axis: { type: 'string', enum: ['x', 'y'] },
+        },
+        required: ['kind', 'x', 'y', 'text'],
+        additionalProperties: false,
+      },
+      line('x'),
+      line('y'),
+      {
+        properties: {
+          kind: { type: 'string', enum: ['range'] },
+          axis: { type: 'string', enum: ['x', 'y'] },
+          start: anchor,
+          end: anchor,
+          text: anchor,
+          x: anchor,
+          y: anchor,
+        },
+        required: ['kind', 'axis', 'start', 'end', 'text'],
+        additionalProperties: false,
+      },
+    ],
+  });
+});
+
 it('keeps a Gemini pattern even when it has no description', () => {
   expect(lowerSchema({ type: 'string', pattern: '^series:' }, 'gemini')).toEqual({
     ok: true,

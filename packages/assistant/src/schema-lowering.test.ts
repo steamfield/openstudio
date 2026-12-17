@@ -132,6 +132,31 @@ describe('provider schema lowering', () => {
     });
   });
 
+  it.each([
+    'openai',
+    'anthropic',
+  ] as const)('%s keeps each annotation draft shape and refuses incomplete notes', (target) => {
+    const tool = lowerTools(tools(), target).tools.find(({ name }) => name === 'annotation_add');
+    if (!tool) throw new Error('Missing annotation_add');
+    const validate = new Ajv({ strict: false }).compile(tool.input);
+    const drafts = [
+      { kind: 'text', x: '8700', y: 'Central', text: '2,000 ahead of Valley' },
+      { kind: 'text', axis: 'y', x: '8700', y: 'Central', text: 'Lead' },
+      { kind: 'refline', axis: 'x', x: '8700', text: '' },
+      { kind: 'refline', axis: 'y', x: '', y: '10', text: 'Target' },
+      { kind: 'range', axis: 'x', start: '2020', end: '2024', text: '' },
+      { kind: 'text', x: '8700', text: 'Lead' },
+      { kind: 'text', x: '8700', y: 'Central', text: '  ' },
+      { kind: 'text', axis: 'z', x: '8700', y: 'Central', text: 'Lead' },
+      { kind: 'refline', y: '10', text: '' },
+      { kind: 'refline', axis: 'x', y: '10', text: '' },
+      { kind: 'range', start: '2020', end: '2024', text: '' },
+    ];
+    expect(drafts.map((draft) => [draft, validate({ draft })])).toEqual(
+      drafts.map((draft, index) => [draft, index < 5]),
+    );
+  });
+
   it('retains ordinary constraints for non-strict OpenAI and Anthropic', () => {
     const schema = {
       type: 'object',
