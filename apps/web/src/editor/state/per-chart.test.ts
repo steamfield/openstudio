@@ -6,6 +6,7 @@ import { type EditorAction, type EditorState, editorReducer, initialEditorState 
 const before = titled('Before');
 const after = titled('After');
 const dirty = {
+  social: { enabled: true, activeId: 'test', scope: 'global', checkedIds: ['test'], proof: true },
   history: {
     past: [{ project: before, label: 'Rename' }],
     present: after,
@@ -115,6 +116,13 @@ const importKeeps = {
 } satisfies Partial<Record<keyof EditorState, string>>;
 
 const cleared = {
+  social: {
+    enabled: false,
+    activeId: 'builtin:instagram-portrait',
+    scope: 'size',
+    checkedIds: null,
+    proof: false,
+  },
   assistant: null,
   findDataRequest: null,
   assistantRequest: null,

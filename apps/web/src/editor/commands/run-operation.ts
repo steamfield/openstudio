@@ -10,6 +10,7 @@ import { recordOperation } from '@openstudio/core/history';
 import { applyOperation, applyOperations } from '@openstudio/core/operations/apply';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { isRepeatRetry, repeatsCause } from '@openstudio/core/operations/repeat-fixes';
+import { SocialLossError, socialResets } from '@openstudio/core/operations/social-guard';
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import { preparationProblem } from '@openstudio/core/preparation';
 import type { StudioProject } from '@openstudio/core/project';
@@ -89,7 +90,20 @@ function assistantGroup(replyId: string): string {
 }
 
 /** The refusal for an edit from a viewer tab, or null while this tab owns the chart. */
-function viewerRefusal(deps: CommandDeps): Extract<OperationResult, { ok: false }> | null {
+function editRefusal(
+  deps: CommandDeps,
+  calls: readonly OperationCall[],
+): Extract<OperationResult, { ok: false }> | null {
+  const { social, routeStep, access } = deps.getState();
+  if (
+    access === 'owner' &&
+    routeStep === 'visualize' &&
+    social.enabled &&
+    social.scope === 'size' &&
+    calls.some((call) => !call.name.startsWith('social.'))
+  ) {
+    return { ok: false, reason: 'refused', message: 'Choose Global to change the shared chart.' };
+  }
   if (deps.getState().access !== 'viewer') return null;
   return { ok: false, reason: 'refused', message: VIEWER_EDIT_REFUSED };
 }
@@ -139,7 +153,7 @@ export function applyOperationResult(
   call: OperationCall,
   { group, acknowledgedNotice }: { group?: string; acknowledgedNotice?: string } = {},
 ): OperationResult {
-  const refusal = viewerRefusal(deps);
+  const refusal = editRefusal(deps, [call]);
   if (refusal) return refusal;
   const history = deps.getState().history;
   const project = history.present;
@@ -187,7 +201,7 @@ export function applyAssistantCall(
   call: OperationCall,
   reply: AssistantReply,
 ): ApplyOutcome {
-  const refusal = viewerRefusal(deps);
+  const refusal = editRefusal(deps, [call]);
   if (refusal) return { ok: false, message: refusal.message };
   const history = deps.getState().history;
   const project = history.present;
@@ -304,12 +318,38 @@ export function reportOperationFailure(
   result: Extract<OperationResult, { ok: false }>,
 ): void {
   const error = repeatsCause(result.cause);
+  const loss = result.cause instanceof SocialLossError ? result.cause : undefined;
   deps.dispatch({
     type: 'noticeShown',
     ...operationFailureNotice(result),
     ...(clearsAfterEdit(deps, result) && { refusal: true }),
     ...(error && isRepeatRetry(call) && { repeats: { error, retry: call } }),
+    ...(loss && {
+      socialLoss: { call, losses: loss.losses, project: deps.getState().history.present },
+    }),
   });
+}
+
+/** Why a confirmed change is not run: the chart it was refused on is no longer current. */
+const SOCIAL_LOSS_STALE = 'The chart changed since this was refused. Make the change again.';
+
+/**
+ * Runs a refused shared-chart change the author confirmed: the `social.reset` calls that clear
+ * exactly the adjustments it would lose, then the change itself, as one undo step under the
+ * change's own label. Refused, with nothing changed, once the project the change was refused on
+ * is no longer current; the batch itself rechecks the viewer and size-scope rules and the loss.
+ * @throws Never.
+ */
+export function applySocialLossConfirmed(
+  deps: CommandDeps,
+  { call, losses, project }: NonNullable<EditorNotice['socialLoss']>,
+): OperationResult {
+  if (deps.getState().history.present !== project)
+    return { ok: false, reason: 'refused', message: SOCIAL_LOSS_STALE };
+  const resets = socialResets(losses);
+  const cleared = applyOperations(project, resets, OPERATION_CONTEXT);
+  const change = cleared.ok ? applyOperation(cleared.project, call, OPERATION_CONTEXT) : cleared;
+  return applyBatchResult(deps, [...resets, call], change.ok ? { label: change.label } : {});
 }
 
 /**
@@ -339,7 +379,7 @@ export function applyBatchResult(
   calls: readonly OperationCall[],
   { label, acknowledgedNotice }: { label?: string; acknowledgedNotice?: string } = {},
 ): OperationResult {
-  const refusal = viewerRefusal(deps);
+  const refusal = editRefusal(deps, calls);
   const project = deps.getState().history.present;
   const applied =
     refusal ??

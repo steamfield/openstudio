@@ -64,7 +64,10 @@ export const overlayReducers = {
   dialogClosed: (state) => ({ ...state, dialog: null, importDraft: null, patch: null }),
   dataCellRevealed: (state, { cell }) => ({ ...state, revealedCell: cell }),
   dataCellRevealHandled: (state) => ({ ...state, revealedCell: null }),
-  noticeShown: (state, { message, tone, body, details, refusal, actions, repeats }) => ({
+  noticeShown: (
+    state,
+    { message, tone, body, details, refusal, actions, repeats, socialLoss },
+  ) => ({
     ...state,
     notice: {
       tone,
@@ -75,6 +78,7 @@ export const overlayReducers = {
       ...(refusal && { refusal }),
       ...(actions && { actions }),
       ...(repeats && { repeats }),
+      ...(socialLoss && { socialLoss }),
     },
   }),
   noticeDismissed: (state) => ({ ...state, notice: null }),

@@ -16,6 +16,7 @@ import type { ExportFailure } from '../../editor/commands/downloads';
 import { canEncodeWebp, type ImageMeasurement } from '../../editor/commands/image-export';
 import { splitNoticeMessage } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
+import { SocialMode } from '../../editor/SocialToolbar';
 import { effectiveImageOptions, selectImageSource } from '../../editor/state/selectors';
 import {
   Button,
@@ -29,6 +30,7 @@ import {
   Segmented,
   Select,
 } from '../../ui';
+import { SocialImageControls } from './SocialImageControls';
 import { useImageMeasurement } from './useImageMeasurement';
 
 /** Explains a measured raster limit, including a figure that exceeds the limit at 1x. */
@@ -81,6 +83,16 @@ export function ImageSection({
 }: {
   focusRequest?: SectionProps['focusRequest'];
 }): JSX.Element {
+  const { state } = useEditor();
+  return (
+    <Section title="Image" focusRequest={focusRequest}>
+      <SocialMode publish />
+      {state.social.enabled ? <SocialImageControls /> : <SingleImage />}
+    </Section>
+  );
+}
+
+function SingleImage() {
   const { state, dispatch, isTable, previewSpec, hasData, stalePreparation, exportImage } =
     useEditor();
   const stored = state.imageOptions;
@@ -139,7 +151,7 @@ export function ImageSection({
       : undefined;
   const scale = vector ? 1 : options.scale;
   return (
-    <Section title="Image" focusRequest={focusRequest}>
+    <>
       <Field
         label="Format"
         help={
@@ -282,6 +294,6 @@ export function ImageSection({
           {message.body}
         </Notice>
       )}
-    </Section>
+    </>
   );
 }

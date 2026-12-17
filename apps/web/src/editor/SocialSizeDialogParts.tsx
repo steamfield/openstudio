@@ -60,6 +60,7 @@ export function DraftNotes({
               : 'This browser already has a size with its ID, so the copy is saved as a new size.'}
         </p>
       )}
+      <p>Check the headline and credits in Preview export. Short frames may leave out text.</p>
       <p>
         Sizes are kept in this browser for every chart, and anyone using this browser sees them.
       </p>

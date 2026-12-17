@@ -1,9 +1,11 @@
 /** Resets the view state shared by chart opens and in-chart imports. */
+import { initialSocial } from './social';
 import type { EditorState } from './state';
 
 /** Clears selections, assistant prompts and overlays belonging to the previous chart data. */
 export function perChartReset(state: EditorState): Partial<EditorState> {
   return {
+    social: initialSocial(),
     assistantRequest: null,
     assistantSetupVisible: false,
     roles: {},

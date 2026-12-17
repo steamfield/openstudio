@@ -89,14 +89,14 @@ export async function exportImage(
 }
 
 /** Runs one export at a time and silently stops work cancelled by leaving the chart. */
-async function reportExport(
+export async function reportExport(
   deps: CommandDeps,
   work: () => Promise<void>,
   message: string,
-  kind: 'image' | 'embed',
+  kind: 'image' | 'embed' | 'social',
+  signal = deps.chartExports.signal,
 ): Promise<ExportFailure | undefined> {
   if (deps.getState().exporting) return;
-  const signal = deps.chartExports.signal;
   deps.dispatch({ type: 'exportStarted' });
   try {
     signal.throwIfAborted();
@@ -127,7 +127,9 @@ async function reportExport(
         ? error.message
         : kind === 'embed'
           ? "The embed couldn't be made. Try again."
-          : "The image couldn't be made. Try again, or export SVG.",
+          : kind === 'social'
+            ? "The download couldn't be made. Try again."
+            : "The image couldn't be made. Try again, or export SVG.",
     };
   }
 }

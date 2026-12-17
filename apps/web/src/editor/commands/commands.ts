@@ -32,9 +32,11 @@ import {
   type AssistantReply,
   applyAssistantCall,
   applyOperationResult,
+  applySocialLossConfirmed,
   applyWithNotice,
   clearsAfterEdit,
   operationFailureNotice,
+  reportOperationFailure,
   runOperation,
   runOperations,
   splitNoticeMessage,
@@ -104,6 +106,12 @@ export interface EditorCommands {
     label?: string,
     onRefused?: (message: string) => void,
   ): boolean;
+  /**
+   * Runs the change the notice refused for losing size adjustments, after their resets, as one
+   * undo step. False, with the new refusal in the notice row, when it is refused again or the
+   * chart changed since. @throws Never.
+   */
+  confirmSocialLoss(): boolean;
   /** Applies the operation `call` for a dialog or field, which shows a refusal's message itself. */
   applyInDialog(call: TypedOperationCall, acknowledgedNotice?: string): OperationResult;
   /** Steps back one edit. */
@@ -283,6 +291,13 @@ export function createCommands(deps: CommandDeps): EditorCommands {
         onRefused ?? ((_message, result) => showNotice(deps, result)),
         label,
       ),
+    confirmSocialLoss() {
+      const loss = deps.getState().notice?.socialLoss;
+      if (!loss) return false;
+      const result = applySocialLossConfirmed(deps, loss);
+      if (!result.ok) reportOperationFailure(deps, loss.call, result);
+      return result.ok;
+    },
     undo: () => deps.dispatch({ type: 'undone' }),
     redo: () => deps.dispatch({ type: 'redone' }),
     chooseSample: (id) => chooseSample(deps, id),

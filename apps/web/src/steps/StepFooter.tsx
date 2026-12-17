@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { stepFooter } from '../app/routes';
 import { useEditor } from '../editor/EditorProvider';
 import { selectActionVariant } from '../editor/state/selectors';
@@ -9,13 +9,20 @@ import { Button } from '../ui';
  * authors can distinguish this path from Visualize, which resumes the last tab.
  * The waiting Data step has no footer.
  */
-export function StepFooter({ waiting = false }: { waiting?: boolean }): JSX.Element | null {
+export function StepFooter({
+  waiting = false,
+  children,
+}: {
+  waiting?: boolean;
+  children?: ReactNode;
+}): JSX.Element | null {
   const { route, navigate, hasData, primaryAction } = useEditor();
   const { back, proceed } = stepFooter(route, hasData, waiting);
   if (!back && !proceed) return null;
   return (
     <div className="sticky bottom-0 flex gap-2 border-t border-line bg-canvas p-3">
       {back && <Button onPress={() => navigate(back)}>Back</Button>}
+      {children}
       {proceed && (
         <span className="ml-auto">
           <Button
