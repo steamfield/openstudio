@@ -8,6 +8,25 @@ import { renderReport } from './report';
 import { sample, sizes } from './report.test-support';
 import { reportSizes } from './sizes';
 
+it('flags the formatted starter title at both sizes without treating a similar headline as unfinished', () => {
+  const spec = {
+    ...structuredClone(revenueSpec),
+    chrome: { title: { text: 'What does your data show?' } },
+  };
+  const warning = {
+    code: 'title.starter',
+    severity: 'warning',
+    path: '/chrome/title',
+    message: 'Readers will see the starter title “What does your data show?”',
+  };
+  expect(renderReport(newProject(spec), sizes).sizes.map((view) => view.checks)).toEqual([
+    [warning],
+    [warning],
+  ]);
+  spec.chrome.title.text = 'What does your data show? A recovery';
+  expect(renderReport(newProject(spec), sizes).sizes.map((view) => view.checks)).toEqual([[], []]);
+});
+
 it('returns validation problems for an invalid chart rather than throwing', () => {
   const spec = {
     ...structuredClone(revenueSpec),

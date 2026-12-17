@@ -84,3 +84,16 @@ export const AssistantRecordSchema = z
   })
   .nullable()
   .openapi('AssistantRecord');
+
+/** The chart's last agent batch the running server remembers, in fixed descriptions, or null. */
+export const LastAgentEditSchema = z
+  .object({
+    edit: z
+      .object({
+        revision: z.number().int().positive(),
+        client: z.string().min(1),
+        changes: z.array(z.string().min(1)).min(1),
+      })
+      .nullable(),
+  })
+  .openapi('LastAgentEdit');

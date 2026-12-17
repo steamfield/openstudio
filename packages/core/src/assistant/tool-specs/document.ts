@@ -8,7 +8,7 @@ export const documentToolSpecs: ToolSpecs = {
   // The computed area name avoids the core boundary test’s browser-global pattern.
   [`${DOCUMENT_AREA}.rename`]: {
     description:
-      'Rename the visualization by setting its displayed title; this is the same as text.set with key title, so prefer text.set for that edit. An empty title clears it.',
+      'Change the public title readers see in the chart, images and embeds. This also changes the library title. Prefer text.set with key title for the same edit. An empty title clears it.',
     input: {
       type: 'object',
       additionalProperties: false,

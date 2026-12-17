@@ -131,6 +131,29 @@ test('Delete after a refused save lets Undo restore the last saved version', asy
     .toBeVisible();
 });
 
+test('the editor duplicate has a direct link when the author returns to Charts', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  const original = chartPrefix();
+  await documentTrigger(studio).click();
+  await studio.getByRole('button', { name: 'Duplicate', exact: true }).click();
+  await expect.poll(chartPrefix).not.toBe(original);
+  const copy = parseAppRoute(location.hash);
+  if (copy.name !== 'chart') throw new Error('Expected the copy to open.');
+  await studio
+    .getByRole('banner')
+    .getByRole('link', { name: /^(OpenStudio|All charts)$/ })
+    .click();
+  const recent = studio.getByRole('list', { name: 'Just duplicated chart', exact: true });
+  await expect
+    .element(
+      recent.getByRole('link', {
+        name: `${SAMPLE_TITLE} · ID ${copy.id.slice(0, 6)}`,
+        exact: true,
+      }),
+    )
+    .toHaveAttribute('href', `#/chart/${copy.id}/visualize/refine`);
+});
+
 test('Duplicate copies the displayed chart after another tab saves a newer version', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   const route = parseAppRoute(location.hash);
@@ -164,16 +187,19 @@ test('Duplicate copies the displayed chart after another tab saves a newer versi
   await documentTrigger(studio).click();
   await studio.getByRole('button', { name: 'Duplicate', exact: true }).click();
 
+  await expect.poll(chartPrefix).not.toBe(`#/chart/${route.id}`);
   await expect
     .element(
       studio.getByRole('button', {
-        name: `Copy of ${SAMPLE_TITLE}, document menu`,
+        name: `${SAMPLE_TITLE}, document menu`,
         exact: true,
       }),
     )
     .toBeVisible();
   await expectCell(studio, 'revenue', 1, '280');
-  expect(chartPrefix()).not.toBe(`#/chart/${route.id}`);
+  const copy = parseAppRoute(location.hash);
+  if (copy.name !== 'chart') throw new Error('Expected the copy to open.');
+  expect((await store.get(copy.id))?.body).toBe(displayed.body);
   expect(location.hash).toBe(`${chartPrefix()}/data`);
   expect(await store.list()).toHaveLength(2);
   expect(await store.get(route.id)).toEqual({ meta: otherMeta, body: otherBody });

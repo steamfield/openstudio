@@ -53,7 +53,10 @@ test.each([
       id,
       revision: 1,
       stepId: 'zoom',
-      operations: [{ name: 'sequence.set', input: { sequence: springSequence() } }],
+      operations: [
+        { name: 'document.rename', input: { title: 'What does your data show?' } },
+        { name: 'sequence.set', input: { sequence: springSequence() } },
+      ],
     };
     const result = await client.callTool({ name: 'check_chart', arguments: request });
     expect(textOf(result)).toBe(`Preview only. No changes saved.
@@ -62,6 +65,8 @@ Chart: monthly
 
 Base revision: 1
 Settled step "zoom" (SVG only).
+
+Readers will see the starter title “What does your data show?”
 
 chart · Layout input 768 x 480 px (fixed). SVG 768 x 480 px.
 

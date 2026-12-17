@@ -1,11 +1,12 @@
 /**
- * Library rename and delete refusals while another tab owns the chart's Web Lock, and the
- * owning tab's own delete, which its lock must not block.
+ * Library title edit and delete refusals while another tab owns the chart's Web Lock, the
+ * duplicate that lock does not block, and the owning tab's own delete, which its lock must not
+ * block either.
  */
 
 import { expect, onTestFinished, test } from 'vitest';
 import { openStore } from '../store/open-store';
-import { documentTrigger, SAMPLE_TITLE } from '../test/document-menu';
+import { documentMenu, documentTrigger, SAMPLE_TITLE } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
 
 const LOCKED_REASON = 'This chart is open in another tab. Close it there first.';
@@ -39,21 +40,26 @@ async function openLibraryWithLockedChart() {
   const release = await holdChartLock(chart.id);
   await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
   await expect.element(studio.getByRole('link', { name: SAMPLE_TITLE, exact: true })).toBeVisible();
-  return { studio, release };
+  return { studio, release, id: chart.id };
 }
 
-test('renaming a chart owned by another tab is refused with an explanation', async () => {
+async function submitTitle(studio: Awaited<ReturnType<typeof renderStudio>>, title: string) {
+  const dialog = studio.getByRole('dialog', { name: 'Edit chart title', exact: true });
+  await dialog.getByRole('textbox', { name: 'Readers see this title', exact: true }).fill(title);
+  await dialog.getByRole('button', { name: 'Save title', exact: true }).click();
+  return dialog;
+}
+
+test('editing the title of a chart owned by another tab is refused with an explanation', async () => {
   const { studio } = await openLibraryWithLockedChart();
   await studio.getByRole('button', { name: `Actions for ${SAMPLE_TITLE}`, exact: true }).click();
-  await studio.getByRole('menuitem', { name: 'Rename', exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Edit chart title', exact: true }).click();
 
-  const dialog = studio.getByRole('dialog', { name: 'Rename chart', exact: true });
-  await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Blocked rename');
-  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+  const dialog = await submitTitle(studio, 'Blocked rename');
 
   await expect
     .element(dialog.getByRole('alert'))
-    .toHaveTextContent(`Could not rename the chart. ${LOCKED_REASON}`);
+    .toHaveTextContent(`Could not save the chart title. ${LOCKED_REASON}`);
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect.element(studio.getByRole('link', { name: SAMPLE_TITLE, exact: true })).toBeVisible();
   await expect
@@ -72,7 +78,19 @@ test('deleting a chart owned by another tab is refused with an explanation', asy
   await expect.element(studio.getByRole('link', { name: SAMPLE_TITLE, exact: true })).toBeVisible();
 });
 
-test('renaming and deleting succeed after the other tab releases its lock', async () => {
+test('duplicating a chart owned by another tab opens the copy and keeps the original', async () => {
+  const { studio, id } = await openLibraryWithLockedChart();
+  await studio.getByRole('button', { name: `Actions for ${SAMPLE_TITLE}`, exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+
+  await expect.element(documentMenu(studio, SAMPLE_TITLE)).toBeVisible();
+  expect(location.hash).toMatch(/^#\/chart\/[^/]+\/visualize\/refine$/);
+  expect(location.hash).not.toContain(id);
+  const { store } = await openStore();
+  expect((await store.list()).map(({ title }) => title)).toEqual([SAMPLE_TITLE, SAMPLE_TITLE]);
+});
+
+test('editing the title and deleting succeed after the other tab releases its lock', async () => {
   const { studio, release } = await openLibraryWithLockedChart();
   await studio.getByRole('button', { name: `Actions for ${SAMPLE_TITLE}`, exact: true }).click();
   await studio.getByRole('menuitem', { name: 'Delete chart', exact: true }).click();
@@ -83,10 +101,8 @@ test('renaming and deleting succeed after the other tab releases its lock', asyn
   await release();
 
   await studio.getByRole('button', { name: `Actions for ${SAMPLE_TITLE}`, exact: true }).click();
-  await studio.getByRole('menuitem', { name: 'Rename', exact: true }).click();
-  const dialog = studio.getByRole('dialog', { name: 'Rename chart', exact: true });
-  await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Renamed after unlock');
-  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Edit chart title', exact: true }).click();
+  await submitTitle(studio, 'Renamed after unlock');
 
   await expect
     .element(studio.getByRole('link', { name: 'Renamed after unlock', exact: true }))

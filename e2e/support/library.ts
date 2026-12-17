@@ -24,10 +24,10 @@ export async function createLibraryChart(page: Page, title: string, text: string
   const initialTitle = 'What does your data show?';
   await expect(page.getByRole('button', { name: `${initialTitle}, document menu` })).toBeVisible();
   await openLibrary(page);
-  await chooseLibraryAction(page, initialTitle, 'Rename');
-  const dialog = page.getByRole('dialog', { name: 'Rename chart', exact: true });
-  await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(title);
-  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+  await chooseLibraryAction(page, initialTitle, 'Edit chart title');
+  const dialog = page.getByRole('dialog', { name: 'Edit chart title', exact: true });
+  await dialog.getByRole('textbox', { name: 'Readers see this title', exact: true }).fill(title);
+  await dialog.getByRole('button', { name: 'Save title', exact: true }).click();
   await libraryChart(page, title).click();
 }
 

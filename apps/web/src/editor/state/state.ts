@@ -197,7 +197,7 @@ export interface EditorState {
    * route leaves its Visualize tab, so returning never replays it.
    */
   changeReveal: ChangeReveal | null;
-  /** A pointer-selected Inspector input, consumed after its section opens. Never saved. */
+  /** An explicit request to focus an inspector input, consumed after its section opens. Never saved. */
   focusRequest: { key: string; field: string } | null;
   /** Stable ids of notes the canonical layout could not place. */
   unplaced: string[];
@@ -320,6 +320,7 @@ export type EditorAction =
       } | null;
     }
   | { type: 'partSelected'; part: ChartRef; field?: string }
+  | { type: 'titleReviewRequested' }
   | { type: 'mapReviewRequested'; group: 'Several rows' | 'Not matched' | 'Matches two regions' }
   | { type: 'focusRequestHandled'; key: string }
   | { type: 'partDeselected'; part: ChartRef }
@@ -544,6 +545,15 @@ const inspectorReducers = {
       },
       change,
     ),
+  // A Publish link targets the form directly. Selecting the canvas title would also
+  // trigger the renderer's selection callback, which cancels pending pointer focus.
+  titleReviewRequested: (state) => ({
+    ...state,
+    selectedPart: null,
+    markedChange: null,
+    changeReveal: null,
+    focusRequest: { key: crypto.randomUUID(), field: 'Title' },
+  }),
   mapReviewRequested: (state, { group }) => ({
     ...state,
     focusRequest: { key: crypto.randomUUID(), field: group },

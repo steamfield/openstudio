@@ -14,6 +14,7 @@ import type { ChartEvent } from '@openstudio/library/events';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
 import type { ChartMeta, ChartRecord, ChartStore, PutOptions } from '@openstudio/library/types';
 import { createLogger, type Logger } from '../logging';
+import { type AgentEdit, AgentEdits } from './agent-edits';
 import { readAssistant, writeAssistant } from './assistant-file';
 import {
   chartNames,
@@ -64,6 +65,8 @@ export type FileStore = ChartStore & {
    * @throws Errors from the held work or a pending index write.
    */
   hold<T>(work: () => Promise<T>): Promise<T>;
+  /** The live chart's last agent batch since this store opened, in fixed sentences, or null. */
+  lastAgentEdit(id: string): AgentEdit | null;
   close(): Promise<void>;
 };
 
@@ -134,6 +137,7 @@ class DiskStore implements FileStore {
   private readonly listeners = new Set<(event: ChartEvent) => void>();
   private readonly removedRevisions = new Map<string, number>();
   private readonly thumbnails = new Map<string, string>();
+  private readonly agentEdits = new AgentEdits();
   private indexWrite: Promise<void> = Promise.resolve();
   private dirty = false;
   private writing = false;
@@ -332,6 +336,7 @@ class DiskStore implements FileStore {
     if (previous) {
       delete this.index.charts[id];
       this.thumbnails.delete(id);
+      this.agentEdits.forget(id);
       await this.persist();
       await remove(this.thumbnailPath(id), this.fs);
       await writeAssistant(this.folder, id, null, this.fs);
@@ -432,6 +437,8 @@ class DiskStore implements FileStore {
       }
       return previous;
     }
+    // Bytes this store did not write replace whatever the last agent batch described.
+    this.agentEdits.forget(id);
     if (!live && result.entry.meta.deletedAt === undefined)
       result.entry.meta.deletedAt = result.entry.meta.updatedAt;
     if (live) delete result.entry.meta.deletedAt;
@@ -635,6 +642,7 @@ class DiskStore implements FileStore {
       thumbnail,
     );
     this.removedRevisions.delete(id);
+    if (origin) this.agentEdits.record(id, meta.revision, origin);
     this.emit(id, meta.revision, origin, editor);
     return this.meta(id) ?? meta;
   }
@@ -684,6 +692,7 @@ class DiskStore implements FileStore {
         ...entry,
         meta: { ...entry.meta, revision: meta.revision + 1, deletedAt: at },
       };
+      this.agentEdits.forget(id);
       await this.persist();
       this.emit(id, meta.revision + 1);
     });
@@ -793,8 +802,17 @@ class DiskStore implements FileStore {
     }
   }
 
+  lastAgentEdit(id: string): AgentEdit | null {
+    const edit = this.agentEdits.get(id);
+    const entry = this.entry(id);
+    // Only a summary of the revision line the index still holds, on a live chart.
+    if (!edit || !entry || entry.meta.deletedAt !== undefined) return null;
+    return edit;
+  }
+
   async close(): Promise<void> {
     this.closed = true;
+    this.agentEdits.clear();
     // Scans check closed after directory reads, before scheduling any more work.
     await Promise.allSettled(this.queues.values());
     await this.indexWrite;

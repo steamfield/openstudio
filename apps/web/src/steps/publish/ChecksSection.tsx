@@ -4,6 +4,7 @@ import type { DesignDiagnostic, SpecPatch, TableSpec } from '@opendata-ai/opench
 import { coverageSentence, type MapDataReading } from '@openstudio/core/geography/map-data';
 import { cut } from '@openstudio/core/geography/wording';
 import { tableOf } from '@openstudio/core/spec-kind';
+import { starterTitleWarning } from '@openstudio/core/starter-title';
 import { type JSX, type ReactNode, useId } from 'react';
 import { useKeyPresent } from '../../assistant/key-present';
 import { useEditor } from '../../editor/EditorProvider';
@@ -105,7 +106,9 @@ function CheckList({
   canAsk,
   onAsk,
 }: CheckListProps): JSX.Element {
-  if (diagnostics.length === 0 && imageMessages.length === 0 && !automaticAltText)
+  const { spec, dispatch } = useEditor();
+  const warning = starterTitleWarning(spec);
+  if (diagnostics.length === 0 && imageMessages.length === 0 && !automaticAltText && !warning)
     return (
       <p className="type-body text-ink-2">
         No issues found by the available checks. Review the chart with your readers before
@@ -114,6 +117,20 @@ function CheckList({
     );
   return (
     <ul className="grid gap-0">
+      {warning && (
+        <li className="grid justify-items-start gap-1 pb-2">
+          <p className="type-body text-ink">{warning.message}</p>
+          <Button
+            variant="text"
+            onPress={() => {
+              dispatch({ type: 'titleReviewRequested' });
+              onOpenAnnotate();
+            }}
+          >
+            Edit chart title
+          </Button>
+        </li>
+      )}
       {diagnostics.map((item, index) => (
         <CheckRow
           key={`${item.code}:${index}`}

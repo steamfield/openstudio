@@ -11,6 +11,11 @@ import { downloadChartFile } from './library-download';
 import { reportLibraryDeletion, useLibraryNotice } from './useLibraryNotice';
 import { useLibraryRename } from './useLibraryRename';
 
+/** The chart's editor address on this page, without the page's query string or its secrets. */
+function chartLink(id: string): string {
+  return `${location.origin}${location.pathname}${chartHash(id, DEFAULT_ROUTE)}`;
+}
+
 /** Opens an existing chart at its default editor step. */
 export function openLibraryChart(id: string) {
   location.hash = chartHash(id, DEFAULT_ROUTE);
@@ -20,6 +25,7 @@ export function openLibraryChart(id: string) {
 export function useLibraryActions(store: ChartStore, refresh: () => void) {
   const { location: storeLocation } = useChartStore();
   const [problem, setProblem] = useState('');
+  const [copiedLink, setCopiedLink] = useState('');
   const { notice, clearUndo } = useLibraryNotice(store, refresh, setProblem);
   const [undoPending, setUndoPending] = useState(false);
   const active = useRef(true);
@@ -38,6 +44,7 @@ export function useLibraryActions(store: ChartStore, refresh: () => void) {
     const hash = location.hash;
     const isCurrent = () => active.current && location.hash === hash;
     setProblem('');
+    setCopiedLink('');
     try {
       await action(isCurrent);
     } catch (cause) {
@@ -52,6 +59,13 @@ export function useLibraryActions(store: ChartStore, refresh: () => void) {
     return runAction('Could not duplicate the chart.', async (isCurrent) => {
       const copy = await duplicateChart(store, id, Date.now(), storeLocation);
       if (isCurrent()) openLibraryChart(copy.id);
+    });
+  }
+
+  function copyLink(id: string, name: string) {
+    return runAction('Could not copy the link.', async (isCurrent) => {
+      await navigator.clipboard.writeText(chartLink(id));
+      if (isCurrent()) setCopiedLink(`Copied the link to ${name}.`);
     });
   }
 
@@ -93,6 +107,8 @@ export function useLibraryActions(store: ChartStore, refresh: () => void) {
   return {
     notice,
     problem,
+    copiedLink,
+    copyLink,
     duplicate,
     remove,
     undo,

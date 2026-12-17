@@ -4,6 +4,7 @@ import { StoreFolderChangedError } from '@openstudio/library/errors';
 import type { ChartMeta } from '@openstudio/library/types';
 import { useState } from 'react';
 import { useChartStore } from '../app/StoreProvider';
+import type { RecentLibraryAddition } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { downloadBlob } from '../shared/download';
 import { Button, Notice, TextField } from '../ui';
@@ -16,11 +17,14 @@ import { DamagedRow } from './DamagedRow';
 import { FolderProblemsNotice } from './FolderProblemsNotice';
 import { LibraryTopBar } from './LibraryTopBar';
 import { countLine, namesPeople, visibleCharts } from './library-list';
+import { RecentAdditionNotice } from './RecentAdditionNotice';
 import { RenameDialog, RenameDialogStatus } from './RenameDialog';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
+import { collidingTitleIds, distinctTitle } from './title-collisions';
 import { openLibraryChart, useLibraryActions } from './useLibraryActions';
 import { useLibraryBackup } from './useLibraryBackup';
 import { useLibraryCharts } from './useLibraryCharts';
+import { useRecentLibraryAddition } from './useRecentLibraryAddition';
 
 /** Lists charts stored in this browser and lets the author manage them. */
 export function LibraryScreen() {
@@ -28,6 +32,13 @@ export function LibraryScreen() {
   const { charts, loadFailed, refresh } = useLibraryCharts(store);
   const actions = useLibraryActions(store, refresh);
   const backup = useLibraryBackup(store, refresh);
+  const recent = useRecentLibraryAddition(store);
+  // The filter belongs to one addition, so a later import or a dismissal ends it.
+  const [filteredAddition, setFilteredAddition] = useState<RecentLibraryAddition | null>(null);
+  const current = new Map(charts?.map((chart) => [chart.id, chart]));
+  const added = recent.addition?.ids.flatMap((id) => current.get(id) ?? []) ?? [];
+  const filter = added.length && filteredAddition === recent.addition ? recent.addition : null;
+  const shortIds = collidingTitleIds(charts?.filter(({ status }) => status === 'ok') ?? []);
   return (
     <>
       <LibraryTopBar>
@@ -59,6 +70,19 @@ export function LibraryScreen() {
           </Notice>
         )}
         {backup.feedback && <BackupNotice feedback={backup.feedback} />}
+        {added.length > 0 && recent.addition && (
+          <RecentAdditionNotice
+            addition={recent.addition}
+            charts={added}
+            shortIds={shortIds}
+            isFiltered={filter !== null}
+            onFilterChange={(isFiltered) =>
+              setFilteredAddition(isFiltered ? recent.addition : null)
+            }
+            onDismiss={recent.dismiss}
+          />
+        )}
+        {actions.copiedLink && <Notice title={actions.copiedLink} />}
         {actions.notice && (
           <Notice title={actions.notice.message} actions={noticeActions(actions)} />
         )}
@@ -76,7 +100,15 @@ export function LibraryScreen() {
             {libraryFailureDetail(loadFailed.cause, storeLocation)}
           </Notice>
         )}
-        {charts && <ChartList charts={charts} actions={actions} />}
+        {charts && (
+          <ChartList
+            charts={charts}
+            actions={actions}
+            shortIds={shortIds}
+            recent={recent.addition}
+            filter={filter}
+          />
+        )}
         {actions.renaming && (
           <RenameDialogStatus.Provider value={actions.renameStatus}>
             <RenameDialog
@@ -117,9 +149,19 @@ function noticeActions(actions: LibraryActions) {
   );
 }
 
-function ChartList({ charts, actions }: { charts: ChartMeta[]; actions: LibraryActions }) {
+interface ChartListProps {
+  charts: ChartMeta[];
+  actions: LibraryActions;
+  shortIds: ReadonlyMap<string, string>;
+  recent: RecentLibraryAddition | null;
+  /** The addition whose charts are the only ones listed, or null to list every match. */
+  filter: RecentLibraryAddition | null;
+}
+
+function ChartList({ charts, actions, shortIds, recent, filter }: ChartListProps) {
   const [search, setSearch] = useState('');
-  const visible = visibleCharts(charts, search);
+  const matching = visibleCharts(charts, search);
+  const visible = filter ? matching.filter(({ id }) => filter.ids.includes(id)) : matching;
   const attributed = namesPeople(charts);
   return (
     <>
@@ -143,9 +185,14 @@ function ChartList({ charts, actions }: { charts: ChartMeta[]; actions: LibraryA
               key={meta.id}
               meta={meta}
               attributed={attributed}
+              shortId={shortIds.get(meta.id)}
+              recent={recent?.ids.includes(meta.id) ? recent.kind : undefined}
               onOpen={() => openLibraryChart(meta.id)}
               onDuplicate={() => void actions.duplicate(meta.id)}
-              onRename={() => actions.showRename(meta)}
+              onRename={() => void actions.showRename(meta)}
+              onCopyLink={() =>
+                void actions.copyLink(meta.id, distinctTitle(meta.title, shortIds.get(meta.id)))
+              }
               onDownload={() => void actions.download(meta)}
               onDelete={() => void actions.remove(meta)}
             />

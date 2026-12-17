@@ -93,11 +93,11 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/web/src/assistant` | The assistant panel and session (`assistant-session-*`: edits, copy, connection, keys, requests, recovery, autosave), conversation, setup card, organization keys, candidates, new-chart suggestions and find-data (`find-data-*`). |
 | `apps/web/src/assistant/keys` | The key vault, OpenRouter sign-in and the OpenData key. |
 | `apps/web/src/charts` | Chart sessions (`chart-session-*`: open and save, failures, outside and agent changes), the chart lock, bootstrap, import and backup, library events and the events stream, and loading boundaries (`geography-*`). |
-| `apps/web/src/editor` | Editor-wide flows: autosave, outside and live changes, notices, navigation and leaving a chart, viewer and local mode, storage full, undo shortcuts, the top bar and panel layout. |
+| `apps/web/src/editor` | Editor-wide flows: autosave, outside and live changes, Last agent edit, notices, navigation and leaving a chart, viewer and local mode, storage full, undo shortcuts, the top bar and panel layout. |
 | `apps/web/src/editor/canvas` | The chart preview: zoom, resize, clicked marks, selection, focus, observations, the repeats banner, renderer identity and symbol names. |
 | `apps/web/src/editor/commands` | Running operations and commands: `one-path` (the single writer), the assistant call, boundary presses, image export of maps, embed maps, importing, repeat fixes and the seeded theme. |
 | `apps/web/src/editor/state` | The editor reducer (Node): document, UI and saving, assistant, per-chart reset, boundaries attached, selectors and source data. |
-| `apps/web/src/library` | The library and new-chart screens, backup of projects and themes, import, thumbnails, notices and locked charts. |
+| `apps/web/src/library` | The library and new-chart screens, backup of projects and themes, import links, public titles, same-title copies, thumbnails, notices and locked charts. |
 | `apps/web/src/library/account-menu` | The account menu: password, tokens and assistant usage. |
 | `apps/web/src/opendata` | The OpenData client and host tools (Node, `client-*`, `tools-*`), Find public data (`find-data-screen-*`, `find-data-search-*`), connecting and sandbox links. |
 | `apps/web/src/steps` | The shared text field and field options used by every step. |
@@ -140,14 +140,14 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/api/tests/docker` | The Docker image (outside the gate, `bun run test:docker`). |
 | `apps/api/tests/docs` | Docs that name CLI flags match the CLI. |
 | `apps/api/tests/events` | The events stream: writes, the stream, the folder watcher and lifecycle. |
-| `apps/api/tests/file-store` | The file chart store: the folder lock, large uploads, origins, review and assistant files. |
+| `apps/api/tests/file-store` | The file chart store: the folder lock, large uploads, origins, transient agent edit summaries, review and assistant files. |
 | `apps/api/tests/helpers` | Process and polling helpers, declared upstream requests and refusals. |
 | `apps/api/tests/http` | The public HTTP contract through `app.request()` and the real server on a socket. |
 | `apps/api/tests/http-store` | The HTTP chart store contract over the file store, and keepalive. |
 | `apps/api/tests/http-theme-store` | The HTTP theme store contract over the file theme store. |
 | `apps/api/tests/local-mode` | Local mode: guards, assets, the dev proxy and the token flag. |
 | `apps/api/tests/logs` | Log files: requests, rotation and arguments. |
-| `apps/api/tests/mcp` | The MCP server: chart tools (`chart-tools-*`), change tools, maps (`map-*`, `uploaded-*`), rendering, transport, guards, budgets and protocol versions. |
+| `apps/api/tests/mcp` | The MCP server: chart tools (`chart-tools-*`), pinned chart copies (`duplicate-chart-*`), change tools, maps (`map-*`, `uploaded-*`), rendering, transport, guards, budgets and protocol versions. |
 | `apps/api/tests/pages` | The server-rendered pages: sign-in, setup, invite, reset, fonts and styles. |
 | `apps/api/tests/presence` | Who has a chart open: the route, member scope and the presence list. |
 | `apps/api/tests/public-mode` | Public mode: config, startup, sign-in and rate limits. |

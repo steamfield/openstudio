@@ -24,6 +24,7 @@ import {
   mapSizes,
   outcome,
   render,
+  STARTER_CHECK,
   STATES_CSV,
   serverWithLoader,
   stored,
@@ -377,7 +378,7 @@ test('read_chart and a table chart need no boundaries, so they work while every 
       'title: "What does your data show?"; 1 line',
       'Legend: none',
       `Table: 4 of 4 rows; columns ${columns}; phone overflow: no`,
-      'Checks: none',
+      STARTER_CHECK,
     ].join('\n'),
   );
   expect(outcome(table)).toEqual({
@@ -431,6 +432,7 @@ for (const [type, label, report] of [
           'Legend: "Rate", "7.30", "9", "10", "11", "12.50", "No data"',
           'Map: 51 regions',
           'Map warning: 1 data row(s) have no map key.',
+          STARTER_CHECK,
         ].join('\n'),
       ),
       '4 source rows. 3 of 4 names matched. 3 regions with values.\n1 not matched (“Atlantis”). Fix them with map.assignRegion, or leave them off with map.ignorePlace.',
@@ -447,7 +449,7 @@ for (const [type, label, report] of [
           `title: "What does your data show?"; ${index === 0 ? '1 line' : '2 lines'}`,
           'Legend: none',
           'Table: 4 of 4 rows; columns "State", "Rate"; phone overflow: no',
-          'Checks: none',
+          STARTER_CHECK,
         ].join('\n'),
       ),
     ],

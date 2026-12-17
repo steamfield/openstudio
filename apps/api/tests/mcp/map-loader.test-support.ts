@@ -127,6 +127,10 @@ export const MAP_CAPTIONS = [
   'phone · Layout input 320 x 500 px (fixed). SVG 320 x 500 px. Browser PNG at 1x 320 x 500 px. MCP PNG 640 x 1000 px.',
 ] as const;
 
+/** The imported map or table still has its initial public headline. */
+export const STARTER_CHECK =
+  'Check warning title.starter: Readers will see the starter title “What does your data show?”; path /chrome/title';
+
 /** The chart and phone sections of a US states map report with 51 regions drawn. */
 // A new choropleth draws a continuous ramp, whose legend ticks thin out at phone width.
 export const mapSizes = (
@@ -141,6 +145,7 @@ export const mapSizes = (
       'title: "What does your data show?"; 1 line',
       `Legend: "Rate", ${ticks}, "No data"`,
       'Map: 51 regions',
+      STARTER_CHECK,
     ].join('\n'),
   )
   .join('\n\n');
@@ -164,7 +169,7 @@ export const barSizes = [
       'y axis: "Texas", "California", "Ohio", "Atlantis"',
       'Series "Series" #1390a0: 4 marks; labels 4 drawn, 0 hidden',
       'Legend: none',
-      'Checks: none',
+      STARTER_CHECK,
     ].join('\n'),
   )
   .join('\n\n');

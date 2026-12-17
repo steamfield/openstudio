@@ -3,6 +3,7 @@ import { resolveTheme } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import type { StudioProject } from '../project';
 import { chartOf, mapOf, type SupportedSpec } from '../spec-kind';
+import { starterTitleWarning } from '../starter-title';
 import { type PaletteFlag, paletteFlags } from '../theme/checks';
 import { chartReport } from './chart';
 import { mapReport, tableReport } from './table-map';
@@ -103,6 +104,8 @@ export function renderReport(
       const spec = frame?.spec ?? project.spec;
       const size = frame ? { id: viewport.id, ...frame.dimensions } : viewport;
       const result = compileView(spec, project.geography, size, measure);
+      const warning = starterTitleWarning(spec);
+      if (warning) result.report.checks.unshift(warning);
       if (frame) result.report.image = frame.caption(result.bounds);
       const table = result.report.table;
       if (table && frame?.tableColumns)

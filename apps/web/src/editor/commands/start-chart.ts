@@ -1,16 +1,14 @@
 /** Opens separate charts from imported projects, samples and copies. */
 
 import type { Result } from '@openstudio/core/errors';
-import { applyOperation } from '@openstudio/core/operations/apply';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { withTheme } from '@openstudio/core/theme/chart-theme';
 import type { StudioTheme } from '@openstudio/core/theme/types';
-import { chartTitle } from '@openstudio/library/chart-record';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { chartHash, type EditorRoute } from '../../app/routes';
-import { createChart } from '../../charts/library-actions';
+import { createChart, reportLibraryDuplication } from '../../charts/library-actions';
 import { libraryFailureDetail } from '../../charts/library-failure';
 import { defaultTheme } from '../../themes/theme-library';
 import type { CommandDeps } from './commands';
@@ -33,6 +31,7 @@ export interface StartDocumentDeps {
   location: StoreLocation;
   now(): number;
   navigate(hash: string): void;
+  onCreated?(id: string): void;
 }
 
 /** The sentence for a chart the store could not create, with the next step for a full store. */
@@ -56,6 +55,7 @@ export async function startDocument(
     console.error('Could not create the chart.', error);
     return { ok: false, message: creationFailureMessage(error, deps.location), cause: error };
   }
+  deps.onCreated?.(chart.id);
   deps.navigate(chartHash(chart.id, route));
   return { ok: true, value: undefined };
 }
@@ -127,30 +127,15 @@ export async function chooseSample(deps: CommandDeps, id: string): Promise<Start
   ).then((result) => showStartFailure(deps, result));
 }
 
-function nameCopy(project: StudioProject) {
-  return applyOperation(
-    project,
-    {
-      name: 'document.rename',
-      input: { title: `Copy of ${chartTitle(project.spec)}` },
-    },
-    { now: Date.now, newId: () => crypto.randomUUID() },
-  );
-}
-
 /** Opens a copy of the project the editor displays. */
 export async function duplicateOpenChart(deps: CommandDeps): Promise<void> {
   const { chart } = deps;
   if (!chart?.isOpen) return;
   const destination = chartDestination(chart);
+  destination.onCreated = (id) => reportLibraryDuplication(chart.store, id);
   // The menu can commit a typed title just before calling Duplicate.
   await Promise.resolve();
-  const copy = nameCopy(deps.getState().history.present);
-  if (!copy.ok) {
-    if ('cause' in copy) console.error('Could not name the chart copy.', copy.cause);
-    deps.dispatch({ type: 'noticeShown', message: copy.message, tone: 'danger' });
-    return;
-  }
+  const snapshot = deps.getState().history.present;
   await chart.flush();
-  showStartFailure(deps, await startDocument(destination, copy.project, chart.route));
+  showStartFailure(deps, await startDocument(destination, snapshot, chart.route));
 }

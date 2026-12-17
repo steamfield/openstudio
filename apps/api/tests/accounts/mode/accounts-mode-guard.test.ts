@@ -216,6 +216,7 @@ test('MCP with a valid agent bearer runs tools/list', async () => {
       'read_chart',
       'create_chart',
       'change_chart',
+      'duplicate_chart',
       'replace_data',
       'list_operations',
       'compute_rows',

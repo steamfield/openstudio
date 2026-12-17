@@ -43,7 +43,8 @@ import { agentInput, operationFailure, reportParts, textResult, writeResult } fr
 import { rowsText } from './rows-csv';
 import type { ToolContext } from './run';
 
-interface AppliedChange {
+/** One applied call: its operation, label, chart reference and notice. */
+export interface AppliedChange {
   operation: OperationCall['name'];
   label: string;
   ref?: ChartRef;
@@ -96,7 +97,7 @@ async function withNeededSet(
  * leaves the chart as it was.
  * @throws {ProjectFormatError} When the project's recipe no longer prepares on attach.
  */
-async function applyCalls(
+export async function applyCalls(
   project: StudioProject,
   calls: readonly OperationCall[],
   context: ToolContext,
@@ -264,6 +265,31 @@ async function previewChanges(
   return textResult(...label, ...reportParts(project, measuredReport(project, context.render)));
 }
 
+/**
+ * The batch's calls, or the refusal for the first one agents cannot use.
+ * @throws {OperationInputError} When the batch is not a nonempty list of named calls with inputs.
+ */
+export function readCalls(
+  operations: unknown,
+): OperationCall[] | Extract<OperationResult, { ok: false }> {
+  if (!Array.isArray(operations) || operations.length === 0)
+    throw new OperationInputError('“operations” must be a nonempty array of calls.');
+  const tools = assistantTools();
+  const calls: OperationCall[] = [];
+  for (const item of operations) {
+    const name = readString(item, 'name');
+    const tool = tools.find((tool) => tool.operation === name);
+    if (!tool)
+      return {
+        ok: false,
+        reason: 'refused',
+        message: `“${name}” is not an operation agents can use. list_operations lists them.`,
+      };
+    calls.push({ name: tool.operation, input: readObject(item, 'input') });
+  }
+  return calls;
+}
+
 /** Only the opt-in assistant operation set can be called through change_chart. */
 export async function changeChart(
   input: unknown,
@@ -273,24 +299,8 @@ export async function changeChart(
   try {
     const value = readObject(input, []);
     const options = writeOptions(value);
-    if (!Array.isArray(value.operations) || value.operations.length === 0)
-      throw new OperationInputError('“operations” must be a nonempty array of calls.');
-    const tools = assistantTools();
-    const calls: OperationCall[] = [];
-    for (const item of value.operations) {
-      const name = readString(item, 'name');
-      const tool = tools.find((tool) => tool.operation === name);
-      if (!tool)
-        return operationFailure(
-          {
-            ok: false,
-            reason: 'refused',
-            message: `“${name}” is not an operation agents can use. list_operations lists them.`,
-          },
-          context.logger,
-        );
-      calls.push({ name: tool.operation, input: readObject(item, 'input') });
-    }
+    const calls = readCalls(value.operations);
+    if (!Array.isArray(calls)) return operationFailure(calls, context.logger);
     const suppliedId = readOptional(value, 'id', readString);
     if (preview)
       return previewChanges(context, suppliedId, calls, { revision: options.revision, preview });

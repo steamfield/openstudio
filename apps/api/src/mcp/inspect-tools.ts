@@ -9,6 +9,7 @@ import { OperationInputError } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { imageFrame } from '@openstudio/core/render-report/frames';
+import { starterTitleWarning } from '@openstudio/core/starter-title';
 import { changeChart } from './change-tools';
 import {
   attachedInspection,
@@ -59,6 +60,7 @@ async function checkStep(
   return textResult(
     ...label,
     `Settled step ${JSON.stringify(stepId)} (SVG only).`,
+    starterTitleWarning(project.spec)?.message ?? '',
     ...render
       .fallbackFonts(project.spec)
       .map(({ wanted, drawn }) => `Drawn with ${drawn} in place of ${wanted}.`),

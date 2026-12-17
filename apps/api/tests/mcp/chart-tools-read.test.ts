@@ -79,6 +79,22 @@ test('read_chart with no id says no editor tab is visible and how to recover', a
   }
 });
 
+test('read_chart withholds the invalid file text', async () => {
+  const { client, store } = await mcpClient({ era: 'modern' });
+  try {
+    const body = '{"private": Rosa Diaz}';
+    await store.put({ meta: deriveMeta('draft', body, null, 100), body });
+    expect(
+      clean(await client.callTool({ name: 'read_chart', arguments: { id: 'draft' } })),
+    ).toEqual({
+      ...textResult('Chart draft is damaged. Check the file in OpenStudio.'),
+      isError: true,
+    });
+  } finally {
+    await client.close();
+  }
+});
+
 test.each([
   'modern',
   'legacy',
@@ -109,7 +125,7 @@ test.each([
     );
     const lines = metas.map(
       (item) =>
-        `${item.id}  ${item.title}  ${item.typeLabel}  revision ${item.revision}${item.status === 'ok' ? '' : ` (${item.status === 'damaged' ? 'damaged' : 'newer version'}: ${item.statusReason})`}`,
+        `${item.id}  ${item.title}  ${item.typeLabel}  revision ${item.revision}${item.status === 'damaged' ? ' (damaged)' : ''}`,
     );
     expect(clean(await client.callTool({ name: 'list_charts', arguments: {} }))).toEqual(
       textResult(['4 charts', ...lines].join('\n')),

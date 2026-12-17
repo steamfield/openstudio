@@ -126,6 +126,15 @@ test('the document menu offers the six chart controls in order', async () => {
   }
 });
 
+test('the Name field says readers see the title it sets', async () => {
+  const studio = await renderStudio();
+  await documentTrigger(studio).click();
+  const menu = studio.getByRole('dialog');
+  const name = menu.getByRole('textbox', { name: 'Name', exact: true });
+  await expect.element(name).toHaveAccessibleDescription('Readers see this title');
+  await expect.element(menu.getByText('Readers see this title', { exact: true })).toBeVisible();
+});
+
 test('Import projects lives in the library instead of the document menu', async () => {
   const studio = await renderStudio();
   await documentTrigger(studio).click();

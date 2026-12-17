@@ -2,9 +2,9 @@
 
 ## Progress and next work
 
-**Next up** · [RFC 09, QA 20](09-drafts.md#qa-20) at rank 24. Make clear when a library edit changes the public title. The [editing delivery](../deliver-friction-editing.md) completed ranks 19–23 and 26. The [output delivery](../deliver-friction-output.md) completed ranks 11–15, 18, 27 and 28.
+**Next up** · [RFC 10, QA 13](10-opendata.md#qa-13) at rank 29. Explain setup before starting an OpenData chart and let authors resume it. The [drafts delivery](../deliver-friction-drafts.md) completed ranks 24, 25, 33 and 35. The [editing delivery](../deliver-friction-editing.md) completed ranks 19–23 and 26. The [output delivery](../deliver-friction-output.md) completed ranks 11–15, 18, 27 and 28.
 
-As of 2026-12-17, **26 of 36 findings are done**. Of the rest, eight are planned, Product 3 needs validation and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request. The [refresh delivery](02-refresh.md#verification) completed ranks 8–10.
+As of 2026-12-17, **30 of 36 findings are done**. Five are planned and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request. The [refresh delivery](02-refresh.md#verification) completed ranks 8–10.
 
 | Completed | Verified behavior | Remaining work in this RFC |
 | --- | --- | --- |
@@ -16,6 +16,7 @@ As of 2026-12-17, **26 of 36 findings are done**. Of the rest, eight are planned
 | [05 · QA 7, QA 8, QA 17 and Product 5](05-first-chart.md#verification) | Data and the creation receipt name the measure. New charts retain recognized units. Authors can compare two years from the chart picker. | Complete |
 | [06 · QA 3, QA 4 and QA 24](06-table-output.md#acceptance) | Images include every row and disclose narrow layouts. Authors choose columns to sum and see how many rows match their search. Alignment fits the inspector. | Complete |
 | [08 · QA 22, QA 25, QA 26 and Product 6](08-agent-discovery.md#verification) | CLI help works before startup. Agents can discover operations, identify the visible target and report the saved theme. | Complete. Apply a different theme in the editor. |
+| [09 · QA 20, Product 4, QA 23 and Product 3](09-drafts.md#verification) | Duplicates keep their public title. Restored charts have direct links. MCP can copy a pinned revision. A fresh browser can review the latest agent batch. | Complete for one batch on the running server. |
 
 After each delivery, update this summary, the [feedback tracker](#feedback-tracker) and the affected RFCs. Resume at the highest-ranked actionable item.
 
@@ -37,7 +38,7 @@ The size estimates cover the first change in each group. Small means a local cha
 | 11 | [05 · Show what the first chart measures](05-first-chart.md) | Done | QA 8 · Small | A supported format corrects the percentage preset. Then fix misleading roles in the starter chart. |
 | 14 | [06 · Make table images and totals reconcile](06-table-output.md) | Done | QA 3 · Medium | A cropped image can mislead readers. Column selection already exists in OpenChart, so Studio can ship it independently. |
 | 20 | [08 · Make agent setup and commands discoverable](08-agent-discovery.md) | Done | QA 22 · Small | Describing the available commands removes repeated trial calls. Most clients can recover today without losing work. |
-| 24 | [09 · Keep copies separate and review agent edits](09-drafts.md) | Planned | QA 20 · Small | Label public titles immediately. Faithful copies need more storage and access checks, and review history needs validation. |
+| 24 | [09 · Keep copies separate and review agent edits](09-drafts.md) | Done | QA 20 · Small | Correct public headings before handing a draft to another editor or agent. Keep the review limited to the latest batch. |
 | 29 | [10 · Resume a public-data task and verify its source](10-opendata.md) | Planned | QA 13 · Medium | Setup can strand a draft. The signed-in path is unverified and query retention needs explicit consent. |
 | 31 | [11 · Keep editing controls within reach](11-editor-navigation.md) | Planned | Product 7 · Small | The two Layout controls and the sequence launcher cause detours. Keep the editor's laptop scope. |
 
@@ -74,8 +75,8 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 | 21 | [QA 25](../friction-report.md#25-a-background-editor-is-described-as-absent) | AX | [08](08-agent-discovery.md#qa-25) | Explain how to target a background chart safely. | Done · A pinned credit edit landed on the hidden chart after a tab switch. |
 | 22 | [QA 26](../friction-report.md#26-the-command-to-start-an-agent-session-has-no-built-in-help) | AX | [08](08-agent-discovery.md#qa-26) | Show local CLI help without starting the server. | Done · The local binary and npm entry agree on both help forms and an invalid flag. |
 | 23 | [Product 6](../friction-report.md#product-6) | AX | [08](08-agent-discovery.md#product-6) | Report the saved theme and offer an accurate path to Broadsheet. | Done · Applied Broadsheet in Layout and read its name and ID after reload. |
-| 24 | [QA 20](../friction-report.md#20-renaming-a-working-copy-changes-the-public-headline) | UX + AX | [09](09-drafts.md#qa-20) | Make public title edits explicit and catch the starter question. | Planned |
-| 25 | [Product 4](../friction-report.md#product-4) | UX + AX | [09](09-drafts.md#product-4) | Save an editable alternate without recreating it from sampled rows. | Planned |
+| 24 | [QA 20](../friction-report.md#20-renaming-a-working-copy-changes-the-public-headline) | UX + AX | [09](09-drafts.md#qa-20) | Make public title edits explicit and catch the starter question. | Done · The Census PNG, embed title and ZIP folder kept the headline. Repeated Publish links focused Title. |
+| 25 | [Product 4](../friction-report.md#product-4) | UX + AX | [09](09-drafts.md#product-4) | Save an editable alternate without recreating it from sampled rows. | Done · Only the requested headline changed in a full Broadsheet copy. A stale pin created nothing. |
 | 26 | [Product 2](../friction-report.md#product-2) | UX | [07](07-marks.md#product-2) | Use the clicked branch for Highlight and Text. | Done · Clicked Central with Lake first, then verified the highlight and note after sorting, rotation and reload. |
 | 27 | [QA 24](../friction-report.md#24-right-alignment-is-clipped-at-the-default-inspector-width) | UX | [06](06-table-output.md#qa-24) | Fit all four alignment choices in the inspector. | Done |
 | 28 | [Product 5](../friction-report.md#product-5) | UX | [05](05-first-chart.md#product-5) | Show the imported chart and name where each action leads. | Done |
@@ -83,16 +84,16 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 | 30 | [QA 16](../friction-report.md#16-the-opendata-handoff-loses-the-recipe-for-reproducing-a-chart) | UX + AX | [10](10-opendata.md#qa-16) | Accept the OpenData handoff and distinguish credit from query history. | Planned |
 | 31 | [Product 7](../friction-report.md#product-7) | UX | [11](11-editor-navigation.md#product-7) | Distinguish panel arrangement from chart appearance. | Planned |
 | 32 | [Product 10](../friction-report.md#product-10) | UX | [11](11-editor-navigation.md#product-10) | Explain sequence eligibility before opening the dialog. | Planned |
-| 33 | [QA 23](../friction-report.md#23-a-successful-backup-restore-leaves-duplicate-titles-with-no-visible-origin) | UX | [09](09-drafts.md#qa-23) | Identify restored copies without overwriting later work. | Planned |
+| 33 | [QA 23](../friction-report.md#23-a-successful-backup-restore-leaves-duplicate-titles-with-no-visible-origin) | UX | [09](09-drafts.md#qa-23) | Identify restored copies without overwriting later work. | Done · Restored both archived charts by ID alongside three existing entries. Removing the last filtered copy revealed the originals. |
 | 34 | [QA 15](../friction-report.md#15-the-same-public-series-can-imply-two-different-time-intervals) | UX + AX | [10](10-opendata.md#qa-15) | Explain missing years per series and preserve imported axis choices. | Planned |
-| 35 | [Product 3](../friction-report.md#product-3) | UX + AX | [09](09-drafts.md#product-3) | Let a reviewer identify the last agent batch after a manual edit. | Validate |
+| 35 | [Product 3](../friction-report.md#product-3) | UX + AX | [09](09-drafts.md#product-3) | Let a reviewer identify the last agent batch after a manual edit. | Done · A fresh browser showed the agent batch at revision 2 after a personal save at revision 3. An independent reviewer identified all three changes. |
 | n/a | [QA 21](../friction-report.md#21-at-a-narrow-width-the-next-step-can-be-off-screen) | UX | [11](11-editor-navigation.md#qa-21) | Verify access below 1024 px. | Deferred until the laptop minimum changes. |
 
 ## Shared decisions and dependencies
 
 - Derive readiness in core. RFC 02 owns stale preparation and invalid playback. RFC 10 adds pending data. RFC 03 displays those results at the output choices. RFC 01 identifies the inspected snapshot. A clean layout cannot overrule blocked data.
 - Apply [the repository invariants](../../AGENTS.md). Keep one operation path, one undo entry per accepted batch and no writes during preview. Use existing store attribution, publication filtering and geometry rules. Preserve the [MCP boundary](../../docs/mcp-architecture.md) and assistant withholding. Update client discovery and guides with any contract change.
-- RFC 05 can reuse RFC 07’s loss warnings when updating picker help. RFC 09 needs its own title correction before agent duplication. RFC 10 reuses the replacement assessment for an existing document. Signed-in OpenData and later-reviewer behavior still need direct validation.
+- RFC 05 can reuse RFC 07’s loss warnings when updating picker help. RFC 09 preserves public titles for both editor and agent copies. RFC 10 reuses the replacement assessment for an existing document. The later-reviewer exercise passed with an independent agent. Signed-in OpenData still needs direct validation.
 
 ### OpenChart dependencies
 

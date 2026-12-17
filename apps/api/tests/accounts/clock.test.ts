@@ -173,6 +173,7 @@ test('refuses a second clock in accounts mode', () => {
 
 test.each([
   'create_chart',
+  'duplicate_chart',
   'change_chart',
   'replace_data',
 ] as const)('%s writes with the accounts clock through the app MCP endpoint', async (name) => {
@@ -188,7 +189,7 @@ test.each([
     store,
     mcp: {
       origin: deps.site.origin,
-      newId: () => 'chart-clock',
+      newId: () => (name === 'duplicate_chart' ? 'chart-alternate' : 'chart-clock'),
       render: null,
     },
   });
@@ -203,6 +204,7 @@ test.each([
   );
   const args = {
     create_chart: { csv: generated.table.csv, image: false },
+    duplicate_chart: { id: 'chart-clock', revision: 1, image: false },
     replace_data: { id: 'chart-clock', csv: generated.table.csv, image: false },
     change_chart: {
       id: 'chart-clock',
@@ -228,7 +230,8 @@ test.each([
       params: { name, arguments: args, _meta: ENVELOPE },
     }),
   });
-  const saved = await store.getMeta('chart-clock');
+  const created = name === 'create_chart' || name === 'duplicate_chart';
+  const saved = await store.getMeta(name === 'duplicate_chart' ? 'chart-alternate' : 'chart-clock');
   expect({
     status: response.status,
     result: (await response.json()).result.isError,
@@ -238,8 +241,8 @@ test.each([
   }).toEqual({
     status: 200,
     result: undefined,
-    createdAt: name === 'create_chart' ? FIXED : 100,
+    createdAt: created ? FIXED : 100,
     updatedAt: FIXED,
-    revision: name === 'create_chart' ? 1 : 2,
+    revision: created ? 1 : 2,
   });
 });

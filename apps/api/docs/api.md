@@ -55,11 +55,14 @@ operations require `X-OpenStudio-Token`. Mutations also require the matching Ori
 | `GET /events` | 200 | Server-sent chart events (file stores only) |
 | `GET /charts[?includeDeleted=1]` | 200 | `{ charts, misnamed }` |
 | `GET /charts/:id` | 200 | `{ meta, body }`, with quoted revision in `ETag` |
+| `GET /charts/:id/last-agent-edit` | 200 | `{ edit: null }` or `{ edit: { revision, client, changes } }`, with `Cache-Control: no-store` |
 | `GET /charts/:id/meta` | 200 | Chart metadata |
 | `PUT /charts/:id` | 200 | Stored metadata |
 | `DELETE /charts/:id?at=<timestamp>` | 204 | Empty |
 | `POST /charts/:id/restore` | 204 | Empty |
 | `POST /purge` | 200 | `{ purged }`; accepts `{ before, keep? }` |
+
+The last agent edit is available to anyone authorized to read the live chart. The running file store keeps the latest committed agent batch for up to 200 charts. It lists up to 50 fixed descriptions in order, followed by “Made more changes” for longer batches. The client supplies its own name. The revision belongs to the batch, even after a personal save. Restart, eviction, deletion or external file replacement clears the summary. The store never adds it to a project, assistant transcript or backup.
 
 PUT takes raw project text. Its declaration uses `text/plain`, which
 `@hono/zod-openapi` 1.6.3 leaves unparsed. `parseProject` runs before any store
