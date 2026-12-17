@@ -103,6 +103,8 @@ For a new sequence, pass the [version 1 example](../plans/29-timed-chart-sequenc
 
 An unpinned check reads the latest saved draft. A revision by itself could match another tab’s chart, so always pair it with the ID. If the revision changed, call `read_chart` again and compare edits before proceeding. Both check and render previews identify the base revision.
 
+If `read_chart` says “Showing previous data”, the editor is displaying an older picture for reference. The saved revision is current, but its recipe cannot prepare the new rows. Calculations, step details, checks and pictures are unavailable until the recipe runs. A saved edit still returns its revision. You can preview a repair with `check_chart` and `operations`, or send the replacement data again. For example, if the filter needs Region and the new heading is Area, pass `"mapping":{"Region":"Area"}` to `replace_data`. Check the new revision before reporting figures.
+
 To move an existing Zoom to 7.5 seconds and keep the next start fixed, substitute the chart ID and revision you read and send this to `check_chart`.
 
 ```json

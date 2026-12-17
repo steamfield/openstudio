@@ -170,8 +170,11 @@ test('a long unknown area has a bounded refusal', async () => {
   }
 });
 
-test('a pinned check refuses stale revisions even after restoring the original draft', async () => {
-  const { client, context } = await mcpClient({ era: 'modern' });
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s a pinned check refuses stale revisions even after restoring the original draft', async (era) => {
+  const { client, context } = await mcpClient({ era });
   try {
     const project = fixture('revenue');
     const id = 'revenue';
@@ -204,13 +207,16 @@ test('a pinned check refuses stale revisions even after restoring the original d
   }
 });
 
-test('a revision alone cannot pin whichever chart is visible', async () => {
-  const { client } = await mcpClient({ era: 'legacy' });
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s a revision alone cannot pin whichever chart is visible', async (era) => {
+  const { client } = await mcpClient({ era });
   try {
     expect(
       clean(await client.callTool({ name: 'check_chart', arguments: { revision: 1 } })),
     ).toEqual({
-      ...textResult('Supply the chart id with the revision from read_chart.'),
+      ...textResult('Supply the chart id and revision from read_chart.'),
       isError: true,
     });
   } finally {

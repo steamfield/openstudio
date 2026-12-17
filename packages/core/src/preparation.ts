@@ -1,4 +1,5 @@
 /** The previous picture can stay on the desk while a broken recipe blocks current output. */
+import { identityColumns } from './assistant/withheld';
 import { ProjectFormatError } from './errors';
 import type { StudioProject } from './project';
 import { brokenSteps } from './recipe/broken';
@@ -12,18 +13,13 @@ export function preparationProblem(project: StudioProject): string | undefined {
   const { step, missing, taken } = problem;
   const name = (key: string) => {
     if (project.columns?.[key]?.hidden) return 'a hidden column';
-    if (project.sourceKey === key || project.spec.fields?.[key]?.role === 'identity')
-      return 'a row identifier';
-    return key.length > 80 ? key.slice(0, 80) + '…' : key;
+    if (identityColumns(project).rows.has(key)) return 'a row identifier';
+    return key.length > 80 ? `${key.slice(0, 80)}…` : key;
   };
   const kind = KIND_NAMES[step.kind];
   const reason = [
     missing.length ? `${kind} needs ${name(missing[0])}.` : '',
-    taken.length && step.kind === 'derive'
-      ? `The derived column ${name(taken[0])} already exists.`
-      : taken.length
-        ? `${kind} cannot write ${name(taken[0])} because that column already exists.`
-        : '',
+    taken.length ? `The derived column ${name(taken[0])} already exists.` : '',
   ]
     .filter(Boolean)
     .join(' ');

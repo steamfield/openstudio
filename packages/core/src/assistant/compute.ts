@@ -1,8 +1,10 @@
 /** Executes read-only computations while tracking each step's columns, types and source lineage. */
+
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { runTransforms } from '@opendata-ai/openchart-engine';
 import { type FieldType, fieldType } from '../document';
 import { OperationInputError } from '../operations/types';
+import { preparationProblem } from '../preparation';
 import type { StudioProject } from '../project';
 import { sortRows } from '../recipe/sort';
 import type { ParsedTransform } from '../recipe/transform-parse';
@@ -150,6 +152,8 @@ export function computeRows(
   input: ComputeInput,
   options: { sendRows: boolean },
 ): ComputeResult {
+  const problem = preparationProblem(project);
+  if (problem) throw new OperationInputError(problem);
   const parsed = parseComputeInput(input);
   if (!options.sendRows && !parsed.transforms.some((step) => 'aggregate' in step))
     throw new OperationInputError(

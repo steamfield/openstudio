@@ -114,59 +114,66 @@ test.each(['table', 'map'] as const)('render_chart draws a saved %s', async (kin
   });
 });
 
-test('renders the same settled Zoom SVG before and after saving without writing a preview', async () => {
-  const { client, context, store } = fixture;
-  const id = 'zoom-picture';
-  await saveChart(context, id, monthlyRates(), { expectedRevision: null });
-  const before = await store.get(id);
-  const operations = [{ name: 'sequence.set', input: { sequence: springSequence() } }];
-  const picture = (args: Record<string, unknown>) =>
-    client.callTool({
-      name: 'render_chart',
-      arguments: { id, format: 'svg', size: 'phone', stepId: 'zoom', ...args },
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s renders the same settled Zoom SVG before and after saving without writing a preview', async (era) => {
+  const { client, context, store } = await mcpClient({ era, render });
+  try {
+    const id = 'zoom-picture';
+    await saveChart(context, id, monthlyRates(), { expectedRevision: null });
+    const before = await store.get(id);
+    const operations = [{ name: 'sequence.set', input: { sequence: springSequence() } }];
+    const picture = (args: Record<string, unknown>) =>
+      client.callTool({
+        name: 'render_chart',
+        arguments: { id, format: 'svg', size: 'phone', stepId: 'zoom', ...args },
+      });
+    const proposed = await picture({ revision: 1, operations });
+    expect(proposed.isError).toBeFalsy();
+    expect(JSON.stringify(proposed.content)).toContain('April low');
+    expect(await store.get(id)).toEqual(before);
+    const saved = await client.callTool({
+      name: 'change_chart',
+      arguments: { id, revision: 1, operations, image: false },
     });
-  const proposed = await picture({ revision: 1, operations });
-  expect(proposed.isError).toBeFalsy();
-  expect(JSON.stringify(proposed.content)).toContain('April low');
-  expect(await store.get(id)).toEqual(before);
-  const saved = await client.callTool({
-    name: 'change_chart',
-    arguments: { id, revision: 1, operations, image: false },
-  });
-  expect(saved.isError).toBeFalsy();
-  const settled = await picture({ revision: 2 });
-  expect(proposed).toEqual({
-    ...settled,
-    content: [
-      {
-        type: 'text',
-        text: 'Preview only. No changes saved.\n\nChart: zoom-picture\n\nBase revision: 1',
-      },
-      ...settled.content,
-    ],
-  });
-  expect((await picture({ revision: 1 })).isError).toBe(true);
-  const returned = await picture({ revision: 2, stepId: 'return' });
-  const base = await client.callTool({
-    name: 'render_chart',
-    arguments: { id, revision: 2, format: 'svg', size: 'phone' },
-  });
-  const svg = (result: typeof returned) => {
-    expect(result.isError).toBeUndefined();
-    const block = result.content.at(-1);
-    if (block?.type !== 'text') throw Error('Expected a settled SVG.');
-    expect(block.text).toStartWith('<svg ');
-    // OpenChart scopes clip paths to the individual render.
-    return block.text.replaceAll(/ocs-[a-z0-9]+-oc-clip-/g, 'oc-clip-');
-  };
-  const full = svg(returned);
-  expect(full).toEqual(svg(base));
-  expect(Array.from(full.matchAll(/<g [^>]*data-series="([^"]+)"/g), (m) => m[1])).toEqual([
-    'South',
-    'North',
-    'West',
-  ]);
-  expect(full).not.toMatch(/Spring|April low/);
+    expect(saved.isError).toBeFalsy();
+    const settled = await picture({ revision: 2 });
+    expect(proposed).toEqual({
+      ...settled,
+      content: [
+        {
+          type: 'text',
+          text: 'Preview only. No changes saved.\n\nChart: zoom-picture\n\nBase revision: 1',
+        },
+        ...settled.content,
+      ],
+    });
+    expect((await picture({ revision: 1 })).isError).toBe(true);
+    const returned = await picture({ revision: 2, stepId: 'return' });
+    const base = await client.callTool({
+      name: 'render_chart',
+      arguments: { id, revision: 2, format: 'svg', size: 'phone' },
+    });
+    const svg = (result: typeof returned) => {
+      expect(result.isError).toBeUndefined();
+      const block = result.content.at(-1);
+      if (block?.type !== 'text') throw Error('Expected a settled SVG.');
+      expect(block.text).toStartWith('<svg ');
+      // OpenChart scopes clip paths to the individual render.
+      return block.text.replaceAll(/ocs-[a-z0-9]+-oc-clip-/g, 'oc-clip-');
+    };
+    const full = svg(returned);
+    expect(full).toEqual(svg(base));
+    expect(Array.from(full.matchAll(/<g [^>]*data-series="([^"]+)"/g), (m) => m[1])).toEqual([
+      'South',
+      'North',
+      'West',
+    ]);
+    expect(full).not.toMatch(/Spring|April low/);
+  } finally {
+    await client.close();
+  }
 });
 
 test('a named picture refuses missing revisions and unknown step IDs without changing the chart', async () => {
@@ -180,7 +187,7 @@ test('a named picture refuses missing revisions and unknown step IDs without cha
   );
   const before = await store.get(id);
   for (const [target, message] of [
-    [{ stepId: 'zoom' }, 'Supply the id and revision from read_chart to preview a step or change.'],
+    [{ stepId: 'zoom' }, 'Supply the chart id and revision from read_chart.'],
     [
       { revision: 1, stepId: 'missing' },
       'missing · id · No destination has this ID. · Choose intro or a step ID from this sequence.',

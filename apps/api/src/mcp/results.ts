@@ -2,7 +2,8 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import { StaticPNGError } from '@opendata-ai/openchart-vanilla/static-png';
 import { GeographyLoadError, ProjectFormatError } from '@openstudio/core/errors';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
-import type { OperationResult } from '@openstudio/core/operations/types';
+import { OperationInputError, type OperationResult } from '@openstudio/core/operations/types';
+import { preparationProblem } from '@openstudio/core/preparation';
 import type { StudioProject } from '@openstudio/core/project';
 import { formatReport } from '@openstudio/core/render-report/format';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
@@ -69,7 +70,8 @@ export function operationFailure(
 export function thrownFailure(error: unknown, logger: Logger): CallToolResult {
   const refusal = statusFor(error, { conditional: false });
   if (refusal) return failure(refusal.message);
-  if (error instanceof SyntaxError) return failure(error.message);
+  if (error instanceof OperationInputError || error instanceof SyntaxError)
+    return failure(error.message);
   if (error instanceof GeographyLoadError) return failure(loadFailureMessage(error, logger));
   logger.error({ cause: loggedCause(error) }, 'MCP tool failed');
   return failure(UNEXPECTED);
@@ -97,6 +99,8 @@ async function shownProject(
   context: ToolContext,
   project: StudioProject,
 ): Promise<{ ok: true; project: StudioProject } | { ok: false; note: string }> {
+  const problem = preparationProblem(project);
+  if (problem) return { ok: false, note: problem };
   try {
     return { ok: true, project: await context.boundaries.attachedCopy(project) };
   } catch (error) {

@@ -22,7 +22,13 @@ import {
 } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { StaleWriteError } from '@openstudio/library/errors';
-import { readInspection, readLiveChart, resolveChartId, saveChart } from './chart-target';
+import {
+  attachedInspection,
+  readInspection,
+  readLiveChart,
+  resolveChartId,
+  saveChart,
+} from './chart-target';
 import { measuredReport } from './render';
 import { operationFailure, reportParts, textResult, writeResult } from './results';
 import { rowsText } from './rows-csv';
@@ -173,19 +179,10 @@ async function previewChanges(
   calls: OperationCall[],
   { revision, preview }: { revision?: number; preview: true | Preview },
 ): Promise<CallToolResult> {
-  if (!id || revision === undefined)
-    return operationFailure(
-      {
-        ok: false,
-        reason: 'input',
-        message: 'Supply the id and revision from read_chart to preview a change.',
-      },
-      context.logger,
-    );
-  const current = await readInspection(context, id, revision);
+  const current = await readInspection(context, { id, revision, preview: true });
   const applied = await applyCalls(current.project, calls, context);
   if (!applied.ok) return operationFailure(applied.failure, context.logger, applied.call);
-  const project = await context.boundaries.attachedCopy(applied.project);
+  const project = await attachedInspection(context, applied.project);
   const label = [
     'Preview only. No changes saved.',
     `Chart: ${id}`,

@@ -110,6 +110,7 @@ function summarizeColumn(column: ColumnSummary): string {
 }
 
 function summarizeRows(project: StudioProject, built: AssistantContext, sendRows: boolean): string {
+  if (built.preparationProblem) return 'Not sent.';
   const total = project.spec.data.length;
   if (!sendRows) {
     if (total === 0) return 'Not sent.';
@@ -142,7 +143,10 @@ export function buildSentPreview(input: PreviewRequest): SentPreview {
         ? 'This conversation so far, and the request you are writing'
         : 'The request you are writing',
     },
-    { label: 'The chart', text: 'Its settings: type, title, colors, axes, labels and notes' },
+    {
+      label: 'The chart',
+      text: built.preparationProblem ?? 'Its settings: type, title, colors, axes, labels and notes',
+    },
     {
       label: 'Columns',
       text: built.columns.length ? built.columns.map(summarizeColumn).join('; ') : 'None',

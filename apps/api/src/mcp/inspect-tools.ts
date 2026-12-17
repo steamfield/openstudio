@@ -18,7 +18,7 @@ import { reportSizes } from '@openstudio/core/render-report/sizes';
 import { sequenceProblem, sequenceWithheld } from '@openstudio/core/sequence';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { changeChart } from './change-tools';
-import { readInspection, readLiveChart, resolveChartId } from './chart-target';
+import { attachedInspection, readInspection, readLiveChart, resolveChartId } from './chart-target';
 import { renderRefusal } from './map-weight';
 import { measuredReport, measureFor, pngResult } from './render';
 import { agentInput, operationFailure, reportParts, textResult } from './results';
@@ -30,16 +30,10 @@ export async function checkChart(input: unknown, context: ToolContext): Promise<
     return changeChart(input, context, true);
   const supplied = readOptional(input, 'id', readString);
   const revision = readOptional(input, 'revision', readNumber);
-  if (revision !== undefined && !supplied)
-    return {
-      ...textResult('Supply the chart id with the revision from read_chart.'),
-      isError: true,
-    };
-  const id = resolveChartId({ id: supplied }, context);
-  const current = await readInspection(context, id, revision);
-  const project = await context.boundaries.attachedCopy(current.project);
+  const current = await readInspection(context, { id: supplied, revision });
+  const project = await attachedInspection(context, current.project);
   return textResult(
-    `Chart: ${id}`,
+    `Chart: ${current.id}`,
     `Revision: ${current.revision}`,
     ...reportParts(project, measuredReport(project, context.render)),
   );
@@ -101,16 +95,14 @@ export async function renderChart(input: unknown, context: ToolContext): Promise
     };
   const request = renderInput.parse(input);
   const { stepId, operations, revision } = request;
-  if ((operations || stepId || revision !== undefined) && (!request.id || revision === undefined))
-    return {
-      ...textResult('Supply the id and revision from read_chart to preview a step or change.'),
-      isError: true,
-    };
   const draw = (project: StudioProject) => renderProject(project, request, context, render);
   if (operations) return changeChart(request, context, draw);
-  const id = resolveChartId(request, context);
-  const current = await readInspection(context, id, revision);
-  return draw(await context.boundaries.attachedCopy(current.project));
+  const current = await readInspection(context, {
+    id: request.id,
+    revision,
+    preview: stepId !== undefined,
+  });
+  return draw(await attachedInspection(context, current.project));
 }
 
 function imageAtSize(project: StudioProject, size: z.infer<typeof renderInput>['size']) {

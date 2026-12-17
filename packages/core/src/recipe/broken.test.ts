@@ -141,3 +141,11 @@ it('explains a derived output collision without treating it as a missing input',
   expect(preparationProblem(project)).toBe(message);
   expect(() => requireCurrentRows(project)).toThrow(message);
 });
+
+it('does not name a missing column marked as a source identity', () => {
+  const project = brokenFilterChart();
+  project.sourceFields = { ...project.sourceFields, Region: { role: 'identity' } };
+  expect(preparationProblem(project)).toBe(
+    'Showing previous data. Filter needs a row identifier. Repair the recipe before using these rows.',
+  );
+});

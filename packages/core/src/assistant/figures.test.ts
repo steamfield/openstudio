@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { fixture, withRows } from '../../test/assistant-fixtures';
+import { brokenFilterChart } from '../../test/fixtures/broken-recipe';
 import { monthlyRates, springSequence } from '../../test/generate/sequence';
 import { dataTable } from '../../test/generate/tables-custom';
 import { checkDraftingCall, checkFigures, DRAFTING_OPERATIONS, type FigureCheck } from './figures';
@@ -222,4 +223,15 @@ it('checks a step ID as prose only when a new step displays it in place of a nam
   expect(
     checkDraftingCall({ name: 'sequence.edit', input: { stepId: step.id, atMs: 1100 } }, source),
   ).toEqual({ ok: true });
+});
+
+it('refuses to substantiate a figure from the last good picture', () => {
+  const broken = { project: brokenFilterChart(), computed: [] };
+  expect(checkFigures('Sales were 4', broken)).toEqual({
+    ok: false,
+    figure: '4',
+    message:
+      'Showing previous data. Filter needs Region. Repair the recipe before using these rows.',
+  });
+  expect(checkFigures('Sales in the West', broken)).toEqual({ ok: true });
 });

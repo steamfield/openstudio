@@ -35,15 +35,16 @@ Test cases: unpinned, pinned match, missing ID, stale after save, stale after Un
 - Verify against the SDK client and a live local server. Removing the comparison or omitting revision text must break the checks. Leave Phone sizing for rank 18.
 
 ### Phase 2: Keep old figures out of output
+Scaffold: de4bb65b
 
 Depends on: phase 1
 Demo: Replay the loans refresh, reopen and repair Region from Area. The sum changes from a withheld answer to 300.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/assistant/, apps/api/src/mcp/, apps/api/tests/mcp/, apps/web/src/assistant/, packages/assistant/src/ | RFC 02 | | opus | pending | | Agent answers refuse stale data |
-| b | M | apps/web/src/editor/, apps/web/src/steps/publish/, apps/web/src/steps/data/DataToolbar.tsx, packages/core/src/embed-document.ts | RFC 02 | | opus | pending | | Reader files and previews are guarded |
-| c | M | packages/core/src/replace-source.ts, apps/web/src/steps/data/ImportDialog.tsx, apps/web/src/steps/data/ReplacementColumns.tsx, apps/web/src/steps/data/broken-steps.browser.test.tsx, packages/core/src/operations/ | RFC 02 | | opus | pending | | Reimport repairs a missing input |
+| a | M | packages/core/src/assistant/, apps/api/src/mcp/, apps/api/tests/mcp/, apps/web/src/assistant/, packages/assistant/src/, packages/core/src/preparation.ts, packages/core/src/recipe/broken.test.ts, docs/agents.md | RFC 02 | | opus | merged | deliver/friction-first | Agent answers refuse stale data |
+| b | M | apps/web/src/editor/, apps/web/src/steps/publish/, apps/web/src/steps/data/DataToolbar.tsx, packages/core/src/embed-document.ts | RFC 02 | | opus | running | deliver/friction-first | Reader files and previews are guarded |
+| c | M | packages/core/src/replace-source.ts, apps/web/src/steps/data/ImportDialog.tsx, apps/web/src/steps/data/ReplacementColumns.tsx, apps/web/src/steps/data/broken-steps.browser.test.tsx, packages/core/src/operations/ | RFC 02 | | opus | running | deliver/friction-first | Reimport repairs a missing input |
 
 #### Lane a brief
 
@@ -72,6 +73,9 @@ Demo: Change a sorted and annotated Bar to Column and back, then cancel a lossy 
 
 - The 9.18.1 map descriptions distinguish the regions drawn from those with data. Kept the fixture-specific counts, including 50 of 51 for the color controls. Saw all three upstream probes change on the installed packages.
 - After the unguarded implementation failed 16 MCP cases, 373 passed on the shared read guard. The guide and tool discovery name both pins. A separate mutation of the missing-preview refusal failed the sequence test.
+
+- The phase 1 review found two gaps. Shared the missing-ID refusal and target resolution across previews and plain inspections, and exercised pins and preview labels in both MCP eras. Sequence writes keep their separate message.
+- Phase 2 uses disjoint files on the landing branch so all three lanes test the same scaffold. The agent paths now pass 385 MCP tests and 25 isolated cases. Removing the guard, checking the saved chart before a repair or dropping the preview label each failed a targeted case.
 
 ## Follow-ups
 

@@ -6,6 +6,7 @@ import modelsRecording from '@openstudio/assistant/test/recordings/openai/accept
 import suggestTitleRecording from '@openstudio/assistant/test/recordings/openai/session-suggest-title.json';
 import twiceFailedRecording from '@openstudio/assistant/test/recordings/openai/session-twice-failed.json';
 import twoParallelCallsRecording from '@openstudio/assistant/test/recordings/openai/two-parallel-calls.json';
+import { brokenFilterChart } from '@openstudio/core/test/fixtures/broken-recipe';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { deleteDB } from 'idb';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -357,4 +358,25 @@ describe('reply failures and requests across provider connections', () => {
     await expect.poll(() => session.view().running).toBe(false);
     expect(requests.at(-1)?.body).toEqual(sentBody(afterConnect));
   });
+});
+
+it('describes the withheld chart when a filter breaks', () => {
+  const harness = liveEditorDeps(brokenFilterChart());
+  const session = createAssistantSession({
+    commands: harness.deps,
+    record: null,
+    saveRecord: harness.saveRecord,
+    hostname: 'localhost',
+  });
+  registerSessionCleanup(session);
+  expect(session.preview('Explain this chart').parts).toEqual([
+    { label: 'Your words', text: 'The request you are writing' },
+    {
+      label: 'The chart',
+      text: 'Showing previous data. Filter needs Region. Repair the recipe before using these rows.',
+    },
+    { label: 'Columns', text: 'None' },
+    { label: 'Rows', text: 'Not sent.' },
+    { label: 'Tools', text: 'Every edit it can make, described so the model can call it' },
+  ]);
 });

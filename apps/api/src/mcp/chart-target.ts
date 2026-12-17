@@ -1,3 +1,5 @@
+import { OperationInputError } from '@openstudio/core/operations/types';
+import { requireCurrentRows } from '@openstudio/core/preparation';
 import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
 import { isChartId } from '@openstudio/library/chart-id';
 import { deriveMeta } from '@openstudio/library/derive-meta';
@@ -34,16 +36,24 @@ export async function readLiveChart(
 
 /**
  * Read the requested snapshot once, before loading map boundaries or applying preview edits.
+ * @throws {OperationInputError} When a preview or revision has no complete chart pin.
  * @throws {StaleWriteError} When the caller inspected a different revision.
  */
-export async function readInspection(context: ToolContext, id: string, revision?: number) {
+export async function readInspection(
+  context: ToolContext,
+  target: { id?: string; revision?: number; preview?: boolean },
+) {
+  const { revision } = target;
+  if ((target.preview || revision !== undefined) && (!target.id || revision === undefined))
+    throw new OperationInputError('Supply the chart id and revision from read_chart.');
+  const id = resolveChartId(target, context);
   const current = await readLiveChart(context, id);
   if (revision !== undefined && current.revision !== revision)
     throw new StaleWriteError(
       'The chart has changed. Read it again with read_chart.',
       current.record.meta,
     );
-  return current;
+  return { id, ...current };
 }
 
 /** Match the HTTP chart routes' derived-meta and caller-meta save branches. */
@@ -67,4 +77,13 @@ export async function saveChart(
   context.call.chartId = saved.id;
   context.call.revisionAfter = saved.revision;
   return saved;
+}
+
+/**
+ * Prepare a saved or proposed chart for an inspection after any repair has been applied.
+ * @throws {ProjectFormatError} When the recipe cannot prepare current rows.
+ * @throws {GeographyLoadError} When a boundary set fails to load.
+ */
+export function attachedInspection(context: ToolContext, project: StudioProject) {
+  return context.boundaries.attachedCopy(requireCurrentRows(project));
 }

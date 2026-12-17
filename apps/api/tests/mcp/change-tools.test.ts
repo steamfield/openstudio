@@ -485,7 +485,7 @@ test.each([
       clean(await client.callTool({ name, arguments: args }));
     const proposal = { id, revision: 1, operations };
     expect(await call('check_chart', { id, operations })).toEqual({
-      ...textResult('Supply the id and revision from read_chart to preview a change.'),
+      ...textResult('Supply the chart id and revision from read_chart.'),
       isError: true,
     });
     const preview = await call('check_chart', proposal);
