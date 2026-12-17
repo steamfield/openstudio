@@ -32,7 +32,6 @@ const symbolSizes = (['chart (768 x 480 px)', 'phone (320 x 400 px)'] as const)
       'title: "What does your data show?"; 1 line',
       'Legend: "Visits", "9", "2"',
       'Map: 51 regions',
-      'Checks: none',
     ].join('\n'),
   )
   .join('\n\n');
@@ -290,4 +289,29 @@ test('render_chart names symbols no column labels Symbol N of M, and saves no su
   );
   expect(labels).toEqual(['Symbol 2 of 2', 'Symbol 1 of 2']);
   expect(await stored(folder, 'chart-1')).not.toContain('Symbol 1 of 2');
+});
+
+test('region symbols in the same place keep both markers without choropleth repair advice', async () => {
+  const client = await clientWithLoader(createMemoryStore(), loadGeography);
+  const created = await client.callTool({
+    name: 'create_chart',
+    arguments: {
+      csv: 'State,Visits\nTexas,5\nTX,9\nCalifornia,14',
+      type: 'symbolMap',
+      geography: 'us-states',
+      image: false,
+    },
+  });
+  expect(textOf(created).split('\n\n').slice(-4)).toEqual([
+    'Map showing 51 regions with 3 point markers',
+    ...['chart (768 x 480 px)', 'phone (320 x 400 px)'].map((size) =>
+      [
+        size,
+        'title: "What does your data show?"; 1 line',
+        'Legend: "Visits", "14", "2"',
+        'Map: 51 regions',
+      ].join('\n'),
+    ),
+    'Matched 3 of 3 places; 0 not matched; 0 matching more than one region.',
+  ]);
 });

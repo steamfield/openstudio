@@ -6,25 +6,41 @@
  * read them; the scale reads them through here.
  */
 import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
+import { regionRowCounts } from './match';
 import { hasRegion, isUnattached } from './predicates';
 import { REGION_KEY_FIELD } from './types';
 
 /**
  * The rows `map`'s region colors are scaled on: on a map keyed on matched regions, the rows whose
- * place matched one; on any other map, every row. While the boundaries are not attached no row
+ * place matched one and is its only row. A playback map can have one row per period.
+ * On any other map, every row. While the boundaries are not attached no row
  * has a region yet, so every row counts, as the saved scale was cut from them before leaving.
  */
 export function coloredRows(map: GeoMapSpec): readonly DataRow[] {
   if (map.encoding.key?.field !== REGION_KEY_FIELD || isUnattached(map.geo.features))
     return map.data;
-  return map.data.filter(hasRegion);
+  if (map.encoding.time) return map.data.filter(hasRegion);
+  const keys = map.data.map((row) => {
+    const key = row[REGION_KEY_FIELD];
+    return typeof key === 'string' ? key : null;
+  });
+  const counts = regionRowCounts(keys);
+  return map.data.filter((_, index) => {
+    const key = keys[index];
+    return key != null && counts.get(key) === 1;
+  });
+}
+
+/** OpenChart accepts finite numeric strings for quantitative fills, but never blanks as zero. */
+export function measureValue(value: unknown): number | undefined {
+  if (typeof value !== 'number' && typeof value !== 'string') return undefined;
+  if (typeof value === 'string' && value.trim() === '') return undefined;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
 }
 
 function finiteValues(rows: readonly DataRow[], field: string): number[] {
-  return rows.flatMap((row) => {
-    const value = row[field];
-    return typeof value === 'number' && Number.isFinite(value) ? [value] : [];
-  });
+  return rows.flatMap((row) => measureValue(row[field]) ?? []);
 }
 
 /**

@@ -6,7 +6,7 @@
  * (`fixtures/match-projects.ts`). A map whose boundaries will not load is in
  * `match-load-failure.browser.test.tsx`. The region list's order and search are node tests of
  * `match/region-options.ts` and `ui/option-rank.ts`, how many places a page shows is `shownCount`'s,
- * and which of Sum and Average comes first is `combineOrder`'s (`match/issue-fixes.test.ts`).
+ * and which measures need pooling advice is `needsPoolingAdvice`'s (`match/issue-fixes.test.ts`).
  */
 
 import { serializeProject } from '@openstudio/core/project';
@@ -129,15 +129,14 @@ test('The caption under Sum and Average speaks of several places when several ha
   await expect.element(refine.getByText('2 rows for Ohio', { exact: true })).toBeVisible();
   await expect
     .element(
-      refine.getByText(
-        'These places are not colored until you choose. Either adds a step in Data that you can remove.',
-        { exact: true },
-      ),
+      refine.getByText('These places need one value each. Preview a summary for the whole table.', {
+        exact: true,
+      }),
     )
     .toBeVisible();
 });
 
-const COMBINE_HELP = 'Sum adds the rows, which suits counts. Average suits rates and percentages.';
+const COMBINE_HELP = 'Unweighted average. Each row counts equally.';
 
 /** The Several rows group's combine buttons, left to right, and the lines under them. */
 async function expectCombine(studio: Studio, order: string[]) {
@@ -151,23 +150,22 @@ async function expectCombine(studio: Studio, order: string[]) {
   ).toEqual(order);
   await expect
     .element(
-      refine.getByText(
-        'Texas is not colored until you choose. Either adds a step in Data that you can remove.',
-        { exact: true },
-      ),
+      refine.getByText('Texas needs one value. Preview a summary for the whole table.', {
+        exact: true,
+      }),
     )
     .toBeVisible();
 }
 
-test('Several rows of a rate offer Average first, with a line on what each suits', async () => {
+test('Several rows of a rate explain equal weights without recommending a mean', async () => {
   const studio = await renderStudio({ project: await statesMap(TABLES.partly) });
-  await expectCombine(studio, ['Average', 'Sum']);
+  await expectCombine(studio, ['Sum', 'Average']);
 });
 
-test('Several rows of a column read as percents offer Average first', async () => {
+test('Several rows of a column read as percents explain equal weights without recommending a mean', async () => {
   const table = 'State,Unemployed\nTexas,4.1%\nTexas,4.3%\nOhio,3.1%\nCalifornia,5.4%';
   const studio = await renderStudio({ project: await statesMap(table) });
-  await expectCombine(studio, ['Average', 'Sum']);
+  await expectCombine(studio, ['Sum', 'Average']);
 });
 
 test('Show more pages Not matched and Left off the map, each on its own, with counts grouped by thousands', async () => {

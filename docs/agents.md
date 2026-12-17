@@ -171,22 +171,25 @@ Rows are matched when the chart is prepared, so a data change or a new summary r
 
 ### The match line
 
-Every write and `check_chart` ends a map's report with one line about how the places matched. It counts distinct places, not rows:
+Every write and `check_chart` reports how the places matched. A choropleth counts source rows before the recipe, distinct names after the recipe and regions with a usable value. The counts can differ even when every place matches. For example, two rows for Ohio match one name but leave the state uncolored.
 
 ```text
-Matched 2 of 4 places; 2 not matched (“Texs” (maybe Texas (48)), “Atlantis”); 0 matching more than one region; 1 region with more than one row (Ohio: 2 rows). Fix them with map.assignRegion, or leave them off with map.ignorePlace. Give each region one value with a summary step (data.setSummary).
+5 source rows. 2 of 4 names matched. 1 region with values.
+2 not matched (“Texs” (maybe Texas (48)), “Atlantis”). Fix them with map.assignRegion, or leave them off with map.ignorePlace.
+1 region with more than one row (Ohio: 2 rows). Give each region one value with a summary step (data.setSummary).
 ```
 
 | Part | Meaning |
 | --- | --- |
-| `Matched N of M places` | Places that found exactly one region, out of the places in the rows. Places left off the map are not counted in M. |
+| `N of M names matched` | Distinct names that found exactly one region. M excludes places left off the map. |
+| `N regions with values` | Regions with one matching row and a usable color value. Regions outside the dataset raise no warning. |
 | `N not matched (...)` | Places no region answers to. The first 20 are named, each with the regions it likely meant as `name (id)` (“Texs” (maybe Texas (48))), then a count. |
 | `N matching more than one region (...)` | Places that fit several regions, each with its candidate ids. A bare “Fairfax” is one, a county and a city. They are keyed to no region until you assign one. |
 | `N left off the map` | Places an earlier `map.ignorePlace` removed. Shown only when there are some. |
 | `N rows with no place` | Rows whose place cell is empty. Shown only when there are some. |
 | `N regions with more than one row (...)` | Several rows point at one region, so it is drawn with a neutral fill. The first five are named with their row counts. |
 
-The measured report above it repeats the same problems in [OpenChart](https://openchart.steamfield.io)'s words (`Map warning: 2 data row(s) have no map key`), counted in rows. Rows left off the map are not counted there, and a region with more than one row is reported once, as a duplicate map key, not also as a key that matched nothing or a region with no data.
+The measured report for each size counts rows that have no key (`Map warning: 2 data row(s) have no map key`). It excludes rows left off the map on purpose. The match report names duplicate regions once across all sizes. If the place column is hidden, ask the author to review Match in the editor.
 
 ### Fix what did not match
 
@@ -194,8 +197,10 @@ Each fix is an operation sent through `change_chart`, and a batch lands as one u
 
 - `map.assignRegion` with `place` written exactly as the line shows it and `featureId`, the region's id or a name or code only that region has (`"Texas"`, `"TX"`, `"Washington County, OR"`). A name several regions share is refused with each candidate's id. The ids are the FIPS code for a state or county and the ISO numeric code for a country (Kosovo, Somaliland, Northern Cyprus, the Indian Ocean Territories and the Siachen Glacier have no numeric code and take Natural Earth's three-letter one: `KOS`, `SOL`, `CYN`, `IOA`, `KAS`). An assignment wins over automatic matching.
 - `map.ignorePlace` with `places` and `ignored: true` leaves them off the map. `ignored: false` puts them back.
-- `data.setSummary` gives a region one row when several share it. Group by the place column, as in "Save derived data". Two different spellings of one place (“Texas” and “Texs” assigned to it) are two groups, so fix the spelling first or ignore one.
+- `data.setSummary` gives a region one row when all the rows use the same spelling. Group by the place column, as in "Save derived data".
 - `map.setGeography` moves the map to another set and clears the assignments and left-off places, because they named the old set's regions.
+
+“Texas” and “TX” match the same state but form separate summary groups. Ask the author to open Visualize → Refine → Match → Several rows, choose Sum or Average, review the spelling changes and values, then Apply. If edits are unavailable, choose Review rows in Data. Check again after `replace_data`, since a refresh can bring the two spellings back.
 
 A table whose shape cannot make a map, such as places across the column headers, is not fixed by an operation. The chart still saves; change the data with `replace_data`.
 
@@ -217,7 +222,7 @@ Coordinates need no matching, so a map placed by coordinates has no match line. 
 No column’s places match half the rows. Choose the column that holds each row’s place.
 ```
 
-Naming the column with `placeColumn` overrides that. Naming City anyway puts the symbols on regions, and the match line appears as for a choropleth, here with nothing matched because no state is named Houston:
+Naming the column with `placeColumn` overrides that. Naming City anyway puts the symbols on regions, and the match line counts distinct places. Several symbols can share a region. Here neither city matches a state.
 
 ```text
 Place symbols on regions
@@ -252,13 +257,14 @@ Revision: 1
 ...
 chart (768 x 480 px)
 Map: 51 regions
-Map warning: 1 duplicate map key(s) are ambiguous and will use neutral fill. Filter or aggregate to one observation per feature.
 Map warning: 2 data row(s) have no map key.
 ...
-Matched 2 of 4 places; 2 not matched (“Texs” (maybe Texas (48)), “Atlantis”); 0 matching more than one region; 1 region with more than one row (Ohio: 2 rows). Fix them with map.assignRegion, or leave them off with map.ignorePlace. Give each region one value with a summary step (data.setSummary).
+5 source rows. 2 of 4 names matched. 1 region with values.
+2 not matched (“Texs” (maybe Texas (48)), “Atlantis”). Fix them with map.assignRegion, or leave them off with map.ignorePlace.
+1 region with more than one row (Ohio: 2 rows). Give each region one value with a summary step (data.setSummary).
 ```
 
-The line names Texas, id 48, as the likely meaning of “Texs”. One `change_chart` assigns the misspelling, leaves Atlantis off and gives Ohio one row:
+The report suggests Texas, id 48, for “Texs”. One `change_chart` assigns the misspelling, leaves Atlantis off and gives Ohio one row. This example gives the two Ohio rates equal weight.
 
 ```json
 {"id":"chart-1","image":false,"operations":[
@@ -277,7 +283,8 @@ Summarize: mean of Rate by State
 Chart: chart-1
 Revision: 2
 ...
-Matched 3 of 3 places; 0 not matched; 0 matching more than one region; 1 left off the map.
+5 source rows. 3 of 3 names matched. 3 regions with values.
+1 left off the map.
 ```
 
 The Atlantis row is left off on purpose, so it raises no warning and does not ship. Then a stepped scale:

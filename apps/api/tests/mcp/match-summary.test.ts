@@ -57,7 +57,7 @@ test('a region keyed by more than one row is counted and points to a summary ste
     duplicates: [{ featureId: '48', name: 'Texas', rows: 2 }],
   });
   expect(matchLine(duplicated)).toBe(
-    'Matched 2 of 2 places; 0 not matched; 0 matching more than one region; 1 region with more than one row (Texas: 2 rows). Give each region one value with a summary step (data.setSummary).',
+    'Matched 2 of 2 places; 0 not matched; 0 matching more than one region.\n1 region with more than one row (Texas: 2 rows). Give each region one value with a summary step (data.setSummary).',
   );
 });
 

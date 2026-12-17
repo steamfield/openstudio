@@ -1,7 +1,13 @@
 /** Provides the open chart, editor state and commands to the editor frame. */
 
+import {
+  attachedGeographyOf,
+  type MapDataReading,
+  mapDataOf,
+} from '@openstudio/core/geography/map-data';
 import { redoLabel as nextRedoLabel, undoLabel as nextUndoLabel } from '@openstudio/core/history';
 import { preparationProblem } from '@openstudio/core/preparation';
+import { mapOf } from '@openstudio/core/spec-kind';
 import {
   createContext,
   type Dispatch,
@@ -98,6 +104,8 @@ export interface EditorApi extends EditorCommands {
   years: string[];
   /** The year the preview runs through, if the chart has years. */
   selectedYear: string | undefined;
+  /** The prepared map's checks, shared by the Publish badge and the checks themselves. */
+  mapChecks: MapDataReading | 'pending' | undefined;
   /** How many checks failed. */
   failedChecks: number;
   /** The save badge. */
@@ -138,6 +146,7 @@ type DerivedValues = Pick<
   | 'hasData'
   | 'stalePreparation'
   | 'selectedYear'
+  | 'mapChecks'
   | 'failedChecks'
   | 'saveBadge'
   | 'primaryAction'
@@ -162,7 +171,15 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
   const hasData = selectHasData(spec);
   const stalePreparation = useMemo(() => preparationProblem(history.present), [history.present]);
   const selectedYear = selectSelectedYear(years, previewYear);
-  const failedChecks = selectFailedChecks(diagnostics);
+  const project = history.present;
+  const mapChecks = useMemo(() => {
+    if (stalePreparation || !project.geography || !mapOf(project.spec)) return;
+    const geography = attachedGeographyOf(project);
+    return geography ? mapDataOf(project, geography) : 'pending';
+  }, [project, stalePreparation]);
+  const failedChecks =
+    selectFailedChecks(diagnostics) +
+    (mapChecks && mapChecks !== 'pending' ? mapChecks.issues.length : 0);
   const saveBadge = selectSaveBadge(state);
   const primaryAction = selectPrimaryAction(state, route);
   const undoLabel = nextUndoLabel(history);
@@ -177,6 +194,7 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
     hasData,
     stalePreparation,
     selectedYear,
+    mapChecks,
     failedChecks,
     saveBadge,
     primaryAction,

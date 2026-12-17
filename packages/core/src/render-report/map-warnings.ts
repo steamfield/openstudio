@@ -149,11 +149,9 @@ function withoutLeftOffRows(
 
 /**
  * The messages of `warnings` worth showing for `map`, then a sentence for symbols on regions that
- * are not drawn: every warning except the row-join warnings of a symbol map not keyed on
- * `Region id`, and the `NULL_PROJECTION` and `UNMATCHED_FEATURES` that are only about regions a
- * bundled set's projection leaves out on purpose (the US territories under albersUsa). Rows the
- * author left off the map are not counted as rows with no key. With `joinOnly`, only the join
- * warnings.
+ * are not drawn. Exclude expected projection gaps, symbol row joins and rows the author
+ * left off the map. On matched maps, the match report explains duplicate rows and treats
+ * unused background regions as normal. With `joinOnly`, show only the join warnings.
  */
 export function shownMapWarnings(
   map: GeoMapSpec,
@@ -162,10 +160,16 @@ export function shownMapWarnings(
   { joinOnly = false }: MapWarningOptions = {},
 ): string[] {
   const joinsRowIds = isSymbolMap(map) && map.encoding.key?.field !== REGION_KEY_FIELD;
+  // The match report names the duplicated regions and tells aliases from identical rows.
+  // Unused background regions are normal for a map of selected places.
+  const matched = regionKeyMatch({ spec: map, geography }) !== undefined;
   return [...warnings, ...unplacedSymbols(map, geography)]
     .flatMap((warning) => withoutLeftOffRows(warning, map, geography) ?? [])
     .filter(({ code }) => !joinOnly || JOIN_WARNINGS.has(code))
     .filter(({ code }) => !(joinsRowIds && ROW_JOIN_WARNINGS.has(code)))
+    .filter(
+      ({ code }) => !(matched && (code === 'UNMATCHED_FEATURES' || code === 'DUPLICATE_DATA_KEYS')),
+    )
     .filter((warning) => !projectsAsDesigned(warning, map, geography))
     .map(({ message }) => message);
 }

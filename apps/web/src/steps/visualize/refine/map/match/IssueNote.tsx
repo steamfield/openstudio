@@ -8,6 +8,7 @@ import type { JSX } from 'react';
 import { Button, classes, Icon } from '../../../../../ui';
 import type { FixAction } from './issue-fixes';
 import { RefusalNote } from './RefusalNote';
+import { useRowFocus } from './row-focus';
 
 /** Props for {@link IssueNote}. */
 export interface IssueNoteProps {
@@ -39,11 +40,18 @@ function leadAndRest(message: string): [string, string] {
 
 /** A data check's sentence, in one element, with its fix buttons. */
 export function IssueNote({ issue, actions, onAction, refusal }: IssueNoteProps): JSX.Element {
+  // For a series of repeated places this note replaces the Several rows heading.
+  const { headingRef } = useRowFocus();
+  const repeated = issue.code === 'several-rows-per-place';
   const [lead, rest] = leadAndRest(issue.message);
   const stops = issue.severity === 'blocks';
   return (
     <div className="flex flex-col gap-2 border-t border-t-line-strong border-b border-b-line py-3 text-ink-2">
-      <p className="type-body">
+      <p
+        ref={repeated ? headingRef('Several rows') : undefined}
+        tabIndex={repeated ? -1 : undefined}
+        className="type-body outline-none focus-visible:focus-ring-inset"
+      >
         {stops && (
           <span className="mr-1 inline-flex align-text-bottom text-warning">
             <Icon name="warning" />

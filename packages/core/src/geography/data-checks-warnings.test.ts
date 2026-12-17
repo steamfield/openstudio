@@ -57,6 +57,100 @@ describe('mapDataChecks', () => {
       ]);
     });
 
+    it('names the isolated duplicate even when another place failed to match', () => {
+      const issues = mapDataChecks({
+        rows: stateRows('California', 'Texs', 'Ohio', 'Ohio', 'New York', 'Utah', 'Oregon'),
+        fields: stateFields,
+        kind: 'choropleth',
+        geography: usStates,
+        match: { columns: ['State'] },
+        measure: 'Rate',
+      });
+      expect(issues).toEqual([
+        {
+          code: 'duplicate-region',
+          severity: 'warns',
+          message: '2 rows match Ohio. A region needs one row to show a value.',
+          columns: ['State'],
+          fixes: [{ kind: 'open-match-report' }],
+        },
+        {
+          code: 'partly-matched',
+          severity: 'warns',
+          message: '5 of 6 places matched.',
+          columns: ['State'],
+          fixes: [{ kind: 'open-match-report' }],
+        },
+      ]);
+    });
+
+    it('names aliases instead of offering a summary by spelling even when all rows match one region', () => {
+      expect(
+        mapDataChecks({
+          rows: stateRows('Texas', 'TX'),
+          fields: stateFields,
+          kind: 'choropleth',
+          geography: usStates,
+          match: { columns: ['State'] },
+          measure: 'Rate',
+        }),
+      ).toEqual([
+        {
+          code: 'duplicate-region',
+          severity: 'warns',
+          message: 'Texas and TX match Texas. A region needs one row to show a value.',
+          columns: ['State'],
+          fixes: [{ kind: 'open-match-report' }],
+        },
+      ]);
+    });
+
+    it('prioritizes an alias over another repeated region in the same warning', () => {
+      expect(
+        mapDataChecks({
+          rows: stateRows('Ohio', 'Ohio', 'Texas', 'TX', 'California'),
+          fields: stateFields,
+          kind: 'choropleth',
+          geography: usStates,
+          match: { columns: ['State'] },
+          measure: 'Rate',
+        }),
+      ).toEqual([
+        {
+          code: 'duplicate-region',
+          severity: 'warns',
+          message:
+            'Texas and TX match Texas. 1 other region also has several rows. A region needs one row to show a value.',
+          columns: ['State'],
+          fixes: [{ kind: 'open-match-report' }],
+        },
+      ]);
+    });
+
+    it('offers aggregation without saying every place repeats when only most do', () => {
+      expect(
+        mapDataChecks({
+          rows: stateRows('Ohio', 'Ohio', 'Texas', 'Texas', 'California'),
+          fields: stateFields,
+          kind: 'choropleth',
+          geography: usStates,
+          match: { columns: ['State'] },
+          measure: 'Rate',
+        }),
+      ).toEqual([
+        {
+          code: 'several-rows-per-place',
+          severity: 'warns',
+          message: 'Most places have several rows. Combine them into one row each.',
+          columns: ['State'],
+          fixes: [
+            { kind: 'combine-rows', summary: 'sum' },
+            { kind: 'combine-rows', summary: 'mean' },
+          ],
+        },
+      ]);
+    });
+
     it('partly-matched warns with the count of places matched and opens the match report', () => {
       const issues = mapDataChecks({
         rows: stateRows('California', 'Texas', 'Ohio', 'Atlantis', 'Mordor'),
@@ -303,7 +397,7 @@ describe('mapDataChecks', () => {
       ]);
     });
 
-    it('a match naming a column the table lacks reports no place matched', () => {
+    it('a missing match column reports every unnamed row without inventing a place', () => {
       const issues = noThrow({
         rows: stateRows('California', 'Texas', 'Ohio', 'Utah'),
         fields: stateFields,
@@ -315,7 +409,7 @@ describe('mapDataChecks', () => {
         {
           code: 'partly-matched',
           severity: 'warns',
-          message: '0 of 1 place matched.',
+          message: '4 rows with no place.',
           columns: ['Country'],
           fixes: [{ kind: 'open-match-report' }],
         },

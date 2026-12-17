@@ -10,6 +10,7 @@ import type { StudioProject } from '@openstudio/core/project';
 import { loadGeography } from '@openstudio/geography/load';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { createFileStore, type FileStore } from '../../src/file-store/file-store';
+import { saveChart } from '../../src/mcp/chart-target';
 import type { RouteStore } from '../../src/routes/charts';
 import { unreachable } from '../helpers/geography';
 import { mcpClient } from '../helpers/mcp-client';
@@ -101,11 +102,11 @@ export const outcome = (result: { content: unknown; isError?: unknown }) => ({
 });
 
 /** A choropleth built as the editor builds one, with the set loaded. */
-export async function attachedChoropleth(csv: string) {
-  const loaded = await loadGeography('us-states');
+export async function attachedChoropleth(csv: string, geography: BundledGeographyId = 'us-states') {
+  const loaded = await loadGeography(geography);
   const chosen = applyOperation(
     newChartFromText(csv),
-    { name: 'chartType.choose', input: { type: 'choropleth', geography: 'us-states' } },
+    { name: 'chartType.choose', input: { type: 'choropleth', geography } },
     { now: () => 100, newId: () => 'x', geography: () => loaded },
   );
   if (!chosen.ok) throw new Error(chosen.message);
@@ -134,8 +135,6 @@ export const mapSizes = (
       'title: "What does your data show?"; 1 line',
       `Legend: "Rate", ${ticks}, "No data"`,
       'Map: 51 regions',
-      'Map warning: 52 geo feature(s) have no matching data and will use neutral fill.',
-      'Checks: none',
     ].join('\n'),
   )
   .join('\n\n');
@@ -160,12 +159,13 @@ export const barSizes = [
 
 /** The last block of `check_chart` for a fresh map of `csv` on `geography`: its match line. */
 export async function matchLineFor(csv: string, geography: BundledGeographyId) {
-  const client = await clientWithLoader(createMemoryStore(), loadGeography);
-  const created = await client.callTool({
-    name: 'create_chart',
-    arguments: { csv, type: 'choropleth', geography, image: false },
+  // Seed through the real operation and store. create_chart also compiles both report sizes,
+  // which made checking ambiguous names draw the entire county atlas twice.
+  const { client, context } = await serverWithLoader(createMemoryStore(), loadGeography);
+  await saveChart(context, 'chart-1', await attachedChoropleth(csv, geography), {
+    expectedRevision: null,
   });
-  expect(created.isError).toBeUndefined();
   const checked = await client.callTool({ name: 'check_chart', arguments: { id: 'chart-1' } });
+  expect(checked.isError).toBeUndefined();
   return textOf(checked).split('\n\n').at(-1);
 }

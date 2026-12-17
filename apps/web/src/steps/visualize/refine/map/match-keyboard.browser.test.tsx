@@ -136,6 +136,7 @@ test('A combine press takes the Several rows group away and moves focus to the m
   const refine = inspector(studio);
 
   await pressFromKeyboard(studio, 'Sum');
+  await pressFromKeyboard(studio, 'Apply');
 
   await expect
     .element(refine.getByRole('heading', { name: /^Several rows/ }))

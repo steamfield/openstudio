@@ -24,7 +24,6 @@ import { holdClock, preferReducedMotion } from '../../../demo/test/landing-demo'
 import { titleTurn } from '../../../landing/agents';
 import { chartSvg } from '../../../test/chart-svg';
 import {
-  changeLists,
   expectTurn,
   jumpTo,
   literal,
@@ -44,9 +43,9 @@ afterEach(() => {
 });
 
 /** Stops at a change before the next transcript entry can start. */
-async function playToChange(locator: Locator) {
+async function playToChange(locator: Locator, stepMs = 50) {
   await stepUntil(
-    50,
+    stepMs,
     () =>
       locator.query()?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ??
       false,
@@ -139,18 +138,14 @@ describe('the agents demo', () => {
     for (let turn = 1; turn <= 5; turn += 1) {
       await press(screen.jumps.getByRole('button', { name: String(turn), exact: true }));
       if (turn === 1) {
-        await expect
-          .poll(
-            async () => {
-              vi.advanceTimersByTime(500);
-              return changeLists(screen.transcript);
-            },
-            { interval: 0 },
-          )
-          .toEqual(TURNS[0]?.changes);
+        // The waiting transcript already contains every change. Wait for the live turn
+        // to replace it before looking for the first entry, without stepping past the entry.
+        const last = newestChange(screen, TURNS.length);
+        await stepUntil(50, () => !last.query(), 'the live transcript');
       }
       const entry = newestChange(screen, turn);
-      await playToChange(entry);
+      // The last change stays through the turn's pause. Limit real frame waits across five turns.
+      await playToChange(entry, 125);
       await press(screen.screen.getByRole('button', { name: 'Pause', exact: true }));
       await expect.element(entry).toBeVisible();
       await expectTurn(screen, turn);

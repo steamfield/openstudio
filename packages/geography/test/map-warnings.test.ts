@@ -6,6 +6,7 @@
  */
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap } from '@opendata-ai/openchart-engine';
+import { mapDataOf } from '@openstudio/core/geography/map-data';
 import type { BundledGeographyId, LoadedGeography } from '@openstudio/core/geography/types';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { newProject, type StudioProject } from '@openstudio/core/project';
@@ -44,6 +45,13 @@ function shownWarnings(project: StudioProject): string[] | undefined {
   return report.sizes[0]?.map?.warnings;
 }
 
+/** OpenChart's raw messages before Studio reports match problems once, across all sizes. */
+function rawWarnings(project: StudioProject) {
+  const map = mapOf(project.spec) as GeoMapSpec;
+  const { warnings } = compileGeoMap(structuredClone(map), { width: 640, height: 400 });
+  return warnings.map(({ message }) => message);
+}
+
 /** Every state and DC by name with a pinned rate. */
 const stateRates = pastedProject(
   dataTable(
@@ -56,7 +64,7 @@ describe('regions the projection leaves out', () => {
     expect(shownWarnings(chosen(stateRates, 'choropleth', 'us-states'))).toEqual([]);
   });
 
-  it('shows only the counties without rows for a US counties choropleth, not the territories', () => {
+  it('accepts partial US county coverage while OpenChart reports the unused background', () => {
     const counties = pastedProject(
       dataTable(
         COUNTIES_BY_FIPS_AS_NUMBERS.filter(([fips]) => fips !== 72113 && fips !== 99999).map(
@@ -64,9 +72,16 @@ describe('regions the projection leaves out', () => {
         ),
       ),
     );
-    expect(shownWarnings(chosen(counties, 'choropleth', 'us-counties'))).toEqual([
+    const project = chosen(counties, 'choropleth', 'us-counties');
+    // Use the same compile for both sides of the comparison. Drawing all 3,142 counties
+    // a second time in renderReport put this case over the test budget on CI.
+    const map = mapOf(project.spec) as GeoMapSpec;
+    const { warnings } = compileGeoMap(structuredClone(map), { width: 640, height: 400 });
+    expect(warnings.map(({ message }) => message)).toContain(
       '3187 geo feature(s) have no matching data and will use neutral fill.',
-    ]);
+    );
+    expect(shownMapWarnings(map, warnings, project.geography)).toEqual([]);
+    expect(mapDataOf(project, loaded.get('us-counties')).issues).toEqual([]);
   });
 
   /** A US states choropleth's spec and the warnings OpenChart raises for it. */
@@ -109,7 +124,7 @@ describe('regions the projection leaves out', () => {
 });
 
 describe('a region with two rows', () => {
-  it('is reported once as ambiguous, not as a row matching nothing or a region without data', () => {
+  it('identifies Ohio once in the match report and leaves repeated warnings out of each size', () => {
     // Since OpenChart 9.15 (tryopendata/openchart#205) a duplicated key is reported only as a
     // duplicate, so Ohio is not among the features without data. The 54 are the 49 drawn states
     // and DC with no row and the 5 territories, as OpenChart counts them.
@@ -120,9 +135,21 @@ describe('a region with two rows', () => {
         { State: 'Ohio', Rate: 6.1 },
       ]),
     );
-    expect(shownWarnings(chosen(ohioTwice, 'choropleth', 'us-states'))).toEqual([
+    const project = chosen(ohioTwice, 'choropleth', 'us-states');
+    expect(rawWarnings(project)).toEqual([
       '1 duplicate map key(s) are ambiguous and will use neutral fill. Filter or aggregate to one observation per feature.',
       '54 geo feature(s) have no matching data and will use neutral fill.',
+      '5 feature(s) project to null and were dropped: American Samoa, Guam, Commonwealth of the Northern Mariana Islands, Puerto Rico, United States Virgin Islands. This is common with albersUsa which excludes territories (PR, GU, VI, AS, MP). If your data includes these, consider using projection: "mercator" or "equalEarth".',
+    ]);
+    expect(shownWarnings(project)).toEqual([]);
+    expect(mapDataOf(project, loaded.get('us-states')).issues).toEqual([
+      {
+        code: 'duplicate-region',
+        severity: 'warns',
+        message: '2 rows match Ohio. A region needs one row to show a value.',
+        columns: ['State'],
+        fixes: [{ kind: 'open-match-report' }],
+      },
     ]);
   });
 });

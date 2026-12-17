@@ -3,6 +3,7 @@
  * needs no set loaded: which set, the columns it matches on, places assigned by hand and places
  * left off. A bundled map's boundaries are not in its file, and the line says so. Pure.
  */
+import { withheldColumns } from '@openstudio/core/assistant/withheld';
 import { cut } from '@openstudio/core/geography/wording';
 import type { StudioProject } from '@openstudio/core/project';
 import { mapOf } from '@openstudio/core/spec-kind';
@@ -30,6 +31,9 @@ export function geographySummary(project: StudioProject): string | undefined {
       ? `${source.id} (bundled boundaries, not stored in the file)`
       : `boundaries stored in the file${source.name === undefined ? '' : ` (${quoted(source.name)})`}`;
   if (!match) return `Geography: ${set}. Match columns: none.`;
+  const { rows } = withheldColumns(project);
+  if (match.columns.some((name) => rows.has(name)))
+    return `Geography: ${set}. Match columns: ${match.columns.join(', ')}. Place names are withheld.`;
   const assigned = Object.entries(match.assign ?? {}).map(
     ([place, featureId]) => `${quoted(place)} to ${featureId}`,
   );

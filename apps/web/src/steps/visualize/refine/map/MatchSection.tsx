@@ -2,23 +2,18 @@
 
 import { profileColumns } from '@openstudio/core/chart-types/assign';
 import { featureIndex } from '@openstudio/core/geography/feature-index';
+import { counted } from '@openstudio/core/geography/wording';
 import type { OperationName } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
-import { isPercentFormat } from '@openstudio/core/reading/numbers';
 import { mapOf } from '@openstudio/core/spec-kind';
-import { type JSX, type Ref, useMemo } from 'react';
+import { type JSX, type Ref, useLayoutEffect, useMemo } from 'react';
 import { useEditor } from '../../../../editor/EditorProvider';
 import { Icon, Notice, Section } from '../../../../ui';
+import { CombineRows } from './match/CombineRows';
 import { IssueNote } from './match/IssueNote';
-import {
-  combineOrder,
-  type FixAction,
-  type FixContext,
-  fixAction,
-  inCombineOrder,
-} from './match/issue-fixes';
+import { type FixAction, type FixContext, fixAction } from './match/issue-fixes';
 import { duplicateValues, type MatchView, matchView } from './match/match-view';
-import { COMBINE_CONTROL, ReportLists } from './match/ReportLists';
+import { ReportLists } from './match/ReportLists';
 import { RowFocusContext, useRowFocusProvider } from './match/row-focus';
 import { type MapPress, useMapPress } from './match/use-map-press';
 import { type MapData, useMapData } from './use-map-data';
@@ -32,8 +27,7 @@ export interface MatchSectionProps {
 }
 
 /** The body text of the partly matched note, from the board. */
-const PARTLY_BODY =
-  'The rest are gray on the map. Choose a region for each, or leave it off the map.';
+const PARTLY_BODY = 'Choose a region for each unmatched place, or leave it off the map.';
 
 /** The heading's meta while the set is on its way or would not load. */
 const LOAD_META = { loading: 'Loading', failed: 'Not loaded', unexpected: 'Not loaded' } as const;
@@ -45,7 +39,6 @@ function fixContextOf(project: StudioProject, geography: MapData['geography']): 
     rows: map?.data ?? [],
     columns: profileColumns(project.spec).columns.map(({ field }) => field),
     match: project.geography?.match,
-    measure: map?.encoding.color?.field,
     index: geography ? featureIndex(geography.geo) : undefined,
   };
 }
@@ -95,46 +88,52 @@ function MatchReportBody({
   data: MapData;
   mapPress: MapPress;
 }) {
-  const { navigate } = useEditor();
+  const { navigate, state, dispatch } = useEditor();
   const { focus, summaryRef } = useRowFocusProvider();
   const view = matchView(data.report, data.issues);
+  const request = state.focusRequest;
+  useLayoutEffect(() => {
+    if (!request || !['Not matched', 'Matches two regions', 'Several rows'].includes(request.field))
+      return;
+    focus.showGroup(request.field);
+    dispatch({ type: 'focusRequestHandled', key: request.key });
+  }, [request, dispatch, focus]);
   const context = useMemo(() => fixContextOf(project, data.geography), [project, data.geography]);
   const run = (control: string, action: FixAction) =>
     action.kind === 'open-data'
       ? navigate({ name: 'data' })
-      : void mapPress.press(control, action.call).then((outcome) => {
-          // Sum and Average take every row of the Several rows group away with them.
-          if (control === COMBINE_CONTROL && outcome.status === 'applied')
-            focus.rowRemoved('Several rows', undefined, []);
-        });
-  const percent =
-    context.measure !== undefined && isPercentFormat(project.columns?.[context.measure]?.format);
-  const order = combineOrder(context.measure, percent);
-  const combine = order.flatMap(
-    (summary) => fixAction({ kind: 'combine-rows', summary }, context) ?? [],
-  );
+      : void mapPress.press(control, action.call);
+  const map = mapOf(project.spec);
+  const measure = map?.encoding.color?.field;
+  const combine =
+    data.coverage && data.geography && data.report?.duplicates.length ? (
+      <CombineRows geography={data.geography} measure={measure} />
+    ) : null;
   return (
     <RowFocusContext.Provider value={focus}>
       {view.notes.map((issue) => (
         <IssueNote
           key={issue.code}
           issue={issue}
-          actions={inCombineOrder(issue.fixes, order).flatMap(
-            (fix) => fixAction(fix, context) ?? [],
-          )}
+          actions={issue.fixes.flatMap((fix) => fixAction(fix, context) ?? [])}
           onAction={(action) => run(issue.code, action)}
           refusal={mapPress.refusalFor(issue.code)}
         />
       ))}
+      {!view.showsDuplicates && combine}
       <Summary view={view} focusRef={summaryRef} />
+      {data.coverage && (
+        <p className="type-body text-ink-2">
+          {counted(data.coverage.sourceRows, 'source row')}.{' '}
+          {counted(data.coverage.regionsWithValues, 'region')} with values.
+        </p>
+      )}
       {view.showsLists && data.report && data.geography && (
         <ReportLists
           report={data.report}
           geography={data.geography}
-          showsDuplicates={view.showsDuplicates}
-          duplicateValues={duplicateValues(context.rows, data.report.duplicates, context.measure)}
-          combineActions={combine}
-          onAction={(action) => run(COMBINE_CONTROL, action)}
+          combine={view.showsDuplicates ? combine : null}
+          duplicateValues={duplicateValues(context.rows, data.report.duplicates, measure)}
           mapPress={mapPress}
         />
       )}

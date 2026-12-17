@@ -24,7 +24,7 @@ describe('mapDataChecks', () => {
       expect(issues).toEqual([]);
     });
 
-    it('several-rows-per-place needs more than half the matched places to repeat', () => {
+    it('when exactly half of the regions repeat the warning names them instead of suggesting a table-wide fix', () => {
       const issues = mapDataChecks({
         // Pasting these cells would change their types or values.
         rows: [
@@ -40,7 +40,29 @@ describe('mapDataChecks', () => {
         geography: usStates,
         measure: 'Rate',
       });
-      expect(issues).toEqual([]);
+      expect(issues).toEqual([
+        {
+          code: 'duplicate-region',
+          severity: 'warns',
+          message:
+            'California and Texas each match several rows. A region needs one row to show a value.',
+          columns: ['State'],
+          fixes: [{ kind: 'open-match-report' }],
+        },
+      ]);
+    });
+
+    it('allows several symbols in each region even when they use different spellings', () => {
+      expect(
+        mapDataChecks({
+          rows: stateRows('Texas', 'TX', 'Ohio', 'Ohio'),
+          fields: stateFields,
+          kind: 'symbolMap',
+          geography: usStates,
+          match: { columns: ['State'] },
+          measure: 'Rate',
+        }),
+      ).toEqual([]);
     });
 
     const sixPlaces = ['A', 'B', 'C', 'D', 'E', 'F'].map((Place, position) => ({

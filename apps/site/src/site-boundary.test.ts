@@ -103,8 +103,8 @@ function localImports(file: string, sources: ReadonlyMap<string, string>): strin
 
 /** Each build-only module an island (`.tsx`) reaches, directly or through other site modules, as `file: why`. */
 function islandReaches(sources: ReadonlyMap<string, string>): string[] {
-  // Parse each file once; the walks below revisit shared modules for every island.
-  const graph = new Map([...sources.keys()].map((file) => [file, localImports(file, sources)]));
+  // Parse only modules reached by an island, once even when several islands share them.
+  const graph = new Map<string, string[]>();
   return [...sources.keys()]
     .filter((file) => file.endsWith('.tsx') && !/\.(?:test|test-support)\.tsx$/.test(file))
     .flatMap((island) => {
@@ -112,7 +112,9 @@ function islandReaches(sources: ReadonlyMap<string, string>): string[] {
       const queue = [island];
       const reached: string[] = [];
       for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
-        for (const next of graph.get(file) ?? []) {
+        const imports = graph.get(file) ?? localImports(file, sources);
+        graph.set(file, imports);
+        for (const next of imports) {
           if (seen.has(next)) continue;
           seen.add(next);
           if (BUILD_ONLY.includes(next)) reached.push(`${island}: reaches build-only ${next}`);
@@ -454,17 +456,13 @@ describe('site boundary', () => {
       (file) => /\.(?:ts|tsx|astro|mdx)$/.test(file) && file !== import.meta.filename,
     );
     expect(files.length).toBeGreaterThan(50);
-    expect(
-      files.flatMap((file) =>
-        crossings(path.relative(SITE, file).split(path.sep).join('/'), readFileSync(file, 'utf8')),
-      ),
-    ).toEqual([]);
     const sources = new Map(
       files.map((file) => [
         path.relative(SITE, file).split(path.sep).join('/'),
         readFileSync(file, 'utf8'),
       ]),
     );
+    expect([...sources].flatMap(([file, text]) => crossings(file, text))).toEqual([]);
     expect(islandReaches(sources)).toEqual([]);
   });
 });

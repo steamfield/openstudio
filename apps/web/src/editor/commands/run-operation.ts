@@ -4,11 +4,14 @@ import type { ApplyOutcome } from '@openstudio/assistant/loop';
 import { callRef } from '@openstudio/core/assistant/call-ref';
 import { assistantReplyLabel } from '@openstudio/core/assistant/labels';
 import { formatRef } from '@openstudio/core/chart-ref';
+import { attachedGeographyOf, mapDataOf } from '@openstudio/core/geography/map-data';
+import { regionKeyMatch } from '@openstudio/core/geography/predicates';
 import { recordOperation } from '@openstudio/core/history';
 import { applyOperation, applyOperations } from '@openstudio/core/operations/apply';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { isRepeatRetry, repeatsCause } from '@openstudio/core/operations/repeat-fixes';
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
+import { preparationProblem } from '@openstudio/core/preparation';
 import type { StudioProject } from '@openstudio/core/project';
 import { attachIfLoaded, loadedGeography } from '../../charts/geography';
 import type { EditorNotice } from '../state/state';
@@ -146,8 +149,29 @@ export function applyOperationResult(
     applyOperation(project, call, OPERATION_CONTEXT, labelBefore),
   );
   logUnexpected(call.name, applied);
-  commit(deps, applied, project, { group, acknowledgedNotice });
-  return applied;
+  const result =
+    call.name === 'data.replaceData' || call.name === 'data.importOpenData'
+      ? withMapReplacementNotice(applied)
+      : applied;
+  commit(deps, result, project, { group, acknowledgedNotice });
+  return result;
+}
+
+/** A refresh can reintroduce spellings the author corrected before summarizing. */
+function withMapReplacementNotice(result: OperationResult): OperationResult {
+  if (!result.ok || !regionKeyMatch(result.project) || preparationProblem(result.project))
+    return result;
+  const geography = attachedGeographyOf(result.project);
+  const duplicate =
+    geography &&
+    mapDataOf(result.project, geography).issues.find(
+      (issue) => issue.code === 'duplicate-region' || issue.code === 'several-rows-per-place',
+    );
+  if (geography && !duplicate) return result;
+  const problem = duplicate
+    ? `${duplicate.message} Review Match in Refine.`
+    : 'Check matches in Refine once the boundaries load.';
+  return { ...result, notice: [result.notice, problem].filter(Boolean).join(' ') };
 }
 
 /**

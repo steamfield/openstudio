@@ -7,6 +7,7 @@ import { readAssignment } from '../chart-types/assign';
 import type { RoleId } from '../chart-types/types';
 import { type FieldType, fieldType } from '../document';
 import { pointsShareMapRows } from '../geography/predicates';
+import { REGION_KEY_FIELD } from '../geography/types';
 import { preparationProblem } from '../preparation';
 import type { StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
@@ -139,6 +140,9 @@ function settingsWithoutRows(spec: SupportedSpec, geography: StudioProject['geog
   }
   if (settings.type !== 'map') return settings;
   const { points, geo, ...other } = settings;
+  // Generated joins are not author-editable fields, even when the map is still unattached.
+  const { key, ...channels } = other.encoding;
+  if (geography?.match && points?.feature?.field === REGION_KEY_FIELD) delete points.feature;
   const { data: _points, ...pointSettings } = points ?? {};
   const bundled =
     geography?.source.kind === 'bundled' ? `bundled: ${geography.source.id}` : undefined;
@@ -146,6 +150,7 @@ function settingsWithoutRows(spec: SupportedSpec, geography: StudioProject['geog
     bundled ?? { featureCount: featureCount(features, objectKey) };
   return {
     ...other,
+    encoding: geography?.match && key?.field === REGION_KEY_FIELD ? channels : other.encoding,
     geo: {
       ...geo,
       features: shownFeatures(geo.features, geo.objectKey),

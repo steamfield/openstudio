@@ -1,4 +1,5 @@
 import { chartProject } from '@openstudio/core/test/generate/charts';
+import { chartPath } from '@openstudio/library/chart-link';
 import { recordFor } from '@openstudio/library/chart-record';
 import { describe, expect, it } from 'vitest';
 import {
@@ -123,6 +124,14 @@ describe('routes', () => {
 
   it('links to Visualize, Refine when first opening a chart', () => {
     expect(chartHash('annual-01', DEFAULT_ROUTE)).toBe('#/chart/annual-01/visualize/refine');
+  });
+
+  it('opens the MCP Editor link on the named chart in Refine', () => {
+    expect(parseAppRoute(chartPath('map-1'))).toEqual({
+      name: 'chart',
+      id: 'map-1',
+      route: { name: 'visualize', tab: 'refine' },
+    });
   });
 
   it('accepts chart ids up to 64 characters', () => {

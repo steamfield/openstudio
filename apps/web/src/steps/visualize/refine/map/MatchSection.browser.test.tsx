@@ -11,7 +11,9 @@
 import { GEOGRAPHIES } from '@openstudio/geography/catalog';
 import { expect, test } from 'vitest';
 import type { Locator } from 'vitest/browser';
+import { importData, showData } from '../../../../test/data-step';
 import { editCell } from '../../../../test/grid';
+import { notification } from '../../../../test/recipe-controls';
 import { expectUndo } from '../../../../test/refine-controls';
 import { renderStudio } from '../../../../test/studio';
 import { goToStep, preview, type Studio } from '../../../../test/visualize-step';
@@ -24,8 +26,7 @@ import {
 } from './fixtures/match-projects';
 
 const STATES_SOURCE = `Source: ${GEOGRAPHIES.find(({ id }) => id === 'us-states')?.source}`;
-const PARTLY_BODY =
-  'The rest are gray on the map. Choose a region for each, or leave it off the map.';
+const PARTLY_BODY = 'Choose a region for each unmatched place, or leave it off the map.';
 const COUNTY_NEEDS_STATE =
   'Counties like “Washington County” are in 30 states. Add a state column, or use 5-digit county codes (FIPS).';
 const TEXT_RATES =
@@ -306,16 +307,18 @@ test('A place left off the map is under a collapsed Left off the map, with Put b
 });
 
 test.each([
-  ['Sum', 'Summarize: sum of Rate by State', 'Texas: 8.40'],
-  ['Average', 'Summarize: mean of Rate by State', 'Texas: 4.20'],
-])('%s combines the rows of a duplicate place and the duplicates list goes', async (button, label, texas) => {
+  ['Sum', 'Summarize: sum of Rate by State', 'Texas: 8.40', 'Texas 8.4'],
+  ['Average', 'Summarize: mean of Rate by State', 'Texas: 4.20', 'Texas 4.2'],
+])('%s combines the rows of a duplicate place and the duplicates list goes', async (button, label, texas, value) => {
   const studio = await renderStudio({ project: await statesMap(TABLES.partly) });
   const refine = inspector(studio);
   await expect.element(group(refine, 'Several rows', '1')).toBeVisible();
   await expect.element(region(studio, 'Texas: no data')).toBeVisible();
 
   await refine.getByRole('button', { name: button, exact: true }).click();
-
+  await expect.element(refine.getByText(value, { exact: true })).toBeVisible();
+  await expect.element(region(studio, 'Texas: no data')).toBeVisible();
+  await refine.getByRole('button', { name: 'Apply', exact: true }).click();
   await expectUndo(studio, label);
   await expect.element(region(studio, texas)).toBeVisible();
   await expect
@@ -327,7 +330,7 @@ test.each([
   await expect.element(group(refine, 'Not matched', '3')).toBeVisible();
 });
 
-test('A table with several rows per place shows its sentence with Keep only, then Average before Sum for a rate', async () => {
+test('A table with several rows per place shows its sentence with Keep only, then the same two previews for a rate', async () => {
   const studio = await renderStudio({ project: await statesMap(TABLES.yearly) });
   const refine = inspector(studio);
   await expect
@@ -340,7 +343,6 @@ test('A table with several rows per place shows its sentence with Keep only, the
       ),
     )
     .toBeVisible();
-  // Rate is a rate, so Average leads, in the order the Several rows group uses (`combineOrder`).
   await expect
     .poll(() =>
       refine
@@ -348,7 +350,7 @@ test('A table with several rows per place shows its sentence with Keep only, the
         .elements()
         .map((button) => button.textContent),
     )
-    .toEqual(['Keep only 2024', 'Average', 'Sum']);
+    .toEqual(['Keep only 2024', 'Sum', 'Average']);
   await expect
     .element(refine.getByRole('heading', { name: /^Several rows/ }))
     .not.toBeInTheDocument();
@@ -377,10 +379,10 @@ test('A value column read as text shows its sentence with the fix that opens it 
     .toHaveAttribute('aria-current', 'step');
 });
 
-test('A place cell left empty is one unmatched place, and the section still draws', async () => {
+test('A place cell left empty is reported separately from the named places', async () => {
   const studio = await renderStudio({ project: await statesMap(TABLES.emptyPlace) });
   const refine = inspector(studio);
-  await expect.element(refine.getByText('2 of 3 places matched.', { exact: true })).toBeVisible();
+  await expect.element(refine.getByText('1 row with no place.', { exact: true })).toBeVisible();
   await expect.element(group(refine, 'Not matched', '1')).toBeVisible();
   await expect
     .element(refine.getByRole('button', { name: 'Leave No place off the map', exact: true }))
@@ -494,4 +496,173 @@ test('Counties matched by name alone show the sentence with a fix that matches b
   await expect.element(refine.getByText('All 3 places matched.', { exact: true })).toBeVisible();
   await expect.element(region(studio, 'Washington County, OR: 3.30')).toBeVisible();
   await expect.element(region(studio, 'Washington County, GA: 3.50')).toBeVisible();
+});
+
+test('An unweighted Ohio average previews 50% and explains pooling without changing the map', async () => {
+  const project = await statesMap(
+    'State,Approval rate,Surveyed\nOhio,10%,900\nOhio,90%,100\nTexas,20%,50\nFlorida,45%,400\nCalifornia,60%,300',
+    [{ name: 'map.setMeasure', input: { field: 'Approval rate' } }],
+  );
+  const studio = await renderStudio({ project });
+  const refine = inspector(studio);
+  await refine.getByRole('button', { name: 'Average', exact: true }).click();
+  await expect.element(refine.getByText('Ohio 50%', { exact: true })).toBeVisible();
+  await expect
+    .element(
+      refine.getByText(
+        'If the groups don’t overlap, divide the total count by the total sample size to get the pooled rate.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(refine.getByText('The summary leaves out Surveyed.', { exact: true }))
+    .toBeVisible();
+  await refine.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect.element(refine.getByRole('button', { name: 'Average', exact: true })).toHaveFocus();
+  await expect.element(region(studio, 'Ohio: no data')).toBeVisible();
+  await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+});
+
+test('The Texas spelling change and sum can be cancelled, applied and undone together', async () => {
+  const studio = await renderStudio({
+    project: await statesMap('State,Applications\nTexas,21\nTX,32\nCalifornia,88\nNew York,5'),
+  });
+  const refine = inspector(studio);
+  const sum = refine.getByRole('button', { name: 'Sum', exact: true });
+  await sum.click();
+  await expect
+    .element(
+      refine.getByText('Change TX to Texas. This changes the current source only.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect.element(refine.getByText('Texas 53', { exact: true })).toBeVisible();
+  await expect
+    .element(refine.getByText('4 prepared rows become 3.', { exact: true }))
+    .toBeVisible();
+  await refine.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect.element(region(studio, 'Texas: no data')).toBeVisible();
+  await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+  await sum.click();
+  await refine.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expectUndo(studio, 'Correct place names and summarize Applications by State');
+  await expect.element(region(studio, 'Texas: 53')).toBeVisible();
+  await undo(studio);
+  await expect.element(region(studio, 'Texas: no data')).toBeVisible();
+  await expect.element(refine.getByText('2 rows for Texas', { exact: true })).toBeVisible();
+  await sum.click();
+  await expect.element(refine.getByText('Texas 53', { exact: true })).toBeVisible();
+});
+
+test('Publish takes the author to missing names and duplicate regions and counts the repaired values', async () => {
+  const project = await statesMap(
+    'State,Applications\nCalifornia,120\nTexs,85\nOhio,40\nOhio,60\nNew York,80\nNevada,35\nFlorida,95',
+  );
+  const studio = await renderStudio({ project, hash: '#/publish' });
+  const checks = studio.getByRole('region', { name: 'Checks', exact: true });
+  await expect
+    .element(
+      checks.getByText('7 source rows. 5 of 6 names matched. 4 regions with values.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect.element(checks.getByRole('button', { name: 'Checks 2 open' })).toBeVisible();
+  await expect.element(studio.getByRole('link', { name: 'Publish, 2 checks' })).toBeVisible();
+  await checks.getByRole('button', { name: 'Match Texs', exact: true }).click();
+  const refine = inspector(studio);
+  await expect.element(group(refine, 'Not matched', '1')).toHaveFocus();
+  await refine.getByRole('button', { name: 'Use Texas', exact: true }).click();
+  await expect
+    .element(refine.getByText('7 source rows. 5 regions with values.', { exact: true }))
+    .toBeVisible();
+  await goToStep(studio, 'Publish');
+  await expect
+    .element(
+      checks.getByText('7 source rows. 6 of 6 names matched. 5 regions with values.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await checks.getByRole('button', { name: 'Review Ohio', exact: true }).click();
+  await expect.element(group(refine, 'Several rows', '1')).toHaveFocus();
+  await refine.getByRole('button', { name: 'Sum', exact: true }).click();
+  await expect.element(refine.getByText('Ohio 100', { exact: true })).toBeVisible();
+  await refine.getByRole('button', { name: 'Apply', exact: true }).click();
+  await goToStep(studio, 'Publish');
+  await expect
+    .element(
+      checks.getByText('7 source rows. 6 of 6 names matched. 6 regions with values.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect.element(checks.getByRole('button', { name: 'Checks 0 open' })).toBeVisible();
+});
+
+test('Replacing the source after an alias repair warns when TX and Texas return behind the summary', async () => {
+  const table = 'State,Applications\nTexas,21\nTX,32\nCalifornia,88\nNew York,5';
+  const project = await statesMap(table.replace('TX,32', 'Texas,32'), [
+    { name: 'data.setSummary', input: { groupby: ['State'], field: 'Applications', op: 'sum' } },
+  ]);
+  const studio = await renderStudio({ project, hash: '#/data' });
+  await importData(studio, table, {});
+  await expect
+    .element(notification(studio))
+    .toHaveTextContent(
+      'Texas and TX match Texas. A region needs one row to show a value. Review Match in Refine.',
+    );
+  await goToStep(studio, 'Publish');
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Checks', exact: true })
+        .getByText('Texas and TX match Texas. A region needs one row to show a value.', {
+          exact: true,
+        }),
+    )
+    .toBeVisible();
+});
+
+test('A conflicting summary cannot be applied and Review rows opens the source even after viewing prepared data', async () => {
+  const project = await statesMap(
+    'State,Applications\nTexas,21\nTX,32\nCalifornia,88\nNew York,5',
+    [{ name: 'data.setSummary', input: { groupby: ['State'], field: 'Applications', op: 'mean' } }],
+  );
+  const studio = await renderStudio({ project, hash: '#/data' });
+  await showData(studio, 'Prepared data');
+  await openRefine(studio);
+  const refine = inspector(studio);
+  await refine.getByRole('button', { name: 'Sum', exact: true }).click();
+  await expect
+    .element(
+      refine.getByText(
+        'This would replace the current summary for every place. Review the summary in Data first.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(refine.getByRole('button', { name: 'Apply', exact: true }))
+    .not.toBeInTheDocument();
+  await refine.getByRole('button', { name: 'Review rows in Data', exact: true }).click();
+  await expect
+    .element(studio.getByRole('radio', { name: 'Source data', exact: true }))
+    .toBeChecked();
+  await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+});
+
+test('Review repeated places focuses the year choice when most regions repeat', async () => {
+  const studio = await renderStudio({ project: await statesMap(TABLES.yearly), hash: '#/publish' });
+  await studio.getByRole('button', { name: 'Review repeated places', exact: true }).click();
+  await expect
+    .element(
+      inspector(studio).getByText(
+        'Each place has several rows, one for each Year. Keep one Year or combine them.',
+        { exact: true },
+      ),
+    )
+    .toHaveFocus();
 });

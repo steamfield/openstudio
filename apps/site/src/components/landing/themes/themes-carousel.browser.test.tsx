@@ -260,12 +260,16 @@ describe('the themes carousel', () => {
     );
     const paused = region('Paused');
     await paused.getByRole('button', { name: 'Pause the themes' }).click();
-    expect(inFocus(paused)).toBe('Broadsheet');
+    // The first interval may already have elapsed by the time the browser delivers Pause.
+    const order = THEMES.map((theme) => theme.name);
+    const held = inFocus(paused) ?? '';
+    expect(order).toContain(held);
 
     await twoMovesOf(region('Clock'));
-    expect(inFocus(paused)).toBe('Broadsheet');
+    expect(inFocus(paused)).toBe(held);
     await paused.getByRole('button', { name: 'Play the themes' }).click();
-    await expect.poll(() => inFocus(paused)).toBe('Quarterly');
+    const next = order[(order.indexOf(held) + 1) % order.length];
+    await expect.poll(() => inFocus(paused)).toBe(next);
     await expect.element(paused.getByRole('button', { name: 'Pause the themes' })).toBeVisible();
   });
 

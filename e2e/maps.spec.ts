@@ -6,6 +6,7 @@
  */
 import { expect, type Page, test } from '@playwright/test';
 import { chooseChartType } from './support/chart-type';
+import { textOf } from './support/fixtures';
 import { createLibraryChart, libraryChart, openLibrary } from './support/library';
 import {
   ANY_ATLAS_CHUNK,
@@ -24,6 +25,7 @@ import {
   symbolMarks,
   tryAgain,
 } from './support/maps';
+import { exportAs } from './support/publish';
 import { inspector } from './support/sheet';
 import { paper, saveState } from './support/shell';
 import { goToTab } from './support/steps';
@@ -191,6 +193,23 @@ test('A choropleth survives a real reload with its regions, legend and match sum
   await expect.poll(() => drawnMap(page)).toEqual(drawn);
   await expect(summary).toHaveText(/4 of 4/);
   await expect(inspector(page).getByText('All 4 places matched.', { exact: true })).toBeVisible();
+});
+
+test('A repaired Texas alias survives reload in the map and reader CSV', async ({ page }) => {
+  // Boundary: the reopened chart must draw and download the same saved spelling repair and sum.
+  const table = 'State,Applications\nTexas,21\nTX,32\nCalifornia,88\nNew York,5';
+  await createStatesMap(page, 'Applications by state', table, 'Texas: no data');
+  await goToTab(page, 'Refine');
+  await inspector(page).getByRole('button', { name: 'Sum', exact: true }).click();
+  await inspector(page).getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(region(page, 'Texas: 53')).toBeVisible();
+  await expect(saveState(page)).toHaveText('Saved');
+
+  await page.reload();
+  await expect(region(page, 'Texas: 53')).toBeVisible();
+  expect(await textOf(await exportAs(page, 'csv'))).toBe(
+    'State,Applications\nTexas,53\nCalifornia,88\nNew York,5',
+  );
 });
 
 test('A symbol map placed by coordinates survives a real reload with its symbol sizes', async ({ page }) => {

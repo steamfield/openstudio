@@ -61,7 +61,6 @@ it('still shows a symbol whose region the boundaries lack', () => {
 it("still shows a choropleth's rows that match no region", () => {
   expect(shownWarnings(withStaleRegion(choropleth))).toEqual([
     '1 data row(s) matched no geo feature. Keys: 99. Expected format matches feature IDs like: 01, 06, 11.',
-    '3 geo feature(s) have no matching data and will use neutral fill.',
   ]);
 });
 

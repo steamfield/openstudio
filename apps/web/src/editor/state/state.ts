@@ -313,6 +313,7 @@ export type EditorAction =
       } | null;
     }
   | { type: 'partSelected'; part: ChartRef; field?: string }
+  | { type: 'mapReviewRequested'; group: 'Several rows' | 'Not matched' | 'Matches two regions' }
   | { type: 'focusRequestHandled'; key: string }
   | { type: 'partDeselected'; part: ChartRef }
   | { type: 'placementReported'; ids: string[] }
@@ -532,6 +533,10 @@ const inspectorReducers = {
       },
       change,
     ),
+  mapReviewRequested: (state, { group }) => ({
+    ...state,
+    focusRequest: { key: crypto.randomUUID(), field: group },
+  }),
   focusRequestHandled: (state, { key }) =>
     state.focusRequest?.key === key ? { ...state, focusRequest: null } : state,
   tableColumnSelected: (state, { selection, field }) => ({

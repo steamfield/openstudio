@@ -21,47 +21,17 @@ export interface FixContext {
   columns: readonly string[];
   /** How the map's places match now. */
   match: GeographyMatch | undefined;
-  /** The value column the map colors by. */
-  measure: string | undefined;
   /** The loaded set's index, for finding a state column for counties. */
   index: FeatureIndex | undefined;
 }
 
-/** The summary operation each combine fix names, with its button word. */
-const SUMMARIES = { sum: 'Sum', mean: 'Average' } as const;
-
 /** Header words that say a column holds a rate or a share, which adding rows would not keep. */
 const RATE_WORDS: ReadonlySet<string> = new Set(['rate', 'percent', 'share', 'per']);
 
-/**
- * The order of the Sum and Average buttons for `measure`: Average first when the column is read
- * as percents or its header has a rate word ("Unemployment rate", "Deaths per 100k"), as whole
- * words, so "Generated" is no rate; else Sum first.
- */
-export function combineOrder(
-  measure: string | undefined,
-  percent: boolean,
-): readonly ('sum' | 'mean')[] {
+/** Offer pooling guidance for likely rates without choosing an aggregation for the author. */
+export function needsPoolingAdvice(measure: string | undefined, percent: boolean): boolean {
   const words = (measure ?? '').toLowerCase().split(/[^a-z]+/);
-  const rate =
-    percent || (measure ?? '').includes('%') || words.some((word) => RATE_WORDS.has(word));
-  return rate ? ['mean', 'sum'] : ['sum', 'mean'];
-}
-
-/**
- * `fixes` with their Sum and Average in `order` (from {@link combineOrder}), every other fix where
- * it was, so a data check's buttons and the Several rows group offer the two in one order.
- */
-export function inCombineOrder(
-  fixes: readonly MapDataFix[],
-  order: readonly ('sum' | 'mean')[],
-): MapDataFix[] {
-  const rank = (fix: MapDataFix) => (fix.summary ? order.indexOf(fix.summary) : order.length);
-  const combines = fixes
-    .filter(({ kind }) => kind === 'combine-rows')
-    .sort((a, b) => rank(a) - rank(b));
-  let next = 0;
-  return fixes.map((fix) => (fix.kind === 'combine-rows' ? (combines[next++] ?? fix) : fix));
+  return percent || (measure ?? '').includes('%') || words.some((word) => RATE_WORDS.has(word));
 }
 
 /** A cell as the Data filter compares it: its text, or undefined for an empty cell. */
@@ -106,20 +76,6 @@ export function stateColumnFor(
   return ranked[0]?.column;
 }
 
-/** The summary step that combines each place's rows into one, or undefined without a measure. */
-function combineAction(fix: MapDataFix, context: FixContext): FixAction | undefined {
-  const { match, measure } = context;
-  if (!match || measure === undefined || fix.summary === undefined) return undefined;
-  return {
-    label: SUMMARIES[fix.summary],
-    kind: 'run',
-    call: {
-      name: 'data.setSummary',
-      input: { groupby: match.columns, field: measure, op: fix.summary },
-    },
-  };
-}
-
 /** Matching by the county column and the state column found for it. */
 function chooseColumnsAction(context: FixContext): FixAction | undefined {
   const county = context.match?.columns[0];
@@ -157,8 +113,6 @@ export function fixAction(fix: MapDataFix, context: FixContext): FixAction | und
         label: fix.column === undefined ? 'Go to Data' : `Open ${fix.column} in Data`,
         kind: 'open-data',
       };
-    case 'combine-rows':
-      return combineAction(fix, context);
     case 'choose-columns':
       return chooseColumnsAction(context);
     case 'keep-one-value':

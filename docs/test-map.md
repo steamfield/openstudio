@@ -49,7 +49,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `packages/core/src/assistant/tool-specs` | Operation tool schemas for the refine and structure groups. |
 | `packages/core/src/chart-types` | The chart-type registry, assignment, carry-over, derive, the gallery and suggestions, bars, lines, columns, choropleth (`maps-*`) and symbol maps (`symbol-map-*`). |
 | `packages/core/src/evaluation` | Assistant evaluation cases and their runner. |
-| `packages/core/src/geography` | Matching places to regions and Region id keys, map data checks (`data-checks-*`), attaching and saving bundled boundaries (`reference-*`), the feature index and shipped keys. |
+| `packages/core/src/geography` | Matching places to regions and Region id keys, map data checks (`data-checks-*`), coverage (`map-data`) and legend values (`colored-rows`), attaching and saving bundled boundaries (`reference-*`), the feature index and shipped keys. |
 | `packages/core/src/import` | Importing delimited and pasted tables, and import limits. |
 | `packages/core/src/opendata` | OpenData SQL query outlines. |
 | `packages/core/src/operations` | Every operation, one family per file prefix: `map-*`, `columns-*`, `annotat*`, `axis-*`, `refine-*`, `recipe-*`, `should-*`, `source-*`, `table-*`, chart type, layout, publish, plus `apply` and refusals. |
@@ -109,7 +109,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/web/src/steps/visualize/layout` | The Layout tab: theme, dark mode and output. |
 | `apps/web/src/steps/visualize/refine` | The Refine tab: axes, labels, bars, lines, colors, sorting, legend, table columns and the format builder. |
 | `apps/web/src/steps/visualize/refine/map` | Refine for maps: the Color, Match, Symbols, Readers and Geography sections. |
-| `apps/web/src/steps/visualize/refine/map/match` | Match helpers (Node). |
+| `apps/web/src/steps/visualize/refine/map/match` | Match helpers and duplicate repair previews, including source edits and reader columns (Node). |
 | `apps/web/src/store` | The IndexedDB chart and theme stores, capacity and the store contract (Node). |
 | `apps/web/src/styles` | Design rules over the app's CSS. |
 | `apps/web/src/test` | The harness's own checks and repo-wide checks: folder and workspace import rules, workspace versions, refusal agreement, the CSP and embed assets, the local server and `renderStudio` seeding. |
