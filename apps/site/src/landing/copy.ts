@@ -40,8 +40,8 @@ export type RunOption = {
 };
 
 export const landingCopy = {
-  headline: 'A chart editor for newsrooms',
-  lede: 'Turn your spreadsheet into a chart, table or map ready for publication.',
+  headline: 'A visual chart editor',
+  lede: 'Turn spreadsheet data into charts, tables and maps for slides and reports.',
   access: 'OpenStudio is free and open source. No sign-up.',
   disclosure: [
     'Imported files stay in your browser. The assistant sends ',
@@ -52,11 +52,11 @@ export const landingCopy = {
     data: 'Paste a table, or search public data',
     refine: 'Click any part of the chart to change it',
     annotate: 'Highlight a series and add notes',
-    tables: 'Let readers search and sort a table',
+    tables: 'Make a table searchable and sortable',
     maps: 'Turn a column of place names into a map',
     agents: 'Edit with the assistant or your own agent',
-    themes: 'Set your house style in a theme',
-    publish: 'Check it at phone width, then export',
+    themes: 'Save your style as a theme',
+    publish: 'Preview your chart before you export',
     run: 'Where to run OpenStudio',
     start: 'Make your next chart in OpenStudio',
   } satisfies Record<LandingSectionId, string>,

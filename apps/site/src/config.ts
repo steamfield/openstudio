@@ -16,9 +16,9 @@ export const DOCS_HOME = '/docs/get-started/make-your-first-chart/';
 
 export const site = {
   name: 'OpenStudio',
-  tagline: 'A chart and table editor for newsroom graphics desks',
+  tagline: 'A free, open-source editor for charts, tables and maps',
   description:
-    'OpenStudio is a free, open-source chart and table editor. Import a spreadsheet, click any part of the chart to change it, and export a PNG, an SVG or an embed that runs without a server.',
+    'Design charts, tables and maps in your browser. Turn a spreadsheet into an image for a presentation or social post, or embed an interactive chart on your site.',
   /** Absolute production URL: canonicals, the sitemap, OG images and llms.txt use it. */
   url: 'https://studio.steamfield.io',
   editorUrl,
