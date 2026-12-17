@@ -78,7 +78,13 @@ async function importSelectedFiles(
   const restored = await restoreThemeEntries(themes, imported.themeEntries);
   const failed = [...readFailures, ...imported.failed, ...restored.failed];
   // The linked chart notice already gives the count for a successful chart-only import.
-  if (imported.created.length && !failed.length && !imported.themeEntries.length) return null;
+  if (
+    imported.created.length &&
+    !failed.length &&
+    !restored.imported.length &&
+    !restored.identical.length
+  )
+    return null;
   return importFeedback(
     { created: imported.created, failed },
     restored.imported.length,

@@ -31,7 +31,7 @@ export function RecentAdditionNotice({
   onDismiss,
 }: RecentAdditionNoticeProps) {
   const isImport = addition.kind === 'imported';
-  const count = addition.ids.length;
+  const count = charts.length;
   const summary = `Just imported ${count} ${count === 1 ? 'chart' : 'charts'}`;
   return (
     <Notice

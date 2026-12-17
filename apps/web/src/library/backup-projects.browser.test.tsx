@@ -206,6 +206,20 @@ test('a second import replaces the Just imported links and ends the filter', asy
   expect(firstBatch).not.toBe(secondBatch);
 });
 
+test('deleting one imported chart leaves the title and link of the remaining chart in sync', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  await importTitles(studio, ['First chart', 'Other chart']);
+  const other = await idOf('Other chart');
+  await studio.getByRole('button', { name: 'Actions for First chart', exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Delete chart', exact: true }).click();
+  await expect
+    .element(justImported(studio).getByText('Just imported 1 chart', { exact: true }))
+    .toBeVisible();
+  expect(await linkNames(justImported(studio), withId('Other chart', other))).toEqual([
+    withId('Other chart', other),
+  ]);
+});
+
 test('deleting the last filtered import returns to the original charts', async () => {
   const studio = await renderStudio({ hash: '#/' });
   const original = await idOf(SAMPLE_TITLE);
