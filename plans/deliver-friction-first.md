@@ -105,6 +105,9 @@ Demo: Change a sorted and annotated Bar to Column and back, then cancel a lossy 
 
 - Fix review confirmed all four changes. Both additional findings reproduced. An identity now gets a specific refusal, and the hint shortens each heading separately so the missing input stays visible after long names. The two failed requests leave the entire record untouched.
 
+- On the live MCP endpoint both Regin and _rowId were refused and the complete read before and after matched at revision 6. The 390 MCP cases, release checks and conformance baseline passed.
+- A Linux shard timed out after the View JSON button was pressed in the symbol map test. The isolated case passed five times. The dialog had to lay out 52,247 lines to check a feature binding. The project download skips bundled geometry and records the chosen match column. Kept the original binding assertion and added the City check. Substituting Region for City failed the test, then all five isolated Linux runs passed. Kept the original timeout.
+
 ## Follow-ups
 
 Next is [QA 9](friction-improvements/03-publishing.md#qa-9), the working CSV disclosure. Follow the [ranked queue](friction-improvements/README.md) for the rest of each RFC.
