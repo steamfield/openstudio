@@ -23,6 +23,7 @@ what an author sees is in [Working with an agent](../../../docs/agents.md).
 | `src/mcp/chart-target.ts` | Chart resolution, live reads and conditional saves |
 | `src/mcp/client-name.ts` | Calling client's display name from the envelope or User-Agent |
 | `src/mcp/publication-summary.ts` | Read-only publication policy and projected row counts from the same revision as the prepared rows |
+| `src/mcp/theme-summary.ts` | Saved theme reference and directions for switching themes in the editor |
 | `src/mcp/chart-tools.ts` | `list_chart_types`, `list_charts`, `read_chart`, `create_chart` |
 | `src/mcp/change-tools.ts` | `change_chart`, `replace_data`, and `applyAndSave` (apply, save, one retry) |
 | `src/mcp/inspect-tools.ts` | `list_operations`, `compute_rows`, `check_chart`, `render_chart` |

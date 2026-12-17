@@ -88,8 +88,7 @@ Paths and hosts in these messages appear as `${directory}`, `${folder}`, `${snap
 | --- | --- | --- |
 | HTTP 403 on `/mcp` | Missing or wrong bearer token, or an unexpected Origin | Use the token from this server's folder and its loopback URL. |
 | HTTP 415 on MCP POST | Content type isn't `application/json` | Use the client's Streamable HTTP transport. |
-| “No chart is open in the editor. Name one with id.” | No visible tab reports an open chart | Open one, or pass an id returned by `list_charts`. |
-| “No editor tab is open to show it; the Editor link below opens it.” | Chart was created without a visible editor tab | Follow the result's Editor link. |
+| “No visible editor tab. Bring the chart forward or use list_charts and supply its ID.” | The server has no visible tab for the requested action. | Use the chart ID from `list_charts`. After `create_chart`, the new chart is saved. Use its Editor link. |
 | “OpenStudio could not finish that. The server log has the details.” | Unexpected tool failure | Read `errors.log` in the logs folder. |
 | “The chart changed before it could be saved.” (409 or 412) | API write conflicts with a saved revision | Read the chart again and retry against that revision. |
 | “Choose a Studio project smaller than 20 MB.” | Project upload exceeds the accepted size | Send a project smaller than 20 MB. |
