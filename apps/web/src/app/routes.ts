@@ -109,7 +109,7 @@ export function parseAppRoute(hash: string): AppRoute {
   }
   if (segments.length === 1 && (name === 'new' || name === 'specimen')) return { name };
   if (name === 'chart' && isChartId(id)) {
-    const route = editorRoute(step);
+    const route = step.length === 0 ? DEFAULT_ROUTE : editorRoute(step);
     if (route) return { name: 'chart', id, route };
   }
   const route = editorRoute(segments);
