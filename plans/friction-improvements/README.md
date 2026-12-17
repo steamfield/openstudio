@@ -2,7 +2,7 @@
 
 ## Progress and next work
 
-**In progress** · [RFC 10, QA 13](10-opendata.md#qa-13) at rank 29 in the [OpenData delivery](../deliver-friction-opendata.md). Draft recovery and output checks are on the feature branch. Live provider cancellation and expiry remain open. Next is QA 16, the OpenData handoff and source credit. The [drafts delivery](../deliver-friction-drafts.md) completed ranks 24, 25, 33 and 35. The [editing delivery](../deliver-friction-editing.md) completed ranks 19–23 and 26. The [output delivery](../deliver-friction-output.md) completed ranks 11–15, 18, 27 and 28.
+**In progress** · [RFC 10, QA 13](10-opendata.md#qa-13) at rank 29 in the [OpenData delivery](../deliver-friction-opendata.md). Draft recovery and output checks are on `deliver/friction-opendata`. Account changes and Back after Discard passed. Live provider cancellation and expiry remain open. Next is QA 16, the OpenData handoff and source credit. The [drafts delivery](../deliver-friction-drafts.md) completed ranks 24, 25, 33 and 35. The [editing delivery](../deliver-friction-editing.md) completed ranks 19–23 and 26. The [output delivery](../deliver-friction-output.md) completed ranks 11–15, 18, 27 and 28.
 
 As of 2026-12-17, **30 of 36 findings are done**. One is in progress, four are planned and QA 21 is deferred. The [first delivery](../deliver-friction-first.md) covered ranks 1–3 and OpenChart 9.18.1. The [publishing delivery](03-publishing.md#verification) covered ranks 4–6. The [map delivery](04-map-repair.md#verification) completed ranks 7, 16 and 17 together by request. The [refresh delivery](02-refresh.md#verification) completed ranks 8–10.
 
@@ -39,7 +39,7 @@ The size estimates cover the first change in each group. Small means a local cha
 | 14 | [06 · Make table images and totals reconcile](06-table-output.md) | Done | QA 3 · Medium | A cropped image can mislead readers. Column selection already exists in OpenChart, so Studio can ship it independently. |
 | 20 | [08 · Make agent setup and commands discoverable](08-agent-discovery.md) | Done | QA 22 · Small | Describing the available commands removes repeated trial calls. Most clients can recover today without losing work. |
 | 24 | [09 · Keep copies separate and review agent edits](09-drafts.md) | Done | QA 20 · Small | Correct public headings before handing a draft to another editor or agent. Keep the review limited to the latest batch. |
-| 29 | [10 · Resume a public-data task and verify its source](10-opendata.md) | In progress | QA 13 · Medium | Setup can strand a draft. The signed-in path is unverified and query retention needs explicit consent. |
+| 29 | [10 · Resume a public-data task and verify its source](10-opendata.md) | In progress | QA 13 · Medium | Waiting drafts can be resumed or filled manually. Verify cancellation and expiry with connected providers before closing this item. |
 | 31 | [11 · Keep editing controls within reach](11-editor-navigation.md) | Planned | Product 7 · Small | The two Layout controls and the sequence launcher cause detours. Keep the editor's laptop scope. |
 
 **Start** is the rank of the first item in that RFC. Work down the item queue below. The RFC number stays fixed when priorities change. If a dependency blocks one part, continue with the next unblocked item and return to the blocked part after verification.

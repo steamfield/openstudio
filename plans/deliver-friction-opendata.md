@@ -67,16 +67,21 @@ The first full gate passed 8 of 10 jobs, including 1,981 server tests, the edito
 
 | Review item | Decision and progress |
 | --- | --- |
-| Recovery timing and account change | In progress. Resolve ownership before offering a fresh search. A real second sign-in reproduced the old question still in tab storage on the library screen. The new test in 31706c44 checks cleanup before opening the draft, as well as the explicit Sign out path. |
+| Recovery timing and account change | Fixed in 554a5002. The library resolves ownership before displaying any screen. A real second sign-in reproduced the old question still in tab storage on the library screen. The new test in 31706c44 checks cleanup before opening the draft, as well as the explicit Sign out path. |
 | Filter with no matching rows | Verified in 867002e3. The replacement candidate has zero prepared rows and keeps the source fields. A real operation refuses to save the empty drawing. Reading prepared rows in the predicate made the new test fail. |
 | Empty results and recipe warnings | Verified in ea2f2c8c. An empty result keeps the recipe warning and gets “No rows to draw”. Setup prompts apply only to pending tables. All 167 tests in nine selector, assistant, editor and Publish files passed on the shared branch. A waiting table blocks reader files, Replay and observation details. Validation prevents opening an empty prepared result, so that case is covered directly through the selectors. |
 | Opening from MCP | Fixed in 2e2e1dae. A saved waiting project supplied as JSON to create_chart opens Data. A populated chart opens Refine. If metadata cannot be read, the editor logs the error and opens the standard route. All 44 MCP navigation and library tests passed together on the shared branch. |
 | Assistant suggestions | Keep the source-column guard. The editor can draw an identity-only point chart without any fields to suggest. Only a table in that state qualifies for first import. |
-| Recovery responsibilities | In progress with the ownership change. Keep storage checks out of the editor’s navigation handoff. |
+| Recovery responsibilities | Fixed in 554a5002 and 7f82a851. The library establishes the owner, the editor opens the initial request once, and the Data step offers the validated saved copy on a later visit. |
 
 The shared build passed both account cases individually. The test now waits for Connect OpenData before reloading because the library can save the search before the editor consumes the opening handoff. The inherited-window and simulated OpenData redirect cases also passed. Three general assistant sign-in tests found a new owner marker in browser storage even without an OpenData draft. Keep those assertions intact and verify that ordinary browser sessions need no marker.
 
-Before closing the phase, rerun both sign-in suites, check the fixes together and run the full gate again.
+### Verification after review
+
+- The Opus recheck confirmed the five review fixes and flagged a possible flash of Resume on first open. I could reproduce that flash by delaying the request. The new browser test caught both Resume and Discard appearing. The editor now opens the request in the same update as the chart.
+- Manual QA exposed another path. Choose a dataset, leave immediately, reopen it, discard the saved search and press Back twice. The old history entry reopened the question and stored it again. After 7f82a851 the same steps in Chromium left the assistant closed and tab storage empty. The original search page still has its own URL with the query. Discard applies to the saved draft request.
+- The opening handoff stops if the session changes while the chart loads. A served library drops unowned sign-in returns from an older session. Both tests failed before the checks were added. A tab with refused storage still opens the initial request.
+- The second gate passed nine jobs. The remaining test observed the landing demo before its chart mounted. Commit 22364aa3 waits for the entire expected paused state while the clock is held. All 335 focused tests passed together. Merged the current main into this branch at 37b88794 for the final gate.
 
 ## Follow-ups
 
