@@ -19,16 +19,17 @@ Complete the reviewed [first chart](friction-improvements/05-first-chart.md), [t
 ## Phases
 
 ### Phase 1: Show the measure and its units
+Scaffold: 6df69a6d
 
 Demo: Paste the branches and compare Maryland and Utah for two years. Verify the routes rate and monthly Sales.
 Test cases: 92 and 0.92, a plain decimal, mixed units, dollars, an authored format after reopen, Trips over Route, a unique measure, deliberate numeric labels, actual assignments and hidden alternatives, single and multiple Values, refusal and Undo, a separate sample, the waiting state and the Chart type destination.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/new-chart.ts, packages/core/src/new-chart.test.ts, packages/core/src/operations/columns.ts, packages/core/src/operations/columns.test.ts, packages/core/src/chart-types/table.ts, packages/core/src/reading/, apps/web/src/steps/visualize/refine/ | RFC 05 | | Codex | pending | | Recognized units reach the drawing and presets have examples |
-| b | M | apps/web/src/steps/visualize/chart-type/ | RFC 05 | | Codex | pending | | Single Values and the comparison action are explicit |
-| c | M | apps/web/src/steps/data/, apps/web/src/steps/StepFooter.tsx, apps/web/src/editor/, apps/web/src/assistant/, e2e/assistant-connect.spec.ts | RFC 05 | | Codex | pending | | Imported chart appears beside the grid |
-| d | M | packages/core/src/chart-types/assign.ts, packages/core/src/chart-types/assign.test.ts, packages/core/src/chart-types/measure.ts, packages/core/src/chart-types/measure.test.ts, apps/api/, docs/agents.md | RFC 05 | | Codex | pending | | Editor and agent identify the same fields |
+| a | M | packages/core/src/new-chart.ts, packages/core/src/new-chart.test.ts, packages/core/src/operations/columns.ts, packages/core/src/operations/columns-operations.test.ts, packages/core/src/operations/columns-several-values.test.ts, packages/core/src/operations/source-reading.ts, packages/core/src/operations/source-reading.test.ts, packages/core/src/operations/map-scale.test.ts, packages/core/src/operations/refine-chart.ts, packages/core/src/operations/refine-chart-spec.ts, packages/core/src/operations/refine-chart.test.ts, packages/core/src/operations/refine-table-map.ts, packages/core/src/chart-types/unit-defaults.ts, packages/core/src/chart-types/table.ts, packages/core/src/reading/, apps/web/src/steps/visualize/refine/ | RFC 05 | | Codex | merged | deliver/friction-output | Recognized units reach the drawing and presets have examples |
+| b | M | apps/web/src/steps/visualize/chart-type/, apps/web/src/ui/TileGrid.tsx, apps/site/src/docs-demos/make-the-chart/choose-a-chart-type/ | RFC 05 | | Codex | merged | deliver/friction-output | Single Values and the comparison action are explicit |
+| c | M | apps/web/src/steps/data/, apps/web/src/steps/StepFooter.tsx, apps/web/src/editor/, apps/web/src/assistant/, e2e/assistant-connect.spec.ts | RFC 05 | | Codex | merged | deliver/friction-output | Imported chart appears beside the grid |
+| d | M | packages/core/src/chart-types/assign.ts, packages/core/src/chart-types/assign.test.ts, packages/core/src/chart-types/measure.ts, packages/core/src/chart-types/measure.test.ts, apps/api/, docs/agents.md | RFC 05 | | Codex | merged | deliver/friction-output | Editor and agent identify the same fields |
 
 #### Lane a brief
 
@@ -58,6 +59,22 @@ Demo: Sum Trips, search Downtown, clear it and export the second page at Desktop
 | c | M | apps/web/src/editor/, apps/web/src/steps/publish/, e2e/ | RFC 06 | | Codex | pending | | Proof, image and fallback agree |
 | d | M | apps/api/, docs/agents.md | RFC 06 | | Codex | pending | | MCP reports selection and uses shared static export |
 
+#### Lane a brief
+
+Persist explicit flags in project, source and stored column settings. Reconcile old and new table specs through existing operations. On rename, reorder, hide, show, add, delete, recipe or replacement, preserve unambiguous selections and exclude additions. A rebuild without a surviving selection must turn totals off and give a repair notice. Cover legacy and partial flags, reload, resets and switching away and back. Check that deleting a selected column never starts summing its neighbor.
+
+#### Lane b brief
+
+Use the shared total candidates and table.setTotalRow with columns containing ref and optional columnIndex. Name sums in Refine. Keep search counts visible with live filtered sums across pages in the editor and embed. Check a single match, clearing, no matches, radio focus and all alignment choices. Check that the browser-only interaction never changes an exported image.
+
+#### Lane c brief
+
+Use the export-only copy in measurement and downloads, validate the SVG row count and display the measured proof and omissions next to Image. Test sorted pages at wide and narrow widths, hidden columns, a large table, and an interactive embed with an explicitly labelled excerpt if necessary. Changing pagination or using the excerpt for the actual embed must fail tests.
+
+#### Lane d brief
+
+Own the selection operation, schema, safe readout and the static preparation contract. Use it for render and write pictures. Prove the server never advertises a partial image as complete and the saved receipt survives refusal. Exercise 200 image links plus overflow. Keep the operation input backward compatible.
+
 ### Phase 3: Check the file a reader gets
 Depends on: phase 2
 
@@ -68,9 +85,21 @@ Demo: Compare MCP check and render against the browser Phone PNG and verify a pi
 | a | M | apps/api/, docs/agents.md | RFC 01 | | Codex | pending | | Check and render agree on pinning, steps and file size |
 | b | M | packages/core/, apps/web/, e2e/ | RFC 01 | | Codex | pending | | Real downloads match bounds |
 
+#### Lane a brief
+
+Resolve preset sizing in the export path. Use the browser effective width and authored or automatic height. Distinguish input size, SVG bounds and capped PNG output. Check fallback fonts and unavailable rendering. Keep sequence validation viewports distinct from final dimensions.
+
+#### Lane b brief
+
+Check and render a settled step through the same revision and privacy checks. Exercise the base and step against the Census and story fixtures. A real browser download supplies the independent file dimensions.
+
 ## Log
 
 Started from 056524ce. The three RFCs already received independent design and architecture review. As in the refresh delivery, lanes share the isolated landing checkout with disjoint edits and path-specific commits. The lead owns shared contracts, integration and manual QA.
+
+Phase 1 manual checks used the local editor at 1024, 1280 and 1536 px and its HTTP MCP. The 280 by 160 preview lost all five category labels. At 300 by 200 they fit. Both surfaces showed Trips by Neighborhood, Sales by Month and 2023 by State with 2024 available. Comparing the two years produced four marks. Undo restored Bar. Transformed charts show the assigned fields without guessing at original alternatives. A refresh keeps authored display formats because the file cannot distinguish those from a previously suggested format.
+
+The full run found a map accessibility check that still expected an unemployment rate without its unit. Updated the assertion to require the rate and percent sign. In a live table the values 92 and 0.92 both read 92.0% with the corresponding presets in Phone details, PNG and the extracted embed. The independent editor replay used the audit data. No outside participants were recruited.
 
 ## Follow-ups
 
