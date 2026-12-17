@@ -16,6 +16,7 @@ import {
   type ImportProjectFile,
   importProjectFiles,
 } from '../charts/import-projects';
+import { reportLibraryImport } from '../charts/library-actions';
 import { restoreThemeEntries, themeBackupEntries } from '../themes/theme-backup';
 import { type BackupFeedback, importFeedback, plainFeedback } from './backup-notice';
 import { downloadBytes } from './library-download';
@@ -70,6 +71,10 @@ async function importSelectedFiles(
   const imported = payloads.length
     ? await importProjectFiles(store, payloads, Date.now(), location)
     : { created: [], failed: [], themeEntries: [] };
+  reportLibraryImport(
+    store,
+    imported.created.map(({ id }) => id),
+  );
   const restored = await restoreThemeEntries(themes, imported.themeEntries);
   return importFeedback(
     {
@@ -85,7 +90,7 @@ async function importSelectedFiles(
 
 /**
  * Backs up every live chart as zip downloads, as many as Import projects needs to accept them
- * all, and imports chosen files, keeping one notice.
+ * all, and imports chosen files, keeping one notice and marking the charts each import created.
  */
 export function useLibraryBackup(store: ChartStore, refresh: () => void) {
   const { location } = useChartStore();
@@ -126,6 +131,7 @@ export function useLibraryBackup(store: ChartStore, refresh: () => void) {
     if (files.length === 0) return;
     setImporting(true);
     setFeedback(null);
+    reportLibraryImport(store, []);
     try {
       setFeedback(await importSelectedFiles(store, files, location, themes));
     } catch (cause) {
