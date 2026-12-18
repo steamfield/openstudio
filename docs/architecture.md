@@ -101,6 +101,14 @@ in the same tab. If storage is unavailable, it avoids automatic navigation becau
 it cannot persist the guard. The listener leaves Vite's event uncanceled so failed
 imports still reach the local error boundary and show the retry notice.
 
+## OpenChart compatibility
+
+Keep the three OpenChart packages on the same version in the workspace catalog. `project-format/validate-spec.ts` validates first and repairs a copy only when needed. Studio envelopes identify options that earlier Studio versions copied to a facet and then left behind during palette changes. A standalone spec requires an exact duplicate on another channel before Studio discards a rejected facet option. Unknown settings remain validation errors. The same checks apply to a JSON edit and to the inline document a reader opens.
+
+The project version still describes Studio features such as maps and saved social layouts. Engine updates alone do not change it. Test upgrades against projects written by the previous engine, with the original inputs kept for comparison. Compare rows and authored settings separately from pixel output since engine defaults can change.
+
+Table width belongs to the host or the static renderer options. Use the mounted layout for chart and map colors. For tables the mount resolves the theme and current mode. The embed packages the fonts from the resolved theme so an implicit headline font is also present when the reader has no connection.
+
 ## Map geography
 
 A map names its boundaries and does not carry them. `project.geography` (`GeographyRef` in `packages/core/src/geography/types.ts`) holds a `source` and a `match`. The source is `bundled` with one of `world-countries`, `us-states`, `us-counties` and `europe-countries`, or `embedded` for an uploaded file. The match holds the place columns (one, or county then state), the places the author assigned to a region by hand and the places left off the map.

@@ -73,6 +73,16 @@ Astra withheld approval on `3effecc4`. The first-save path bypassed recovery lis
 
 The first distributed gate caught two stale expected MCP responses and a Vite build lock during an overlapping local Playwright run. Updated the complete response expectations, ran each affected test alone and separated the builds. Embed budgets and the test layout checks passed. Both MCP revisions matched their existing conformance baselines.
 
+## OpenChart 10 release candidate
+
+The release now uses `10.0.0-rc.1` for core, engine and vanilla. The published packages match OpenChart commit `6b90f924`. The v10 import audit reported no retired imports. The change to typography, palette and layout is intentional. An explicitly applied theme remains a snapshot. The sparse Clarity default inherits v10.
+
+- **Inputs.** Generated 105 real project files on main with OpenChart 9.18.1, five variations for each of the 21 chart types. Opened and saved each on the RC, validated its spec and reopened it. All 105 specs were unchanged and all second saves were stable. Migration tests cover the cases that do require repairs, including the old chart discriminator, credit, map channels, panel settings and empty palettes. Unknown fields still give a typed error. No folder rewrite or new project version is needed.
+- **Reader output.** Checked the live browser PNG against the Phone report and SVG. Opened an independently served embed and compared its labels, loaded fonts and marks with the editor. The ZIP includes the resolved headline font. Publisher tracking on the title changes the rendered letter spacing. Table dimensions stay on the host or renderer. Rebased the two affected gzip measurements at 126,690 and 323,725 bytes with the same headroom.
+- **Product replay.** Repeated the Maryland and Utah exports on the RC with both horizontal scales. Both named 2020 in the reader note and produced identical CSV files with the original 12 rows. Repeated live search, intake and return to Charts at 390, 1024 and 1280 pixels.
+- **Review.** Neon caught a missed save completion when Undo and Redo returned to the already saved first import. The regression test failed before `a95f4b20`. The MCP expectations now use the MCP surface. Astra reproduced a v9 palette left behind on a split chart. Confirmed it by running the actual palette, split and reset operations on v9. The saved file opens after `6945c6af`. Transparent downloads preserve shorthand palettes, and a newer envelope is refused before interpreting its total settings. A table with an unresolved page color reports both files unavailable. MCP labels chart and map dimensions as projections until a file is rendered.
+- **Separate checks.** The package and binary suite passed 31 cases. Both MCP conformance suites matched the existing baselines of 70 and 26 failing checks. These baselines are unchanged, and still represent conformance work outside this audit.
+
 ## Follow-ups
 
 Revisit a drawing-only break if OpenChart gains a suitable primitive. This release makes no change to the rows or to the meaning of an ordinal scale.

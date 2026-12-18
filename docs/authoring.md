@@ -86,6 +86,12 @@ Direct chart editing and observation inspection are separate modes. Entering **E
 
 Suggestions on the Chart type tab use chosen field roles and deterministic rules. **Checks** on the Publish step offer measurable diagnostics and optional, undoable fixes, each shown in **Review the improvement** before it is applied. A patch is guarded against a later document edit. Geometry review covers Cartesian charts; map/table checks and a complete editorial or accessibility audit still require author judgment.
 
+## Opening older charts with OpenChart 10
+
+Studio keeps the rows and the settings you supplied. OpenChart 10 changes the default type sizes, series colors and label placement. Check wrapping, annotation positions and small-screen exports before republishing. A chart that uses the default Clarity look picks up the new headline and palette. A chart with an older saved theme keeps those settings until you choose to update it.
+
+Studio repairs recognized older options when you open a project. If a file contains a setting it cannot interpret, the error names the field. Check the spelling and move the setting to the supported location in a copy of the file. A color that depends on a page variable also needs a fallback such as `var(--brand, #1b7fa3)` for standalone rendering.
+
 ## Save, recover and export
 
 | Output | Preserves |

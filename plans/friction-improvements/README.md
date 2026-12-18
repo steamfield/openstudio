@@ -4,6 +4,8 @@
 
 **36 of 36 findings addressed across 11 RFCs.** The [final delivery](../deliver-friction-close.md) covers [live OpenData recovery](10-opendata.md#qa-13), [missing years](10-opendata.md#qa-15) and [narrow-window access](11-editor-navigation.md#qa-21). No ranked item remains open. The editor keeps its 1024 px minimum. Drawing a break without extra observations is a separate engine question.
 
+The [OpenChart 10 release check](../deliver-friction-close.md#openchart-10-release-candidate) covers the v9 project replay, v10 defaults, reader files and MCP compatibility. It adds no ranked item.
+
 The [navigation delivery](../deliver-friction-navigation.md) completed ranks 31 and 32. The [OpenData delivery](../deliver-friction-opendata.md#qa-16-integration-and-evidence) covers both import paths and checks on downloaded files.
 
 The [drafts delivery](../deliver-friction-drafts.md) completed ranks 24, 25, 33 and 35. The [editing delivery](../deliver-friction-editing.md) completed ranks 19–23 and 26. The [output delivery](../deliver-friction-output.md) completed ranks 11–15, 18, 27 and 28.
