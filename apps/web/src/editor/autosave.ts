@@ -7,6 +7,7 @@ import { GeographyLoadError, ImportRefusedError } from '@openstudio/core/errors'
 import { attachHistory } from '@openstudio/core/geography/attach';
 import { needsGeography } from '@openstudio/core/geography/reference';
 import type { LoadedGeography } from '@openstudio/core/geography/types';
+import { isPendingData } from '@openstudio/core/pending-data';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { chartTitle } from '@openstudio/library/chart-record';
@@ -329,7 +330,7 @@ function useChartSave(
   const saved = useMemo<SavedRefs>(() => ({ project: savedProject, writing }), []);
   useBoundaryAttach(session, latestState, dispatch, saved);
   const pendingWrite = useCallback(() => writing.current?.completion ?? null, []);
-  return { write, hasUnsavedEdits, pendingWrite };
+  return { write, hasUnsavedEdits, pendingWrite, savedProject };
 }
 
 /**
@@ -390,7 +391,11 @@ export function useAutosave(
   dispatch: Dispatch<EditorAction>,
   access: ChartAccess,
 ): AutosaveHandle {
-  const { write, hasUnsavedEdits, pendingWrite } = useChartSave(session, latestState, dispatch);
+  const { write, hasUnsavedEdits, pendingWrite, savedProject } = useChartSave(
+    session,
+    latestState,
+    dispatch,
+  );
   useLeaveSave(session, latestState, write, hasUnsavedEdits);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancel = useCallback(() => {
@@ -409,6 +414,12 @@ export function useAutosave(
     // A viewer schedules nothing; write() refuses too, for saves the flush paths start.
     if (!session || !latestState.current.autosaveArmed || access !== 'owner') return;
     dispatch({ type: 'saveScheduled' });
+    // Filling a waiting draft retires its private search. Start saving the rows now so a
+    // reload needn't depend on the browser finishing an asynchronous pagehide write.
+    if (savedProject.current && isPendingData(savedProject.current) && !isPendingData(present)) {
+      void save();
+      return;
+    }
     const flush = () => {
       if (
         timer.current !== scheduled ||
@@ -435,7 +446,17 @@ export function useAutosave(
       window.removeEventListener('pagehide', saveUnsaved);
       document.removeEventListener('visibilitychange', whenHidden);
     };
-  }, [present, assistant, session, latestState, dispatch, save, hasUnsavedEdits, access]);
+  }, [
+    present,
+    assistant,
+    session,
+    latestState,
+    dispatch,
+    save,
+    hasUnsavedEdits,
+    access,
+    savedProject,
+  ]);
 
   const flush = useCallback(async () => {
     // The document menu can commit a typed title just before invoking a chart action.
