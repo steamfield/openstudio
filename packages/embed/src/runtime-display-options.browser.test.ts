@@ -92,7 +92,7 @@ test.each([
   const link = page.getByRole('link', { name: 'Get the data' }).element();
   const css = getComputedStyle(link);
   expect([css.color, css.backgroundColor]).toEqual(
-    dark ? ['rgb(208, 214, 224)', 'rgb(9, 9, 11)'] : ['rgb(63, 63, 70)', 'rgb(255, 255, 255)'],
+    dark ? ['rgb(188, 188, 189)', 'rgb(9, 9, 11)'] : ['rgb(71, 71, 72)', 'rgb(255, 255, 255)'],
   );
   expect(host.querySelector('svg > rect')?.getAttribute('fill')).toBe(dark ? '#09090b' : '#ffffff');
   expect(css.textDecorationLine).toBe('underline');
@@ -176,4 +176,25 @@ test('static suppresses a map tooltip that shows when the same feature is hovere
   await hover();
   expect(page.getByRole('tooltip').elements()).toEqual([]);
   expect(host.getAnimations({ subtree: true })).toEqual([]);
+});
+
+test('a table download follows the paper and ink of the reader’s current mode', async () => {
+  await commands.setEmbedColorScheme('light');
+  onTestFinished(() => commands.setEmbedColorScheme('light'));
+  inline(
+    tableSpec([{ company: 'Delta' }], {
+      theme: { colors: { background: { light: '#ffffff', dark: '#09090b' } } },
+    }),
+    'auto',
+    true,
+  );
+  await boot();
+  const link = page.getByRole('link', { name: 'Get the data' });
+  const colors = () => {
+    const style = getComputedStyle(link.element());
+    return [style.color, style.backgroundColor];
+  };
+  expect(colors()).toEqual(['rgb(71, 71, 72)', 'rgb(255, 255, 255)']);
+  await commands.setEmbedColorScheme('dark');
+  await expect.poll(colors).toEqual(['rgb(188, 188, 189)', 'rgb(9, 9, 11)']);
 });

@@ -99,3 +99,14 @@ describe('document.replaceSpec theme references', () => {
     ).toEqual({ ok: true, project: updateSpec(project, spec), label: 'Edit the JSON' });
   });
 });
+
+it('accepts the v9 chart discriminator when editing JSON', () => {
+  const project = newProject(revenueSpec);
+  const spec = { ...project.spec, chrome: { ...project.spec.chrome, title: 'Revised' } };
+  const input = { spec: { ...spec, type: 'chart' } };
+  expect(applyOperation(project, { name: 'document.replaceSpec', input }, context)).toEqual({
+    ok: true,
+    project: updateSpec(project, spec),
+    label: 'Edit the JSON',
+  });
+});

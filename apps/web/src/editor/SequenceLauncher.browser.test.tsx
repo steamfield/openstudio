@@ -83,13 +83,20 @@ test('a saved sequence keeps its editing path after the base can no longer play'
     .not.toBeInTheDocument();
 });
 
-test('an imported layered line explains why the line alone is not enough', async () => {
+test('a faceted line explains why the line alone is not enough', async () => {
   const project = monthlyRates();
   if ('type' in project.spec) throw new Error('Expected a chart');
-  const spec = { ...project.spec, layer: [{ mark: 'line', encoding: project.spec.encoding }] };
-  const studio = await renderStudio({ hash: '#/visualize/layout', project: { ...project, spec } });
+  project.spec.encoding.facet = { field: 'Region', type: 'nominal' };
+  const studio = await renderStudio({ hash: '#/visualize/layout', project });
   await expect
-    .element(studio.getByRole('tabpanel').getByText(REQUIREMENT, { exact: true }))
+    .element(
+      studio
+        .getByRole('tabpanel')
+        .getByText(
+          'A sequence requires one panel and one clock. Remove encoding.facet. For an entrance effect, choose Motion in Layout.',
+          { exact: true },
+        ),
+    )
     .toBeVisible();
   await expect
     .element(studio.getByRole('button', { name: 'Animate', exact: true }))

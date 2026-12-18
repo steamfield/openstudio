@@ -78,3 +78,8 @@ it.each([
     new Error(`Invalid embed field "${field}": expected ${expected}.`),
   );
 });
+
+it('reads a v9 chart from an older embed', () => {
+  const spec = { ...document.spec, type: 'chart' };
+  expect(readEmbedDocument(JSON.stringify({ ...document, spec }))).toEqual(document);
+});

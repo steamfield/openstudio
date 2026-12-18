@@ -1,4 +1,3 @@
-import { adaptForLightLineStroke } from '@opendata-ai/openchart-core';
 import type { StudioProject } from '@openstudio/core/project';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
@@ -66,7 +65,7 @@ export async function stroke(
           .filter((color) => color?.startsWith('#')),
       RENDERED_DOWNLOAD,
     )
-    .toEqual(colors.map(adaptForLightLineStroke));
+    .toEqual(colors);
 }
 export async function expectStoredTheme(themes: ThemeStore, theme: StudioTheme, revision: number) {
   expect(await openTheme(themes, theme.id)).toEqual({

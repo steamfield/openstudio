@@ -1,4 +1,5 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { validateSpec } from '@opendata-ai/openchart-engine';
 import { expect, it } from 'vitest';
 import { rates, ratesTable } from '../test/fixtures/phase-3-projects';
 import { embedSlug } from './embed-folder';
@@ -93,10 +94,9 @@ it.each([
 });
 
 it('lets table rows determine height even for a fixed preset', () => {
-  expect(imageSpec(ratesTable, { ...DEFAULT_IMAGE_OPTIONS, size: { preset: 'social' } })).toEqual({
-    ...ratesTable,
-    width: 1200,
-  });
+  const spec = imageSpec(ratesTable, { ...DEFAULT_IMAGE_OPTIONS, size: { preset: 'social' } });
+  expect(validateSpec(structuredClone(spec)).errors).toEqual([]);
+  expect(spec).toEqual(ratesTable);
 });
 
 it('changes only the theme background for transparent output', () => {

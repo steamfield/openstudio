@@ -11,6 +11,7 @@ import {
   type ValidationResult,
   validateSpec,
 } from '@opendata-ai/openchart-engine';
+import { sameJson } from '../document';
 import { isPlainObject } from './fields';
 
 /** A saved spec after its safe repairs, with the validation of the repaired copy. */
@@ -52,6 +53,28 @@ function ownerAt(document: unknown, path: string): Record<string, unknown> | und
   return isPlainObject(owner) ? owner : undefined;
 }
 
+// Studio 9 built facets by copying the channel for the same field. Only discard
+// a rejected option if the original channel still carries exactly that setting.
+function duplicateFacetOption(spec: unknown, facet: Record<string, unknown>, name: string) {
+  if (!isPlainObject(spec) || !isPlainObject(spec.encoding) || typeof facet.field !== 'string')
+    return false;
+  return Object.entries(spec.encoding).some(
+    ([key, channel]) =>
+      key !== 'facet' &&
+      isPlainObject(channel) &&
+      channel.field === facet.field &&
+      Object.hasOwn(channel, name) &&
+      sameJson(channel[name], facet[name]),
+  );
+}
+
+/** OpenChart 9 accepted an empty list. Omitting it restores the default series colors. */
+export function legacyPalette(theme: unknown): unknown {
+  if (!isPlainObject(theme) || !isPlainObject(theme.colors)) return theme;
+  const { categorical, ...colors } = theme.colors;
+  return Array.isArray(categorical) && categorical.length === 0 ? { ...theme, colors } : theme;
+}
+
 /**
  * Removes `type: 'chart'` from a chart or layer that has a `mark` or `layer`, where OpenChart 10
  * reports it as unknown, and fills a map channel's missing type from `MAP_CHANNEL_TYPES`. Changes
@@ -63,6 +86,24 @@ function repairReported(copy: unknown, errors: readonly ValidationError[]): bool
   for (const { code, path } of errors) {
     const owner = ownerAt(copy, path);
     if (!owner) continue;
+    if (code === 'INVALID_VALUE' && path === '/theme/colors/categorical' && isPlainObject(copy)) {
+      const theme = legacyPalette(copy.theme);
+      if (theme !== copy.theme) {
+        copy.theme = theme;
+        changed = true;
+      }
+      continue;
+    }
+    const facetOption = code === 'INVALID_VALUE' && /^\/encoding\/facet\/([^/]+)$/.exec(path);
+    if (
+      facetOption &&
+      !['field', 'type', 'sort', 'columns'].includes(facetOption[1]) &&
+      duplicateFacetOption(copy, owner, facetOption[1])
+    ) {
+      delete owner[facetOption[1]];
+      changed = true;
+      continue;
+    }
     const fill = isMap && code === 'MISSING_FIELD' ? MAP_CHANNEL_TYPES.get(path) : undefined;
     if (fill && owner.type === undefined && typeof owner.field === 'string') {
       owner.type = fill;
@@ -97,7 +138,7 @@ function upgradedFromV8(spec: unknown): unknown {
  * v8 upgrade the validator suggests, `type: 'chart'` removed from charts and layers that have a
  * mark, a map's join, place and flow channel types filled where they are missing, and a chart's
  * top-level credit moved to a free `chrome.source` (OpenChart's `migrateSpecV9`, without
- * `stripUnknown`). Anything else stays as written and is reported, so nothing is dropped or
+ * `stripUnknown`). Redundant facet options and empty palettes from Studio 9 are repaired. Other fields stay as written and is reported, so nothing is dropped or
  * guessed. `input` itself is never changed.
  */
 export function readSavedSpec(input: unknown): SavedSpec {

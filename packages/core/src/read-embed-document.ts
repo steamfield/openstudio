@@ -1,7 +1,9 @@
 /** Parses the reader's inline document without loading authoring or publication code. */
-import { validateSequence, validateSpec } from '@opendata-ai/openchart-engine';
+
+import { validateSequence } from '@opendata-ai/openchart-engine';
 import type { EmbedDocument } from './embed-document';
 import { isPlainObject } from './project-format/fields';
+import { validateProjectSpec } from './project-format/validate-spec';
 import { isSupported } from './spec-kind';
 
 /**
@@ -25,7 +27,7 @@ export function readEmbedDocument(json: string): EmbedDocument {
   const sequence = value.sequence === undefined ? undefined : validateSequence(value.sequence);
   if (sequence && !sequence.ok)
     throw new Error(`Invalid embed sequence. ${sequence.diagnostics[0].message}`);
-  const { normalized, errors } = validateSpec(value.spec);
+  const { normalized, errors } = validateProjectSpec(value.spec);
   if (errors[0]) throw new Error(`Invalid embed spec at "${errors[0].path}": ${errors[0].message}`);
   if (!normalized || !isSupported(normalized))
     throw new Error('Invalid embed spec: expected a chart, table or map.');

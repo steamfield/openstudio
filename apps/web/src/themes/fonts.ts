@@ -9,6 +9,7 @@ import openSansURL from '@openstudio/fonts/files/OpenSans-Variable.woff2?url';
 import playfairDisplayURL from '@openstudio/fonts/files/PlayfairDisplay-Variable.woff2?url';
 import robotoURL from '@openstudio/fonts/files/Roboto-Variable.woff2?url';
 import robotoCondensedURL from '@openstudio/fonts/files/RobotoCondensed-Variable.woff2?url';
+import schibstedURL from '@openstudio/fonts/files/SchibstedGrotesk-Variable.woff2?url';
 import sourceSansURL from '@openstudio/fonts/files/SourceSans3-Variable.woff2?url';
 import serifURL from '@openstudio/fonts/files/SourceSerif4-Variable.woff2?url';
 import type { ThemeAssetFont } from './theme-library';
@@ -62,6 +63,8 @@ export const INTER_FONT: BundledChartFont = CATALOG[0].face;
 /** Every bundled face by family name. "Inter Variable" is the Clarity stack's alias for Inter, so the folder writes the Inter file once. */
 export const BUNDLED_CHART_FONTS: Readonly<Record<string, BundledChartFont>> = {
   'Inter Variable': INTER_FONT,
+  'Schibsted Grotesk Variable': entry('Schibsted Grotesk Variable', schibstedURL, '400 900', 'Sans')
+    .face,
   ...Object.fromEntries(CATALOG.map(({ face }) => [face.family, face])),
 };
 export const BUNDLED_CHART_FAMILIES: readonly string[] = Object.keys(BUNDLED_CHART_FONTS);

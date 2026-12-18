@@ -227,7 +227,8 @@ test('an empty stored palette can be filled without creating an undefined color'
   const empty = { ...herald, config: { ...herald.config, colors: { categorical: [] } } };
   const studio = await renderStudio({ themes: { stored: [empty] }, hash: '#/themes/herald' });
   await studio.getByRole('button', { name: 'Add a color', exact: true }).click();
-  const expected = resolveTheme().colors.categorical.slice(0, 2);
+  const defaults = resolveTheme().colors.categorical;
+  const expected = [...defaults, defaults[0]];
   for (const [index, color] of expected.entries())
     await expect
       .element(studio.getByRole('textbox', { name: `Color ${index + 1}`, exact: true }))

@@ -48,8 +48,8 @@ it.each([
   { pointer: '/encoding/x/axis', value: { title: 'Revenue up 312%' }, message: figureMessage },
   { pointer: '/a11y', value: { description: 'Revenue up 312%' }, message: figureMessage },
   {
-    pointer: '/tooltip',
-    value: { fields: [{ field: 'Visits', title: 'Revenue up 312%' }] },
+    pointer: '/encoding/tooltip',
+    value: [{ field: 'Visits', type: 'quantitative', title: 'Revenue up 312%' }],
     message: figureMessage,
   },
 ])('refuses patch $pointer through the real write and figure guards', async ({

@@ -373,6 +373,7 @@ test('Embed captures list the downloaded ZIP entries and show the real Test loca
       'fallback.png',
       'fonts/fonts.css',
       'fonts/font-1.woff2',
+      'fonts/font-2.woff2',
       ...manifest.files
         .filter((file: { path: string }) => file.path.startsWith('runtime/'))
         .map((file: { path: string }) => file.path),

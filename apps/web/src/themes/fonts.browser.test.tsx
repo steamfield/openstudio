@@ -1,6 +1,7 @@
 import mediumUrl from '@openstudio/fonts/files/IBMPlexMono-Medium.woff2?url';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import appCSS from '../styles/app.css?raw';
+import tokenCSS from '../styles/tokens.css?raw';
 import { RENDERED_DOWNLOAD } from '../test/document-menu';
 import { ttfBytes, woff2Bytes } from '../test/fonts';
 import { BUNDLED_CHART_FAMILIES, BUNDLED_CHART_FONTS, registerFonts } from './fonts';
@@ -18,6 +19,7 @@ function faces() {
 it('loads real bytes, shares concurrent registrations, and retains the face until the last release', async () => {
   expect(BUNDLED_CHART_FAMILIES).toEqual([
     'Inter Variable',
+    'Schibsted Grotesk Variable',
     'Inter',
     'Roboto',
     'Open Sans',
@@ -146,7 +148,7 @@ it('every bundled chart font has a matching face in the app stylesheet and a shi
       .pop();
   const families = new Set(BUNDLED_CHART_FAMILIES);
   const sheet = new CSSStyleSheet();
-  sheet.replaceSync(appCSS.replace(/@import[^;]+;/g, ''));
+  sheet.replaceSync((tokenCSS + appCSS).replace(/@import[^;]+;/g, ''));
   const declared = [...sheet.cssRules]
     .filter((rule) => rule instanceof CSSFontFaceRule)
     .map((rule) => ({
@@ -173,5 +175,5 @@ it('every bundled chart font has a matching face in the app stylesheet and a shi
     }),
   );
   expect(licenses.filter(({ ofl }) => !ofl)).toEqual([]);
-  expect(licenses).toHaveLength(12);
+  expect(licenses).toHaveLength(13);
 });

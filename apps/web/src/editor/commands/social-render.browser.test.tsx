@@ -134,7 +134,7 @@ test('a world map renders every built-in size at its exact pixels with all its c
   }
   expect(sizes).toEqual(BUILT_IN_PIXELS);
   expect(notices).toEqual([
-    'At 390 px wide, the subtitle in LinkedIn landscape reads at 6.8 px, below 10 px. Larger theme text sizes keep it readable on a phone.',
+    'At 390 px wide, the subtitle in LinkedIn landscape reads at 7.3 px, below 10 px. Larger theme text sizes keep it readable on a phone.',
     'At 390 px wide, the legend in Reddit landscape reads at 9.7 px, below 10 px. Larger theme text sizes keep it readable on a phone.',
     'At 390 px wide, the legend in TikTok vertical reads at 9.7 px, below 10 px. Larger theme text sizes keep it readable on a phone.',
   ]);
@@ -227,7 +227,8 @@ test('a capped credit that wraps within its line limit renders', async () => {
 
 test('key text under 10 pixels on a 390 pixel wide phone is reported with the image', async () => {
   const reported: string[] = [];
-  const blob = await render(starter, target('tiktok-vertical'), {
+  const smallTicks = { ...starter, theme: { fonts: { sizes: { axisTick: 12 } } } };
+  const blob = await render(smallTicks, target('tiktok-vertical'), {
     smallText: (message) => reported.push(message),
   });
   expect(reported).toEqual([

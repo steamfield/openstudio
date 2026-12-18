@@ -168,3 +168,54 @@ describe('a map saved for OpenChart 9', () => {
     expect((error as Error).message).toBe('Missing required field "type" at /encoding/color');
   });
 });
+
+it('opens a v9 split chart with the old duplicate scale only on its original color channel', () => {
+  const project = monthlyRates();
+  const spec = chartSpecOf(project);
+  const color = {
+    field: 'Region',
+    type: 'nominal' as const,
+    scale: { range: ['#334455', '#556677'] },
+  };
+  const facet = { field: 'Region', type: 'nominal' as const };
+  const saved = {
+    ...savedJson(project),
+    spec: { ...spec, encoding: { ...spec.encoding, color, facet: structuredClone(color) } },
+  };
+  expect(parseEnvelope(saved).spec).toEqual({
+    ...spec,
+    encoding: { ...spec.encoding, color, facet },
+  });
+});
+
+it('rejects a facet scale that is not a redundant copy', () => {
+  const spec = chartSpecOf(monthlyRates());
+  const facet = { ...spec.encoding.color, scale: { range: ['#334455', '#556677'] } };
+  expect(() =>
+    parseProject(JSON.stringify({ ...spec, encoding: { ...spec.encoding, facet } })),
+  ).toThrow(new ProjectFormatError('Unknown field "scale" at /encoding/facet'));
+});
+
+it('uses engine defaults for a legacy empty series palette, retaining the other colors', () => {
+  const spec = chartSpecOf(monthlyRates());
+  const colors = { background: '#334455' };
+  const old = { ...spec, theme: { colors: { ...colors, categorical: [] } } };
+  expect(parseProject(JSON.stringify(old)).spec).toEqual(
+    parseProject(JSON.stringify({ ...spec, theme: { colors } })).spec,
+  );
+});
+
+it.each([
+  [{ transform: [{}] }, 'Missing required field "filter" at /transform/0'],
+  [
+    { encoding: { ...chartSpecOf(monthlyRates()).encoding, note: 'draft' } },
+    'Unknown field "note" at /encoding',
+  ],
+  [
+    { layer: [{ mark: 'line', encoding: chartSpecOf(monthlyRates()).encoding }] },
+    'Unknown field "fields" at the top level\nUnknown field "mark" at the top level',
+  ],
+])('refuses malformed chart settings before opening the editor: %j', (settings, reason) => {
+  const spec = { ...monthlyRates().spec, ...settings };
+  expect(() => parseProject(JSON.stringify(spec))).toThrow(new ProjectFormatError(reason));
+});

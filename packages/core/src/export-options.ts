@@ -100,8 +100,9 @@ export function imageSpec(spec: SupportedSpec, options: ImageOptions): Supported
     next.theme = { ...next.theme, colors: { ...next.theme?.colors, background: 'transparent' } };
   }
   const size = imageSize(options);
-  if (size.width === undefined) return next;
-  if (size.height !== undefined && !('type' in next && next.type === 'table')) {
+  // A table reads width from its host and height from its rows. Neither is a spec option.
+  if (size.width === undefined || ('type' in next && next.type === 'table')) return next;
+  if (size.height !== undefined) {
     return { ...next, width: size.width, height: size.height, chromeLayout: 'subtract' };
   }
   if (!('type' in next)) {

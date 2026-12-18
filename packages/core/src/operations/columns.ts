@@ -43,10 +43,10 @@ function preparedForBuild(project: StudioProject, recipe: RecipeStep[]): Support
 }
 
 function facetChannel(spec: SupportedSpec, field: string): FacetChannel {
-  const { sort, ...channel } = groupChannel(spec, field);
+  const { sort, type } = groupChannel(spec, field);
   return {
-    ...channel,
-    type: channel.type === 'ordinal' ? 'ordinal' : 'nominal',
+    field,
+    type: type === 'ordinal' ? 'ordinal' : 'nominal',
     ...(sort === 'ascending' || sort === 'descending' || sort === null ? { sort } : {}),
   };
 }

@@ -90,6 +90,7 @@ test('The embed download contains only the two selected CSV columns', async () =
       ...manifest.files.filter((file) => !file.sequenceOnly).map(({ path }) => path),
       'fonts/fonts.css',
       'fonts/font-1.woff2',
+      'fonts/font-2.woff2',
       'fallback.png',
     ]
       .map((path) => `rates/${path}`)
@@ -208,6 +209,7 @@ test('Deleting the only offered column turns the switch off and removes CSV from
       ...manifest.files.filter((file) => !file.sequenceOnly).map(({ path }) => path),
       'fonts/fonts.css',
       'fonts/font-1.woff2',
+      'fonts/font-2.woff2',
       'fallback.png',
     ]
       .map((path) => `rates/${path}`)

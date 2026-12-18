@@ -416,3 +416,10 @@ it('refuses an SVG internal DTD subset', () => {
     ),
   );
 });
+
+it('uses default series colors for an old empty palette without editing the stored object', () => {
+  const config = { colors: { background: '#fff' } };
+  const value = { ...herald, config: { colors: { ...config.colors, categorical: [] } } };
+  expect(parseTheme(value)).toEqual({ ...herald, config });
+  expect(value.config.colors).toEqual({ background: '#fff', categorical: [] });
+});

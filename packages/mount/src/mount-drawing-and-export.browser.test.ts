@@ -291,7 +291,9 @@ test.each([
   expect(draws.length).toBeGreaterThan(before);
   container.style.width = '480px';
   container.style.height = '360px';
-  mounted.update({ ...spec, width: 480, height: 360, chrome: { title: 'A later draw' } });
+  // Table dimensions belong to the host. Charts and maps may also author a fixed size.
+  const size = _kind === 'table' ? {} : { width: 480, height: 360 };
+  mounted.update({ ...spec, ...size, chrome: { title: 'A later draw' } });
   const afterUpdate = draws.length;
   await mounted.whenDrawn();
   expect(draws.length).toBeGreaterThan(afterUpdate);
@@ -420,6 +422,9 @@ test('A filtered table keeps search out of images, recounts after edits and clea
   mounted.update({ ...spec, data: [...spec.data, { Stop: 'Northeast', Trips: 40 }] });
   const count = page.getByText('2 matching rows', { exact: true });
   await expect.element(count).toBeVisible();
+  expect(getComputedStyle(count.element()).color).toBe('rgb(63, 63, 70)');
+  mounted.setDarkMode('force');
+  await expect.poll(() => getComputedStyle(count.element()).color).toBe('rgb(208, 214, 224)');
   await expect.poll(cells).toEqual(['East', '20', 'Northeast', '40', 'All trips', '60']);
   mounted.setInteraction('select');
   await expect.element(search).toHaveValue('');

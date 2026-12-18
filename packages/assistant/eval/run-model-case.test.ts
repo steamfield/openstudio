@@ -179,7 +179,10 @@ it('reports a validated map whose missing geography object fails the real compil
       objectKey: 'missing',
     },
     data: parseProject(load(evaluation.project)).spec.data,
-    encoding: { key: { field: 'Month' }, color: { field: 'Visits', type: 'quantitative' } },
+    encoding: {
+      key: { field: 'Month', type: 'nominal' },
+      color: { field: 'Visits', type: 'quantitative' },
+    },
   };
   const client = scriptedClient([
     [

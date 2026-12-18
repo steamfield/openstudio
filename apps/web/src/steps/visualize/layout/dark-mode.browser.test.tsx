@@ -72,7 +72,9 @@ test('dark mode redraws the canvas, persists across steps, and can be undone', a
 
 const map = referencePatterns.find(({ id }) => id === 'map')?.spec;
 if (!map) throw new Error('Missing map sample');
-const table = tableSpec([{ Name: 'Alpha', Value: 10 }]);
+const table = tableSpec([{ Name: 'Alpha', Value: 10 }], {
+  theme: { colors: { background: { light: '#ffffff', dark: '#09090b' } } },
+});
 
 test.each([
   ['chart', revenueSpec],
@@ -118,9 +120,9 @@ test.each([
   const canvasFill = async () => {
     if (kind !== 'table') return chartBackground(host);
     const grid = await preview(studio).getByRole('grid').findElement();
-    const background = getComputedStyle(grid).getPropertyValue('--oc-bg').trim();
-    if (!background) throw new Error('Missing table background');
-    return background;
+    const wrapper = grid.closest('.oc-table-wrapper');
+    if (!wrapper) throw new Error('Missing table background');
+    return getComputedStyle(wrapper).backgroundColor;
   };
   const canvasLight = await canvasFill();
   expect(luminance(canvasLight)).toBeGreaterThan(0.8);

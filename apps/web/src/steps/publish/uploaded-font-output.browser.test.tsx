@@ -10,6 +10,7 @@ import regularURL from '@openstudio/fonts/files/IBMPlexMono-Regular.woff2?url';
 import semiboldURL from '@openstudio/fonts/files/IBMPlexMono-SemiBold.woff2?url';
 import interURL from '@openstudio/fonts/files/InterVariable.woff2?url';
 import playfairURL from '@openstudio/fonts/files/PlayfairDisplay-Variable.woff2?url';
+import schibstedURL from '@openstudio/fonts/files/SchibstedGrotesk-Variable.woff2?url';
 import serifURL from '@openstudio/fonts/files/SourceSerif4-Variable.woff2?url';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, onTestFinished, test, vi } from 'vitest';
@@ -205,8 +206,11 @@ test.each([
   {
     id: 'clarity',
     theme: requiredTheme('clarity'),
-    faces: [face('Inter', '100 900', 'font-1.woff2')],
-    files: { 'font-1.woff2': interURL },
+    faces: [
+      face('Inter', '100 900', 'font-1.woff2'),
+      face('Schibsted Grotesk Variable', '400 900', 'font-2.woff2'),
+    ],
+    files: { 'font-1.woff2': interURL, 'font-2.woff2': schibstedURL },
   },
 ])('Download embed includes exactly the required bundled and uploaded faces for $id', async (row) => {
   const { bytes, medium, semibold, theme, project } = await fixture(
@@ -438,7 +442,7 @@ test('switching Herald to Clarity releases all uploaded faces while the chart st
       async () => getComputedStyle(await title.findElement()).fontFamily.split(',')[0],
       RENDERED_DOWNLOAD,
     )
-    .toBe('"Inter Variable"');
+    .toBe('"Schibsted Grotesk Variable"');
 });
 
 test('Publish measures a table and iframe with uploaded theme fonts', async () => {

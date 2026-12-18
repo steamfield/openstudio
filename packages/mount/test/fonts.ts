@@ -34,7 +34,7 @@ export function fontSpec(type: GalleryTypeId, family: string) {
   const stack = `"${family}", monospace`;
   return {
     ...project.spec,
-    width: 320,
+    ...(type === 'table' ? {} : { width: 320 }),
     animation: false as const,
     theme: {
       ...project.spec.theme,
