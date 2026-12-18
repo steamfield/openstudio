@@ -47,7 +47,7 @@ const MESSAGES = {
 } as const;
 
 /** How a line's horizontal axis spaces its observations, or undefined for anything else. */
-export function lineSpacing(spec: SupportedSpec): string | undefined {
+export function lineSpacing(spec: unknown): string | undefined {
   const x = lineChannels(spec)?.x;
   const scale = x?.scale?.type;
   if (scale !== undefined) {
@@ -78,11 +78,12 @@ export function checkAnnual(
 interface LineChannels {
   x?: EncodingChannel;
   y?: EncodingChannel;
+  key?: string;
   groups: string[];
   bindings: string[];
 }
 
-function lineChannels(spec: SupportedSpec): LineChannels | undefined {
+function lineChannels(spec: unknown): LineChannels | undefined {
   if (!isPlainObject(spec) || 'type' in spec) return undefined;
   const mark = (spec as { mark?: unknown }).mark;
   const kind = typeof mark === 'string' ? mark : isPlainObject(mark) ? mark.type : undefined;
@@ -100,6 +101,7 @@ function lineChannels(spec: SupportedSpec): LineChannels | undefined {
   return {
     x: fieldChannel(x),
     y: fieldChannel(y),
+    key: fieldChannel(spec.encoding.key)?.field,
     groups: [...new Set(fields([facet, row, column, series]))],
     bindings: fields([color, detail, strokeDash, facet, row, column]),
   };
@@ -117,6 +119,7 @@ function annualCheck(spec: SupportedSpec, withheld: ReadonlySet<string>): Annual
   const { x, y, groups } = channels;
   if (!x || !y) return { message: MESSAGES.noAxis, gaps: [] };
   const hidden = new Set(withheld);
+  if (channels.key) hidden.add(channels.key);
   for (const [name, meta] of Object.entries(isPlainObject(spec.fields) ? spec.fields : {}))
     if (isPlainObject(meta) && meta.role === 'identity') hidden.add(name);
   const transform: unknown = (spec as { transform?: unknown }).transform;
@@ -138,18 +141,20 @@ function annualCheck(spec: SupportedSpec, withheld: ReadonlySet<string>): Annual
   return seriesGaps(rows, x.field, y.field, groups);
 }
 
-/** Whether any text in a transform could name a withheld field, expressions included. */
-function mentions(value: unknown, fields: ReadonlySet<string>): boolean {
-  if (typeof value === 'string') {
-    for (const field of fields) if (value.includes(field)) return true;
-    return false;
-  }
-  if (Array.isArray(value)) return value.some((item) => mentions(item, fields));
+/** Structured field names are exact. Expressions can reference a field inside a larger string. */
+function mentions(value: unknown, fields: ReadonlySet<string>, key = ''): boolean {
+  if (Array.isArray(value)) return value.some((item) => mentions(item, fields, key));
   if (isPlainObject(value))
-    return Object.entries(value).some(
-      ([key, item]) => mentions(key, fields) || mentions(item, fields),
-    );
-  return false;
+    return Object.entries(value).some(([name, item]) => mentions(item, fields, name));
+  if (typeof value !== 'string') return false;
+  if (key === 'filter' || key === 'calculate' || key === 'expr') {
+    // Match whole identifiers and quoted properties, including names containing spaces.
+    for (const field of fields) {
+      if (value.includes(JSON.stringify(field)) || value.includes(`'${field}'`)) return true;
+    }
+    return value.match(/[a-zA-Z_$][\w$]*/g)?.some((name) => fields.has(name)) ?? false;
+  }
+  return fields.has(value);
 }
 
 interface Series {
@@ -190,6 +195,8 @@ function seriesGaps(rows: DataRow[], x: string, y: string, groups: string[]): An
   const checked = [...series.values()].filter((entry) => entry.years.size >= 2);
   if (!checked.length) return { message: MESSAGES.tooFew, gaps: [] };
 
+  const skipped = series.size - checked.length;
+  const suffix = skipped ? ` ${skipped} series had fewer than two observations.` : '';
   let truncated = false;
   const found: string[] = [];
   for (const entry of checked) {
@@ -209,9 +216,9 @@ function seriesGaps(rows: DataRow[], x: string, y: string, groups: string[]): An
   if (!found.length)
     return {
       message:
-        checked.length === 1
+        (checked.length === 1
           ? 'No years are missing between the first and last values.'
-          : `No years are missing in any of the ${checked.length} series.`,
+          : `No years are missing in any of the ${checked.length} series.`) + suffix,
       gaps: [],
     };
   const gaps = found.slice(0, MAX_SERIES);
@@ -221,9 +228,10 @@ function seriesGaps(rows: DataRow[], x: string, y: string, groups: string[]): An
     truncated = true;
   }
   const message =
-    checked.length === 1 && !checked[0].name
+    (checked.length === 1 && !checked[0].name
       ? 'The line is missing years between its first and last values.'
-      : `${found.length} of ${checked.length} series ${found.length === 1 ? 'is' : 'are'} missing years.`;
+      : `${found.length} of ${checked.length} series ${found.length === 1 ? 'is' : 'are'} missing years.`) +
+    suffix;
   return truncated ? { message, gaps } : { message, gaps, note: gaps.join(' ') };
 }
 
@@ -236,7 +244,7 @@ function missingRanges(years: Set<number>): [number, number][] {
   return ranges;
 }
 
-/** A whole year number, a four-digit year or an ISO date, read without a time zone. */
+/** A whole year number, a four-digit year or an ISO date, with timestamps normalized to UTC. */
 function yearOf(value: unknown): { year: number; rest: string } | undefined {
   if (typeof value === 'number')
     return Number.isInteger(value) && value >= MIN_YEAR && value <= MAX_YEAR
@@ -245,9 +253,10 @@ function yearOf(value: unknown): { year: number; rest: string } | undefined {
   if (typeof value !== 'string') return undefined;
   const text = value.trim();
   const pattern = text.length === 4 ? 'YYYY' : text.length === 7 ? 'YYYY-MM' : 'ISO';
-  if (!readDate(text, pattern)) return undefined;
-  const year = Number(text.slice(0, 4));
-  return year >= MIN_YEAR ? { year, rest: text.slice(4) } : undefined;
+  const iso = readDate(text, pattern);
+  if (!iso || !/^\d{4}/.test(iso)) return undefined;
+  const year = Number(iso.slice(0, 4));
+  return year >= MIN_YEAR ? { year, rest: iso.slice(4) } : undefined;
 }
 
 function observed(value: unknown): boolean {

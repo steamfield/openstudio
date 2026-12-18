@@ -137,7 +137,7 @@ export function FindDataScreen({ query, cache }: FindDataScreenProps) {
   return (
     <div className="flex min-h-full flex-col lg:h-full">
       <NewChartTopBar />
-      <main className="mx-auto flex min-h-0 w-full max-w-300 flex-1 flex-col gap-5 px-4 py-8 sm:px-8">
+      <main className="mx-auto flex min-h-0 min-w-0 w-full max-w-300 flex-1 flex-col gap-5 px-4 py-8 sm:px-8">
         <nav aria-label="Breadcrumb" className="type-caption text-muted">
           <a href="#/new" className="underline">
             New chart

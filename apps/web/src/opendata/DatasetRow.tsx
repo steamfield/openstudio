@@ -26,16 +26,16 @@ export function DatasetRow({ dataset }: DatasetRowProps) {
     <ListBoxItem
       id={dataset.ref}
       textValue={dataset.name}
-      className="group border-b border-line px-4 py-3 outline-none data-selected:bg-panel focus-visible:focus-ring-inset"
+      className="group min-w-0 wrap-anywhere border-b border-line px-4 py-3 outline-none data-selected:bg-panel focus-visible:focus-ring-inset"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <Text slot="label" className="type-body-strong text-ink">
           {dataset.name}
         </Text>
-        <span className="flex items-center gap-2 type-caption text-muted">
+        <span className="flex min-w-0 flex-wrap items-center gap-2 type-caption text-muted">
           {dataset.periodYears ? (
             <>
-              {dataset.period}
+              <span className="whitespace-nowrap">{dataset.period}</span>
               <span aria-hidden="true">
                 <CoverageBar
                   years={dataset.periodYears}

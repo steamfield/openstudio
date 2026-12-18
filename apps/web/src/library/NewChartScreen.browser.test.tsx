@@ -14,6 +14,7 @@ import { dropImport } from '../test/drag';
 import { expectCell } from '../test/grid';
 import {
   discoverResponse,
+  FAIR_MARKET_RENTS,
   MEDIAN_HOUSEHOLD_INCOME,
   STATE_UNEMPLOYMENT,
   stubOpenData,
@@ -380,8 +381,8 @@ test('below the editor width, intake stacks and states the editor minimum before
     await expectWithinWidth(control);
 });
 
-test('at laptop width, import and public search stay side by side without the width note', async () => {
-  const studio = await renderStudio({ hash: '#/new' });
+test('at the 1024 px editor minimum, import and public search stay side by side without the width note', async () => {
+  const studio = await renderStudio({ hash: '#/new', viewport: { width: 1024, height: 800 } });
   const box = studio.getByRole('group', { name: 'Paste a table or drop a file', exact: true });
   const card = studio.getByRole('complementary', { name: 'Public data' });
   await expect.element(card).toBeVisible();
@@ -438,4 +439,26 @@ test('a chart opened below the editor width scrolls sideways inside the app, not
   publish.scrollIntoView({ inline: 'nearest' });
   await expect.poll(() => publish.getBoundingClientRect().right).toBeLessThanOrEqual(700);
   expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
+});
+
+test('the coverage interval fits beside the period or wraps intact in narrow search results', async () => {
+  stubOpenData({
+    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+  });
+  const studio = await renderStudio({
+    hash: '#/new/find?q=income',
+    viewport: { width: 390, height: 844 },
+  });
+  const detail = studio.getByRole('region', { name: 'Dataset detail' });
+  const bar = detail.getByRole('img', { name: 'Covers 2005 to 2025' });
+  await expect.element(bar).toBeVisible();
+  expect((await rect(bar)).width).toBe(128);
+  for (const pane of [studio.getByRole('listbox', { name: 'Search results' }), detail]) {
+    const element = await pane.findElement();
+    expect(element.scrollWidth).toBe(element.clientWidth);
+    const period = await pane.getByText('2005–2025', { exact: true }).findElement();
+    const range = document.createRange();
+    range.selectNodeContents(period.firstChild ?? period);
+    expect(range.getClientRects()).toHaveLength(1);
+  }
 });

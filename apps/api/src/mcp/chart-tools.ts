@@ -105,13 +105,6 @@ export async function listCharts(input: unknown, context: ToolContext): Promise<
   }
 }
 
-function continuitySummary(project: StudioProject, annual: boolean): string {
-  const spacing = lineSpacing(project.spec);
-  if (!annual) return spacing ?? '';
-  const { message, gaps } = checkAnnual(project.spec, withheldColumns(project).rows);
-  return [spacing, message, ...gaps].filter(Boolean).join('\n');
-}
-
 export async function readChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
   try {
     const id = isPlainObject(input) && typeof input.id === 'string' ? input.id : undefined;
@@ -134,12 +127,14 @@ export async function readChart(input: unknown, context: ToolContext): Promise<C
         `Revision: ${revision}`,
         chartLinkLine(context.origin, target),
       );
+    const check = annual ? checkAnnual(project.spec, withheldColumns(project).rows) : undefined;
+    if (check?.gaps.length) built.annualGaps = check.gaps;
     return textResult(
       `Chart: ${target}`,
       renderContext(built, 'mcp'),
       themeSummary(project),
       tableSummary(project),
-      continuitySummary(project, annual),
+      [lineSpacing(project.spec), check?.message].filter(Boolean).join('\n'),
       publicationSummary(project),
       geographySummary(project) ?? '',
       `Revision: ${revision}`,

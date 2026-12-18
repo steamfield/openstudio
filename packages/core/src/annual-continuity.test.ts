@@ -438,3 +438,50 @@ it('declines a logarithmic axis with unplottable values', () => {
     gaps: [],
   });
 });
+
+describe('annual observations at the disclosure boundary', () => {
+  it.each([
+    ['precision', '2019-01-01T00:00:00Z', '2021-01-01T00:00:00.000Z'],
+    ['UTC year', '2018-12-31T23:00:00-01:00', '2021-01-01T00:00:00Z'],
+  ])('compares timestamps at the same instant of year by %s', (_, first, last) => {
+    expect(checkAnnual(line(yearsOf(undefined, [first, last])))).toEqual({
+      message: 'The line is missing years between its first and last values.',
+      gaps: ['The line is missing 2020.'],
+      note: 'The line is missing 2020.',
+    });
+  });
+
+  it('distinguishes a row key from a public series', () => {
+    expect(
+      checkAnnual(
+        line(yearsOf('Private', [2019, 2021]), {
+          ...byState,
+          key: { field: 'State', type: 'nominal' },
+        }),
+      ),
+    ).toEqual({
+      message: 'The annual check is withheld because the chart uses a hidden or identity column.',
+      gaps: [],
+    });
+  });
+
+  it('checks public filters despite identity substrings in values and transform keys', () => {
+    const spec = line(yearsOf('Florida', [2019, 2021]), byState, {
+      transform: [{ filter: { field: 'State', equal: 'Florida' } }],
+    });
+    expect(checkAnnual(spec, new Set(['id', 'fi']))).toEqual({
+      message: '1 of 1 series is missing years.',
+      gaps: ['Florida is missing 2020.'],
+      note: 'Florida is missing 2020.',
+    });
+  });
+
+  it('counts series without enough observations separately', () => {
+    const spec = line([...yearsOf('Ohio', [2019, 2020]), ...yearsOf('Texas', [2019])], byState);
+    expect(checkAnnual(spec)).toEqual({
+      message:
+        'No years are missing between the first and last values. 1 series had fewer than two observations.',
+      gaps: [],
+    });
+  });
+});

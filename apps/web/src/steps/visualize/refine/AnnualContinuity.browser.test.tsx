@@ -19,6 +19,9 @@ test('Checking annual observations from the keyboard lists each gap without edit
   ((await check.findElement()) as HTMLElement).focus();
   await studio.userEvent.keyboard('{Enter}');
   await expect
+    .element(studio.getByRole('button', { name: 'Hide annual check' }))
+    .toHaveAttribute('aria-pressed', 'true');
+  await expect
     .element(studio.getByText('Maryland is missing 2020.', { exact: true }))
     .toBeVisible();
   await expect.element(studio.getByText('Utah is missing 2020.', { exact: true })).toBeVisible();
@@ -29,7 +32,7 @@ test('Adding the disclosure preserves the authored footer, rows and settings thr
   const project = refineProject('line', rows);
   project.spec.chrome = {
     ...project.spec.chrome,
-    footer: { text: 'Survey.', style: { color: '#123456' } },
+    footer: { text: 'Survey.\n', style: { color: '#123456' } },
   };
   const studio = await renderStudio({ project });
   const before = await readChartDocument(studio);
@@ -45,4 +48,22 @@ test('Adding the disclosure preserves the authored footer, rows and settings thr
   });
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
   expect(await readChartDocument(studio)).toEqual(before);
+});
+
+test('a source identity cannot become a proposed public note', async () => {
+  const project = refineProject('line', rows);
+  project.sourceFields = { ...project.sourceFields, company: { type: 'text', role: 'identity' } };
+  const studio = await renderStudio({ project });
+  await studio.getByRole('button', { name: 'Check for missing years' }).click();
+  await expect
+    .element(
+      studio.getByText(
+        'The annual check is withheld because the chart uses a hidden or identity column.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Add to chart notes' }))
+    .not.toBeInTheDocument();
 });

@@ -5,7 +5,7 @@ import { classes, Skeleton } from '../ui';
 /** Five result rows and the detail beside them, without stale or accessible content. */
 export function FindDataPlaceholder() {
   return (
-    <div className="flex min-h-80 flex-1 flex-col overflow-hidden lg:flex-row border-t border-line-strong">
+    <div className="flex min-h-80 flex-1 flex-col overflow-hidden max-lg:divide-y max-lg:divide-line-strong lg:flex-row border-t border-line-strong">
       <div aria-hidden="true" className="max-lg:max-h-80 lg:w-3/5 overflow-hidden">
         {Array.from({ length: 5 }, (_, index) => (
           <div key={index} className="grid gap-2 border-b border-line px-4 py-3">

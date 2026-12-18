@@ -330,7 +330,7 @@ function useChartSave(
   const saved = useMemo<SavedRefs>(() => ({ project: savedProject, writing }), []);
   useBoundaryAttach(session, latestState, dispatch, saved);
   const pendingWrite = useCallback(() => writing.current?.completion ?? null, []);
-  return { write, hasUnsavedEdits, pendingWrite, savedProject };
+  return { write, hasUnsavedEdits, pendingWrite };
 }
 
 /**
@@ -391,12 +391,9 @@ export function useAutosave(
   dispatch: Dispatch<EditorAction>,
   access: ChartAccess,
 ): AutosaveHandle {
-  const { write, hasUnsavedEdits, pendingWrite, savedProject } = useChartSave(
-    session,
-    latestState,
-    dispatch,
-  );
+  const { write, hasUnsavedEdits, pendingWrite } = useChartSave(session, latestState, dispatch);
   useLeaveSave(session, latestState, write, hasUnsavedEdits);
+  const waiting = useRef<ChartSession | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancel = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
@@ -411,6 +408,9 @@ export function useAutosave(
   );
 
   useEffect(() => {
+    const pending = isPendingData(present);
+    const firstImport = session && waiting.current === session && !pending;
+    waiting.current = pending ? session : null;
     // A viewer schedules nothing; write() refuses too, for saves the flush paths start.
     if (!session || !latestState.current.autosaveArmed || access !== 'owner') return;
     dispatch({ type: 'saveScheduled' });
@@ -432,11 +432,9 @@ export function useAutosave(
     };
     // Filling a waiting draft retires its private search. Start saving now, but
     // keep the leave listeners so they can retry a failed write.
-    const firstImport =
-      savedProject.current && isPendingData(savedProject.current) && !isPendingData(present);
     const scheduled = firstImport ? null : setTimeout(flush, AUTOSAVE_DELAY_MS);
     timer.current = scheduled;
-    if (firstImport) void save();
+    if (firstImport) saveUnsaved();
     window.addEventListener('pagehide', saveUnsaved);
     document.addEventListener('visibilitychange', whenHidden);
     return () => {
@@ -445,17 +443,7 @@ export function useAutosave(
       window.removeEventListener('pagehide', saveUnsaved);
       document.removeEventListener('visibilitychange', whenHidden);
     };
-  }, [
-    present,
-    assistant,
-    session,
-    latestState,
-    dispatch,
-    save,
-    hasUnsavedEdits,
-    access,
-    savedProject,
-  ]);
+  }, [present, assistant, session, latestState, dispatch, save, hasUnsavedEdits, access]);
 
   const flush = useCallback(async () => {
     // The document menu can commit a typed title just before invoking a chart action.
