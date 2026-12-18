@@ -169,6 +169,39 @@ it('drops OpenRouter models that do not fit an interactive editor and flags sugg
   ]);
 });
 
+it('lists OpenRouter advertised output ceilings and ignores malformed or missing ones', async () => {
+  const model = (id: string, topProvider?: unknown) => ({
+    id,
+    name: id,
+    supported_parameters: ['tools'],
+    context_length: 1000000,
+    ...(topProvider === undefined ? {} : { top_provider: topProvider }),
+  });
+  const payload = {
+    data: [
+      model('vendor/advertised', { max_completion_tokens: 128000 }),
+      model('vendor/no-top-provider'),
+      model('vendor/null', { max_completion_tokens: null }),
+      model('vendor/zero', { max_completion_tokens: 0 }),
+      model('vendor/fraction', { max_completion_tokens: 1.5 }),
+      model('vendor/string', { max_completion_tokens: '8192' }),
+      model('vendor/unsafe', { max_completion_tokens: 2 ** 53 }),
+    ],
+  };
+  answerOpenAi(() => HttpResponse.json(payload), OPENROUTER_BASE);
+  const client = createOpenAIChatClient(PROVIDERS.openrouter, { key: 'test-key' });
+  const listed = (id: string) => ({ id, label: id, tested: false, contextLength: 1000000 });
+  await expect(client.listModels(signal())).resolves.toEqual([
+    { ...listed('vendor/advertised'), maxOutputTokens: 128000 },
+    listed('vendor/no-top-provider'),
+    listed('vendor/null'),
+    listed('vendor/zero'),
+    listed('vendor/fraction'),
+    listed('vendor/string'),
+    listed('vendor/unsafe'),
+  ]);
+});
+
 it('leaves out an OpenRouter price given as a blank string instead of calling it free', async () => {
   const model = (id: string, pricing: Record<string, unknown>) => ({
     id,

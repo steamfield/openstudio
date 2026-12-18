@@ -194,8 +194,9 @@ require the page's CSRF value.
 | `GET /admin/assistant/usage[?week=<ms>]` | 200 | `WorkspaceAssistantUsage` |
 
 The turn route validates JSON inputs and caps the body at 4 MiB and `maxTokens` at
-4096. Authentication and CSRF checks run first (401 and 403). Each member may have
-two turns in flight; a third receives 429 `too_many_turns` with "You have two answers
+65536 (`MAX_OUTPUT_TOKENS`). A `CatalogModel` carries `maxOutputTokens` only when the
+provider's model list advertises a positive output ceiling. Authentication and CSRF
+checks run first (401 and 403). Each member may have two turns in flight; a third receives 429 `too_many_turns` with "You have two answers
 running. Wait for one to finish." A slot is released on completion, disconnect,
 provider error or a failed admission check.
 

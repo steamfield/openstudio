@@ -51,7 +51,7 @@ afterAll(async () => {
 function body(): TurnBody {
   return {
     provider: 'openrouter',
-    request: { model: 'listed', system: '', messages: [], tools: [], maxTokens: 4096 },
+    request: { model: 'listed', system: '', messages: [], tools: [], maxTokens: 65536 },
   };
 }
 /** Posts the raw input through the accounts and CSRF guards. */
@@ -230,10 +230,10 @@ const invalid: { name: string; input: () => unknown; path: string; message: stri
     message: 'Too small: expected number to be >=1',
   },
   {
-    name: 'maxTokens 4097',
-    input: () => ({ ...body(), request: { ...body().request, maxTokens: 4097 } }),
+    name: 'maxTokens 65537',
+    input: () => ({ ...body(), request: { ...body().request, maxTokens: 65537 } }),
     path: 'json.request.maxTokens',
-    message: 'Too big: expected number to be <=4096',
+    message: 'Too big: expected number to be <=65536',
   },
   {
     name: 'maxTokens fraction',

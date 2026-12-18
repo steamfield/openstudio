@@ -1,6 +1,6 @@
 /** Defines strict assistant inputs and named configuration and usage responses. */
 import { z } from '@hono/zod-openapi';
-import type { ModelInfo } from '@openstudio/assistant/model-client';
+import { MAX_OUTPUT_TOKENS, type ModelInfo } from '@openstudio/assistant/model-client';
 import { PROVIDER_IDS } from '@openstudio/assistant/provider-id';
 import {
   ORGANIZATION_PROVIDERS,
@@ -35,7 +35,7 @@ export const TurnBody = z
           }),
         )
         .max(200),
-      maxTokens: z.number().int().min(1).max(4096),
+      maxTokens: z.number().int().min(1).max(MAX_OUTPUT_TOKENS),
     }),
   })
   .openapi('TurnBody');
@@ -100,6 +100,7 @@ export const CatalogModel = z
     tested: z.boolean(),
     suggested: z.boolean().optional(),
     contextLength: z.number().optional(),
+    maxOutputTokens: z.number().int().positive().optional(),
     pricing: z.object({ input: z.number(), output: z.number() }).optional(),
   })
   .openapi('CatalogModel') satisfies z.ZodType<ModelInfo>;

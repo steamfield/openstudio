@@ -71,6 +71,34 @@ it.each([
   await expect(client[method](controller.signal)).rejects.toBe(reason);
 });
 
+it('lists Gemini advertised output ceilings and ignores malformed or missing ones', async () => {
+  const origin = 'https://gemini.example';
+  const model = (id: string, outputTokenLimit?: unknown) => ({
+    name: `models/${id}`,
+    displayName: id,
+    supportedGenerationMethods: ['generateContent'],
+    inputTokenLimit: 1000000,
+    ...(outputTokenLimit === undefined ? {} : { outputTokenLimit }),
+  });
+  network.use(
+    http.get(`${origin}/*`, () =>
+      HttpResponse.json({
+        models: [
+          model('gemini-3.8-flash', 65536),
+          model('gemini-4-neon'),
+          model('gemini-2.5-flash', -1),
+        ],
+      }),
+    ),
+  );
+  const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key', baseUrl: origin });
+  expect(await client.listModels(signal())).toEqual([
+    { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash', tested: true, maxOutputTokens: 65536 },
+    { id: 'gemini-4-neon', label: 'gemini-4-neon', tested: true },
+    { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash', tested: true },
+  ]);
+});
+
 it('discovers all pages at the configured endpoint and keeps tested generation models in profile order', async () => {
   const origin = 'https://gemini.example';
   network.use(
