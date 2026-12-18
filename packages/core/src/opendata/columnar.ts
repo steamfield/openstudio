@@ -3,10 +3,15 @@
  * typed cell for core's `tableFromCells`, so the result gets the importer's checks and limits.
  */
 
-import type { Cell, ImportedData } from '@openstudio/core/document';
-import { ImportRefusedError } from '@openstudio/core/errors';
-import { tableFromCells } from '@openstudio/core/import/table';
-import type { QueryResult } from './client';
+import type { Cell, ImportedData } from '../document';
+import { ImportRefusedError } from '../errors';
+import { tableFromCells } from '../import/table';
+/** Names and optional type hints correspond positionally to the cells of each row. */
+export interface ColumnarResult {
+  columns: string[];
+  types?: string[];
+  rows: unknown[][];
+}
 
 /**
  * Type names whose values are calendar dates or instants, in any case: OpenData sends `date` and
@@ -28,9 +33,9 @@ const ZONELESS_TIME = /T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
  * @throws {ProjectFormatError} When a row has more values than there are columns, or no row has
  * a value.
  */
-export function importedFromResult(result: QueryResult): ImportedData {
+export function importedFromResult(result: ColumnarResult): ImportedData {
   if (result.rows.length === 0) throw new ImportRefusedError('OpenData returned no rows.');
-  const dateColumns = result.columns.map((_, index) => DATE_TYPE.test(result.types[index] ?? ''));
+  const dateColumns = result.columns.map((_, index) => DATE_TYPE.test(result.types?.[index] ?? ''));
   // A short row is padded with empty cells; a long one keeps its extra values so the importer
   // refuses it as ragged instead of dropping them.
   const dataRows = result.rows.map((row) =>

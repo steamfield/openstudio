@@ -24,6 +24,7 @@ Use real round and tool metadata for activity, keep visible changes, candidate t
 ## Phases
 
 ### Phase 1: Longer requests with visible usage and progress
+Scaffold: 9a5ce0f472be1789c9127d8b447a2eca9865e995
 
 Demo: `bun run dev`, open Assistant, send a multi-turn request, inspect the header and provider details, stop a second request, start a new conversation.
 Test cases:
@@ -33,8 +34,9 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/assistant/src/loop.ts, packages/assistant/src/proxy-client-turns.test.ts, apps/web/src/assistant/assistant-copy.ts, packages/assistant/src/loop-limits.test.ts, packages/assistant/src/loop.test-support.ts, packages/assistant/src/loop-candidates.test.ts, packages/assistant/src/loop-candidates-limits-and-refusals.test.ts, packages/assistant/src/loop-streaming-and-abort.test.ts, packages/assistant/src/loop-find-data.test.ts, packages/assistant/src/loop-find-data-abort-and-limits.test.ts, apps/web/src/assistant/assistant-panel-limits.browser.test.tsx, apps/web/src/assistant/assistant-session-recovery.browser.test.tsx, apps/web/src/assistant/assistant-session-copy.browser.test.tsx, apps/web/src/assistant/find-data-session-endings.browser.test.tsx | contracts, packages/assistant/src/model-client.ts | packages/assistant/src/loop-activity.test.ts | opus | pending | | all modes finish beyond former caps |
-| b | M | packages/assistant/src/adapters/openai-chat.ts, packages/assistant/src/adapters/openai-chat-models-and-endpoints.test.ts, packages/assistant/src/adapters/anthropic-messages.ts, packages/assistant/src/adapters/gemini.ts, packages/assistant/src/adapters/gemini-keys-and-models.test.ts, packages/assistant/src/adapters/anthropic-messages-keys-and-models.test.ts, apps/api/src/schemas/assistant.ts, apps/api/tests/assistant-proxy/turn/refusals.test.ts, apps/api/tests/assistant-proxy/turn/streams.test.ts, apps/api/docs/api.md | contracts, packages/assistant/src/model-client.ts | apps/api/tests/assistant-proxy/turn/concurrency.test.ts | opus | pending | | proxy matches the shared ceiling |
+| a | M | packages/assistant/src/loop.ts, packages/assistant/src/proxy-client-turns.test.ts, apps/web/src/assistant/assistant-copy.ts, packages/assistant/src/loop-limits.test.ts, packages/assistant/src/loop.test-support.ts, packages/assistant/src/loop-candidates.test.ts, packages/assistant/src/loop-candidates-limits-and-refusals.test.ts, packages/assistant/src/loop-streaming-and-abort.test.ts, packages/assistant/src/loop-find-data.test.ts, packages/assistant/src/loop-find-data-abort-and-limits.test.ts, apps/web/src/assistant/assistant-panel-limits.browser.test.tsx, apps/web/src/assistant/assistant-session-recovery.browser.test.tsx, apps/web/src/assistant/assistant-session-copy.browser.test.tsx, apps/web/src/assistant/find-data-session-endings.browser.test.tsx | contracts, packages/assistant/src/model-client.ts | packages/assistant/src/loop-activity.test.ts | opus | running | deliver/assistant-usage-1a | all modes finish beyond former caps |
+| b | M | packages/assistant/src/adapters/openai-chat.ts, packages/assistant/src/adapters/openai-chat-models-and-endpoints.test.ts, packages/assistant/src/adapters/anthropic-messages.ts, packages/assistant/src/adapters/gemini.ts, packages/assistant/src/adapters/gemini-keys-and-models.test.ts, packages/assistant/src/adapters/anthropic-messages-keys-and-models.test.ts, apps/api/src/schemas/assistant.ts, apps/api/tests/assistant-proxy/turn/refusals.test.ts, apps/api/tests/assistant-proxy/turn/streams.test.ts, apps/api/docs/api.md | contracts, packages/assistant/src/model-client.ts | apps/api/tests/assistant-proxy/turn/concurrency.test.ts | opus | merged | deliver/assistant-usage-1b | proxy matches the shared ceiling |
+| c | M | apps/api/src/mcp/tools.ts, apps/api/src/mcp/rows-csv.ts, apps/api/src/mcp/columnar.ts, apps/api/src/mcp/chart-tools.ts, apps/api/src/mcp/change-tools.ts, apps/api/tests/mcp/chart-tools-rows.test.ts, apps/api/tests/mcp/rows-csv.test.ts, apps/api/tests/mcp/stateless-transport.test.ts, apps/api/tests/mcp/tools.test.ts, apps/api/tests/mcp/change-tools-replace-data.test.ts, apps/api/tests/mcp/columnar.test.ts, docs/agents.md, apps/api/docs/mcp.md | contracts, packages/core/src/opendata/columnar.ts | apps/web/src/opendata/rows.test.ts | opus | pending | | agents can pass through columnar results |
 
 #### Lane a brief
 
@@ -48,15 +50,26 @@ Test cases:
 - Mutations: restore 4096 schema maximum, drop advertised output limit. Run bun run test -- packages/assistant/src/adapters and bun test ./apps/api/tests/assistant-proxy/turn plus bun run typecheck.
 - Review: lane, public proxy input schema.
 
+#### Lane c brief
+
+- Additional scope requested during implementation. Accept columnar results directly for MCP create_chart and replace_data via a third exclusive columnar argument with columns, rows, optional types, row_count or rowCount, truncated and warnings. Both protocols. Consume the shared importedFromResult in @openstudio/core/opendata/columnar, using tableProject for creation and normal replacement for preview/commit. No CSV or per-cell retyping. Retain csv and keyed rows, budget guards, bounded refusals, revision and confirmation behavior. Refuse malformed, ragged, non-scalar, empty, truncated, mismatched counts, duplicate, reserved or blank headings before any write. Guide agents with clear corrective messages. For large series advise upstream grouping or per-series time buckets retaining extrema rather than LIMIT. Update docs/agents.md, schemas and affected tests. Test both success and refusal with no write, across protocols. Mutate by allowing truncation, bypassing the new converter or accepting conflicting inputs. Run bun test apps/api/tests/mcp and bun run typecheck.
+- Review: lane, public MCP contract.
+
 #### Inline editor brief
 
 I own the inline files above, assistant-preview.ts, usage-words.ts, session-usage.test.ts, assistant-panel-usage.browser.test.tsx and affected session, workspace, composer, progress, candidate and search tests. Run bun run test -- apps/web/src/assistant. Break the usage forwarding, round display, reset or Escape guard and verify these tests catch it. Escape acts even with a draft, except during IME composition. Guard notifications with the current controller, conversation and run lifetime. Add public data reports to the same visible totals without merging histories. Treat empty 0/0 reports without evidence of usage as unavailable. Sum only valid nonnegative safe counts, label partial costs and hide invalid amounts. Reuse tokenCount. Announce tool categories via known names only, with generic fallback for unknown calls, never the raw name. onToolStart means processing the call, including validation. Test held waits and actual data work. Confirm status, cost and controls fit by eye at both viewports.
+
+#### OpenData query scope
+
+The editor shares its typed converter with MCP. Send compact, untrusted selected source metadata. Teach preview_query and propose_data to project, filter, check cardinality and aggregate in DuckDB. Use explicit time-series downsampling over the whole series when visual density calls for it. Never aggregate or drop source values silently. Preserve the 50-row model preview and 10,000-row review limit. Test million-row source, truncated or unknown previews, exact complete reuse, changed parameters, narrow payloads, failure recovery and safe import.
 
 ## Log
 
 User clarified to keep much higher caps and avoid provider-specific tuning. This supersedes the original removal proposal.
 
 Plan critique accepted explicit inline ownership, active-run guards, missing and partial usage, allowlisted labels and IME handling. Provider ceilings now come from listed metadata, with one default. No change to evaluation endings or explicit lower token budgets in test fixtures. Weekly budgets still check before each turn and can be exceeded by the last admitted turn, as covered by the proxy tests. No reservation or billing changes. The proposal for an Anthropic-specific default is obsolete.
+
+Lane b passed review. Share isTokenCeiling in model-client.ts. Explicit lower caps in other fixtures are valid. Workspace allowlists have no persisted output ceiling, so their default is shared. Preserve existing budgets and avoid a settings migration in this run.
 
 Base 870faaccdd52702ecfd2c60b2694def532eabdf7. The default 320px panel has room beside the Assistant heading. The composer action row is already dense.
 

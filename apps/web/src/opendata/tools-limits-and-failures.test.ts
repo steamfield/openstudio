@@ -7,10 +7,10 @@
  */
 
 import { ImportRefusedError } from '@openstudio/core/errors';
+import { importedFromResult } from '@openstudio/core/opendata/columnar';
 import { HttpResponse } from 'msw';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { QueryResult } from './client';
-import { importedFromResult } from './rows';
 import { json, live, setup, toolNamed } from './tools.test-support';
 
 const ROW_ID = expect.any(String);

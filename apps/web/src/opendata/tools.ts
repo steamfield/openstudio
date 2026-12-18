@@ -19,6 +19,7 @@ import {
 } from '@openstudio/core/assistant/find-data';
 import type { ImportedData } from '@openstudio/core/document';
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
+import { importedFromResult } from '@openstudio/core/opendata/columnar';
 import { OperationInputError } from '@openstudio/core/operations/types';
 import {
   type DatasetSummary,
@@ -28,7 +29,6 @@ import {
   type QueryResult,
 } from './client';
 import { READING_DATASET_COPY, searchingOpenDataCopy } from './copy';
-import { importedFromResult } from './rows';
 
 /** Rows `preview_query` returns to the model. */
 export const PREVIEW_ROW_LIMIT = 50;
