@@ -3,6 +3,7 @@ import { resolveTheme } from '@opendata-ai/openchart-core';
 import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import { newProject, type StudioProject } from '@openstudio/core/project';
+import { measureFor } from '@openstudio/core/render-report/measure';
 import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
 import { monthlyRates, springSequence } from '@openstudio/core/test/generate/sequence';
 import { saveChart } from '../../src/mcp/chart-target';
@@ -54,12 +55,13 @@ test('render_chart SVG uses the same image derivation and real font measure', as
             width: 1200,
             height: 630,
             darkMode: 'off',
-            measureText: (text, size, weight, family) =>
+            measureText: (text, size, weight, family, ...options) =>
               render.measure(
                 text,
                 size,
                 weight,
                 family ?? resolveTheme(project.spec.theme).fonts.family,
+                ...options,
               ),
           },
         ),
@@ -262,4 +264,18 @@ test('failed playback labels a static base and blocks even an unaffected sequenc
     ],
   });
   expect(await store.get(id)).toEqual(before);
+});
+
+test('the server measures tracked title text and tabular numbers with the requested face', () => {
+  const measure = measureFor(project.spec, render.measure);
+  const family = resolveTheme(project.spec.theme).fonts.family;
+  const title = 'Visits to the Central branch';
+  const headline = '"Schibsted Grotesk Variable", sans-serif';
+  expect([
+    measure(title, 26, 700, headline, undefined, -0.572),
+    measure('1111', 13, 400, undefined, 'tabular-nums'),
+  ]).toEqual([
+    render.measure(title, 26, 700, headline, undefined, -0.572),
+    render.measure('1111', 13, 400, family, 'tabular-nums'),
+  ]);
 });

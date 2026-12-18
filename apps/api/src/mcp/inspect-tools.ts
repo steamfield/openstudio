@@ -9,6 +9,7 @@ import { OperationInputError } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { imageFrame } from '@openstudio/core/render-report/frames';
+import { measureFor } from '@openstudio/core/render-report/measure';
 import { starterTitleWarning } from '@openstudio/core/starter-title';
 import { changeChart } from './change-tools';
 import {
@@ -20,7 +21,7 @@ import {
 } from './chart-target';
 import { renderRefusal } from './map-weight';
 import { operationsIn, unknownAreaMessage } from './operation-areas';
-import { measuredReport, measureFor, pngResult } from './render';
+import { measuredReport, pngResult } from './render';
 import { operationFailure, reportParts, textResult } from './results';
 import type { ToolContext } from './run';
 import { checkedSequence, settledPicture } from './settled';

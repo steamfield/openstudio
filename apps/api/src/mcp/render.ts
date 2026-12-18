@@ -10,6 +10,7 @@ import {
 } from '@opendata-ai/openchart-vanilla/static-png';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import type { StudioProject } from '@openstudio/core/project';
+import { measureFor } from '@openstudio/core/render-report/measure';
 import { type MeasureText, renderReport } from '@openstudio/core/render-report/report';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
 import { svgBounds } from '@openstudio/core/render-report/svg-bounds';
@@ -103,12 +104,6 @@ export async function pngResult(
   for (let offset = 0; offset < bytes.length; offset += 32768)
     binary += String.fromCharCode(...bytes.subarray(offset, offset + 32768));
   return { type: 'image', mimeType: 'image/png', data: btoa(binary) };
-}
-
-/** OpenChart omits the family argument for body text; restore the authored stack. */
-export function measureFor(spec: SupportedSpec, measure: MeasureText): MeasureText {
-  const family = resolveTheme(spec.theme).fonts.family;
-  return (text, size, weight, requested) => measure(text, size, weight, requested ?? family);
 }
 
 /** Pin the plot viewport while the output canvas includes any chrome growth. */

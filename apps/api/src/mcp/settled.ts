@@ -1,13 +1,14 @@
 /** Check and render one settled destination through the same privacy and playback rules. */
+
 import { renderSequenceStepSVG } from '@opendata-ai/openchart-vanilla/static';
 import { OperationInputError } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { imageFrame, type Requested } from '@openstudio/core/render-report/frames';
+import { measureFor } from '@openstudio/core/render-report/measure';
 import { svgBounds } from '@openstudio/core/render-report/svg-bounds';
 import { playbackProblem, sequenceProblem, sequenceWithheld } from '@openstudio/core/sequence';
 import { renderRefusal } from './map-weight';
 import { pictureSize } from './picture-size';
-import { measureFor } from './render';
 import type { RenderDeps } from './run';
 
 /** Private steps are not evaluated, even to explain a playback refusal. */

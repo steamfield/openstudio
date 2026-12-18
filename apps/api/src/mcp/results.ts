@@ -7,6 +7,7 @@ import { preparationProblem } from '@openstudio/core/preparation';
 import type { StudioProject } from '@openstudio/core/project';
 import { formatReport } from '@openstudio/core/render-report/format';
 import { imageFrame } from '@openstudio/core/render-report/frames';
+import { measureFor } from '@openstudio/core/render-report/measure';
 
 import { sequenceReport } from '@openstudio/core/sequence';
 
@@ -16,7 +17,7 @@ import { stdSerializers } from 'pino';
 import type { Logger } from '../logging';
 import { pictureLeftOut } from './map-weight';
 import { matchSummary } from './match-summary';
-import { measuredReport, measureFor, pngResult } from './render';
+import { measuredReport, pngResult } from './render';
 import type { ToolContext } from './run';
 import { tableSummary } from './table-summary';
 

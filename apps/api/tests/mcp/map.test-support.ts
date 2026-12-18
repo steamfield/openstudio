@@ -116,8 +116,14 @@ export function expectedSvg(project: StudioProject): string {
   return renderStaticSVG(spec, {
     ...size,
     darkMode: 'off',
-    measureText: (text, size, weight, family) =>
-      render.measure(text, size, weight, family ?? resolveTheme(spec.theme).fonts.family),
+    measureText: (text, size, weight, family, ...options) =>
+      render.measure(
+        text,
+        size,
+        weight,
+        family ?? resolveTheme(spec.theme).fonts.family,
+        ...options,
+      ),
   });
 }
 

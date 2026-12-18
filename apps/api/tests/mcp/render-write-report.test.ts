@@ -27,8 +27,17 @@ const shortTitle =
   'phone · Layout input 320 x 300 px (fixed). SVG 320 x 326.15 px. Browser PNG at 1x 320 x 326 px. MCP PNG 640 x 652 px.';
 
 function revenueReport(project: StudioProject, phone = wrappedTitle) {
-  const report = renderReport(project, reportSizes(project), (text, size, weight, family) =>
-    render.measure(text, size, weight, family ?? resolveTheme(project.spec.theme).fonts.family),
+  const report = renderReport(
+    project,
+    reportSizes(project),
+    (text, size, weight, family, ...options) =>
+      render.measure(
+        text,
+        size,
+        weight,
+        family ?? resolveTheme(project.spec.theme).fonts.family,
+        ...options,
+      ),
   );
   report.sizes[0].image =
     'chart · Layout input 500 x 300 px (fixed). SVG 500 x 345.9 px. Browser PNG at 1x 500 x 345 px. MCP PNG 1000 x 692 px.';

@@ -22,7 +22,7 @@
 
   @media (25rem <= width < 64rem) {
     .tables-desk {
-      --tables-result-height: 26.0625rem;
+      --tables-result-height: 26.25rem;
     }
   }
 

@@ -147,7 +147,17 @@ export async function playedDemo(label = 'Data demo') {
 
 /** The island's server markup with the build-time chart in its slot, as Data.astro renders it, unhydrated. */
 export function showServerRender(label: string): Locator {
-  const stills = dataStills(endDataProject())
+  // Build tests use the server's font files. In Chromium measure with the loaded page faces.
+  const canvas = document.createElement('canvas').getContext('2d');
+  if (!canvas) throw Error('No 2D text measurement context.');
+  const stills = dataStills(
+    endDataProject(),
+    (text, size, weight = 400, family = 'Inter', _, tracking = 0) => {
+      canvas.font = `${weight} ${size}px ${family}`;
+      canvas.letterSpacing = `${tracking}px`;
+      return { width: canvas.measureText(text).width, height: size * 1.2 };
+    },
+  )
     .map(({ id, svg }) => `<div data-still="${id}">${svg}</div>`)
     .join('');
   const slot = 'BUILD_TIME_SVG';

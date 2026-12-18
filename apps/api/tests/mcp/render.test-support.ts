@@ -51,8 +51,14 @@ export async function expectedPNG(
   const svg = renderStaticSVG(structuredClone(spec), {
     ...size,
     darkMode: dark ? 'force' : 'off',
-    measureText: (text, size, weight, family) =>
-      render.measure(text, size, weight, family ?? resolveTheme(spec.theme).fonts.family),
+    measureText: (text, size, weight, family, ...options) =>
+      render.measure(
+        text,
+        size,
+        weight,
+        family ?? resolveTheme(spec.theme).fonts.family,
+        ...options,
+      ),
   });
   const [, w, h] = /viewBox="0 0 ([^ ]+) ([^"]+)"/.exec(svg) ?? [];
   const width = Number(w),
