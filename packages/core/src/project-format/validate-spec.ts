@@ -98,7 +98,12 @@ function copiedFacetOption(
 
 /** OpenChart 9 accepted an empty list. Omitting it restores the default series colors. */
 export function legacyPalette(theme: unknown): unknown {
-  if (!isPlainObject(theme) || !isPlainObject(theme.colors)) return theme;
+  if (!isPlainObject(theme)) return theme;
+  if (Array.isArray(theme.colors) && theme.colors.length === 0) {
+    const { colors: _empty, ...other } = theme;
+    return other;
+  }
+  if (!isPlainObject(theme.colors)) return theme;
   const { categorical, ...colors } = theme.colors;
   return Array.isArray(categorical) && categorical.length === 0 ? { ...theme, colors } : theme;
 }
@@ -118,7 +123,11 @@ function repairReported(
   for (const { code, path } of errors) {
     const owner = ownerAt(copy, path);
     if (!owner) continue;
-    if (code === 'INVALID_VALUE' && path === '/theme/colors/categorical' && isPlainObject(copy)) {
+    if (
+      code === 'INVALID_VALUE' &&
+      (path === '/theme/colors' || path === '/theme/colors/categorical') &&
+      isPlainObject(copy)
+    ) {
       const theme = legacyPalette(copy.theme);
       if (theme !== copy.theme) {
         copy.theme = theme;

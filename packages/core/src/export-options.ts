@@ -2,6 +2,7 @@
  * Image export options and the pure spec changes they make: size presets, chart only, transparent
  * background, file names and the largest scale a browser canvas can hold (RFC 11).
  */
+import { mergeThemeConfig } from '@opendata-ai/openchart-core';
 import { withSizeKeyClear } from './geography/size-key';
 import { withNamedSymbols } from './geography/symbol-labels';
 import type { StudioProject } from './project';
@@ -97,7 +98,7 @@ export function imageSpec(spec: SupportedSpec, options: ImageOptions): Supported
     }
   }
   if (options.background === 'transparent') {
-    next.theme = { ...next.theme, colors: { ...next.theme?.colors, background: 'transparent' } };
+    next.theme = mergeThemeConfig(next.theme, { colors: { background: 'transparent' } });
   }
   const size = imageSize(options);
   // A table reads width from its host and height from its rows. Neither is a spec option.

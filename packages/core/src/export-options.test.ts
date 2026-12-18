@@ -197,3 +197,14 @@ it('uses the top-level chart title for every export when chrome has no title', (
     'top-level-title',
   ]);
 });
+
+it('keeps shorthand palette colors in a transparent image or embed', () => {
+  const colors = ['#123456', '#abcdef'];
+  const spec = { ...rates, theme: { colors } };
+  const transparent = imageSpec(spec, { ...DEFAULT_IMAGE_OPTIONS, background: 'transparent' });
+  expect(validateSpec(structuredClone(transparent)).errors).toEqual([]);
+  expect(transparent).toEqual({
+    ...rates,
+    theme: { colors: { categorical: colors, background: 'transparent' } },
+  });
+});

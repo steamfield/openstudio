@@ -245,3 +245,12 @@ it('does not discard an unrelated option on a saved facet', () => {
     new ProjectFormatError('Unknown field "scle" at /encoding/facet'),
   );
 });
+
+it('restores the default palette for empty v9 shorthand without dropping fonts', () => {
+  const spec = chartSpecOf(monthlyRates());
+  const fonts = { family: 'Inter' };
+  const old = { ...spec, theme: { colors: [], fonts } };
+  expect(parseProject(JSON.stringify(old)).spec).toEqual(
+    parseProject(JSON.stringify({ ...spec, theme: { fonts } })).spec,
+  );
+});

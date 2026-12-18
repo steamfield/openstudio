@@ -137,6 +137,9 @@ function checkV2Fields(
     const checked = validateSequence(project.sequence);
     if (!checked.ok) throw new ProjectFormatError(sequenceProblem(checked.diagnostics[0]));
   }
+  // Keep the Studio refusal for known formats. Newer versions may use different flags.
+  checkColumnTotals(savedTableColumns(project.spec));
+  if (Array.isArray(project.sourceColumns)) checkColumnTotals(project.sourceColumns);
   const saved = readSavedSpec(project.spec, 'project');
   readAnnotationLists(checkedSpec(saved.validation));
   checkSource(project);
@@ -147,6 +150,7 @@ function checkV2Fields(
 }
 
 function wrapPlainSpec(value: unknown): StudioProjectV2 {
+  checkColumnTotals(savedTableColumns(value));
   return newProject(checkedSpec(validateProjectSpec(value)));
 }
 
@@ -154,17 +158,6 @@ function wrapPlainSpec(value: unknown): StudioProjectV2 {
 function savedTableColumns(spec: unknown): unknown[] | undefined {
   if (isPlainObject(spec) && spec.type === 'table' && Array.isArray(spec.columns))
     return spec.columns;
-}
-
-/**
- * Checks column total flags before OpenChart validates the file, so its own, less specific
- * message never replaces Studio's.
- * @throws {ProjectFormatError} When a saved total flag isn't a boolean.
- */
-function checkSavedTotals(value: unknown): void {
-  const envelope = isPlainObject(value) && value.format === 'openchart-studio';
-  checkColumnTotals(savedTableColumns(envelope ? value.spec : value));
-  if (envelope && Array.isArray(value.sourceColumns)) checkColumnTotals(value.sourceColumns);
 }
 
 function describeVersion(version: unknown): string {
@@ -232,7 +225,6 @@ function readEnvelope(value: unknown): StudioProjectV2 {
  * @throws {ProjectFormatError} When the version, spec, or a project field is invalid.
  */
 export function parseEnvelope(value: unknown): StudioProjectV2 {
-  checkSavedTotals(value);
   const project = readEnvelope(value);
   const spec = withAnnotationIds(project.spec);
   if (project.socialLayouts) checkSocialReferences(spec, project.socialLayouts);
