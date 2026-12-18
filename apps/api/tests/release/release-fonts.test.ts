@@ -107,18 +107,13 @@ test.each([
     if (!text || text.type !== 'text') throw new Error('Missing create report');
     const id = /^Chart: (.+)$/m.exec(text.text)?.[1];
     if (!id) throw new Error('Missing created id');
-    const measured = renderReport(
-      project,
-      reportSizes(project),
-      (text, size, weight, family, ...options) =>
-        fontMeasure(
-          text,
-          size,
-          weight,
-          family ?? resolveTheme(project.spec.theme).fonts.family,
-          ...options,
-        ),
-    );
+    // Supply the omitted body family independently of the packaged renderer.
+    const family = resolveTheme(project.spec.theme).fonts.family;
+    const measure: typeof fontMeasure = (...args) => {
+      args[3] ??= family;
+      return fontMeasure(...args);
+    };
+    const measured = renderReport(project, reportSizes(project), measure);
     // Pin both file sizes independently of the packaged renderer, alongside the font metrics.
     const report = formatReport({
       ...measured,
@@ -140,8 +135,7 @@ test.each([
     const svg = renderStaticSVG(project.spec, {
       width: 400,
       height: 280,
-      measureText: (text, size, weight, family, ...options) =>
-        fontMeasure(text, size, weight, family ?? 'Roboto', ...options),
+      measureText: measure,
     });
     const height = Number(/viewBox="0 0 [^ ]+ ([^"]+)"/.exec(svg)?.[1]);
     const bytes = await renderStaticPNG(imageSpec(project.spec, DEFAULT_IMAGE_OPTIONS), {

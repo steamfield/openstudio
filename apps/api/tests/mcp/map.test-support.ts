@@ -2,7 +2,6 @@
 
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { resolveTheme } from '@opendata-ai/openchart-core';
 import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import {
@@ -13,6 +12,7 @@ import {
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import type { StudioProject } from '@openstudio/core/project';
+import { measureFor } from '@openstudio/core/render-report/measure';
 import { loadGeography } from '@openstudio/geography/load';
 import { createFileStore, type FileStore } from '../../src/file-store/file-store';
 import { saveChart } from '../../src/mcp/chart-target';
@@ -116,14 +116,7 @@ export function expectedSvg(project: StudioProject): string {
   return renderStaticSVG(spec, {
     ...size,
     darkMode: 'off',
-    measureText: (text, size, weight, family, ...options) =>
-      render.measure(
-        text,
-        size,
-        weight,
-        family ?? resolveTheme(spec.theme).fonts.family,
-        ...options,
-      ),
+    measureText: measureFor(spec, render.measure),
   });
 }
 

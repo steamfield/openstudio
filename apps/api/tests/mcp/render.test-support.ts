@@ -2,11 +2,11 @@
 import { expect } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import type { CallToolResult } from '@modelcontextprotocol/server';
-import { resolveTheme } from '@opendata-ai/openchart-core';
 import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
 import { renderStaticPNG, type StaticFont } from '@opendata-ai/openchart-vanilla/static-png';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import type { StudioProject } from '@openstudio/core/project';
+import { measureFor } from '@openstudio/core/render-report/measure';
 import { FONT_FILES } from '@openstudio/fonts';
 import { createRenderDeps } from '../../src/mcp/render';
 
@@ -51,14 +51,7 @@ export async function expectedPNG(
   const svg = renderStaticSVG(structuredClone(spec), {
     ...size,
     darkMode: dark ? 'force' : 'off',
-    measureText: (text, size, weight, family, ...options) =>
-      render.measure(
-        text,
-        size,
-        weight,
-        family ?? resolveTheme(spec.theme).fonts.family,
-        ...options,
-      ),
+    measureText: measureFor(spec, render.measure),
   });
   const [, w, h] = /viewBox="0 0 ([^ ]+) ([^"]+)"/.exec(svg) ?? [];
   const width = Number(w),

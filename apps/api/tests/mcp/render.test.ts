@@ -55,14 +55,7 @@ test('render_chart SVG uses the same image derivation and real font measure', as
             width: 1200,
             height: 630,
             darkMode: 'off',
-            measureText: (text, size, weight, family, ...options) =>
-              render.measure(
-                text,
-                size,
-                weight,
-                family ?? resolveTheme(project.spec.theme).fonts.family,
-                ...options,
-              ),
+            measureText: measureFor(project.spec, render.measure),
           },
         ),
       },

@@ -1,7 +1,7 @@
 /** Shared helpers for the theme font choice browser tests: bundled font options, row and face lookups and the upload helper. */
 
 import { expect } from 'vitest';
-import { select, type Studio } from '../test/data-step';
+import { type Studio, select } from '../test/data-step';
 import { woff2Bytes } from '../test/fonts';
 import { drop, editor } from '../test/theme-editor';
 
