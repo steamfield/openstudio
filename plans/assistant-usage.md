@@ -1,0 +1,65 @@
+# Plan: Visible assistant usage and progress
+
+Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
+plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
+Started: 2026-12-18. Timebox: none. Landing branch: deliver/assistant-usage.
+Gate: `bun run gate` (baseline timing in progress). Filtered tests: `bun run test -- <path>`. Typecheck: `bun run typecheck`.
+Runner: plain commands.
+Worktree setup: `bun install --frozen-lockfile`.
+
+## Spec
+
+Let authors run long assistant requests, see reported usage as turns finish and follow work between text updates. Use one high safety backstop for every mode and provider. Allow 600 calls and 200 rounds per reply, with 65,536 output tokens per round or a lower advertised output ceiling. No model-specific tuning. Keep Stop, provider truncation recovery, repeated-refusal handling, three candidate slots, workspace budgets, request body protections and the quick suggestion's successful early exit.
+
+Show compact reported conversation tokens and USD in the existing panel header by default once available. Show exact input and output and cost availability in Provider, key and cost alongside separate weekly usage. Use the existing conversation lifetime, including model switches and resets. No estimates from guessed prices, no new persistence. Missing or invalid usage must never invent spend, break a reply or display a partial cost as a full total. Retain reports from completed work after Stop. Discard late updates from replaced conversations and disposed runs.
+
+Use real round and tool metadata for activity, keep visible changes, candidate titles and data steps. Show elapsed time during silent waits, never expose reasoning, arguments or untrusted tool names. Let Escape stop a running request from the composer unless composing text. Preserve drafts and focus. No automatic retries.
+
+## Contracts (scaffold commit)
+
+- packages/assistant/src/model-client.ts exports MAX_OUTPUT_TOKENS = 65536 and ModelInfo.maxOutputTokens?: number for a valid catalog ceiling. TurnRequest.maxTokens stays required. Existing ReplyEvent.usage and onToolSettled stay compatible.
+- packages/assistant/src/loop.ts adds optional ReplyOptions.onTurnStart?(round: number) before each request, starting at one, and onToolStart?(name: string) before execution. ReplyOptions.maxOutputTokens?: number passes a lower advertised ceiling to buildTurnRequest. Inline callers pass the same metadata to all modes and the exact preview. No extra provider requests.
+- Inline editor work owns apps/web/src/assistant/session-usage.ts (reported totals and formatting), ReplyActivity.tsx (elapsed display), assistant-session.ts and session-host.ts (shared usage and active round), session-reply.ts, session-candidates.ts, session-find-data.ts and find-data-run.ts (wire guarded updates), Conversation.tsx, NewChartSuggest.tsx and FindDataSteps.tsx (render activity), AssistantPanel.tsx and ProviderMenu.tsx (summary and details), Composer.tsx (Escape). Preserve the real provider length ending in candidates. Update DESIGN.md and assistant help. No storage changes.
+
+## Phases
+
+### Phase 1: Longer requests with visible usage and progress
+
+Demo: `bun run dev`, open Assistant, send a multi-turn request, inspect the header and provider details, stop a second request, start a new conversation.
+Test cases:
+- Long single and multiple batches, more than 20 edit rounds, 24 candidate rounds, 4 quick rounds, and 12 search rounds, including ordered tool results and natural completion. Check round and tool callbacks, abort and genuine provider length recovery with undo and Continue.
+- Long replies still stop at 600 calls or 200 turns. Use the same 65536 ceiling in requests and previews unless the catalog lists a lower output limit. Ignore malformed ceilings. Proxy accepts 65536, rejects 65537 and invalid values, keeps body, spending and concurrency policy.
+- Real editor flows with token-only, zero, tiny, mixed and malformed usage, aggregation across rounds and requests, no stale totals after reset, candidate and search usage, and weekly spend separate. Progress while a stream is held, status after tools, Escape with a draft, no stale status after stop. Check 1280x900 and 1024x720 plus narrow splitter and dark mode by eye for overflow and focus.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/assistant/src/loop.ts, packages/assistant/src/proxy-client-turns.test.ts, apps/web/src/assistant/assistant-copy.ts, packages/assistant/src/loop-limits.test.ts, packages/assistant/src/loop.test-support.ts, packages/assistant/src/loop-candidates.test.ts, packages/assistant/src/loop-candidates-limits-and-refusals.test.ts, packages/assistant/src/loop-streaming-and-abort.test.ts, packages/assistant/src/loop-find-data.test.ts, packages/assistant/src/loop-find-data-abort-and-limits.test.ts, apps/web/src/assistant/assistant-panel-limits.browser.test.tsx, apps/web/src/assistant/assistant-session-recovery.browser.test.tsx, apps/web/src/assistant/assistant-session-copy.browser.test.tsx, apps/web/src/assistant/find-data-session-endings.browser.test.tsx | contracts, packages/assistant/src/model-client.ts | packages/assistant/src/loop-activity.test.ts | opus | pending | | all modes finish beyond former caps |
+| b | M | packages/assistant/src/adapters/openai-chat.ts, packages/assistant/src/adapters/openai-chat-models-and-endpoints.test.ts, packages/assistant/src/adapters/anthropic-messages.ts, packages/assistant/src/adapters/gemini.ts, packages/assistant/src/adapters/gemini-keys-and-models.test.ts, packages/assistant/src/adapters/anthropic-messages-keys-and-models.test.ts, apps/api/src/schemas/assistant.ts, apps/api/tests/assistant-proxy/turn/refusals.test.ts, apps/api/tests/assistant-proxy/turn/streams.test.ts, apps/api/docs/api.md | contracts, packages/assistant/src/model-client.ts | apps/api/tests/assistant-proxy/turn/concurrency.test.ts | opus | pending | | proxy matches the shared ceiling |
+
+#### Lane a brief
+
+- Use a single REPLY_LIMITS across all modes, 600 tool calls, 200 turns, maxTokens from MAX_OUTPUT_TOKENS. Honor a lower positive safe integer options.maxOutputTokens in buildTurnRequest. Keep existing limit endings. Wire onTurnStart and onToolStart, honoring abort before work. Update copy, using a tool-call limit instead of an edit count, and “The model reached its answer length limit. Try a narrower question.” for search since the provider may finish earlier. Preserve genuine provider length, refusal, unknown tool, Stop, undo, revision and quick success semantics.
+- Update each owned existing test that assumes retired bounds. Keep whole ordered outcomes for long runs and exercise Continue with real provider truncation after edits. No changes to adapters, candidates UI or session state.
+- Mutations: restore old turn or tool cap, omit tool start, drop maxTokens ending. Run bun run test -- packages/assistant/src/loop packages/assistant/src/proxy-client-turns and the four owned browser files plus bun run typecheck.
+
+#### Lane b brief
+
+- Use MAX_OUTPUT_TOKENS in TurnBody. Preserve positive integer validation, 4 MiB body protection, authorization and weekly budgets. Update API docs and existing proxy tests at and above 65536. In listModels map positive safe integer advertised output ceilings into ModelInfo.maxOutputTokens, e.g. top_provider.max_completion_tokens in OpenRouter, max_tokens in Anthropic model metadata and outputTokenLimit for Gemini if available. Do not infer from context size, pricing, or model names. Adjust the catalog response schema if needed. Keep SDK loading and billing unchanged. Update tests affected by valid metadata, report any needed outside ownership.
+- Mutations: restore 4096 schema maximum, drop advertised output limit. Run bun run test -- packages/assistant/src/adapters and bun test ./apps/api/tests/assistant-proxy/turn plus bun run typecheck.
+- Review: lane, public proxy input schema.
+
+#### Inline editor brief
+
+I own the inline files above, assistant-preview.ts, usage-words.ts, session-usage.test.ts, assistant-panel-usage.browser.test.tsx and affected session, workspace, composer, progress, candidate and search tests. Run bun run test -- apps/web/src/assistant. Break the usage forwarding, round display, reset or Escape guard and verify these tests catch it. Escape acts even with a draft, except during IME composition. Guard notifications with the current controller, conversation and run lifetime. Add public data reports to the same visible totals without merging histories. Treat empty 0/0 reports without evidence of usage as unavailable. Sum only valid nonnegative safe counts, label partial costs and hide invalid amounts. Reuse tokenCount. Announce tool categories via known names only, with generic fallback for unknown calls, never the raw name. onToolStart means processing the call, including validation. Test held waits and actual data work. Confirm status, cost and controls fit by eye at both viewports.
+
+## Log
+
+User clarified to keep much higher caps and avoid provider-specific tuning. This supersedes the original removal proposal.
+
+Plan critique accepted explicit inline ownership, active-run guards, missing and partial usage, allowlisted labels and IME handling. Provider ceilings now come from listed metadata, with one default. No change to evaluation endings or explicit lower token budgets in test fixtures. Weekly budgets still check before each turn and can be exceeded by the last admitted turn, as covered by the proxy tests. No reservation or billing changes. The proposal for an Anthropic-specific default is obsolete.
+
+Base 870faaccdd52702ecfd2c60b2694def532eabdf7. The default 320px panel has room beside the Assistant heading. The composer action row is already dense.
+
+## Follow-ups
+
+None.

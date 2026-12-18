@@ -112,6 +112,12 @@ export interface ReplyOptions {
   sendRows: boolean;
   signal: AbortSignal;
   onEvent(event: ReplyEvent): void;
+  /** The selected model's advertised output ceiling, when available. */
+  maxOutputTokens?: number;
+  /** The next request is starting, numbered from one within this reply. */
+  onTurnStart?(round: number): void;
+  /** A tool call is about to be checked. Its name comes from the model. */
+  onToolStart?(name: string): void;
   /**
    * Called after each tool call runs; `ok` is false when its refusal went back to the model or
    * ended the reply. For progress display only.
@@ -259,7 +265,10 @@ function buildToolDefinitions(
  * auxiliary tools in edit and candidates mode, only `hostTools` in find-data mode.
  */
 export function buildTurnRequest(
-  options: Pick<ReplyOptions, 'model' | 'system' | 'tools' | 'mode' | 'hostTools'>,
+  options: Pick<
+    ReplyOptions,
+    'model' | 'system' | 'tools' | 'mode' | 'hostTools' | 'maxOutputTokens'
+  >,
   messages: readonly NativeMessage[],
 ): TurnRequest {
   return {

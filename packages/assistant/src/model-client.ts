@@ -29,6 +29,9 @@ export interface ToolResult {
   isError: boolean;
 }
 
+/** Maximum output requested for one model response, including through the workspace proxy. */
+export const MAX_OUTPUT_TOKENS = 65_536;
+
 /** Provider-neutral input to a single streamed model turn. */
 export interface TurnRequest {
   model: string;
@@ -57,6 +60,8 @@ export interface ModelInfo {
   suggested?: boolean;
   /** Tokens the model accepts in one request, when the provider lists it. */
   contextLength?: number;
+  /** Maximum output tokens when reported in the provider catalog. */
+  maxOutputTokens?: number;
   /** US dollars per million input and output tokens, when the provider lists them. */
   pricing?: { input: number; output: number };
 }
