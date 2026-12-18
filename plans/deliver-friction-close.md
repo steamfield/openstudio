@@ -28,7 +28,7 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/annual-continuity.ts, packages/core/src/annual-continuity.test.ts | RFC 10, composition.ts | packages/core/src/chart-types/ | opus | running | t3/annual-continuity-check | Core reports per-series gaps and spacing with bounded results |
+| a | M | packages/core/src/annual-continuity.ts, packages/core/src/annual-continuity.test.ts | RFC 10, composition.ts | packages/core/src/chart-types/ | opus | merged | t3/annual-continuity-check | Core reports per-series gaps and spacing with bounded results |
 | b | M | apps/web/src/library/, apps/web/src/app/StoreProvider.tsx, apps/web/src/editor/Shell.tsx, apps/web/src/styles/app.css, e2e/library.spec.ts | RFC 11, DESIGN.md | apps/web/src/editor/panel-layout.browser.test.tsx | opus | running | t3/responsive-library-intake | Intake fits and laptop controls stay reachable |
 
 #### Lane a brief
