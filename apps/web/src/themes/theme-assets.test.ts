@@ -54,6 +54,26 @@ it('prefers a referenced theme over a newer one without mixing faces', async () 
   const chart = { ...project(), theme: { ref: { id: 'preferred', name: 'Preferred' } } };
   expect(await themeAssets(store, chart)).toEqual({ fonts: fonts(bytes), missingFamilies: [] });
 });
+it('keeps Clarity’s headline even when a saved theme supplies the same family', async () => {
+  const store = createMemoryThemeStore();
+  const family = 'Schibsted Grotesk Variable';
+  const assetId = await store.putAsset(new Blob([new Uint8Array(bytes)]));
+  await saveTheme(
+    store,
+    {
+      format: 'openstudio-theme',
+      version: 1,
+      id: 'old-upload',
+      name: 'Old upload',
+      config: { fonts: { family: '"Schibsted Grotesk Variable", sans-serif' } },
+      fonts: [{ family, weight: '700', style: 'normal', assetId }],
+      footer: { attribution: true },
+    },
+    null,
+  );
+  const clarity = newProject({ ...line, theme: BUILT_IN_THEMES[0].config });
+  expect(await themeAssets(store, clarity)).toEqual({ fonts: [], missingFamilies: [] });
+});
 it('lists only unresolved first families and ignores bundled fonts and mono', async () => {
   const store = createMemoryThemeStore();
   expect(

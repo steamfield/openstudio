@@ -5,14 +5,8 @@ import { dataTable, tableSpec } from '@openstudio/core/test/generate/tables-cust
 import '@opendata-ai/openchart-vanilla/styles.css';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { commands, page, userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { boot, heights, inline } from './runtime.test-support';
-
-declare module 'vitest/browser' {
-  interface BrowserCommands {
-    setEmbedColorScheme(colorScheme: 'light' | 'dark'): Promise<void>;
-  }
-}
 
 test('draws the authored chart, replaces the fallback, resizes and shows only the authored tooltip', async () => {
   const authored = structuredClone(revenueSpec);
@@ -125,28 +119,36 @@ test('posts the fallback height again after its image loads even when the docume
 });
 
 test('a failure after the first draw destroys the mount and deliberately keeps the fallback', async () => {
-  await commands.setEmbedColorScheme('light');
-  onTestFinished(() => commands.setEmbedColorScheme('light'));
+  // Deliver the preference change synchronously. Only the redraw should see the
+  // failure, never OpenChart's independent per-frame appearance checks.
+  const match = window.matchMedia.bind(window);
+  const dark = '(prefers-color-scheme: dark)';
+  const preference = match(dark);
+  const media = vi
+    .spyOn(window, 'matchMedia')
+    .mockImplementation((query) => (query === dark ? preference : match(query)));
+  onTestFinished(() => {
+    media.mockRestore();
+  });
   const { host, fallback } = inline(revenueSpec, 'auto');
   const messages = heights();
   await boot();
   expect(fallback.isConnected).toBe(false);
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-  const media = vi.spyOn(window, 'matchMedia').mockImplementation(() => {
+  media.mockImplementation(() => {
     throw new Error('System preference is unavailable.');
   });
   onTestFinished(() => {
-    media.mockRestore();
     log.mockRestore();
   });
-  await commands.setEmbedColorScheme('dark');
+  preference.dispatchEvent(new Event('change'));
+  media.mockRestore();
   await expect.poll(() => [...host.childNodes]).toEqual([fallback]);
   await expect.poll(() => messages.at(-1)).toEqual({ type: 'openstudio:height', height: 397 });
   expect(log.mock.calls).toEqual([
     ['OpenStudio embed:', new Error('System preference is unavailable.')],
   ]);
-  media.mockRestore();
-  await commands.setEmbedColorScheme('light');
+  preference.dispatchEvent(new Event('change'));
   expect([...host.childNodes]).toEqual([fallback]);
 });
 

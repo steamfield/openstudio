@@ -52,7 +52,7 @@ function drawn(render: ThemeRender) {
 
 const LONGEST_LABEL = 'United Kingdom';
 /**
- * Each render's axis label size: Broadsheet keeps Clarity's 12px, and the two theme files set
+ * Each render's axis label size: Broadsheet sets 12px, and the two theme files set
  * none, so they take OpenChart's 13px default.
  */
 const AXIS_SIZE: Record<string, number> = { broadsheet: 12, quarterly: 13, loud: 13 };
@@ -79,7 +79,7 @@ function labelWidth(id: string): number {
   if (!face || !family || !size) throw new Error(`No face is listed for the ${id} theme.`);
   const data = new Uint8Array(readFileSync(require.resolve(face.file)));
   const measure = createFontMeasure([{ family, weight: face.weight, data }]);
-  return measure(LONGEST_LABEL, size, AXIS_WEIGHT).width;
+  return measure(LONGEST_LABEL, size, AXIS_WEIGHT, family, 'tabular-nums').width;
 }
 
 /** Where the longest y label's right-aligned end sits, less its measured `width`: the label column's fixed inset. */

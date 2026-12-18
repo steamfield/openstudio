@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { bar, selectedMark } from '../../../test/branches';
 import { goToTab } from '../../../test/data-step';
 import { branchesProject } from '../../../test/fixtures/branches-projects';
+import { emulateReducedMotion } from '../../../test/reduced-motion';
 import { expectUndo, pressChoice, readChartDocument } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 import { preview, readDocument, type Studio } from '../../../test/visualize-step';
@@ -89,6 +90,8 @@ test('choosing Highlight under Color by starts on the clicked bar', async () => 
 });
 
 test('Add note to Central anchors the note at its value and the note follows Central when sorted', async () => {
+  // Compare settled positions, independently of the bar and label entrance animations.
+  await emulateReducedMotion();
   const studio = await renderStudio({ project: branchesProject() });
   await clickCentral(studio);
   await noteCentral(studio);
@@ -100,13 +103,18 @@ test('Add note to Central anchors the note at its value and the note follows Cen
     .toHaveValue('');
   const note = preview(studio).getByText(NOTE, { exact: true });
   const central = bar(studio, 'Central: 8.7k');
-  const offset = () => Math.round(middle(note.element()) - middle(central.element()));
-  const before = { offset: offset(), central: middle(central.element()) };
+  const before = { note: middle(note.element()), central: middle(central.element()) };
+  expect(before.note).toBeGreaterThan(before.central);
+  expect(before.note).toBeLessThan(middle(bar(studio, 'Hill: 4.2k').element()));
   await pressChoice(studio, 'Bar order', 'Value');
   await expectUndo(studio, 'Sort the bars by value, largest first');
-  // Central moves to the top and its note moves with it, the same distance from the bar.
+  // The label moves up with Central, between it and the next bar. The engine
+  // can change the leader angle to avoid the neighboring bars after sorting.
+  const valley = bar(studio, 'Valley: 6.7k');
   await expect.poll(() => middle(central.element())).toBeLessThan(before.central);
-  await expect.poll(offset).toBe(before.offset);
+  await expect.poll(() => middle(note.element())).toBeLessThan(before.note);
+  expect(middle(note.element())).toBeGreaterThan(middle(central.element()));
+  expect(middle(note.element())).toBeLessThan(middle(valley.element()));
   expect((await readChartDocument(studio)).annotations).toEqual([
     { id: expect.any(String), type: 'text', x: 8700, y: 'Central', text: NOTE },
   ]);

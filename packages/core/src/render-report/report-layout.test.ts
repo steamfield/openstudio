@@ -69,6 +69,26 @@ it('reports every drawn legend entry at chart and phone sizes', () => {
   ]);
 });
 
+it('counts the displayed prefix and authored letter spacing when a phone headline wraps', () => {
+  const title = 'Sales across 2025';
+  const project = newProject({
+    ...structuredClone(revenueSpec),
+    chrome: { title },
+    theme: { chrome: { title: { prefix: 'Report: ', letterSpacing: 4 } } },
+  });
+  // The 25 characters fit in one line at 10 px each. Only the prefixed and
+  // tracked headline needs a second line in the phone layout.
+  const measure: MeasureText = (text, height, ...options) => ({
+    height,
+    width: text.length * (10 + (options[3] ?? 0)),
+  });
+  const report = renderReport(project, sizes, measure);
+  expect(report.sizes.map(({ chrome }) => chrome)).toEqual([
+    [{ part: 'title', text: title, lines: 1, truncated: false }],
+    [{ part: 'title', text: title, lines: 2, truncated: false }],
+  ]);
+});
+
 it('wraps title text at each size and uses a supplied measurer', () => {
   const spec: ChartSpec = {
     ...structuredClone(revenueSpec),

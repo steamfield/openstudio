@@ -77,6 +77,8 @@ export const BUNDLED_CHART_FAMILIES: readonly string[] = Object.keys(BUNDLED_CHA
 export const RESERVED_UPLOAD_FAMILIES: readonly string[] = [
   'Inter Variable',
   'Inter',
+  'Schibsted Grotesk Variable',
+  'Schibsted Grotesk',
   'Source Serif 4',
 ];
 /** The Font and Title font options. */

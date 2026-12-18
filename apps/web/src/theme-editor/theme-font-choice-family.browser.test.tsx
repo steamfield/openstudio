@@ -120,7 +120,10 @@ test('font family validation refuses bundled and unsafe names with a valid near 
   for (const [value, error] of [
     ['', invalidFamily],
     ['Herald;', invalidFamily],
-    ['Inter', '“Inter” is a font OpenStudio already includes. Name the uploaded font differently.'],
+    ...['Inter', 'Schibsted Grotesk Variable', 'schibsted grotesk'].map((name) => [
+      name,
+      `“${name}” is a font OpenStudio already includes. Name the uploaded font differently.`,
+    ]),
   ]) {
     await family.fill(value);
     await expectNotices(studio, [error, 'Unsaved changes']);
