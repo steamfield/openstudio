@@ -5,6 +5,8 @@
  */
 import type { DataRow, EncodingChannel } from '@opendata-ai/openchart-core';
 import { encodingRows } from './composition';
+import { isPlainObject } from './project-format/fields';
+import { readDate } from './reading/dates';
 import type { SupportedSpec } from './spec-kind';
 
 export interface AnnualCheck {
@@ -73,13 +75,13 @@ interface LineChannels {
 }
 
 function lineChannels(spec: SupportedSpec): LineChannels | undefined {
-  if (!isObject(spec) || 'type' in spec) return undefined;
+  if (!isPlainObject(spec) || 'type' in spec) return undefined;
   const mark = (spec as { mark?: unknown }).mark;
-  const kind = typeof mark === 'string' ? mark : isObject(mark) ? mark.type : undefined;
-  if (kind !== 'line' || !isObject(spec.encoding)) return undefined;
+  const kind = typeof mark === 'string' ? mark : isPlainObject(mark) ? mark.type : undefined;
+  if (kind !== 'line' || !isPlainObject(spec.encoding)) return undefined;
   const { x, y, color, detail, strokeDash, facet, row, column } = spec.encoding;
   const groups = [color, detail, strokeDash, facet, row, column].flatMap((channel) =>
-    isObject(channel) && typeof channel.field === 'string' ? [channel.field] : [],
+    isPlainObject(channel) && typeof channel.field === 'string' ? [channel.field] : [],
   );
   return {
     x: fieldChannel(x),
@@ -89,7 +91,7 @@ function lineChannels(spec: SupportedSpec): LineChannels | undefined {
 }
 
 function fieldChannel(channel: unknown): EncodingChannel | undefined {
-  return isObject(channel) && typeof channel.field === 'string' && channel.field
+  return isPlainObject(channel) && typeof channel.field === 'string' && channel.field
     ? (channel as unknown as EncodingChannel)
     : undefined;
 }
@@ -100,8 +102,8 @@ function annualCheck(spec: SupportedSpec, withheld: ReadonlySet<string>): Annual
   const { x, y, groups } = channels;
   if (!x || !y) return { message: MESSAGES.noAxis, gaps: [] };
   const hidden = new Set(withheld);
-  for (const [name, meta] of Object.entries(isObject(spec.fields) ? spec.fields : {}))
-    if (isObject(meta) && meta.role === 'identity') hidden.add(name);
+  for (const [name, meta] of Object.entries(isPlainObject(spec.fields) ? spec.fields : {}))
+    if (isPlainObject(meta) && meta.role === 'identity') hidden.add(name);
   const transform: unknown = (spec as { transform?: unknown }).transform;
   if (transform !== undefined && !Array.isArray(transform))
     return { message: MESSAGES.unreadable, gaps: [] };
@@ -123,7 +125,7 @@ function mentions(value: unknown, fields: ReadonlySet<string>): boolean {
     return false;
   }
   if (Array.isArray(value)) return value.some((item) => mentions(item, fields));
-  if (isObject(value))
+  if (isPlainObject(value))
     return Object.entries(value).some(
       ([key, item]) => mentions(key, fields) || mentions(item, fields),
     );
@@ -142,7 +144,7 @@ interface Series {
 function seriesGaps(rows: DataRow[], x: string, y: string, groups: string[]): AnnualCheck {
   const series = new Map<string, Series>();
   for (const row of rows) {
-    if (!isObject(row)) continue;
+    if (!isPlainObject(row)) continue;
     const at = row[x];
     if (at === null || at === undefined || at === '') continue;
     const parsed = yearOf(at);
@@ -214,8 +216,6 @@ function missingRanges(years: Set<number>): [number, number][] {
   return ranges;
 }
 
-const YEAR_TEXT = /^(\d{4})((?:-\d{2}(?:-\d{2}(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?)?)?)$/;
-
 /** A whole year number, a four-digit year or an ISO date, read without a time zone. */
 function yearOf(value: unknown): { year: number; rest: string } | undefined {
   if (typeof value === 'number')
@@ -223,10 +223,11 @@ function yearOf(value: unknown): { year: number; rest: string } | undefined {
       ? { year: value, rest: '' }
       : undefined;
   if (typeof value !== 'string') return undefined;
-  const match = YEAR_TEXT.exec(value.trim());
-  if (!match) return undefined;
-  const year = Number(match[1]);
-  return year >= MIN_YEAR ? { year, rest: match[2] } : undefined;
+  const text = value.trim();
+  const pattern = text.length === 4 ? 'YYYY' : text.length === 7 ? 'YYYY-MM' : 'ISO';
+  if (!readDate(text, pattern)) return undefined;
+  const year = Number(text.slice(0, 4));
+  return year >= MIN_YEAR ? { year, rest: text.slice(4) } : undefined;
 }
 
 function observed(value: unknown): boolean {
@@ -245,8 +246,4 @@ function joinList(items: string[]): string {
   return items.length < 2
     ? (items[0] ?? '')
     : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

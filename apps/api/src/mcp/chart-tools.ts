@@ -1,4 +1,5 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
+import { checkAnnual, lineSpacing } from '@openstudio/core/annual-continuity';
 import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
 import { withheldColumns } from '@openstudio/core/assistant/withheld';
 import { measureSummary } from '@openstudio/core/chart-types/measure';
@@ -104,13 +105,27 @@ export async function listCharts(input: unknown, context: ToolContext): Promise<
   }
 }
 
+function continuitySummary(project: StudioProject, annual: boolean): string {
+  const spacing = lineSpacing(project.spec);
+  if (!annual) return spacing ?? '';
+  const { message, gaps } = checkAnnual(project.spec, withheldColumns(project).rows);
+  return [spacing, message, ...gaps].filter(Boolean).join('\n');
+}
+
 export async function readChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
   try {
     const id = isPlainObject(input) && typeof input.id === 'string' ? input.id : undefined;
     const target = resolveChartId({ id }, context);
     const { project, revision } = await readLiveChart(context, target);
-    if (isPlainObject(input) && typeof input.stepId === 'string')
+    const annual = isPlainObject(input) && input.annual === true;
+    if (isPlainObject(input) && typeof input.stepId === 'string') {
+      if (annual)
+        return {
+          ...textResult('To check annual observations on the base chart, omit stepId.'),
+          isError: true,
+        };
       return stepDetail(requireCurrentRows(project), input.stepId, target, revision);
+    }
     const built = buildAssistantContext(project, { sendRows: true });
     if (built.preparationProblem)
       return textResult(
@@ -124,6 +139,7 @@ export async function readChart(input: unknown, context: ToolContext): Promise<C
       renderContext(built, 'mcp'),
       themeSummary(project),
       tableSummary(project),
+      continuitySummary(project, annual),
       publicationSummary(project),
       geographySummary(project) ?? '',
       `Revision: ${revision}`,

@@ -1,0 +1,48 @@
+/** An annual check reads the plotted series. Only adding the note edits the document. */
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
+import { expect, test } from 'vitest';
+import { expectUndo, readChartDocument } from '../../../test/refine-controls';
+import { renderStudio } from '../../../test/studio';
+
+const rows = 'year,company,revenue\n2019,Maryland,3\n2021,Maryland,6\n2019,Utah,4\n2021,Utah,9';
+const gap = 'Maryland is missing 2020. Utah is missing 2020.';
+
+test('Checking annual observations from the keyboard lists each gap without editing the chart', async () => {
+  const studio = await renderStudio({ project: refineProject('line', rows) });
+  await expect
+    .element(studio.getByText('Horizontal spacing follows elapsed time.', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.getByText('Maryland is missing 2020.', { exact: true }))
+    .not.toBeInTheDocument();
+  const check = studio.getByRole('button', { name: 'Check for missing years' });
+  ((await check.findElement()) as HTMLElement).focus();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect
+    .element(studio.getByText('Maryland is missing 2020.', { exact: true }))
+    .toBeVisible();
+  await expect.element(studio.getByText('Utah is missing 2020.', { exact: true })).toBeVisible();
+  await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+});
+
+test('Adding the disclosure preserves the authored footer, rows and settings through Undo', async () => {
+  const project = refineProject('line', rows);
+  project.spec.chrome = {
+    ...project.spec.chrome,
+    footer: { text: 'Survey.', style: { color: '#123456' } },
+  };
+  const studio = await renderStudio({ project });
+  const before = await readChartDocument(studio);
+  await studio.getByRole('button', { name: 'Check for missing years' }).click();
+  const add = studio.getByRole('button', { name: 'Add to chart notes' });
+  await add.click();
+  const text = `Survey.\n${gap}`;
+  await expectUndo(studio, `Set the notes to “Survey. ${gap}”`);
+  await expect.element(add).toBeDisabled();
+  expect(await readChartDocument(studio)).toEqual({
+    ...before,
+    chrome: { ...before.chrome, footer: { text, style: { color: '#123456' } } },
+  });
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect(await readChartDocument(studio)).toEqual(before);
+});

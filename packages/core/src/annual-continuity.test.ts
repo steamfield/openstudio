@@ -204,6 +204,11 @@ describe('checkAnnual', () => {
         'A series has more than one value in the same year, so the data was not checked.',
       ],
       [
+        'impossible calendar dates',
+        ['2019-02-30', '2021-02-30'],
+        'The horizontal values are not all years, so the annual check does not apply.',
+      ],
+      [
         'fractional numbers',
         [2019, 2019.5, 2021],
         'The horizontal values are not all years, so the annual check does not apply.',
