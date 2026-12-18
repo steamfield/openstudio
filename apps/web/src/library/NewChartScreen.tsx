@@ -11,7 +11,7 @@ import { type SheetChoice, useSheetChoice } from '../shared/SheetPicker';
 import { defaultTheme } from '../themes/theme-library';
 import { Notice } from '../ui';
 import { ImportBox } from './ImportBox';
-import { NewChartTopBar } from './NewChartTopBar';
+import { EditorWidthNote, NewChartTopBar } from './NewChartTopBar';
 import { importFormat, readChartImportFile, sheetProject } from './new-chart-import';
 import { PublicDataCard } from './PublicDataCard';
 import { SampleTiles } from './SampleTiles';
@@ -39,10 +39,6 @@ async function fileProject(
   return sheet && sheetProject(sheet, themes);
 }
 
-/** Shown below the editor's minimum width, before the author brings any data. */
-const EDITOR_WIDTH_NOTE =
-  'The chart editor needs a window at least 1024 pixels wide. In a narrower window it scrolls sideways.';
-
 /** Starts a new chart from the library and opens it on Data after it is saved. */
 export function NewChartScreen() {
   const { themes } = useThemeStore();
@@ -60,7 +56,7 @@ export function NewChartScreen() {
             Bring a table, search public data, or open a sample.
           </p>
         </header>
-        <p className="type-body text-ink-2 lg:hidden">{EDITOR_WIDTH_NOTE}</p>
+        <EditorWidthNote />
         {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
         <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
           <ImportBox

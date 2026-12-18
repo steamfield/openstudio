@@ -32,7 +32,7 @@ import { type DatasetSearchCache, useDatasetSearch } from '../opendata/use-datas
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { defaultTheme } from '../themes/theme-library';
 import { Button, Disclosure, Notice, TextField, Working } from '../ui';
-import { NewChartTopBar } from './NewChartTopBar';
+import { EditorWidthNote, NewChartTopBar } from './NewChartTopBar';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
 import { usePagePaste } from './use-page-paste';
 import { useStartChart } from './use-start-chart';
@@ -145,6 +145,7 @@ export function FindDataScreen({ query, cache }: FindDataScreenProps) {
           / Public data
         </nav>
         <h1 className="type-headline text-ink">Public data</h1>
+        <EditorWidthNote />
         {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
         <FindDataSearchForm
           text={text}
@@ -385,7 +386,7 @@ function FindDataResults({
   return (
     <>
       {current && (
-        <div className="flex min-h-80 flex-1 flex-col border-t border-line-strong max-lg:divide-y max-lg:divide-line-strong max-lg:*:w-full max-lg:*:border-l-0 lg:flex-row">
+        <div className="flex min-h-80 flex-1 flex-col border-t border-line-strong max-lg:divide-y max-lg:divide-line-strong lg:flex-row">
           <ListBox
             aria-label="Search results"
             selectionMode="single"

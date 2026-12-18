@@ -21,3 +21,13 @@ export function NewChartTopBar() {
     </LibraryTopBar>
   );
 }
+
+/** Shown below the editor's minimum width on both intake screens. */
+export function EditorWidthNote() {
+  return (
+    <p className="type-body text-ink-2 lg:hidden">
+      The chart editor needs a window at least 1024 pixels wide. In a narrower window it scrolls
+      sideways.
+    </p>
+  );
+}

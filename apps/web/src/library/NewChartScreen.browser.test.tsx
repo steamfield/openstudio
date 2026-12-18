@@ -398,6 +398,7 @@ test('below the editor width, public results stack above the chosen dataset and 
   });
   const studio = await renderStudio({ hash: '#/new/find?q=income', viewport: NARROW });
   const results = studio.getByRole('listbox', { name: 'Search results' });
+  await expect.element(studio.getByText(WIDTH_NOTE, { exact: true })).toBeVisible();
   await expect
     .element(results.getByRole('option').first())
     .toHaveAttribute('aria-selected', 'true');

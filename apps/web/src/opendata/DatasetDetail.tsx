@@ -59,7 +59,7 @@ export function DatasetDetail({ dataset, pending, disabled, failure, onUse }: Da
   return (
     <section
       aria-label="Dataset detail"
-      className="flex min-h-0 min-w-0 w-2/5 flex-col border-l border-line-strong"
+      className="flex min-h-0 min-w-0 flex-col border-line-strong lg:w-2/5 lg:border-l"
     >
       <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-6 py-5">
         <h2 className="type-headline-small text-ink">{dataset.name}</h2>
