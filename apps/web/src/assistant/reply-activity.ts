@@ -1,6 +1,7 @@
 /** Connects one run's provider events to the chart session that started it. */
 import type { ReplyOptions } from '@openstudio/assistant/loop';
-import type { Connection } from './assistant-session';
+import { editorAssistantTools } from '@openstudio/core/assistant/tools';
+import { outputCeiling } from './model-choice';
 import type { SessionHost } from './session-host';
 import { addUsage } from './session-usage';
 
@@ -11,11 +12,7 @@ export interface Activity {
   tool?: string;
 }
 
-/** The preview and all reply modes use the same catalog entry. */
-export function outputCeiling(connection: Connection) {
-  if (connection.state === 'connected')
-    return connection.models.find((model) => model.id === connection.model)?.maxOutputTokens;
-}
+const operations = new Set(editorAssistantTools().map((tool) => tool.name));
 
 /** Never put a model-supplied tool name or arguments into the live status. */
 function task(name: string) {
@@ -39,15 +36,22 @@ function task(name: string) {
     case 'chartType_choose':
       return 'Choosing a chart type';
     default:
-      return 'Checking a tool call';
+      return operations.has(name) ? 'Working on the chart' : 'Checking a tool call';
   }
 }
 
 /** Observes only the current run. A different chart, model or request invalidates late events. */
 export function observeReply(
-  host: Pick<SessionHost, 'state' | 'notify'>,
+  host: {
+    state: Pick<
+      SessionHost['state'],
+      'connection' | 'activity' | 'usage' | 'activeAbort' | 'conversation' | 'disposed'
+    >;
+    notify(): void;
+  },
   controller: AbortController,
   deliver: ReplyOptions['onEvent'],
+  settled?: ReplyOptions['onToolSettled'],
 ) {
   const { state, notify } = host;
   const conversation = state.conversation;
@@ -69,6 +73,13 @@ export function observeReply(
       state.activity = { ...state.activity, tool: task(name) };
       notify();
     },
+    onToolSettled(name: string, ok: boolean) {
+      if (!current() || !state.activity) return;
+      const { startedAt, round } = state.activity;
+      state.activity = { startedAt, round };
+      settled?.(name, ok);
+      notify();
+    },
     onEvent(event) {
       if (!current()) return;
       if (event.type === 'usage') {
@@ -76,5 +87,8 @@ export function observeReply(
         notify();
       } else deliver(event);
     },
-  } satisfies Pick<ReplyOptions, 'maxOutputTokens' | 'onTurnStart' | 'onToolStart' | 'onEvent'>;
+  } satisfies Pick<
+    ReplyOptions,
+    'maxOutputTokens' | 'onTurnStart' | 'onToolStart' | 'onToolSettled' | 'onEvent'
+  >;
 }

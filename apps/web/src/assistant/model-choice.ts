@@ -1,6 +1,8 @@
 /** Remembers the author's model choice separately for each provider. */
 import type { ProviderId } from '@openstudio/assistant/model-client';
 
+import type { Connection } from './assistant-session';
+
 const MODEL_CHOICE_KEY = 'openstudio.assistant.modelChoice';
 
 function readChoices(): Record<string, unknown> {
@@ -27,4 +29,10 @@ export function writeModelChoice(provider: ProviderId, model: string): void {
   } catch {
     // Storage is optional for remembering the choice across page loads.
   }
+}
+
+/** The preview and all reply modes use the same catalog entry. */
+export function outputCeiling(connection: Connection) {
+  if (connection.state === 'connected')
+    return connection.models.find((model) => model.id === connection.model)?.maxOutputTokens;
 }

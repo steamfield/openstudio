@@ -4,6 +4,7 @@ import type { JsonSchema } from './json-schema';
 
 const field = { type: 'string', minLength: 1, maxLength: 120 } as const;
 
+/** Shared sampling options for the preview and the reviewed query. */
 export const LINE_SAMPLE_SCHEMA: JsonSchema = {
   type: 'object',
   description:

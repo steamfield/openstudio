@@ -22,6 +22,7 @@ export function createFindDataRun(request: FindDataRequest) {
         | 'onEvent'
         | 'onTurnStart'
         | 'onToolStart'
+        | 'onToolSettled'
         | 'maxOutputTokens'
       > & {
         key: string;

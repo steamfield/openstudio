@@ -37,7 +37,7 @@ export function FindDataSteps({ steps, running, activity }: FindDataStepsProps) 
       ))}
       {running && (
         <li>
-          <ReplyActivity label="Checking the data" activity={activity} />
+          <ReplyActivity label={activity?.tool ?? 'Checking the data'} activity={activity} />
         </li>
       )}
     </ol>

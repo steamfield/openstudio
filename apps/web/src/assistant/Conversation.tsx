@@ -156,7 +156,7 @@ const Entry = memo(function Entry({
         <EndingNotice entry={entry} undoable={undoable} onRetry={onRetry} />
       )}
       {entry.status === 'running' && (
-        <ReplyActivity activity={activity} label={progress ?? 'Thinking'} />
+        <ReplyActivity activity={activity} label={activity?.tool ?? progress ?? 'Thinking'} />
       )}
       {(onUndo || onContinue) && (
         <div className="flex gap-2">

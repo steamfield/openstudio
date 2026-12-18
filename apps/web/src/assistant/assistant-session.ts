@@ -262,7 +262,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     persistRecord,
     stop,
     nextConnectAttempt,
-    observe: (controller, deliver) => observeReply(host, controller, deliver),
+    observe: (controller, deliver, settled) => observeReply(host, controller, deliver, settled),
     resetConversationForSwitch,
     effectiveRows,
     replyTarget,

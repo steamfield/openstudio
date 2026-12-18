@@ -37,6 +37,7 @@ export interface SessionHost {
   observe(
     controller: AbortController,
     deliver: Parameters<typeof observeReply>[2],
+    settled?: Parameters<typeof observeReply>[3],
   ): ReturnType<typeof observeReply>;
   persistRecord(): void;
   stop(): void;

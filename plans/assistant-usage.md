@@ -65,6 +65,8 @@ The editor shares its typed converter with MCP. Send compact, untrusted selected
 
 ## Log
 
+Final review accepted all six findings. Clear tool status on settlement and let a candidate title take precedence. Exercise unknown names and late callbacks directly through observeReply because an unlisted tool fails before React can paint and the loop suppresses events after an abort. Tests catch a broken active-run guard and raw names. Cover the public-data meter in the visible panel. Its separate transcript is covered by the existing find-data session tests. Move the ceiling lookup to model-choice and document the query exports.
+
 Lane c passed review. Fixed all three follow-ups. Date errors now identify row and column without echoing contents. Empty results and 5 MB refusals give query-specific guidance. A live query_sql response included envelope fields, so the strict input now also allows known response metadata and discards it on import. Expose the existing core downsample transform to MCP compute_rows, as the agent guide recommends.
 
 Visual check at 1280x900 and 1024x720, 320px and 280px widths, light and dark tokens. The meter wraps below the heading at minimum width. The clock and status fit alongside each other, all controls remain visible and the keyboard shortcut keeps focus.

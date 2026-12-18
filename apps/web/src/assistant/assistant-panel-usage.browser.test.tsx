@@ -3,10 +3,11 @@ import title from '@openstudio/assistant/test/recordings/openai/session-set-titl
 import { sseResponse } from '@openstudio/assistant/test/sse';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { openProviderMenu } from '../test/assistant';
-import { findDataKeys, renderFindDataSession, sendSessionFindData } from '../test/find-data';
+import { buildFindDataChart, findDataKeys, sendFindData } from '../test/find-data';
 import { stubFindDataModel } from '../test/network/models';
 import { textFrames } from '../test/organization-assistant';
 import { held, panel, replay } from './assistant-panel.test-support';
+import { openDataNetwork } from './find-data-panel.test-support';
 import { forgetKey } from './keys/vault';
 
 afterEach(() => forgetKey('custom'));
@@ -69,17 +70,14 @@ it('shows elapsed time for a silent request and lets Escape stop it outside IME 
     .toHaveTextContent('ExplainStoppedChanges so far are one undo step.');
 });
 
-it('includes public data usage without adding the search to the edit transcript', async () => {
+it('shows reported public data usage in the panel header', async () => {
   await findDataKeys();
   stubFindDataModel([() => sseResponse(textFrames('Try another year.', 800, 4))]);
-  const studio = await renderFindDataSession();
-  await sendSessionFindData(studio);
-  await expect.poll(() => studio.read().view.findData?.running).toBe(false);
-  expect(studio.read().view.usage).toEqual({
-    inputTokens: 800,
-    outputTokens: 4,
-    rounds: 1,
-    pricedRounds: 0,
-  });
-  expect(studio.read().view.transcript.entries).toEqual([]);
+  openDataNetwork();
+  const studio = await buildFindDataChart();
+  await sendFindData(studio);
+  await expect.element(studio.getByText('Try another year.', { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('status', { name: 'Conversation usage' }))
+    .toHaveTextContent('804 tokens');
 });

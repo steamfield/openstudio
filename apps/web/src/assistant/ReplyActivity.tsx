@@ -26,7 +26,7 @@ export function ReplyActivity({ label, activity }: { label: string; activity?: A
   return (
     <div className="type-caption flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
       <div className="min-w-0 flex-1 wrap-anywhere">
-        <Working label={activity?.tool ?? label} />
+        <Working label={label} />
       </div>
       {activity && activity.round > 1 && <span>Round {activity.round}</span>}
       {activity && <Elapsed startedAt={activity.startedAt} />}

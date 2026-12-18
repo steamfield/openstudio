@@ -27,8 +27,8 @@ import type { StudioProject } from '@openstudio/core/project';
 import { optionalChartRef } from '../shared/optional-chart-ref';
 import { REVISION_PRIVACY_COPY } from './assistant-copy';
 import type { Connection, SendContext, SentPreview } from './assistant-session';
+import { outputCeiling } from './model-choice';
 import { chatMode } from './open-data-revision';
-import { outputCeiling } from './reply-activity';
 
 /** Inputs needed to build the "See what is sent" preview without any API key. */
 export interface PreviewRequest {

@@ -40,8 +40,6 @@ import {
   tooLarge,
 } from './query-preview';
 
-export { IMPORT_ROW_LIMIT, PREVIEW_ROW_LIMIT } from './query-preview';
-
 /** Datasets `find_datasets` asks for per search phrase. */
 const DATASETS_PER_QUERY = 5;
 /** Sample values per column the model sees in search results. */

@@ -3,8 +3,11 @@ import type { HostToolOutcome } from '@openstudio/assistant/loop';
 import type { PreviewQueryInput } from '@openstudio/core/assistant/find-data';
 import type { QueryResult } from './client';
 
+/** Maximum rows shared with the provider. */
 export const PREVIEW_ROW_LIMIT = 50;
+/** Maximum rows the editor accepts in a public data plan. */
 export const IMPORT_ROW_LIMIT = 10_000;
+/** The same correction at preview and proposal time. */
 export const TOO_MANY_ROWS =
   'This query returns more than 10,000 rows. Aggregate it further (fewer categories, a coarser time grain) and propose again.';
 
@@ -17,10 +20,12 @@ export interface Preview {
   result: QueryResult;
 }
 
+/** Match SQL and typed parameters exactly within this run. */
 export function queryKey({ sql, params }: PreviewQueryInput) {
   return JSON.stringify([sql, params]);
 }
 
+/** Either a reported total or returned rows can prove the query is too large. */
 export function tooLarge(result: QueryResult) {
   return Math.max(result.rows.length, result.rowCount) > IMPORT_ROW_LIMIT;
 }

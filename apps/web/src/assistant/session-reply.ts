@@ -347,14 +347,15 @@ export function createSessionReply(host: ReplyHost) {
       },
       sendRows: host.effectiveRows(),
       signal: controller.signal,
-      ...host.observe(controller, (event) => {
-        if (!interrupted()) handleReplyEvent(replyId, event);
-      }),
-      onToolSettled(name, ok) {
-        if (state.disposed) return;
-        progress = progressAfterTool(name, ok);
-        host.notify();
-      },
+      ...host.observe(
+        controller,
+        (event) => {
+          if (!interrupted()) handleReplyEvent(replyId, event);
+        },
+        (name, ok) => {
+          progress = progressAfterTool(name, ok);
+        },
+      ),
     })
       .then(
         (result) => {

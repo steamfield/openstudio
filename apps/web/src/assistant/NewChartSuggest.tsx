@@ -165,7 +165,11 @@ export default function NewChartSuggest({
       {candidates.running && (
         <ReplyActivity
           activity={view.activity}
-          label={candidates.building ? `Building ${candidates.building}` : 'Suggesting charts'}
+          label={
+            candidates.building
+              ? `Building ${candidates.building}`
+              : (view.activity?.tool ?? 'Suggesting charts')
+          }
         />
       )}
       <div className="min-h-0 overflow-y-auto">
