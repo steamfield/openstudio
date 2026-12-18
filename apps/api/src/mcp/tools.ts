@@ -131,7 +131,16 @@ export const MCP_TOOLS: readonly McpTool[] = [
     name: 'read_chart',
     description:
       'Read the chart ID, revision, theme, settings, columns, prepared rows, recipe, publication scope and editor link before editing. Row samples exclude identity and hidden values. Supply stepId to read just one sequence destination and its referenced notes.',
-    inputSchema: z.strictObject({ ...target, stepId: z.string().min(1).optional() }),
+    inputSchema: z.strictObject({
+      ...target,
+      stepId: z.string().min(1).optional(),
+      annual: z
+        .boolean()
+        .optional()
+        .describe(
+          'For annual line charts only, check each series for missing years between observations. Omit stepId.',
+        ),
+    }),
     handler: readChart,
   },
   {

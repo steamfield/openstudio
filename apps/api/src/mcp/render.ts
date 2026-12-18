@@ -1,5 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { type Chrome, resolveTheme } from '@opendata-ai/openchart-core';
+import { ExportRequestError } from '@opendata-ai/openchart-vanilla';
 import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
 import {
   createFontMeasure,
@@ -7,7 +8,9 @@ import {
   type StaticFont,
   StaticPNGError,
 } from '@opendata-ai/openchart-vanilla/static-png';
+import { ProjectFormatError } from '@openstudio/core/errors';
 import type { StudioProject } from '@openstudio/core/project';
+import { measureFor } from '@openstudio/core/render-report/measure';
 import { type MeasureText, renderReport } from '@openstudio/core/render-report/report';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
 import { svgBounds } from '@openstudio/core/render-report/svg-bounds';
@@ -103,17 +106,12 @@ export async function pngResult(
   return { type: 'image', mimeType: 'image/png', data: btoa(binary) };
 }
 
-/** OpenChart omits the family argument for body text; restore the authored stack. */
-export function measureFor(spec: SupportedSpec, measure: MeasureText): MeasureText {
-  const family = resolveTheme(spec.theme).fonts.family;
-  return (text, size, weight, requested) => measure(text, size, weight, requested ?? family);
-}
-
 /** Pin the plot viewport while the output canvas includes any chrome growth. */
 function viewportSpec(spec: SupportedSpec, size: { width: number; height: number }): SupportedSpec {
   const next = structuredClone(spec);
+  // A table reads its width from the render options; v10 refuses width on a table spec.
   return 'type' in next && next.type === 'table'
-    ? { ...next, width: size.width }
+    ? next
     : { ...next, ...size, height: next.height ?? size.height };
 }
 
@@ -123,11 +121,20 @@ function drawSVG(
   dark: boolean,
   measure: MeasureText,
 ) {
-  const svg = renderStaticSVG(spec, {
-    ...size,
-    darkMode: dark ? 'force' : 'off',
-    measureText: measureFor(spec, measure),
-  });
+  // Reports and PNG exports also pass through this SVG draw. Translate a
+  // missing page color once, before any caller reports a file as available.
+  let svg: string;
+  try {
+    svg = renderStaticSVG(spec, {
+      ...size,
+      darkMode: dark ? 'force' : 'off',
+      measureText: measureFor(spec, measure),
+    });
+  } catch (error) {
+    if (error instanceof ExportRequestError && error.code === 'UNRESOLVED_PAINT')
+      throw new ProjectFormatError(error.message, { cause: error });
+    throw error;
+  }
   const table = tableOf(spec);
   const bounds = table ? verifyTableImage(table, size.width, svg) : svgBounds(svg);
   return { svg, bounds };

@@ -72,7 +72,7 @@ describe('color sources', () => {
 
   it.each([
     ['range', '#9d9d9d'],
-    ['area', '#1390a0'],
+    ['area', '#2278ae'],
   ] as const)('reads the rendered paint of a %s chart', (type, color) => {
     const chart = chartOf(refineProject(type).spec);
     if (!chart) throw new Error('Expected a chart');
@@ -85,7 +85,7 @@ describe('color sources', () => {
   ] as const)('reads the editable %s dots before decorative marks', (type) => {
     const chart = chartOf(refineProject(type).spec);
     if (!chart) throw new Error('Expected a chart');
-    expect(singleColorOf(chart)).toBe('#0a879e');
+    expect(singleColorOf(chart)).toBe('#0066a7');
     chart.mark = { type: type === 'dot' ? 'point' : 'lollipop', fill: '#ABCDEF' };
     expect(singleColorOf(chart)).toBe('#abcdef');
   });

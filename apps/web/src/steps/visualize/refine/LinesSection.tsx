@@ -8,6 +8,7 @@ import { seriesNames } from '@openstudio/core/series-style';
 import { useState } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, NumberField, Section, Segmented, Select } from '../../../ui';
+import { AnnualContinuity } from './AnnualContinuity';
 import { LINE_STYLE_OPTIONS } from './chart-options';
 
 /** Shows per-series settings, or one width for an ungrouped line. @throws Error When chart observations cannot be resolved. */
@@ -23,6 +24,7 @@ export function LinesSection({
   return (
     <Section title="Lines" meta={names.length ? `${names.length} lines, ${width}px` : `${width}px`}>
       <LineChoices chart={chart} operations={operations} />
+      <AnnualContinuity chart={chart} />
       {names.length ? (
         names.map((name) => <LineWidthField key={name} chart={chart} name={name} />)
       ) : (

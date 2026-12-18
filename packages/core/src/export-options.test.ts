@@ -1,4 +1,5 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { validateSpec } from '@opendata-ai/openchart-engine';
 import { expect, it } from 'vitest';
 import { rates, ratesTable } from '../test/fixtures/phase-3-projects';
 import { embedSlug } from './embed-folder';
@@ -93,10 +94,9 @@ it.each([
 });
 
 it('lets table rows determine height even for a fixed preset', () => {
-  expect(imageSpec(ratesTable, { ...DEFAULT_IMAGE_OPTIONS, size: { preset: 'social' } })).toEqual({
-    ...ratesTable,
-    width: 1200,
-  });
+  const spec = imageSpec(ratesTable, { ...DEFAULT_IMAGE_OPTIONS, size: { preset: 'social' } });
+  expect(validateSpec(structuredClone(spec)).errors).toEqual([]);
+  expect(spec).toEqual(ratesTable);
 });
 
 it('changes only the theme background for transparent output', () => {
@@ -196,4 +196,15 @@ it('uses the top-level chart title for every export when chrome has no title', (
     'top-level-title.png',
     'top-level-title',
   ]);
+});
+
+it('keeps shorthand palette colors in a transparent image or embed', () => {
+  const colors = ['#123456', '#abcdef'];
+  const spec = { ...rates, theme: { colors } };
+  const transparent = imageSpec(spec, { ...DEFAULT_IMAGE_OPTIONS, background: 'transparent' });
+  expect(validateSpec(structuredClone(transparent)).errors).toEqual([]);
+  expect(transparent).toEqual({
+    ...rates,
+    theme: { colors: { categorical: colors, background: 'transparent' } },
+  });
 });

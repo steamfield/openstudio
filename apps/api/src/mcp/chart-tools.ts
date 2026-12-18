@@ -1,4 +1,5 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
+import { checkAnnual, lineSpacing } from '@openstudio/core/annual-continuity';
 import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
 import { withheldColumns } from '@openstudio/core/assistant/withheld';
 import { measureSummary } from '@openstudio/core/chart-types/measure';
@@ -109,8 +110,15 @@ export async function readChart(input: unknown, context: ToolContext): Promise<C
     const id = isPlainObject(input) && typeof input.id === 'string' ? input.id : undefined;
     const target = resolveChartId({ id }, context);
     const { project, revision } = await readLiveChart(context, target);
-    if (isPlainObject(input) && typeof input.stepId === 'string')
+    const annual = isPlainObject(input) && input.annual === true;
+    if (isPlainObject(input) && typeof input.stepId === 'string') {
+      if (annual)
+        return {
+          ...textResult('To check annual observations on the base chart, omit stepId.'),
+          isError: true,
+        };
       return stepDetail(requireCurrentRows(project), input.stepId, target, revision);
+    }
     const built = buildAssistantContext(project, { sendRows: true });
     if (built.preparationProblem)
       return textResult(
@@ -119,11 +127,14 @@ export async function readChart(input: unknown, context: ToolContext): Promise<C
         `Revision: ${revision}`,
         chartLinkLine(context.origin, target),
       );
+    const check = annual ? checkAnnual(project.spec, withheldColumns(project).rows) : undefined;
+    if (check?.gaps.length) built.annualGaps = check.gaps;
     return textResult(
       `Chart: ${target}`,
       renderContext(built, 'mcp'),
       themeSummary(project),
       tableSummary(project),
+      [lineSpacing(project.spec), check?.message].filter(Boolean).join('\n'),
       publicationSummary(project),
       geographySummary(project) ?? '',
       `Revision: ${revision}`,

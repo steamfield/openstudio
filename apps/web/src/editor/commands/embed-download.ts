@@ -1,4 +1,5 @@
 /** Fetches the standalone runtime and packages the published chart with its fallback. */
+import { resolveTheme } from '@opendata-ai/openchart-core';
 import { compileTable } from '@opendata-ai/openchart-engine';
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import type { EmbedDocument } from '@openstudio/core/embed-document';
@@ -118,7 +119,9 @@ export async function makeEmbedFolder(
   const uploaded = await themeAssets(themes, project);
   const bundled = new Set([INTER_FONT]);
   const own = new Set(uploaded.fonts.map((font) => font.family.toLowerCase()));
-  for (const family of themeFamilies(chart.spec.theme)) {
+  // Sparse themes also inherit OpenChart's headline font. Package the faces the reader draws.
+  const { fonts: fontConfig, chrome } = resolveTheme(structuredClone(chart.spec.theme));
+  for (const family of themeFamilies({ fonts: fontConfig, chrome })) {
     // A theme's own faces of a bundled family replace the bundled face.
     if (own.has(family.toLowerCase())) continue;
     const font = Object.entries(BUNDLED_CHART_FONTS).find(

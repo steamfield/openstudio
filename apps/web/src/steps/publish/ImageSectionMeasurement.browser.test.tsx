@@ -106,18 +106,27 @@ test('An off-screen measurement failure logs once and Export image retries the s
     .toBeVisible();
 });
 
+// OpenChart also appends temporary text probes. Track only Studio's off-screen hosts.
+function trackImageHosts() {
+  const hosts: HTMLElement[] = [];
+  const append = document.body.append.bind(document.body);
+  const spy = vi.spyOn(document.body, 'append').mockImplementation((...nodes) => {
+    for (const node of nodes)
+      if (node instanceof HTMLElement && node.inert && node.classList.contains('studio-chart'))
+        hosts.push(node);
+    append(...nodes);
+  });
+  onTestFinished(() => spy.mockRestore());
+  return hosts;
+}
+
 test('A pending measurement keeps the previous caption and a new option cancels it', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   await expect.element(imageButton(studio)).toBeEnabled();
   const section = studio.getByRole('group', { name: 'Image', exact: true });
   const caption = section.getByText(/^\d+ by \d+ px$/);
   const previous = (await caption.findElement()).textContent;
-  const hosts: Node[] = [];
-  const append = document.body.append.bind(document.body);
-  const appendSpy = vi.spyOn(document.body, 'append').mockImplementation((...nodes) => {
-    for (const node of nodes) if (node instanceof Node) hosts.push(node);
-    append(...nodes);
-  });
+  const hosts = trackImageHosts();
   const ready = vi
     .spyOn(document.fonts, 'ready', 'get')
     .mockImplementation(() => new Promise(() => {}));
@@ -125,7 +134,6 @@ test('A pending measurement keeps the previous caption and a new option cancels 
   onTestFinished(() => {
     ready.mockRestore();
     log.mockRestore();
-    appendSpy.mockRestore();
   });
   await choose(studio, 'Size', 'Phone');
   await expect.element(caption).toHaveTextContent(previous ?? 'missing caption');
@@ -138,17 +146,11 @@ test('A pending measurement keeps the previous caption and a new option cancels 
 });
 
 test('Cancelling or timing out a draw releases its off-screen host', async () => {
-  const appended: Node[] = [];
-  const append = document.body.append.bind(document.body);
-  const spy = vi.spyOn(document.body, 'append').mockImplementation((...nodes) => {
-    for (const node of nodes) if (node instanceof Node) appended.push(node);
-    append(...nodes);
-  });
+  const appended = trackImageHosts();
   const ready = vi
     .spyOn(document.fonts, 'ready', 'get')
     .mockImplementation(() => new Promise(() => {}));
   onTestFinished(() => {
-    spy.mockRestore();
     ready.mockRestore();
     vi.useRealTimers();
   });
@@ -175,10 +177,7 @@ test('Cancelling or timing out a draw releases its off-screen host', async () =>
   await vi.advanceTimersByTimeAsync(10_000);
   await timeout;
   expect(appended.map((node) => node.isConnected)).toEqual([false, false]);
-  expect(appended.map((node) => (node instanceof HTMLElement ? node.style.width : ''))).toEqual([
-    '768px',
-    '768px',
-  ]);
+  expect(appended.map((node) => node.style.width)).toEqual(['768px', '768px']);
 });
 
 test('A render error disables image export and replaces its caption with the reason', async () => {
@@ -285,13 +284,7 @@ test('Leaving a chart with image fonts pending downloads nothing and shows no no
     release = () => resolve(document.fonts);
   });
   const ready = vi.spyOn(document.fonts, 'ready', 'get').mockReturnValue(fonts);
-  const hosts: Node[] = [];
-  const append = document.body.append.bind(document.body);
-  const appended = vi.spyOn(document.body, 'append').mockImplementation((...nodes) => {
-    hosts.push(...nodes.filter((node): node is Node => node instanceof Node));
-    append(...nodes);
-  });
-  onTestFinished(() => appended.mockRestore());
+  const hosts = trackImageHosts();
   const files = captureImages();
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   onTestFinished(() => {

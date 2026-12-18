@@ -54,8 +54,8 @@ test.each([
       'the Year and Rate columns, 2 rows. The Company and Label columns stay in this project.',
   },
   {
-    name: 'the engine ignores a transform entry',
-    spec: { ...line, transform: [{}] },
+    name: 'a filter reads an already plotted field',
+    spec: { ...line, transform: [{ filter: { field: 'Year', valid: true } }] },
     expected:
       'the Year and Rate columns, 2 rows. The Company and Label columns stay in this project.',
   },
@@ -189,8 +189,12 @@ test.each([
     csv: publicCsv,
   },
   {
-    name: 'an imported encoding contains a string in an unknown channel',
-    spec: { ...line, data: publicRows, encoding: { ...line.encoding, note: 'draft' } },
+    name: 'a fixed color has no source column',
+    spec: {
+      ...line,
+      data: publicRows,
+      encoding: { ...line.encoding, color: { value: '#345678' } },
+    },
     sentence: 'the Year and Rate columns, 2 rows.',
     csv: publicCsv,
   },

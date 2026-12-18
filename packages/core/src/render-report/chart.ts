@@ -1,6 +1,7 @@
 import {
   type ChartLayout,
   type ChartSpec,
+  cssTokenDefault,
   getRepresentativeColor,
   type LegendLayout,
   type Mark,
@@ -18,12 +19,22 @@ export function chromeReport(chrome: ResolvedChrome, measure?: MeasureText): Siz
       const element = chrome[part];
       if (!element) return [];
       const { text, style, maxWidth, maxLines } = element;
+      // Match the renderer's em defaults and authored pixel overrides when counting lines.
+      const em =
+        part === 'title' || part === 'eyebrow'
+          ? Number.parseFloat(cssTokenDefault(`--oc-${part}-tracking`, 'light'))
+          : 0;
+      const tracking = style.letterSpacing ?? em * style.fontSize;
+      const measureRun: MeasureText | undefined = measure
+        ? (run, size, weight, family) => measure(run, size, weight, family, 'normal', tracking)
+        : undefined;
+      const display = (element.prefix ?? '') + text;
       const lines = wrapText(
-        text,
+        part === 'eyebrow' ? display.toUpperCase() : display,
         style.fontSize,
         style.fontWeight,
         maxWidth,
-        measure,
+        measureRun,
         style.fontFamily,
       ).length;
       return [{ part, text, lines, truncated: maxLines !== undefined && lines > maxLines }];
@@ -221,5 +232,5 @@ export function chartReport(chart: ChartSpec, size: ReportSize, measure?: Measur
         : {}),
     })),
   };
-  return { report, altText: layout.a11y.altText, bounds: layout.dimensions };
+  return { report, altText: layout.a11y.altText };
 }

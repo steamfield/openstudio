@@ -45,7 +45,7 @@ describe('the pinned refine fields', () => {
     await userEvent.keyboard('{Enter}');
     await island.getByRole('button', { name: 'Undo: Set the title to “EnergyX”' }).click();
     await expect
-      .element(pinnedDrawing().getByText('Renewables reached 14% of the mix…', { exact: true }))
+      .element(pinnedDrawing().getByText('Renewables reached 14% of the mix in…', { exact: true }))
       .toBeVisible();
     expect(panelOf(island)).toEqual({
       ...END_PANEL,

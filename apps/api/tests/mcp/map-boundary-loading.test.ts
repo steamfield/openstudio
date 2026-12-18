@@ -375,6 +375,7 @@ test('read_chart and a table chart need no boundaries, so they work while every 
   ].map(([size, columns]) =>
     [
       size,
+      // With the headline's negative tracking, the starter title fits even at 320 px.
       'title: "What does your data show?"; 1 line',
       'Legend: none',
       `Table: 4 of 4 rows; columns ${columns}; phone overflow: no`,
@@ -406,6 +407,7 @@ test('read_chart and a table chart need no boundaries, so they work while every 
   expect(phone.content.slice(0, -1)).toEqual([{ type: 'text', text: phoneScope }]);
   const svg = textOf(phone);
   expect(/viewBox="([^"]+)"/.exec(svg)?.[1]).toBe('0 0 320 298.75');
+  expect(svg).toContain('>What does your data show?<');
   expect([...svg.matchAll(/data-column="([^"]+)"/g)].map((match) => match[1])).toEqual([
     'State',
     'State',

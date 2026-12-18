@@ -3,6 +3,7 @@ import { resolveTheme } from '@opendata-ai/openchart-core';
 import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import { newProject, type StudioProject } from '@openstudio/core/project';
+import { measureFor } from '@openstudio/core/render-report/measure';
 import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
 import { monthlyRates, springSequence } from '@openstudio/core/test/generate/sequence';
 import { saveChart } from '../../src/mcp/chart-target';
@@ -17,8 +18,8 @@ beforeAll(async () => {
 });
 
 test.each([
-  ['chart', undefined, { width: 600, height: 400 }, { width: 1200, height: 1082 }],
-  ['phone', 'phone', { width: 320, height: 400 }, { width: 640, height: 1065 }],
+  ['chart', undefined, { width: 600, height: 400 }, { width: 1200, height: 1085 }],
+  ['phone', 'phone', { width: 320, height: 400 }, { width: 640, height: 1067 }],
   ['social', 'social', { width: 1200, height: 630 }, { width: 1568, height: 823 }],
   ['custom', { width: 410, height: 290 }, { width: 410, height: 290 }, { width: 820, height: 580 }],
 ] as const)('render_chart %s matches the published image bytes and scaled viewport', async (name, size, dimensions, pixels) => {
@@ -54,13 +55,7 @@ test('render_chart SVG uses the same image derivation and real font measure', as
             width: 1200,
             height: 630,
             darkMode: 'off',
-            measureText: (text, size, weight, family) =>
-              render.measure(
-                text,
-                size,
-                weight,
-                family ?? resolveTheme(project.spec.theme).fonts.family,
-              ),
+            measureText: measureFor(project.spec, render.measure),
           },
         ),
       },
@@ -97,7 +92,7 @@ test.each(['table', 'map'] as const)('render_chart draws a saved %s', async (kin
     ...project,
     spec:
       'type' in project.spec && project.spec.type === 'table'
-        ? { ...project.spec, width: 500, pagination: false, search: false }
+        ? { ...project.spec, pagination: false, search: false }
         : { ...project.spec, width: 500, height: 400, chromeLayout: 'subtract' },
   };
   const { image } = await expectedPNG(sized, { width: 500, height: 400 });
@@ -204,6 +199,31 @@ test('a named picture refuses missing revisions and unknown step IDs without cha
   }
 });
 
+test('render_chart refuses a saved page CSS color with the paint to replace', async () => {
+  const { client, context, store } = fixture;
+  const id = 'page-color';
+  const branded = structuredClone(project);
+  if ('type' in branded.spec) throw new Error('Expected chart');
+  // A project file can carry a CSS variable that only a page stylesheet defines.
+  branded.spec.theme = { ...branded.spec.theme, colors: { categorical: ['var(--brand)'] } };
+  await saveChart(context, id, branded, { expectedRevision: null });
+  const before = await store.get(id);
+  for (const format of ['svg', 'png'] as const) {
+    const result = await client.callTool({ name: 'render_chart', arguments: { id, format } });
+    expect({ isError: result.isError, content: result.content }).toEqual({
+      isError: true,
+      content: [
+        {
+          type: 'text',
+          text: 'Static rendering cannot resolve /theme/colors/categorical/0 ("var(--brand)"): a standalone file has no page CSS. Use a concrete color, a fallback such as var(--brand, #1b7fa3), or a theme role such as var(--oc-text).',
+        },
+      ],
+    });
+  }
+  expect(await store.get(id)).toEqual(before);
+  expect(fixture.records.filter(({ level }) => level === 'error')).toEqual([]);
+});
+
 test('failed playback labels a static base and blocks even an unaffected sequence step', async () => {
   const { client, context, store } = fixture;
   const id = 'missing-series';
@@ -237,4 +257,18 @@ test('failed playback labels a static base and blocks even an unaffected sequenc
     ],
   });
   expect(await store.get(id)).toEqual(before);
+});
+
+test('the server measures tracked title text and tabular numbers with the requested face', () => {
+  const measure = measureFor(project.spec, render.measure);
+  const family = resolveTheme(project.spec.theme).fonts.family;
+  const title = 'Visits to the Central branch';
+  const headline = '"Schibsted Grotesk Variable", sans-serif';
+  expect([
+    measure(title, 26, 700, headline, undefined, -0.572),
+    measure('1111', 13, 400, undefined, 'tabular-nums'),
+  ]).toEqual([
+    render.measure(title, 26, 700, headline, undefined, -0.572),
+    render.measure('1111', 13, 400, family, 'tabular-nums'),
+  ]);
 });

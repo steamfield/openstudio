@@ -51,8 +51,12 @@ function drawn(render: ThemeRender) {
 }
 
 const LONGEST_LABEL = 'United Kingdom';
-/** The engine's default axis label size and weight, which none of the themes change. */
-const AXIS_SIZE = 12;
+/**
+ * Each render's axis label size: Broadsheet sets 12px, and the two theme files set
+ * none, so they take OpenChart's 13px default.
+ */
+const AXIS_SIZE: Record<string, number> = { broadsheet: 12, quarterly: 13, loud: 13 };
+/** The engine's default axis label weight, which none of the themes change. */
 const AXIS_WEIGHT = 400;
 
 const require = createRequire(import.meta.url);
@@ -71,10 +75,11 @@ const FACE_FILES: Record<string, { file: string; weight: number | [number, numbe
 function labelWidth(id: string): number {
   const face = FACE_FILES[id];
   const family = THEME_FACES[id];
-  if (!face || !family) throw new Error(`No face is listed for the ${id} theme.`);
+  const size = AXIS_SIZE[id];
+  if (!face || !family || !size) throw new Error(`No face is listed for the ${id} theme.`);
   const data = new Uint8Array(readFileSync(require.resolve(face.file)));
   const measure = createFontMeasure([{ family, weight: face.weight, data }]);
-  return measure(LONGEST_LABEL, AXIS_SIZE, AXIS_WEIGHT).width;
+  return measure(LONGEST_LABEL, size, AXIS_WEIGHT, family, 'tabular-nums').width;
 }
 
 /** Where the longest y label's right-aligned end sits, less its measured `width`: the label column's fixed inset. */
@@ -152,8 +157,9 @@ describe('the themes section', () => {
 
   it('lays each render out in its own face: Source Serif 4, Inter and Nunito', () => {
     const widths = renders.map((render) => labelWidth(render.id));
-    // The three faces set the label at different widths, so a render measured in the wrong one shows.
-    expect(new Set(widths.map((width) => width.toFixed(0))).size).toBe(3);
+    // The three faces set the label at different widths, so a render measured in the wrong one
+    // shows. Source Serif 4 at 12px and Nunito at 13px differ by about half a pixel.
+    expect(new Set(widths.map((width) => width.toFixed(1))).size).toBe(3);
     const insets = renders.map((render, index) => labelInset(render, widths[index] ?? 0));
     expect(insets[0]).toBeCloseTo(insets[1] ?? Number.NaN, 3);
     expect(insets[2]).toBeCloseTo(insets[1] ?? Number.NaN, 3);

@@ -7,7 +7,7 @@ import { shownMapWarnings } from './map-warnings';
 import type { MeasureText, ReportSize, SizeReport } from './report';
 
 export function tableReport(table: TableSpec, size: ReportSize, measure?: MeasureText) {
-  const spec = { ...structuredClone(table), width: size.width, height: size.height };
+  const spec = structuredClone(table);
   const layout = compileTable(spec, {
     width: size.width,
     height: size.height,
@@ -31,7 +31,7 @@ export function tableReport(table: TableSpec, size: ReportSize, measure?: Measur
       overflowsPhone: overflowsPhone(structuredClone(table)),
     },
   };
-  return { report, altText: layout.a11y.summary, bounds: undefined };
+  return { report, altText: layout.a11y.summary };
 }
 
 export function mapReport(
@@ -68,6 +68,5 @@ export function mapReport(
   return {
     report,
     altText: layout.a11y.altText,
-    bounds: { width: layout.width, height: layout.height },
   };
 }

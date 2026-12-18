@@ -59,9 +59,9 @@ export function DatasetDetail({ dataset, pending, disabled, failure, onUse }: Da
   return (
     <section
       aria-label="Dataset detail"
-      className="flex min-h-0 min-w-0 w-2/5 flex-col border-l border-line-strong"
+      className="flex min-h-0 min-w-0 flex-col border-line-strong lg:w-2/5 lg:border-l"
     >
-      <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-6 py-5">
+      <div className="grid min-h-0 flex-1 content-start wrap-anywhere gap-4 overflow-y-auto px-6 py-5">
         <h2 className="type-headline-small text-ink">{dataset.name}</h2>
         <div className="flex justify-between gap-3 type-body text-ink-2">
           <span>{dataset.agency ?? dataset.provider.toUpperCase()}</span>
@@ -78,9 +78,9 @@ export function DatasetDetail({ dataset, pending, disabled, failure, onUse }: Da
           {facts
             .filter(([, value]) => value)
             .map(([label, value]) => (
-              <div key={label} className="flex gap-4 type-body">
-                <dt className="w-24 text-muted">{label}</dt>
-                <dd className="flex items-center gap-2 text-ink">
+              <div key={label} className="flex min-w-0 gap-4 type-body">
+                <dt className="w-24 shrink-0 text-muted">{label}</dt>
+                <dd className="flex min-w-0 flex-wrap items-center gap-2 text-ink">
                   {value}
                   {label === 'Period' && dataset.periodYears && (
                     <CoverageBar

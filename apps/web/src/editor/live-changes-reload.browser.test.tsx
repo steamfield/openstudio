@@ -1,6 +1,7 @@
 /** Exercises how an outside write reloads the open chart: undo steps, focused fields, open dialogs, selection, fix previews and live typing. */
 import { parseProject } from '@openstudio/core/project';
 import { chartOf } from '@openstudio/core/spec-kind';
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { branchVisits } from '@openstudio/core/test/generate/branch-visits';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { dataTable } from '@openstudio/core/test/generate/tables-custom';
@@ -433,4 +434,24 @@ test('an outside edit invalidates an unanswered chart type warning', async () =>
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expectTooltip(studio, undo, /^Undo: change made outside the editor$/);
   expect(await studio.local?.readFile(path())).toEqual(pretty(newer));
+});
+
+test('a replacement does not inherit the previous source’s annual cadence', async () => {
+  const rows = 'year,company,revenue\n2019,Maryland,3\n2021,Maryland,6\n2019,Utah,4\n2021,Utah,9';
+  const studio = await renderStudio({ store: 'local', project: refineProject('line', rows) });
+  await studio.getByRole('button', { name: 'Check for missing years' }).click();
+  await expect.element(studio.getByText('Utah is missing 2020.', { exact: true })).toBeVisible();
+  await outsideWrite(studio, refineProject('line', `${rows}\n2020,Utah,5`));
+  const check = studio.getByRole('button', { name: 'Check for missing years' });
+  await expect.element(check).toHaveAttribute('aria-pressed', 'false');
+  await check.click();
+  await expect
+    .element(studio.getByText('1 of 2 series is missing years.', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.getByText('Maryland is missing 2020.', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.getByText('Utah is missing 2020.', { exact: true }))
+    .not.toBeInTheDocument();
 });

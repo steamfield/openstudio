@@ -9,7 +9,6 @@
  */
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { resolveTheme } from '@opendata-ai/openchart-core';
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import {
   createFontMeasure,
@@ -23,6 +22,7 @@ import {
   imageFileName,
   SIZE_PRESETS,
 } from '@openstudio/core/export-options';
+import { measureFor } from '@openstudio/core/render-report/measure';
 import { shippedData } from '@openstudio/core/shipped-data';
 import { builtInTheme } from '@openstudio/core/theme/built-in';
 import { parseTheme } from '@openstudio/core/theme/parse';
@@ -64,7 +64,7 @@ export const PNG_SCALE = DEFAULT_IMAGE_OPTIONS.scale;
 
 /**
  * The faces the build lays chart text out with and the PNG draws it in: Inter
- * (the default chart font), Newsreader, Source Serif 4 (Broadsheet's face) and
+ * (body), Schibsted Grotesk (headline), Newsreader, Source Serif 4 (Broadsheet's face) and
  * Nunito (the Loud theme's rounded face). Each family name is the one the themes'
  * stacks ask for, so the measure picks it.
  */
@@ -73,6 +73,11 @@ const FONT_FILES: readonly { family: string; weight: StaticFont['weight']; file:
   { family: 'Inter', weight: 500, file: '@fontsource/inter/files/inter-latin-500-normal.woff2' },
   { family: 'Inter', weight: 600, file: '@fontsource/inter/files/inter-latin-600-normal.woff2' },
   { family: 'Inter', weight: 700, file: '@fontsource/inter/files/inter-latin-700-normal.woff2' },
+  {
+    family: 'Schibsted Grotesk Variable',
+    weight: [400, 900],
+    file: '@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2',
+  },
   {
     family: 'Newsreader',
     weight: [200, 800],
@@ -120,13 +125,12 @@ export async function measuredSvg(
   project: StudioProject,
   options: StaticSvgOptions,
 ): Promise<string> {
-  const { measure } = await chartFonts();
-  const family = resolveTheme(project.spec.theme).fonts.family;
-  return staticSvg(project, {
-    ...options,
-    measureText: (text, size, weight, requested) =>
-      measure(text, size, weight, requested ?? family),
-  });
+  return staticSvg(project, { ...options, measureText: await chartMeasure(project) });
+}
+
+/** The same real font metrics for a single file or a set of responsive stills. */
+export async function chartMeasure(project: StudioProject) {
+  return measureFor(project.spec, (await chartFonts()).measure);
 }
 
 /**

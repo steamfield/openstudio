@@ -59,5 +59,5 @@ it('accounts for stacked panels once even when the figure grows beyond the layou
       },
       320,
     ),
-  ).toEqual({ input: 400, output: 995 });
+  ).toEqual({ input: 400, output: 996 });
 });

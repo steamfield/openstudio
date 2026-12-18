@@ -35,7 +35,8 @@ async function expectTheme(
   await document.fonts.ready;
   await expect
     .poll(
-      () => document.fonts.check(theme ? '24px "Source Serif 4"' : '24px "Inter Variable"'),
+      () =>
+        document.fonts.check(theme ? '24px "Source Serif 4"' : '24px "Schibsted Grotesk Variable"'),
       RENDERED_DOWNLOAD,
     )
     .toBe(true);
@@ -44,7 +45,7 @@ async function expectTheme(
       async () => getComputedStyle(await heading.findElement()).fontFamily.split(',')[0],
       RENDERED_DOWNLOAD,
     )
-    .toBe(theme ? '"Source Serif 4"' : '"Inter Variable"');
+    .toBe(theme ? '"Source Serif 4"' : '"Schibsted Grotesk Variable"');
   await expect
     .poll(async () => {
       const project = await savedProject();

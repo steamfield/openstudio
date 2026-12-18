@@ -65,7 +65,7 @@ test('the walkthrough hydrates when scrolled to, plays, and moves nothing below 
   await expect(
     walkthrough
       .getByRole('region', { name: 'Chart', exact: true })
-      .getByText(/Student rides follow the\s*semester/),
+      .getByText(/Student rides\s*follow\s*the\s*semester/),
   ).toBeVisible();
   await expect(page.getByRole('list', { name: `Steps: ${FIRST_CHART_TITLE}` })).toBeHidden();
   const seen = await below.evaluate((watch) => watch.stop());

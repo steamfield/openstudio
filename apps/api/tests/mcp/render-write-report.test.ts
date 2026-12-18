@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { resolveTheme } from '@opendata-ai/openchart-core';
 import { newProject, parseProject, type StudioProject } from '@openstudio/core/project';
 import { formatReport } from '@openstudio/core/render-report/format';
+import { measureFor } from '@openstudio/core/render-report/measure';
 import { renderReport } from '@openstudio/core/render-report/report';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
@@ -27,8 +27,10 @@ const shortTitle =
   'phone · Layout input 320 x 300 px (fixed). SVG 320 x 326.15 px. Browser PNG at 1x 320 x 326 px. MCP PNG 640 x 652 px.';
 
 function revenueReport(project: StudioProject, phone = wrappedTitle) {
-  const report = renderReport(project, reportSizes(project), (text, size, weight, family) =>
-    render.measure(text, size, weight, family ?? resolveTheme(project.spec.theme).fonts.family),
+  const report = renderReport(
+    project,
+    reportSizes(project),
+    measureFor(project.spec, render.measure),
   );
   report.sizes[0].image =
     'chart · Layout input 500 x 300 px (fixed). SVG 500 x 345.9 px. Browser PNG at 1x 500 x 345 px. MCP PNG 1000 x 692 px.';
@@ -120,7 +122,7 @@ test('create_chart inherits the measured report and PNG from writeResult', async
       'title: "Created"; 1 line',
       'x axis: "0", "0.5", "1", "1.5", "2", "2.5", "3", "3.5", "4"',
       'y axis: "A", "B"',
-      'Series "Series" #1390a0: 2 marks; labels 2 drawn, 0 hidden',
+      'Series "Series" #2278ae: 2 marks; labels 2 drawn, 0 hidden',
       'Legend: none',
       'Checks: none',
       '',
@@ -128,7 +130,7 @@ test('create_chart inherits the measured report and PNG from writeResult', async
       'title: "Created"; 1 line',
       'x axis: "0", "2", "4"',
       'y axis: "A", "B"',
-      'Series "Series" #1390a0: 2 marks; labels 2 drawn, 0 hidden',
+      'Series "Series" #2278ae: 2 marks; labels 2 drawn, 0 hidden',
       'Legend: none',
       'Checks: none',
     ].join('\n');
@@ -351,6 +353,54 @@ test('a PNG viewport refusal preserves the saved revision, project and complete 
         {
           type: 'text',
           text: `${expected.label}\n\nChart: chart-1\n\nRevision: 2\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${report}\n\nThe chart was saved, but its picture could not be rendered: Choose image dimensions that remain at least 1 px per side after scaling.`,
+        },
+      ],
+      isError: undefined,
+    });
+    const record = await fixture.store.get('chart-1');
+    if (!record) throw new Error('Missing saved chart');
+    expect({ revision: record.meta.revision, project: parseProject(record.body) }).toEqual({
+      revision: 2,
+      project: expected.project,
+    });
+    expect(fixture.records.filter(({ level }) => level === 'error')).toEqual([]);
+  } finally {
+    await fixture.client.close();
+  }
+});
+
+test('a saved page CSS color keeps the write and names the paint the picture cannot resolve', async () => {
+  const { applyOperation } = await import('@openstudio/core/operations/apply');
+  const fixture = await mcpClient({ era: 'modern', render });
+  // A project file can carry a CSS variable that only a page stylesheet defines.
+  const branded = structuredClone(project);
+  if ('type' in branded.spec) throw new Error('Expected chart');
+  branded.spec.theme = {
+    ...branded.spec.theme,
+    colors: { categorical: ['var(--brand)', '#123456', '#654321', '#0b4c39', '#83628d'] },
+  };
+  const call: Parameters<typeof applyOperation>[1] = {
+    name: 'document.rename',
+    input: { title: 'Saved despite the picture' },
+  };
+  try {
+    await saveChart(fixture.context, 'chart-1', branded, { expectedRevision: null });
+    const expected = applyOperation(branded, call, fixture.context);
+    if (!expected.ok) throw new Error(expected.message);
+    const result = await fixture.client.callTool({
+      name: 'change_chart',
+      arguments: { id: 'chart-1', operations: [call] },
+    });
+    const reason =
+      'Static rendering cannot resolve /theme/colors/categorical/0 ("var(--brand)"): a standalone file has no page CSS. Use a concrete color, a fallback such as var(--brand, #1b7fa3), or a theme role such as var(--oc-text).';
+    const report = revenueReport(expected.project);
+    report.sizes[0].image = `chart (500 x 300 px check viewport). Image unavailable. ${reason}`;
+    report.sizes[1].image = `phone (320 x 300 px check viewport). Image unavailable. ${reason}`;
+    expect({ content: result.content, isError: result.isError }).toEqual({
+      content: [
+        {
+          type: 'text',
+          text: `${expected.label}\n\nChart: chart-1\n\nRevision: 2\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${formatReport(report)}\n\nThe chart was saved, but its picture could not be rendered: ${reason}`,
         },
       ],
       isError: undefined,

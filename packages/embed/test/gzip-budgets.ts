@@ -7,14 +7,14 @@
  * Gzip bytes measured per file, keyed by the file's path without its content hash.
  * Measured on OpenChart 9.7.1: embed 770, chart 770, chart-export-gif 412, dist 20112,
  * export-gif 2031, map 406, openchart-vanilla 136, CSS 10256, simulation-worker 6466,
- * table 692, table-export 4237. chunk re-measured at 114177 on OpenChart 9.17.0 (map flow
- * lines).
+ * table 692, table-export 4237. Re-measured the shared renderer chunk and runtime on OpenChart 10.0.0-rc.1,
+ * including validation and migration of legacy inline documents.
  */
 export const MEASURED_GZIP_BYTES: Record<string, number> = {
   'embed.js': 770,
   'runtime/chart.js': 770,
   'runtime/chart-export-gif.js': 412,
-  'runtime/chunk.js': 114177,
+  'runtime/chunk.js': 126690,
   'runtime/dist.js': 20112,
   'runtime/export-gif.js': 2031,
   'runtime/map.js': 406,
@@ -22,7 +22,7 @@ export const MEASURED_GZIP_BYTES: Record<string, number> = {
   'runtime/openchart.css': 10256,
   // OpenChart 9.18.0 includes headless sequence preparation in the shared engine.
   // The player and controls are separate chunks in sequence downloads only.
-  'runtime/runtime.js': 290945,
+  'runtime/runtime.js': 323725,
   'runtime/sequence.js': 10092,
   'runtime/controls.js': 960,
   'runtime/simulation-worker.js': 6466,

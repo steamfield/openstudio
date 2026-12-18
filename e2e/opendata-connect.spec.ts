@@ -7,6 +7,7 @@ import { folderOf } from './support/embed';
 import { downloadOf, textOf } from './support/fixtures';
 import { openLibrary } from './support/library';
 import { exportAs } from './support/publish';
+import { pauseTimers } from './support/tabs';
 
 const key = `od_live_${'a1B2c3D4'.repeat(4)}`;
 const email = 'author@example.com';
@@ -139,6 +140,8 @@ test.describe('Same-tab redirect boundary: external connect page, built callback
     expect(saved).not.toContain(key);
     expect(saved).not.toContain('single-use-code');
     expect(saved).not.toContain(exchanges[0].code_verifier);
+    // An immediate reload used to lose the first import. The normal edit debounce cannot run.
+    await pauseTimers(page);
     await panel.getByRole('button', { name: 'Use this data', exact: true }).click();
     await expect(page.getByRole('grid', { name: 'Data editor' })).toBeVisible();
     await expect
@@ -147,6 +150,7 @@ test.describe('Same-tab redirect boundary: external connect page, built callback
 
     // Only the accepted result of this redirect should cross the reload into editable files.
     await expect(page.getByRole('banner').getByRole('status')).toHaveText('Saved');
+    await page.clock.resume();
     await page.reload();
     await expect(page.getByRole('grid', { name: 'Data editor' })).toBeVisible();
     const project = await downloadProject(page);

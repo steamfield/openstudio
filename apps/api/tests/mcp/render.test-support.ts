@@ -2,11 +2,11 @@
 import { expect } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import type { CallToolResult } from '@modelcontextprotocol/server';
-import { resolveTheme } from '@opendata-ai/openchart-core';
 import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
 import { renderStaticPNG, type StaticFont } from '@opendata-ai/openchart-vanilla/static-png';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import type { StudioProject } from '@openstudio/core/project';
+import { measureFor } from '@openstudio/core/render-report/measure';
 import { FONT_FILES } from '@openstudio/fonts';
 import { createRenderDeps } from '../../src/mcp/render';
 
@@ -41,16 +41,17 @@ export async function expectedPNG(
 ) {
   // Apply the preset before supplying a height. A host budget is not an authored height.
   const published = imageSpec(project.spec, { ...DEFAULT_IMAGE_OPTIONS, size: { preset } });
+  // A table takes its size from the render options only.
+  const table = 'type' in published && published.type === 'table';
   const spec = {
     ...published,
-    ...size,
+    ...(table ? {} : size),
     ...(fixed ? { chromeLayout: 'subtract' as const } : {}),
   };
   const svg = renderStaticSVG(structuredClone(spec), {
     ...size,
     darkMode: dark ? 'force' : 'off',
-    measureText: (text, size, weight, family) =>
-      render.measure(text, size, weight, family ?? resolveTheme(spec.theme).fonts.family),
+    measureText: measureFor(spec, render.measure),
   });
   const [, w, h] = /viewBox="0 0 ([^ ]+) ([^"]+)"/.exec(svg) ?? [];
   const width = Number(w),

@@ -115,7 +115,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           />
         </section>
       )}
-      <div className="min-h-0 flex-1 overflow-auto">{content}</div>
+      <div className="relative min-h-0 flex-1 overflow-auto">{content}</div>
     </div>
   );
 }

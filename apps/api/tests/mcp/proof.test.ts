@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
 import { saveChart } from '../../src/mcp/chart-target';
 import { mcpClient } from '../helpers/mcp-client';
 import { textOf } from '../helpers/mcp-results';
@@ -60,6 +60,41 @@ test('check_chart labels estimated sizes as viewports if rendering is unavailabl
       'Text widths are estimated. Sizes are check viewports only. File bounds are unavailable.',
     );
     expect(message).not.toMatch(/Browser PNG|MCP PNG|Layout input/);
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  'chart',
+  'map',
+])('a %s with unresolved paint reports unavailable files for both widths', async (kind) => {
+  const { context, client } = await mcpClient({ era: 'modern', render });
+  try {
+    const spec =
+      kind === 'chart'
+        ? revenueSpec
+        : referencePatterns.find((pattern) => pattern.id === 'map')?.spec;
+    if (!spec) throw Error('Missing map');
+    const project = newProject({
+      ...structuredClone(spec),
+      width: 600,
+      height: 360,
+      theme: { colors: { background: 'var(--brand)' } },
+    });
+    const id = 'page-color';
+    await saveChart(context, id, project, { expectedRevision: null });
+    const checked = await client.callTool({ name: 'check_chart', arguments: { id, revision: 1 } });
+    const reason =
+      'Static rendering cannot resolve /theme/colors/background ("var(--brand)"): a standalone file has no page CSS. Use a concrete color, a fallback such as var(--brand, #1b7fa3), or a theme role such as var(--oc-text).';
+    expect(
+      textOf(checked)
+        .split('\n')
+        .filter((line) => line.includes('Image unavailable.')),
+    ).toEqual([
+      `chart (600 x 360 px check viewport). Image unavailable. ${reason}`,
+      `phone (320 x 360 px check viewport). Image unavailable. ${reason}`,
+    ]);
   } finally {
     await client.close();
   }

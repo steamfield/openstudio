@@ -32,7 +32,7 @@ import { type DatasetSearchCache, useDatasetSearch } from '../opendata/use-datas
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { defaultTheme } from '../themes/theme-library';
 import { Button, Disclosure, Notice, TextField, Working } from '../ui';
-import { NewChartTopBar } from './NewChartTopBar';
+import { EditorWidthNote, NewChartTopBar } from './NewChartTopBar';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
 import { usePagePaste } from './use-page-paste';
 import { useStartChart } from './use-start-chart';
@@ -135,9 +135,9 @@ export function FindDataScreen({ query, cache }: FindDataScreenProps) {
       ? failure
       : '';
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex min-h-full flex-col lg:h-full">
       <NewChartTopBar />
-      <main className="mx-auto flex min-h-0 w-full max-w-300 flex-1 flex-col gap-5 px-8 py-8">
+      <main className="mx-auto flex min-h-0 min-w-0 w-full max-w-300 flex-1 flex-col gap-5 px-4 py-8 sm:px-8">
         <nav aria-label="Breadcrumb" className="type-caption text-muted">
           <a href="#/new" className="underline">
             New chart
@@ -145,6 +145,7 @@ export function FindDataScreen({ query, cache }: FindDataScreenProps) {
           / Public data
         </nav>
         <h1 className="type-headline text-ink">Public data</h1>
+        <EditorWidthNote />
         {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
         <FindDataSearchForm
           text={text}
@@ -385,7 +386,7 @@ function FindDataResults({
   return (
     <>
       {current && (
-        <div className="flex min-h-80 flex-1 border-t border-line-strong">
+        <div className="flex min-h-80 flex-1 flex-col border-t border-line-strong max-lg:divide-y max-lg:divide-line-strong lg:flex-row">
           <ListBox
             aria-label="Search results"
             selectionMode="single"
@@ -395,7 +396,7 @@ function FindDataResults({
             onSelectionChange={(keys) => {
               if (!pending && keys !== 'all') setSelected(String([...keys][0]));
             }}
-            className="min-h-0 w-3/5 overflow-y-auto outline-none focus-visible:focus-ring-inset"
+            className="min-h-0 overflow-y-auto max-lg:max-h-80 lg:w-3/5 outline-none focus-visible:focus-ring-inset"
           >
             {datasets.map((dataset) => (
               <DatasetRow key={dataset.ref} dataset={dataset} />

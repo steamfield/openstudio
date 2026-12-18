@@ -14,7 +14,15 @@ export function compactSpec(
   const compact = compactChartSpec(spec, height);
   if ('type' in compact) return compact;
   const pinned = height < REFINE_PHONE_HEIGHT;
-  if (pinned) compact.chrome = { ...compact.chrome, title: compactTitle(compact.chrome?.title, 1) };
+  if (pinned) {
+    compact.chrome = { ...compact.chrome, title: compactTitle(compact.chrome?.title, 1) };
+    // OpenChart's 13px ticks leave no room for the title at the 200px keyboard floor, and it
+    // drops the title to keep the plot.
+    compact.theme = {
+      ...compact.theme,
+      fonts: { ...compact.theme?.fonts, sizes: { ...compact.theme?.fonts?.sizes, axisTick: 12 } },
+    };
+  }
   const y = compact.encoding.y;
   if (y && 'field' in y) {
     y.axis = { ...y.axis, titleAngle: 0, titleAnchor: 'end' };

@@ -24,7 +24,7 @@ async function bins(studio: Studio) {
     ),
   ].sort();
 }
-const blue = ['#deebf7', '#c6dbef', '#6baed6', '#3182bd', '#08519c'];
+const blue = ['#e2eff5', '#b7d8ea', '#509bc5', '#2176a9', '#08456e'];
 const green = ['#e5f5e0', '#c7e9c0', '#74c476', '#31a354', '#006d2c'];
 function filled(colors: string[]) {
   return colors.map((color, index) => `${index}: ${color}`);
@@ -94,9 +94,19 @@ test('custom dark sequential stops preserve light colors and return to plain der
     .not.toBeInTheDocument();
   await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
   await expectNotices(studio, []);
-  await expectStoredTheme(await store(), copied, 3);
+  const plain = {
+    ...copied.config,
+    colors: {
+      ...colors,
+      sequential: { ...colors.sequential, blue: stops.map(({ light }) => light) },
+    },
+  };
+  await expectStoredTheme(await store(), { ...copied, config: plain }, 3);
   await preview.getByText('Dark', { exact: true }).click();
-  await expect.poll(() => bins(studio), RENDERED_DOWNLOAD).toEqual(filled(darkBins));
+  const derived = adaptTheme(resolveTheme(plain)).colors.sequential.blue;
+  await expect
+    .poll(() => bins(studio), RENDERED_DOWNLOAD)
+    .toEqual(filled([derived[0], derived[1], derived[3], derived[4], derived[5]]));
 });
 
 test('changing the default ramp preserves another ramp’s custom dark stops and names them in the picker', async () => {

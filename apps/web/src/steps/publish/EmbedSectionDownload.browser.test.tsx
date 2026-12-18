@@ -78,6 +78,7 @@ for (const kind of ['chart', 'map'] as const) {
         ...ordinary.map(({ path }) => path),
         'fonts/fonts.css',
         'fonts/font-1.woff2',
+        'fonts/font-2.woff2',
         'fallback.png',
       ]
         .map((path) => `rates-growth/${path}`)

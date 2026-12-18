@@ -10,6 +10,7 @@
  * so readers without JavaScript see what the script ends on. The frame enters as
  * `scale-in-media`.
  */
+import { chartMeasure } from '../../../lib/studio-export';
 import { dataCopy } from '../../../landing/data';
 import SectionHead from '../../shared/SectionHead.astro';
 import { endDataProject } from './data-state';
@@ -17,7 +18,8 @@ import { DataDemo } from './DataDemo';
 import { dataStills } from './data-stills';
 import '../../shared/chart-fonts';
 
-const stills = dataStills(endDataProject());
+const project = endDataProject();
+const stills = dataStills(project, await chartMeasure(project));
 ---
 
 <section id="data" class="landing-section" aria-labelledby="data-title">

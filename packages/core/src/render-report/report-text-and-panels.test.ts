@@ -26,7 +26,7 @@ it('formats a small chart as complete text in drawing order', () => {
   expect(
     formatReport(renderReport(newProject(spec), [size])),
   ).toBe(`Text widths are estimated. Sizes are check viewports only. File bounds are unavailable.
-Bar chart showing One region across 1 categories (1 data points)
+Bar chart showing One region across 1 category (1 data point)
 
 chart (640 x 360 px)
 title: "One region"; 1 line
@@ -35,7 +35,7 @@ x axis: "North"
 y axis: "0", "2", "4", "6", "8", "10", "12"
 Series "Series" #123456: 1 marks; labels 1 drawn, 0 hidden
 Legend: none
-Annotation 0: "Target"; x 580, y 155, 35 x 16 px
+Annotation 0: "Target"; x 580, y 154, 35 x 16 px
 Checks: none
 
 Palette flags:

@@ -9,6 +9,7 @@ import openSansURL from '@openstudio/fonts/files/OpenSans-Variable.woff2?url';
 import playfairDisplayURL from '@openstudio/fonts/files/PlayfairDisplay-Variable.woff2?url';
 import robotoURL from '@openstudio/fonts/files/Roboto-Variable.woff2?url';
 import robotoCondensedURL from '@openstudio/fonts/files/RobotoCondensed-Variable.woff2?url';
+import schibstedURL from '@openstudio/fonts/files/SchibstedGrotesk-Variable.woff2?url';
 import sourceSansURL from '@openstudio/fonts/files/SourceSans3-Variable.woff2?url';
 import serifURL from '@openstudio/fonts/files/SourceSerif4-Variable.woff2?url';
 import type { ThemeAssetFont } from './theme-library';
@@ -36,9 +37,16 @@ function entry(
 ) {
   return { face: { family, url, weight, style: 'normal' } as BundledChartFont, kind, stack };
 }
-/** The one record of the chart fonts OpenStudio ships, sans first. Each is a variable Latin subset from @fontsource-variable 5.3 (SIL OFL) with a face in `styles/app.css` and its license in `public/`; `fonts.browser.test.tsx` checks all three agree. Inter and Source Serif 4 keep the Clarity and Broadsheet stacks so those themes show their font by name. */
+/** The one record of the chart fonts OpenStudio ships, sans first. Each is a variable Latin subset from @fontsource-variable 5.3 (SIL OFL) with a face in `styles/app.css` and its license in `public/`; `fonts.browser.test.tsx` checks all three agree. Inter, Schibsted Grotesk and Source Serif 4 keep the Clarity and Broadsheet stacks so those themes show their font by name. */
 const CATALOG = [
   entry('Inter', interURL, '100 900', 'Sans', builtInTheme('clarity')?.config.fonts?.family),
+  entry(
+    'Schibsted Grotesk Variable',
+    schibstedURL,
+    '400 900',
+    'Sans',
+    builtInTheme('clarity')?.config.chrome?.title?.fontFamily,
+  ),
   entry('Roboto', robotoURL, '100 900', 'Sans'),
   entry('Open Sans', openSansURL, '300 800', 'Sans'),
   entry('Source Sans 3', sourceSansURL, '200 900', 'Sans'),
@@ -69,6 +77,8 @@ export const BUNDLED_CHART_FAMILIES: readonly string[] = Object.keys(BUNDLED_CHA
 export const RESERVED_UPLOAD_FAMILIES: readonly string[] = [
   'Inter Variable',
   'Inter',
+  // Only the registered name is bundled. Older uploads can use the shorter name.
+  'Schibsted Grotesk Variable',
   'Source Serif 4',
 ];
 /** The Font and Title font options. */

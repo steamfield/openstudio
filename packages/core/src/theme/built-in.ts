@@ -1,4 +1,4 @@
-/** The built-ins pin OpenChart 9.6.1's config settings, including both color schemes. */
+/** The built-ins pin OpenChart 10.0.0-rc.1's config settings, including both color schemes. */
 import { mergeThemeConfig, type ThemeConfig } from '@opendata-ai/openchart-core';
 import type { StudioTheme } from './types';
 
@@ -32,63 +32,70 @@ export const CLARITY_SNAPSHOT: Readonly<ThemeConfig> = deepFreeze({
   },
 });
 
-/** Explicit settings; these do not follow future engine defaults. */
-const CLARITY_CONFIG: ThemeConfig = {
+/** Explicit settings shared by every built-in; these do not follow future engine defaults. */
+const SHARED_CONFIG: ThemeConfig = {
   colors: {
     categorical: [
       {
-        light: '#0a879e',
-        dark: '#22d3ee',
+        light: '#0066a7',
+        dark: '#75c2f2',
       },
       {
-        light: '#bf7e1f',
-        dark: '#f9be78',
+        light: '#9b6d1d',
+        dark: '#fecf7e',
       },
       {
-        light: '#4170cb',
-        dark: '#6591e1',
+        light: '#0b4c39',
+        dark: '#1f9a7c',
       },
       {
-        light: '#b2417f',
-        dark: '#d771a4',
+        light: '#83628d',
+        dark: '#f8d6fa',
       },
       {
-        light: '#3ca368',
-        dark: '#6ebf8c',
+        light: '#4d5c1d',
+        dark: '#9bb272',
       },
       {
-        light: '#9c7bd2',
-        dark: '#bca1ed',
+        light: '#6e1957',
+        dark: '#af639d',
       },
     ],
     categoricalFill: [
       {
-        light: '#1390a0',
-        dark: '#72cedc',
+        light: '#2278ae',
+        dark: '#67b6e7',
       },
       {
-        light: '#b58245',
-        dark: '#f3c898',
+        light: '#b08652',
+        dark: '#fcc48e',
       },
       {
-        light: '#587fc8',
-        dark: '#7698d6',
+        light: '#06593f',
+        dark: '#449171',
       },
       {
-        light: '#bf6291',
-        dark: '#d281a8',
+        light: '#987e9c',
+        dark: '#eacff5',
       },
       {
-        light: '#57a072',
-        dark: '#82ba95',
+        light: '#5a6725',
+        dark: '#9aa35d',
       },
       {
-        light: '#9981c3',
-        dark: '#c2afe7',
+        light: '#6c345b',
+        dark: '#a16691',
       },
     ],
     sequential: {
-      blue: ['#deebf7', '#c6dbef', '#9ecae1', '#6baed6', '#3182bd', '#08519c'],
+      blue: [
+        { light: '#e2eff5', dark: '#d4e9f5' },
+        { light: '#b7d8ea', dark: '#afd6ee' },
+        { light: '#84bbd9', dark: '#84bbdb' },
+        { light: '#509bc5', dark: '#5095be' },
+        { light: '#2176a9', dark: '#367da9' },
+        { light: '#08456e', dark: '#1d6591' },
+      ],
       green: ['#e5f5e0', '#c7e9c0', '#a1d99b', '#74c476', '#31a354', '#006d2c'],
       orange: ['#fee6ce', '#fdd0a2', '#fdae6b', '#fd8d3c', '#e6550d', '#a63603'],
       purple: ['#efedf5', '#dadaeb', '#bcbddc', '#9e9ac8', '#756bb1', '#54278f'],
@@ -185,10 +192,10 @@ const CLARITY_CONFIG: ThemeConfig = {
     mono: '"JetBrains Mono", "Fira Code", "Cascadia Code", monospace',
     sizes: {
       title: 26,
-      subtitle: 14,
+      subtitle: 15,
       body: 13,
       small: 12,
-      axisTick: 12,
+      axisTick: 13,
       metricLabel: 11,
       metricValue: 22,
       endpointLabel: 13,
@@ -225,7 +232,7 @@ const CLARITY_CONFIG: ThemeConfig = {
     },
     title: {
       fontSize: 26,
-      fontWeight: 600,
+      fontWeight: 700,
       color: {
         light: '#09090b',
         dark: '#f7f8f8',
@@ -233,7 +240,7 @@ const CLARITY_CONFIG: ThemeConfig = {
       lineHeight: 1.15,
     },
     subtitle: {
-      fontSize: 14,
+      fontSize: 15,
       fontWeight: 400,
       color: {
         light: '#71717a',
@@ -273,7 +280,19 @@ const CLARITY_CONFIG: ThemeConfig = {
   borderRadius: 8,
   seriesStrategy: 'palette',
 };
-const BROADSHEET_CONFIG = mergeThemeConfig(CLARITY_CONFIG, {
+/**
+ * OpenChart's default headline face. A theme that names `fonts.family` draws its headline in that
+ * family, so Clarity names this one; the other built-ins keep their headline in their own family.
+ */
+const CLARITY_CONFIG = mergeThemeConfig(SHARED_CONFIG, {
+  chrome: {
+    title: {
+      fontFamily:
+        '"Schibsted Grotesk Variable", "Schibsted Grotesk", "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    },
+  },
+});
+const BROADSHEET_CONFIG = mergeThemeConfig(SHARED_CONFIG, {
   colors: {
     categorical: [
       {
@@ -368,7 +387,9 @@ const BROADSHEET_CONFIG = mergeThemeConfig(CLARITY_CONFIG, {
     family: '"Source Serif 4", Georgia, serif',
     sizes: {
       title: 24,
+      subtitle: 14,
       small: 11,
+      axisTick: 12,
     },
   },
   spacing: {
@@ -386,10 +407,13 @@ const BROADSHEET_CONFIG = mergeThemeConfig(CLARITY_CONFIG, {
       fontSize: 24,
       fontWeight: 700,
       color: {
-        light: '#09090b',
+        light: '#1a1714',
         dark: '#e9ebe6',
       },
       lineHeight: 1.18,
+    },
+    subtitle: {
+      fontSize: 14,
     },
     source: {
       fontSize: 11,
@@ -412,7 +436,7 @@ const BROADSHEET_CONFIG = mergeThemeConfig(CLARITY_CONFIG, {
   borderRadius: 0,
 });
 // Wire uses 12px axis labels to meet the engine's Publish check.
-const WIRE_CONFIG = mergeThemeConfig(CLARITY_CONFIG, {
+const WIRE_CONFIG = mergeThemeConfig(SHARED_CONFIG, {
   colors: {
     background: {
       light: '#ffffff',
@@ -445,6 +469,7 @@ const WIRE_CONFIG = mergeThemeConfig(CLARITY_CONFIG, {
       subtitle: 12,
       body: 11,
       small: 10,
+      axisTick: 12,
     },
   },
   spacing: {
@@ -456,14 +481,15 @@ const WIRE_CONFIG = mergeThemeConfig(CLARITY_CONFIG, {
   chrome: {
     eyebrow: {
       color: {
-        light: '#06b6d4',
+        light: '#0e7490',
         dark: '#06b6d4',
       },
     },
     title: {
       fontSize: 16,
+      fontWeight: 600,
       color: {
-        light: '#09090b',
+        light: '#171717',
         dark: '#ededed',
       },
       lineHeight: 1.25,
@@ -484,7 +510,7 @@ const WIRE_CONFIG = mergeThemeConfig(CLARITY_CONFIG, {
   },
   borderRadius: 2,
 });
-const HIGH_CONTRAST_CONFIG = mergeThemeConfig(CLARITY_CONFIG, {
+const HIGH_CONTRAST_CONFIG = mergeThemeConfig(SHARED_CONFIG, {
   colors: {
     categorical: [
       {

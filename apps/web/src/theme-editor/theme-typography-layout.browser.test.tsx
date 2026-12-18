@@ -29,7 +29,9 @@ test('a duplicated theme uses the uploaded title font while labels keep the body
   };
   const themes = await store();
   await expectStoredTheme(themes, original, 1);
-  await expect.element(select(studio, 'Title font')).toHaveTextContent('Same as body');
+  await expect
+    .element(select(studio, 'Title font'))
+    .toHaveTextContent('Schibsted Grotesk Variable');
   const bytes = await woff2Bytes();
   await studio.getByText('I may embed this font in published charts', { exact: true }).click();
   await drop(studio, [new File([new Uint8Array(bytes)], 'HeraldMono-Regular.woff2')]);
@@ -67,12 +69,16 @@ test('a duplicated theme uses the uploaded title font while labels keep the body
   reference.style.fontFamily = resolveTheme(original.config).fonts.family;
   document.body.append(reference);
   const body = getComputedStyle(reference).fontFamily;
+  reference.style.fontFamily = resolveTheme(original.config).chrome.title.fontFamily ?? '';
+  const headline = getComputedStyle(reference).fontFamily;
   reference.remove();
-  await expect.poll(families, RENDERED_DOWNLOAD).toEqual([body, body]);
+  await expect.poll(families, RENDERED_DOWNLOAD).toEqual([headline, body]);
   await choose(studio, 'Title font', 'Source Serif 4');
   await expect
     .poll(families, RENDERED_DOWNLOAD)
     .toEqual(['"Source Serif 4", Georgia, serif', body]);
+  await choose(studio, 'Title font', 'Schibsted Grotesk Variable');
+  await expect.poll(families, RENDERED_DOWNLOAD).toEqual([headline, body]);
   await choose(studio, 'Title font', 'Herald Mono');
   const family = '"Herald Mono", "Inter Variable", Inter, sans-serif';
   await expect.poll(families, RENDERED_DOWNLOAD).toEqual([family, body]);
@@ -130,7 +136,9 @@ test('a duplicated theme uses the uploaded title font while labels keep the body
   await expect.poll(families, RENDERED_DOWNLOAD).toEqual([body, body]);
   await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
   await expectNotices(studio, []);
-  await expectStoredTheme(themes, renamed, 4);
+  const sameAsBody = structuredClone(original);
+  delete sameAsBody.config.chrome?.title?.fontFamily;
+  await expectStoredTheme(themes, { ...renamed, config: sameAsBody.config }, 4);
   expect(await themeAssets(themes, withTheme(chart, renamed))).toEqual({
     fonts: [],
     missingFamilies: [],
@@ -142,7 +150,7 @@ test('a duplicated theme uses the uploaded title font while labels keep the body
   await expect.poll(families, RENDERED_DOWNLOAD).toEqual([body, body]);
   await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
   await expectNotices(studio, []);
-  await expectStoredTheme(themes, original, 5);
+  await expectStoredTheme(themes, sameAsBody, 5);
 });
 
 test('header and footer alignment update every chrome element and Left removes all six overrides', async () => {

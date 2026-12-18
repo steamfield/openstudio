@@ -1,5 +1,5 @@
 /** Table mounting, width-only resizing and authored default sort changes. */
-import type { TableSpec } from '@opendata-ai/openchart-core';
+import { adaptTheme, resolveTheme, type TableSpec } from '@opendata-ai/openchart-core';
 import { compileTable } from '@opendata-ai/openchart-engine';
 import { createTable } from '@opendata-ai/openchart-vanilla';
 import { tableOf } from '@openstudio/core/spec-kind';
@@ -27,7 +27,17 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
   let darkMode = options.darkMode;
   let search = '';
   const count = container.ownerDocument.createElement('div');
-  count.style.cssText = 'color:var(--oc-text-secondary);font-size:small';
+  count.style.fontSize = 'small';
+  // Tables expose no layout. Resolve the same authored theme and device preference
+  // for the search count and the embed's download link.
+  const colors = () => {
+    const theme = resolveTheme(structuredClone(current?.theme));
+    const dark =
+      darkMode === 'force' ||
+      (darkMode === 'auto' &&
+        container.ownerDocument.defaultView?.matchMedia('(prefers-color-scheme: dark)').matches);
+    return (dark ? adaptTheme(theme) : theme).colors;
+  };
   let readerChange: 'search' | 'navigation' | null = null;
   const mount = () => {
     search = '';
@@ -92,6 +102,7 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
           input.style.flex = '1 1 10em';
           input.style.minWidth = '0';
           count.textContent ||= matchingRows(current, search);
+          count.style.color = colors().neutral.secondary;
           input.after(count);
           // The built-in search announcement only counts rows on this page.
           const live = container.querySelector('[role="status"]');
@@ -108,7 +119,13 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
   redraws.observe(container, { childList: true });
   return {
     get drawn() {
-      return { kind: 'table' as const, instance: table };
+      return {
+        kind: 'table' as const,
+        instance: table,
+        get colors() {
+          return colors();
+        },
+      };
     },
     layout: null,
     update(spec, updateOptions) {

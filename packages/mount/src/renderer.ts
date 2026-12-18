@@ -1,6 +1,6 @@
 /** The loaded OpenChart renderer and its kind-specific lifecycle. */
 
-import type { ChartLayout } from '@opendata-ai/openchart-core';
+import type { ChartLayout, ResolvedTheme } from '@opendata-ai/openchart-core';
 import type { ChartInstance, GeoMapInstance, TableInstance } from '@opendata-ai/openchart-vanilla';
 import type { SequenceBinding } from '@opendata-ai/openchart-vanilla/sequence';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
@@ -9,7 +9,7 @@ import type { MountedVisualization, MountOptions } from './index';
 /** The OpenChart instance tagged for kind-specific export dispatch. */
 export type DrawnRenderer =
   | { kind: 'chart'; instance: ChartInstance }
-  | { kind: 'table'; instance: TableInstance }
+  | { kind: 'table'; instance: TableInstance; readonly colors: ResolvedTheme['colors'] }
   | { kind: 'map'; instance: GeoMapInstance };
 
 /** The shared lifecycle implemented by a loaded chart, table or map. */

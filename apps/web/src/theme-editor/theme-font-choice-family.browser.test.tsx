@@ -19,6 +19,7 @@ import {
 import { openTheme } from '../themes/theme-library';
 import {
   BUNDLED_OPTIONS,
+  bodyLabel,
   chooseFont,
   faces,
   familyStack,
@@ -30,16 +31,14 @@ import {
 test('choosing a bundled font loads its face, draws the sheet in it and saves its stack', async () => {
   const studio = await editor();
   const stack = '"Libre Franklin", Arial, sans-serif';
-  const title = studio
-    .getByRole('region', { name: 'Line preview', exact: true })
-    .getByText(/^Amazon pulls away/);
+  const label = bodyLabel(studio);
   await expect
-    .poll(async () => getComputedStyle(await title.findElement()).fontFamily, RENDERED_DOWNLOAD)
+    .poll(async () => getComputedStyle(await label.findElement()).fontFamily, RENDERED_DOWNLOAD)
     .not.toBe(stack);
   await chooseFont(studio, 'Libre Franklin');
   await expect.element(select(studio, 'Font')).toHaveTextContent('Libre Franklin');
   await expect
-    .poll(async () => getComputedStyle(await title.findElement()).fontFamily, RENDERED_DOWNLOAD)
+    .poll(async () => getComputedStyle(await label.findElement()).fontFamily, RENDERED_DOWNLOAD)
     .toBe(stack);
   await expect
     .poll(() => faces('Libre Franklin').map(({ status }) => status), RENDERED_DOWNLOAD)
@@ -121,7 +120,10 @@ test('font family validation refuses bundled and unsafe names with a valid near 
   for (const [value, error] of [
     ['', invalidFamily],
     ['Herald;', invalidFamily],
-    ['Inter', '“Inter” is a font OpenStudio already includes. Name the uploaded font differently.'],
+    ...['Inter', 'schibsted grotesk variable'].map((name) => [
+      name,
+      `“${name}” is a font OpenStudio already includes. Name the uploaded font differently.`,
+    ]),
   ]) {
     await family.fill(value);
     await expectNotices(studio, [error, 'Unsaved changes']);
@@ -129,7 +131,7 @@ test('font family validation refuses bundled and unsafe names with a valid near 
       .element(studio.getByRole('button', { name: 'Save theme', exact: true }))
       .toBeDisabled();
   }
-  await family.fill('Interstate Sans');
+  await family.fill('Schibsted Grotesk');
   await expectNotices(studio, ['Unsaved changes']);
   await expect
     .element(studio.getByRole('button', { name: 'Save theme', exact: true }))
@@ -178,11 +180,9 @@ test('opening a saved font theme draws only after the stored face is ready', asy
   await expect
     .poll(() => faces(), RENDERED_DOWNLOAD)
     .toEqual([{ family: 'Herald Mono', weight: '400', style: 'normal', status: 'loaded' }]);
-  const title = studio
-    .getByRole('region', { name: 'Line preview', exact: true })
-    .getByText(/^Amazon pulls away/);
+  const label = bodyLabel(studio);
   await expect
-    .poll(async () => getComputedStyle(await title.findElement()).fontFamily, RENDERED_DOWNLOAD)
+    .poll(async () => getComputedStyle(await label.findElement()).fontFamily, RENDERED_DOWNLOAD)
     .toBe(familyStack);
   await expectNotices(studio, []);
 });

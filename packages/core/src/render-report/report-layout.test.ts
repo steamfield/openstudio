@@ -69,6 +69,43 @@ it('reports every drawn legend entry at chart and phone sizes', () => {
   ]);
 });
 
+it('measures an uppercase eyebrow with its prefix but reports the authored words', () => {
+  const eyebrow = 'How incomes changed';
+  const project = newProject({
+    ...structuredClone(revenueSpec),
+    chrome: { eyebrow },
+    theme: { chrome: { eyebrow: { prefix: 'Report: ' } } },
+  });
+  const measure: MeasureText = (text, height) => ({
+    height,
+    width: [...text].reduce((width, c) => width + (/[A-Z]/.test(c) ? 13 : 7), 0),
+  });
+  expect(renderReport(project, sizes, measure).sizes.map(({ chrome }) => chrome)).toEqual([
+    [{ part: 'eyebrow', text: eyebrow, lines: 1, truncated: false }],
+    [{ part: 'eyebrow', text: eyebrow, lines: 2, truncated: false }],
+  ]);
+});
+
+it('counts the displayed prefix and authored letter spacing when a phone headline wraps', () => {
+  const title = 'Sales across 2025';
+  const project = newProject({
+    ...structuredClone(revenueSpec),
+    chrome: { title },
+    theme: { chrome: { title: { prefix: 'Report: ', letterSpacing: 4 } } },
+  });
+  // The 25 characters fit in one line at 10 px each. Only the prefixed and
+  // tracked headline needs a second line in the phone layout.
+  const measure: MeasureText = (text, height, ...options) => ({
+    height,
+    width: text.length * (10 + (options[3] ?? 0)),
+  });
+  const report = renderReport(project, sizes, measure);
+  expect(report.sizes.map(({ chrome }) => chrome)).toEqual([
+    [{ part: 'title', text: title, lines: 1, truncated: false }],
+    [{ part: 'title', text: title, lines: 2, truncated: false }],
+  ]);
+});
+
 it('wraps title text at each size and uses a supplied measurer', () => {
   const spec: ChartSpec = {
     ...structuredClone(revenueSpec),
@@ -119,7 +156,7 @@ it('counts labels hidden by collision separately from labels drawn', () => {
   const hidden = layout.marks.filter(
     (mark) => 'label' in mark && mark.label && !mark.label.visible,
   ).length;
-  expect([visible, hidden]).toEqual([5, 5]);
+  expect([visible, hidden]).toEqual([3, 7]);
   const series = renderReport(newProject(spec), [size]).sizes[0]?.series ?? [];
   expect(
     series.map(({ marks, labelsDrawn, labelsHidden }) => ({ marks, labelsDrawn, labelsHidden })),

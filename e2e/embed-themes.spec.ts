@@ -106,15 +106,20 @@ test('Dark embed serves its uploaded font and retains the editor drawing', async
   ).toEqual([
     `/${folder.slug}/fonts/font-1.woff2`,
     `/${folder.slug}/fonts/font-2.woff2`,
+    `/${folder.slug}/fonts/font-3.woff2`,
     `/${folder.slug}/fonts/fonts.css`,
   ]);
   expect(folder.files.get(`/${folder.slug}/fonts/fonts.css`)?.toString()).toBe(
     [
       '@font-face { font-family: "Inter"; font-weight: 100 900; font-style: normal; src: url("font-1.woff2") format("woff2"); font-display: swap; }',
-      '@font-face { font-family: "Herald Mono"; font-weight: 400; font-style: normal; src: url("font-2.woff2") format("woff2"); font-display: swap; }',
+      '@font-face { font-family: "Schibsted Grotesk Variable"; font-weight: 400 900; font-style: normal; src: url("font-2.woff2") format("woff2"); font-display: swap; }',
+      '@font-face { font-family: "Herald Mono"; font-weight: 400; font-style: normal; src: url("font-3.woff2") format("woff2"); font-display: swap; }',
     ].join('\n'),
   );
-  expect(folder.files.get(`/${folder.slug}/fonts/font-2.woff2`)).toEqual(await readFile(font));
+  expect(folder.files.get(`/${folder.slug}/fonts/font-2.woff2`)).toEqual(
+    await readFile(new URL('../packages/fonts/files/SchibstedGrotesk-Variable.woff2', import.meta.url)),
+  );
+  expect(folder.files.get(`/${folder.slug}/fonts/font-3.woff2`)).toEqual(await readFile(font));
   const origin = await serve(folder.files);
   const reader = await context.newPage();
   await reader.setViewportSize({ width: 768, height: 900 });
@@ -132,10 +137,16 @@ test('Dark embed serves its uploaded font and retains the editor drawing', async
       RENDERED_DOWNLOAD,
     )
     .toEqual(['loaded']);
+  // The face can be loaded one frame before the chart remeasures its axes.
+  await expect
+    .poll(async () => drift(drawing.texts, (await drawingOf(chart)).texts), RENDERED_DOWNLOAD)
+    .toEqual([]);
   const embedded = await drawingOf(chart);
-  expect([...new Set(embedded.texts.map(({ face }) => face))]).toEqual(['Herald Mono']);
+  expect([...new Set(embedded.texts.map(({ face }) => face))]).toEqual([
+    'Herald Mono',
+    'Schibsted Grotesk Variable',
+  ]);
   expect(embedded.texts).toHaveLength(drawing.texts.length);
-  expect(drift(drawing.texts, embedded.texts)).toEqual([]);
   expect(embedded.marks).toEqual(drawing.marks);
   expect(await chartBackground(chart)).toBe(background);
 });

@@ -60,6 +60,12 @@ Chart-to-chart composition and the suggestions under **What do you want to show?
 
 Map joins leave ambiguous observations uncolored and explain the join problem. A duplicate never silently wins. Missing observations remain distinct from measured zeroes. A choropleth or symbol map names one of four bundled boundary sets (world countries, US states, US counties, Europe countries) or an uploaded GeoJSON or TopoJSON file, and the editor matches a column of place names or codes to its regions. It shows what did not match and never guesses: it may offer a likely region as a button, but you assign a place to a region or leave it off. The editor does not geocode or infer a geography from place names. An upload is saved in the chart with each shape's drawing and up to five fields that could name a region, and is drawn in a projection chosen from the shapes' extent; a file that cannot make a map (too large, damaged, nested too deep, projected, with no polygons or no region names) is refused with what to change.
 
+### Check a line for missing years
+
+In **Visualize → Refine → Lines**, read how the horizontal axis spaces observations. A time axis shows elapsed time. A categorical axis spaces the labels equally.
+
+If you expect yearly data, choose **Check for missing years**. Studio checks the years between the first and last values of each series. A zero counts as a value. A blank does not. When the full list fits, **Add to chart notes** appends it to the existing notes in one undoable edit. The line keeps its spacing and the reader CSV keeps its original rows. Review the wording after updating the data. You can edit it under **Annotate → Text → Notes**.
+
 ## Timed chart sequences
 
 On a line chart with dates on X and a series field on color, open **Visualize → Layout → Appearance → Create sequence**. Choose Draw or Fade and set the intro duration. Press **Create**, then **Add step**. Highlight a range, focus on a line and fit its Y axis, zoom to dates with an optional point label, or return to the base chart. Each new step starts with the previous framing. Return clears the overrides.
@@ -79,6 +85,12 @@ The chart supports hover previews, pinning up to two observations, arrow-key nav
 Direct chart editing and observation inspection are separate modes. Entering **Edit chart elements** returns a temporal chart to all years before an edit can be committed. **Preview through year** filters only the preview; complete data stays editable and saved. SVG/PNG follow the displayed time window. The Publish CSV takes its rows from the full prepared dataset, and the JSON download retains the full spec. Editing on the Data step retains the composition used for image export.
 
 Suggestions on the Chart type tab use chosen field roles and deterministic rules. **Checks** on the Publish step offer measurable diagnostics and optional, undoable fixes, each shown in **Review the improvement** before it is applied. A patch is guarded against a later document edit. Geometry review covers Cartesian charts; map/table checks and a complete editorial or accessibility audit still require author judgment.
+
+## Opening older charts with OpenChart 10
+
+Studio keeps the rows and the settings you supplied. OpenChart 10 changes the default type sizes, series colors and label placement. Check wrapping, annotation positions and small-screen exports before republishing. A chart that uses the default Clarity look picks up the new headline and palette. A chart with an older saved theme keeps those settings until you choose to update it.
+
+Studio repairs recognized older options when you open a project. If a file contains a setting it cannot interpret, the error names the field. Check the spelling and move the setting to the supported location in a copy of the file. A color that depends on a page variable also needs a fallback such as `var(--brand, #1b7fa3)` for standalone rendering.
 
 ## Save, recover and export
 

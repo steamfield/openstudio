@@ -11,6 +11,7 @@ import type {
   MarkEvent,
   ReaderSelection,
   ResolvedChrome,
+  ResolvedTheme,
   SequenceSpec,
 } from '@opendata-ai/openchart-core';
 import type {
@@ -80,6 +81,8 @@ export interface DrawnChrome {
 /** A visualization drawn into a container. */
 export interface MountedVisualization {
   readonly kind: 'chart' | 'table' | 'map';
+  /** Colors for reader controls outside the renderer, or null before a draw. */
+  readonly colors: ResolvedTheme['colors'] | null;
   /** The drawn chart's layout for the design review; null for tables, maps and before a draw. */
   readonly layout: ChartLayout | null;
   readonly sequence?: ChartSequenceController | null;
@@ -209,6 +212,10 @@ export function mountVisualization(
   }
   const visualization: MountedVisualization = {
     kind,
+    get colors() {
+      const drawn = renderer?.drawn;
+      return drawn?.kind === 'table' ? drawn.colors : (drawn?.instance.layout.theme.colors ?? null);
+    },
     get sequence() {
       const drawn = renderer?.drawn;
       return drawn?.kind === 'chart' ? drawn.instance.sequence : null;

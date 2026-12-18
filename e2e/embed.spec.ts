@@ -141,7 +141,8 @@ test('No-script page displays the downloaded fallback and its complete alt text'
       width: 1536,
       height: Math.floor(folder.paperHeight * 2),
       cssWidth: 768,
-      cssHeight: Math.ceil(folder.paperHeight),
+      // The responsive image uses the intrinsic aspect ratio of the 2x bitmap.
+      cssHeight: Math.round(Math.floor(folder.paperHeight * 2) / 2),
     });
     await expect(reader.getByRole('img')).toHaveCount(1);
     await expect(reader.locator('svg')).toHaveCount(0);
@@ -170,8 +171,14 @@ test('Built embed draws the same texts, marks and loaded font as the editor pape
   expect(expected.texts.map(({ text }) => text)).toEqual(folder.text);
   // Both draw with the bundled Inter file: the editor registers it under the stack's first
   // name, the embed's own @font-face under its second.
-  expect([...new Set(expected.texts.map(({ face }) => face))]).toEqual(['Inter Variable']);
-  expect([...new Set(actual.texts.map(({ face }) => face))]).toEqual(['Inter']);
+  expect([...new Set(expected.texts.map(({ face }) => face))]).toEqual([
+    'Inter Variable',
+    'Schibsted Grotesk Variable',
+  ]);
+  expect([...new Set(actual.texts.map(({ face }) => face))]).toEqual([
+    'Inter',
+    'Schibsted Grotesk Variable',
+  ]);
   expect(actual.texts).toHaveLength(expected.texts.length);
   expect(drift(expected.texts, actual.texts)).toEqual([]);
   expect(actual.marks).toEqual(expected.marks);
@@ -207,7 +214,7 @@ test('Deployment serves every file its manifest lists, byte for byte as built', 
 });
 
 // Boundary: the real stylesheet cascade in a browser.
-test('OpenChart stylesheet declarations win over the embed page inline fallback', async ({
+test('The embed respects title tracking supplied by the publisher stylesheet', async ({
   page,
   serve,
   embedFolder: folder,
@@ -216,19 +223,20 @@ test('OpenChart stylesheet declarations win over the embed page inline fallback'
   await page.goto(`${origin}/${folder.slug}/index.html`);
   const chart = embedChart(page, folder.alt);
   await expect(chart).toBeVisible();
-  // CSS and the inline fallback spell this equivalent token differently. Blocking the
-  // stylesheet proves its declaration wins, rather than just checking the fallback.
-  const tracking = () =>
-    chart.evaluate((element) =>
-      getComputedStyle(element).getPropertyValue('--oc-title-tracking').trim(),
-    );
-  expect(await tracking()).toBe('-.022em');
+  // In v10 public variables are host inputs. Check the actual text with and
+  // without a publisher preference in the served stylesheet.
   const title = page.getByText(folder.title, { exact: true });
   await expect(title).toHaveCSS('letter-spacing', '-0.572px');
-  await page.route('**/runtime/openchart.css', (route) => route.abort());
+  await page.route('**/runtime/openchart.css', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      body: (await response.text()) + '\n:root { --oc-title-tracking: 0.05em; }',
+    });
+  });
   await page.reload();
   await expect(chart).toBeVisible();
-  expect(await tracking()).not.toBe('-.022em');
+  await expect(title).toHaveCSS('letter-spacing', '1.3px');
 });
 
 // Boundary: save in the library, reload the editor and serve the real downloaded ZIP independently.

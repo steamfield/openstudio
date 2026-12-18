@@ -64,12 +64,9 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
     update(spec, updateOptions) {
       const next = chartOf(spec);
       if (!next) throw new Error('The visualization requires a chart spec.');
-      // OpenChart reports both warnings and refusals. Only a refused spec update
-      // retains the previous controller. Let the mount discard that stale view.
-      const previous = chart.sequence;
+      // A refusal retains the old picture. Discard it before updating the reader.
       diagnostic = undefined;
-      chart.update(next);
-      if (previous && chart.sequence === previous) throw refusal();
+      if (chart.update(next) === false) throw refusal();
       reader?.update(next);
       current = next;
       if (

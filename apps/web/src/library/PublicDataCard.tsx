@@ -19,7 +19,7 @@ export function PublicDataCard({ disabled }: PublicDataCardProps) {
       location.hash = formatAppRoute({ name: 'new', view: 'find', q: text });
   }
   return (
-    <aside aria-label="Public data" className="w-82 shrink-0 border border-line bg-canvas">
+    <aside aria-label="Public data" className="shrink-0 border border-line bg-canvas lg:w-82">
       <div aria-hidden="true" className="-mx-px -mt-px grid h-1 grid-cols-4">
         <span className="bg-brand-bar" />
         <span className="bg-brand-point" />

@@ -131,3 +131,21 @@ test('the list of sums counts only public fields against its limit', async () =>
     `Totals across all matching rows: ${shown} (incomplete, 2 omitted). Check for rates and numeric identifiers before publishing.`,
   );
 });
+
+test('a page-only table color leaves the layout checks available but marks both files unavailable', async () => {
+  const id = 'page-table';
+  const spec = { ...routes, theme: { colors: { background: 'var(--brand)' } } };
+  await saveChart(fixture.context, id, newProject(spec), { expectedRevision: null });
+  const reason =
+    'Static rendering cannot resolve /theme/colors/background ("var(--brand)"): a standalone file has no page CSS. Use a concrete color, a fallback such as var(--brand, #1b7fa3), or a theme role such as var(--oc-text).';
+  const result = await request('check_chart', id, { revision: 1 });
+  expect(result.text.split('\n').filter((line) => line.includes('Image unavailable.'))).toEqual([
+    `chart (768 x 480 px check viewport). Image unavailable. ${reason}`,
+    `phone (320 x 400 px check viewport). Image unavailable. ${reason}`,
+  ]);
+  expect(await request('render_chart', id, { revision: 1 })).toEqual({
+    error: true,
+    images: [],
+    text: reason,
+  });
+});

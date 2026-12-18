@@ -181,7 +181,7 @@ describe('the stacked refine desk', () => {
   });
 
   it.each([
-    { width: 375, horizontalTicks: ['2015', '2018', '2021', '2022'] },
+    { width: 375, horizontalTicks: ['2015', '2018', '2022'] },
     { width: 768, horizontalTicks: ['2015', '2017', '2019', '2021', '2022'] },
   ])('keeps the targets over the drawn parts after a docked run and a title redraw at $width px', async ({
     width,

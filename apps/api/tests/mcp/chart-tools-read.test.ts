@@ -26,7 +26,7 @@ test.each([
     ).toEqual(
       textResult(
         'Chart: chart-1',
-        renderContext(buildAssistantContext(project, { sendRows: true })),
+        renderContext(buildAssistantContext(project, { sendRows: true }), 'mcp'),
         'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
         'Publication (inChart means present in prepared data).\nPublish CSV: 3 rows, "year", "value".\nEmbed: 3 rows, "year", "value".\nGet the data: off.\nStays in the project: none.',
         'Revision: 1',
@@ -206,7 +206,7 @@ test('read_chart withholds identity values while exposing prepared rows', async 
   try {
     const project = fixture('revenue');
     const identity = String(project.source[0].id);
-    const expected = renderContext(buildAssistantContext(project, { sendRows: true }));
+    const expected = renderContext(buildAssistantContext(project, { sendRows: true }), 'mcp');
     expect(expected).not.toContain(identity);
     expect(expected).toContain('Amazon');
     await saveChart(context, 'chart-1', project, { expectedRevision: null });
@@ -217,6 +217,7 @@ test('read_chart withholds identity values while exposing prepared rows', async 
         'Chart: chart-1',
         expected,
         'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
+        'Horizontal spacing follows elapsed time.',
         'Publication (inChart means present in prepared data).\nPublish CSV: 30 rows, "year", "revenue", "company".\nEmbed: 30 rows, "year", "revenue", "company".\nGet the data: off.\nStays in the project: none.',
         'Revision: 1',
         chartLinkLine(context.origin, 'chart-1'),

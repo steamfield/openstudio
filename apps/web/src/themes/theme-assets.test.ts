@@ -54,6 +54,38 @@ it('prefers a referenced theme over a newer one without mixing faces', async () 
   const chart = { ...project(), theme: { ref: { id: 'preferred', name: 'Preferred' } } };
   expect(await themeAssets(store, chart)).toEqual({ fonts: fonts(bytes), missingFamilies: [] });
 });
+async function savedHeadline(family: string) {
+  const store = createMemoryThemeStore();
+  const assetId = await store.putAsset(new Blob([new Uint8Array(bytes)]));
+  await saveTheme(
+    store,
+    {
+      format: 'openstudio-theme',
+      version: 1,
+      id: 'old-upload',
+      name: 'Old upload',
+      config: { fonts: { family: `"${family}", sans-serif` } },
+      fonts: [{ family, weight: '700', style: 'normal', assetId }],
+      footer: { attribution: true },
+    },
+    null,
+  );
+  return store;
+}
+it('keeps a saved face that uses the unbundled name Schibsted Grotesk', async () => {
+  const family = 'Schibsted Grotesk';
+  const store = await savedHeadline(family);
+  const chart = newProject({ ...line, theme: { fonts: { family: '"Schibsted Grotesk", Inter' } } });
+  expect(await themeAssets(store, chart)).toEqual({
+    fonts: [{ family, weight: '700', style: 'normal', bytes }],
+    missingFamilies: [],
+  });
+});
+it('keeps Clarity’s headline even when a saved theme supplies the same family', async () => {
+  const store = await savedHeadline('Schibsted Grotesk Variable');
+  const clarity = newProject({ ...line, theme: BUILT_IN_THEMES[0].config });
+  expect(await themeAssets(store, clarity)).toEqual({ fonts: [], missingFamilies: [] });
+});
 it('lists only unresolved first families and ignores bundled fonts and mono', async () => {
   const store = createMemoryThemeStore();
   expect(

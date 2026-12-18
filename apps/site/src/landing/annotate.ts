@@ -24,7 +24,7 @@ export const ANNOTATE_PHONE_HEIGHT = 264;
  */
 export const ANNOTATE_CHART_SIZES: ChartSizes = {
   host: { narrow: 400, wide: 440 },
-  drawn: { narrow: 557, wide: 582 },
+  drawn: { narrow: 557, wide: 583 },
 };
 
 /** The desk's chart heights, including the compact phone drawing. */

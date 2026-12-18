@@ -7,6 +7,7 @@ import { GeographyLoadError, ImportRefusedError } from '@openstudio/core/errors'
 import { attachHistory } from '@openstudio/core/geography/attach';
 import { needsGeography } from '@openstudio/core/geography/reference';
 import type { LoadedGeography } from '@openstudio/core/geography/types';
+import { isPendingData } from '@openstudio/core/pending-data';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { chartTitle } from '@openstudio/library/chart-record';
@@ -392,6 +393,7 @@ export function useAutosave(
 ): AutosaveHandle {
   const { write, hasUnsavedEdits, pendingWrite } = useChartSave(session, latestState, dispatch);
   useLeaveSave(session, latestState, write, hasUnsavedEdits);
+  const waiting = useRef<ChartSession | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancel = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
@@ -406,6 +408,9 @@ export function useAutosave(
   );
 
   useEffect(() => {
+    const pending = isPendingData(present);
+    const firstImport = session && waiting.current === session && !pending;
+    waiting.current = pending ? session : null;
     // A viewer schedules nothing; write() refuses too, for saves the flush paths start.
     if (!session || !latestState.current.autosaveArmed || access !== 'owner') return;
     dispatch({ type: 'saveScheduled' });
@@ -425,13 +430,16 @@ export function useAutosave(
     const whenHidden = () => {
       if (document.visibilityState === 'hidden') saveUnsaved();
     };
-    const scheduled = setTimeout(flush, AUTOSAVE_DELAY_MS);
+    // Filling a waiting draft retires its private search. Start saving now, but
+    // keep the leave listeners so they can retry a failed write.
+    const scheduled = firstImport ? null : setTimeout(flush, AUTOSAVE_DELAY_MS);
     timer.current = scheduled;
+    if (firstImport) flush();
     window.addEventListener('pagehide', saveUnsaved);
     document.addEventListener('visibilitychange', whenHidden);
     return () => {
       if (timer.current === scheduled) timer.current = null;
-      clearTimeout(scheduled);
+      if (scheduled !== null) clearTimeout(scheduled);
       window.removeEventListener('pagehide', saveUnsaved);
       document.removeEventListener('visibilitychange', whenHidden);
     };

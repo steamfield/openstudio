@@ -50,13 +50,14 @@ describe('palette flags', () => {
     ]);
   });
   test('uses the engine dark palette when the categorical palette is unauthored', () => {
-    expect(paletteFlags({ background: { light: '#ffffff', dark: '#000000' } })).toEqual([
-      { kind: 'similar', index: 0, partner: 3, mode: 'light' },
-      { kind: 'similar', index: 3, partner: 0, mode: 'light' },
-      { kind: 'similar', index: 2, partner: 5, mode: undefined },
-      { kind: 'similar', index: 5, partner: 2, mode: undefined },
-      { kind: 'similar', index: 0, partner: 5, mode: 'dark' },
-      { kind: 'similar', index: 5, partner: 0, mode: 'dark' },
+    // OpenChart 10's default series stay apart under protanopia and deuteranopia in both modes.
+    expect(paletteFlags({ background: { light: '#ffffff', dark: '#000000' } })).toEqual([]);
+    // The same white canvas in both modes flags only the pale dark-mode series.
+    expect(paletteFlags({ background: { light: '#ffffff', dark: '#ffffff' } })).toEqual([
+      { kind: 'contrast', index: 0, ratio: 1.9, mode: 'dark' },
+      { kind: 'contrast', index: 1, ratio: 1.4, mode: 'dark' },
+      { kind: 'contrast', index: 3, ratio: 1.3, mode: 'dark' },
+      { kind: 'contrast', index: 4, ratio: 2.3, mode: 'dark' },
     ]);
   });
   test('skips an unresolvable partner', () => {

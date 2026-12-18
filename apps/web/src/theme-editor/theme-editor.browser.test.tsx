@@ -73,6 +73,7 @@ test('a built-in opens read-only with every editing control disabled', async () 
         'Grid lines',
         'Muted',
         ...Array.from({ length: 6 }, (_, i) => `Color ${i + 1}`),
+        ...Array.from({ length: 6 }, (_, i) => `Dark stop ${i + 1}`),
         'Space between header and chart',
         'Space between chart and footer',
       ].map((name) => ({ name, disabled: true })),
@@ -98,9 +99,7 @@ test('a built-in opens read-only with every editing control disabled', async () 
   });
   for (const option of ['Made from these colors', 'Custom'])
     await expect.element(variant.getByRole('radio', { name: option, exact: true })).toBeDisabled();
-  expect(await settings.getByRole('textbox', { name: /^Dark stop [0-9]+$/ }).elements()).toEqual(
-    [],
-  );
+  await expect.element(variant.getByRole('radio', { name: 'Custom', exact: true })).toBeChecked();
   for (let i = 1; i <= 6; i++) {
     await expect
       .element(settings.getByRole('button', { name: `Move color ${i}`, exact: true }))

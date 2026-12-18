@@ -71,17 +71,17 @@ test('a table keeps its reader sort when dark mode changes', async () => {
       .elements()
       .map((row) => row.textContent);
   const fill = () => {
-    const grid = container.querySelector('[role="grid"]');
-    return grid ? getComputedStyle(grid).getPropertyValue('--oc-bg').trim() : '';
+    const wrapper = container.querySelector('.oc-table-wrapper');
+    return wrapper ? getComputedStyle(wrapper).backgroundColor : '';
   };
   expect(rows()).toEqual(['namevalue', 'A10', 'B20']);
-  expect(fill()).toBe('#ffffff');
+  expect(fill()).toBe('rgb(255, 255, 255)');
   // The column is already shown sorted ascending, so one press flips it.
   (await page.getByRole('columnheader', { name: /name/ }).element()).focus();
   await userEvent.keyboard('{Enter}');
   await expect.poll(rows).toEqual(['namevalue', 'B20', 'A10']);
   mounted.setDarkMode('force');
-  await expect.poll(fill).toBe('#111111');
+  await expect.poll(fill).toBe('rgb(17, 17, 17)');
   expect(rows()).toEqual(['namevalue', 'B20', 'A10']);
 });
 
@@ -90,9 +90,9 @@ test('a table keeps dark mode when interaction remounts it', async () => {
   await mounted.whenDrawn();
   mounted.setDarkMode('force');
   mounted.setInteraction('select');
-  const grid = container.querySelector('[role="grid"]');
-  if (!grid) throw new Error('Missing remounted table grid');
-  expect(getComputedStyle(grid).getPropertyValue('--oc-bg').trim()).toBe('#111111');
+  const wrapper = container.querySelector('.oc-table-wrapper');
+  if (!wrapper) throw new Error('Missing remounted table');
+  expect(getComputedStyle(wrapper).backgroundColor).toBe('rgb(17, 17, 17)');
 });
 
 test('dark mode survives updates and recovery from a failed update', async () => {

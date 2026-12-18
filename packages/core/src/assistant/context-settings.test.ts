@@ -351,3 +351,10 @@ it('distinguishes supported charts from a broken point and shows the view only w
   expect(details?.problem).toContain('zoom');
   expect(buildAssistantContext(project, { sendRows: false }).sequence?.views).toBeUndefined();
 });
+
+it('explains line spacing in the editor assistant even when rows stay private', () => {
+  const context = buildAssistantContext(fixture('revenue'), { sendRows: false });
+  expect(renderContext(context).split('\n\n')).toContain(
+    'Horizontal spacing follows elapsed time.',
+  );
+});

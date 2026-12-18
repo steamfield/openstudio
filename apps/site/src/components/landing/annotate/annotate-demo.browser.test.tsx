@@ -5,7 +5,7 @@
 
 import '../../../styles/global.css';
 import '../../shared/chart-fonts';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { COARSE_POINTER_QUERY, demoEntry } from '../../../demo';
@@ -124,14 +124,15 @@ describe('the annotate demo', () => {
     still.style.width = `${width}px`;
     still.innerHTML = STILLS.find(({ id }) => id === 'wide')?.svg ?? '';
     document.body.append(still);
+    onTestFinished(() => still.remove());
     const serverSvg = chartSvg(page.elementLocator(still).getByRole('img').element());
     const dimensions = (drawing: SVGSVGElement) => ({
       width: Math.round(drawing.viewBox.baseVal.width),
       height: Math.round(drawing.viewBox.baseVal.height),
     });
     expect({ live: dimensions(svg), still: dimensions(serverSvg) }).toEqual({
-      live: { width: 880, height: 582 },
-      still: { width: 880, height: 582 },
+      live: { width: 880, height: 583 },
+      still: { width: 880, height: 583 },
     });
     const live = notePlace(svg, NOTE_TEXT);
     const server = notePlace(serverSvg, NOTE_TEXT);
@@ -142,7 +143,6 @@ describe('the annotate demo', () => {
       dx: true,
       dy: true,
     });
-    still.remove();
 
     // Every step is one Undo: the drag's frames left no steps of their own.
     expect(await undoAll(played)).toEqual(END_STEPS);

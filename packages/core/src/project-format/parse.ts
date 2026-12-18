@@ -16,7 +16,7 @@ import { isStepKind } from '../recipe/kinds/types';
 import { checkStepOrder } from '../recipe/order';
 import type { RecipeStep } from '../recipe/types';
 import { sequenceProblem } from '../sequence';
-import { isSupported, type SupportedSpec, tableOf } from '../spec-kind';
+import { isSupported, type SupportedSpec } from '../spec-kind';
 import { readAnnotationLists, withAnnotationIds } from './annotation-ids';
 import { checkColumnTotals } from './column-meta';
 import { checkProjectExtensions, isPlainObject, isPlainObjectList } from './fields';
@@ -26,7 +26,7 @@ import { isRecipeStep } from './recipe-step';
 import { LATEST_FORMAT_VERSION } from './saved-text';
 import { checkSocialLayouts, checkSocialReferences } from './social-references';
 import type { StudioProjectV2 } from './types';
-import { validateProjectSpec } from './validate-spec';
+import { readSavedSpec, validateProjectSpec } from './validate-spec';
 import { APP_VERSION, isNewerVersion, NewerProjectError } from './version';
 
 /** Whether every recipe entry is present and has a saved step's shape. */
@@ -120,9 +120,14 @@ export function checkSource(
     throw new ProjectFormatError('The project field metadata is invalid.');
 }
 
+/**
+ * Checks a version 2 to 5 envelope's fields and returns its spec, repaired for this OpenChart
+ * when it was saved for an earlier one (`readSavedSpec`).
+ * @throws {ProjectFormatError} When a field, the sequence, the spec or the source is invalid.
+ */
 function checkV2Fields(
   project: Record<string, unknown>,
-): asserts project is Record<string, unknown> & Omit<StudioProjectV2, 'format' | 'version'> {
+): Omit<StudioProjectV2, 'format' | 'version'> & Record<string, unknown> {
   const { writtenBy, recipe } = project;
   if (typeof writtenBy !== 'string')
     throw new ProjectFormatError(`The project's "writtenBy" field must be text.`);
@@ -132,12 +137,27 @@ function checkV2Fields(
     const checked = validateSequence(project.sequence);
     if (!checked.ok) throw new ProjectFormatError(sequenceProblem(checked.diagnostics[0]));
   }
-  readAnnotationLists(checkedSpec(validateSpec(project.spec)));
+  // Keep the Studio refusal for known formats. Newer versions may use different flags.
+  checkColumnTotals(savedTableColumns(project.spec));
+  if (Array.isArray(project.sourceColumns)) checkColumnTotals(project.sourceColumns);
+  const saved = readSavedSpec(project.spec, 'project');
+  readAnnotationLists(checkedSpec(saved.validation));
   checkSource(project);
+  return {
+    ...(project as Omit<StudioProjectV2, 'format' | 'version'>),
+    spec: saved.spec as SupportedSpec,
+  };
 }
 
 function wrapPlainSpec(value: unknown): StudioProjectV2 {
+  checkColumnTotals(savedTableColumns(value));
   return newProject(checkedSpec(validateProjectSpec(value)));
+}
+
+/** A table's saved `columns`, when `spec` is a table with a column list. */
+function savedTableColumns(spec: unknown): unknown[] | undefined {
+  if (isPlainObject(spec) && spec.type === 'table' && Array.isArray(spec.columns))
+    return spec.columns;
 }
 
 function describeVersion(version: unknown): string {
@@ -174,14 +194,16 @@ function readEnvelope(value: unknown): StudioProjectV2 {
   // adds `socialLayouts` and exists only while the chart has at least one.
   if (version === 2 || version === 3 || version === 4 || version === 5) {
     if (version !== 5) refuseSocialLayouts(value, version);
-    checkV2Fields(value);
+    const checked = checkV2Fields(value);
     return {
-      ...value,
+      ...checked,
       format: 'openchart-studio',
       version: 2,
-      chartType: deriveChartType(value.spec),
+      chartType: deriveChartType(checked.spec),
       // Checked against the saved note list, before any id repair can rename a note.
-      ...(version === 5 && { socialLayouts: checkSocialLayouts(value.spec, value.socialLayouts) }),
+      ...(version === 5 && {
+        socialLayouts: checkSocialLayouts(checked.spec, value.socialLayouts),
+      }),
     };
   }
   if (typeof version === 'number' && Number.isInteger(version) && version > LATEST_FORMAT_VERSION)
@@ -204,8 +226,6 @@ function readEnvelope(value: unknown): StudioProjectV2 {
  */
 export function parseEnvelope(value: unknown): StudioProjectV2 {
   const project = readEnvelope(value);
-  checkColumnTotals(tableOf(project.spec)?.columns);
-  checkColumnTotals(project.sourceColumns);
   const spec = withAnnotationIds(project.spec);
   if (project.socialLayouts) checkSocialReferences(spec, project.socialLayouts);
   return spec === project.spec ? project : { ...project, spec };

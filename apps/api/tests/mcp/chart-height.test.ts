@@ -26,7 +26,7 @@ function expectDimensions(content: CallToolResult['content'], width: number, hei
 }
 
 for (const [kind, original, phoneHeight] of [
-  ['chart', newProject({ ...revenueSpec, chromeLayout: 'subtract' }), 532.25],
+  ['chart', newProject({ ...revenueSpec, chromeLayout: 'subtract' }), 533.7],
   ['map', choroplethProject(), 500],
 ] as const) {
   for (const [name, size, width, height] of [

@@ -11,7 +11,7 @@ import { type SheetChoice, useSheetChoice } from '../shared/SheetPicker';
 import { defaultTheme } from '../themes/theme-library';
 import { Notice } from '../ui';
 import { ImportBox } from './ImportBox';
-import { NewChartTopBar } from './NewChartTopBar';
+import { EditorWidthNote, NewChartTopBar } from './NewChartTopBar';
 import { importFormat, readChartImportFile, sheetProject } from './new-chart-import';
 import { PublicDataCard } from './PublicDataCard';
 import { SampleTiles } from './SampleTiles';
@@ -49,15 +49,16 @@ export function NewChartScreen() {
   return (
     <>
       <NewChartTopBar />
-      <main className="mx-auto grid w-full max-w-276 gap-8 px-8 py-10">
+      <main className="mx-auto grid w-full min-w-0 max-w-276 gap-8 px-4 py-10 sm:px-8">
         <header className="grid gap-1">
           <h1 className="type-headline text-ink">New chart</h1>
           <p className="type-body-large text-ink-2">
             Bring a table, search public data, or open a sample.
           </p>
         </header>
+        <EditorWidthNote />
         {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
-        <div className="flex items-start gap-8">
+        <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
           <ImportBox
             pending={pending}
             onText={startFromPaste}

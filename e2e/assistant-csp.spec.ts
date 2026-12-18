@@ -142,7 +142,10 @@ test('Test locally draws the complete chart with inherited styles and blob fonts
   expect(textStyles(actual)).toEqual(textStyles(expected));
   expect(await previewAssets(preview)).toEqual({
     sheets: ['blob:', 'blob:'],
-    fonts: [{ family: 'Inter', status: 'loaded' }],
+    fonts: [
+      { family: 'Inter', status: 'loaded' },
+      { family: 'Schibsted Grotesk Variable', status: 'loaded' },
+    ],
   });
   await preview.close();
 });

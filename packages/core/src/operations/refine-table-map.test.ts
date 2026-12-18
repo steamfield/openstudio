@@ -150,7 +150,7 @@ const cases: RefineCase[] = [
         scale: {
           type: 'threshold',
           domain: [21.2028, 40.9006, 60.5984, 80.2962],
-          range: ['#deebf7', '#bcd7ec', '#85bcdc', '#408dc3', '#08519c'],
+          range: ['#e2eff5', '#aad1e6', '#6aabcf', '#2d7fb0', '#08456e'],
         },
       }),
   },

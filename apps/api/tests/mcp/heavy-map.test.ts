@@ -57,7 +57,16 @@ const rename = {
 test('a write leaves out the picture of a map past 4,000 shapes and says to call render_chart, which draws it', async () => {
   const client = await clientWith(wardMap(wardGrid({ shapes: 4_500 })));
 
-  const written = shape(await client.callTool(rename));
+  const result = await client.callTool(rename);
+  const written = shape(result);
+  expect(
+    textOf(result)
+      .split('\n')
+      .filter((line) => line.includes('Image not checked.')),
+  ).toEqual([
+    'chart (768 x 480 px check viewport). Image not checked. Use render_chart for a map this large.',
+    'phone (320 x 400 px check viewport). Image not checked. Use render_chart for a map this large.',
+  ]);
   expect(written.kinds).toEqual(['text']);
   expect(written.last).toMatch(
     /^The picture was left out: this map draws 4,500 shapes from [\d.]+ MB of boundaries, more than a write draws \(4,000 shapes or 4 MB\)\. Call render_chart to draw it\.$/,

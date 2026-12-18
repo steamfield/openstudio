@@ -52,14 +52,13 @@ function followTheme(
 }
 
 /** Match the chart paper and place the link beside a source when there is room. */
-function styleDataLink(container: HTMLElement, stage: HTMLElement, transparent: boolean) {
+function styleDataLink(container: HTMLElement, stage: HTMLElement, mounted?: MountedVisualization) {
   const link = container.querySelector<HTMLAnchorElement>('a[data-embed-data]');
-  const surface = stage.firstElementChild;
-  const view = container.ownerDocument.defaultView;
-  if (!link || !surface || !view) return;
-  const theme = view.getComputedStyle(surface);
-  link.style.color = theme.getPropertyValue('--oc-text-secondary');
-  link.style.background = transparent ? 'transparent' : theme.getPropertyValue('--oc-bg');
+  if (!link) return;
+  const colors = mounted?.colors;
+  if (!colors) return;
+  link.style.color = colors.neutral.secondary;
+  link.style.background = colors.background;
   link.style.cssText += ';position:static;display:block;text-align:right;padding:0 12px 12px;';
   const source = stage.querySelector('.oc-source');
   if (!source) return;
@@ -176,7 +175,7 @@ export async function startEmbed(root: Document = document): Promise<() => void>
       darkMode: chart.darkMode,
       onDrawn: () => {
         blockHover(stage, chart, params);
-        styleDataLink(container, stage, params.has('transparent'));
+        styleDataLink(container, stage, mounted);
         heights?.post();
       },
       onError: (message) => {
@@ -198,7 +197,7 @@ export async function startEmbed(root: Document = document): Promise<() => void>
     }
     if (chart.getTheData) {
       addDataLink(root, container);
-      styleDataLink(container, stage, params.has('transparent'));
+      styleDataLink(container, stage, mounted);
     }
     heights.post();
     stopTheme = followTheme(view, chart, mounted);

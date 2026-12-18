@@ -49,8 +49,8 @@ describe('built-in chart themes', () => {
     expect(theme.footer).toEqual({ attribution: true });
   });
 
-  it('pins the same full config key-path set for all built-ins', () => {
-    const paths = keyPaths(requiredTheme('clarity').config);
+  it('pins the same full config key-path set for all built-ins, plus the Clarity headline face', () => {
+    const paths = keyPaths(requiredTheme('broadsheet').config);
     expect(paths).toEqual(
       expect.arrayContaining([
         'colors.hairline',
@@ -63,7 +63,10 @@ describe('built-in chart themes', () => {
         'chrome.footer.color',
       ]),
     );
-    for (const id of BUILT_IN_IDS) expect(keyPaths(requiredTheme(id).config), id).toEqual(paths);
+    for (const id of BUILT_IN_IDS)
+      expect(keyPaths(requiredTheme(id).config), id).toEqual(
+        id === 'clarity' ? [...paths, 'chrome.title.fontFamily'].sort() : paths,
+      );
     for (const theme of BUILT_IN_IDS.map(requiredTheme)) {
       const colors = theme.config.colors;
       expect(colors, theme.id).not.toBeInstanceOf(Array);
@@ -135,6 +138,7 @@ describe('built-in chart themes', () => {
       for (const key of ['title', 'source'] as const)
         expect(Object.keys(theme.config.chrome?.[key] ?? {}).sort(), theme.id).toEqual([
           'color',
+          ...(theme.id === 'clarity' && key === 'title' ? ['fontFamily'] : []),
           'fontSize',
           'fontWeight',
           'lineHeight',

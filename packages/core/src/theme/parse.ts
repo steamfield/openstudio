@@ -4,6 +4,7 @@ import { isSafeLogoSource } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import { ProjectFormatError } from '../errors';
 import { isPlainObject } from '../project-format/fields';
+import { legacyPalette } from '../project-format/validate-spec';
 import type { StudioTheme } from './types';
 
 /** A theme body or file that is not a valid theme; the message names the field. */
@@ -153,6 +154,10 @@ function checkTheme(value: unknown): asserts value is StudioTheme {
  * field errors name the first invalid path, including OpenChart config paths.
  */
 export function parseTheme(value: unknown): StudioTheme {
+  if (isPlainObject(value)) {
+    const config = legacyPalette(value.config);
+    if (config !== value.config) value = { ...value, config };
+  }
   checkTheme(value);
   return value;
 }
