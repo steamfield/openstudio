@@ -385,7 +385,7 @@ it.each([
           COMPUTE_TOOL,
           SUGGEST_TOOL,
         ],
-        maxTokens: 4096,
+        maxTokens: 65536,
       },
     },
   });

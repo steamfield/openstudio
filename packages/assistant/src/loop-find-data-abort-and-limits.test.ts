@@ -2,13 +2,7 @@
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import { describe, expect, it } from 'vitest';
 import { scriptedClient } from '../test/scripted-client';
-import {
-  FIND_DATA_LIMITS,
-  type HostTool,
-  type HostToolOutcome,
-  type ReplyOptions,
-  runReply,
-} from './loop';
+import { type HostTool, type HostToolOutcome, type ReplyOptions, runReply } from './loop';
 import {
   call,
   done,
@@ -123,25 +117,71 @@ describe('find-data reply loop', () => {
     await expect(runReply(s.options)).rejects.toBe(failure);
   });
 
-  it('ends with the toolCalls limit on the 17th call in one turn', async () => {
-    expect(FIND_DATA_LIMITS).toEqual({ toolCalls: 16, turns: 12, maxTokens: 4096 });
+  it('ends with the toolCalls limit on the 601st call in one turn', async () => {
     const search = hostTool('find_datasets');
-    const calls = Array.from({ length: 17 }, (_, index) => call(`c${index}`, 'find_datasets'));
+    const calls = Array.from({ length: 601 }, (_, index) => call(`c${index}`, 'find_datasets'));
     const s = setup([[...calls, done(1, 'toolCalls')]], [search.tool]);
     expect((await runReply(s.options)).ending).toEqual({ kind: 'limit', which: 'toolCalls' });
-    expect(search.runs).toHaveLength(16);
+    expect(search.runs).toHaveLength(600);
   });
 
-  it('ends with the turns limit on the 12th tool turn', async () => {
+  it('finishes in order after thirteen search rounds', async () => {
+    const search = hostTool('find_datasets', async (input) => ({
+      ok: true,
+      content: `Datasets for ${JSON.stringify(input)}`,
+    }));
+    const queries = Array.from({ length: 13 }, (_, index) => `rent ${index + 1}`);
+    const s = setup(
+      [
+        ...queries.map((query, index) => [
+          call(`c${index}`, 'find_datasets', { query }),
+          done(index + 1, 'toolCalls'),
+        ]),
+        [done(14)],
+      ],
+      [search.tool],
+    );
+    const result = await runReply(s.options);
+    expect(result).toEqual({
+      ending: { kind: 'done' },
+      messages: [
+        { provider: 'openai', message: { role: 'user', content: 'Find rent data' } },
+        ...queries.flatMap((query, index) => [
+          native(index + 1),
+          {
+            provider: 'openai',
+            message: {
+              role: 'tool',
+              results: [
+                {
+                  id: `c${index}`,
+                  name: 'find_datasets',
+                  content: `Datasets for {"query":"${query}"}`,
+                  isError: false,
+                },
+              ],
+            },
+          },
+        ]),
+        native(14),
+      ],
+      changes: [],
+    });
+    expect(search.runs.map((run) => run.input)).toEqual(queries.map((query) => ({ query })));
+    expect(s.settled).toEqual(queries.map(() => ['find_datasets', true]));
+    expect(s.client.requests).toHaveLength(14);
+  });
+
+  it('ends with the turns limit on the 200th tool turn', async () => {
     const search = hostTool('find_datasets');
-    const turns = Array.from({ length: 12 }, (_, index) => [
+    const turns = Array.from({ length: 200 }, (_, index) => [
       call(`c${index}`, 'find_datasets'),
       done(index + 1, 'toolCalls'),
     ]);
     const s = setup(turns, [search.tool]);
     expect((await runReply(s.options)).ending).toEqual({ kind: 'limit', which: 'turns' });
-    expect(s.client.requests).toHaveLength(12);
-    expect(search.runs).toHaveLength(12);
+    expect(s.client.requests).toHaveLength(200);
+    expect(search.runs).toHaveLength(200);
   });
 });
 

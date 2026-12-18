@@ -1,6 +1,6 @@
 /** The assistant's error and ending copy, mapped from RFC 19's Errors table. */
 
-import { FIND_DATA_LIMITS, REPLY_LIMITS, type ReplyEnding } from '@openstudio/assistant/loop';
+import { REPLY_LIMITS, type ReplyEnding } from '@openstudio/assistant/loop';
 import { ProviderError, type ProviderId } from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { EndingDetail } from '@openstudio/core/assistant/transcript';
@@ -73,7 +73,7 @@ const LIMIT_NEXT_STEP = 'Changes so far are one undo step.';
 /** Names the per-reply limit; the conversation offers Continue. */
 function limitCopy(which: 'toolCalls' | 'turns' | 'maxTokens'): string {
   if (which === 'toolCalls') {
-    return `Stopped at the ${REPLY_LIMITS.toolCalls}-edit limit. ${LIMIT_NEXT_STEP}`;
+    return `Stopped at the ${REPLY_LIMITS.toolCalls}-tool-call limit. ${LIMIT_NEXT_STEP}`;
   }
   if (which === 'turns') {
     return `Stopped at the ${REPLY_LIMITS.turns}-round limit. ${LIMIT_NEXT_STEP}`;
@@ -203,10 +203,10 @@ export function findDataEndingCopy(ending: ReplyEnding, provider: ProviderId): s
       return 'The data search kept failing. Try a different question or dataset.';
     case 'limit':
       if (ending.which === 'toolCalls')
-        return `Stopped after ${FIND_DATA_LIMITS.toolCalls} searches and data checks, the most one request can make. Try a narrower question.`;
+        return `Stopped after ${REPLY_LIMITS.toolCalls} searches and data checks, the most one request can make. Try a narrower question.`;
       if (ending.which === 'turns')
-        return `Stopped after ${FIND_DATA_LIMITS.turns} rounds with the model, the most one data request can take. Try a narrower question.`;
-      return `Stopped because the model’s answer reached the ${FIND_DATA_LIMITS.maxTokens}-token limit. Try a narrower question.`;
+        return `Stopped after ${REPLY_LIMITS.turns} rounds with the model, the most one data request can take. Try a narrower question.`;
+      return 'The model reached its answer length limit. Try a narrower question.';
     case 'providerError':
       return ending.error.kind === 'contextLength'
         ? 'This data request is too large for the model. Try a narrower question or a larger model.'

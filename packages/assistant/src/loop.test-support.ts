@@ -8,7 +8,13 @@ import { expect } from 'vitest';
 import { historicalProjectText } from '../test/project-fixtures';
 import { scriptedClient } from '../test/scripted-client';
 import type { ReplyEvent, ReplyOptions } from './loop';
-import type { NativeMessage, ToolResult, TurnEvent, TurnRequest } from './model-client';
+import {
+  MAX_OUTPUT_TOKENS,
+  type NativeMessage,
+  type ToolResult,
+  type TurnEvent,
+  type TurnRequest,
+} from './model-client';
 
 export const REFUSAL_WARNING =
   ' A successful call resets refusals. Otherwise, the same message twice for this tool, six refusals from this tool, or eight across all tools ends the reply. Change the input or finish.';
@@ -85,7 +91,7 @@ export const request = (messages: NativeMessage[]) => ({
     expect.objectContaining(COMPUTE_TOOL),
     expect.objectContaining(SUGGEST_TOOL),
   ]),
-  maxTokens: 4096,
+  maxTokens: MAX_OUTPUT_TOKENS,
 });
 
 export function expectRequests(actual: readonly TurnRequest[], expected: readonly unknown[]): void {

@@ -20,8 +20,8 @@ const LETTERS = 'abcdefghijklmnopqrstuvwxyzABCDEF';
 const word = (index: number) => `${LETTERS[index % 32]}${LETTERS[Math.floor(index / 32)]}`;
 
 describe('candidates-mode reply loop', () => {
-  it('ends with the toolCalls limit after the sixtieth call', async () => {
-    const titles = Array.from({ length: 60 }, (_, index) => `Title ${word(index)}`);
+  it('ends with the toolCalls limit after the six hundredth call', async () => {
+    const titles = Array.from({ length: 600 }, (_, index) => `Title ${word(index)}`);
     const s = setup(
       [
         [
@@ -34,34 +34,34 @@ describe('candidates-mode reply loop', () => {
     );
     const result = await runReply(s.options);
     expect(result.ending).toEqual({ kind: 'limit', which: 'toolCalls' });
-    expect(result.changes).toEqual(titles.slice(0, 59).map(titleChange));
+    expect(result.changes).toEqual(titles.slice(0, 599).map(titleChange));
   });
 
-  it('finishes three charts built one call per round, seven rounds each', async () => {
+  it('finishes three charts built one call per round, eight rounds each', async () => {
     const charts = ['Revenue by company', 'Revenue trend', 'Revenue share'];
     const turns = charts.flatMap((title, chart) =>
-      Array.from({ length: 7 }, (_, step) => [
+      Array.from({ length: 8 }, (_, step) => [
         step === 0
           ? start(`c${chart}`, title)
           : setTitle(`o${chart}-${step}`, `Chart ${word(chart)} step ${word(step)}`),
-        done(chart * 7 + step + 1, 'toolCalls'),
+        done(chart * 8 + step + 1, 'toolCalls'),
       ]),
     );
-    const s = setup([...turns, [done(22)]], 'candidates');
+    const s = setup([...turns, [done(25)]], 'candidates');
     const result = await runReply(s.options);
     expect(result.ending).toEqual({ kind: 'done' });
-    expect(s.client.requests).toHaveLength(22);
+    expect(s.client.requests).toHaveLength(25);
     expect(result.changes).toEqual(
       charts.flatMap((_, chart) =>
-        Array.from({ length: 6 }, (_, step) =>
+        Array.from({ length: 7 }, (_, step) =>
           titleChange(`Chart ${word(chart)} step ${word(step + 1)}`),
         ),
       ),
     );
   });
 
-  it('ends with the turns limit on the twenty-fourth tool turn', async () => {
-    const turns = Array.from({ length: 24 }, (_, index) => [
+  it('ends with the turns limit on the two hundredth tool turn', async () => {
+    const turns = Array.from({ length: 200 }, (_, index) => [
       index === 0
         ? start('c1', 'Revenue by company')
         : setTitle(`o${index}`, `Turn ${word(index)}`),
@@ -70,9 +70,9 @@ describe('candidates-mode reply loop', () => {
     const s = setup(turns, 'candidates');
     const result = await runReply(s.options);
     expect(result.ending).toEqual({ kind: 'limit', which: 'turns' });
-    expect(s.client.requests).toHaveLength(24);
+    expect(s.client.requests).toHaveLength(200);
     expect(result.changes).toEqual(
-      Array.from({ length: 23 }, (_, index) => titleChange(`Turn ${word(index + 1)}`)),
+      Array.from({ length: 199 }, (_, index) => titleChange(`Turn ${word(index + 1)}`)),
     );
   });
 
@@ -187,21 +187,22 @@ describe('candidates-mode reply loop', () => {
   });
 });
 
-it('bounds the default suggestion when the model keeps editing text without choosing a chart', async () => {
+it('lets the default suggestion work past four rounds and ends once a batch chooses a chart', async () => {
+  const titles = ['First', 'Second', 'Third', 'Fourth'];
   const s = setup(
     [
       [start('start', 'Revenue'), done(1, 'toolCalls')],
-      ...['First', 'Second', 'Third', 'Fourth'].map((title, index) => [
-        setTitle(title, title),
-        done(index + 2, 'toolCalls'),
-      ]),
-      [done(6)],
+      ...titles.map((title, index) => [setTitle(title, title), done(index + 2, 'toolCalls')]),
+      [call('type', 'chartType_choose', { type: 'grouped-column' }), done(6, 'toolCalls')],
+      [done(7)],
     ],
     'quick-candidates',
   );
-  expect(await runReply(s.options)).toEqual({
-    ending: { kind: 'limit', which: 'turns' },
-    messages: [],
-    changes: ['First', 'Second', 'Third'].map(titleChange),
-  });
+  const result = await runReply(s.options);
+  expect(result.ending).toEqual({ kind: 'done' });
+  expect(result.changes).toEqual([
+    ...titles.map(titleChange),
+    { operation: 'chartType.choose', label: 'Change chart type to Grouped column' },
+  ]);
+  expect(s.client.requests).toHaveLength(6);
 });

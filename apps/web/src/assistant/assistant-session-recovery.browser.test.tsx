@@ -50,10 +50,10 @@ describe('connection failures, interrupted replies and viewer restrictions', () 
       'Custom endpoint declined this connection request.',
     );
     expect(endingCopy({ kind: 'limit', which: 'toolCalls' }, 'custom')).toBe(
-      'Stopped at the 40-edit limit. Changes so far are one undo step.',
+      'Stopped at the 600-tool-call limit. Changes so far are one undo step.',
     );
     expect(endingCopy({ kind: 'limit', which: 'turns' }, 'custom')).toBe(
-      'Stopped at the 20-round limit. Changes so far are one undo step.',
+      'Stopped at the 200-round limit. Changes so far are one undo step.',
     );
     expect(endingCopy({ kind: 'limit', which: 'maxTokens' }, 'custom')).toBe(
       'Stopped at the answer length limit. Changes so far are one undo step.',

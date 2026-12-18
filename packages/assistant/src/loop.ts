@@ -12,6 +12,7 @@ import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import {
+  MAX_OUTPUT_TOKENS,
   type ModelClient,
   type NativeMessage,
   ProviderError,
@@ -124,46 +125,26 @@ export interface ReplyOptions {
    */
   onToolSettled?(name: string, ok: boolean): void;
   /**
-   * `'candidates'` builds up to three chart candidates, each opened by `start_candidate`, under
-   * `CANDIDATE_LIMITS` and with `CANDIDATES_PROMPT` appended to `system`. `'quick-candidates'`
+   * `'candidates'` builds up to three chart candidates, each opened by `start_candidate`, with
+   * `CANDIDATES_PROMPT` appended to `system`. `'quick-candidates'`
    * ends once a batch chooses a chart. `'opendata-edit'` lets an edit hand off a request
    * for different source data to the host for review. `'find-data'` offers only
-   * `hostTools`, under `FIND_DATA_LIMITS`, with `FIND_DATA_PROMPT` as the whole system prompt
-   * (`system`, `tools`, `apply` and `sendRows` are unused). Defaults to `'edit'`.
+   * `hostTools`, with `FIND_DATA_PROMPT` as the whole system prompt (`system`, `tools`, `apply`
+   * and `sendRows` are unused). Every mode runs under `REPLY_LIMITS`. Defaults to `'edit'`.
    */
   mode?: 'edit' | 'opendata-edit' | 'candidates' | 'quick-candidates' | 'find-data';
   /** Find-data mode's tools, executed by the caller; ignored in the other modes. */
   hostTools?: readonly HostTool[];
 }
 
-/** The limits shared by both modes' replies. */
-interface ReplyLimits {
-  toolCalls: number;
-  turns: number;
-  maxTokens: number;
-}
-
-/** Hard limits enforced by `runReply` on every assistant reply. */
-export const REPLY_LIMITS: { toolCalls: 40; turns: 20; maxTokens: 4096 } = {
-  toolCalls: 40,
-  turns: 20,
-  maxTokens: 4096,
-};
-
-/** Hard limits enforced by `runReply` on a candidates-mode reply, which builds up to three charts. */
-export const CANDIDATE_LIMITS: { toolCalls: 60; turns: 24; maxTokens: 4096 } = {
-  toolCalls: 60,
-  turns: 24,
-  maxTokens: 4096,
-};
-
-const QUICK_LIMITS: ReplyLimits = { toolCalls: 12, turns: 4, maxTokens: 4096 };
-
-/** Hard limits enforced by `runReply` on a find-data reply, which searches, previews and proposes. */
-export const FIND_DATA_LIMITS: { toolCalls: 16; turns: 12; maxTokens: 4096 } = {
-  toolCalls: 16,
-  turns: 12,
-  maxTokens: 4096,
+/**
+ * Safety backstop enforced by `runReply` on every reply in every mode: tool calls run, model
+ * requests made, and output tokens asked for per request unless the model lists a lower ceiling.
+ */
+export const REPLY_LIMITS: { toolCalls: 600; turns: 200; maxTokens: typeof MAX_OUTPUT_TOKENS } = {
+  toolCalls: 600,
+  turns: 200,
+  maxTokens: MAX_OUTPUT_TOKENS,
 };
 
 /**
@@ -235,10 +216,12 @@ type TurnToolsOutcome =
   | { status: 'continue'; results: ToolResult[] }
   | { status: 'ended'; ending: ReplyEnding };
 
-function replyLimits(options: Pick<ReplyOptions, 'mode'>): ReplyLimits {
-  if (options.mode === 'quick-candidates') return QUICK_LIMITS;
-  if (isFindData(options)) return FIND_DATA_LIMITS;
-  return isCandidates(options) ? CANDIDATE_LIMITS : REPLY_LIMITS;
+/** The model's advertised ceiling when it is a usable lower bound, otherwise the shared one. */
+function outputTokenLimit(advertised: number | undefined): number {
+  if (advertised === undefined || !Number.isSafeInteger(advertised) || advertised < 1) {
+    return REPLY_LIMITS.maxTokens;
+  }
+  return Math.min(advertised, REPLY_LIMITS.maxTokens);
 }
 
 function systemPrompt(options: Pick<ReplyOptions, 'system' | 'mode'>): string {
@@ -276,7 +259,7 @@ export function buildTurnRequest(
     system: systemPrompt(options),
     messages,
     tools: buildToolDefinitions(options),
-    maxTokens: replyLimits(options).maxTokens,
+    maxTokens: outputTokenLimit(options.maxOutputTokens),
   };
 }
 
@@ -343,9 +326,12 @@ async function runTurnToolCalls(
   const results: ToolResult[] = [];
   for (const toolCall of toolCalls) {
     if (options.signal.aborted) return { status: 'ended', ending: { kind: 'stopped' } };
-    if (state.toolCallsExecuted >= replyLimits(options).toolCalls) {
+    if (state.toolCallsExecuted >= REPLY_LIMITS.toolCalls) {
       return { status: 'ended', ending: { kind: 'limit', which: 'toolCalls' } };
     }
+    options.onToolStart?.(toolCall.name);
+    // The host may stop the reply from its progress callback; nothing runs after that.
+    if (options.signal.aborted) return { status: 'ended', ending: { kind: 'stopped' } };
     state.toolCallsExecuted += 1;
     const outcome = await executeToolCall(toolCall, options, state);
     if ('stopped' in outcome) return { status: 'ended', ending: { kind: 'stopped' } };
@@ -366,7 +352,6 @@ async function runTurnToolCalls(
  */
 export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
   const initialMessages = [...options.messages];
-  const limits = replyLimits(options);
   const changes: ReplyChange[] = [];
   const halt = (ending: ReplyEnding): ReplyResult => ({
     ending,
@@ -381,7 +366,9 @@ export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
     options.client.userMessage(options.request),
   ];
 
-  for (let turn = 1; turn <= limits.turns; turn += 1) {
+  for (let turn = 1; turn <= REPLY_LIMITS.turns; turn += 1) {
+    options.onTurnStart?.(turn);
+    // Checked after the callback, so a Stop pressed as the round starts sends no request.
     if (options.signal.aborted) return halt({ kind: 'stopped' });
     const streamed = await streamSingleTurn(options, [...conversation]);
     if (streamed.status === 'ended') return halt(streamed.ending);
@@ -432,7 +419,7 @@ export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
     ) {
       return { ending: { kind: 'done' }, messages: conversation, changes };
     }
-    if (turn === limits.turns) return halt({ kind: 'limit', which: 'turns' });
+    if (turn === REPLY_LIMITS.turns) return halt({ kind: 'limit', which: 'turns' });
   }
   return halt({ kind: 'limit', which: 'turns' });
 }

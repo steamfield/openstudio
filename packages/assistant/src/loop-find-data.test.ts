@@ -1,7 +1,7 @@
 /** Find-data mode of `runReply`, plus the other modes' handling of `hostTools`, driven through a scripted `ModelClient`. */
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute';
 import { describe, expect, it, vi } from 'vitest';
-import { FIND_DATA_LIMITS, FIND_DATA_PROMPT, type HostToolOutcome, runReply } from './loop';
+import { FIND_DATA_PROMPT, type HostToolOutcome, runReply } from './loop';
 import { REFUSAL_WARNING, toolResultsAfter } from './loop.test-support';
 import { call, done, hostTool, native, setup } from './loop-find-data.test-support';
 import type { NativeMessage } from './model-client';
@@ -24,7 +24,7 @@ describe('find-data reply loop', () => {
     expect(s.client.requests).toHaveLength(1);
     expect(s.client.requests[0].tools).toEqual([search.tool.definition, propose.tool.definition]);
     expect(s.client.requests[0].system).toBe(FIND_DATA_PROMPT);
-    expect(s.client.requests[0].maxTokens).toBe(FIND_DATA_LIMITS.maxTokens);
+    expect(s.client.requests[0].maxTokens).toBe(65536);
   });
 
   it.each([

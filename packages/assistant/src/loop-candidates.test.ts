@@ -4,7 +4,7 @@ import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import type { StudioProject } from '@openstudio/core/project';
 import { describe, expect, it } from 'vitest';
-import { CANDIDATE_LIMITS, CANDIDATES_PROMPT, runReply } from './loop';
+import { CANDIDATES_PROMPT, runReply } from './loop';
 import {
   base,
   call,
@@ -20,8 +20,7 @@ import {
 import type { ToolResult } from './model-client';
 
 describe('candidates-mode reply loop', () => {
-  it('sends start_candidate instead of suggest_text, the candidates prompt and its limits', async () => {
-    expect(CANDIDATE_LIMITS).toEqual({ toolCalls: 60, turns: 24, maxTokens: 4096 });
+  it('sends start_candidate instead of suggest_text, the candidates prompt and the shared output ceiling', async () => {
     const s = setup([[done(1)]], 'candidates');
     expect(await runReply(s.options)).toEqual({
       ending: { kind: 'done' },
@@ -34,7 +33,7 @@ describe('candidates-mode reply loop', () => {
     expect(s.client.requests).toHaveLength(1);
     const [request] = s.client.requests;
     expect(request.system).toBe(`System\n\n${CANDIDATES_PROMPT}`);
-    expect(request.maxTokens).toBe(4096);
+    expect(request.maxTokens).toBe(65536);
     expect(request.tools.map((tool) => tool.name).sort()).toEqual(
       [...assistantTools().map((tool) => tool.name), COMPUTE_TOOL.name, CANDIDATE_TOOL.name].sort(),
     );
