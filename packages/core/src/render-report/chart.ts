@@ -221,5 +221,5 @@ export function chartReport(chart: ChartSpec, size: ReportSize, measure?: Measur
         : {}),
     })),
   };
-  return { report, altText: layout.a11y.altText, bounds: layout.dimensions };
+  return { report, altText: layout.a11y.altText };
 }

@@ -151,7 +151,7 @@ test('the Phone check matches the downloaded PNG and rendered SVG for a wrapped 
   const phone = sections.find((part) => part.startsWith('phone '));
   const [, , svgWidth, svgHeight] = viewBox?.split(' ') ?? [];
   expect(phone?.split('\n').slice(0, 2)).toEqual([
-    `phone · Layout input 320 x 511.9 px (automatic height). Projected output · SVG ${svgWidth} x ${svgHeight} px. ` +
+    `phone · Layout input 320 x 511.9 px (automatic height). SVG ${svgWidth} x ${svgHeight} px. ` +
       `Browser PNG at 1x ${width} x ${height} px. MCP PNG 640 x 1094 px.`,
     `title: "${title}"; 2 lines`,
   ]);

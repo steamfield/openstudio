@@ -26,7 +26,7 @@ test.each([
     ).toEqual(
       textResult(
         'Chart: chart-1',
-        renderContext(buildAssistantContext(project, { sendRows: true })),
+        renderContext(buildAssistantContext(project, { sendRows: true }), 'mcp'),
         'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
         'Publication (inChart means present in prepared data).\nPublish CSV: 3 rows, "year", "value".\nEmbed: 3 rows, "year", "value".\nGet the data: off.\nStays in the project: none.',
         'Revision: 1',

@@ -123,8 +123,8 @@ export async function withWorldGeometry(project: StudioProject): Promise<Record<
 
 /** A width-only Phone map uses a 500 px canvas. The 400 px viewport is for checks only. */
 export const MAP_CAPTIONS = [
-  'chart · Layout input 768 x 500 px (fixed). Projected output · SVG 768 x 500 px. Browser PNG at 1x 768 x 500 px. MCP PNG 1536 x 1000 px.',
-  'phone · Layout input 320 x 500 px (fixed). Projected output · SVG 320 x 500 px. Browser PNG at 1x 320 x 500 px. MCP PNG 640 x 1000 px.',
+  'chart · Layout input 768 x 500 px (fixed). SVG 768 x 500 px. Browser PNG at 1x 768 x 500 px. MCP PNG 1536 x 1000 px.',
+  'phone · Layout input 320 x 500 px (fixed). SVG 320 x 500 px. Browser PNG at 1x 320 x 500 px. MCP PNG 640 x 1000 px.',
 ] as const;
 
 /** The imported map or table still has its initial public headline. */
@@ -153,11 +153,11 @@ export const mapSizes = (
 /** The chart and phone sections of the bar chart report for `STATES_CSV`. */
 export const barSizes = [
   [
-    'chart · Layout input 768 x 480 px (fixed). Projected output · SVG 768 x 480 px. Browser PNG at 1x 768 x 480 px. MCP PNG 1536 x 960 px.',
+    'chart · Layout input 768 x 480 px (fixed). SVG 768 x 480 px. Browser PNG at 1x 768 x 480 px. MCP PNG 1536 x 960 px.',
     'x axis: "0", "2", "4", "6", "8", "10", "12"',
   ],
   [
-    'phone · Layout input 320 x 467.75 px (automatic height). Projected output · SVG 320 x 467.75 px. Browser PNG at 1x 320 x 467 px. MCP PNG 640 x 936 px.',
+    'phone · Layout input 320 x 467.75 px (automatic height). SVG 320 x 467.75 px. Browser PNG at 1x 320 x 467 px. MCP PNG 640 x 936 px.',
     'x axis: "0", "5", "10"',
   ],
 ]

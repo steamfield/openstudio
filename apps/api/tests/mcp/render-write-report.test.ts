@@ -22,16 +22,16 @@ const project = newProject({
 // The revenue title wraps on Phone. A shorter title removes one line, changing
 // both the SVG bounds and the rounded PNG pixels without changing the layout input.
 const wrappedTitle =
-  'phone · Layout input 320 x 300 px (fixed). Projected output · SVG 320 x 350.3 px. Browser PNG at 1x 320 x 350 px. MCP PNG 640 x 701 px.';
+  'phone · Layout input 320 x 300 px (fixed). SVG 320 x 350.3 px. Browser PNG at 1x 320 x 350 px. MCP PNG 640 x 701 px.';
 const shortTitle =
-  'phone · Layout input 320 x 300 px (fixed). Projected output · SVG 320 x 326.15 px. Browser PNG at 1x 320 x 326 px. MCP PNG 640 x 652 px.';
+  'phone · Layout input 320 x 300 px (fixed). SVG 320 x 326.15 px. Browser PNG at 1x 320 x 326 px. MCP PNG 640 x 652 px.';
 
 function revenueReport(project: StudioProject, phone = wrappedTitle) {
   const report = renderReport(project, reportSizes(project), (text, size, weight, family) =>
     render.measure(text, size, weight, family ?? resolveTheme(project.spec.theme).fonts.family),
   );
   report.sizes[0].image =
-    'chart · Layout input 500 x 300 px (fixed). Projected output · SVG 500 x 345.9 px. Browser PNG at 1x 500 x 345 px. MCP PNG 1000 x 692 px.';
+    'chart · Layout input 500 x 300 px (fixed). SVG 500 x 345.9 px. Browser PNG at 1x 500 x 345 px. MCP PNG 1000 x 692 px.';
   report.sizes[1].image = phone;
   return report;
 }
@@ -116,7 +116,7 @@ test('create_chart inherits the measured report and PNG from writeResult', async
     const report = [
       'Bar chart showing Created (2 data points)',
       '',
-      'chart · Layout input 768 x 480 px (fixed). Projected output · SVG 768 x 480 px. Browser PNG at 1x 768 x 480 px. MCP PNG 1536 x 960 px.',
+      'chart · Layout input 768 x 480 px (fixed). SVG 768 x 480 px. Browser PNG at 1x 768 x 480 px. MCP PNG 1536 x 960 px.',
       'title: "Created"; 1 line',
       'x axis: "0", "0.5", "1", "1.5", "2", "2.5", "3", "3.5", "4"',
       'y axis: "A", "B"',
@@ -124,7 +124,7 @@ test('create_chart inherits the measured report and PNG from writeResult', async
       'Legend: none',
       'Checks: none',
       '',
-      'phone · Layout input 320 x 467.75 px (automatic height). Projected output · SVG 320 x 467.75 px. Browser PNG at 1x 320 x 467 px. MCP PNG 640 x 936 px.',
+      'phone · Layout input 320 x 467.75 px (automatic height). SVG 320 x 467.75 px. Browser PNG at 1x 320 x 467 px. MCP PNG 640 x 936 px.',
       'title: "Created"; 1 line',
       'x axis: "0", "2", "4"',
       'y axis: "A", "B"',
@@ -339,7 +339,7 @@ test('a PNG viewport refusal preserves the saved revision, project and complete 
     if (!expected.ok) throw new Error(expected.message);
     const measured = revenueReport(expected.project, shortTitle);
     measured.sizes[0].image =
-      'chart · Layout input 0.1 x 300 px (fixed). Projected output · SVG 0.1 x 323.85 px. Browser PNG at 1x unavailable. MCP PNG unavailable.';
+      'chart · Layout input 0.1 x 300 px (fixed). SVG 0.1 x 323.85 px. Browser PNG at 1x unavailable. MCP PNG unavailable.';
     const report = formatReport(measured);
     expect(report).not.toContain('Could not draw');
     const result = await fixture.client.callTool({
@@ -389,11 +389,16 @@ test('a saved page CSS color keeps the write and names the paint the picture can
       name: 'change_chart',
       arguments: { id: 'chart-1', operations: [call] },
     });
+    const reason =
+      'Static rendering cannot resolve /theme/colors/categorical/0 ("var(--brand)"): a standalone file has no page CSS. Use a concrete color, a fallback such as var(--brand, #1b7fa3), or a theme role such as var(--oc-text).';
+    const report = revenueReport(expected.project);
+    report.sizes[0].image = `chart (500 x 300 px check viewport). Image unavailable. ${reason}`;
+    report.sizes[1].image = `phone (320 x 300 px check viewport). Image unavailable. ${reason}`;
     expect({ content: result.content, isError: result.isError }).toEqual({
       content: [
         {
           type: 'text',
-          text: `${expected.label}\n\nChart: chart-1\n\nRevision: 2\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${formatReport(revenueReport(expected.project, shortTitle))}\n\nThe chart was saved, but its picture could not be rendered: Static rendering cannot resolve /theme/colors/categorical/0 ("var(--brand)"): a standalone file has no page CSS. Use a concrete color, a fallback such as var(--brand, #1b7fa3), or a theme role such as var(--oc-text).`,
+          text: `${expected.label}\n\nChart: chart-1\n\nRevision: 2\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${formatReport(report)}\n\nThe chart was saved, but its picture could not be rendered: ${reason}`,
         },
       ],
       isError: undefined,

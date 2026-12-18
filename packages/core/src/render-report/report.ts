@@ -31,7 +31,7 @@ export interface ReportFrame {
   dimensions: { width: number; height: number };
   /** Visible column positions when details cannot be expanded in a static table. */
   tableColumns?: number[];
-  caption(bounds?: { width: number; height: number }): string;
+  caption: string;
 }
 
 export interface SizeReport {
@@ -106,7 +106,7 @@ export function renderReport(
       const result = compileView(spec, project.geography, size, measure);
       const warning = starterTitleWarning(spec);
       if (warning) result.report.checks.unshift(warning);
-      if (frame) result.report.image = frame.caption(result.bounds);
+      if (frame) result.report.image = frame.caption;
       const table = result.report.table;
       if (table && frame?.tableColumns)
         table.columns = frame.tableColumns.map((i) => table.columns[i]);

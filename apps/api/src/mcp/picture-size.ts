@@ -23,9 +23,7 @@ export function pictureSize(frame: Frame, bounds: Box, step = false): string {
   const mode = { auto: 'automatic height', rows: 'row height', fixed: 'fixed' }[frame.mode];
   const input =
     frame.mode === 'rows' ? `${width} px wide` : `${width} x ${Number(height.toFixed(3))} px`;
-  // A layout check does not encode a file. Tables and settled steps already drew an SVG.
-  const projection = step || frame.mode === 'rows' ? '' : 'Projected output · ';
-  const svg = `Layout input ${input} (${mode}). ${projection}SVG ${w} x ${h} px.`;
+  const svg = `Layout input ${input} (${mode}). SVG ${w} x ${h} px.`;
   if (step) return svg;
   const scale = pngScale({ width: w, height: h });
   const browser =
