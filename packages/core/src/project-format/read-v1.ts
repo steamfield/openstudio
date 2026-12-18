@@ -13,7 +13,7 @@ import type { SummaryOp } from '../recipe/types';
 import { isSupported, type SupportedSpec } from '../spec-kind';
 import { isPlainObject, isPlainObjectList, isStringList } from './fields';
 import { newProject } from './new-project';
-import { validateProjectSpec } from './validate-spec';
+import { readSavedSpec } from './validate-spec';
 
 /** The former envelope, read only to upgrade it to version 2. */
 export interface StudioProjectV1 {
@@ -69,7 +69,7 @@ function readPreparation(value: unknown): Preparation {
 export function parseV1Project(value: unknown): StudioProjectV1 {
   if (!isPlainObject(value) || value.format !== 'openchart-studio' || value.version !== 1)
     throw new ProjectFormatError('This Studio project version is not supported.');
-  const result = validateProjectSpec(value.spec);
+  const result = readSavedSpec(value.spec, 'project').validation;
   if (!result.valid || !result.normalized || !isSupported(result.normalized))
     throw new ProjectFormatError(
       result.errors.map((error) => error.message).join('\n') ||

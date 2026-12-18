@@ -53,11 +53,39 @@ function ownerAt(document: unknown, path: string): Record<string, unknown> | und
   return isPlainObject(owner) ? owner : undefined;
 }
 
-// Studio 9 built facets by copying the channel for the same field. Only discard
-// a rejected option if the original channel still carries exactly that setting.
-function duplicateFacetOption(spec: unknown, facet: Record<string, unknown>, name: string) {
-  if (!isPlainObject(spec) || !isPlainObject(spec.encoding) || typeof facet.field !== 'string')
+type SpecSource = 'project' | 'standalone';
+
+// Studio with OpenChart 9 copied these channel options onto the facet. They
+// never affected the panels and could go stale on subsequent color edits.
+const COPIED_OPTIONS = new Set([
+  'scale',
+  'legend',
+  'title',
+  'format',
+  'highlight',
+  'axis',
+  'bin',
+  'timeUnit',
+  'interval',
+  'aggregate',
+  'stack',
+]);
+
+function copiedFacetOption(
+  spec: unknown,
+  facet: Record<string, unknown>,
+  name: string,
+  source: SpecSource,
+) {
+  if (
+    !COPIED_OPTIONS.has(name) ||
+    !isPlainObject(spec) ||
+    !isPlainObject(spec.encoding) ||
+    typeof facet.field !== 'string'
+  )
     return false;
+  if (source === 'project') return true;
+  // Standalone specs have no Studio provenance. Require an exact duplicate.
   return Object.entries(spec.encoding).some(
     ([key, channel]) =>
       key !== 'facet' &&
@@ -80,7 +108,11 @@ export function legacyPalette(theme: unknown): unknown {
  * reports it as unknown, and fills a map channel's missing type from `MAP_CHANNEL_TYPES`. Changes
  * only the paths `errors` name, on `copy`. Returns whether anything changed.
  */
-function repairReported(copy: unknown, errors: readonly ValidationError[]): boolean {
+function repairReported(
+  copy: unknown,
+  errors: readonly ValidationError[],
+  source: SpecSource,
+): boolean {
   const isMap = isPlainObject(copy) && copy.type === 'map';
   let changed = false;
   for (const { code, path } of errors) {
@@ -95,11 +127,7 @@ function repairReported(copy: unknown, errors: readonly ValidationError[]): bool
       continue;
     }
     const facetOption = code === 'INVALID_VALUE' && /^\/encoding\/facet\/([^/]+)$/.exec(path);
-    if (
-      facetOption &&
-      !['field', 'type', 'sort', 'columns'].includes(facetOption[1]) &&
-      duplicateFacetOption(copy, owner, facetOption[1])
-    ) {
+    if (facetOption && copiedFacetOption(copy, owner, facetOption[1], source)) {
       delete owner[facetOption[1]];
       changed = true;
       continue;
@@ -138,10 +166,9 @@ function upgradedFromV8(spec: unknown): unknown {
  * v8 upgrade the validator suggests, `type: 'chart'` removed from charts and layers that have a
  * mark, a map's join, place and flow channel types filled where they are missing, and a chart's
  * top-level credit moved to a free `chrome.source` (OpenChart's `migrateSpecV9`, without
- * `stripUnknown`). Redundant facet options and empty palettes from Studio 9 are repaired. Other fields stay as written and is reported, so nothing is dropped or
- * guessed. `input` itself is never changed.
+ * `stripUnknown`). Redundant facet options and empty palettes from Studio 9 are repaired. Other fields stay as written and invalid options are reported. `input` itself is never changed.
  */
-export function readSavedSpec(input: unknown): SavedSpec {
+export function readSavedSpec(input: unknown, source: SpecSource): SavedSpec {
   const first = validateSpec(input);
   if (first.valid) return { spec: input, validation: first };
 
@@ -155,7 +182,7 @@ export function readSavedSpec(input: unknown): SavedSpec {
   }
   const copy = structuredClone(spec);
   const reported = spec === input ? first : validateSpec(spec);
-  const repaired = repairReported(copy, reported.errors);
+  const repaired = repairReported(copy, reported.errors, source);
   const migrated = migrateSpecV9(copy);
   if (!upgradedV8 && !repaired && migrated.repairs.length === 0)
     return { spec: input, validation: first };
@@ -165,5 +192,5 @@ export function readSavedSpec(input: unknown): SavedSpec {
 
 /** Validate a spec, upgrading and repairing documents saved for an earlier OpenChart. */
 export function validateProjectSpec(input: unknown): ValidationResult {
-  return readSavedSpec(input).validation;
+  return readSavedSpec(input, 'standalone').validation;
 }

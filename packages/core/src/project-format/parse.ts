@@ -137,7 +137,7 @@ function checkV2Fields(
     const checked = validateSequence(project.sequence);
     if (!checked.ok) throw new ProjectFormatError(sequenceProblem(checked.diagnostics[0]));
   }
-  const saved = readSavedSpec(project.spec);
+  const saved = readSavedSpec(project.spec, 'project');
   readAnnotationLists(checkedSpec(saved.validation));
   checkSource(project);
   return {

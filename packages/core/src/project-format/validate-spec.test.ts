@@ -219,3 +219,29 @@ it.each([
   const spec = { ...monthlyRates().spec, ...settings };
   expect(() => parseProject(JSON.stringify(spec))).toThrow(new ProjectFormatError(reason));
 });
+
+it('opens a split v9 project after a later palette edit left a stale facet scale', () => {
+  const project = monthlyRates();
+  const spec = chartSpecOf(project);
+  const color = { field: 'Region', type: 'nominal' as const, scale: {} };
+  const facet = { field: 'Region', type: 'nominal' as const };
+  const expected = { ...spec, encoding: { ...spec.encoding, color, facet } };
+  const old = {
+    ...savedJson(project),
+    spec: {
+      ...spec,
+      encoding: { ...spec.encoding, color, facet: { ...facet, scale: { scheme: 'blue' } } },
+    },
+  };
+  expect(parseEnvelope(old).spec).toEqual(expected);
+});
+
+it('does not discard an unrelated option on a saved facet', () => {
+  const project = monthlyRates();
+  const spec = chartSpecOf(project);
+  const facet = { field: 'Region', type: 'nominal', scle: { scheme: 'blue' } };
+  const old = { ...savedJson(project), spec: { ...spec, encoding: { ...spec.encoding, facet } } };
+  expect(() => parseEnvelope(old)).toThrow(
+    new ProjectFormatError('Unknown field "scle" at /encoding/facet'),
+  );
+});
