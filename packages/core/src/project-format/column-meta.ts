@@ -58,14 +58,16 @@ function isColumnFormat(value: unknown): value is ColumnFormat {
   );
 }
 
-/** OpenChart does not check the type of a column's total setting.
+/** Keep the same refusal for shown and source columns before validating a saved spec.
  * @throws ProjectFormatError when an authored flag isn't a boolean.
  */
 export function checkColumnTotals(columns?: readonly unknown[]): void {
   for (const column of columns ?? [])
     if (isPlainObject(column) && column.total !== undefined && typeof column.total !== 'boolean')
       throw new ProjectFormatError(
-        `The total setting for “${String(column.key)}” must be true or false.`,
+        typeof column.key === 'string'
+          ? `The total setting for “${column.key}” must be true or false.`
+          : 'A column’s total setting must be true or false.',
       );
 }
 

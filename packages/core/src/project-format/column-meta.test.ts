@@ -178,17 +178,27 @@ describe('column metadata in the project', () => {
   });
 });
 
-it.each(['plain', 'shown', 'source'])('refuses an invalid %s table column total', (where) => {
-  const project = tableProject(first);
-  const columns = [{ key: 'value', total: 'false' }];
-  const spec = { ...project.spec, columns };
-  const value =
-    where === 'plain'
-      ? spec
-      : where === 'shown'
-        ? { ...project, spec }
-        : { ...project, sourceColumns: columns };
-  const error = thrownBy(() => parseProject(JSON.stringify(value)));
-  expect(error).toBeInstanceOf(ProjectFormatError);
-  expect((error as Error).message).toBe('The total setting for “value” must be true or false.');
+describe.each(['plain', 'shown', 'source'])('invalid %s table column total', (where) => {
+  function refusal(key: unknown) {
+    const project = tableProject(first);
+    const columns = [{ key, total: 'false' }];
+    const spec = { ...project.spec, columns };
+    const value =
+      where === 'plain'
+        ? spec
+        : where === 'shown'
+          ? { ...project, spec }
+          : { ...project, sourceColumns: columns };
+    const error = thrownBy(() => parseProject(JSON.stringify(value)));
+    expect(error).toBeInstanceOf(ProjectFormatError);
+    return (error as Error).message;
+  }
+
+  it('names the column', () => {
+    expect(refusal('value')).toBe('The total setting for “value” must be true or false.');
+  });
+
+  it('refuses the total without coercing an object key', () => {
+    expect(refusal({ toString: 'bad' })).toBe('A column’s total setting must be true or false.');
+  });
 });
