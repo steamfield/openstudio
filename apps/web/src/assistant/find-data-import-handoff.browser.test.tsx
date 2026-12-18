@@ -9,6 +9,7 @@ import { StoreProvider } from '../app/StoreProvider';
 import { EditorProvider } from '../editor/EditorProvider';
 import { paste } from '../test/clipboard';
 import {
+  CHOSEN_RENTS,
   DATASET,
   FIND_REQUEST,
   findDataKeys,
@@ -254,7 +255,7 @@ it.each([
     { role: 'system', content: FIND_DATA_PROMPT },
     {
       role: 'user',
-      content: `${QUESTION}\n\nChosen dataset: ${FIND_REQUEST.dataset}\n${FIND_REQUEST.summary.name}`,
+      content: `${QUESTION}\n\n${CHOSEN_RENTS}`,
     },
   ]);
   expect(studio.read().editor.commandDeps.getState().history).toEqual({
@@ -382,14 +383,14 @@ it('chat reopens the saved OpenData query and imports all years only after revie
       .filter(({ path }) => path === '/v1/query')
       .slice(2)
       .map(({ body }) => body),
-  ).toEqual(
-    [50, 10000].map((row_limit) => ({
+  ).toEqual([
+    {
       sql: trendQuery,
       params: [],
-      row_limit,
+      row_limit: 50,
       response_format: 'columnar',
-    })),
-  );
+    },
+  ]);
   expect(editor.commandDeps.getState().history).toEqual(before);
   expect(await session.useProposal()).toBe(true);
   const history = editor.commandDeps.getState().history;

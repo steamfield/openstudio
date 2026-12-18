@@ -75,7 +75,13 @@ describe('createAssistantSession', () => {
         ],
       },
     ]);
-    expect(view.costUsd).toBe(0.0042);
+    expect(view.usage).toEqual({
+      inputTokens: 610,
+      outputTokens: 104,
+      costUsd: 0.0042,
+      rounds: 3,
+      pricedRounds: 1,
+    });
     expect(view.undoReplyId).toBe(replyEntry.id);
     expect(harness.state().history.group).toBeUndefined();
     expect(harness.state().history.past.map((entry) => entry.label)).toEqual([

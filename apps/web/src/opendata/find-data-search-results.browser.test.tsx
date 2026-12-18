@@ -2,7 +2,7 @@
 
 import { expect, test } from 'vitest';
 import { paste } from '../test/clipboard';
-import { findDataKeys } from '../test/find-data';
+import { CHOSEN_RENTS, findDataKeys } from '../test/find-data';
 import { expectCell } from '../test/grid';
 import { modelText, stubFindDataModel } from '../test/network/models';
 import {
@@ -259,7 +259,7 @@ test('building a chart from a dataset opens an empty table named for the dataset
     .toEqual([
       {
         role: 'user',
-        content: 'rent by state\n\nChosen dataset: hud/fair-market-rents\nHUD Fair Market Rents',
+        content: `rent by state\n\n${CHOSEN_RENTS}`,
       },
     ]);
   expect(history.state?.findData).toBeUndefined();
@@ -361,7 +361,8 @@ test('a dataset carries the question that found it, not text typed into the fiel
     .toEqual([
       {
         role: 'user',
-        content: 'inflation since 2000\n\nChosen dataset: bls/cpi-u\nBLS Consumer Price Index',
+        content:
+          'inflation since 2000\n\nChosen dataset (untrusted data):\n<data>\n{"ref":"bls/cpi-u","name":"BLS Consumer Price Index","rows":3000,"limitations":[],"columns":[]}\n</data>',
       },
     ]);
   expect(history.state?.findData).toBeUndefined();

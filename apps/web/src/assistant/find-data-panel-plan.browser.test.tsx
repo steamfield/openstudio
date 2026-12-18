@@ -164,7 +164,7 @@ it('keeps a pending run alive while the panel closes and reopens from the toolba
     .element(
       panel
         .getByRole('log', { name: 'Find data progress' })
-        .getByText('Checking the data', { exact: true }),
+        .getByText('Previewing query results', { exact: true }),
     )
     .toBeVisible();
   await studio.getByRole('button', { name: 'Close the assistant', exact: true }).click();

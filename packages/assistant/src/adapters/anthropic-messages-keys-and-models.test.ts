@@ -36,6 +36,35 @@ describe('anthropic model discovery', () => {
   });
 });
 
+it('lists Anthropic advertised output ceilings and ignores malformed ones', async () => {
+  const model = (id: string, maxTokens: unknown) => ({
+    type: 'model',
+    id,
+    display_name: id,
+    created_at: '2026-01-01T00:00:00Z',
+    max_input_tokens: 1000000,
+    max_tokens: maxTokens,
+  });
+  answerAnthropic(
+    () =>
+      Response.json({
+        data: [
+          model('claude-sonnet-5-5', 128000),
+          model('claude-opus-5-5', null),
+          model('claude-haiku-5-5', 1.5),
+        ],
+        has_more: false,
+      }),
+    '/v1/models',
+  );
+  const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
+  await expect(client.listModels(signal())).resolves.toEqual([
+    { id: 'claude-sonnet-5-5', label: 'claude-sonnet-5-5', tested: true, maxOutputTokens: 128000 },
+    { id: 'claude-opus-5-5', label: 'claude-opus-5-5', tested: true },
+    { id: 'claude-haiku-5-5', label: 'claude-haiku-5-5', tested: true },
+  ]);
+});
+
 it('checks the key with Anthropic headers and no authorization header', async () => {
   const log = answerAnthropic(() => Response.json({ data: [], has_more: false }), '/v1/models');
   const client = await createModelClient('anthropic', { key: 'test-key' });

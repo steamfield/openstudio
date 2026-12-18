@@ -90,13 +90,14 @@ export function Composer(props: ComposerProps) {
     focusRequest();
   };
   const keyDown: TextAreaProps['onKeyDown'] = (event) => {
-    if (
-      event.key !== 'Enter' ||
-      event.shiftKey ||
-      event.nativeEvent.isComposing ||
-      event.nativeEvent.keyCode === 229
-    )
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+    if (event.key === 'Escape' && props.running) {
+      event.preventDefault();
+      event.stopPropagation();
+      props.onStop();
       return;
+    }
+    if (event.key !== 'Enter' || event.shiftKey) return;
     event.preventDefault();
     send();
   };
@@ -171,7 +172,14 @@ export function Composer(props: ComposerProps) {
             }}
           />
         )}
-        {props.running && <AssistantAction name="Stop" icon="stop" onPress={props.onStop} />}
+        {props.running && (
+          <AssistantAction
+            name="Stop"
+            tooltip="Stop (Esc in request)"
+            icon="stop"
+            onPress={props.onStop}
+          />
+        )}
         <ComposerAction
           descriptionId={props.blocked ? blockedId : undefined}
           name="Send"

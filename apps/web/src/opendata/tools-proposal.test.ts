@@ -259,3 +259,76 @@ describe('failures', () => {
     );
   });
 });
+
+it('rejects a known million-row result without fetching a larger slice', async () => {
+  const { tools, log, proposals } = setup(() =>
+    json(queryBody({ truncated: true, row_count: 1_000_000 })),
+  );
+  const preview = await toolNamed(tools, 'preview_query').run(PREVIEW, live);
+  const message =
+    'This query returns more than 10,000 rows. Aggregate it further (fewer categories, a coarser time grain) and propose again.';
+  expect(preview.ok && JSON.parse(preview.content)).toEqual({
+    columns: ['state', 'rent'],
+    types: ['VARCHAR', 'DOUBLE'],
+    rows: [
+      ['Alabama', 812.5],
+      ['Alaska', 1340],
+    ],
+    truncated: true,
+    warnings: [],
+    reportedRows: 1_000_000,
+    guidance: message,
+  });
+  expect(await toolNamed(tools, 'propose_data').run(PROPOSAL, live)).toEqual({
+    ok: false,
+    message,
+  });
+  expect((await log.sent()).map(({ body }) => body)).toEqual([
+    { sql: SQL, params: [2024], row_limit: 50, response_format: 'columnar' },
+  ]);
+  expect(proposals).toEqual([]);
+});
+
+it.each([
+  ['unknown completeness', undefined, 2024, SQL],
+  ['possible truncation', true, 2024, SQL],
+  ['different parameters', false, 2025, SQL],
+  ['different SQL', false, 2024, `${SQL} ORDER BY state`],
+] as const)('refetches for %s and imports only the final result', async (_, truncated, year, sql) => {
+  const { tools, log, proposals } = setup(async (request) =>
+    json(
+      (await request.json()).row_limit === 50
+        ? queryBody({ truncated, rows: [['Old', 10]], row_count: 1 })
+        : queryBody(),
+    ),
+  );
+  await toolNamed(tools, 'preview_query').run(PREVIEW, live);
+  await toolNamed(tools, 'propose_data').run({ ...PROPOSAL, sql, params: [year] }, live);
+  expect((await log.sent()).map(({ body }) => body)).toEqual([
+    { sql: SQL, params: [2024], row_limit: 50, response_format: 'columnar' },
+    { sql, params: [year], row_limit: 10000, response_format: 'columnar' },
+  ]);
+  expect(proposals.map((plan) => plan.imported)).toEqual([IMPORTED_RENTS]);
+});
+
+it('bounds wide previews at complete rows and keeps the full typed result for review', async () => {
+  const rows = [
+    ['Alabama', 812.5],
+    ['a'.repeat(18000), 1340],
+  ];
+  const { tools, log, proposals } = setup(() => json(queryBody({ rows })));
+  const preview = await toolNamed(tools, 'preview_query').run(PREVIEW, live);
+  expect(preview.ok && JSON.parse(preview.content)).toEqual({
+    columns: ['state', 'rent'],
+    types: ['VARCHAR', 'DOUBLE'],
+    rows: [['Alabama', 812.5]],
+    truncated: true,
+    warnings: [],
+    reportedRows: 2,
+  });
+  await toolNamed(tools, 'propose_data').run(PROPOSAL, live);
+  expect((await log.sent()).map(({ body }) => body)).toEqual([
+    { sql: SQL, params: [2024], row_limit: 50, response_format: 'columnar' },
+  ]);
+  expect(proposals.map((plan) => plan.result.rows)).toEqual([rows]);
+});

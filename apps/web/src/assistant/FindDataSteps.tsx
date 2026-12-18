@@ -4,13 +4,16 @@ import { SHOW_QUERY_COPY } from '../opendata/copy';
 import { inlineQueryParams, sandboxUrl } from '../opendata/sandbox-link';
 import { CodeBlock, Disclosure } from '../ui';
 import type { FindDataStep } from './assistant-session';
+import { ReplyActivity } from './ReplyActivity';
+import type { Activity } from './reply-activity';
 
 export interface FindDataStepsProps {
   steps: FindDataStep[];
   running?: boolean;
+  activity?: Activity;
 }
 
-export function FindDataSteps({ steps, running }: FindDataStepsProps) {
+export function FindDataSteps({ steps, running, activity }: FindDataStepsProps) {
   return (
     <ol
       role="log"
@@ -34,14 +37,7 @@ export function FindDataSteps({ steps, running }: FindDataStepsProps) {
       ))}
       {running && (
         <li>
-          <output className="type-caption flex items-center gap-2 text-muted">
-            <span aria-hidden="true" className="flex gap-1">
-              <span className="pulse-dot size-1 bg-current" />
-              <span className="pulse-dot size-1 bg-current" />
-              <span className="pulse-dot size-1 bg-current" />
-            </span>
-            Checking the data
-          </output>
+          <ReplyActivity label={activity?.tool ?? 'Checking the data'} activity={activity} />
         </li>
       )}
     </ol>

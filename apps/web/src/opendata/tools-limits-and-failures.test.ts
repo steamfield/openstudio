@@ -7,10 +7,10 @@
  */
 
 import { ImportRefusedError } from '@openstudio/core/errors';
+import { importedFromResult } from '@openstudio/core/opendata/columnar';
 import { HttpResponse } from 'msw';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { QueryResult } from './client';
-import { importedFromResult } from './rows';
 import { json, live, setup, toolNamed } from './tools.test-support';
 
 const ROW_ID = expect.any(String);
@@ -128,7 +128,9 @@ describe('importedFromResult value types', () => {
     expect(() =>
       importedFromResult(result(['day'], ['DATE'], [['2024-01-05'], ['someday']])),
     ).toThrow(
-      new ImportRefusedError('Column “day” is a date column, but OpenData sent “someday”.'),
+      new ImportRefusedError(
+        'Row 2, column 1 needs a date. Cast the value to DATE or TIMESTAMP in the query.',
+      ),
     );
   });
 });

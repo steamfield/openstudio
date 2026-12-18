@@ -178,10 +178,11 @@ export function createSessionReply(host: ReplyHost) {
     }
   }
 
-  function handleReplyEvent(replyId: string, conversation: number, event: ReplyEvent): void {
+  function handleReplyEvent(replyId: string, event: ReplyEvent): void {
     if (state.disposed) return;
     switch (event.type) {
       case 'text':
+        progress = 'Writing a reply';
         state.transcript = appendReplyText(state.transcript, replyId, event.delta);
         break;
       case 'change':
@@ -189,10 +190,6 @@ export function createSessionReply(host: ReplyHost) {
         break;
       case 'suggestions':
         suggestions = { replyId, field: event.field, options: event.options };
-        break;
-      case 'usage':
-        if (event.costUsd === undefined || state.conversation !== conversation) return;
-        state.costUsd = (state.costUsd ?? 0) + event.costUsd;
         break;
       default:
         return;
@@ -350,14 +347,15 @@ export function createSessionReply(host: ReplyHost) {
       },
       sendRows: host.effectiveRows(),
       signal: controller.signal,
-      onEvent(event) {
-        if (!interrupted()) handleReplyEvent(replyId, turn.conversation, event);
-      },
-      onToolSettled(name, ok) {
-        if (state.disposed) return;
-        progress = progressAfterTool(name, ok);
-        host.notify();
-      },
+      ...host.observe(
+        controller,
+        (event) => {
+          if (!interrupted()) handleReplyEvent(replyId, event);
+        },
+        (name, ok) => {
+          progress = progressAfterTool(name, ok);
+        },
+      ),
     })
       .then(
         (result) => {

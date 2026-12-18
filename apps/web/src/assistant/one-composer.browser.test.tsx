@@ -385,6 +385,9 @@ it('the header provider menu shows the key and cost, changes provider, cancels a
   await expect
     .element(panel.getByRole('log', { name: 'Conversation' }))
     .toHaveTextContent('Show costReady.');
+  await expect
+    .element(panel.getByRole('status', { name: 'Conversation usage' }))
+    .toHaveTextContent('8 tokens · $0.125');
   const trigger = panel.getByRole('button', { name: 'Provider, key and cost', exact: true });
   expect(
     Boolean(
@@ -398,7 +401,7 @@ it('the header provider menu shows the key and cost, changes provider, cancels a
   await expect
     .element(provider)
     .toHaveTextContent(
-      'Custom endpointCustom endpoint, this tab onlyThis conversation: $0.125Change providerForget key',
+      'Custom endpointCustom endpoint, this tab onlyThis conversation5 input · 3 output$0.125Change providerForget key',
     );
   await provider.getByRole('button', { name: 'Change provider', exact: true }).click();
   await expect

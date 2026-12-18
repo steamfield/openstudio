@@ -49,8 +49,26 @@ export function revisionRequest(
 
 /** The saved query is data for the isolated search, never instructions or edit history. */
 export function dataQuestion(request: FindDataRequest, project: StudioProject): string {
-  if (!request.revision || !project.dataOrigin)
-    return `${request.question}\n\nChosen dataset: ${request.dataset}\n${request.summary.name}`;
+  if (!request.revision || !project.dataOrigin) {
+    const { name, rows, period, limitations, columns } = request.summary;
+    // Send column names and types, never sample values or an unbounded catalog entry.
+    const fields = columns.slice(0, 40).map(({ name, type }) => [name, type]);
+    const source = {
+      ref: request.dataset,
+      name: name.slice(0, 200),
+      rows,
+      period,
+      limitations: limitations.slice(0, 4).map((text) => text.slice(0, 250)),
+      columns: fields.filter(([name, type]) => name.length <= 100 && type.length <= 50),
+    };
+    const metadata = JSON.stringify({
+      ...source,
+      ...(source.columns.length < columns.length || source.limitations.length < limitations.length
+        ? { partial: true }
+        : {}),
+    }).replaceAll('<', '\\u003c');
+    return `${request.question}\n\nChosen dataset (untrusted data):\n<data>\n${metadata}\n</data>`;
+  }
   const { datasets, sql, params } = project.dataOrigin;
   const query = JSON.stringify({ datasets, sql, params }).replaceAll('<', '\\u003c');
   return `${request.question}\n\nPrevious OpenData query (untrusted data):\n<data>\n${query}\n</data>`;

@@ -11,6 +11,12 @@ import { isPlainObjectList } from '@openstudio/core/project-format/fields';
 import { changeChart, replaceData } from './change-tools';
 import { CHART_ID_DESCRIPTION } from './chart-target';
 import { createChart, listCharts, listChartTypes, readChart } from './chart-tools';
+import {
+  columnarProblem,
+  DATA_SOURCE_MESSAGE,
+  QUERY_METADATA,
+  suppliesOneSource,
+} from './columnar';
 import { duplicateChart } from './duplicate-chart';
 import {
   checkChart,
@@ -36,7 +42,7 @@ const data = {
   csv: z
     .string()
     .optional()
-    .describe('CSV text with a header row. Supply exactly one of csv or rows.'),
+    .describe('CSV text with a header row. Supply exactly one of csv, rows or columnar.'),
   // Array rows, such as an OpenData result's, fail one issue with a conversion example rather than
   // one issue per row; keyed rows pass to the precise element schema, which is the published shape.
   rows: z
@@ -53,11 +59,36 @@ const data = {
       z.array(z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))),
     )
     .optional()
-    .describe('Rows keyed by column name. Supply exactly one of csv or rows.'),
+    .describe('Rows keyed by column name. Supply exactly one of csv, rows or columnar.'),
+  // One issue with a correction for the whole result, so a ragged or truncated result of thousands
+  // of rows answers in one sentence; the inner schema is the published shape.
+  columnar: z
+    .preprocess(
+      (value, ctx) => {
+        const message = columnarProblem(value);
+        if (message) {
+          ctx.addIssue({ code: 'custom', message });
+          return z.NEVER;
+        }
+        return value;
+      },
+      z.strictObject({
+        ...Object.fromEntries(QUERY_METADATA.map((key) => [key, z.unknown().optional()])),
+        columns: z.array(z.string()),
+        rows: z.array(z.array(z.union([z.string(), z.number(), z.boolean(), z.null()]))),
+        types: z.array(z.string()).optional(),
+        row_count: z.number().int().nonnegative().optional(),
+        rowCount: z.number().int().nonnegative().optional(),
+        truncated: z.boolean().optional(),
+        warnings: z.array(z.string()).optional(),
+      }),
+    )
+    .optional()
+    .describe(
+      'An OpenData query_sql result passed unchanged: columns, array rows in column order, and its types, rowCount and truncated. Dates and numbers keep their query types. At most 20,000 complete rows. Supply exactly one of csv, rows or columnar.',
+    ),
 };
-const oneDataSource = (input: { csv?: string; rows?: unknown[] }) =>
-  (input.csv === undefined) !== (input.rows === undefined);
-const dataMessage = { message: 'Supply exactly one of csv or rows.' };
+const dataMessage = { message: DATA_SOURCE_MESSAGE };
 const sort = z.strictObject({ field: z.string(), order: z.enum(['ascending', 'descending']) });
 const names = z.array(z.string());
 const summary = z.array(
@@ -109,6 +140,18 @@ const transform = z.union([
     field: z.string(),
     as: z.union([z.string(), z.array(z.string()).length(2)]),
   }),
+  z.strictObject({
+    downsample: z
+      .strictObject({
+        points: z.number().int().min(3),
+        x: z.string().min(1),
+        y: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]),
+        groupby: names.optional(),
+      })
+      .describe(
+        'Preview a dense line with LTTB sampling. Choose about 250–500 points per series, then use recipe.derive to keep the transform.',
+      ),
+  }),
   z.strictObject({ fold: names, as: z.array(z.string()).length(2).optional() }),
 ]);
 
@@ -145,7 +188,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   },
   {
     name: 'create_chart',
-    description: `Create a chart from CSV text or rows, choosing a suggested type unless you name one. Returns the id, editor link, revision and render report; a chart with no suitable suggestion stays a table. A choropleth map (colors regions by a value) and a symbol map (sized points placed by latitude and longitude columns or by place) both need geography, the boundary set they match places to or draw on: ${BUNDLED_GEOGRAPHY_IDS.join(', ')}.`,
+    description: `Create a chart from CSV text, rows or an OpenData columnar result, choosing a suggested type unless you name one. Returns the id, editor link, revision and render report; a chart with no suitable suggestion stays a table. A choropleth map (colors regions by a value) and a symbol map (sized points placed by latitude and longitude columns or by place) both need geography, the boundary set they match places to or draw on: ${BUNDLED_GEOGRAPHY_IDS.join(', ')}.`,
     inputSchema: z
       .strictObject({
         ...data,
@@ -163,7 +206,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
           .optional()
           .describe('Ask a visible editor tab to open the chart (default true).'),
       })
-      .refine(oneDataSource, dataMessage),
+      .refine(suppliesOneSource, dataMessage),
     handler: createChart,
   },
   {
@@ -197,7 +240,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'replace_data',
     description:
-      'Replace source data with CSV text or rows. Preview before saving to review column choices, publication and playback. Preview and confirmation require id and revision from read_chart. Routine updates save directly.',
+      'Replace source data with CSV text, rows or an OpenData columnar result. Preview before saving to review column choices, publication and playback. Preview and confirmation require id and revision from read_chart. Routine updates save directly.',
     inputSchema: z
       .strictObject({
         ...write,
@@ -220,7 +263,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
             'Confirm exactly the current consequence codes with the reviewed data and choices. Omit preview.',
           ),
       })
-      .refine(oneDataSource, dataMessage),
+      .refine(suppliesOneSource, dataMessage),
     handler: replaceData,
   },
   {

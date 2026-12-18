@@ -7,7 +7,7 @@ import { CHART_TYPE_METADATA, GALLERY_GROUPS } from '@openstudio/core/chart-type
 import { ImportRefusedError } from '@openstudio/core/errors';
 import { BUNDLED_GEOGRAPHY_IDS } from '@openstudio/core/geography/types';
 import { orList } from '@openstudio/core/geography/wording';
-import { isJsonDocument, newChartFromText } from '@openstudio/core/new-chart';
+import { isJsonDocument, newChartFromText, tableProject } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { geographyNeededBy } from '@openstudio/core/operations/geography-needs';
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
@@ -18,6 +18,7 @@ import { NewerProjectError } from '@openstudio/core/project-format/version';
 import { sequenceWithheld } from '@openstudio/core/sequence';
 import { isChartId } from '@openstudio/library/chart-id';
 import { NO_VISIBLE_EDITOR, readLiveChart, resolveChartId, saveChart } from './chart-target';
+import { DATA_SOURCE_MESSAGE, importedFromColumnar, suppliesOneSource } from './columnar';
 import { geographySummary } from './geography-summary';
 import { publicationSummary } from './publication-summary';
 import { chartLinkLine, operationFailure, textResult, thrownFailure, writeResult } from './results';
@@ -176,16 +177,29 @@ function stepDetail(
   return textResult(detail);
 }
 
-function createInput(input: unknown): Record<string, unknown> & { text: string } {
-  if (!isPlainObject(input) || (input.csv === undefined) === (input.rows === undefined))
-    throw new ImportRefusedError('Supply exactly one of csv or rows.');
+/**
+ * The checked input and the new table it brings: a columnar result through core's typed
+ * converter, or CSV and rows (as CSV) through the text importer, which also reads JSON documents.
+ * @throws {ImportRefusedError} When the data inputs are missing, conflict or are refused on import.
+ */
+function createInput(
+  input: unknown,
+): Record<string, unknown> & { project: StudioProject; fromJson: boolean } {
+  if (!isPlainObject(input) || !suppliesOneSource(input))
+    throw new ImportRefusedError(DATA_SOURCE_MESSAGE);
+  if (input.type !== undefined && !CHART_TYPE_METADATA.some(({ id }) => id === input.type))
+    throw new ImportRefusedError('Choose a chart type from list_chart_types.');
+  if (input.columnar !== undefined)
+    return {
+      ...input,
+      project: tableProject(importedFromColumnar(input.columnar)),
+      fromJson: false,
+    };
   const text = input.csv === undefined ? rowsText(input.rows) : input.csv;
   if (typeof text !== 'string') throw new ImportRefusedError('Supply CSV as text.');
   if (new TextEncoder().encode(text).byteLength > MAX_PROJECT_BYTES)
     throw new ImportRefusedError('Choose a document smaller than 20 MB.');
-  if (input.type !== undefined && !CHART_TYPE_METADATA.some(({ id }) => id === input.type))
-    throw new ImportRefusedError('Choose a chart type from list_chart_types.');
-  return { ...input, text };
+  return { ...input, project: newChartFromText(text), fromJson: isJsonDocument(text) };
 }
 
 /**
@@ -235,9 +249,8 @@ function createdNotes(
 export async function createChart(raw: unknown, context: ToolContext): Promise<CallToolResult> {
   try {
     const input = createInput(raw);
-    const { text } = input;
-    let project = newChartFromText(text);
-    const fromJson = isJsonDocument(text);
+    const { fromJson } = input;
+    let { project } = input;
     const chosen = await chooseInitialType(project, input, fromJson, context);
     const noSuggestion =
       chosen?.ok === false &&

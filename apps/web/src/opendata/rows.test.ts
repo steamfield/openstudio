@@ -1,9 +1,9 @@
 /** Turns realistic OpenData query results into chart-import tables through the real importer. */
 
 import { ImportRefusedError } from '@openstudio/core/errors';
+import { importedFromResult } from '@openstudio/core/opendata/columnar';
 import { describe, expect, it } from 'vitest';
 import type { QueryResult } from './client';
-import { importedFromResult } from './rows';
 
 function result(
   columns: string[],

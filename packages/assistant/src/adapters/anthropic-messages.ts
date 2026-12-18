@@ -4,7 +4,9 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { Stream } from '@anthropic-ai/sdk/core/streaming';
 import {
   type ClientOptions,
+  isTokenCeiling,
   type ModelClient,
+  type ModelInfo,
   ProviderError,
   type ProviderErrorKind,
   type TurnEvent,
@@ -304,15 +306,18 @@ export function createAnthropicClient(
     async listModels(signal) {
       try {
         signal.throwIfAborted();
-        const available = new Map<string, string>();
+        const available = new Map<string, ModelInfo>();
         for await (const model of sdk.models.list({}, { signal })) {
           signal.throwIfAborted();
-          available.set(model.id, model.display_name);
+          available.set(model.id, {
+            id: model.id,
+            label: model.display_name ?? model.id,
+            tested: true,
+            ...(isTokenCeiling(model.max_tokens) ? { maxOutputTokens: model.max_tokens } : {}),
+          });
         }
         signal.throwIfAborted();
-        return profile.testedModels
-          .filter((id) => available.has(id))
-          .map((id) => ({ id, label: available.get(id) ?? id, tested: true }));
+        return profile.testedModels.flatMap((id) => available.get(id) ?? []);
       } catch (cause) {
         throw providerFailure(cause, signal);
       }

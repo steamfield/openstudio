@@ -38,6 +38,7 @@ import {
   resolveChartId,
   saveChart,
 } from './chart-target';
+import { DATA_SOURCE_MESSAGE, importedFromColumnar, suppliesOneSource } from './columnar';
 import { measuredReport } from './render';
 import { agentInput, operationFailure, reportParts, textResult, writeResult } from './results';
 import { rowsText } from './rows-csv';
@@ -394,10 +395,13 @@ export async function replaceData(input: unknown, context: ToolContext): Promise
     if (preview && accept !== undefined)
       throw new OperationInputError('Omit accept when previewing a replacement.');
     const id = resolveChartId({ id: suppliedId }, context);
-    if ((value.csv === undefined) === (value.rows === undefined))
-      throw new OperationInputError('Supply exactly one of csv or rows.');
-    const text = value.csv === undefined ? rowsText(value.rows) : readString(value, 'csv');
-    const imported = importDelimited(text);
+    if (!suppliesOneSource(value)) throw new OperationInputError(DATA_SOURCE_MESSAGE);
+    const imported =
+      value.columnar !== undefined
+        ? importedFromColumnar(value.columnar)
+        : importDelimited(
+            value.csv === undefined ? rowsText(value.rows) : readString(value, 'csv'),
+          );
     const explicit = readOptional(value, 'mapping', readObject) ?? {};
     const mapping = Object.fromEntries(
       Object.keys(explicit).map((field) => [field, readString(explicit, field)]),

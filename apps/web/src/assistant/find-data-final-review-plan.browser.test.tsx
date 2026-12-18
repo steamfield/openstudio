@@ -8,7 +8,7 @@ import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
 import {
   buildFindDataChart,
-  DATASET,
+  CHOSEN_RENTS,
   FIND_REQUEST,
   findDataKeys,
   proposalAnswers,
@@ -202,9 +202,7 @@ it.each([
     await expect
       .element(panel.getByText('No matching data. Try another question.', { exact: true }))
       .toBeVisible();
-    expect(userQuestions).toEqual([
-      [{ role: 'user', content: `${QUESTION}\n\nChosen dataset: ${DATASET.ref}\n${DATASET.name}` }],
-    ]);
+    expect(userQuestions).toEqual([[{ role: 'user', content: `${QUESTION}\n\n${CHOSEN_RENTS}` }]]);
   } else if (kind === 'denied' || kind === 'failed' || kind === 'viewer') {
     if (kind !== 'viewer')
       await expect.element(panel.getByRole('region', { name: 'Find data steps' })).toBeVisible();

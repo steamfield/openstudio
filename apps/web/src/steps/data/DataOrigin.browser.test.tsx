@@ -7,12 +7,12 @@
 import '@opendata-ai/openchart-core/styles.css';
 import '../../styles/app.css';
 import { tableProject } from '@openstudio/core/new-chart';
+import { importedFromResult } from '@openstudio/core/opendata/columnar';
 import { openDataImportCall } from '@openstudio/core/opendata/import-call';
 import type { StudioProject } from '@openstudio/core/project';
 import type { DataOrigin as DataOriginSpec } from '@openstudio/core/project-format/types';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
-import { importedFromResult } from '../../opendata/rows';
 import { paste } from '../../test/clipboard';
 import { DATASET, proposedData, RESULT, SQL } from '../../test/find-data';
 import { renderStudio } from '../../test/studio';

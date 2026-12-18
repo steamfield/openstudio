@@ -7,8 +7,9 @@ import { Button as AriaButton, Group } from 'react-aria-components';
 import { useEditor } from '../editor/EditorProvider';
 import { ChartThumbnail } from '../shared/ChartThumbnail';
 import { svgDataUrl } from '../shared/svg-data-url';
-import { Button, Disclosure, Notice, Working } from '../ui';
+import { Button, Disclosure, Notice } from '../ui';
 import type { AssistantSession, AssistantView, ChartCandidate } from './assistant-session';
+import { ReplyActivity } from './ReplyActivity';
 
 /** The panel's existing session and its current view, shared with the conversation. */
 export interface NewChartSuggestProps {
@@ -162,8 +163,13 @@ export default function NewChartSuggest({
         </Notice>
       )}
       {candidates.running && (
-        <Working
-          label={candidates.building ? `Building ${candidates.building}` : 'Suggesting charts'}
+        <ReplyActivity
+          activity={view.activity}
+          label={
+            candidates.building
+              ? `Building ${candidates.building}`
+              : (view.activity?.tool ?? 'Suggesting charts')
+          }
         />
       )}
       <div className="min-h-0 overflow-y-auto">

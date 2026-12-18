@@ -312,7 +312,7 @@ test.each([
       ),
     ).toEqual({
       ...textResult(
-        'Input validation error: Invalid arguments for tool replace_data: Supply exactly one of csv or rows.',
+        'Input validation error: Invalid arguments for tool replace_data: Supply exactly one of csv, rows or columnar.',
       ),
       isError: true,
     });
@@ -761,14 +761,14 @@ test('a hidden column omitted by the replacement stays out of preview and write 
 test.each([
   'modern',
   'legacy',
-] as const)('%s replace_data answers OpenData array rows with one conversion example and leaves the chart', async (era) => {
+] as const)('%s replace_data answers OpenData array rows with one columnar correction and leaves the chart', async (era) => {
   const { client, context, store } = await mcpClient({ era });
   onTestFinished(() => client.close());
   await saveChart(context, 'chart-1', newChartFromText('place,value\nNorth,1\nSouth,2'), {
     expectedRevision: null,
   });
   const before = await store.get('chart-1');
-  // The array rows an OpenData result carries, which the agent must convert to keyed rows first.
+  // The array rows an OpenData result carries, which belong in columnar rather than rows.
   const rows = Array.from({ length: 12 }, (_, index) => [index, 50000 + index]);
   const result = await client.callTool({
     name: 'replace_data',

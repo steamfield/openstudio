@@ -14,6 +14,7 @@ import {
 import {
   type ClientOptions,
   type FetchTransport,
+  isTokenCeiling,
   type ModelClient,
   type ModelInfo,
   ProviderError,
@@ -349,19 +350,22 @@ async function availableModels(
   profile: ProviderProfile,
   signal: AbortSignal,
 ): Promise<ModelInfo[]> {
-  const models = new Map<string, string>();
+  const models = new Map<string, ModelInfo>();
   const pages = await boundary(profile, signal, () =>
     sdk.models.list({ config: { abortSignal: signal } }),
   );
   for await (const model of sdkValues(pages, profile, signal)) {
     if (!model.name || !model.supportedActions?.includes('generateContent')) continue;
     const id = model.name.replace(/^models\//, '');
-    models.set(id, model.displayName ?? id);
+    const maxOutputTokens = model.outputTokenLimit;
+    models.set(id, {
+      id,
+      label: model.displayName ?? id,
+      tested: true,
+      ...(isTokenCeiling(maxOutputTokens) ? { maxOutputTokens } : {}),
+    });
   }
-  return profile.testedModels.flatMap((id) => {
-    const label = models.get(id);
-    return label === undefined ? [] : [{ id, label, tested: true }];
-  });
+  return profile.testedModels.flatMap((id) => models.get(id) ?? []);
 }
 
 /**

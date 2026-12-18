@@ -189,10 +189,10 @@ export function createSessionFindData(host: FindDataHost) {
                 if (findDataView?.reply !== undefined) updateFindData({ reply: undefined });
               }
             },
-            onText(delta) {
-              if (live() && !proposedThisRun)
-                updateFindData({ reply: (findDataView?.reply ?? '') + delta });
-            },
+            ...host.observe(controller, (event) => {
+              if (event.type === 'text' && live() && !proposedThisRun)
+                updateFindData({ reply: (findDataView?.reply ?? '') + event.delta });
+            }),
           },
           revision,
         );

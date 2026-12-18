@@ -7,6 +7,7 @@ import OpenAI, { type APIError } from 'openai';
 import type { Stream } from 'openai/streaming';
 import {
   type ClientOptions,
+  isTokenCeiling,
   type ModelClient,
   type ModelInfo,
   ProviderError,
@@ -252,6 +253,7 @@ function availableModels(payload: unknown, profile: ProviderProfile): ModelInfo[
       if (profile.id === 'openai' && !tested) return [];
       if (profile.id === 'openrouter' && !isOpenRouterChatFit(model, model.id)) return [];
       const contextLength = model.context_length;
+      const maxOutputTokens = fields(model.top_provider).max_completion_tokens;
       const pricing = perMillion(model.pricing);
       return [
         {
@@ -260,6 +262,7 @@ function availableModels(payload: unknown, profile: ProviderProfile): ModelInfo[
           tested: profile.id !== 'custom' && tested,
           ...(profile.suggestedModels.includes(model.id) ? { suggested: true } : {}),
           ...(typeof contextLength === 'number' && contextLength > 0 ? { contextLength } : {}),
+          ...(isTokenCeiling(maxOutputTokens) ? { maxOutputTokens } : {}),
           ...(pricing ? { pricing } : {}),
         },
       ];

@@ -80,7 +80,7 @@ function post(
     },
     body: JSON.stringify({
       provider,
-      request: { model, system: '', messages, tools: [], maxTokens: 4096 },
+      request: { model, system: '', messages, tools: [], maxTokens: 65536 },
     }),
   });
 }
@@ -149,7 +149,7 @@ test('OpenRouter recorded text uses allowlist prices and records today', async (
       body: {
         model: kimi.model,
         messages: [{ role: 'system', content: '' }],
-        max_tokens: 4096,
+        max_tokens: 65536,
         stream: true,
         stream_options: { include_usage: true },
         tools: [],
@@ -250,7 +250,7 @@ for (const provider of ['anthropic', 'gemini'] as const) {
       provider === 'anthropic'
         ? {
             model: recording.model,
-            max_tokens: 4096,
+            max_tokens: 65536,
             stream: true,
             system: '',
             messages: [native.message],
@@ -259,7 +259,7 @@ for (const provider of ['anthropic', 'gemini'] as const) {
         : {
             contents: [native.message],
             systemInstruction: { parts: [{ text: '' }] },
-            generationConfig: { maxOutputTokens: 4096 },
+            generationConfig: { maxOutputTokens: 65536 },
           },
     );
   });

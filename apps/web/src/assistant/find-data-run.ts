@@ -13,11 +13,21 @@ export function createFindDataRun(request: FindDataRequest) {
   const summaries = new Map<string, DatasetSummary>([[request.summary.ref, request.summary]]);
   return {
     async reply(
-      options: Pick<ReplyOptions, 'client' | 'model' | 'project' | 'signal'> & {
+      options: Pick<
+        ReplyOptions,
+        | 'client'
+        | 'model'
+        | 'project'
+        | 'signal'
+        | 'onEvent'
+        | 'onTurnStart'
+        | 'onToolStart'
+        | 'onToolSettled'
+        | 'maxOutputTokens'
+      > & {
         key: string;
         onStep(step: FindDataStep): void;
         onProposal(proposed: ProposedData): void;
-        onText(delta: string): void;
       },
       revision?: string,
     ) {
@@ -53,9 +63,6 @@ export function createFindDataRun(request: FindDataRequest) {
         tools: [],
         apply: () => ({ ok: false, message: 'Find data before editing the chart.' }),
         sendRows: false,
-        onEvent(event) {
-          if (event.type === 'text') options.onText(event.delta);
-        },
       });
       if (!options.signal.aborted) messages = result.messages;
       return result;

@@ -9,7 +9,6 @@ import { OPENDATA_EXPIRED_COPY } from '../opendata/copy';
 import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
 import {
-  DATASET,
   FIND_REQUEST,
   findDataKeys,
   OD_KEY,
@@ -21,8 +20,9 @@ import {
   renderFindDataSession,
   sendSessionFindData,
 } from '../test/find-data';
-import { MODEL_BASE, modelText, modelTools, stubFindDataModel } from '../test/network/models';
+import { MODEL_BASE, modelText, stubFindDataModel } from '../test/network/models';
 import { signupRequiredResponse, stubOpenData, untilAborted } from '../test/opendata';
+import { findDataEndingCopy } from './assistant-copy';
 import { planReady, queryNetwork } from './find-data-session.test-support';
 import { getOpenDataKey } from './keys/vault';
 
@@ -207,6 +207,17 @@ it('shows the editor import refusal without applying rows or starting candidates
   expect(model.bodies).toHaveLength(3);
 });
 
+// Reaching 600 calls or 200 rounds through the panel would take hundreds of OpenData requests;
+// the loop tests drive those limits, and this pins the sentences the panel shows for them.
+it('names the shared tool-call and round limits in data-search copy', () => {
+  expect(findDataEndingCopy({ kind: 'limit', which: 'toolCalls' }, 'openrouter')).toBe(
+    'Stopped after 600 searches and data checks, the most one request can make. Try a narrower question.',
+  );
+  expect(findDataEndingCopy({ kind: 'limit', which: 'turns' }, 'openrouter')).toBe(
+    'Stopped after 200 rounds with the model, the most one data request can take. Try a narrower question.',
+  );
+});
+
 it.each([
   {
     name: 'refusal',
@@ -219,34 +230,9 @@ it.each([
     error: 'The data search kept failing. Try a different question or dataset.',
   },
   {
-    name: 'tool limit',
-    answers: () => [
-      () =>
-        modelTools(
-          Array.from({ length: 17 }, () => ({
-            name: 'describe_dataset',
-            input: { dataset: DATASET.ref },
-          })),
-        ),
-    ],
-    error:
-      'Stopped after 16 searches and data checks, the most one request can make. Try a narrower question.',
-  },
-  {
-    name: 'round limit',
-    answers: () =>
-      Array.from(
-        { length: 12 },
-        () => () => modelTools([{ name: 'describe_dataset', input: { dataset: DATASET.ref } }]),
-      ),
-    error:
-      'Stopped after 12 rounds with the model, the most one data request can take. Try a narrower question.',
-  },
-  {
     name: 'answer length limit',
     answers: () => [() => endingResponse({}, 'length')],
-    error:
-      'Stopped because the model’s answer reached the 4096-token limit. Try a narrower question.',
+    error: 'The model reached its answer length limit. Try a narrower question.',
   },
   {
     name: 'context length error',

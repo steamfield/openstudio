@@ -5,6 +5,7 @@ import type { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { Button, Popover } from '../ui';
 import { AssistantAction } from './AssistantAction';
 import type { AssistantSession, AssistantView, Connection } from './assistant-session';
+import { usageDetails } from './session-usage';
 import { usageLines } from './usage-words';
 
 /** Keeps provider actions available without a separate model footer. */
@@ -76,8 +77,15 @@ export function ProviderMenu({
             </p>
           </>
         )}
-        {view.costUsd !== undefined && (
-          <p className="type-caption text-muted">This conversation: ${view.costUsd.toFixed(3)}</p>
+        {view.usage && (
+          <div className="flex flex-col gap-1 border-t border-line pt-2">
+            <p className="type-body-strong">This conversation</p>
+            {usageDetails(view.usage).map((line) => (
+              <p className="type-caption text-muted" key={line}>
+                {line}
+              </p>
+            ))}
+          </div>
         )}
         {view.organization?.ownKeys !== false && (
           <Button

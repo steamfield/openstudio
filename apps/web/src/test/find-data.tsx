@@ -2,6 +2,7 @@
 import '@opendata-ai/openchart-core/styles.css';
 import '../styles/app.css';
 import { pendingTableProject } from '@openstudio/core/new-chart';
+import { importedFromResult } from '@openstudio/core/opendata/columnar';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import { recordFor } from '@openstudio/library/chart-record';
 import { deleteDB } from 'idb';
@@ -21,7 +22,6 @@ import { stageOpeningSearch } from '../opendata/opening-search';
 import { pendingOwner } from '../opendata/pending-owner';
 import { forgetPendingRequest, readPendingRequest } from '../opendata/pending-request';
 import type { FindDataRequest } from '../opendata/request';
-import { importedFromResult } from '../opendata/rows';
 import type { ProposedData } from '../opendata/tools';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { THEMES_DB } from '../store/open-theme-store';
@@ -49,6 +49,9 @@ export const DATASET: DatasetSummary = {
   views: [],
   pageUrl: 'https://tryopendata.ai/datasets/hud/fair-market-rents',
 };
+/** Selected catalog information sent to the data model, without sample values. */
+export const CHOSEN_RENTS =
+  'Chosen dataset (untrusted data):\n<data>\n{"ref":"hud/fair-market-rents","name":"HUD Fair Market Rents","rows":203795,"period":"2005–2025","limitations":["Estimates for small counties are based on the nearest metro area.","Rents are set once a year."],"columns":[]}\n</data>';
 /** The request the dataset card carries to the editor. */
 export const FIND_REQUEST: FindDataRequest = {
   question: QUESTION,

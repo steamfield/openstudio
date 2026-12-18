@@ -25,7 +25,7 @@ it('shows Working on the chart after a change without text and Stop keeps the ch
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
     .element(studio.log)
-    .toHaveTextContent('Set a titleSet the title to “Assistant title”Working on the chart');
+    .toHaveTextContent('Set a titleSet the title to “Assistant title”Working on the chartRound 2');
   await expect
     .element(studio.getByRole('status', { name: 'Working on the chart', exact: true }))
     .toHaveTextContent('Working on the chart');
