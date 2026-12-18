@@ -49,6 +49,13 @@ const MESSAGES = {
 /** How a line's horizontal axis spaces its observations, or undefined for anything else. */
 export function lineSpacing(spec: SupportedSpec): string | undefined {
   const x = lineChannels(spec)?.x;
+  const scale = x?.scale?.type;
+  if (scale !== undefined) {
+    if (scale === 'point' || scale === 'band' || scale === 'ordinal') return SPACING.ordinal;
+    if (scale === 'time' || scale === 'utc') return SPACING.temporal;
+    if (['linear', 'log', 'sqrt', 'symlog', 'pow'].includes(scale)) return SPACING.quantitative;
+    return undefined;
+  }
   const type = x?.type;
   return type && Object.hasOwn(SPACING, type) ? SPACING[type as keyof typeof SPACING] : undefined;
 }
@@ -72,6 +79,7 @@ interface LineChannels {
   x?: EncodingChannel;
   y?: EncodingChannel;
   groups: string[];
+  bindings: string[];
 }
 
 function lineChannels(spec: SupportedSpec): LineChannels | undefined {
@@ -80,13 +88,20 @@ function lineChannels(spec: SupportedSpec): LineChannels | undefined {
   const kind = typeof mark === 'string' ? mark : isPlainObject(mark) ? mark.type : undefined;
   if (kind !== 'line' || !isPlainObject(spec.encoding)) return undefined;
   const { x, y, color, detail, strokeDash, facet, row, column } = spec.encoding;
-  const groups = [color, detail, strokeDash, facet, row, column].flatMap((channel) =>
-    isPlainObject(channel) && typeof channel.field === 'string' ? [channel.field] : [],
-  );
+  // OpenChart groups by categorical color, falling back to dash. Detail and
+  // continuous color can carry private values without creating separate lines.
+  const hue = fieldChannel(color);
+  const series = (hue?.type === 'quantitative' ? undefined : hue) ?? fieldChannel(strokeDash);
+  const fields = (channels: unknown[]) =>
+    channels.flatMap((channel) => {
+      const field = fieldChannel(channel)?.field;
+      return field ? [field] : [];
+    });
   return {
     x: fieldChannel(x),
     y: fieldChannel(y),
-    groups: [...new Set(groups)],
+    groups: [...new Set(fields([facet, row, column, series]))],
+    bindings: fields([color, detail, strokeDash, facet, row, column]),
   };
 }
 
@@ -108,10 +123,15 @@ function annualCheck(spec: SupportedSpec, withheld: ReadonlySet<string>): Annual
   if (transform !== undefined && !Array.isArray(transform))
     return { message: MESSAGES.unreadable, gaps: [] };
   if (
-    [x.field, y.field, ...groups].some((field) => hidden.has(field)) ||
+    [x.field, y.field, ...channels.bindings].some((field) => hidden.has(field)) ||
     (hidden.size > 0 && (transform ?? []).some((step) => mentions(step, hidden)))
   )
     return { message: MESSAGES.withheld, gaps: [] };
+  if (y.type !== 'quantitative' || y.scale?.type === 'log')
+    return {
+      message: 'The annual check needs a numeric value axis without a logarithmic scale.',
+      gaps: [],
+    };
   if (!Array.isArray(spec.data)) return { message: MESSAGES.unreadable, gaps: [] };
   const rows = encodingRows(spec);
   if (!Array.isArray(rows)) return { message: MESSAGES.unreadable, gaps: [] };
@@ -150,7 +170,7 @@ function seriesGaps(rows: DataRow[], x: string, y: string, groups: string[]): An
     const parsed = yearOf(at);
     if (!parsed) return { message: MESSAGES.notYears, gaps: [] };
     const values = groups.map((field) => row[field]);
-    const key = JSON.stringify(values);
+    const key = JSON.stringify(values.map((value) => String(value ?? '__default__')));
     let entry = series.get(key);
     if (!entry) {
       const label = groups.length ? seriesName(values) : '';
@@ -231,8 +251,8 @@ function yearOf(value: unknown): { year: number; rest: string } | undefined {
 }
 
 function observed(value: unknown): boolean {
-  if (value === null || value === undefined || value === '') return false;
-  return typeof value !== 'number' || Number.isFinite(value);
+  if (typeof value === 'number') return Number.isFinite(value);
+  return typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value));
 }
 
 function seriesName(values: unknown[]): string {

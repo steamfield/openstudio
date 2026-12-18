@@ -414,12 +414,6 @@ export function useAutosave(
     // A viewer schedules nothing; write() refuses too, for saves the flush paths start.
     if (!session || !latestState.current.autosaveArmed || access !== 'owner') return;
     dispatch({ type: 'saveScheduled' });
-    // Filling a waiting draft retires its private search. Start saving the rows now so a
-    // reload needn't depend on the browser finishing an asynchronous pagehide write.
-    if (savedProject.current && isPendingData(savedProject.current) && !isPendingData(present)) {
-      void save();
-      return;
-    }
     const flush = () => {
       if (
         timer.current !== scheduled ||
@@ -436,13 +430,18 @@ export function useAutosave(
     const whenHidden = () => {
       if (document.visibilityState === 'hidden') saveUnsaved();
     };
-    const scheduled = setTimeout(flush, AUTOSAVE_DELAY_MS);
+    // Filling a waiting draft retires its private search. Start saving now, but
+    // keep the leave listeners so they can retry a failed write.
+    const firstImport =
+      savedProject.current && isPendingData(savedProject.current) && !isPendingData(present);
+    const scheduled = firstImport ? null : setTimeout(flush, AUTOSAVE_DELAY_MS);
     timer.current = scheduled;
+    if (firstImport) void save();
     window.addEventListener('pagehide', saveUnsaved);
     document.addEventListener('visibilitychange', whenHidden);
     return () => {
       if (timer.current === scheduled) timer.current = null;
-      clearTimeout(scheduled);
+      if (scheduled !== null) clearTimeout(scheduled);
       window.removeEventListener('pagehide', saveUnsaved);
       document.removeEventListener('visibilitychange', whenHidden);
     };

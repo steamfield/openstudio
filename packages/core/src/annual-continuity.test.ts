@@ -375,3 +375,66 @@ describe('checkAnnual', () => {
     });
   });
 });
+
+describe('spacing and grouping on imported lines', () => {
+  it.each([
+    ['temporal', 'point', 'Horizontal categories are equally spaced.'],
+    ['ordinal', 'time', 'Horizontal spacing follows elapsed time.'],
+    ['ordinal', 'linear', 'Horizontal spacing follows numeric values.'],
+  ] as const)('uses the %s field’s explicit %s scale', (type, scale, expected) => {
+    expect(
+      lineSpacing(
+        line(yearsOf(undefined, ['2019', '2021', '2022']), {
+          x: { field: 'Year', type, scale: { type: scale } },
+        }),
+      ),
+    ).toBe(expected);
+  });
+  const alternating = [2019, 2020, 2021].map((Year, i) => ({
+    Year,
+    Rate: i + 1,
+    Group: i % 2,
+    State: 'Utah',
+  }));
+  const dash = { field: 'Group', type: 'nominal' } as const;
+  it.each([
+    ['continuous color', { color: { field: 'Group', type: 'quantitative' } }],
+    ['detail', { detail: dash }],
+    ['dash when categorical color owns the series', { ...byState, strokeDash: dash }],
+  ] as const)('keeps a single rendered series for %s', (_, encoding) => {
+    expect(checkAnnual(line(alternating, encoding))).toEqual({
+      message: 'No years are missing between the first and last values.',
+      gaps: [],
+    });
+  });
+  it('groups by dash alone when color is quantitative', () => {
+    expect(
+      checkAnnual(
+        line(alternating, { color: { field: 'Rate', type: 'quantitative' }, strokeDash: dash }),
+      ).gaps,
+    ).toEqual(['0 is missing 2020.']);
+  });
+  it('skips whitespace in the value field', () => {
+    const spec = line([
+      { Year: 2019, Rate: 1 },
+      { Year: 2020, Rate: ' ' },
+      { Year: 2021, Rate: 2 },
+    ]);
+    expect(checkAnnual(spec).gaps).toEqual(['The line is missing 2020.']);
+  });
+});
+
+it('declines a logarithmic axis with unplottable values', () => {
+  const spec = line(
+    [
+      { Year: 2019, Rate: 1 },
+      { Year: 2020, Rate: -1 },
+      { Year: 2021, Rate: 3 },
+    ],
+    { y: { field: 'Rate', type: 'quantitative', scale: { type: 'log' } } },
+  );
+  expect(checkAnnual(spec)).toEqual({
+    message: 'The annual check needs a numeric value axis without a logarithmic scale.',
+    gaps: [],
+  });
+});
