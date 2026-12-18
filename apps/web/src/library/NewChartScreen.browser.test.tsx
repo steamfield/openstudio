@@ -12,7 +12,12 @@ import { paste } from '../test/clipboard';
 import { downloadProject } from '../test/data-step';
 import { dropImport } from '../test/drag';
 import { expectCell } from '../test/grid';
-import { discoverResponse, stubOpenData } from '../test/opendata';
+import {
+  discoverResponse,
+  MEDIAN_HOUSEHOLD_INCOME,
+  STATE_UNEMPLOYMENT,
+  stubOpenData,
+} from '../test/opendata';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 
@@ -332,4 +337,104 @@ test('storage unavailable keeps its notice above the import box', async () => {
   expect(
     (await notice.findElement()).compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
+});
+
+const WIDTH_NOTE =
+  'The chart editor needs a window at least 1024 pixels wide. In a narrower window it scrolls sideways.';
+/** A resized desktop window narrower than the editor's 1024 px minimum. */
+const NARROW = { width: 900, height: 900 };
+
+async function rect(locator: { findElement(): Promise<Element> }) {
+  return (await locator.findElement()).getBoundingClientRect();
+}
+
+/** The element sits inside the window's width, so no sideways scroll is needed to reach it. */
+async function expectWithinWidth(locator: { findElement(): Promise<Element> }) {
+  const box = await rect(locator);
+  expect(box.left).toBeGreaterThanOrEqual(0);
+  expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+}
+
+test('below the editor width, intake stacks and states the editor minimum before any input', async () => {
+  const studio = await renderStudio({ hash: '#/new', viewport: NARROW });
+  const main = studio.getByRole('main');
+  const note = main.getByText(WIDTH_NOTE, { exact: true });
+  await expect.element(note).toBeVisible();
+  const box = studio.getByRole('group', { name: 'Paste a table or drop a file', exact: true });
+  expect(
+    (await note.findElement()).compareDocumentPosition(await box.findElement()) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  const card = studio.getByRole('complementary', { name: 'Public data' });
+  expect((await rect(card)).top).toBeGreaterThanOrEqual((await rect(box)).bottom);
+  const page = await main.findElement();
+  expect(page.scrollWidth).toBe(page.clientWidth);
+  for (const control of [
+    studio.getByRole('link', { name: 'OpenStudio', exact: true }),
+    box.getByRole('textbox', { name: 'Your data', exact: true }),
+    box.getByRole('button', { name: 'Create chart', exact: true }),
+    card.getByRole('textbox', { name: 'Search public data', exact: true }),
+    card.getByRole('button', { name: 'Search', exact: true }),
+    studio.getByRole('list', { name: 'Try a sample' }),
+  ])
+    await expectWithinWidth(control);
+});
+
+test('at laptop width, import and public search stay side by side without the width note', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  const box = studio.getByRole('group', { name: 'Paste a table or drop a file', exact: true });
+  const card = studio.getByRole('complementary', { name: 'Public data' });
+  await expect.element(card).toBeVisible();
+  await expect.element(studio.getByRole('main').getByText(WIDTH_NOTE)).not.toBeVisible();
+  const [boxRect, cardRect] = [await rect(box), await rect(card)];
+  expect(cardRect.top).toBe(boxRect.top);
+  expect(cardRect.left).toBeGreaterThan(boxRect.right);
+  expect(cardRect.width).toBe(328);
+});
+
+test('below the editor width, public results stack above the chosen dataset and its action', async () => {
+  stubOpenData({
+    '/v1/discover/batch': () => discoverResponse([MEDIAN_HOUSEHOLD_INCOME, STATE_UNEMPLOYMENT]),
+  });
+  const studio = await renderStudio({ hash: '#/new/find?q=income', viewport: NARROW });
+  const results = studio.getByRole('listbox', { name: 'Search results' });
+  await expect
+    .element(results.getByRole('option').first())
+    .toHaveAttribute('aria-selected', 'true');
+  const use = studio.getByRole('button', { name: 'Use this dataset', exact: true });
+  const detail = studio.getByRole('heading', {
+    name: 'Census Median Household Income',
+    exact: true,
+  });
+  expect((await rect(detail)).top).toBeGreaterThanOrEqual((await rect(results)).bottom);
+  const page = await studio.getByRole('main').findElement();
+  expect(page.scrollWidth).toBe(page.clientWidth);
+  for (const control of [
+    studio.getByRole('link', { name: 'OpenStudio', exact: true }),
+    studio.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'New chart' }),
+    studio.getByRole('button', { name: 'Search', exact: true }),
+    results,
+    detail,
+    use,
+  ])
+    await expectWithinWidth(control);
+  (await use.findElement()).scrollIntoView({ block: 'nearest' });
+  await expect.poll(async () => (await rect(use)).bottom).toBeLessThanOrEqual(window.innerHeight);
+});
+
+test('a chart opened below the editor width scrolls sideways inside the app, not the whole page', async () => {
+  // 700 px, not 900: the visually hidden toolbar text sits about 770 px into the 1024 px editor,
+  // so only a window narrower than that shows whether it widens the page.
+  const studio = await renderStudio({ hash: '#/new', viewport: { width: 700, height: 900 } });
+  await expect.element(studio.getByText(WIDTH_NOTE, { exact: true })).toBeVisible();
+  await studio.getByRole('textbox', { name: 'Your data' }).fill('state,value\nMaryland,1\nUtah,2');
+  await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
+  await expectCell(studio, 'state', 1, 'Maryland');
+  const steps = studio.getByRole('navigation', { name: 'Steps' });
+  await expect.element(steps.getByRole('link', { name: /^Publish/ })).toBeVisible();
+  expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
+  const publish = await steps.getByRole('link', { name: /^Publish/ }).findElement();
+  publish.scrollIntoView({ inline: 'nearest' });
+  await expect.poll(() => publish.getBoundingClientRect().right).toBeLessThanOrEqual(700);
+  expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
 });

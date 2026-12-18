@@ -39,6 +39,10 @@ async function fileProject(
   return sheet && sheetProject(sheet, themes);
 }
 
+/** Shown below the editor's minimum width, before the author brings any data. */
+const EDITOR_WIDTH_NOTE =
+  'The chart editor needs a window at least 1024 pixels wide. In a narrower window it scrolls sideways.';
+
 /** Starts a new chart from the library and opens it on Data after it is saved. */
 export function NewChartScreen() {
   const { themes } = useThemeStore();
@@ -49,15 +53,16 @@ export function NewChartScreen() {
   return (
     <>
       <NewChartTopBar />
-      <main className="mx-auto grid w-full max-w-276 gap-8 px-8 py-10">
+      <main className="mx-auto grid w-full min-w-0 max-w-276 gap-8 px-4 py-10 sm:px-8">
         <header className="grid gap-1">
           <h1 className="type-headline text-ink">New chart</h1>
           <p className="type-body-large text-ink-2">
             Bring a table, search public data, or open a sample.
           </p>
         </header>
+        <p className="type-body text-ink-2 lg:hidden">{EDITOR_WIDTH_NOTE}</p>
         {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
-        <div className="flex items-start gap-8">
+        <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
           <ImportBox
             pending={pending}
             onText={startFromPaste}
