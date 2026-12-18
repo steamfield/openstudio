@@ -51,19 +51,27 @@ function schemaFor(name: string) {
   return tool.inputSchema;
 }
 
-test.each(['create_chart', 'replace_data'])('%s accepts exactly one of csv or rows', (name) => {
+test.each([
+  'create_chart',
+  'replace_data',
+])('%s accepts exactly one of csv, rows or columnar', (name) => {
   const schema = schemaFor(name);
   for (const input of [
     { csv: 'region,value\nNorth,12' },
     { rows: [{ region: 'North', value: 12 }] },
+    { columnar: { columns: ['region', 'value'], rows: [['North', 12]], rowCount: 1 } },
   ])
     expect<unknown>(schema.safeParse(input)).toEqual({ success: true, data: input });
-  for (const input of [{}, { csv: 'region,value\nNorth,12', rows: [] }]) {
+  for (const input of [
+    {},
+    { csv: 'region,value\nNorth,12', rows: [] },
+    { rows: [{ region: 'North' }], columnar: { columns: ['region'], rows: [['North']] } },
+  ]) {
     const parsed = schema.safeParse(input);
     expect(parsed.success).toBe(false);
     if (!parsed.success)
       expect(parsed.error.issues.map(({ message }) => message)).toEqual([
-        'Supply exactly one of csv or rows.',
+        'Supply exactly one of csv, rows or columnar.',
       ]);
   }
 });

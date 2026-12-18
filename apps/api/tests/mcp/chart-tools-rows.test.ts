@@ -53,10 +53,10 @@ test.each([
 test.each([
   'modern',
   'legacy',
-] as const)('create_chart answers OpenData array rows with one conversion example, not one error per row (%s)', async (era) => {
+] as const)('create_chart answers OpenData array rows with one columnar correction, not one error per row (%s)', async (era) => {
   const { client, store } = await mcpClient({ era });
   try {
-    // The shape an OpenData result carries: a columns list and array rows the agent must convert.
+    // The shape an OpenData result carries: array rows, which belong in columnar rather than rows.
     const rows = Array.from({ length: 12 }, (_, index) => [index, 'MD', 50000 + index]);
     const result = await client.callTool({ name: 'create_chart', arguments: { rows } });
     expect(clean(result)).toEqual({
@@ -286,7 +286,7 @@ test.each([
     const { tools } = await client.listTools();
     for (const name of ['create_chart', 'replace_data']) {
       expect(tools.find((tool) => tool.name === name)?.inputSchema.properties?.rows).toEqual({
-        description: 'Rows keyed by column name. Supply exactly one of csv or rows.',
+        description: 'Rows keyed by column name. Supply exactly one of csv, rows or columnar.',
         type: 'array',
         items: {
           type: 'object',
