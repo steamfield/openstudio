@@ -41,7 +41,7 @@ test.each([
         .split('\n')
         .find((line) => line.startsWith('phone ')),
     ).toBe(
-      `phone · Layout input 320 x ${input}. SVG 320 x ${bounds} px. Browser PNG at 1x 320 x ${Math.trunc(bounds)} px. MCP PNG ${width} x ${pixels} px.`,
+      `phone · Layout input 320 x ${input}. Projected output · SVG 320 x ${bounds} px. Browser PNG at 1x 320 x ${Math.trunc(bounds)} px. MCP PNG ${width} x ${pixels} px.`,
     );
   } finally {
     await client.close();

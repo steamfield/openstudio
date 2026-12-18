@@ -400,7 +400,7 @@ Created Choropleth map "What does your data show?"
 Chart: chart-1
 Revision: 1
 ...
-chart · Layout input 768 x 500 px (fixed). SVG 768 x 500 px. Browser PNG at 1x 768 x 500 px. MCP PNG 1536 x 1000 px.
+chart · Layout input 768 x 500 px (fixed). Projected output · SVG 768 x 500 px. Browser PNG at 1x 768 x 500 px. MCP PNG 1536 x 1000 px.
 Map: 51 regions
 Map warning: 2 data row(s) have no map key.
 ...
@@ -460,16 +460,18 @@ Chart: 7f3c…
 Revision: 4
 Editor: http://127.0.0.1:6170/#/chart/7f3c…
 
-chart · Layout input 768 x 480 px (fixed). SVG 768 x 515.2 px. Browser PNG at 1x 768 x 515 px. MCP PNG 1536 x 1030 px.
+chart · Layout input 768 x 480 px (fixed). Projected output · SVG 768 x 515.2 px. Browser PNG at 1x 768 x 515 px. MCP PNG 1536 x 1030 px.
 title: "Revenue grew in every region"; 1 line
 Series "West" #2f6fdf: 12 marks; labels 1 drawn, 0 hidden
 Series "East" #e0663a: 12 marks; labels 0 drawn, 1 hidden
 Checks: none
 
-phone · Layout input 320 x 511.9 px (automatic height). SVG 320 x 547.1 px. Browser PNG at 1x 320 x 547 px. MCP PNG 640 x 1094 px.
+phone · Layout input 320 x 511.9 px (automatic height). Projected output · SVG 320 x 547.1 px. Browser PNG at 1x 320 x 547 px. MCP PNG 640 x 1094 px.
 title: "Revenue grew in every region"; 2 lines
 ...
 ```
+
+A chart or map check projects file dimensions from the compiled layout. To confirm that a standalone file can be drawn, use `render_chart` on the same revision. For example, a CSS variable without a fallback can work on a page and fail in a standalone file.
 
 Read the SVG line for the complete picture, including any space added for the title, notes and footer. The input is the layout budget. The chart-size line assumes the saved dimensions or a 768 by 480 frame for charts and 768 by 500 for maps. The editor’s Chart size follows its live preview width. Use a named width for comparisons. Phone, Tablet and Desktop let the content set the height unless you saved one. A table always follows its rows. To request a fixed frame for a chart, send `"size":{"width":320,"height":400}` to `render_chart`. Browser PNG dimensions at 1x drop fractional pixels. The MCP image uses up to 2x and caps the longest side at 1,568 px. If the renderer or fonts are unavailable, check the estimate or substitution notice before comparing with a browser download.
 

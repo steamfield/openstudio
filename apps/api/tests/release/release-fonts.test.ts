@@ -117,8 +117,8 @@ test.each([
         ...size,
         image:
           size.size.id === 'chart'
-            ? 'chart · Layout input 400 x 280 px (fixed). SVG 400 x 308.45 px. Browser PNG at 1x 400 x 308 px. MCP PNG 800 x 617 px.'
-            : 'phone · Layout input 320 x 280 px (fixed). SVG 320 x 330.3 px. Browser PNG at 1x 320 x 330 px. MCP PNG 640 x 661 px.',
+            ? 'chart · Layout input 400 x 280 px (fixed). Projected output · SVG 400 x 308.45 px. Browser PNG at 1x 400 x 308 px. MCP PNG 800 x 617 px.'
+            : 'phone · Layout input 320 x 280 px (fixed). Projected output · SVG 320 x 330.3 px. Browser PNG at 1x 320 x 330 px. MCP PNG 640 x 661 px.',
       })),
     });
     expect(report).not.toMatch(/Drawn with|Text widths are estimated/);
