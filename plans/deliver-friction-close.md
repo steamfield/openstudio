@@ -18,6 +18,7 @@ Base 18d060f5. Use the existing T3 worktree base for each lane. No new project f
 
 ### Phase 1: Check annual data and reach the workspace
 Scaffold: 18d060f5
+Tag: friction-close-phase-1
 
 Demo: Inspect an annual line for Maryland and Utah. Restore the missing year in one series. Add a reader note and verify the CSV stays unchanged. Try intake at narrow widths. Resume a private search with live providers.
 
@@ -80,8 +81,18 @@ The release now uses `10.0.0-rc.1` for core, engine and vanilla. The published p
 - **Inputs.** Generated 105 real project files on main with OpenChart 9.18.1, five variations for each of the 21 chart types. Opened and saved each on the RC, validated its spec and reopened it. All 105 specs were unchanged and all second saves were stable. Migration tests cover the cases that do require repairs, including the old chart discriminator, credit, map channels, panel settings and empty palettes. Unknown fields still give a typed error. No folder rewrite or new project version is needed.
 - **Reader output.** Checked the live browser PNG against the Phone report and SVG. Opened an independently served embed and compared its labels, loaded fonts and marks with the editor. The ZIP includes the resolved headline font. Publisher tracking on the title changes the rendered letter spacing. Table dimensions stay on the host or renderer. Rebased the two affected gzip measurements at 126,690 and 323,725 bytes with the same headroom.
 - **Product replay.** Repeated the Maryland and Utah exports on the RC with both horizontal scales. Both named 2020 in the reader note and produced identical CSV files with the original 12 rows. Repeated live search, intake and return to Charts at 390, 1024 and 1280 pixels.
-- **Review.** Neon caught a missed save completion when Undo and Redo returned to the already saved first import. The regression test failed before `a95f4b20`. The MCP expectations now use the MCP surface. Astra reproduced a v9 palette left behind on a split chart. Confirmed it by running the actual palette, split and reset operations on v9. The saved file opens after `6945c6af`. Transparent downloads preserve shorthand palettes, and a newer envelope is refused before interpreting its total settings. A table with an unresolved page color reports both files unavailable. MCP labels chart and map dimensions as projections until a file is rendered.
+- **Review.** Neon caught a missed save completion when Undo and Redo returned to the already saved first import. The regression test failed before `a95f4b20`. The MCP expectations now use the MCP surface. Astra reproduced a v9 palette left behind on a split chart. Confirmed it by running the actual palette, split and reset operations on v9. The saved file opens after `6945c6af`. Transparent downloads preserve shorthand palettes, and a newer envelope is refused before interpreting its total settings. Astra also caught a malformed table key that could throw while formatting a refusal. `d66633dd` reports a typed error without coercing the key.
+- **File checks.** MCP renders a standalone SVG before quoting image dimensions for charts, maps and tables. A page-only color makes both sizes unavailable. Browser image and embed downloads showed the refusal and wrote no file. With a fallback color the PNG downloaded. Above 4,000 shapes or 4 MB, map checks refer the agent to `render_chart`. Above 10,000 shapes or 10 MB the map needs the editor.
+- **Type and layout.** Build-time stills and MCP use the same font measurement function. The data demo at 301 px shows four legend entries and “+2 more” before and after startup. The 320 px table headline fits on one line with v10 tracking, as both the SVG and the report confirm. Reports measure the uppercase eyebrow with its prefix and preserve the author's original text.
+- **Uploaded fonts.** Neon found that uploads could shadow Clarity’s new headline. Astra caught a compatibility problem with reserving the shorter name too. Only the registered family `Schibsted Grotesk Variable` is protected. Existing `Schibsted Grotesk` uploads still load.
+- **Upstream.** Reproduced the paginated search announcement in standalone OpenChart 10 and [added the RC case to issue 216](https://github.com/tryopendata/openchart/issues/216#issuecomment-7827865721). Studio continues to announce the full count.
 - **Separate checks.** The package and binary suite passed 31 cases. Both MCP conformance suites matched the existing baselines of 70 and 26 failing checks. These baselines are unchanged, and still represent conformance work outside this audit.
+
+## Release decision
+
+Neon and Astra approved the release and architecture after reviewing `46f629dd`. All 36 findings are accounted for in the [execution plan](friction-improvements/README.md). No ranked work remains.
+
+All ten distributed gate jobs passed on `c5ae3d52`, including the site, editor, deployment routes and browser tests. The final font and eyebrow corrections passed all six CI shards locally (13,311 tests), 2,030 server tests, typecheck, lint with two existing CSS warnings, 31 release tests and five embed build checks. The v10 audit found no retired imports in 3,093 files. A reset from the local static server interrupted the packaged browser replay once. Repeating it with a larger connection queue passed both annual exports, the v9 split chart, both paint refusals and the PNG with a fallback color.
 
 ## Follow-ups
 

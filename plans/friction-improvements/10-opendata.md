@@ -45,7 +45,7 @@ Only the reviewed import should store [dataOrigin](../../packages/core/src/proje
 
 The [two-state Census query](../friction-report.md#opendata-replay) returned six years per state, omitting 2020. The temporal line correctly spans twice the distance between 2019 and 2021. The imported OpenData spec deliberately uses equally spaced categories. Preserve both choices and label the scale in the editor and agent report.
 
-Offer a per-series continuity check for a declared annual series. List the missing year for each affected state. Let the author keep a connecting line with a note or choose a break. Keep the check in OpenStudio where the author can supply the intended interval. OpenChart can already break a line at an explicit null value. Never invent a zero, edit source observations or silently change shipped rows. Verify whether a drawing-only transformation can express a break without modifying publication data before offering that choice. Otherwise retain the disclosure and leave the break option open. Do not infer missing observations for irregular events.
+Run the annual check only when the author requests it. Show the missing years for each affected series and let the author add a note while keeping the connecting line. Never add observations or substitute zeros. A drawing-only break would need to preserve both the published rows and the chosen time scale. The v10 gap policy controls playback and cannot supply that break on a static line.
 
 ## Verification
 

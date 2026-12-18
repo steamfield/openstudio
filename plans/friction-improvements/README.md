@@ -101,18 +101,18 @@ Use **Planned** for proposed work and **Validate** for an open product question.
 
 - Derive readiness in core. RFC 02 owns stale preparation and invalid playback. RFC 10 adds pending data. RFC 03 displays those results at the output choices. RFC 01 identifies the inspected snapshot. A clean layout cannot overrule blocked data.
 - Apply [the repository invariants](../../AGENTS.md). Keep one operation path, one undo entry per accepted batch and no writes during preview. Use existing store attribution, publication filtering and geometry rules. Preserve the [MCP boundary](../../docs/mcp-architecture.md) and assistant withholding. Update client discovery and guides with any contract change.
-- RFC 05 can reuse RFC 07’s loss warnings when updating picker help. RFC 09 preserves public titles for both editor and agent copies. RFC 10 reuses the replacement assessment for an existing document. The later-reviewer exercise passed with an independent agent. Signed-in OpenData still needs direct validation.
+- RFC 05 can reuse RFC 07’s loss warnings when updating picker help. RFC 09 preserves public titles for both editor and agent copies. RFC 10 reuses the replacement assessment for an existing document. The later-reviewer exercise passed with an independent agent. The [signed-in OpenData replay](../deliver-friction-close.md#qa-13--recover-a-waiting-draft) verified recovery and a first import.
 
 ### OpenChart dependencies
 
-OpenChart 9.18.1 is installed. The first three issue reproductions failed on 9.18.0 and passed on the new packages. The map described 2 of 51 regions with values, the total kept “All trips” beside 2,000 and an armed click over Central focused the text box and produced one edit. Verify the separate Studio behavior below before closing each item.
+Studio uses OpenChart `10.0.0-rc.1`. The first three issue reproductions failed on 9.18.0 and first passed on 9.18.1. The map described 2 of 51 regions with values, the total kept “All trips” beside 2,000 and an armed click over Central focused the text box and produced one edit.
 
 | Issue | Affected check | Work that stays in OpenStudio |
 | --- | --- | --- |
 | [#212 · Map coverage in alt text](https://github.com/tryopendata/openchart/issues/212) | RFC 04, QA 6 | [Verified](04-map-repair.md#verification) · Partial coverage stays publishable. Match and Publish flag duplicates. |
 | [#213 · Missing total label](https://github.com/tryopendata/openchart/issues/213) | RFC 06, QA 4 | [Verified](06-table-output.md#acceptance) · Trips totaled 6,307 across eight routes in both exports. Searching Downtown showed 800. |
 | [#214 · Placement loses focus](https://github.com/tryopendata/openchart/issues/214) | RFC 07, Product 2 | [Verified](07-marks.md#verification) · Central gets the highlight and exact note. Armed Text keeps keyboard focus and free placement. |
-| [#216 · Search announces the page count](https://github.com/tryopendata/openchart/issues/216) | RFC 06, QA 4 | Open. The standalone table announced two matches for three results. Studio corrects the announcement. Keep the visible count in Studio. |
+| [#216 · Search announces the page count](https://github.com/tryopendata/openchart/issues/216) | RFC 06, QA 4 | Open. [Reproduced on v10 RC](https://github.com/tryopendata/openchart/issues/216#issuecomment-7827865721). The standalone table announced two of three matches. Studio corrects the announcement and displays the total. |
 
 OpenChart already accepts a literal percent suffix, filters table totals across pages and distinguishes categorical from elapsed time. Choosing a display scale, deciding that a year is missing and interpreting weights belong to the authoring workflow. Keep the upstream requests limited to behavior reproducible without Studio.
 
