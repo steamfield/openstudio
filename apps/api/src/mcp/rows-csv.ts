@@ -5,12 +5,12 @@ import { isPlainObjectList } from '@openstudio/core/project-format/fields';
 const encoder = new TextEncoder();
 
 /**
- * One bounded example shown when rows are not objects keyed by column name, such as the array rows
- * an OpenData result carries. Fixed text with no submitted values, shared by the request schema and
+ * One bounded correction shown when rows are not objects keyed by column name, such as the array
+ * rows an OpenData result carries, which belong in `columnar`. Fixed text with no submitted values, shared by the request schema and
  * this converter so both protocols read the same.
  */
 export const KEYED_ROWS_MESSAGE =
-  'Supply rows keyed by column name. For OpenData, check that column names are unique and each row has one value per column. Then use rows.map(row => Object.fromEntries(columns.map((name, i) => [name, row[i]]))).';
+  'Supply rows keyed by column name. For an OpenData result with columns and array rows, pass it unchanged as columnar instead: { columns, rows, types, rowCount, truncated }.';
 
 function checkCsvBytes(bytes: number): void {
   if (bytes > MAX_IMPORT_BYTES)

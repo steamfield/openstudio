@@ -42,10 +42,10 @@ test.each([
 test.each([
   [[], 'array rows'],
   [[1, 2], 'scalar rows'],
-])('rows CSV refuses %s with the keyed-row conversion example', (row) => {
+])('rows CSV refuses %s and points to the columnar input', (row) => {
   expect(() => rowsText([row])).toThrow(
     new ImportRefusedError(
-      'Supply rows keyed by column name. For OpenData, check that column names are unique and each row has one value per column. Then use rows.map(row => Object.fromEntries(columns.map((name, i) => [name, row[i]]))).',
+      'Supply rows keyed by column name. For an OpenData result with columns and array rows, pass it unchanged as columnar instead: { columns, rows, types, rowCount, truncated }.',
     ),
   );
 });

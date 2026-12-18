@@ -85,7 +85,7 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | `list_chart_types` | Lists chart types in gallery order, with what each is for. A map's line says what it needs and which geographies it takes. |
 | `list_charts` | Lists up to 200 charts, optionally filtered by title, and marks the default visible target. |
 | `read_chart` | Chart ID, revision, editor link, theme, columns, settings, prepared rows, recipe and publication details. Values in identity and hidden columns are withheld; their names and types are not. |
-| `create_chart` | Makes a chart from CSV text or rows, taking the first suggested type unless one is named, and asks the visible editor tab to open it. A map type also takes `geography`. |
+| `create_chart` | Makes a chart from CSV text, rows or an OpenData `columnar` result, taking the first suggested type unless one is named, and asks the visible editor tab to open it. A map type also takes `geography`. |
 | `duplicate_chart` | Saves an editable copy of a specific chart revision, optionally applying changes to the copy. Returns links to both charts. |
 | `change_chart` | Applies a list of operation calls as one all-or-nothing change. |
 | `replace_data` | Previews or [replaces source data](#replace-source-data). A risky replacement requires confirmation against the chart ID and revision. |
@@ -98,32 +98,28 @@ Agents change charts with the same operations as the in-app assistant, and `chan
 
 ## Bring an OpenData result into Studio
 
-OpenData's `query_sql` returns column names and arrays of values. Studio's `create_chart` and `replace_data` take one object per row. Check the result before pairing the values with their names. Duplicate headings would overwrite a value, and a short row could move a figure under the wrong heading.
+OpenData's `query_sql` returns column names, arrays of values in column order, the column types, a row count and whether the result was truncated. Pass that result unchanged as `columnar` to `create_chart` or `replace_data`, in place of `csv` or `rows`:
 
-```js
-function studioRows(result) {
-  const { columns, rows, rowCount, truncated } = result
-  if (!Array.isArray(columns) || !columns.length ||
-      columns.some(name => typeof name !== 'string' || !name.trim()) ||
-      new Set(columns.map(name => name.trim())).size !== columns.length) {
-    throw new Error('Give each column a distinct, nonempty name in the query.')
+```json
+{
+  "type": "table",
+  "columnar": {
+    "columns": ["state", "year", "median_income"],
+    "types": ["VARCHAR", "INTEGER", "DOUBLE"],
+    "rows": [["MD", 2019, 86738], ["UT", 2019, 75780]],
+    "rowCount": 2,
+    "truncated": false
   }
-  if (!Array.isArray(rows) || !rows.length || rows.length > 20000 ||
-      truncated === true || (rowCount != null && rowCount !== rows.length)) {
-    throw new Error('Request a complete, nonempty result of at most 20,000 rows.')
-  }
-  const scalar = value => value === null || typeof value === 'string' ||
-    typeof value === 'boolean' || Number.isFinite(value)
-  return rows.map(row => {
-    if (!Array.isArray(row) || row.length !== columns.length || !row.every(scalar)) {
-      throw new Error('Check the number and type of values in each row.')
-    }
-    return Object.fromEntries(columns.map((name, i) => [name, row[i]]))
-  })
 }
 ```
 
-Show the author the dataset, row count and a few rows. If `truncated` is absent, completeness is unknown. Ask the author to verify the selection. Pass `{ rows: studioRows(result), type: 'table' }` to `create_chart` to inspect every column first. The whole MCP request must fit in 4 MiB. Studio also limits the expanded CSV to 5 MB. Narrow the query if necessary.
+Studio imports it with the same converter as the editor's OpenData search, so numbers stay numbers and DATE and TIMESTAMP columns become dates, including DuckDB's `2024-01-05 10:30:00` form. `row_count` and `warnings` are accepted as OpenData sends them. Send exactly one of `csv`, `rows` and `columnar`.
+
+Studio refuses the whole result, and writes nothing, when it is truncated, has no rows or more than 20,000, when `rowCount` or `row_count` differs from the rows sent, when a row is not an array with one value per column, when a value is not text, a finite number, a boolean or null, when `types` does not name one type per column, or when a heading is blank, repeated or reserved. Each refusal says what to change in the query. Rename columns with `AS` and cast nested values to text.
+
+Don't cut a large result with `LIMIT`, which drops whatever follows. Reduce it in the query: group by the categories the chart shows, or for a long time series bucket time per series (for example `date_trunc` by week or month) and keep each bucket's minimum and maximum beside its value so peaks survive. Tell the author how the rows were reduced.
+
+Show the author the dataset, row count and a few rows. If `truncated` is absent, completeness is unknown. Ask the author to verify the selection. Pass `type: 'table'` to `create_chart` to inspect every column first. The whole MCP request must fit in 4 MiB, and the imported table in 5 MB. Narrow the query if necessary.
 
 With the author's approval, use the returned ID and revision for this `change_chart` batch. Put the source text first so the link has a label. This example describes the [ACS income dataset](https://tryopendata.ai/datasets/census/median-household-income) and the observations selected for the chart.
 
@@ -138,7 +134,7 @@ With the author's approval, use the returned ID and revision for this `change_ch
 }
 ```
 
-Inspect the field types, sample and credit with `read_chart` and the drawing with `check_chart`. Studio reads keyed rows like CSV, so the year values in this example become dates. Compare the reader CSV with the requested observations. A reader credit is public. Leave SQL, parameter values and credentials out of the credit. Keyed rows do not carry query history.
+Inspect the field types, sample and credit with `read_chart` and the drawing with `check_chart`. Studio keeps the query's types for `columnar`, so the integer years in this example stay numbers; keyed rows are read like CSV, where the same years would become dates. Compare the reader CSV with the requested observations. A reader credit is public. Leave SQL, parameter values and credentials out of the credit. Imported rows do not carry query history.
 
 For a chart already drawn by OpenData's `openchart`, paste the complete JSON result with `spec` and `data` into **New chart**. Review the sample, credit and completeness, then choose **Create snapshot**. Studio keeps the drawing and rows. To save a query for later review, use **Search public data** and review the data plan in Studio.
 
@@ -196,7 +192,7 @@ If the author provides a table, call `replace_data` with the ID, revision and CS
 
 ## Replace source data
 
-Send `replace_data` either CSV with headings or a `rows` array. Without a mapping, matching headings update in place. A routine refresh still saves in one call. The receipt names ignored incoming fields and removed unused columns. To keep selected incoming fields in Data without adding them to the chart or publishing them, list them in `keepExtra`.
+Send `replace_data` CSV with headings, a `rows` array or an OpenData `columnar` result. Without a mapping, matching headings update in place. A routine refresh still saves in one call. The receipt names ignored incoming fields and removed unused columns. To keep selected incoming fields in Data without adding them to the chart or publishing them, list them in `keepExtra`.
 
 For a review without a save, use the ID and revision from `read_chart` and set `preview` to `true`. For example, this request previews renaming the 2024 series to 2025 and keeping a note in Data.
 

@@ -31,6 +31,7 @@ what an author sees is in [Working with an agent](../../../docs/agents.md).
 | `src/mcp/inspect-tools.ts` | `list_operations`, `compute_rows`, `check_chart`, `render_chart` |
 | `src/mcp/render.ts` | Font measurement, fallback reporting, PNG and SVG rendering |
 | `src/mcp/rows-csv.ts` | Rows input to bounded CSV for the importer |
+| `src/mcp/columnar.ts` | The `columnar` input: checks an OpenData result whole, then imports it through core's typed converter |
 | `packages/core/src/render-report/` | Pure report types, the report, formatting and sizes |
 
 Add a descriptor to `MCP_TOOLS` with `z` from `@hono/zod-openapi`. Use a strict
