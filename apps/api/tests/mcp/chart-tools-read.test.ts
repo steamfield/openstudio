@@ -217,6 +217,7 @@ test('read_chart withholds identity values while exposing prepared rows', async 
         'Chart: chart-1',
         expected,
         'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
+        'Horizontal spacing follows elapsed time.',
         'Publication (inChart means present in prepared data).\nPublish CSV: 30 rows, "year", "revenue", "company".\nEmbed: 30 rows, "year", "revenue", "company".\nGet the data: off.\nStays in the project: none.',
         'Revision: 1',
         chartLinkLine(context.origin, 'chart-1'),
