@@ -434,7 +434,7 @@ export function useAutosave(
     // keep the leave listeners so they can retry a failed write.
     const scheduled = firstImport ? null : setTimeout(flush, AUTOSAVE_DELAY_MS);
     timer.current = scheduled;
-    if (firstImport) saveUnsaved();
+    if (firstImport) flush();
     window.addEventListener('pagehide', saveUnsaved);
     document.addEventListener('visibilitychange', whenHidden);
     return () => {

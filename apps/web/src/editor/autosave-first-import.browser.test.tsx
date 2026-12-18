@@ -49,3 +49,19 @@ test.each([
     ['Ohio', 1000],
   ]);
 });
+
+test('redoing the saved first import before Undo saves leaves the chart saved', async () => {
+  const studio = await renderStudio({ project: pendingTableProject('Rent'), hash: '#/data' });
+  holdAutosave();
+  await paste(document.body, 'State,Rent\nIowa,900\nOhio,1000');
+  await studio
+    .getByRole('dialog', { name: 'Start with your data' })
+    .getByRole('button', { name: 'Replace data', exact: true })
+    .click();
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saving$/);
+  await studio.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
+  expect((await savedProject()).source.map((row) => row.State)).toEqual(['Iowa', 'Ohio']);
+});
