@@ -101,7 +101,8 @@ function nextUp(value: number): number {
 /**
  * Raises the theme's type to the lower bounds the wide recipes were measured with, so ticks
  * still read at about ten pixels when the whole frame is shown on a phone. Larger authored sizes
- * are kept.
+ * are kept. An unauthored tick size is written even when it already meets the floor, because
+ * OpenChart shrinks an automatic category-axis tick by a pixel to fit its labels.
  */
 function withTypeFloors(spec: SupportedSpec, width: number): SupportedSpec {
   if (width <= TYPE_FLOOR_FROM_WIDTH) return spec;
@@ -114,8 +115,12 @@ function withTypeFloors(spec: SupportedSpec, width: number): SupportedSpec {
   };
   const theme: ThemeConfig = spec.theme ?? {};
   const resolved = resolveTheme(theme).fonts.sizes;
+  const automaticTick = theme.fonts?.sizes?.axisTick === undefined;
   const raised = Object.fromEntries(
-    Object.entries(floors).filter(([key, floor]) => floor > resolved[key as keyof typeof floors]),
+    Object.entries(floors).filter(([key, floor]) => {
+      const size = resolved[key as keyof typeof floors];
+      return floor > size || (key === 'axisTick' && automaticTick && floor === size);
+    }),
   );
   if (Object.keys(raised).length === 0) return spec;
   return {

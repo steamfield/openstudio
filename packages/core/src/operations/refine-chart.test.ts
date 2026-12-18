@@ -14,7 +14,7 @@ const line = {
   labels: { format: '.2f' },
 } satisfies ChartSpec;
 /** The second palette color a chart colored by Company assigns, written out from the design tokens. */
-const BETA_DEFAULT = '#bf7e1f';
+const BETA_DEFAULT = '#9b6d1d';
 const bar: ChartSpec = {
   ...line,
   mark: 'bar',
