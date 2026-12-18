@@ -76,7 +76,7 @@ export function SampleTiles({ pending, onChoose }: SampleTilesProps) {
       <h2 id="new-chart-samples" className="type-body-strong border-b border-line-strong pb-2">
         Try a sample
       </h2>
-      <ul aria-label="Try a sample" className="grid grid-cols-4 gap-6">
+      <ul aria-label="Try a sample" className="grid grid-cols-2 gap-6 sm:grid-cols-4">
         {referencePatterns.map(({ id, title, description, spec }) => (
           <li key={id} className="min-w-0">
             <Button
