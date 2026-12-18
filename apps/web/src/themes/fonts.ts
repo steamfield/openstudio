@@ -37,9 +37,16 @@ function entry(
 ) {
   return { face: { family, url, weight, style: 'normal' } as BundledChartFont, kind, stack };
 }
-/** The one record of the chart fonts OpenStudio ships, sans first. Each is a variable Latin subset from @fontsource-variable 5.3 (SIL OFL) with a face in `styles/app.css` and its license in `public/`; `fonts.browser.test.tsx` checks all three agree. Inter and Source Serif 4 keep the Clarity and Broadsheet stacks so those themes show their font by name. */
+/** The one record of the chart fonts OpenStudio ships, sans first. Each is a variable Latin subset from @fontsource-variable 5.3 (SIL OFL) with a face in `styles/app.css` and its license in `public/`; `fonts.browser.test.tsx` checks all three agree. Inter, Schibsted Grotesk and Source Serif 4 keep the Clarity and Broadsheet stacks so those themes show their font by name. */
 const CATALOG = [
   entry('Inter', interURL, '100 900', 'Sans', builtInTheme('clarity')?.config.fonts?.family),
+  entry(
+    'Schibsted Grotesk Variable',
+    schibstedURL,
+    '400 900',
+    'Sans',
+    builtInTheme('clarity')?.config.chrome?.title?.fontFamily,
+  ),
   entry('Roboto', robotoURL, '100 900', 'Sans'),
   entry('Open Sans', openSansURL, '300 800', 'Sans'),
   entry('Source Sans 3', sourceSansURL, '200 900', 'Sans'),
@@ -63,8 +70,6 @@ export const INTER_FONT: BundledChartFont = CATALOG[0].face;
 /** Every bundled face by family name. "Inter Variable" is the Clarity stack's alias for Inter, so the folder writes the Inter file once. */
 export const BUNDLED_CHART_FONTS: Readonly<Record<string, BundledChartFont>> = {
   'Inter Variable': INTER_FONT,
-  'Schibsted Grotesk Variable': entry('Schibsted Grotesk Variable', schibstedURL, '400 900', 'Sans')
-    .face,
   ...Object.fromEntries(CATALOG.map(({ face }) => [face.family, face])),
 };
 export const BUNDLED_CHART_FAMILIES: readonly string[] = Object.keys(BUNDLED_CHART_FONTS);

@@ -141,7 +141,8 @@ test('No-script page displays the downloaded fallback and its complete alt text'
       width: 1536,
       height: Math.floor(folder.paperHeight * 2),
       cssWidth: 768,
-      cssHeight: Math.ceil(folder.paperHeight),
+      // The responsive image uses the intrinsic aspect ratio of the 2x bitmap.
+      cssHeight: Math.round(Math.floor(folder.paperHeight * 2) / 2),
     });
     await expect(reader.getByRole('img')).toHaveCount(1);
     await expect(reader.locator('svg')).toHaveCount(0);

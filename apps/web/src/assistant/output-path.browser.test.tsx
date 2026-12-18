@@ -124,6 +124,7 @@ test('the key stays out of projects, downloads, storage and console output', asy
     'fallback.png',
     'fonts/fonts.css',
     'fonts/font-1.woff2',
+    'fonts/font-2.woff2',
     ...manifest.files
       .filter(({ path, sequenceOnly }) => !sequenceOnly && path.startsWith('runtime/'))
       .map(({ path }) => path),

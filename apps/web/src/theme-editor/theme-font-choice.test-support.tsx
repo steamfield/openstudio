@@ -1,7 +1,7 @@
 /** Shared helpers for the theme font choice browser tests: bundled font options, row and face lookups and the upload helper. */
 
 import { expect } from 'vitest';
-import { select } from '../test/data-step';
+import { select, type Studio } from '../test/data-step';
 import { woff2Bytes } from '../test/fonts';
 import { drop, editor } from '../test/theme-editor';
 
@@ -13,6 +13,7 @@ export const familyStack = '"Herald Mono", "Inter Variable", Inter, sans-serif';
 /** Every bundled font option's text: its name, then its kind. */
 export const BUNDLED_OPTIONS = [
   'InterSans',
+  'Schibsted Grotesk VariableSans',
   'RobotoSans',
   'Open SansSans',
   'Source Sans 3Sans',
@@ -25,6 +26,14 @@ export const BUNDLED_OPTIONS = [
   'LoraSerif',
   'Playfair DisplaySerif',
 ];
+
+/** The title has an independent family. Check a body label for Font changes. */
+export function bodyLabel(studio: Studio) {
+  return studio
+    .getByRole('region', { name: 'Bar preview', exact: true })
+    .getByRole('img')
+    .getByText('India', { exact: true });
+}
 
 export function row(studio: Awaited<ReturnType<typeof editor>>, index = 1) {
   return studio.getByRole('group', { name: `Uploaded font ${index}`, exact: true });

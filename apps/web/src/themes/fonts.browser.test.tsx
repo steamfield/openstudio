@@ -19,8 +19,8 @@ function faces() {
 it('loads real bytes, shares concurrent registrations, and retains the face until the last release', async () => {
   expect(BUNDLED_CHART_FAMILIES).toEqual([
     'Inter Variable',
-    'Schibsted Grotesk Variable',
     'Inter',
+    'Schibsted Grotesk Variable',
     'Roboto',
     'Open Sans',
     'Source Sans 3',

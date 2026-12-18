@@ -19,6 +19,7 @@ import {
 import { exportThemeFile } from '../themes/theme-library';
 import {
   BUNDLED_OPTIONS,
+  bodyLabel,
   chooseFont,
   faces,
   familyStack,
@@ -53,11 +54,9 @@ test('upload registers the face and choosing it draws the sheet in that font', a
     .poll(() => faces(), RENDERED_DOWNLOAD)
     .toEqual([{ family: 'Herald Mono', weight: '400', style: 'normal', status: 'loaded' }]);
   await chooseFont(studio);
-  const title = studio
-    .getByRole('region', { name: 'Line preview', exact: true })
-    .getByText(/^Amazon pulls away/);
+  const label = bodyLabel(studio);
   await expect
-    .poll(async () => getComputedStyle(await title.findElement()).fontFamily, RENDERED_DOWNLOAD)
+    .poll(async () => getComputedStyle(await label.findElement()).fontFamily, RENDERED_DOWNLOAD)
     .toBe(familyStack);
   await expectNotices(studio, ['Unsaved changes']);
 });
