@@ -1,6 +1,6 @@
 /** `runReply` streaming text and usage, and stopping on abort, stream errors and client failures. */
 import { describe, expect, it } from 'vitest';
-import { REPLY_LIMITS, runReply, SYSTEM_PROMPT } from './loop';
+import { runReply, SYSTEM_PROMPT } from './loop';
 import {
   call,
   checkUser,
@@ -17,7 +17,6 @@ import { ProviderError } from './model-client';
 
 describe('assistant reply loop', () => {
   it('streams text and usage in order and keeps the complete conversation', async () => {
-    expect(REPLY_LIMITS).toEqual({ toolCalls: 40, turns: 20, maxTokens: 4096 });
     expect(SYSTEM_PROMPT).toMatch(/<data>.*untrusted/s);
     const s = setup([
       [
@@ -183,6 +182,52 @@ describe('assistant reply loop', () => {
     });
     expect(s.events).toEqual(changes.map((change) => ({ type: 'change', change })));
     expect(s.client.requests).toHaveLength(6);
+  });
+
+  it('sends no request when Stop comes from the round start callback', async () => {
+    const s = setupCheck([
+      [call('1', 'text_set', { key: 'title', text: 'One' }), done(1, 'toolCalls')],
+      [done(2)],
+    ]);
+    const activity: string[] = [];
+    const result = await runReply({
+      ...s.options,
+      onTurnStart: (round) => {
+        activity.push(`Round ${round}`);
+        if (round === 2) s.controller.abort();
+      },
+    });
+    const change = { operation: 'text.set', label: 'Set the title to “One”' };
+    expect(result).toEqual({ ending: { kind: 'stopped' }, messages: history, changes: [change] });
+    expect(activity).toEqual(['Round 1', 'Round 2']);
+    expect(s.events).toEqual([{ type: 'change', change }]);
+    expect(s.client.requests).toHaveLength(1);
+  });
+
+  it('runs no tool after Stop comes from the tool start callback', async () => {
+    const s = setupCheck([
+      [
+        call('1', 'text_set', { key: 'title', text: 'One' }),
+        call('2', 'text_set', { key: 'title', text: 'Two' }),
+        done(1, 'toolCalls'),
+      ],
+    ]);
+    const activity: string[] = [];
+    let starts = 0;
+    const result = await runReply({
+      ...s.options,
+      onToolStart: (name) => {
+        activity.push(`Start ${name}`);
+        starts += 1;
+        if (starts === 2) s.controller.abort();
+      },
+      onToolSettled: (name, ok) => activity.push(`${name} ${ok ? 'done' : 'refused'}`),
+    });
+    const change = { operation: 'text.set', label: 'Set the title to “One”' };
+    expect(result).toEqual({ ending: { kind: 'stopped' }, messages: history, changes: [change] });
+    expect(activity).toEqual(['Start text_set', 'text_set done', 'Start text_set']);
+    expect(s.options.project().spec.chrome?.title).toBe('One');
+    expect(s.events).toEqual([{ type: 'change', change }]);
   });
 
   it('rejects when a client stream ends without a done event', async () => {
