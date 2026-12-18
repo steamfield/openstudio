@@ -142,6 +142,12 @@ Inspect the field types, sample and credit with `read_chart` and the drawing wit
 
 For a chart already drawn by OpenData's `openchart`, paste the complete JSON result with `spec` and `data` into **New chart**. Review the sample, credit and completeness, then choose **Create snapshot**. Studio keeps the drawing and rows. To save a query for later review, use **Search public data** and review the data plan in Studio.
 
+## Check an annual series
+
+A full `read_chart` on a line explains the horizontal spacing. When the author expects one observation per year, use `{"id":"income","annual":true}`. Studio checks each line between its first and last observed years. For example, one state can be missing 2020 even when another state has a value for it. Leave out `stepId` because this checks the base chart.
+
+The check is read-only. If the result mentions a withheld field, ask the author to check the series in Refine. For irregular events, leave `annual` out. A long span can be intentional. Keep both the data and the scale intact unless the author requests an edit.
+
 ## Make an alternate without changing the original
 
 Use `read_chart` to get the source ID and revision. Send both to `duplicate_chart`. Omit `operations` to keep the public title and all the chart settings. To try a different headline on the copy, send a batch like this one.

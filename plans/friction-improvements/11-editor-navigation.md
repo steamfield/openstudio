@@ -26,9 +26,11 @@ Defer phone authoring under the current [testing policy](../../.claude/rules/tes
 
 ## Verification
 
-**Products 7 and 10 complete** · Tagged `friction-navigation-phase-1` at `20a22990`. See the [delivery log](../deliver-friction-navigation.md) for regression coverage and the release checks. QA 21 stays deferred while the minimum editor width is 1024 px.
+**Products 7 and 10 complete** · Tagged `friction-navigation-phase-1` at `20a22990`. See the [delivery log](../deliver-friction-navigation.md) for regression coverage and the release checks. The [final delivery](../deliver-friction-close.md) closes QA 21 under the existing 1024 px editor contract.
 
 - At 1024 × 800 and 1280 × 800, with the inspector on either side, highlighting Central kept the Visualize tabs and Proceed in view. Layout opened directly by keyboard and pointer. Applying Broadsheet and then undoing twice restored the original chart. Moving the inspector alone changed neither the project download nor the PNG, compared byte for byte.
 - At both sizes, Search, Create chart, Import data, Visualize, Proceed and the link back to Charts were reachable. The new menu label fit alongside a long document title. The toolbar explanation fit in the viewport and Escape returned focus to Sequence info.
 - A Bar and an imported layered line explained the single-panel line requirement. A Bar still accepted the Subtle entrance effect. Both launchers on a supported line opened creation and respected reduced motion. A saved sequence with a missing point still opened for inspection, editing and removal. The regression tests also cover a missing series, a logarithmic axis and a saved sequence on an imported table.
 - The modern and legacy MCP clients both saw the requirements and the entrance alternative in `list_operations`. The Bar refused `sequence.set`. Previewing `layout.setMotion` left the saved revision unchanged.
+
+**QA 21 complete** · New chart and Public data stack below 1024 px and explain the minimum before input. A 390 px window previously held 595 px of intake in a nested scroll area. Intake now fits. The editor has one horizontal scroll area. A manual touch swipe reached Proceed. Search, results, import, Visualize, Proceed and the link back to Charts all worked at 390, 1024 and 1280 px. The automated tests cover resized desktop windows.

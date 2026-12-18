@@ -6,7 +6,7 @@ Keep public-data setup resumable and preserve the distinction between an editabl
 
 ## QA 13
 
-**In progress** · Phase 1 is tagged `friction-opendata-phase-1` at `24a88156`. The [delivery log](../deliver-friction-opendata.md) records the setup disclosure, library and agent status, output checks and recovery by import. The browser and MCP server agreed before and after filling the draft. Verified resume after reload, Discard followed by Back, isolation from a second window, deletion with Undo and switching between two OpenStudio members. Cancellation and expiry passed with simulated providers. Live OpenData and model account checks remain open.
+**Complete** · Phase 1 is tagged `friction-opendata-phase-1` at `24a88156`. The [delivery log](../deliver-friction-opendata.md) records the setup disclosure, library and agent status, output checks and recovery by import. The browser and MCP server agreed before and after filling the draft. Verified resume after reload, Discard followed by Back, isolation from a second window, deletion with Undo and switching between two OpenStudio members. The [final delivery](../deliver-friction-close.md) verified cancellation on a local model, a real OpenData authorization refusal, reconnection and reload. The first import now starts saving immediately.
 
 Explain the OpenData and model connections before "Use this dataset". Keep anonymous search and manual paste available. Maintain the [pending document](../../apps/web/src/opendata/pending-chart.ts), but treat its identity-only placeholder as waiting for data. Display "Waiting for data" in Charts and MCP and explain how to continue. Avoid counting the placeholder as an observation.
 
@@ -41,6 +41,8 @@ Only the reviewed import should store [dataOrigin](../../packages/core/src/proje
 
 ## QA 15
 
+**Complete** · In Refine, Lines explains the horizontal scale. **Check for missing years** runs the same check as `read_chart` with `annual: true`. The check never changes the observations. **Add to chart notes** appends a complete list to the footer. The author can edit or undo the note and should revisit it after a refresh.
+
 The [two-state Census query](../friction-report.md#opendata-replay) returned six years per state, omitting 2020. The temporal line correctly spans twice the distance between 2019 and 2021. The imported OpenData spec deliberately uses equally spaced categories. Preserve both choices and label the scale in the editor and agent report.
 
 Offer a per-series continuity check for a declared annual series. List the missing year for each affected state. Let the author keep a connecting line with a note or choose a break. Keep the check in OpenStudio where the author can supply the intended interval. OpenChart can already break a line at an explicit null value. Never invent a zero, edit source observations or silently change shipped rows. Verify whether a drawing-only transformation can express a break without modifying publication data before offering that choice. Otherwise retain the disclosure and leave the break option open. Do not infer missing observations for irregular events.
@@ -50,3 +52,9 @@ Offer a per-series continuity check for a declared annual series. List the missi
 - Stop at each setup step, return in the same tab, then try a different user and a new tab. Verify private resume, manual recovery, usable data after import and no one-byte CSV. Exercise model cancellation and connection expiry in a configured environment before closing the signed-in path.
 - Replay both handoffs with a fixed copy of the 12 observations or equivalent invented values. Verify the exact fields, counts and credit after reopen. Inspect embed, CSV, project and backup for the correct visibility. Try repeated headings, bad widths, unsafe credit links, empty and truncated responses. No failed import writes a document.
 - Verify missing 2020 for Maryland and Utah separately. Restore one state's 2020 row and confirm only the other remains flagged. Compare temporal and categorical spacing in the exported file and make sure observations remain unchanged.
+
+### Release evidence
+
+- [Live recovery](../deliver-friction-close.md#verification) used an invalid disposable credential to exercise OpenData’s 401 response without revoking a real key. Reconnecting preserved the question and waited for Send. A Census query filled the grid and survived immediate reload.
+- The two-state replay produced identical 12-row CSVs after adding notes on both scales. The time-axis image showed double the horizontal distance from 2019 to 2021. The categorical image kept equal spacing. Filling Utah’s gap removed only its warning.
+- OpenChart 9.18.1 produced separate SVG paths at explicit nulls. That experiment increased the reader data to 14 rows and added a 2020 category. The available transforms offer no drawing-only gap for absent years. The shipped control therefore offers a note. A drawing-only break remains outside this release.

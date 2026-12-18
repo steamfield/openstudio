@@ -141,7 +141,7 @@ Set numbers that line up in columns in `type-data`. Do not turn on tabular figur
 
 The window is a top bar on a `line-strong` rule over the desk and up to two docked panels, the inspector and the assistant, each behind a `line-strong` rule. The desk is `panel`. The chart sits on it as a sheet of `canvas` with a `line` hairline, because that surface is a preview of a page.
 
-The editor is built for laptop screens and wider; below 1024px the window scrolls sideways.
+The editor is built for laptop screens and wider. Below 1024px, the editor scrolls sideways inside the workspace. New chart and Public data stack their panels and explain the editor width before the author starts.
 
 The top bar holds the mark and name, the chart's title as a document menu, the save state, the three steps, the Assistant and Inspector buttons, and the Arrange panels menu. Each screen has one primary button. In the editor that is "Proceed" at the foot of the inspector; exporting and publishing live in the Publish step.
 

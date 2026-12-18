@@ -60,6 +60,12 @@ Chart-to-chart composition and the suggestions under **What do you want to show?
 
 Map joins leave ambiguous observations uncolored and explain the join problem. A duplicate never silently wins. Missing observations remain distinct from measured zeroes. A choropleth or symbol map names one of four bundled boundary sets (world countries, US states, US counties, Europe countries) or an uploaded GeoJSON or TopoJSON file, and the editor matches a column of place names or codes to its regions. It shows what did not match and never guesses: it may offer a likely region as a button, but you assign a place to a region or leave it off. The editor does not geocode or infer a geography from place names. An upload is saved in the chart with each shape's drawing and up to five fields that could name a region, and is drawn in a projection chosen from the shapes' extent; a file that cannot make a map (too large, damaged, nested too deep, projected, with no polygons or no region names) is refused with what to change.
 
+### Check a line for missing years
+
+In **Visualize → Refine → Lines**, read how the horizontal axis spaces observations. A time axis shows elapsed time. A categorical axis spaces the labels equally.
+
+If you expect yearly data, choose **Check for missing years**. Studio checks the years between the first and last values of each series. A zero counts as a value. A blank does not. When the full list fits, **Add to chart notes** appends it to the existing notes in one undoable edit. The line keeps its spacing and the reader CSV keeps its original rows. Review the wording after updating the data. You can edit it under **Annotate → Text → Notes**.
+
 ## Timed chart sequences
 
 On a line chart with dates on X and a series field on color, open **Visualize → Layout → Appearance → Create sequence**. Choose Draw or Fade and set the intro duration. Press **Create**, then **Add step**. Highlight a range, focus on a line and fit its Y axis, zoom to dates with an optional point label, or return to the base chart. Each new step starts with the previous framing. Return clears the overrides.
