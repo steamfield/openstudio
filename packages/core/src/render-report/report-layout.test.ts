@@ -69,6 +69,23 @@ it('reports every drawn legend entry at chart and phone sizes', () => {
   ]);
 });
 
+it('measures an uppercase eyebrow with its prefix but reports the authored words', () => {
+  const eyebrow = 'How incomes changed';
+  const project = newProject({
+    ...structuredClone(revenueSpec),
+    chrome: { eyebrow },
+    theme: { chrome: { eyebrow: { prefix: 'Report: ' } } },
+  });
+  const measure: MeasureText = (text, height) => ({
+    height,
+    width: [...text].reduce((width, c) => width + (/[A-Z]/.test(c) ? 13 : 7), 0),
+  });
+  expect(renderReport(project, sizes, measure).sizes.map(({ chrome }) => chrome)).toEqual([
+    [{ part: 'eyebrow', text: eyebrow, lines: 1, truncated: false }],
+    [{ part: 'eyebrow', text: eyebrow, lines: 2, truncated: false }],
+  ]);
+});
+
 it('counts the displayed prefix and authored letter spacing when a phone headline wraps', () => {
   const title = 'Sales across 2025';
   const project = newProject({

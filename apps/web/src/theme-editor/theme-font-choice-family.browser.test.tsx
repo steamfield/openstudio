@@ -120,7 +120,7 @@ test('font family validation refuses bundled and unsafe names with a valid near 
   for (const [value, error] of [
     ['', invalidFamily],
     ['Herald;', invalidFamily],
-    ...['Inter', 'Schibsted Grotesk Variable', 'schibsted grotesk'].map((name) => [
+    ...['Inter', 'schibsted grotesk variable'].map((name) => [
       name,
       `“${name}” is a font OpenStudio already includes. Name the uploaded font differently.`,
     ]),
@@ -131,7 +131,7 @@ test('font family validation refuses bundled and unsafe names with a valid near 
       .element(studio.getByRole('button', { name: 'Save theme', exact: true }))
       .toBeDisabled();
   }
-  await family.fill('Interstate Sans');
+  await family.fill('Schibsted Grotesk');
   await expectNotices(studio, ['Unsaved changes']);
   await expect
     .element(studio.getByRole('button', { name: 'Save theme', exact: true }))

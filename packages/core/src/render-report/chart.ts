@@ -28,8 +28,9 @@ export function chromeReport(chrome: ResolvedChrome, measure?: MeasureText): Siz
       const measureRun: MeasureText | undefined = measure
         ? (run, size, weight, family) => measure(run, size, weight, family, 'normal', tracking)
         : undefined;
+      const display = (element.prefix ?? '') + text;
       const lines = wrapText(
-        (element.prefix ?? '') + text,
+        part === 'eyebrow' ? display.toUpperCase() : display,
         style.fontSize,
         style.fontWeight,
         maxWidth,
