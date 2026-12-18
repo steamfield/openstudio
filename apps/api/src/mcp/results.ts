@@ -16,7 +16,7 @@ import { stdSerializers } from 'pino';
 import type { Logger } from '../logging';
 import { pictureLeftOut } from './map-weight';
 import { matchSummary } from './match-summary';
-import { measuredReport, measureFor, pngResult, unresolvedPaint } from './render';
+import { measuredReport, measureFor, pngResult } from './render';
 import type { ToolContext } from './run';
 import { tableSummary } from './table-summary';
 
@@ -169,11 +169,7 @@ export async function writeResult(
       result.content.push(await pngResult(context.render, frame.spec, frame.dimensions, false));
     } catch (error) {
       let note: string;
-      if (
-        error instanceof StaticPNGError ||
-        error instanceof ProjectFormatError ||
-        unresolvedPaint(error)
-      )
+      if (error instanceof StaticPNGError || error instanceof ProjectFormatError)
         note = `The chart was saved, but its picture could not be rendered: ${error.message}`;
       else {
         context.logger.error({ cause: loggedCause(error) }, 'MCP image failed');

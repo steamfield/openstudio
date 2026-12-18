@@ -20,7 +20,7 @@ import {
 } from './chart-target';
 import { renderRefusal } from './map-weight';
 import { operationsIn, unknownAreaMessage } from './operation-areas';
-import { measuredReport, measureFor, pngResult, unresolvedPaint } from './render';
+import { measuredReport, measureFor, pngResult } from './render';
 import { operationFailure, reportParts, textResult } from './results';
 import type { ToolContext } from './run';
 import { checkedSequence, settledPicture } from './settled';
@@ -223,8 +223,7 @@ function renderFailure(
   if (
     error instanceof StaticPNGError ||
     error instanceof ProjectFormatError ||
-    error instanceof OperationInputError ||
-    unresolvedPaint(error)
+    error instanceof OperationInputError
   )
     return operationFailure({ ok: false, reason: 'input', message: error.message }, context.logger);
   const report = measuredReport(project, context.render);

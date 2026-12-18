@@ -8,6 +8,7 @@ import {
   type StaticFont,
   StaticPNGError,
 } from '@opendata-ai/openchart-vanilla/static-png';
+import { ProjectFormatError } from '@openstudio/core/errors';
 import type { StudioProject } from '@openstudio/core/project';
 import { type MeasureText, renderReport } from '@openstudio/core/render-report/report';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
@@ -18,11 +19,6 @@ import { verifyTableImage } from '@openstudio/core/table/static-image';
 import { hasRasterPixels, pngScale } from './picture-size';
 import { exportProof } from './proof';
 import type { RenderDeps } from './run';
-
-/** A saved paint, such as var(--brand), that a standalone file cannot resolve without page CSS. */
-export function unresolvedPaint(error: unknown): error is ExportRequestError {
-  return error instanceof ExportRequestError && error.code === 'UNRESOLVED_PAINT';
-}
 
 function families(stack: string): string[] {
   return (stack.match(/"[^"]*"|'[^']*'|[^,]+/g) ?? []).map((name) =>
@@ -130,11 +126,20 @@ function drawSVG(
   dark: boolean,
   measure: MeasureText,
 ) {
-  const svg = renderStaticSVG(spec, {
-    ...size,
-    darkMode: dark ? 'force' : 'off',
-    measureText: measureFor(spec, measure),
-  });
+  // Reports and PNG exports also pass through this SVG draw. Translate a
+  // missing page color once, before any caller reports a file as available.
+  let svg: string;
+  try {
+    svg = renderStaticSVG(spec, {
+      ...size,
+      darkMode: dark ? 'force' : 'off',
+      measureText: measureFor(spec, measure),
+    });
+  } catch (error) {
+    if (error instanceof ExportRequestError && error.code === 'UNRESOLVED_PAINT')
+      throw new ProjectFormatError(error.message, { cause: error });
+    throw error;
+  }
   const table = tableOf(spec);
   const bounds = table ? verifyTableImage(table, size.width, svg) : svgBounds(svg);
   return { svg, bounds };
