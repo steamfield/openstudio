@@ -206,7 +206,7 @@ test('read_chart withholds identity values while exposing prepared rows', async 
   try {
     const project = fixture('revenue');
     const identity = String(project.source[0].id);
-    const expected = renderContext(buildAssistantContext(project, { sendRows: true }));
+    const expected = renderContext(buildAssistantContext(project, { sendRows: true }), 'mcp');
     expect(expected).not.toContain(identity);
     expect(expected).toContain('Amazon');
     await saveChart(context, 'chart-1', project, { expectedRevision: null });

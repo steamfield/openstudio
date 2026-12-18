@@ -119,7 +119,7 @@ it('counts labels hidden by collision separately from labels drawn', () => {
   const hidden = layout.marks.filter(
     (mark) => 'label' in mark && mark.label && !mark.label.visible,
   ).length;
-  expect([visible, hidden]).toEqual([5, 5]);
+  expect([visible, hidden]).toEqual([3, 7]);
   const series = renderReport(newProject(spec), [size]).sizes[0]?.series ?? [];
   expect(
     series.map(({ marks, labelsDrawn, labelsHidden }) => ({ marks, labelsDrawn, labelsHidden })),

@@ -1,5 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { type Chrome, resolveTheme } from '@opendata-ai/openchart-core';
+import { ExportRequestError } from '@opendata-ai/openchart-vanilla';
 import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
 import {
   createFontMeasure,
@@ -17,6 +18,11 @@ import { verifyTableImage } from '@openstudio/core/table/static-image';
 import { hasRasterPixels, pngScale } from './picture-size';
 import { exportProof } from './proof';
 import type { RenderDeps } from './run';
+
+/** A saved paint, such as var(--brand), that a standalone file cannot resolve without page CSS. */
+export function unresolvedPaint(error: unknown): error is ExportRequestError {
+  return error instanceof ExportRequestError && error.code === 'UNRESOLVED_PAINT';
+}
 
 function families(stack: string): string[] {
   return (stack.match(/"[^"]*"|'[^']*'|[^,]+/g) ?? []).map((name) =>
@@ -112,8 +118,9 @@ export function measureFor(spec: SupportedSpec, measure: MeasureText): MeasureTe
 /** Pin the plot viewport while the output canvas includes any chrome growth. */
 function viewportSpec(spec: SupportedSpec, size: { width: number; height: number }): SupportedSpec {
   const next = structuredClone(spec);
+  // A table reads its width from the render options; v10 refuses width on a table spec.
   return 'type' in next && next.type === 'table'
-    ? { ...next, width: size.width }
+    ? next
     : { ...next, ...size, height: next.height ?? size.height };
 }
 

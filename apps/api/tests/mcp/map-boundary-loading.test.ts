@@ -369,13 +369,14 @@ test('read_chart and a table chart need no boundaries, so they work while every 
       '"State", "Rate"',
     ],
     [
-      `phone · Layout input 320 px wide (row height). SVG 320 x 298.75 px. Browser PNG at 1x 320 x 298 px. MCP PNG 640 x 598 px. ${phoneScope}`,
+      `phone · Layout input 320 px wide (row height). SVG 320 x 322.9 px. Browser PNG at 1x 320 x 322 px. MCP PNG 640 x 646 px. ${phoneScope}`,
       '"State"',
     ],
-  ].map(([size, columns]) =>
+  ].map(([size, columns], index) =>
     [
       size,
-      'title: "What does your data show?"; 1 line',
+      // The 700-weight Schibsted Grotesk headline wraps the starter title at 320 px.
+      `title: "What does your data show?"; ${index === 0 ? '1 line' : '2 lines'}`,
       'Legend: none',
       `Table: 4 of 4 rows; columns ${columns}; phone overflow: no`,
       STARTER_CHECK,
@@ -405,7 +406,7 @@ test('read_chart and a table chart need no boundaries, so they work while every 
   expect(phone.isError).toBeUndefined();
   expect(phone.content.slice(0, -1)).toEqual([{ type: 'text', text: phoneScope }]);
   const svg = textOf(phone);
-  expect(/viewBox="([^"]+)"/.exec(svg)?.[1]).toBe('0 0 320 298.75');
+  expect(/viewBox="([^"]+)"/.exec(svg)?.[1]).toBe('0 0 320 322.9');
   expect([...svg.matchAll(/data-column="([^"]+)"/g)].map((match) => match[1])).toEqual([
     'State',
     'State',

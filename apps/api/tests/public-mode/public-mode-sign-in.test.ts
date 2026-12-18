@@ -184,7 +184,10 @@ test('MCP takes the bearer from the site origin and links charts at the public o
           type: 'text',
           text: [
             'Chart: public-chart',
-            renderContext(buildAssistantContext(parseProject(chart.body), { sendRows: true })),
+            renderContext(
+              buildAssistantContext(parseProject(chart.body), { sendRows: true }),
+              'mcp',
+            ),
             'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
             'Horizontal spacing follows elapsed time.',
             'Publication (inChart means present in prepared data).\nPublish CSV: 30 rows, "year", "revenue", "company".\nEmbed: 30 rows, "year", "revenue", "company".\nGet the data: off.\nStays in the project: none.',

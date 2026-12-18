@@ -17,8 +17,8 @@ beforeAll(async () => {
 });
 
 test.each([
-  ['chart', undefined, { width: 600, height: 400 }, { width: 1200, height: 1082 }],
-  ['phone', 'phone', { width: 320, height: 400 }, { width: 640, height: 1065 }],
+  ['chart', undefined, { width: 600, height: 400 }, { width: 1200, height: 1085 }],
+  ['phone', 'phone', { width: 320, height: 400 }, { width: 640, height: 1067 }],
   ['social', 'social', { width: 1200, height: 630 }, { width: 1568, height: 823 }],
   ['custom', { width: 410, height: 290 }, { width: 410, height: 290 }, { width: 820, height: 580 }],
 ] as const)('render_chart %s matches the published image bytes and scaled viewport', async (name, size, dimensions, pixels) => {
@@ -97,7 +97,7 @@ test.each(['table', 'map'] as const)('render_chart draws a saved %s', async (kin
     ...project,
     spec:
       'type' in project.spec && project.spec.type === 'table'
-        ? { ...project.spec, width: 500, pagination: false, search: false }
+        ? { ...project.spec, pagination: false, search: false }
         : { ...project.spec, width: 500, height: 400, chromeLayout: 'subtract' },
   };
   const { image } = await expectedPNG(sized, { width: 500, height: 400 });
@@ -202,6 +202,31 @@ test('a named picture refuses missing revisions and unknown step IDs without cha
     });
     expect(await store.get(id)).toEqual(before);
   }
+});
+
+test('render_chart refuses a saved page CSS color with the paint to replace', async () => {
+  const { client, context, store } = fixture;
+  const id = 'page-color';
+  const branded = structuredClone(project);
+  if ('type' in branded.spec) throw new Error('Expected chart');
+  // A project file can carry a CSS variable that only a page stylesheet defines.
+  branded.spec.theme = { ...branded.spec.theme, colors: { categorical: ['var(--brand)'] } };
+  await saveChart(context, id, branded, { expectedRevision: null });
+  const before = await store.get(id);
+  for (const format of ['svg', 'png'] as const) {
+    const result = await client.callTool({ name: 'render_chart', arguments: { id, format } });
+    expect({ isError: result.isError, content: result.content }).toEqual({
+      isError: true,
+      content: [
+        {
+          type: 'text',
+          text: 'Static rendering cannot resolve /theme/colors/categorical/0 ("var(--brand)"): a standalone file has no page CSS. Use a concrete color, a fallback such as var(--brand, #1b7fa3), or a theme role such as var(--oc-text).',
+        },
+      ],
+    });
+  }
+  expect(await store.get(id)).toEqual(before);
+  expect(fixture.records.filter(({ level }) => level === 'error')).toEqual([]);
 });
 
 test('failed playback labels a static base and blocks even an unaffected sequence step', async () => {

@@ -41,9 +41,11 @@ export async function expectedPNG(
 ) {
   // Apply the preset before supplying a height. A host budget is not an authored height.
   const published = imageSpec(project.spec, { ...DEFAULT_IMAGE_OPTIONS, size: { preset } });
+  // A table takes its size from the render options only.
+  const table = 'type' in published && published.type === 'table';
   const spec = {
     ...published,
-    ...size,
+    ...(table ? {} : size),
     ...(fixed ? { chromeLayout: 'subtract' as const } : {}),
   };
   const svg = renderStaticSVG(structuredClone(spec), {
