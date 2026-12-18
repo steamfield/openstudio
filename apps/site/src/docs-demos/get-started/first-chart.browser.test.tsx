@@ -419,5 +419,6 @@ it.each([1280, 390])('hydrates the live end title at %ipx', async (width) => {
   const chart = page
     .getByRole('group', { name: GROUP, exact: true })
     .getByRole('region', { name: 'Chart', exact: true });
-  await expect.element(chart.getByText(/Student rides follow the\s*semester/)).toBeVisible();
+  // The title wraps at a width-dependent word; its lines' tspans join with no space between them.
+  await expect.element(chart.getByText(/Student rides\s*follow\s*the\s*semester/)).toBeVisible();
 });

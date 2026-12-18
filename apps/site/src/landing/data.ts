@@ -24,7 +24,7 @@ Independents,8
  * live chart takes the room the still held; the data-demo-*.browser.test.tsx files check both.
  */
 export const DATA_STILLS = [
-  { id: 'wide', width: 600, height: 551 },
+  { id: 'wide', width: 600, height: 552 },
   { id: 'narrow', width: 316, height: 574 },
 ] as const;
 

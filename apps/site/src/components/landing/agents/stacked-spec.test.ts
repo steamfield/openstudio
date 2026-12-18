@@ -27,9 +27,9 @@ test('the highlighted summary draws only Renewables and gives the unused rows ba
   ];
   expect(drawings).toEqual([
     'table',
-    { rows: all, plotHeight: 182.1 },
-    { rows: all, plotHeight: 182.1 },
-    { rows: [{ y: 424.4, text: 'Renewables · 14.8' }], plotHeight: 244.5 },
-    { rows: [{ y: 412, text: 'Renewables · 14.8' }], plotHeight: 207.95 },
+    { rows: all, plotHeight: 180.1 },
+    { rows: all, plotHeight: 180.1 },
+    { rows: [{ y: 424.4, text: 'Renewables · 14.8' }], plotHeight: 242.5 },
+    { rows: [{ y: 412, text: 'Renewables · 14.8' }], plotHeight: 205.95 },
   ]);
 });

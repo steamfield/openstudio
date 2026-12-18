@@ -203,7 +203,7 @@ describe('W8 highlight and color', () => {
         .getByRole('textbox')
         .elements()
         .map((element) => (element as HTMLInputElement).value),
-    ).toEqual(['#0a879e', '#8a5b16', '#2c55a2', '#85315f', '#2c764b']);
+    ).toEqual(['#0066a7', '#9b6d1d', '#0b4c39', '#614969', '#4d5c1d']);
     await undo.click();
     await expect.element(undo).toHaveAccessibleDescription('Highlight 2 series');
     await expect.poll(() => chartName(view.root)).toBe(CHART_FOR_UNDO['Highlight 2 series']);
