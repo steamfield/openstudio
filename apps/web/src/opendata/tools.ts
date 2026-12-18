@@ -30,11 +30,17 @@ import {
 } from './client';
 import { READING_DATASET_COPY, searchingOpenDataCopy } from './copy';
 
-/** Rows `preview_query` returns to the model. */
-export const PREVIEW_ROW_LIMIT = 50;
+import {
+  IMPORT_ROW_LIMIT,
+  PREVIEW_ROW_LIMIT,
+  type Preview,
+  previewForModel,
+  queryKey,
+  TOO_MANY_ROWS,
+  tooLarge,
+} from './query-preview';
 
-/** Rows `propose_data` fetches; a larger result is refused so the model aggregates further. */
-export const IMPORT_ROW_LIMIT = 10_000;
+export { IMPORT_ROW_LIMIT, PREVIEW_ROW_LIMIT } from './query-preview';
 
 /** Datasets `find_datasets` asks for per search phrase. */
 const DATASETS_PER_QUERY = 5;
@@ -44,8 +50,6 @@ const SAMPLE_VALUE_LIMIT = 5;
 const METADATA_CHARACTER_LIMIT = 8_000;
 const TRUNCATED_MARKER = '…(truncated)';
 
-const TOO_MANY_ROWS =
-  'This query returns more than 10,000 rows. Aggregate it further (fewer categories, a coarser time grain) and propose again.';
 const NO_ROWS = 'This query returns no rows. Check the filters against the data and propose again.';
 
 /** OpenData failures only the author can fix, so the reply ends instead of the model retrying. */
@@ -86,6 +90,7 @@ export function openDataTools(
   hooks: OpenDataToolHooks,
   options: { known?: readonly DatasetSummary[]; summaries?: Map<string, DatasetSummary> } = {},
 ): HostTool[] {
+  let latest: Preview | undefined;
   const summaries =
     options.summaries ?? new Map((options.known ?? []).map((summary) => [summary.ref, summary]));
   return [
@@ -115,21 +120,24 @@ export function openDataTools(
     {
       definition: PREVIEW_QUERY_TOOL,
       run: guarded(async (input, signal) => {
-        const { sql, params, description } = parsePreviewQueryInput(input);
+        const query = parsePreviewQueryInput(input);
+        const { sql, params, description } = query;
+        latest = undefined;
         hooks.onStep?.(description, sql, params);
         const preview = await client.query(sql, params, {
           key,
           rowLimit: PREVIEW_ROW_LIMIT,
           signal,
         });
-        const { columns, types, rows, warnings } = preview;
-        // The 50-row rule holds here even if OpenData ignores row_limit.
-        const shown = rows.slice(0, PREVIEW_ROW_LIMIT);
-        const truncated = rows.length > PREVIEW_ROW_LIMIT ? true : preview.truncated;
-        return {
-          ok: true,
-          content: JSON.stringify({ columns, types, rows: shown, truncated, warnings }),
-        };
+        const outcome = previewForModel(preview);
+        if (
+          outcome.ok &&
+          (tooLarge(preview) ||
+            (preview.truncated === false && preview.rows.length <= PREVIEW_ROW_LIMIT))
+        ) {
+          latest = { key: queryKey(query), result: preview, retrievedAt: new Date().toISOString() };
+        }
+        return outcome;
       }),
     },
     {
@@ -137,17 +145,21 @@ export function openDataTools(
       run: guarded(async (input, signal) => {
         const proposal = parseProposeDataInput(input);
         hooks.onStep?.(proposal.description, proposal.sql, proposal.params);
-        const result = await client.query(proposal.sql, proposal.params, {
-          key,
-          rowLimit: IMPORT_ROW_LIMIT,
-          signal,
-        });
+        const cached = latest?.key === queryKey(proposal) ? latest : undefined;
+        if (cached && tooLarge(cached.result)) return { ok: false, message: TOO_MANY_ROWS };
+        const result =
+          cached?.result ??
+          (await client.query(proposal.sql, proposal.params, {
+            key,
+            rowLimit: IMPORT_ROW_LIMIT,
+            signal,
+          }));
         const checked = checkedProposalResult(result);
         if ('refusal' in checked) return { ok: false, message: checked.refusal };
         const dataset = summaries.get(proposal.dataset);
         signal.throwIfAborted();
         hooks.onProposal({
-          retrievedAt: new Date().toISOString(),
+          retrievedAt: cached?.retrievedAt ?? new Date().toISOString(),
           proposal,
           result,
           imported: checked.imported,

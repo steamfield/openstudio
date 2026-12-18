@@ -4,6 +4,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { Stream } from '@anthropic-ai/sdk/core/streaming';
 import {
   type ClientOptions,
+  isTokenCeiling,
   type ModelClient,
   type ModelInfo,
   ProviderError,
@@ -269,11 +270,6 @@ async function* streamTurn(
   } catch (cause) {
     throw providerFailure(cause, signal);
   }
-}
-
-/** Whether a catalog's advertised output ceiling is a usable positive safe integer. */
-function isTokenCeiling(value: unknown): value is number {
-  return Number.isSafeInteger(value) && (value as number) > 0;
 }
 
 /**

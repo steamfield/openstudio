@@ -111,13 +111,13 @@ it('deltas append in order without changing earlier turns, and Stop returns focu
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'Set a titleUpdated the title.Set the title to “Assistant title”ExplainFirst.Thinking',
+      'Set a titleUpdated the title.Set the title to “Assistant title”ExplainFirst.Writing a reply',
     );
   live.push(delta(' Second.'));
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'Set a titleUpdated the title.Set the title to “Assistant title”ExplainFirst. Second.Thinking',
+      'Set a titleUpdated the title.Set the title to “Assistant title”ExplainFirst. Second.Writing a reply',
     );
   await studio.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect.element(studio.request).toHaveFocus();

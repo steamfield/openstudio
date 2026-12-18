@@ -118,7 +118,7 @@ it('keeps the last token usage after a signed-out refresh and reports no-model p
   await expect
     .element(menu)
     .toHaveTextContent(
-      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.00No weekly limit. 0 tokens. The week starts again Monday 00:00 UTC.This conversation: $0.000Change provider`,
+      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.00No weekly limit. 0 tokens. The week starts again Monday 00:00 UTC.This conversation1 input · 1 output<$0.001Change provider`,
     );
   await expect.poll(() => warnings).toEqual([['Could not read assistant usage.', { status: 401 }]]);
   expect((await ada.request('/admin/assistant/usage')).body).toEqual(

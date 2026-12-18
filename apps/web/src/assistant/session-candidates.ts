@@ -130,7 +130,6 @@ export function createSessionCandidates(host: CandidatesHost) {
     const { client, model, project: requestProject } = target;
     const provider = state.connection.key.provider;
     const controller = new AbortController();
-    const runConversation = state.conversation;
     const runRecordVersion = state.recordVersion;
     const current = () =>
       !state.disposed &&
@@ -188,18 +187,14 @@ export function createSessionCandidates(host: CandidatesHost) {
       },
       sendRows: withRows && state.organization?.rows !== false,
       signal: controller.signal,
-      onEvent(event) {
+      ...host.observe(controller, (event) => {
         if (!current() || controller.signal.aborted) return;
         if (event.type === 'candidate') {
           heading = event;
           builder.open(event.title, event.caption);
           updateCandidates({ building: event.title });
-        } else if (event.type === 'usage' && event.costUsd !== undefined) {
-          if (state.conversation !== runConversation || !current()) return;
-          state.costUsd = (state.costUsd ?? 0) + event.costUsd;
-          host.notify();
         }
-      },
+      }),
     })
       .then(
         (result) => {

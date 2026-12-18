@@ -18,11 +18,13 @@ import { endingCopy } from './assistant-copy';
 import type { ChartCandidate } from './candidate-builder';
 import type { KeyLine } from './keys/vault';
 import type { MemberUsage, OrganizationTransport } from './organization';
+import { type Activity, observeReply } from './reply-activity';
 import { createSessionCandidates } from './session-candidates';
 import { createSessionConnection } from './session-connection';
 import { createSessionFindData } from './session-find-data';
 import type { SessionHost } from './session-host';
 import { assistantGroup, createSessionReply } from './session-reply';
+import type { SessionUsage } from './session-usage';
 
 /** A finished chart candidate built without editing the chart. */
 export type { ChartCandidate } from './candidate-builder';
@@ -93,7 +95,8 @@ export interface AssistantView {
   /** Latest limit reply whose early-ending context is still held in this conversation. */
   continueReplyId?: string;
   suggestions?: { replyId: string; field: SuggestInput['field']; options: string[] };
-  costUsd?: number;
+  usage?: SessionUsage;
+  activity?: Activity;
   readOnly: boolean;
   /** The latest suggestion run's finished candidates, kept until picked, cleared or the chart's record is replaced. */
   candidates?: {
@@ -110,7 +113,12 @@ export interface AssistantView {
 }
 
 /** The running reply's status line. */
-export type ReplyProgress = 'Thinking' | 'Checking the data' | 'Working on the chart' | 'Retrying';
+export type ReplyProgress =
+  | 'Thinking'
+  | 'Checking the data'
+  | 'Working on the chart'
+  | 'Retrying'
+  | 'Writing a reply';
 
 /** What the setup card submits. */
 export interface ConnectInput {
@@ -228,7 +236,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     transcript: initial.transcript,
     sendRows: initial.sendRows,
     running: false,
-    costUsd: undefined,
+    usage: undefined,
+    activity: undefined,
     activeClient: null,
     nativeMessages: [],
     activeAbort: null,
@@ -253,6 +262,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     persistRecord,
     stop,
     nextConnectAttempt,
+    observe: (controller, deliver) => observeReply(host, controller, deliver),
     resetConversationForSwitch,
     effectiveRows,
     replyTarget,
@@ -299,7 +309,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       cachedView.undoReplyId === undoReplyId &&
       cachedView.continueReplyId === continueReplyId &&
       cachedView.suggestions === suggestions &&
-      cachedView.costUsd === state.costUsd &&
+      cachedView.usage === state.usage &&
+      cachedView.activity === (state.running ? state.activity : undefined) &&
       cachedView.readOnly === readOnly &&
       cachedView.findData === findDataView &&
       cachedView.candidates === candidates
@@ -320,7 +331,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       ...(undoReplyId === undefined ? {} : { undoReplyId }),
       ...(continueReplyId === undefined ? {} : { continueReplyId }),
       ...(suggestions === undefined ? {} : { suggestions }),
-      ...(state.costUsd === undefined ? {} : { costUsd: state.costUsd }),
+      ...(state.usage && { usage: state.usage }),
+      ...(state.running && state.activity && { activity: state.activity }),
       readOnly,
       ...(candidates === undefined ? {} : { candidates }),
     };
@@ -384,7 +396,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     state.conversation += 1;
     state.nativeMessages = [];
     reply.reset();
-    state.costUsd = undefined;
+    state.usage = undefined;
+    state.activity = undefined;
   }
 
   function resetConversationForSwitch(

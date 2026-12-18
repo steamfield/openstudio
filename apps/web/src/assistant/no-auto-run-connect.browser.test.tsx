@@ -11,6 +11,7 @@ import { openStore } from '../store/open-store';
 import { forgetProvider, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import {
   buildFindDataChart,
+  CHOSEN_RENTS,
   DATASET,
   FIND_REQUEST,
   findDataKeys,
@@ -79,7 +80,7 @@ it('already connected services wait and Send carries the edited question with th
       { role: 'system', content: FIND_DATA_PROMPT },
       {
         role: 'user',
-        content: `Compare rents in 2025\n\nChosen dataset: ${DATASET.ref}\n${DATASET.name}`,
+        content: `Compare rents in 2025\n\n${CHOSEN_RENTS}`,
       },
     ],
   ]);

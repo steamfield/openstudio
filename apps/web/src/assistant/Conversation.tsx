@@ -3,10 +3,12 @@
 import type { ReplyChange, TranscriptEntry } from '@openstudio/core/assistant/transcript';
 import { memo, useRef, useState } from 'react';
 import type { useStickToBottom } from 'use-stick-to-bottom';
-import { Button, classes, Disclosure, Notice, Working } from '../ui';
+import { Button, classes, Disclosure, Notice } from '../ui';
 import { UNEXPECTED_STOP_COPY } from './assistant-copy';
+import { ReplyActivity } from './ReplyActivity';
 import { ReplyChanges } from './ReplyChanges';
 import { ReplyText } from './ReplyText';
+import type { Activity } from './reply-activity';
 
 /** Inputs to the transcript log, with undo availability decided by the session. */
 export interface ConversationProps {
@@ -23,6 +25,7 @@ export interface ConversationProps {
   staleChange?: { replyId: string; changeIndex: number };
   /** The running reply's status line. */
   progress?: string;
+  activity?: Activity;
   bottom: ReturnType<typeof useStickToBottom>;
 }
 
@@ -93,6 +96,7 @@ const Entry = memo(function Entry({
   entry,
   fresh,
   progress,
+  activity,
   onUndo,
   onContinue,
   undoable,
@@ -105,6 +109,7 @@ const Entry = memo(function Entry({
   /** Added during this session, so it fades in; entries restored with the chart appear at once. */
   fresh: boolean;
   progress?: string;
+  activity?: Activity;
   onUndo?: () => void;
   onContinue?: () => void;
   undoable: boolean;
@@ -150,7 +155,9 @@ const Entry = memo(function Entry({
       {entry.status !== 'running' && (
         <EndingNotice entry={entry} undoable={undoable} onRetry={onRetry} />
       )}
-      {entry.status === 'running' && <Working label={progress ?? 'Thinking'} />}
+      {entry.status === 'running' && (
+        <ReplyActivity activity={activity} label={progress ?? 'Thinking'} />
+      )}
       {(onUndo || onContinue) && (
         <div className="flex gap-2">
           {onUndo && <Button onPress={onUndo}>Undo</Button>}
@@ -173,6 +180,7 @@ export function Conversation({
   markedChange,
   staleChange,
   progress,
+  activity,
   bottom,
 }: ConversationProps) {
   const previousScrollTop = useRef(0);
@@ -212,6 +220,9 @@ export function Conversation({
                 key={entry.id}
                 entry={entry}
                 fresh={!restored.has(entry.id)}
+                activity={
+                  entry.role === 'assistant' && entry.status === 'running' ? activity : undefined
+                }
                 progress={
                   entry.role === 'assistant' && entry.status === 'running' ? progress : undefined
                 }

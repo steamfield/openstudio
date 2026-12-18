@@ -4,7 +4,7 @@ import { beforeAll, expect, it } from 'vitest';
 import { seeSentPreview, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import {
   buildFindDataChart,
-  DATASET,
+  CHOSEN_RENTS,
   findDataKeys,
   PREVIEW_SQL,
   PREVIEW_STEP,
@@ -103,7 +103,7 @@ it('corrected OpenData queries reach a data plan whose query opens in OpenData',
   const { panel } = await dataPlan();
   expect(model.bodies[0].messages).toEqual([
     { role: 'system', content: FIND_DATA_PROMPT },
-    { role: 'user', content: `${QUESTION}\n\nChosen dataset: ${DATASET.ref}\n${DATASET.name}` },
+    { role: 'user', content: `${QUESTION}\n\n${CHOSEN_RENTS}` },
   ]);
   for (const [index] of BAD_QUERIES.entries()) {
     expect(toolResults(model.bodies[index + 1])).toEqual(

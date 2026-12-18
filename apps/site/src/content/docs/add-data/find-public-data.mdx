@@ -3,7 +3,7 @@ title: Find public data
 description: Find a public dataset, review its coverage and bring a smaller table into your chart.
 section: add-data
 order: 3
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 import Walkthrough from '../../../components/docs/Walkthrough.astro';
@@ -25,7 +25,9 @@ In **Request**, say what to measure, which places or groups to include, and the 
 
 Review the assistant's **Data plan** before pressing **Use this data**. A data plan can import up to 10,000 rows. For a larger dataset, ask for a shorter period, fewer places or a summary. The example reduces a 23,232-row dataset to 50 rows, one for each year and energy source.
 
-**Use this data** imports the table and its source as one change. **Undo** takes back **Use OpenData data**. You can then choose a chart type in **Visualize**.
+For a large source, ask for one value per place or period, such as “Show monthly sales by region for the past five years.” OpenData can calculate those totals before sending the rows. For a dense line, ask to keep the shape and peaks across the full period. The assistant can sample up to 500 points per line, keeping the first, last, highest and lowest points in each interval. Use the original data for totals.
+
+**Use this data** brings the query result straight into the worksheet, with its source, as one change. **Undo** takes back **Use OpenData data**. You can then choose a chart type in **Visualize**.
 
 ## Check what you’re saving
 

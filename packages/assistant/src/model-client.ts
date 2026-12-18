@@ -32,6 +32,11 @@ export interface ToolResult {
 /** Maximum output requested for one model response, including through the workspace proxy. */
 export const MAX_OUTPUT_TOKENS = 65_536;
 
+/** Whether the catalog reports a usable output ceiling. */
+export function isTokenCeiling(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
 /** Provider-neutral input to a single streamed model turn. */
 export interface TurnRequest {
   model: string;

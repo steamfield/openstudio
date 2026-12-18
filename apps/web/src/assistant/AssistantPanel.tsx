@@ -24,6 +24,7 @@ import { chatMode } from './open-data-revision';
 import { ProviderMenu } from './ProviderMenu';
 import { SentDialog } from './SentDialog';
 import { SetupCard } from './SetupCard';
+import { usageSummary } from './session-usage';
 import { useAssistant } from './useAssistant';
 import { useRevealChanges } from './useRevealChanges';
 import { useFinishSignIn } from './useSignIn';
@@ -55,6 +56,7 @@ export default function AssistantPanel({
   const { view, session } = useAssistant(isOpen);
   useRevealChanges(view.transcript.entries, isOpen && inspectorShown);
   const editor = useEditor();
+  const meter = usageSummary(view.usage);
   const openData = useConnectOpenData({
     resume: view.findData
       ? { surface: 'chart', chartId: editor.chartId, request: view.findData.request }
@@ -257,7 +259,18 @@ export default function AssistantPanel({
       className="flex h-full min-h-0 flex-col bg-canvas"
     >
       <header className="flex min-h-10 items-center gap-2 border-b border-line pr-1 pl-3">
-        <h2 className="type-body-strong flex-1 text-ink">Assistant</h2>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+          <h2 className="type-body-strong text-ink">Assistant</h2>
+          {connected && !changing && meter && (
+            <output
+              aria-live="off"
+              aria-label="Conversation usage"
+              className="type-caption wrap-anywhere text-muted"
+            >
+              {meter}
+            </output>
+          )}
+        </div>
         <Menu
           label="Assistant options"
           trigger={<Button variant="ghost" icon="overflow" aria-label="Assistant options" />}
@@ -423,6 +436,7 @@ export default function AssistantPanel({
           markedChange={editor.state.markedChange ?? undefined}
           staleChange={currentStaleChange}
           progress={view.progress}
+          activity={view.activity}
         />
       )}
       {!connecting && !changing && !view.findData && view.suggestions && (

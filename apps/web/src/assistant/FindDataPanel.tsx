@@ -320,7 +320,7 @@ export function FindDataPanel({
           <Notice tone="danger" title={openData.error} />
         </div>
       )}
-      <FindDataSteps steps={data.steps} running={data.running} />
+      <FindDataSteps activity={view.activity} steps={data.steps} running={data.running} />
       {data.reply && (
         <article aria-label="Assistant reply" className="p-3">
           <ReplyText text={data.reply} />

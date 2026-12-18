@@ -4,6 +4,7 @@
  */
 import { OperationInputError } from '../operations/types';
 import type { JsonSchema } from './json-schema';
+import { LINE_SAMPLE_SCHEMA, sampleLineQuery } from './line-query';
 
 /** A positional value bound to one `?` placeholder in a query. */
 export type QueryParam = string | number | boolean | null;
@@ -129,10 +130,15 @@ export const PREVIEW_QUERY_TOOL: {
 } = {
   name: 'preview_query',
   description:
-    'Run a query and see at most 50 rows of its result, to check columns, grain and values before proposing it. Use SUMMARIZE SELECT * FROM provider/dataset to profile a table in one call.',
+    'Check up to 50 rows. On large sources, preview COUNT(*), COUNT(DISTINCT ...) and date bounds if needed, then preview the chart query itself. The preview limit is automatic.',
   input: {
     type: 'object',
-    properties: { sql: SQL_SCHEMA, params: PARAMS_SCHEMA, description: DESCRIPTION_SCHEMA },
+    properties: {
+      sql: SQL_SCHEMA,
+      params: PARAMS_SCHEMA,
+      description: DESCRIPTION_SCHEMA,
+      downsample: LINE_SAMPLE_SCHEMA,
+    },
     required: ['sql', 'params', 'description'],
   },
 };
@@ -141,12 +147,13 @@ export const PREVIEW_QUERY_TOOL: {
 export const PROPOSE_DATA_TOOL: { name: 'propose_data'; description: string; input: JsonSchema } = {
   name: 'propose_data',
   description:
-    "Propose the query whose full result becomes the chart's data. The app runs it, shows the author a data plan with the source, the query and the first rows, and the author decides. The result must be at most 10,000 rows; aim for what one chart can show. Call it once, when a preview has confirmed the query.",
+    'Repeat the verified SQL, params and any downsample settings. Studio imports the result directly after author review. Never transcribe rows. Stay within 10,000 rows and usually far fewer.',
   input: {
     type: 'object',
     properties: {
       sql: SQL_SCHEMA,
       params: PARAMS_SCHEMA,
+      downsample: LINE_SAMPLE_SCHEMA,
       title: {
         type: 'string',
         minLength: 1,
@@ -259,10 +266,17 @@ export function parseDescribeDatasetInput(input: unknown): DescribeDatasetInput 
  */
 export function parsePreviewQueryInput(input: unknown): PreviewQueryInput {
   const fields = objectInput(input);
+  const sql = readText(fields, 'sql', FIND_DATA_FIELD_LIMITS.sql);
+  const params = readParams(fields);
+  const description = readText(fields, 'description', FIND_DATA_FIELD_LIMITS.description);
+  if (fields.downsample === undefined) return { sql, params, description };
+  const sampled = sampleLineQuery(sql, fields.downsample);
+  if (sampled.length > FIND_DATA_FIELD_LIMITS.sql)
+    throw new OperationInputError('Shorten the query to leave room for line sampling.');
   return {
-    sql: readText(fields, 'sql', FIND_DATA_FIELD_LIMITS.sql),
-    params: readParams(fields),
-    description: readText(fields, 'description', FIND_DATA_FIELD_LIMITS.description),
+    sql: sampled,
+    params,
+    description: `${description} Lines over 500 points keep the first, last, high and low in each interval.`,
   };
 }
 
@@ -273,10 +287,8 @@ export function parsePreviewQueryInput(input: unknown): PreviewQueryInput {
 export function parseProposeDataInput(input: unknown): DataProposal {
   const fields = objectInput(input);
   return {
-    sql: readText(fields, 'sql', FIND_DATA_FIELD_LIMITS.sql),
-    params: readParams(fields),
+    ...parsePreviewQueryInput(fields),
     title: readText(fields, 'title', FIND_DATA_FIELD_LIMITS.title),
-    description: readText(fields, 'description', FIND_DATA_FIELD_LIMITS.description),
     dataset: readDataset(fields),
   };
 }

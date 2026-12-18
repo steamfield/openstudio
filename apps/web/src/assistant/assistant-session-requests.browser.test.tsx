@@ -49,7 +49,9 @@ describe('createAssistantSession', () => {
     const harness = liveEditorDeps(assistantChart());
     const { requests } = stubProviderFetch((request, signal) => {
       if (request.url.endsWith('/models'))
-        return replayExchange(modelsRecording.exchanges[0], signal);
+        return Response.json({
+          data: [{ id: TEST_MODEL, top_provider: { max_completion_tokens: 12345 } }],
+        });
       return replayExchange(twoParallelCallsRecording.exchanges[1], signal);
     });
 
@@ -86,6 +88,7 @@ describe('createAssistantSession', () => {
 
     const sent = requests.find((request) => request.url.endsWith('/chat/completions'));
     expect(sent).toBeDefined();
+    expect(sentBody(preview)).toMatchObject({ max_tokens: 12345 });
     expect(sentBody(preview)).toEqual(sent?.body);
     expect(sent?.headers.authorization).toBe(`Bearer ${TEST_KEY}`);
   });

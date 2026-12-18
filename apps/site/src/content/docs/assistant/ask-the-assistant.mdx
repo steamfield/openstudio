@@ -3,7 +3,7 @@ title: Ask the assistant
 description: Connect a model, ask for chart changes in plain words, and undo a whole reply at once.
 section: assistant
 order: 1
-updated: 2026-12-07
+updated: 2026-12-18
 ---
 
 import Walkthrough from '../../../components/docs/Walkthrough.astro';
@@ -31,7 +31,11 @@ Use a key with a spend limit to limit what requests can cost. The model must sup
 
 For a model on your computer, allow requests from web pages: add this site's address to `OLLAMA_ORIGINS` for Ollama, or turn on CORS in LM Studio's server settings.
 
-**Remember on this device** keeps the key encrypted in this browser until you press **Forget key**. Leave it off to keep the key for this tab only. **Provider, key and cost** shows the provider and masked key, the conversation's cost when the provider reports it, and **Change provider** and **Forget key**. See [What is sent where](/docs/assistant/what-is-sent-where/) before sharing sensitive data.
+**Remember on this device** keeps the key encrypted in this browser until you press **Forget key**. Leave it off to keep the key for this tab only. **Provider, key and cost** shows the provider and masked key, the conversation’s input and output tokens, its reported cost, and **Change provider** and **Forget key**. See [What is sent where](/docs/assistant/what-is-sent-where/) before sharing sensitive data.
+
+The **Assistant** heading shows the tokens used so far and the price in US dollars as each round finishes. A round is one request to the model. A reported zero price appears as **$0**. If the provider leaves prices out, open **Provider, key and cost** to see which rounds have a price. Workspace spending for the week appears separately.
+
+The meter includes chart suggestions and public data requests. It starts over when you change models, start a new conversation or reopen the chart. A stopped request can still cost money even if the provider never returns a usage report.
 
 ## Ask for a change
 
@@ -49,7 +53,9 @@ On **Publish**, press **Fix with assistant** beside a check to put it in the req
 
 ## If a reply stops
 
-Press **Stop** to end a reply early and keep its changes as one step you can undo. An editing reply also stops after 40 tool calls, meaning edits and data checks, or 20 rounds with the model. Send “Continue” to ask it to finish.
+While the assistant works, look below the request for its current task. Longer replies show elapsed time and the round number from the second round onward. Press **Stop** or press **Escape** in **Request** to end the reply and keep its edits as one undo step. Your unsent text stays in the box.
+
+A reply can make up to 600 tool calls and 200 rounds. Each round can return up to 65,536 tokens. The model or your provider can stop it sooner. Use **Continue** when offered to ask the assistant to finish.
 
 | What you see | Why | What to do |
 | --- | --- | --- |

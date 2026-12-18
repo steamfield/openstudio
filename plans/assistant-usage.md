@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
 Started: 2026-12-18. Timebox: none. Landing branch: deliver/assistant-usage.
-Gate: `bun run gate` (baseline timing in progress). Filtered tests: `bun run test -- <path>`. Typecheck: `bun run typecheck`.
+Gate: `bun run gate` (baseline through root e2e passed, site port 4322 in use, use rr gate). Filtered tests: `bun run test -- <path>`. Typecheck: `bun run typecheck`.
 Runner: plain commands.
 Worktree setup: `bun install --frozen-lockfile`.
 
@@ -34,9 +34,9 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/assistant/src/loop.ts, packages/assistant/src/proxy-client-turns.test.ts, apps/web/src/assistant/assistant-copy.ts, packages/assistant/src/loop-limits.test.ts, packages/assistant/src/loop.test-support.ts, packages/assistant/src/loop-candidates.test.ts, packages/assistant/src/loop-candidates-limits-and-refusals.test.ts, packages/assistant/src/loop-streaming-and-abort.test.ts, packages/assistant/src/loop-find-data.test.ts, packages/assistant/src/loop-find-data-abort-and-limits.test.ts, apps/web/src/assistant/assistant-panel-limits.browser.test.tsx, apps/web/src/assistant/assistant-session-recovery.browser.test.tsx, apps/web/src/assistant/assistant-session-copy.browser.test.tsx, apps/web/src/assistant/find-data-session-endings.browser.test.tsx | contracts, packages/assistant/src/model-client.ts | packages/assistant/src/loop-activity.test.ts | opus | running | deliver/assistant-usage-1a | all modes finish beyond former caps |
+| a | M | packages/assistant/src/loop.ts, packages/assistant/src/proxy-client-turns.test.ts, apps/web/src/assistant/assistant-copy.ts, packages/assistant/src/loop-limits.test.ts, packages/assistant/src/loop.test-support.ts, packages/assistant/src/loop-candidates.test.ts, packages/assistant/src/loop-candidates-limits-and-refusals.test.ts, packages/assistant/src/loop-streaming-and-abort.test.ts, packages/assistant/src/loop-find-data.test.ts, packages/assistant/src/loop-find-data-abort-and-limits.test.ts, apps/web/src/assistant/assistant-panel-limits.browser.test.tsx, apps/web/src/assistant/assistant-session-recovery.browser.test.tsx, apps/web/src/assistant/assistant-session-copy.browser.test.tsx, apps/web/src/assistant/find-data-session-endings.browser.test.tsx | contracts, packages/assistant/src/model-client.ts | packages/assistant/src/loop-activity.test.ts | opus | merged | deliver/assistant-usage-1a | all modes finish beyond former caps |
 | b | M | packages/assistant/src/adapters/openai-chat.ts, packages/assistant/src/adapters/openai-chat-models-and-endpoints.test.ts, packages/assistant/src/adapters/anthropic-messages.ts, packages/assistant/src/adapters/gemini.ts, packages/assistant/src/adapters/gemini-keys-and-models.test.ts, packages/assistant/src/adapters/anthropic-messages-keys-and-models.test.ts, apps/api/src/schemas/assistant.ts, apps/api/tests/assistant-proxy/turn/refusals.test.ts, apps/api/tests/assistant-proxy/turn/streams.test.ts, apps/api/docs/api.md | contracts, packages/assistant/src/model-client.ts | apps/api/tests/assistant-proxy/turn/concurrency.test.ts | opus | merged | deliver/assistant-usage-1b | proxy matches the shared ceiling |
-| c | M | apps/api/src/mcp/tools.ts, apps/api/src/mcp/rows-csv.ts, apps/api/src/mcp/columnar.ts, apps/api/src/mcp/chart-tools.ts, apps/api/src/mcp/change-tools.ts, apps/api/tests/mcp/chart-tools-rows.test.ts, apps/api/tests/mcp/rows-csv.test.ts, apps/api/tests/mcp/stateless-transport.test.ts, apps/api/tests/mcp/tools.test.ts, apps/api/tests/mcp/change-tools-replace-data.test.ts, apps/api/tests/mcp/columnar.test.ts, docs/agents.md, apps/api/docs/mcp.md | contracts, packages/core/src/opendata/columnar.ts | apps/web/src/opendata/rows.test.ts | opus | pending | | agents can pass through columnar results |
+| c | M | apps/api/src/mcp/tools.ts, apps/api/src/mcp/rows-csv.ts, apps/api/src/mcp/columnar.ts, apps/api/src/mcp/chart-tools.ts, apps/api/src/mcp/change-tools.ts, apps/api/tests/mcp/chart-tools-rows.test.ts, apps/api/tests/mcp/rows-csv.test.ts, apps/api/tests/mcp/stateless-transport.test.ts, apps/api/tests/mcp/tools.test.ts, apps/api/tests/mcp/change-tools-replace-data.test.ts, apps/api/tests/mcp/columnar.test.ts, docs/agents.md, apps/api/docs/mcp.md | contracts, packages/core/src/opendata/columnar.ts | apps/web/src/opendata/rows.test.ts | opus | running | deliver/assistant-usage-1c | agents can pass through columnar results |
 
 #### Lane a brief
 
@@ -64,6 +64,12 @@ I own the inline files above, assistant-preview.ts, usage-words.ts, session-usag
 The editor shares its typed converter with MCP. Send compact, untrusted selected source metadata. Teach preview_query and propose_data to project, filter, check cardinality and aggregate in DuckDB. Use explicit time-series downsampling over the whole series when visual density calls for it. Never aggregate or drop source values silently. Preserve the 50-row model preview and 10,000-row review limit. Test million-row source, truncated or unknown previews, exact complete reuse, changed parameters, narrow payloads, failure recovery and safe import.
 
 ## Log
+
+The user authorized committing, merging main and pushing for deployment after checks and review. The local base includes one unpushed plan update from before this run.
+
+Lane a tested the real provider length ending and Continue with undo. Stop during either activity callback prevents the action. The 600-call and 200-round cases run through the loop so the panel tests need no live network traffic.
+
+Additional scaffold 3a6c9d1018caceb1a255dd75708e8edc8c9e488f for lane c only shares the existing typed worksheet importer. The editor owns the data assistant prompt, query-preview.ts and the line-query.ts SQL builder. Use an optional downsample object on both query tools. Apply only to dense series, with the actual sampled SQL shown and saved. OpenData rejected an initial window function prototype. The final generated query passed against live Treasury data and preserved endpoints and extrema on ten 100,000-observation synthetic series.
 
 User clarified to keep much higher caps and avoid provider-specific tuning. This supersedes the original removal proposal.
 

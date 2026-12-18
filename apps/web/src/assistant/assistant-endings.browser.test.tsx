@@ -57,7 +57,9 @@ it('Stop is info with the undo note and keeps the reply changes undoable', async
   await send(studio);
   await expect
     .element(studio.log)
-    .toHaveTextContent('Rename the titleSet the title to “Assistant title”Working on the chart');
+    .toHaveTextContent(
+      'Rename the titleSet the title to “Assistant title”Working on the chartRound 2',
+    );
   await studio.getByRole('button', { name: 'Stop', exact: true }).click();
   const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
   await expect.element(reply.getByText('Stopped', { exact: true })).toBeVisible();

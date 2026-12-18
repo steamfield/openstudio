@@ -41,7 +41,13 @@ describe('assistant candidates', () => {
     });
     expect(harness.state().history).toBe(historyBefore);
     expect(session.view().transcript.entries).toEqual([]);
-    expect(session.view().costUsd).toBe(0.0035);
+    expect(session.view().usage).toEqual({
+      inputTokens: 1200,
+      outputTokens: 136,
+      costUsd: 0.0035,
+      rounds: 3,
+      pricedRounds: 3,
+    });
     expect(provider.chatBodies).toHaveLength(3);
     const [first] = provider.chatBodies;
     expect(first.messages).toEqual([

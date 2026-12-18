@@ -102,7 +102,7 @@ it('edits through the proxy and shows the whole weekly usage menu', async () => 
   await expect
     .element(menu)
     .toHaveTextContent(
-      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.00No weekly limit. 303 tokens. The week starts again Monday 00:00 UTC.This conversation: $0.000Change provider`,
+      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.00No weekly limit. 303 tokens. The week starts again Monday 00:00 UTC.This conversation280 input · 23 output<$0.001Change provider`,
     );
 });
 
@@ -120,7 +120,7 @@ it('moves usage from near the weekly limit to reached and preserves the refusal 
   await expect
     .element(menu)
     .toHaveTextContent(
-      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.45 of $0.50$0.05 left, 110k tokens. Resets Monday 00:00 UTC.This conversation: $0.450Change provider`,
+      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.45 of $0.50$0.05 left, 110k tokens. Resets Monday 00:00 UTC.This conversation100,000 input · 10,000 output$0.45Change provider`,
     );
   await studio.userEvent.keyboard('{Escape}');
   const members = await ada.request('/admin/members');
@@ -146,7 +146,7 @@ it('moves usage from near the weekly limit to reached and preserves the refusal 
   await expect
     .element(menu)
     .toHaveTextContent(
-      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.45 of $0.40110k tokens this week.${LIMIT}This conversation: $0.450Change provider`,
+      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.45 of $0.40110k tokens this week.${LIMIT}This conversation100,000 input · 10,000 output$0.45Change provider`,
     );
 });
 
@@ -191,7 +191,9 @@ it('stops a workspace reply and hangs up the provider request', async () => {
   await open(studio);
   await studio.getByRole('textbox', { name: 'Request', exact: true }).fill('Wait');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect.element(studio.getByRole('log')).toHaveTextContent('WaitStill thinking.Thinking');
+  await expect
+    .element(studio.getByRole('log'))
+    .toHaveTextContent('WaitStill thinking.Writing a reply');
   await close(studio);
   await open(studio);
   expect(

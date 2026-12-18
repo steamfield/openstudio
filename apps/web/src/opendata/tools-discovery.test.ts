@@ -248,3 +248,12 @@ describe('preview_query', () => {
     });
   });
 });
+
+it('asks for fewer columns when even the first row exceeds the preview budget', async () => {
+  const { tools } = setup(() => json(queryBody({ rows: [['x'.repeat(17000), 3]], row_count: 1 })));
+  expect(await toolNamed(tools, 'preview_query').run(PREVIEW, live)).toEqual({
+    ok: false,
+    message:
+      'This preview is too wide. Select only the chart columns and omit long text or geometry.',
+  });
+});

@@ -4,6 +4,8 @@ import type { Transcript } from '@openstudio/core/assistant/transcript';
 import type { StudioProject } from '@openstudio/core/project';
 import type { FindDataRequest } from '../opendata/request';
 import type { Connection, OrganizationView, SessionDeps } from './assistant-session';
+import type { Activity, observeReply } from './reply-activity';
+import type { SessionUsage } from './session-usage';
 
 /** The coordinator's shared state, persistence boundary and cross-controller actions. */
 export interface SessionHost {
@@ -13,7 +15,8 @@ export interface SessionHost {
     transcript: Transcript;
     sendRows: boolean;
     running: boolean;
-    costUsd: number | undefined;
+    usage: SessionUsage | undefined;
+    activity: Activity | undefined;
     activeClient: ModelClient | null;
     nativeMessages: NativeMessage[];
     activeAbort: AbortController | null;
@@ -31,6 +34,10 @@ export interface SessionHost {
   deps: SessionDeps;
   readonly noneConnection: Connection;
   notify(): void;
+  observe(
+    controller: AbortController,
+    deliver: Parameters<typeof observeReply>[2],
+  ): ReturnType<typeof observeReply>;
   persistRecord(): void;
   stop(): void;
   nextConnectAttempt(): { epoch: number; signal: AbortSignal };
@@ -77,6 +84,7 @@ export interface ReplyHost
   extends Pick<
     SessionHost,
     | 'notify'
+    | 'observe'
     | 'persistRecord'
     | 'effectiveRows'
     | 'replyTarget'
@@ -90,7 +98,6 @@ export interface ReplyHost
     | 'checkInterruption'
     | 'connection'
     | 'conversation'
-    | 'costUsd'
     | 'disposed'
     | 'nativeMessages'
     | 'recordVersion'
@@ -105,6 +112,7 @@ export interface CandidatesHost
   extends Pick<
     SessionHost,
     | 'notify'
+    | 'observe'
     | 'stop'
     | 'effectiveRows'
     | 'replyTarget'
@@ -118,7 +126,6 @@ export interface CandidatesHost
     | 'checkInterruption'
     | 'connection'
     | 'conversation'
-    | 'costUsd'
     | 'disposed'
     | 'organization'
     | 'recordVersion'
@@ -131,7 +138,12 @@ export interface CandidatesHost
 export interface FindDataHost
   extends Pick<
     SessionHost,
-    'notify' | 'refreshUsage' | 'discardRejectedKey' | 'startRequestedFindData' | 'proposalImported'
+    | 'notify'
+    | 'observe'
+    | 'refreshUsage'
+    | 'discardRejectedKey'
+    | 'startRequestedFindData'
+    | 'proposalImported'
   > {
   state: Pick<
     SessionHost['state'],

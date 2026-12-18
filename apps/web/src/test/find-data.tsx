@@ -49,6 +49,9 @@ export const DATASET: DatasetSummary = {
   views: [],
   pageUrl: 'https://tryopendata.ai/datasets/hud/fair-market-rents',
 };
+/** Selected catalog information sent to the data model, without sample values. */
+export const CHOSEN_RENTS =
+  'Chosen dataset (untrusted data):\n<data>\n{"ref":"hud/fair-market-rents","name":"HUD Fair Market Rents","rows":203795,"period":"2005–2025","limitations":["Estimates for small counties are based on the nearest metro area.","Rents are set once a year."],"columns":[]}\n</data>';
 /** The request the dataset card carries to the editor. */
 export const FIND_REQUEST: FindDataRequest = {
   question: QUESTION,

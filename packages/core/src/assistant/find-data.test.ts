@@ -191,3 +191,101 @@ describe('propose_data input', () => {
     );
   });
 });
+
+describe('dense line queries', () => {
+  it.each([
+    null,
+    [],
+    {},
+    { x: 3, y: 'v' },
+    { x: 'time', y: ' ' },
+    { x: 'a', y: 'A' },
+    { x: 'time', y: 'v', series: false },
+    { x: 'time', y: 'v', series: 'time' },
+    { x: 'x', y: 'v', points: 10 },
+    { x: '\0', y: 'a' },
+  ])('rejects invalid line settings %j before running SQL', (downsample) => {
+    const input = { ...PROPOSAL, downsample };
+    const message =
+      '“downsample” needs distinct output column names for x, y and optionally series.';
+    expect(refusal(() => parsePreviewQueryInput(input))).toBe(message);
+    expect(refusal(() => parseProposeDataInput(input))).toBe(message);
+  });
+
+  it('quotes names, preserves parameters and saves the same full-range query shown for review', () => {
+    const input = {
+      ...PROPOSAL,
+      sql: 'SELECT date, rate AS "Daily ""rate""" FROM example/data WHERE year >= ?;',
+      downsample: { x: 'date', y: 'Daily "rate"' },
+    };
+    const expected = {
+      sql: `WITH ordered_points AS (
+  SELECT "date" AS px, "Daily ""rate""" AS py,
+    row_number() OVER (ORDER BY "date", "Daily ""rate""") AS pos,
+    count(*) OVER () AS n
+  FROM (
+SELECT date, rate AS "Daily ""rate""" FROM example/data WHERE year >= ?
+  ) AS observations
+), buckets AS (
+  SELECT *, floor((pos - 1) * 125 / n) AS bin_id FROM ordered_points
+), ranked_points AS (
+  SELECT *,
+    min(pos) OVER (PARTITION BY bin_id) AS first_pos,
+    max(pos) OVER (PARTITION BY bin_id) AS last_pos,
+    row_number() OVER (PARTITION BY bin_id ORDER BY py, pos) AS low_rank,
+    row_number() OVER (PARTITION BY bin_id ORDER BY py DESC, pos) AS high_rank
+  FROM buckets
+)
+SELECT px AS "date", py AS "Daily ""rate"""
+FROM ranked_points
+WHERE n <= 500 OR pos IN (first_pos, last_pos) OR low_rank = 1 OR high_rank = 1
+ORDER BY pos`,
+      params: [2024],
+      description: `${PROPOSAL.description} Lines over 500 points keep the first, last, high and low in each interval.`,
+    };
+    expect(parsePreviewQueryInput(input)).toEqual(expected);
+    expect(parseProposeDataInput(input)).toEqual({ ...PROPOSAL, ...expected });
+  });
+});
+
+it('partitions time, size and extremes independently for each named series', () => {
+  const proposal = parseProposeDataInput({
+    ...PROPOSAL,
+    sql: 'SELECT year, state, rent FROM hud/fair-market-rents',
+    params: [],
+    downsample: { x: 'year', y: 'rent', series: 'state' },
+  });
+  expect(proposal.sql).toBe(`WITH ordered_points AS (
+  SELECT "year" AS px, "rent" AS py, "state" AS line_id,
+    row_number() OVER (PARTITION BY "state" ORDER BY "year", "rent") AS pos,
+    count(*) OVER (PARTITION BY "state") AS n
+  FROM (
+SELECT year, state, rent FROM hud/fair-market-rents
+  ) AS observations
+), buckets AS (
+  SELECT *, floor((pos - 1) * 125 / n) AS bin_id FROM ordered_points
+), ranked_points AS (
+  SELECT *,
+    min(pos) OVER (PARTITION BY line_id, bin_id) AS first_pos,
+    max(pos) OVER (PARTITION BY line_id, bin_id) AS last_pos,
+    row_number() OVER (PARTITION BY line_id, bin_id ORDER BY py, pos) AS low_rank,
+    row_number() OVER (PARTITION BY line_id, bin_id ORDER BY py DESC, pos) AS high_rank
+  FROM buckets
+)
+SELECT px AS "year", py AS "rent", line_id AS "state"
+FROM ranked_points
+WHERE n <= 500 OR pos IN (first_pos, last_pos) OR low_rank = 1 OR high_rank = 1
+ORDER BY line_id, pos`);
+});
+
+it('refuses a query that would exceed the SQL limit after sampling', () => {
+  expect(
+    refusal(() =>
+      parseProposeDataInput({
+        ...PROPOSAL,
+        sql: 'x'.repeat(20000),
+        downsample: { x: 'date', y: 'rate' },
+      }),
+    ),
+  ).toBe('Shorten the query to leave room for line sampling.');
+});

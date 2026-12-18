@@ -14,6 +14,7 @@ import {
 import {
   type ClientOptions,
   type FetchTransport,
+  isTokenCeiling,
   type ModelClient,
   type ModelInfo,
   ProviderError,
@@ -342,11 +343,6 @@ async function* streamTurn(
     signal.throwIfAborted();
     yield event;
   }
-}
-
-/** Whether a catalog's advertised output ceiling is a usable positive safe integer. */
-function isTokenCeiling(value: unknown): value is number {
-  return Number.isSafeInteger(value) && (value as number) > 0;
 }
 
 async function availableModels(

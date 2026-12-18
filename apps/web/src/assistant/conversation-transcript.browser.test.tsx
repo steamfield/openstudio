@@ -50,7 +50,7 @@ it('pins streaming text, preserves a scrolled-up reader, jumps instantly and re-
   live.text(text);
   await expect
     .element(studio.log.getByRole('article', { name: 'Assistant reply' }))
-    .toHaveTextContent(`${text.replaceAll('\n', ' ').trim()}Thinking`);
+    .toHaveTextContent(`${text.replaceAll('\n', ' ').trim()}Writing a reply`);
   await expect.poll(gap).toBeLessThanOrEqual(1);
   await expect
     .element(studio.getByRole('button', { name: 'Jump to latest', exact: true }))
@@ -64,7 +64,7 @@ it('pins streaming text, preserves a scrolled-up reader, jumps instantly and re-
   text += 'More text\n'.repeat(20);
   await expect
     .element(studio.log.getByRole('article', { name: 'Assistant reply' }))
-    .toHaveTextContent(`${text.replaceAll('\n', ' ').trim()}Thinking`);
+    .toHaveTextContent(`${text.replaceAll('\n', ' ').trim()}Writing a reply`);
   expect(log.scrollTop).toBe(escaped);
   await studio.getByRole('button', { name: 'Jump to latest', exact: true }).click();
   await expect.poll(gap).toBeLessThanOrEqual(1);
@@ -72,7 +72,7 @@ it('pins streaming text, preserves a scrolled-up reader, jumps instantly and re-
   text += 'Still pinned\n'.repeat(20);
   await expect
     .element(studio.log.getByRole('article', { name: 'Assistant reply' }))
-    .toHaveTextContent(`${text.replaceAll('\n', ' ').trim()}Thinking`);
+    .toHaveTextContent(`${text.replaceAll('\n', ' ').trim()}Writing a reply`);
   await expect.poll(gap).toBeLessThanOrEqual(1);
   await expect
     .element(studio.getByRole('button', { name: 'Jump to latest', exact: true }))
@@ -178,10 +178,12 @@ it('renders two growing markdown texts on the same running reply', async () => {
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   const answer = studio.log.getByRole('article', { name: 'Assistant reply', exact: true });
   live.text('A **bold');
-  await expect.poll(() => answer.element().textContent).toBe('A **boldThinking');
+  await expect.poll(() => answer.element().textContent).toBe('A **boldWriting a reply');
   await expect.element(answer.getByRole('strong')).not.toBeInTheDocument();
   live.text(' reply** with `value`.');
-  await expect.poll(() => answer.element().textContent).toBe('A bold reply with value.Thinking');
+  await expect
+    .poll(() => answer.element().textContent)
+    .toBe('A bold reply with value.Writing a reply');
   await expect.element(answer.getByRole('strong')).toHaveTextContent('bold reply');
   await expect.element(answer.getByRole('code')).toHaveTextContent('value');
   await expect.element(studio.log).toHaveAttribute('aria-busy', 'true');
@@ -212,7 +214,7 @@ it('wraps long change labels and unbroken replies without sideways conversation 
   const answer = studio.log.getByRole('article', { name: 'Assistant reply', exact: true });
   await expect
     .poll(() => answer.element().textContent)
-    .toBe(`${longReply}${label}Working on the chart`);
+    .toBe(`${longReply}${label}Writing a replyRound 2`);
   expect(studio.log.element().scrollWidth).toBe(studio.log.element().clientWidth);
   live.end();
   await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
