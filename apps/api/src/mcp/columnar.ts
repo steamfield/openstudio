@@ -10,8 +10,30 @@ import { MAX_IMPORT_ROWS } from '@openstudio/core/import/limits';
 import { importedFromResult } from '@openstudio/core/opendata/columnar';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 
+/**
+ * Metadata on a query_sql response. Accept it for direct handoff, but never store the
+ * query, temporary result reference or provider metadata on a chart created this way.
+ */
+export const QUERY_METADATA = [
+  '_view',
+  'sql',
+  'sql_params',
+  'description',
+  'summary',
+  'provider',
+  'dataset',
+  'sources',
+  'caveats',
+  'executionTimeMs',
+  'resultRef',
+] as const;
+
+const NO_ROWS =
+  'The result has no rows. Check the query’s filters and send a result with at least one row.';
+
 /** The keys an OpenData result carries that this input accepts. */
 const COLUMNAR_KEYS = new Set([
+  ...QUERY_METADATA,
   'columns',
   'rows',
   'types',
@@ -49,7 +71,6 @@ export function columnarProblem(value: unknown): string | undefined {
  * The imported table for a columnar input.
  * @throws {ImportRefusedError} When `columnarProblem` finds a problem, or the importer refuses the
  * table (a reserved heading, over 5 MB).
- * @throws {ProjectFormatError} When every row is empty.
  */
 export function importedFromColumnar(value: unknown): ImportedData {
   const problem = columnarProblem(value);
@@ -59,7 +80,16 @@ export function importedFromColumnar(value: unknown): ImportedData {
     rows: unknown[][];
     types?: string[];
   };
-  return importedFromResult({ columns, rows, types });
+  try {
+    return importedFromResult({ columns, rows, types });
+  } catch (error) {
+    if (
+      error instanceof ImportRefusedError &&
+      error.message === 'Choose a document smaller than 5 MB.'
+    )
+      throw new ImportRefusedError(`${error.message} ${REDUCE_ADVICE}`);
+    throw error;
+  }
 }
 
 function isTextList(value: unknown): value is string[] {
@@ -68,8 +98,7 @@ function isTextList(value: unknown): value is string[] {
 
 /** Refuses a result that is empty, too long or cut short, before any row is read. */
 function completenessProblem(value: Record<string, unknown>, rows: unknown[]): string | undefined {
-  if (!rows.length)
-    return 'The result has no rows. Check the query’s filters and send a result with at least one row.';
+  if (!rows.length) return NO_ROWS;
   if (rows.length > MAX_IMPORT_ROWS) return `Studio accepts up to 20,000 rows. ${REDUCE_ADVICE}`;
   if (value.truncated !== undefined && typeof value.truncated !== 'boolean') return SHAPE_MESSAGE;
   if (value.truncated) return `This result was truncated, so rows are missing. ${REDUCE_ADVICE}`;
@@ -96,13 +125,15 @@ function metadataProblem(value: Record<string, unknown>, columns: string[]): str
 
 /** Refuses the first row that is not an array of one scalar per column. */
 function rowProblem(rows: unknown[], columns: string[]): string | undefined {
+  let nonempty = false;
   for (const [index, row] of rows.entries()) {
     if (!Array.isArray(row) || row.length !== columns.length)
       return `Row ${index + 1} does not have one value per column (${columns.length}). Send each row as an array in column order.`;
     if (!row.every(isScalar))
       return `Row ${index + 1} has a value that is not text, a finite number, a boolean or null. Cast nested values to text in the query.`;
+    nonempty ||= row.some((value) => value !== null && value !== '');
   }
-  return undefined;
+  return nonempty ? undefined : NO_ROWS;
 }
 
 function isScalar(value: unknown): boolean {

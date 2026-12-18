@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { computeRows } from '@openstudio/core/assistant/compute';
 import { assistantTools } from '@openstudio/core/assistant/tools';
+import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { formatReport } from '@openstudio/core/render-report/format';
 import { renderReport } from '@openstudio/core/render-report/report';
@@ -421,6 +422,44 @@ test('sequence discovery names the required fields and the entrance alternative'
     expect(operations.find(({ name }) => name === 'sequence.set')?.description).toBe(
       'A timed sequence needs a single-panel line chart without layers, with dates on x, numbers on y and a series field for color. For an entrance effect use layout.setMotion. Use absolute nonoverlapping milliseconds, repeat every desired override per step, use spec {} to restore the base and replace only with explicit approval.',
     );
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s previews a sampled line without changing the source', async (era) => {
+  const { client, context, store } = await mcpClient({ era });
+  try {
+    await saveChart(context, 'visits', newChartFromText('Month,Visits\n1,1\n2,4\n3,2\n4,3\n5,5'), {
+      expectedRevision: null,
+    });
+    const before = await store.get('visits');
+    const result = await client.callTool({
+      name: 'compute_rows',
+      arguments: {
+        id: 'visits',
+        transforms: [{ downsample: { points: 3, x: 'Month', y: 'Visits' } }],
+        columns: ['Month', 'Visits'],
+      },
+    });
+    expect(clean(result)).toEqual(
+      textResult(
+        JSON.stringify({
+          columns: ['Month', 'Visits'],
+          rows: [
+            { Month: 1, Visits: 1 },
+            { Month: 2, Visits: 4 },
+            { Month: 5, Visits: 5 },
+          ],
+          totalRows: 3,
+          truncated: false,
+        }),
+      ),
+    );
+    expect(await store.get('visits')).toEqual(before);
   } finally {
     await client.close();
   }

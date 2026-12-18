@@ -15,6 +15,17 @@ const ERAS = ['modern', 'legacy'] as const;
 
 /** A DuckDB result whose space-separated timestamps read as dates only through their column type. */
 const readings = {
+  _view: 'sql-results',
+  sql: 'SELECT logged_at, station, reading FROM sensors/hourly WHERE year = ?',
+  sql_params: [2024],
+  description: 'Hourly readings.',
+  summary: '1 dataset',
+  provider: 'sensors',
+  dataset: 'hourly',
+  sources: [{ provider: 'sensors', dataset: 'hourly' }],
+  caveats: 'Preliminary.',
+  executionTimeMs: 3,
+  resultRef: 'ephemeral-result',
   columns: ['logged_at', 'station', 'reading'],
   types: ['TIMESTAMP', 'VARCHAR', 'DOUBLE'],
   rows: [
@@ -67,6 +78,11 @@ const REFUSED: [string, unknown, string][] = [
     'Row 1 has a value that is not text, a finite number, a boolean or null. Cast nested values to text in the query.',
   ],
   [
+    'only empty cells',
+    { columns: ['a', 'b'], rows: [[null, '']] },
+    'The result has no rows. Check the query’s filters and send a result with at least one row.',
+  ],
+  [
     'no rows',
     { ...readings, rows: [], rowCount: 0 },
     'The result has no rows. Check the query’s filters and send a result with at least one row.',
@@ -88,7 +104,7 @@ const REFUSED: [string, unknown, string][] = [
   ],
   [
     'an unknown key',
-    { ...readings, sql: 'select 1' },
+    { ...readings, unknown: 'unknown' },
     'Supply columnar as the query result unchanged: { columns, rows, types, rowCount, truncated }, with columns a list of names and rows a list of arrays.',
   ],
 ];
@@ -103,6 +119,7 @@ test.each(ERAS)('%s create_chart keeps a columnar result’s query types', async
   expect(result.isError).not.toBe(true);
   const saved = await store.get('chart-1');
   if (!saved) throw new Error('Missing created chart');
+  expect(saved.body).not.toContain('ephemeral-result');
   const project = parseProject(saved.body);
   expect(project.source.map(({ _rowId, ...row }) => row)).toEqual(READ_ROWS);
   expect(project.spec.fields).toEqual({
@@ -289,8 +306,32 @@ test.each(ERAS)('%s publishes the columnar shape for both data tools', async (er
         rowCount: count,
         truncated: { type: 'boolean' },
         warnings: textList,
+        _view: {},
+        sql: {},
+        sql_params: {},
+        description: {},
+        summary: {},
+        provider: {},
+        dataset: {},
+        sources: {},
+        caveats: {},
+        executionTimeMs: {},
+        resultRef: {},
       },
       required: ['columns', 'rows'],
       additionalProperties: false,
     });
+});
+
+test('date and size refusals give a bounded query correction without disclosing row contents', () => {
+  expect(() =>
+    importedFromColumnar({ columns: ['day'.repeat(900)], types: ['DATE'], rows: [['private']] }),
+  ).toThrow(
+    new ImportRefusedError(
+      'Row 1, column 1 needs a date. Cast the value to DATE or TIMESTAMP in the query.',
+    ),
+  );
+  expect(() =>
+    importedFromColumnar({ columns: ['details'], rows: [['x'.repeat(5_000_001)]] }),
+  ).toThrow(new ImportRefusedError(`Choose a document smaller than 5 MB. ${REDUCE}`));
 });

@@ -128,7 +128,9 @@ describe('importedFromResult value types', () => {
     expect(() =>
       importedFromResult(result(['day'], ['DATE'], [['2024-01-05'], ['someday']])),
     ).toThrow(
-      new ImportRefusedError('Column “day” is a date column, but OpenData sent “someday”.'),
+      new ImportRefusedError(
+        'Row 2, column 1 needs a date. Cast the value to DATE or TIMESTAMP in the query.',
+      ),
     );
   });
 });

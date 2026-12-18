@@ -6,6 +6,7 @@
 import type { Cell, ImportedData } from '../document';
 import { ImportRefusedError } from '../errors';
 import { tableFromCells } from '../import/table';
+
 /** Names and optional type hints correspond positionally to the cells of each row. */
 export interface ColumnarResult {
   columns: string[];
@@ -38,11 +39,9 @@ export function importedFromResult(result: ColumnarResult): ImportedData {
   const dateColumns = result.columns.map((_, index) => DATE_TYPE.test(result.types?.[index] ?? ''));
   // A short row is padded with empty cells; a long one keeps its extra values so the importer
   // refuses it as ragged instead of dropping them.
-  const dataRows = result.rows.map((row) =>
+  const dataRows = result.rows.map((row, rowIndex) =>
     Array.from({ length: Math.max(result.columns.length, row.length) }, (_, index) =>
-      dateColumns[index]
-        ? dateCell(result.columns[index] ?? '', row[index])
-        : valueCell(row[index]),
+      dateColumns[index] ? dateCell(rowIndex + 1, index + 1, row[index]) : valueCell(row[index]),
     ),
   );
   return tableFromCells([result.columns, ...dataRows]);
@@ -60,12 +59,12 @@ function valueCell(value: unknown): Cell {
  * A DATE or TIMESTAMP value as a `Date`, or null when it's empty.
  * @throws {ImportRefusedError} When the value doesn't read as a date.
  */
-function dateCell(column: string, value: unknown): Cell {
+function dateCell(row: number, column: number, value: unknown): Cell {
   if (value === null || value === undefined) return null;
   const date = typeof value === 'string' ? new Date(utcText(value)) : new Date(Number.NaN);
   if (Number.isNaN(date.getTime()))
     throw new ImportRefusedError(
-      `Column “${column}” is a date column, but OpenData sent “${String(value).slice(0, 40)}”.`,
+      `Row ${row}, column ${column} needs a date. Cast the value to DATE or TIMESTAMP in the query.`,
     );
   return date;
 }

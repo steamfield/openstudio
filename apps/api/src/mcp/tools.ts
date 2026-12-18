@@ -11,7 +11,12 @@ import { isPlainObjectList } from '@openstudio/core/project-format/fields';
 import { changeChart, replaceData } from './change-tools';
 import { CHART_ID_DESCRIPTION } from './chart-target';
 import { createChart, listCharts, listChartTypes, readChart } from './chart-tools';
-import { columnarProblem, DATA_SOURCE_MESSAGE, suppliesOneSource } from './columnar';
+import {
+  columnarProblem,
+  DATA_SOURCE_MESSAGE,
+  QUERY_METADATA,
+  suppliesOneSource,
+} from './columnar';
 import { duplicateChart } from './duplicate-chart';
 import {
   checkChart,
@@ -68,6 +73,7 @@ const data = {
         return value;
       },
       z.strictObject({
+        ...Object.fromEntries(QUERY_METADATA.map((key) => [key, z.unknown().optional()])),
         columns: z.array(z.string()),
         rows: z.array(z.array(z.union([z.string(), z.number(), z.boolean(), z.null()]))),
         types: z.array(z.string()).optional(),
@@ -133,6 +139,18 @@ const transform = z.union([
     ]),
     field: z.string(),
     as: z.union([z.string(), z.array(z.string()).length(2)]),
+  }),
+  z.strictObject({
+    downsample: z
+      .strictObject({
+        points: z.number().int().min(3),
+        x: z.string().min(1),
+        y: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]),
+        groupby: names.optional(),
+      })
+      .describe(
+        'Preview a dense line with LTTB sampling. Choose about 250–500 points per series, then use recipe.derive to keep the transform.',
+      ),
   }),
   z.strictObject({ fold: names, as: z.array(z.string()).length(2).optional() }),
 ]);

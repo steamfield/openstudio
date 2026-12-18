@@ -98,7 +98,7 @@ Agents change charts with the same operations as the in-app assistant, and `chan
 
 ## Bring an OpenData result into Studio
 
-OpenData's `query_sql` returns column names, arrays of values in column order, the column types, a row count and whether the result was truncated. Pass that result unchanged as `columnar` to `create_chart` or `replace_data`, in place of `csv` or `rows`:
+Pass a complete OpenData `query_sql` result directly as `columnar` to `create_chart` or `replace_data`. The data travels as column names and arrays in column order. Include `types` if available. Studio ignores transport metadata such as `resultRef` and `sources`. Set the chart’s source credit separately.
 
 ```json
 {
