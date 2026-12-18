@@ -85,6 +85,8 @@ Lane b passed review. Share isTokenCeiling in model-client.ts. Explicit lower ca
 
 Base 870faaccdd52702ecfd2c60b2694def532eabdf7. The default 320px panel has room beside the Assistant heading. The composer action row is already dense.
 
+Fix review confirmed all six fixes with no regressions. The live OpenData smoke test kept the range and extrema of an 8,456-row series in 415 observations. A complete twelve-row query_sql envelope reached create_chart and replace_data with every cell intact. A synthetic 1,000,000-row, ten-series query retained 4,996 observations after save and reopen. Only a 50-row preview and a short receipt went to the model.
+
 ## Follow-ups
 
-None.
+Workspace allowlists have no saved provider output ceiling. The server enforces the same 65,536 request maximum, and providers may impose a lower limit. Reported conversation totals exclude unreported requests such as a stop before the provider's final frame. Workspace weekly billing can include a stop estimate.

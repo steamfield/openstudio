@@ -293,7 +293,7 @@ it.each([
   ['unknown completeness', undefined, 2024, SQL],
   ['possible truncation', true, 2024, SQL],
   ['different parameters', false, 2025, SQL],
-  ['different SQL', false, 2024, SQL + ' ORDER BY state'],
+  ['different SQL', false, 2024, `${SQL} ORDER BY state`],
 ] as const)('refetches for %s and imports only the final result', async (_, truncated, year, sql) => {
   const { tools, log, proposals } = setup(async (request) =>
     json(
