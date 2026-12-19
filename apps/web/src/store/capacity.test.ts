@@ -3,7 +3,7 @@ import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { indexedStore } from '../test/indexed-store';
-import { LIBRARY_DB, openStore } from './open-store';
+import { LIBRARY_DB, LIBRARY_VERSION, openStore } from './open-store';
 
 // The time `list()` takes is reported by `bun run report:timings`, not asserted: it depends on the host.
 it('lists only metadata for 200 one-megabyte charts', async () => {
@@ -73,7 +73,7 @@ it('falls back to memory without throwing when IndexedDB cannot open', async () 
 
 it('explains that the browser library requires a newer install', async () => {
   const factory = new IDBFactory();
-  const request = factory.open(LIBRARY_DB, 2);
+  const request = factory.open(LIBRARY_DB, LIBRARY_VERSION + 1);
   await new Promise<void>((resolve, reject) => {
     request.onsuccess = () => {
       request.result.close();

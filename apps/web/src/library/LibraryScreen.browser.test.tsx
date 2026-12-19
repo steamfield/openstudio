@@ -307,7 +307,7 @@ test('a deletion finishing after navigation can still be undone', async () => {
 
 test('a download in progress does not swallow a title edit', async () => {
   const studio = await renderStudio({ hash: '#/' });
-  const download = pauseBrowserTransaction('readonly', 'bodies,meta');
+  const download = pauseBrowserTransaction('readonly', 'bodies,catalogue,meta');
   const files = captureProjectDownload();
   await rowAction(studio, SAMPLE_TITLE, 'Download project');
   await download.completed;

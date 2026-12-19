@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { bootstrapLibrary } from '../charts/bootstrap';
 import { legacyStorage } from '../test/legacy-storage';
 import { seedRawThemes } from '../test/storage';
-import { LIBRARY_DB, openStore } from './open-store';
+import { LIBRARY_DB, LIBRARY_VERSION, openStore } from './open-store';
 import { createIndexedDbThemeStore, openThemeStore, THEMES_DB } from './open-theme-store';
 
 async function indexedThemes() {
@@ -104,7 +104,7 @@ describe('indexeddb theme store startup and failure recovery', () => {
     vi.useRealTimers();
   });
 
-  it('creates a separate version-one theme database with all four stores and leaves charts at version one', async () => {
+  it('creates a separate version-one theme database with all four stores apart from the chart catalogue', async () => {
     const factory = new IDBFactory();
     const opened = await openThemeStore(factory);
     expect(opened.themes.kind).toBe('indexeddb');
@@ -112,12 +112,12 @@ describe('indexeddb theme store startup and failure recovery', () => {
     await openStore(factory);
     for (const [name, stores] of [
       [THEMES_DB, ['settings', 'themeAssets', 'themeBodies', 'themes']],
-      [LIBRARY_DB, ['bodies', 'meta']],
+      [LIBRARY_DB, ['bodies', 'catalogue', 'meta']],
     ] as const) {
       const db = await wrap(factory.open(name));
       if (!db) throw new Error('The database did not open.');
       try {
-        expect(db.version).toBe(1);
+        expect(db.version).toBe(name === LIBRARY_DB ? LIBRARY_VERSION : 1);
         expect(Array.from(db.objectStoreNames)).toEqual(stores);
       } finally {
         db.close();

@@ -1,6 +1,10 @@
-import { pendingProjects } from '@openstudio/library/pending-projects';
-/** IndexedDB chart storage, with metadata and bodies in separate object stores. */
+/**
+ * IndexedDB chart storage, with metadata, bodies and the filing catalogue in separate object
+ * stores. Filing is joined onto metadata on every read and never stored on a chart row.
+ */
 
+import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
+import { parseProject } from '@openstudio/core/project';
 import {
   type AssistantRecord,
   AssistantRecordError,
@@ -8,22 +12,36 @@ import {
 } from '@openstudio/library/assistant-record';
 import {
   ChartNotFoundError,
+  ForbiddenError,
   StaleWriteError,
   StoreFullError,
   StoreUnavailableError,
 } from '@openstudio/library/errors';
-import type { ChartMeta, ChartStore } from '@openstudio/library/types';
-import type { IDBPDatabase, IDBPTransaction } from 'idb';
+import { ProjectError } from '@openstudio/library/projects';
+import { type SearchFields, searchFields } from '@openstudio/library/search-fields';
+import type { ChartMeta, ChartStore, PurgeOptions } from '@openstudio/library/types';
+import type { IDBPDatabase } from 'idb';
+import {
+  CATALOGUE_STORE,
+  createIndexedProjects,
+  forgetCharts,
+  type LibraryStoreName,
+  type LibraryTransaction,
+  type RunLibraryTransaction as Run,
+  readCatalogue,
+  withFiling,
+  writeCatalogue,
+} from './indexed-projects';
 
 type Mode = 'readonly' | 'readwrite';
-type StoreName = 'meta' | 'bodies';
-type ChartTransaction<M extends Mode> = IDBPTransaction<unknown, StoreName[], M>;
 
 function storeError(error: unknown, transactionError?: DOMException | null): Error {
   if (
     error instanceof AssistantRecordError ||
     error instanceof ChartNotFoundError ||
-    error instanceof StaleWriteError
+    error instanceof StaleWriteError ||
+    error instanceof ProjectError ||
+    error instanceof ForbiddenError
   )
     return error;
   const quota = [error, transactionError].find(
@@ -40,11 +58,11 @@ function storeError(error: unknown, transactionError?: DOMException | null): Err
 
 async function runTransaction<M extends Mode, T>(
   db: IDBPDatabase,
-  stores: StoreName[],
+  stores: LibraryStoreName[],
   mode: M,
-  operation: (tx: ChartTransaction<M>) => Promise<T>,
+  operation: (tx: LibraryTransaction<M>) => Promise<T>,
 ): Promise<T> {
-  let tx: ChartTransaction<M> | undefined;
+  let tx: LibraryTransaction<M> | undefined;
   try {
     tx = db.transaction(stores, mode);
     const [, value] = await Promise.all([tx.done, operation(tx)]);
@@ -79,8 +97,8 @@ function storedAssistant(value: unknown): AssistantRecord | null {
   }
 }
 
-function changeDeletion(db: IDBPDatabase, id: string, deletedAt?: number): Promise<void> {
-  return runTransaction(db, ['meta'], 'readwrite', async (tx) => {
+function changeDeletion(run: Run, id: string, deletedAt?: number): Promise<void> {
+  return run(['meta'], 'readwrite', async (tx) => {
     const metas = tx.objectStore('meta');
     const meta: ChartMeta | undefined = await metas.get(id);
     if (!meta) throw new ChartNotFoundError(id);
@@ -91,51 +109,128 @@ function changeDeletion(db: IDBPDatabase, id: string, deletedAt?: number): Promi
   });
 }
 
+/** Whether `purge` permanently removes a chart: expired, confirmed when fenced, not kept. */
+function isPurgeable(
+  { id, deletedAt }: ChartMeta,
+  before: number,
+  { keep, only }: PurgeOptions,
+): boolean {
+  if (deletedAt === undefined || deletedAt >= before || keep?.includes(id)) return false;
+  return only === undefined || only.includes(id);
+}
+
+/** Whether a readable row predates search fields and its body should be read to fill them. */
+function needsSearch(meta: ChartMeta): boolean {
+  return meta.status === 'ok' && meta.search === undefined;
+}
+
+/** Search fields of a stored body, or null when the body cannot be read as a project. */
+function bodySearch(body: string): SearchFields | null {
+  try {
+    return searchFields(parseProject(body));
+  } catch (error) {
+    if (
+      !(
+        error instanceof SyntaxError ||
+        error instanceof ProjectFormatError ||
+        error instanceof ImportRefusedError
+      )
+    )
+      throw error;
+    // A row listed as readable whose body no longer parses keeps its search missing.
+    console.warn('Could not read a chart body to index it for search.', {
+      errorClass: error.constructor.name,
+    });
+    return null;
+  }
+}
+
+/** Reads one older row and fills its search fields unless it changed since it was read. */
+async function fillSearch(run: Run, id: string, signal: AbortSignal): Promise<void> {
+  const read = await run(['meta', 'bodies'], 'readonly', async (tx) => {
+    const meta: ChartMeta | undefined = await tx.objectStore('meta').get(id);
+    const entry: { body: string } | undefined = await tx.objectStore('bodies').get(id);
+    return meta && entry && needsSearch(meta)
+      ? { revision: meta.revision, body: entry.body }
+      : null;
+  });
+  if (!read) return;
+  const search = bodySearch(read.body);
+  if (!search) return;
+  signal.throwIfAborted();
+  await run(['meta'], 'readwrite', async (tx) => {
+    const metas = tx.objectStore('meta');
+    const meta: ChartMeta | undefined = await metas.get(id);
+    if (!meta || meta.revision !== read.revision || !needsSearch(meta)) return;
+    await metas.put({ ...meta, search });
+  });
+}
+
 /** Creates a chart store using the open library database. */
 export function createIndexedDbStore(db: IDBPDatabase): ChartStore {
+  const run: Run = (stores, mode, operation) => runTransaction(db, stores, mode, operation);
   return {
     kind: 'indexeddb',
-    projects: pendingProjects,
-    async list({ includeDeleted } = {}) {
-      return runTransaction(db, ['meta'], 'readonly', async (tx) => {
+    projects: createIndexedProjects(run),
+    async backfillSearch(progress, signal) {
+      signal.throwIfAborted();
+      const older = await run(['meta'], 'readonly', async (tx) => {
         const metas: ChartMeta[] = await tx.objectStore('meta').getAll();
+        return metas.filter(needsSearch).map(({ id }) => id);
+      });
+      for (const [index, id] of older.entries()) {
+        signal.throwIfAborted();
+        await fillSearch(run, id, signal);
+        progress(index + 1, older.length);
+      }
+    },
+    async list({ includeDeleted } = {}) {
+      return run(['meta', CATALOGUE_STORE], 'readonly', async (tx) => {
+        const metas: ChartMeta[] = await tx.objectStore('meta').getAll();
+        const catalogue = await readCatalogue(tx);
         return metas
           .filter((meta) => includeDeleted || meta.deletedAt === undefined)
+          .map((meta) => withFiling(meta, catalogue))
           .sort((a, b) => b.updatedAt - a.updatedAt);
       });
     },
     async get(id) {
-      return runTransaction(db, ['meta', 'bodies'], 'readonly', async (tx) => {
+      return run(['meta', 'bodies', CATALOGUE_STORE], 'readonly', async (tx) => {
         const meta: ChartMeta | undefined = await tx.objectStore('meta').get(id);
         if (!meta) return null;
         const entry: { body: string; assistant?: AssistantRecord } | undefined = await tx
           .objectStore('bodies')
           .get(id);
         if (!entry) return null;
+        const filed = withFiling(meta, await readCatalogue(tx));
         const assistant = storedAssistant(entry.assistant);
-        return { meta, body: entry.body, ...(assistant === null ? {} : { assistant }) };
+        return { meta: filed, body: entry.body, ...(assistant === null ? {} : { assistant }) };
       });
     },
     async getMeta(id) {
-      return runTransaction(db, ['meta'], 'readonly', async (tx) => {
+      return run(['meta', CATALOGUE_STORE], 'readonly', async (tx) => {
         const meta: ChartMeta | undefined = await tx.objectStore('meta').get(id);
-        return meta ?? null;
+        return meta ? withFiling(meta, await readCatalogue(tx)) : null;
       });
     },
     async put(record, { expectedRevision } = {}) {
-      const incoming = { ...record.meta };
+      const { projectId: _filing, ...incoming } = structuredClone(record.meta);
       const { id } = incoming;
       const { body } = record;
-      return runTransaction(db, ['meta', 'bodies'], 'readwrite', async (tx) => {
+      return run(['meta', 'bodies', CATALOGUE_STORE], 'readwrite', async (tx) => {
         const metas = tx.objectStore('meta');
         const current: ChartMeta | undefined = await metas.get(id);
+        const catalogue = await readCatalogue(tx);
         if (
           expectedRevision !== undefined &&
           (expectedRevision !== (current?.revision ?? null) || current?.deletedAt !== undefined)
         ) {
-          throw new StaleWriteError('This chart was changed in another tab.', current ?? null);
+          throw new StaleWriteError(
+            'This chart was changed in another tab.',
+            current ? withFiling(current, catalogue) : null,
+          );
         }
-        const meta = { ...incoming, revision: (current?.revision ?? 0) + 1 };
+        const meta: ChartMeta = { ...incoming, revision: (current?.revision ?? 0) + 1 };
         if (current?.deletedAt !== undefined) meta.deletedAt = current.deletedAt;
         else delete meta.deletedAt;
         const bodies = tx.objectStore('bodies');
@@ -152,18 +247,18 @@ export function createIndexedDbStore(db: IDBPDatabase): ChartStore {
           ...(assistant == null ? {} : { assistant }),
         });
         await metas.put(meta);
-        return meta;
+        return withFiling(meta, catalogue);
       });
     },
     async getAssistant(id) {
-      return runTransaction(db, ['meta', 'bodies'], 'readonly', async (tx) => {
+      return run(['meta', 'bodies'], 'readonly', async (tx) => {
         if (!(await tx.objectStore('meta').get(id))) throw new ChartNotFoundError(id);
         const entry = await tx.objectStore('bodies').get(id);
         return storedAssistant(entry?.assistant);
       });
     },
     async putAssistant(id, assistant) {
-      await runTransaction(db, ['meta', 'bodies'], 'readwrite', async (tx) => {
+      await run(['meta', 'bodies'], 'readwrite', async (tx) => {
         const bodies = tx.objectStore('bodies');
         const current = await bodies.get(id);
         if (!current) throw new ChartNotFoundError(id);
@@ -173,26 +268,26 @@ export function createIndexedDbStore(db: IDBPDatabase): ChartStore {
       });
     },
     delete(id, at) {
-      return changeDeletion(db, id, at);
+      return changeDeletion(run, id, at);
     },
     restore(id) {
-      return changeDeletion(db, id);
+      return changeDeletion(run, id);
     },
-    async purge(before, { keep } = {}) {
-      const retained = new Set(keep);
-      return runTransaction(db, ['meta', 'bodies'], 'readwrite', async (tx) => {
+    async purge(before, options = {}) {
+      return run(['meta', 'bodies', CATALOGUE_STORE], 'readwrite', async (tx) => {
         const metas = tx.objectStore('meta');
         const bodies = tx.objectStore('bodies');
         const charts: ChartMeta[] = await metas.getAll();
-        let purged = 0;
-        for (const { id, deletedAt } of charts) {
-          if (deletedAt !== undefined && deletedAt < before && !retained.has(id)) {
-            await metas.delete(id);
-            await bodies.delete(id);
-            purged++;
-          }
+        const purged = charts
+          .filter((meta) => isPurgeable(meta, before, options))
+          .map(({ id }) => id);
+        for (const id of purged) {
+          await metas.delete(id);
+          await bodies.delete(id);
         }
-        return purged;
+        const remaining = forgetCharts(await readCatalogue(tx), purged);
+        if (remaining) await writeCatalogue(tx, remaining);
+        return purged.length;
       });
     },
   };

@@ -28,7 +28,7 @@ function pauseChartRead() {
       if (
         type !== 'complete' ||
         this.mode !== 'readonly' ||
-        [...this.objectStoreNames].join(',') !== 'bodies,meta' ||
+        !this.objectStoreNames.contains('bodies') ||
         typeof callback !== 'function'
       ) {
         original.call(this, type, callback, options);
