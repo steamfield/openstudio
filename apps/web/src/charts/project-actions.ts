@@ -4,40 +4,28 @@
  */
 
 import type { StoreLocation } from '@openstudio/library/location';
-import type { LibraryProject, ProjectPatch } from '@openstudio/library/projects';
+import type { LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
-import { type ChartWrites, deleteCharts } from './batch-writes';
+import { type ChartWriteFailure, type ChartWrites, deleteCharts } from './batch-writes';
 import { type BatchResult, type ChartTitles, chartCount, describeSkipped } from './bulk-actions';
-import { revertDeletes, revertMoves } from './bulk-undo';
-import { createProject, removeProject, restoreProject, updateProject } from './library-actions';
+import { type Reverted, revertDeletes, revertMoves } from './bulk-undo';
+import { removeProject, restoreProject } from './library-actions';
 
-/**
- * Creates a project with a unique one-line name and an optional note.
- * @throws ProjectError for a blank, multi-line, too long or duplicate name or note.
- * @throws StoreFullError or StoreUnavailableError when the store cannot save it.
- */
-export function createLibraryProject(
-  store: ChartStore,
-  location: StoreLocation,
-  input: { name: string; note?: string },
-): Promise<LibraryProject> {
-  return createProject(store, location, input);
-}
-
-/**
- * Renames, re-notes, archives or unarchives a project.
- * @throws ProjectError for invalid input, a duplicate name or a project that no longer exists.
- * @throws ForbiddenError when the member did not create the project and is not an admin.
- * @throws StoreFullError or StoreUnavailableError when the store cannot save it.
- */
-export function updateLibraryProject(
-  store: ChartStore,
-  location: StoreLocation,
-  id: string,
-  patch: ProjectPatch,
-): Promise<LibraryProject> {
-  return updateProject(store, location, id, patch);
-}
+export {
+  /**
+   * Creates a project with a unique one-line name and an optional note.
+   * @throws ProjectError for a blank, multi-line, too long or duplicate name or note.
+   * @throws StoreFullError or StoreUnavailableError when the store cannot save it.
+   */
+  createProject as createLibraryProject,
+  /**
+   * Renames, re-notes, archives or unarchives a project.
+   * @throws ProjectError for invalid input, a duplicate name or a project that no longer exists.
+   * @throws ForbiddenError when the member did not create the project and is not an admin.
+   * @throws StoreFullError or StoreUnavailableError when the store cannot save it.
+   */
+  updateProject as updateLibraryProject,
+} from './library-actions';
 
 interface Deletion {
   project: LibraryProject;
@@ -105,24 +93,35 @@ async function undoDeletion(
   location: StoreLocation,
   { receipt, members, trashed, deletedAt, titles }: Deletion,
 ): Promise<BatchResult> {
+  // The receipt is spent once the project is back, so from here every outcome is reported.
   const restored = await restoreProject(store, location, receipt);
   const untrashed = await revertDeletes(store, location, trashed.done, deletedAt);
   // Removal left every member in no project; one filed elsewhere since stays where it is.
   const unfiled = members.map(({ id }) => ({ id, from: restored.id, to: null }));
-  const refiled = await revertMoves(store, location, unfiled);
-  const failures = [...untrashed.writes.failures, ...refiled.writes.failures];
-  const total = refiled.writes.done.length + refiled.writes.failures.length;
-  const count = total === refiled.writes.done.length ? '' : `${refiled.writes.done.length} of `;
+  const refiled = await revertMoves(store, location, unfiled).catch(
+    (cause: unknown): Reverted => ({
+      writes: { done: [], failures: members.map(({ id }) => ({ id, cause })) },
+      changedSince: [],
+    }),
+  );
+  const failures = new Map<string, ChartWriteFailure>();
+  for (const failure of [...untrashed.writes.failures, ...refiled.writes.failures])
+    if (!failures.has(failure.id)) failures.set(failure.id, failure);
+  const recovered = refiled.writes.done.filter((id) => !failures.has(id));
+  // A member taken out of Trash by hand since needed only refiling, which Undo did.
+  const changedSince = new Set(
+    [
+      ...untrashed.changedSince.filter((id) => !recovered.includes(id)),
+      ...refiled.changedSince,
+    ].filter((id) => !failures.has(id)),
+  );
+  const total = recovered.length + failures.size;
+  const count = failures.size ? `${recovered.length} of ` : '';
   const sentences = [
     total
       ? `Restored ${restored.name} with ${count}${chartCount(total)}.`
       : `Restored ${restored.name}.`,
-    ...describeSkipped(
-      failures,
-      [...untrashed.changedSince, ...refiled.changedSince],
-      titles,
-      location,
-    ),
+    ...describeSkipped([...failures.values()], [...changedSince], titles, location),
   ];
-  return { message: sentences.join(' '), failed: [...new Set(failures.map(({ id }) => id))] };
+  return { message: sentences.join(' '), failed: [...failures.keys()] };
 }

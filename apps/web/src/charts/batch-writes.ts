@@ -120,7 +120,8 @@ export function restoreCharts(
  * Removes the confirmed deleted charts for good, fenced to exactly those ids. A chart that is
  * live again, here or in another tab, is never removed.
  * @returns Failures carry StaleWriteError for a chart that is no longer in Trash, or the store's
- * error (ForbiddenError where only admins may remove charts for good) for every chart.
+ * error (ForbiddenError where only admins may remove charts for good) for every chart, or the
+ * read error for a chart whose removal could not be checked.
  */
 export async function purgeCharts(
   store: ChartStore,
@@ -134,13 +135,17 @@ export async function purgeCharts(
     return { done: [], failures: ids.map((id) => ({ id, cause })) };
   }
   for (const id of ids) {
-    const left = await store.getMeta(id);
-    if (!left) writes.done.push(id);
-    else
-      writes.failures.push({
-        id,
-        cause: new StaleWriteError('This chart is no longer in Trash.', left),
-      });
+    try {
+      const left = await store.getMeta(id);
+      if (!left) writes.done.push(id);
+      else
+        writes.failures.push({
+          id,
+          cause: new StaleWriteError('This chart is no longer in Trash.', left),
+        });
+    } catch (cause) {
+      writes.failures.push({ id, cause });
+    }
   }
   for (const id of writes.done) announceChartWrite(id, null, location);
   return writes;

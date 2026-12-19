@@ -1,6 +1,8 @@
 /** Creating, changing and deleting projects, and Undo bringing back the same project. */
+import { StoreUnavailableError } from '@openstudio/library/errors';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
+import type { ChartStore } from '@openstudio/library/types';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { onProjectsChanged } from './library-events';
 import {
@@ -150,4 +152,102 @@ it('a second Undo of the same deletion is refused and changes nothing', async ()
   await deletion.undo?.();
   await expect(deletion.undo?.()).rejects.toThrow('This project can no longer be restored.');
   expect(await store.projects.list()).toEqual([p]);
+});
+
+/** A Schools project holding Spending (a) and Enrollment (b). */
+async function schoolsWithTwoCharts(store: ChartStore) {
+  const p = await createLibraryProject(store, location, { name: 'Schools' });
+  for (const [id, title] of [
+    ['a', 'Spending'],
+    ['b', 'Enrollment'],
+  ]) {
+    await store.put(chartFixture(id, { title }));
+    await store.projects.move(id, p.id);
+  }
+  return p;
+}
+
+it('Undo that cannot refile the charts still brings the project back and names every chart left out', async () => {
+  const store = createMemoryStore();
+  const p = await schoolsWithTwoCharts(store);
+  const deletion = await deleteLibraryProject(store, location, p, false);
+  const list = vi
+    .spyOn(store.projects, 'list')
+    .mockRejectedValue(new StoreUnavailableError('Offline.'));
+  const undone = await deletion.undo?.();
+  list.mockRestore();
+  expect([
+    undone,
+    await store.projects.list(),
+    (await store.list()).map(({ id, projectId }) => [id, projectId]),
+  ]).toEqual([
+    {
+      message:
+        'Restored Schools with 0 of 2 charts. Spending, Enrollment: Chart storage is not working. Reload the page and try again.',
+      failed: ['a', 'b'],
+    },
+    [p],
+    [
+      ['a', undefined],
+      ['b', undefined],
+    ],
+  ]);
+});
+
+it('Undo refiles a chart taken out of Trash by hand since, without calling it changed', async () => {
+  const store = createMemoryStore();
+  const p = await schoolsWithTwoCharts(store);
+  const deletion = await deleteLibraryProject(store, location, p, true);
+  await store.restore('a');
+  const undone = await deletion.undo?.();
+  expect([
+    undone,
+    (await store.list()).map(({ id, projectId, deletedAt }) => [id, projectId, deletedAt]),
+  ]).toEqual([
+    { message: 'Restored Schools with 2 charts.', failed: [] },
+    [
+      ['a', p.id, undefined],
+      ['b', p.id, undefined],
+    ],
+  ]);
+});
+
+it('Undo names a chart removed for good since once', async () => {
+  const store = createMemoryStore();
+  const p = await schoolsWithTwoCharts(store);
+  const deletion = await deleteLibraryProject(store, location, p, true);
+  await store.purge(Number.MAX_SAFE_INTEGER, { only: ['a'] });
+  const undone = await deletion.undo?.();
+  expect([undone, (await store.list()).map(({ id, projectId }) => [id, projectId])]).toEqual([
+    {
+      message: 'Restored Schools with 1 chart. 1 changed since and was left as it is: Spending.',
+      failed: [],
+    },
+    [['b', p.id]],
+  ]);
+});
+
+it('Undo does not count a chart it could not take out of Trash as restored', async () => {
+  const store = createMemoryStore();
+  const p = await schoolsWithTwoCharts(store);
+  const deletion = await deleteLibraryProject(store, location, p, true);
+  const restore = store.restore.bind(store);
+  vi.spyOn(store, 'restore').mockImplementation((id) =>
+    id === 'a' ? Promise.reject(new StoreUnavailableError('Offline.')) : restore(id),
+  );
+  const undone = await deletion.undo?.();
+  expect([
+    undone,
+    (await store.list({ includeDeleted: true })).map(({ id, deletedAt }) => [id, deletedAt]),
+  ]).toEqual([
+    {
+      message:
+        'Restored Schools with 1 of 2 charts. Spending: Chart storage is not working. Reload the page and try again.',
+      failed: ['a'],
+    },
+    [
+      ['a', expect.any(Number)],
+      ['b', undefined],
+    ],
+  ]);
 });

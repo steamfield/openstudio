@@ -7,8 +7,9 @@ import type { ChartStore } from '@openstudio/library/types';
 import { strToU8, zipSync } from 'fflate';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { backupSelection } from './backup';
+import { createFilingRestore } from './filing-restore';
 import { importProjectFiles } from './import-projects';
-import { createFilingRestore, ProjectsFileError, parseProjectsFile } from './project-archive';
+import { ProjectsFileError, parseProjectsFile } from './project-archive';
 
 const location = { kind: 'browser' } as const;
 const RESTORED_AT = Date.UTC(2026, 11, 19, 15, 0, 0);
@@ -329,5 +330,36 @@ it('reports unfiled charts when another tab removes the destination between part
     ],
     [chart],
     [],
+  ]);
+});
+
+it('names why a chart could not be filed in its restored project', async () => {
+  const store = createMemoryStore();
+  const restore = createFilingRestore(store, location);
+  const p = { name: 'Schools', id: 'p', note: '', archived: false };
+  const filing = strToU8(
+    JSON.stringify(projectsFile([p], { 'a.studio.json': 'p', 'b.studio.json': 'p' })),
+  );
+  const kept = await store.put(chartFixture('a'));
+  const gone = await store.put(chartFixture('b'));
+  await store.delete(gone.id, 1);
+  await store.purge(Number.MAX_SAFE_INTEGER, { only: [gone.id] });
+  const failures = await restore.restore(
+    filing,
+    new Map([
+      ['a.studio.json', kept],
+      ['b.studio.json', gone],
+    ]),
+  );
+  const [group] = await store.projects.list();
+  expect([failures, await store.list()]).toEqual([
+    [
+      {
+        name: 'b.studio.json',
+        reason:
+          'Imported without its project. This chart is no longer in this browser. Refresh the list.',
+      },
+    ],
+    [{ ...kept, projectId: group.id }],
   ]);
 });
