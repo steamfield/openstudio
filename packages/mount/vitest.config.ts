@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 
@@ -11,7 +12,24 @@ export default defineConfig({
     include: ['src/**/*.browser.test.ts'],
     browser: {
       enabled: true,
-      provider: playwright({ actionTimeout: 5_000 }),
+      provider: playwright({
+        actionTimeout: 5_000,
+        // The fallback must wrap differently from the late-loading Source Serif title.
+        // Some Linux hosts resolve monospace to WenQuanYi, which produces identical line breaks.
+        launchOptions:
+          process.platform === 'linux'
+            ? {
+                env: {
+                  HOME: process.env.HOME,
+                  PATH: process.env.PATH,
+                  LANG: process.env.LANG,
+                  DISPLAY: process.env.DISPLAY,
+                  XAUTHORITY: process.env.XAUTHORITY,
+                  FONTCONFIG_FILE: join(import.meta.dirname, 'test', 'fonts.conf'),
+                },
+              }
+            : undefined,
+      }),
       instances: [{ browser: 'chromium' }],
       headless: true,
     },
