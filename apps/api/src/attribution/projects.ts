@@ -36,6 +36,6 @@ export function memberProjects(
     update: (id, patch) => inner.update(id, patch, actorFor(db, memberId)),
     remove: (id) => inner.remove(id, actorFor(db, memberId)),
     restore: (receipt) => inner.restore(receipt, actorFor(db, memberId)),
-    move: (chartId, projectId) => inner.move(chartId, projectId),
+    move: (chartId, projectId, undoFrom) => inner.move(chartId, projectId, undoFrom),
   };
 }

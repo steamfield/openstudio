@@ -144,11 +144,11 @@ export function useLibraryBackup(store: ChartStore, refresh: () => void) {
    * Downloads `charts` (a project's, or a selection that may include charts in Trash) as zip
    * archives with the projects they are filed in, named after `name` when given.
    */
-  async function downloadCharts(charts: readonly ChartMeta[], name?: string) {
+  async function downloadCharts(charts: readonly ChartMeta[], name?: string, projectId?: string) {
     setBackingUp(true);
     setFeedback(null);
     try {
-      const { archives, missing } = await backupSelection(store, charts);
+      const { archives, missing } = await backupSelection(store, charts, projectId);
       const now = Date.now();
       for (const [index, archive] of archives.entries()) {
         downloadBytes(archive, selectionName(name, now, index + 1), 'application/zip');

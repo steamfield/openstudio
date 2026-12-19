@@ -153,7 +153,8 @@ export function projectRoutes(
     .openapi(move, async (c) => {
       const { id } = c.req.valid('param');
       if (!isChartId(id)) throw new ChartNotFoundError(id);
-      await projectsFor(c.get('member')).move(id, c.req.valid('json').projectId);
+      const { projectId, undoFrom } = c.req.valid('json');
+      await projectsFor(c.get('member')).move(id, projectId, undoFrom);
       return c.body(null, 204);
     });
 }

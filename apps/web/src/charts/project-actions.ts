@@ -13,7 +13,6 @@ import {
   createProject,
   deleteCharts,
   removeProject,
-  restoreCharts,
   restoreProject,
   updateProject,
 } from './library-actions';
@@ -62,7 +61,7 @@ interface Deletion {
  * @throws ProjectError when the project no longer exists.
  * @throws ForbiddenError when the member did not create the project and is not an admin.
  * @throws StoreFullError or StoreUnavailableError when the store cannot list the charts or save
- * the change. Charts trashed before a failed removal are restored first.
+ * the change. Removal must succeed before any charts are trashed.
  */
 export async function deleteLibraryProject(
   store: ChartStore,
@@ -74,11 +73,11 @@ export async function deleteLibraryProject(
     (chart) => chart.projectId === project.id,
   );
   const live = members.filter((chart) => chart.deletedAt === undefined).map(({ id }) => id);
+  const receipt = await removeProject(store, location, project.id);
   const deletedAt = Date.now();
   const trashed = trash
     ? await deleteCharts(store, location, live, deletedAt)
     : { done: [], failures: [] };
-  const receipt = await removeOrUntrash(store, location, project.id, trashed);
   const titles = new Map(members.map(({ id, title }) => [id, title]));
   const deletion = { project, receipt, members, trashed, deletedAt, titles };
   return {
@@ -86,21 +85,6 @@ export async function deleteLibraryProject(
     failed: trashed.failures.map(({ id }) => id),
     undo: () => undoDeletion(store, location, deletion),
   };
-}
-
-async function removeOrUntrash(
-  store: ChartStore,
-  location: StoreLocation,
-  id: string,
-  trashed: ChartWrites,
-): Promise<string> {
-  try {
-    return await removeProject(store, location, id);
-  } catch (cause) {
-    // The project is still there, so its charts go back with their filing intact.
-    await restoreCharts(store, location, trashed.done);
-    throw cause;
-  }
 }
 
 function deletionMessage(

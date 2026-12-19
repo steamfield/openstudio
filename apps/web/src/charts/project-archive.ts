@@ -170,8 +170,16 @@ export function createFilingRestore(store: ChartStore, location: StoreLocation):
     projectId: string,
     entryOf: ReadonlyMap<string, string>,
   ): Promise<FilingFailure[]> {
-    const moved = await actOnCharts(store, location, charts, { kind: 'move', projectId });
-    return moved.failed.map((id) => ({ name: entryOf.get(id) ?? id, reason: UNFILED }));
+    try {
+      const moved = await actOnCharts(store, location, charts, { kind: 'move', projectId });
+      return moved.failed.map((id) => ({ name: entryOf.get(id) ?? id, reason: UNFILED }));
+    } catch (error) {
+      if (!isFilingRefusal(error)) throw error;
+      return charts.map(({ id }) => ({
+        name: entryOf.get(id) ?? id,
+        reason: `${UNFILED} ${error.message}`,
+      }));
+    }
   }
 
   async function restoreFile(file: ProjectsFile, created: ReadonlyMap<string, ChartMeta>) {

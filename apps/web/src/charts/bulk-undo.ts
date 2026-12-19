@@ -61,8 +61,6 @@ function revertedFrom<T>(sorted: Sorted<T>, writes: ChartWrites): Reverted {
 /**
  * Files moved charts back where they were, for those still in the project the move put them in.
  * @throws StoreUnavailableError when the projects cannot be read.
- * @throws ProjectError, ForbiddenError or a store error when an archived project cannot be
- * unarchived for the move or archived again.
  */
 export async function revertMoves(
   store: ChartStore,
@@ -74,7 +72,11 @@ export async function revertMoves(
     moved,
     (meta, { to }) => (meta.projectId ?? null) === to,
   );
-  const filings = sorted.eligible.map(({ id, from }) => ({ id, projectId: from }));
+  const filings = sorted.eligible.map(({ id, from, to }) => ({
+    id,
+    projectId: from,
+    undoFrom: to,
+  }));
   return revertedFrom(sorted, await refileCharts(store, location, filings));
 }
 

@@ -46,7 +46,8 @@ export interface ProjectStore {
   remove(id: string, actor?: ProjectActor): Promise<string>;
   /** Restores the same project. The caller decides which charts are still safe to move back. */
   restore(receipt: string, actor?: ProjectActor): Promise<LibraryProject>;
-  move(chartId: string, projectId: string | null): Promise<void>;
+  /** Undo checks the current filing and may restore the last archived assignment. */
+  move(chartId: string, projectId: string | null, undoFrom?: string | null): Promise<void>;
 }
 
 /** Transactions supply a private draft and check chart existence before a move. */
@@ -91,6 +92,15 @@ export function createProjectStore(
   // Undo lives only as long as the session. Never accept a replacement owner or id from a client.
   const removed = new Map<string, LibraryProject>();
   const receiptLimit = 64;
+  // Undo may return a chart to an archive without changing its owner's archive setting.
+  // Only the last assignment observed in this session can authorize that return.
+  const previous = new Map<string, string>();
+  function remember(id: string, old: string | undefined) {
+    previous.delete(id);
+    if (old) previous.set(id, old);
+    const oldest = previous.keys().next().value;
+    if (previous.size > 10000 && oldest !== undefined) previous.delete(oldest);
+  }
   return {
     async list() {
       const { projects } = await storage.read();
@@ -133,13 +143,18 @@ export function createProjectStore(
     },
     async remove(id, actor) {
       const receipt = crypto.randomUUID();
+      const members: string[] = [];
       const project = await storage.change((catalogue) => {
         const original = findProject(catalogue, id, actor);
         catalogue.projects = catalogue.projects.filter((p) => p.id !== id);
         for (const [chart, target] of Object.entries(catalogue.assignments))
-          if (target === id) delete catalogue.assignments[chart];
+          if (target === id) {
+            members.push(chart);
+            delete catalogue.assignments[chart];
+          }
         return original;
       });
+      for (const chart of members) remember(chart, id);
       removed.set(receipt, project);
       const oldest = removed.keys().next().value;
       if (removed.size > receiptLimit && oldest) removed.delete(oldest);
@@ -159,17 +174,28 @@ export function createProjectStore(
       removed.delete(receipt);
       return structuredClone(original);
     },
-    async move(chartId, projectId) {
+    async move(chartId, projectId, undoFrom) {
       if (typeof chartId !== 'string' || !isChartId(chartId))
         throw new ProjectError('Choose a valid chart id.');
-      return storage.change((catalogue) => {
+      const from = await storage.change((catalogue) => {
+        const current = Object.hasOwn(catalogue.assignments, chartId)
+          ? catalogue.assignments[chartId]
+          : undefined;
+        if (undoFrom !== undefined && (current ?? null) !== undoFrom)
+          throw new ProjectError('This chart has moved again.');
         if (projectId === null) delete catalogue.assignments[chartId];
         else {
-          if (projectId !== EXAMPLES_ID && findProject(catalogue, projectId).archived)
+          if (
+            projectId !== EXAMPLES_ID &&
+            findProject(catalogue, projectId).archived &&
+            (undoFrom === undefined || previous.get(chartId) !== projectId)
+          )
             throw new ProjectError('Unarchive this project before moving charts into it.');
           catalogue.assignments[chartId] = projectId;
         }
+        return current;
       }, chartId);
+      remember(chartId, from);
     },
   };
 }

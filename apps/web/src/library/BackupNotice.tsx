@@ -15,7 +15,7 @@ export function BackupNotice({ feedback }: { feedback: BackupFeedback }): JSX.El
       {listed.length > 0 && (
         <ul className="mt-1 list-disc pl-5">
           {listed.map(({ name, reason }) => (
-            <li key={name}>
+            <li key={JSON.stringify([name, reason])}>
               {prefixNames && `${name}: `}
               {reason}
             </li>

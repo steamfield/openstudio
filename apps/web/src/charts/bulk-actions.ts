@@ -167,8 +167,8 @@ async function moveSelection(
   context: { titles: ChartTitles; location: StoreLocation },
 ): Promise<BatchResult> {
   const ids = selected.map(({ id }) => id);
-  const writes = await moveCharts(store, context.location, ids, projectId);
   const name = await destinationName(store, projectId);
+  const writes = await moveCharts(store, context.location, ids, projectId);
   const moved = selected
     .filter(({ id }) => writes.done.includes(id))
     .map(({ id, projectId: from }) => ({ id, from: from ?? null, to: projectId }));
@@ -203,7 +203,10 @@ async function restoreSelection(
   const restored: RestoredChart[] = [];
   for (const id of writes.done) {
     // A chart whose metadata cannot be read now is left out of Undo, so Undo never trashes it blind.
-    const meta = await store.getMeta(id).catch(() => null);
+    const meta = await store.getMeta(id).catch((error: unknown) => {
+      console.error('Could not check the restored chart for Undo.', error);
+      return null;
+    });
     if (meta) restored.push({ id, revision: meta.revision });
   }
   const undo = async () =>

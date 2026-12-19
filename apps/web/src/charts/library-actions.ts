@@ -292,6 +292,7 @@ export interface ChartWrites {
 
 /** A chart and the project it should be filed in, null for no project. */
 export interface ChartFiling {
+  undoFrom: string | null;
   id: string;
   projectId: string | null;
 }
@@ -332,59 +333,30 @@ export async function moveCharts(
 }
 
 /**
- * Puts charts back in the projects they were filed in, deleted charts included. A project that
- * no longer exists leaves its charts in no project, and an archived one is unarchived for the
- * move and archived again after it.
- * @throws StoreUnavailableError when the projects cannot be read.
- * @throws ProjectError, ForbiddenError or a store error when an archived project cannot be
- * unarchived or archived again; charts already moved stay moved.
+ * Restores eligible filings without changing any archive setting. If the original project
+ * was deleted, the chart returns to no project.
+ * @throws StoreUnavailableError when the project list cannot be read.
  */
 export async function refileCharts(
   store: ChartStore,
   location: StoreLocation,
   filings: readonly ChartFiling[],
 ): Promise<ChartWrites> {
-  const projects = new Map((await store.projects.list()).map((p) => [p.id, p]));
-  const writes: ChartWrites = { done: [], failures: [] };
-  try {
-    for (const [projectId, ids] of groupByProject(filings, projects)) {
-      const group = await refileGroup(store, projects.get(projectId ?? ''), ids, projectId);
-      writes.done.push(...group.done);
-      writes.failures.push(...group.failures);
-    }
-  } finally {
-    if (writes.done.length) announceProjectsChanged(location);
-  }
+  const projects = new Set((await store.projects.list()).map((p) => p.id));
+  projects.add(EXAMPLES_ID);
+  const byId = new Map(filings.map((f) => [f.id, f]));
+  const writes = await writeEach([...byId.keys()], async (id) => {
+    const filing = byId.get(id);
+    if (!filing) throw new ProjectError('Missing chart filing.');
+    const { projectId, undoFrom } = filing;
+    await store.projects.move(
+      id,
+      projectId && projects.has(projectId) ? projectId : null,
+      undoFrom,
+    );
+  });
+  if (writes.done.length) announceProjectsChanged(location);
   return writes;
-}
-
-function groupByProject(
-  filings: readonly ChartFiling[],
-  projects: ReadonlyMap<string, LibraryProject>,
-): Map<string | null, string[]> {
-  const groups = new Map<string | null, string[]>();
-  for (const { id, projectId } of filings) {
-    const known = projectId === EXAMPLES_ID || (projectId !== null && projects.has(projectId));
-    const target = known ? projectId : null;
-    groups.set(target, [...(groups.get(target) ?? []), id]);
-  }
-  return groups;
-}
-
-async function refileGroup(
-  store: ChartStore,
-  project: LibraryProject | undefined,
-  ids: readonly string[],
-  projectId: string | null,
-): Promise<ChartWrites> {
-  const move = () => writeEach(ids, (id) => store.projects.move(id, projectId));
-  if (!project?.archived) return move();
-  await store.projects.update(project.id, { archived: false });
-  try {
-    return await move();
-  } finally {
-    await store.projects.update(project.id, { archived: true });
-  }
 }
 
 /**

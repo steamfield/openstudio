@@ -117,6 +117,28 @@ export function describeProjectStore(
       await store.projects.move(meta.id, p.id);
       expect(await store.list()).toEqual([{ ...meta, projectId: p.id }]);
     });
+    it('undo may return a chart to its previous archived project only while its filing still matches', async () => {
+      const store = await make();
+      const a = await store.put(chartFixture('a'));
+      const b = await store.put(chartFixture('b'));
+      const first = await store.projects.create({ name: 'First' });
+      const next = await store.projects.create({ name: 'Next' });
+      await store.projects.move(a.id, first.id);
+      await store.projects.move(a.id, next.id);
+      const archived = await store.projects.update(first.id, { archived: true });
+      await expect(store.projects.move(a.id, first.id, null)).rejects.toBeInstanceOf(ProjectError);
+      await expect(store.projects.move(b.id, first.id, null)).rejects.toBeInstanceOf(ProjectError);
+      await store.projects.move(a.id, first.id, next.id);
+      expect([
+        await store.getMeta(a.id),
+        await store.getMeta(b.id),
+        await store.projects.list(),
+      ]).toEqual([{ ...a, projectId: first.id }, b, [archived, next]]);
+      const receipt = await store.projects.remove(first.id);
+      await store.projects.restore(receipt);
+      await store.projects.move(a.id, first.id, null);
+      expect(await store.getMeta(a.id)).toEqual({ ...a, projectId: first.id });
+    });
     it('restores filing unless the project was removed while the chart was in Trash', async () => {
       const store = await make();
       const meta = await store.put(chartFixture());

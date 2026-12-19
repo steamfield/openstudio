@@ -2,12 +2,13 @@
 import { serializeProject } from '@openstudio/core/project';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { EXAMPLES_ID } from '@openstudio/library/projects';
-import { titledChart } from '@openstudio/library/test/chart-fixtures';
+import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
 import type { ChartStore } from '@openstudio/library/types';
 import { strToU8, zipSync } from 'fflate';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { backupSelection } from './backup';
 import { importProjectFiles } from './import-projects';
-import { ProjectsFileError, parseProjectsFile } from './project-archive';
+import { createFilingRestore, ProjectsFileError, parseProjectsFile } from './project-archive';
 
 const location = { kind: 'browser' } as const;
 const RESTORED_AT = Date.UTC(2026, 11, 19, 15, 0, 0);
@@ -282,4 +283,44 @@ describe('parseProjectsFile', () => {
       assignments: { 'a.studio.json': 'p-1', 'b.studio.json': EXAMPLES_ID },
     });
   });
+});
+
+it('preserves an empty project download without including other projects', async () => {
+  const store = createMemoryStore();
+  const group = await store.projects.create({ name: 'Empty', note: 'Later' });
+  await store.projects.create({ name: 'Another' });
+  const { archives, missing } = await backupSelection(store, [], group.id);
+  const target = createMemoryStore();
+  const imported = await importProjectFiles(
+    target,
+    archives.map((bytes) => ({ name: 'empty.zip', bytes })),
+    RESTORED_AT,
+    location,
+  );
+  expect([missing, imported, await target.projects.list()]).toEqual([
+    [],
+    { created: [], failed: [], themeEntries: [] },
+    [{ ...group, id: expect.any(String), createdAt: expect.any(Number) }],
+  ]);
+});
+it('reports unfiled charts when another tab removes the destination between parts', async () => {
+  const store = createMemoryStore();
+  const restore = createFilingRestore(store, location);
+  const p = { name: 'Schools', id: 'p', note: '', archived: false };
+  const filing = strToU8(JSON.stringify(projectsFile([p], { 'b.studio.json': 'p' })));
+  await restore.restore(filing, new Map());
+  const [group] = await store.projects.list();
+  await store.projects.remove(group.id);
+  const chart = await store.put(chartFixture('b'));
+  const failures = await restore.restore(filing, new Map([['b.studio.json', chart]]));
+  expect([failures, await store.list(), await restore.finish()]).toEqual([
+    [
+      {
+        name: 'b.studio.json',
+        reason: 'Imported without its project. This project no longer exists.',
+      },
+    ],
+    [chart],
+    [],
+  ]);
 });

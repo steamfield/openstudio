@@ -97,7 +97,7 @@ Projects group charts in the library without changing chart bodies or revisions.
 | `PATCH /projects/:id`     | 200     | The changed project; accepts any of `{ name?, note?, archived? }`                     |
 | `DELETE /projects/:id`    | 200     | `{ receipt }`; the project's charts stay in the library, unfiled                      |
 | `POST /projects/restore`  | 200     | The original project, same id, creator, note and archive state; accepts `{ receipt }` |
-| `PUT /charts/:id/project` | 204     | Empty; accepts `{ projectId }`, with null to unfile                                   |
+| `PUT /charts/:id/project` | 204     | Empty. Accepts `{ projectId, undoFrom? }`, with null to unfile. Undo requires the current filing to match and allows returning to the previous archive in this session. |
 
 Invalid names and notes, duplicate names, missing or archived destinations and expired or used receipts are `ProjectError` refusals: 422 with code `invalid_project` and the store's sentence. A missing or invalid chart id on filing returns 404. The receipt is opaque, single use and lives only while the server runs; it travels in the body so it stays out of paths and request records. Restore puts back the project only: the caller refiles charts it still considers safe to move.
 

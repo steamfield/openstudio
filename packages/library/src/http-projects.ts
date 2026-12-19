@@ -49,10 +49,10 @@ export function createHttpProjects({ request, readJson }: ProjectRequests): Proj
         await request('/projects/restore', jsonBody('POST', { receipt })),
       );
     },
-    async move(chartId, projectId) {
+    async move(chartId, projectId, undoFrom) {
       await request(
         `/charts/${encodeURIComponent(chartId)}/project`,
-        jsonBody('PUT', { projectId }),
+        jsonBody('PUT', { projectId, undoFrom }),
       );
     },
   };

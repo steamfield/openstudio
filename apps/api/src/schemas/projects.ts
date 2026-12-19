@@ -46,7 +46,16 @@ export const ProjectPatchSchema = z
 
 /** A chart's destination project, or null to leave it unfiled. */
 export const ChartProjectSchema = z
-  .strictObject({ projectId: z.string().nullable() })
+  .strictObject({
+    projectId: z.string().nullable(),
+    undoFrom: z
+      .string()
+      .nullable()
+      .optional()
+      .describe(
+        'Undo only if this is still the current project. An archived destination must be the previous filing in this server session.',
+      ),
+  })
   .openapi('ChartProject');
 
 /** The opaque single-use receipt that undoes one project removal. */

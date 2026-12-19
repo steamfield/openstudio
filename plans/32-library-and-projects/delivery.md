@@ -124,4 +124,13 @@ Migrate Playwright journeys in e2e/ that depend on the auto-seeded revenue chart
 - Phase 1 review had no blocks. Address the Undo identity issue via bounded, one-use removal receipts on the store. Show progress before the first row and limit parse recovery to parsing. For outside changes, preserve filing through edits and watcher retries, but a confirmed deletion still forgets the id. Retaining stale filing after confirmed removal would let a new outside chart inherit another chart's project. Phase 3 treats a failed projects.list as a separate visible failure and disables filing filters.
 - Watched changes to projects.json must reach the event stream once. Check for outside file replacement before each programme write as well.
 
+- HTTP and member tests cover forged actor arguments. The MCP review's role issue applied on its isolated branch and is resolved by the authenticated wrapper and cross-client test after integration. The signed-in HTTP contract now gives the server the revision on the second save, as accounts mode requires.
+- Reviewed agent listing limits. Project pages include a next offset within 6,000 characters. Keep the existing chart list's 200-row contract and query narrowing. Duplicates inherit active filing on both surfaces.
+- Avoid unarchiving projects during Undo. Compare the current filing inside the change and permit restoration only to the previous archived destination in this store session. The server retains the last assignments for up to 10,000 chart IDs and up to 64 removal receipts. Refused project deletion must precede and prevent all chart deletions.
+- Project archives preserve empty projects and report a filing failure between parts without losing the rest of the import. Parts selected together share project IDs. A separate import always makes new projects.
+- Live CLI demo verified health, OpenAPI methods and statuses, valid and refused operations, two chart changes and one event per catalogue change, four startup lines and successful shutdown with an open stream.
+
 ## Follow-ups
+
+- Verify project and selection zip download through the browser after wiring the new controls. Check missing chart notices and scope.
+- Keep chart writes in library-actions.ts. Separate batch coordination from that module during integration to keep it readable.

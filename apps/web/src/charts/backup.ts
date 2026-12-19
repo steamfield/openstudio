@@ -205,6 +205,7 @@ export interface SelectionBackup {
 export async function backupSelection(
   store: ChartStore,
   charts: readonly ChartMeta[],
+  projectId?: string,
 ): Promise<SelectionBackup> {
   const records: ChartRecord[] = [];
   const missing: string[] = [];
@@ -218,6 +219,7 @@ export async function backupSelection(
     records.push({ ...record, meta });
   }
   const filedIn = new Set(records.map(({ meta }) => meta.projectId));
+  if (projectId) filedIn.add(projectId);
   const projects = filedIn.size > 0 ? await store.projects.list() : [];
   const scoped = projects.filter(({ id }) => id !== EXAMPLES_ID && filedIn.has(id));
   return { archives: backupZips(records, [], scoped), missing };

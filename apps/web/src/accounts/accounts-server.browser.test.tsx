@@ -2,11 +2,13 @@
 import { serializeProject } from '@openstudio/core/project';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { chartProject } from '@openstudio/core/test/generate/charts';
-import { SignedOutError } from '@openstudio/library/errors';
+import { ForbiddenError, SignedOutError } from '@openstudio/library/errors';
 import { searchFields } from '@openstudio/library/search-fields';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { expect, it, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
+import { actOnCharts } from '../charts/bulk-actions';
+import { deleteLibraryProject } from '../charts/project-actions';
 import { openStore } from '../store/open-store';
 import { accountsServer } from '../test/local-server';
 import { recordStudioExchanges } from '../test/network/studio-server';
@@ -303,4 +305,30 @@ it('an agent and a signed-in user share filing without granting away project own
   expect(await store.projects.restore(receipt)).toEqual(schools);
   await agent.mcp('update_project', { id: schools.id, archived: true });
   expect(await store.projects.list()).toEqual([{ ...schools, archived: true }, desk]);
+});
+
+it('a refused project deletion leaves its charts untouched and a member can still undo a move out of the archive', async () => {
+  const server = await accountsServer({ as: 'member' });
+  const admin = server.as(server.accounts.admin.email);
+  await admin.mcp('create_project', { name: 'Investigations' });
+  const { store, location } = await openStore();
+  const [group] = await store.projects.list();
+  const chart = await store.put(chartFixture('headline'), { expectedRevision: null });
+  await store.projects.move(chart.id, group.id);
+  const original = await store.get(chart.id);
+  await expect(deleteLibraryProject(store, location, group, true)).rejects.toBeInstanceOf(
+    ForbiddenError,
+  );
+  expect(await store.get(chart.id)).toEqual(original);
+  await admin.mcp('update_project', { id: group.id, archived: true });
+  const moved = await actOnCharts(store, location, [{ ...chart, projectId: group.id }], {
+    kind: 'move',
+    projectId: null,
+  });
+  expect(await store.getMeta(chart.id)).toEqual(chart);
+  expect(await moved.undo?.()).toEqual({ message: 'Moved 1 chart back.', failed: [] });
+  expect([await store.get(chart.id), await store.projects.list()]).toEqual([
+    original,
+    [{ ...group, archived: true }],
+  ]);
 });
