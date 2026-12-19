@@ -3,6 +3,7 @@ import { newProject, parseProject, serializeProject } from '@openstudio/core/pro
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { recordFor } from '@openstudio/library/chart-record';
 import { createMemoryStore } from '@openstudio/library/memory-store';
+import { EXAMPLES_ID } from '@openstudio/library/projects';
 import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import {
@@ -215,4 +216,51 @@ it('writes the project theme reference into chart metadata and clears stale refe
   const renamed = await renameChart(store, meta.id, 'Renamed', 200, { kind: 'browser' });
   expect(renamed).toHaveProperty('themeId', undefined);
   expect((await store.get(meta.id))?.meta).toHaveProperty('themeId', undefined);
+});
+
+it.each([
+  ['an archived project', 'archived', 'Unarchive this project before moving charts into it.'],
+  ['a project that no longer exists', 'missing', 'This project no longer exists.'],
+  ['a destination that is not a project id', 7, 'Choose a project for the charts.'],
+] as const)(
+  'refuses to create a chart in %s and saves nothing',
+  async (_, destination, message) => {
+    const store = createMemoryStore();
+    const archived = await store.projects.create({ name: 'Done' });
+    await store.projects.update(archived.id, { archived: true });
+    const projectId = destination === 'archived' ? archived.id : (destination as string);
+    await expect(
+      createChart(store, titledChart('Enrollment'), 100, { kind: 'browser' }, projectId),
+    ).rejects.toThrow(message);
+    expect(await store.list()).toEqual([]);
+  },
+);
+
+it('creates a copy of a sample under Examples', async () => {
+  const store = createMemoryStore();
+  const meta = await createChart(
+    store,
+    titledChart('Revenue'),
+    100,
+    { kind: 'browser' },
+    EXAMPLES_ID,
+  );
+  expect([meta.projectId, await store.list()]).toEqual([EXAMPLES_ID, [meta]]);
+});
+
+it.each([
+  ['an active project keeps that filing', 'active', true],
+  ['an archived project is in no project', 'archived', false],
+  ['an example is in no project', 'example', false],
+] as const)('a duplicate of a chart in %s', async (_, place, keepsFiling) => {
+  const store = createMemoryStore();
+  const p = await store.projects.create({ name: 'Schools' });
+  const original = await store.put(chartFixture());
+  await store.projects.move(original.id, place === 'example' ? EXAMPLES_ID : p.id);
+  if (place === 'archived') await store.projects.update(p.id, { archived: true });
+  const copy = await duplicateChart(store, original.id, 200, { kind: 'browser' });
+  expect([copy.projectId, await store.getMeta(copy.id)]).toEqual([
+    keepsFiling ? p.id : undefined,
+    copy,
+  ]);
 });
