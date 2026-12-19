@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="New project (with its name error), Delete project (keeps the charts by default) and Empty Trash, the one action that cannot be undone.">
+<title>Dialogs</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+<link rel="stylesheet" href="library.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Newsreader:wght@500&amp;family=Schibsted+Grotesk:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell is-wide" style="position: relative; min-height: 900px; height: auto; grid-template-rows: var(--topbar-h) auto">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Main.dc.html"><svg viewBox="0 0 16 16" role="img" aria-label="OpenStudio"><path fill="currentColor" d="M4 0h12v2H4zM14 2h2v10h-2z"></path><path fill="var(--brand-bar)" d="M0 4h5v5H0z"></path><circle fill="var(--brand-point)" cx="9.5" cy="6.5" r="2.5"></circle><path fill="var(--brand-arc)" d="M0 11a5 5 0 0 1 5 5H0z"></path><path fill="var(--brand-area)" d="M7 16l5-5v5z"></path></svg><span>OpenStudio</span></a>
+    <div class="os-topbar-actions" style="margin-left: auto; display: flex; align-items: center; gap: var(--space-3)"><a class="lib-topbar-search" href="QuickSwitcher.dc.html"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><span>Find a chart or project</span><span class="lib-kbd">⌘K</span></a><a class="os-btn os-btn-primary" href="#">New chart</a></div>
+  </header>
+  <div class="lib">
+    <nav class="lib-rail" aria-label="Library">
+      <div class="lib-rail-group" style="padding-top: var(--space-4)"><a class="lib-place" href="Main.dc.html" aria-current="page"><span class="lib-place-name">All charts</span><span class="lib-count">612</span></a></div>
+      <div class="lib-rail-head" style="margin-top: var(--space-4)"><span>Projects</span><button class="os-btn-text" type="button" style="font: 500 12px/16px var(--font-sans); color: var(--ink-2)">New project</button></div>
+      
+      <div class="lib-rail-projects"><a class="lib-place" href="#"><span class="lib-place-name">City budget</span><span class="lib-count">15</span></a><a class="lib-place" href="#"><span class="lib-place-name">Election 2026</span><span class="lib-count">34</span></a><a class="lib-place" href="#"><span class="lib-place-name">Heat and drought</span><span class="lib-count">9</span></a><a class="lib-place" href="#"><span class="lib-place-name">Housing costs</span><span class="lib-count">12</span></a><a class="lib-place" href="Project.dc.html"><span class="lib-place-name">Texas schools</span><span class="lib-count">8</span></a><a class="lib-place" href="#"><span class="lib-place-name">Transit ridership</span><span class="lib-count">6</span></a><a class="lib-place" href="#"><span class="lib-place-name">Weekly jobs report</span><span class="lib-count">52</span></a><a class="lib-place is-archived" href="#"><span class="lib-place-name">Archived projects</span><span class="lib-count">14</span></a></div>
+      <div class="lib-rail-group" style="padding: var(--space-2) 0; border-top: 1px solid var(--line)"><a class="lib-place" href="#"><span class="lib-place-name">Examples</span><span class="lib-count">4</span></a><a class="lib-place" href="Trash.dc.html"><span class="lib-place-name">Trash</span><span class="lib-count">7</span></a></div>
+      <div class="lib-rail-foot"><p><strong>Stored in this browser.</strong> Last backed up 12 days ago.</p><div style="display: flex; gap: var(--space-2)"><button class="os-btn" type="button">Back up all</button><button class="os-btn os-btn-ghost" type="button">Import</button></div></div>
+    </nav>
+    <main class="lib-main">
+      <div class="lib-head"><h1>All charts</h1></div>
+      <div class="lib-toolbar" role="toolbar" aria-label="Find charts">
+        <label class="os-input-wrap lib-search"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="search" placeholder="Search titles, notes, sources and columns" aria-label="Search charts"></label>
+        <button class="lib-filter" type="button" aria-haspopup="menu">Project<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button><button class="lib-filter" type="button" aria-haspopup="menu">Type<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button><button class="lib-filter" type="button" aria-haspopup="menu">Status<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button><button class="lib-filter" type="button" aria-haspopup="menu">Edited<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+        <span class="lib-spacer"></span>
+        <span class="lib-meta">612 charts</span>
+        <button class="lib-filter" type="button" aria-haspopup="menu">Sort: Last edited<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+        <div class="os-segmented" role="group" aria-label="View"><button class="os-segment" type="button" aria-pressed="true">List</button><button class="os-segment" type="button" aria-pressed="false">Grid</button></div>
+      </div>
+      <div class="lib-list"><div class="lib-list-head"><input class="os-checkbox" type="checkbox" aria-label="Select all matching" style="justify-self: center"><span></span><span>Title</span><span>Project</span><span>Status</span><span>Last edited</span><span></span></div><div class="lib-row">
+          <input class="os-checkbox lib-check-hidden" type="checkbox" aria-label="Select Enrollment fell fastest in the biggest urban districts">
+          <svg class="lib-thumb" viewBox="0 0 72 44" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M6 38H66" stroke="#e4e4e4" stroke-width="1"></path><path d="M6 14 L18 18 L30 16 L42 24 L54 28 L66 32" fill="none" stroke="#3867d6" stroke-width="2"></path><path d="M6 24 L18 22 L30 25 L42 23 L54 24 L66 22" fill="none" stroke="#8a8f98" stroke-width="1.5"></path></svg>
+          <div class="lib-title"><a href="#" title="Enrollment fell fastest in the biggest urban districts">Enrollment fell fastest in the biggest urban districts</a><span class="lib-sub"><span>Line chart</span></span></div>
+          <span class="lib-cell"><a href="#">Texas schools</a></span>
+          <span class="lib-cell"><span class="os-badge">Draft</span></span>
+          <span class="lib-cell is-muted">Edited 12 minutes ago</span>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="More for Enrollment fell fastest in the biggest urban districts"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button>
+        </div><div class="lib-row">
+          <input class="os-checkbox lib-check-hidden" type="checkbox" aria-label="Select Where the bond measures passed, county by county">
+          <svg class="lib-thumb" viewBox="0 0 72 44" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="9" y="6" width="7" height="7" fill="#dbe6fa"></rect><rect x="17" y="6" width="7" height="7" fill="#3867d6"></rect><rect x="25" y="6" width="7" height="7" fill="#a9c1f0"></rect><rect x="33" y="6" width="7" height="7" fill="#1c3f94"></rect><rect x="49" y="6" width="7" height="7" fill="#dbe6fa"></rect><rect x="57" y="6" width="7" height="7" fill="#3867d6"></rect><rect x="9" y="14" width="7" height="7" fill="#7198e3"></rect><rect x="17" y="14" width="7" height="7" fill="#dbe6fa"></rect><rect x="25" y="14" width="7" height="7" fill="#3867d6"></rect><rect x="41" y="14" width="7" height="7" fill="#1c3f94"></rect><rect x="49" y="14" width="7" height="7" fill="#7198e3"></rect><rect x="57" y="14" width="7" height="7" fill="#dbe6fa"></rect><rect x="9" y="22" width="7" height="7" fill="#1c3f94"></rect><rect x="17" y="22" width="7" height="7" fill="#7198e3"></rect><rect x="33" y="22" width="7" height="7" fill="#3867d6"></rect><rect x="41" y="22" width="7" height="7" fill="#a9c1f0"></rect><rect x="49" y="22" width="7" height="7" fill="#1c3f94"></rect><rect x="57" y="22" width="7" height="7" fill="#7198e3"></rect><rect x="9" y="30" width="7" height="7" fill="#a9c1f0"></rect><rect x="25" y="30" width="7" height="7" fill="#7198e3"></rect><rect x="33" y="30" width="7" height="7" fill="#dbe6fa"></rect><rect x="41" y="30" width="7" height="7" fill="#3867d6"></rect><rect x="49" y="30" width="7" height="7" fill="#a9c1f0"></rect></svg>
+          <div class="lib-title"><a href="#" title="Where the bond measures passed, county by county">Where the bond measures passed, county by county</a><span class="lib-sub"><span>Map</span></span></div>
+          <span class="lib-cell"><a href="#">Election 2026</a></span>
+          <span class="lib-cell"><span class="os-badge os-badge-changes">Unpublished changes</span></span>
+          <span class="lib-cell is-muted">Edited 1 hour ago</span>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="More for Where the bond measures passed, county by county"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button>
+        </div><div class="lib-row">
+          <input class="os-checkbox lib-check-hidden" type="checkbox" aria-label="Select Median rent outpaced wages in 9 of 10 metros">
+          <svg class="lib-thumb" viewBox="0 0 72 44" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M6 38H66" stroke="#e4e4e4" stroke-width="1"></path><path d="M10 8H62" stroke="#e4e4e4"></path><circle cx="20" cy="8" r="2.5" fill="#8a8f98"></circle><circle cx="38" cy="8" r="2.5" fill="#d9622b"></circle><path d="M10 15H62" stroke="#e4e4e4"></path><circle cx="29" cy="15" r="2.5" fill="#8a8f98"></circle><circle cx="45" cy="15" r="2.5" fill="#d9622b"></circle><path d="M10 22H62" stroke="#e4e4e4"></path><circle cx="38" cy="22" r="2.5" fill="#8a8f98"></circle><circle cx="52" cy="22" r="2.5" fill="#d9622b"></circle><path d="M10 29H62" stroke="#e4e4e4"></path><circle cx="27" cy="29" r="2.5" fill="#8a8f98"></circle><circle cx="59" cy="29" r="2.5" fill="#d9622b"></circle></svg>
+          <div class="lib-title"><a href="#" title="Median rent outpaced wages in 9 of 10 metros">Median rent outpaced wages in 9 of 10 metros</a><span class="lib-sub"><span>Dot plot</span></span></div>
+          <span class="lib-cell"><a href="#">Housing costs</a></span>
+          <span class="lib-cell"><span class="os-badge os-badge-published">Published</span></span>
+          <span class="lib-cell is-muted">Edited 3 hours ago</span>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="More for Median rent outpaced wages in 9 of 10 metros"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button>
+        </div><div class="lib-row">
+          <input class="os-checkbox lib-check-hidden" type="checkbox" aria-label="Select Payrolls added 142,000 jobs in November">
+          <svg class="lib-thumb" viewBox="0 0 72 44" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M6 38H66" stroke="#e4e4e4" stroke-width="1"></path><rect x="8" y="24" width="6" height="14" fill="#8a8f98"></rect><rect x="18" y="18" width="6" height="20" fill="#8a8f98"></rect><rect x="28" y="21" width="6" height="17" fill="#8a8f98"></rect><rect x="38" y="14" width="6" height="24" fill="#8a8f98"></rect><rect x="48" y="8" width="6" height="30" fill="#3867d6"></rect><rect x="58" y="16" width="6" height="22" fill="#8a8f98"></rect></svg>
+          <div class="lib-title"><a href="#" title="Payrolls added 142,000 jobs in November">Payrolls added 142,000 jobs in November</a><span class="lib-sub"><span>Column chart</span></span></div>
+          <span class="lib-cell"><a href="#">Weekly jobs report</a></span>
+          <span class="lib-cell"><span class="os-badge os-badge-published">Published</span></span>
+          <span class="lib-cell is-muted">Edited yesterday</span>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="More for Payrolls added 142,000 jobs in November"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button>
+        </div><div class="lib-row">
+          <input class="os-checkbox lib-check-hidden" type="checkbox" aria-label="Select STAAR accountability ratings by district">
+          <svg class="lib-thumb" viewBox="0 0 72 44" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M8 9H64" stroke="#c9c9c4" stroke-width="1"></path><path d="M8 16H64" stroke="#e4e4e4" stroke-width="1"></path><path d="M8 23H64" stroke="#e4e4e4" stroke-width="1"></path><path d="M8 30H64" stroke="#e4e4e4" stroke-width="1"></path><path d="M8 37H64" stroke="#e4e4e4" stroke-width="1"></path></svg>
+          <div class="lib-title"><a href="#" title="STAAR accountability ratings by district">STAAR accountability ratings by district</a><span class="lib-sub"><span>Table</span></span></div>
+          <span class="lib-cell"><a href="#">Texas schools</a></span>
+          <span class="lib-cell"><span class="os-badge">Waiting for data</span></span>
+          <span class="lib-cell is-muted">Edited yesterday</span>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="More for STAAR accountability ratings by district"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button>
+        </div><div class="lib-row">
+          <input class="os-checkbox lib-check-hidden" type="checkbox" aria-label="Select Police overtime is the fastest-growing line item">
+          <svg class="lib-thumb" viewBox="0 0 72 44" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="8" y="6" width="54" height="4" fill="#d9622b"></rect><rect x="8" y="13" width="44" height="4" fill="#8a8f98"></rect><rect x="8" y="20" width="36" height="4" fill="#8a8f98"></rect><rect x="8" y="27" width="28" height="4" fill="#8a8f98"></rect><rect x="8" y="34" width="20" height="4" fill="#8a8f98"></rect></svg>
+          <div class="lib-title"><a href="#" title="Police overtime is the fastest-growing line item">Police overtime is the fastest-growing line item</a><span class="lib-sub"><span>Bar chart</span></span></div>
+          <span class="lib-cell"><a href="#">City budget</a></span>
+          <span class="lib-cell"><span class="os-badge">Draft</span></span>
+          <span class="lib-cell is-muted">Edited 2 days ago</span>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="More for Police overtime is the fastest-growing line item"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button>
+        </div><div class="lib-row">
+          <input class="os-checkbox lib-check-hidden" type="checkbox" aria-label="Select Turnout by age group, 2018 to 2026">
+          <svg class="lib-thumb" viewBox="0 0 72 44" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M6 38H66" stroke="#e4e4e4" stroke-width="1"></path><path d="M6 30 L18 26 L30 28 L42 18 L54 20 L66 10" fill="none" stroke="#d9622b" stroke-width="2"></path><path d="M6 32 L18 31 L30 30 L42 28 L54 29 L66 26" fill="none" stroke="#8a8f98" stroke-width="1.5"></path></svg>
+          <div class="lib-title"><a href="#" title="Turnout by age group, 2018 to 2026">Turnout by age group, 2018 to 2026</a><span class="lib-sub"><span>Line chart</span></span></div>
+          <span class="lib-cell"><a href="#">Election 2026</a></span>
+          <span class="lib-cell"><span class="os-badge os-badge-published">Published</span></span>
+          <span class="lib-cell is-muted">Edited 2 days ago</span>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="More for Turnout by age group, 2018 to 2026"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button>
+        </div><div class="lib-row">
+          <input class="os-checkbox lib-check-hidden" type="checkbox" aria-label="Select Days above 100°F in Austin each summer">
+          <svg class="lib-thumb" viewBox="0 0 72 44" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M6 38H66" stroke="#e4e4e4" stroke-width="1"></path><rect x="8" y="24" width="6" height="14" fill="#8a8f98"></rect><rect x="18" y="18" width="6" height="20" fill="#8a8f98"></rect><rect x="28" y="21" width="6" height="17" fill="#8a8f98"></rect><rect x="38" y="14" width="6" height="24" fill="#8a8f98"></rect><rect x="48" y="8" width="6" height="30" fill="#3867d6"></rect><rect x="58" y="16" width="6" height="22" fill="#8a8f98"></rect></svg>
+          <div class="lib-title"><a href="#" title="Days above 100°F in Austin each summer">Days above 100°F in Austin each summer</a><span class="lib-sub"><span>Column chart</span></span></div>
+          <span class="lib-cell"><a href="#">Heat and drought</a></span>
+          <span class="lib-cell"><span class="os-badge os-badge-published">Published</span></span>
+          <span class="lib-cell is-muted">Edited 4 days ago</span>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="More for Days above 100°F in Austin each summer"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button>
+        </div></div>
+    </main>
+  </div>
+<div class="lib-scrim"></div>
+    <div class="os-dialog" role="dialog" aria-labelledby="np-title" style="position: absolute; top: 160px; left: 300px; width: 360px; z-index: 2">
+      <div class="os-dialog-head" style="padding: var(--space-4) var(--space-4) 0"><h2 id="np-title" class="os-dialog-title" style="margin: 0; font: 500 20px/26px var(--font-display)">New project</h2></div>
+      <div class="os-dialog-body" style="display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4)">
+        <label class="os-field-stack" style="display: flex; flex-direction: column; gap: 4px"><span class="os-field-label">Name</span><input class="os-input" type="text" value="Texas schools" aria-invalid="true" style="border-color: var(--danger)"><span class="os-field-error" style="color: var(--danger); font: 500 11px/14px var(--font-sans)">A project named Texas schools already exists.</span></label>
+        <label class="os-field-stack" style="display: flex; flex-direction: column; gap: 4px"><span class="os-field-label">Note <span style="color: var(--muted)">(optional)</span></span><input class="os-input" type="text" placeholder="When it runs, where the data came from"></label>
+        <p style="margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)">The 3 selected charts move into it.</p>
+      </div>
+      <div class="os-dialog-foot" style="display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--line)"><button class="os-btn" type="button">Cancel</button><button class="os-btn os-btn-primary" type="button" disabled>Create project</button></div>
+    </div>
+    <div class="os-dialog" role="dialog" aria-labelledby="dp-title" style="position: absolute; top: 160px; left: 690px; width: 360px; z-index: 2">
+      <div class="os-dialog-head" style="padding: var(--space-4) var(--space-4) 0"><h2 id="dp-title" class="os-dialog-title" style="margin: 0; font: 500 20px/26px var(--font-display)">Delete Election 2026?</h2></div>
+      <div class="os-dialog-body" style="display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4)">
+        <p style="margin: 0; color: var(--ink-2); font-size: 14px; line-height: 20px">It holds 34 charts. What should happen to them?</p>
+        <div class="os-radio-group" role="radiogroup" aria-label="Charts in Election 2026" style="display: flex; flex-direction: column; gap: var(--space-2)">
+          <label style="display: flex; gap: var(--space-2); align-items: flex-start"><input class="os-radio" type="radio" name="dp" checked><span><span style="display: block">Keep them, in no project</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">They stay in All charts.</span></span></label>
+          <label style="display: flex; gap: var(--space-2); align-items: flex-start"><input class="os-radio" type="radio" name="dp"><span><span style="display: block">Move them to Trash</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Restorable for 30 days.</span></span></label>
+        </div>
+        <p style="margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)">Only Dana Ruiz, who made this project, or an admin can delete it.</p>
+      </div>
+      <div class="os-dialog-foot" style="display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--line)"><button class="os-btn" type="button">Cancel</button><button class="os-btn" type="button" style="color: var(--danger); border-color: var(--danger)">Delete project</button></div>
+    </div>
+    <div class="os-dialog" role="dialog" aria-labelledby="et-title" style="position: absolute; top: 160px; left: 1080px; width: 330px; z-index: 2">
+      <div class="os-dialog-head" style="padding: var(--space-4) var(--space-4) 0"><h2 id="et-title" class="os-dialog-title" style="margin: 0; font: 500 20px/26px var(--font-display)">Empty Trash?</h2></div>
+      <div class="os-dialog-body" style="display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4)">
+        <p style="margin: 0; color: var(--ink-2); font-size: 14px; line-height: 20px">7 charts will be removed for good. This cannot be undone.</p>
+        <p style="margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)">Download them first if you might need them again.</p>
+      </div>
+      <div class="os-dialog-foot" style="display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--line)"><button class="os-btn" type="button">Cancel</button><button class="os-btn" type="button" style="color: var(--danger); border-color: var(--danger)">Remove 7 charts</button></div>
+    </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

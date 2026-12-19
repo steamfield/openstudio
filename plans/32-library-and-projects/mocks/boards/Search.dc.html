@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="Search matches title, notes, source and column names and says which field matched; filters become removable tokens.">
+<title>Search and filters</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+<link rel="stylesheet" href="library.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Newsreader:wght@500&amp;family=Schibsted+Grotesk:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell is-wide" style="position: relative; min-height: 900px; height: auto; grid-template-rows: var(--topbar-h) auto">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Main.dc.html"><svg viewBox="0 0 16 16" role="img" aria-label="OpenStudio"><path fill="currentColor" d="M4 0h12v2H4zM14 2h2v10h-2z"></path><path fill="var(--brand-bar)" d="M0 4h5v5H0z"></path><circle fill="var(--brand-point)" cx="9.5" cy="6.5" r="2.5"></circle><path fill="var(--brand-arc)" d="M0 11a5 5 0 0 1 5 5H0z"></path><path fill="var(--brand-area)" d="M7 16l5-5v5z"></path></svg><span>OpenStudio</span></a>
+    <div class="os-topbar-actions" style="margin-left: auto; display: flex; align-items: center; gap: var(--space-3)"><a class="lib-topbar-search" href="QuickSwitcher.dc.html"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><span>Find a chart or project</span><span class="lib-kbd">⌘K</span></a><a class="os-btn os-btn-primary" href="#">New chart</a></div>
+  </header>
+  <div class="lib">
+    <nav class="lib-rail" aria-label="Library">
+      <div class="lib-rail-group" style="padding-top: var(--space-4)"><a class="lib-place" href="Main.dc.html" aria-current="page"><span class="lib-place-name">All charts</span><span class="lib-count">612</span></a></div>
+      <div class="lib-rail-head" style="margin-top: var(--space-4)"><span>Projects</span><button class="os-btn-text" type="button" style="font: 500 12px/16px var(--font-sans); color: var(--ink-2)">New project</button></div>
+      
+      <div class="lib-rail-projects"><a class="lib-place" href="#"><span class="lib-place-name">City budget</span><span class="lib-count">15</span></a><a class="lib-place" href="#"><span class="lib-place-name">Election 2026</span><span class="lib-count">34</span></a><a class="lib-place" href="#"><span class="lib-place-name">Heat and drought</span><span class="lib-count">9</span></a><a class="lib-place" href="#"><span class="lib-place-name">Housing costs</span><span class="lib-count">12</span></a><a class="lib-place" href="Project.dc.html"><span class="lib-place-name">Texas schools</span><span class="lib-count">8</span></a><a class="lib-place" href="#"><span class="lib-place-name">Transit ridership</span><span class="lib-count">6</span></a><a class="lib-place" href="#"><span class="lib-place-name">Weekly jobs report</span><span class="lib-count">52</span></a><a class="lib-place is-archived" href="#"><span class="lib-place-name">Archived projects</span><span class="lib-count">14</span></a></div>
+      <div class="lib-rail-group" style="padding: var(--space-2) 0; border-top: 1px solid var(--line)"><a class="lib-place" href="#"><span class="lib-place-name">Examples</span><span class="lib-count">4</span></a><a class="lib-place" href="Trash.dc.html"><span class="lib-place-name">Trash</span><span class="lib-count">7</span></a></div>
+      <div class="lib-rail-foot"><p><strong>Stored in this browser.</strong> Last backed up 12 days ago.</p><div style="display: flex; gap: var(--space-2)"><button class="os-btn" type="button">Back up all</button><button class="os-btn os-btn-ghost" type="button">Import</button></div></div>
+    </nav>
+    <main class="lib-main">
+      <div class="lib-head"><h1>All charts</h1></div>
+      <div class="lib-toolbar" role="toolbar" aria-label="Find charts">
+        <label class="os-input-wrap lib-search"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="search" placeholder="Search titles, notes, sources and columns" aria-label="Search charts" value="enrollment"></label>
+        <button class="lib-filter is-on" type="button" aria-haspopup="menu">Project<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button><button class="lib-filter is-on" type="button" aria-haspopup="menu">Type<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button><button class="lib-filter" type="button" aria-haspopup="menu">Status<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button><button class="lib-filter is-on" type="button" aria-haspopup="menu">Edited<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+        <span class="lib-spacer"></span>
+        <span class="lib-meta">4 of 612 charts</span>
+        <button class="lib-filter" type="button" aria-haspopup="menu">Sort: Best match<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+        <div class="os-segmented" role="group" aria-label="View"><button class="os-segment" type="button" aria-pressed="true">List</button><button class="os-segment" type="button" aria-pressed="false">Grid</button></div>
+      </div><div class="lib-tokens" aria-label="Active filters"><span class="lib-token">Type: Line chart<button type="button" aria-label="Remove Type: Line chart"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button></span><span class="lib-token">Edited: Past 12 months<button type="button" aria-label="Remove Edited: Past 12 months"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button></span><span class="lib-token">Include archived<button type="button" aria-label="Remove Include archived"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button></span><button class="os-btn-text" type="button" style="color: var(--ink-2)">Clear filters</button></div>
+      <div class="lib-list"><div class="lib-list-head"><input class="os-checkbox" type="checkbox" aria-label="Select all matching" style="justify-self: center"><span></span><span>Title</span><span>Project</span><span>Status</span><span>Last edited</span><span></span></div><div class="lib-row">
+          <input class="os-checkbox lib-check-hidden" type="checkbox" aria-label="Select Enrollment fell fastest in the biggest urban districts">
+          <svg class="lib-thumb" viewBox="0 0 72 44" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M6 38H66" stroke="#e4e4e4" stroke-width="1"></path><path d="M6 14 L18 18 L30 16 L42 24 L54 28 L66 32" fill="none" stroke="#3867d6" stroke-width="2"></path><path d="M6 24 L18 22 L30 25 L42 23 L54 24 L66 22" fill="none" stroke="#8a8f98" stroke-width="1.5"></path></svg>
+          <div class="lib-title"><a href="#" title="Enrollment fell fastest in the biggest urban districts"><mark>Enrollment</mark> fell fastest in the biggest urban districts</a><span class="lib-sub"><span>Line chart</span></span></div>
+          <span class="lib-cell"><a href="#">Texas schools</a></span>
+          <span class="lib-cell"><span class="os-badge">Draft</span></span>
+          <span class="lib-cell is-muted">Edited 12 minutes ago</span>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="More for Enrollment fell fastest in the biggest urban districts"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button>
+        </div><div class="lib-row">
+          <input class="os-checkbox lib-check-hidden" type="checkbox" aria-label="Select How many school-age children are enrolled? Austin, Dallas and Houston">
+          <svg class="lib-thumb" viewBox="0 0 72 44" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M6 38H66" stroke="#e4e4e4" stroke-width="1"></path><path d="M6 30 L18 26 L30 28 L42 18 L54 20 L66 10" fill="none" stroke="#d9622b" stroke-width="2"></path><path d="M6 32 L18 31 L30 30 L42 28 L54 29 L66 26" fill="none" stroke="#8a8f98" stroke-width="1.5"></path></svg>
+          <div class="lib-title"><a href="#" title="How many school-age children are enrolled? Austin, Dallas and Houston">How many school-age children are <mark>enrolled</mark>? Austin, Dallas and Houston</a><span class="lib-sub"><span>Line chart</span></span></div>
+          <span class="lib-cell"><a href="#">Texas schools</a></span>
+          <span class="lib-cell"><span class="os-badge os-badge-published">Published</span></span>
+          <span class="lib-cell is-muted">Edited 9 days ago</span>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="More for How many school-age children are enrolled? Austin, Dallas and Houston"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button>
+        </div><div class="lib-row">
+          <input class="os-checkbox lib-check-hidden" type="checkbox" aria-label="Select Charter schools gained students every year since 2015">
+          <svg class="lib-thumb" viewBox="0 0 72 44" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M6 38H66" stroke="#e4e4e4" stroke-width="1"></path><path d="M6 14 L18 18 L30 16 L42 24 L54 28 L66 32" fill="none" stroke="#3867d6" stroke-width="2"></path><path d="M6 24 L18 22 L30 25 L42 23 L54 24 L66 22" fill="none" stroke="#8a8f98" stroke-width="1.5"></path></svg>
+          <div class="lib-title"><a href="#" title="Charter schools gained students every year since 2015">Charter schools gained students every year since 2015</a><span class="lib-sub"><span>Line chart</span><span>Column: <mark>enrollment</mark>_share</span></span></div>
+          <span class="lib-cell is-muted">No project</span>
+          <span class="lib-cell"><span class="os-badge">Draft</span></span>
+          <span class="lib-cell is-muted">Edited 3 weeks ago</span>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="More for Charter schools gained students every year since 2015"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button>
+        </div><div class="lib-row">
+          <input class="os-checkbox lib-check-hidden" type="checkbox" aria-label="Select Kindergarten counts dropped after 2020">
+          <svg class="lib-thumb" viewBox="0 0 72 44" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M6 38H66" stroke="#e4e4e4" stroke-width="1"></path><path d="M6 30 L18 26 L30 28 L42 18 L54 20 L66 10" fill="none" stroke="#d9622b" stroke-width="2"></path><path d="M6 32 L18 31 L30 30 L42 28 L54 29 L66 26" fill="none" stroke="#8a8f98" stroke-width="1.5"></path></svg>
+          <div class="lib-title"><a href="#" title="Kindergarten counts dropped after 2020">Kindergarten counts dropped after 2020</a><span class="lib-sub"><span>Line chart</span><span>Notes: “<mark>Enrollment</mark> from TEA PEIMS fall snapshot”</span></span></div>
+          <span class="lib-cell"><a href="#">Archived: Back to school 2025</a></span>
+          <span class="lib-cell"><span class="os-badge os-badge-published">Published</span></span>
+          <span class="lib-cell is-muted">Edited 4 months ago</span>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="More for Kindergarten counts dropped after 2020"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button>
+        </div></div>
+      <p class="lib-meta" style="margin: var(--space-2) 0 0">Searching titles, descriptions, notes, sources, bylines, column names and project names.</p>
+    </main>
+  </div>
+<div class="lib-pop" role="menu" aria-label="Edited" style="top: 158px; left: 868px; width: 220px">
+      <div class="lib-pop-list">
+        <span class="lib-opt" role="menuitemradio" aria-checked="false">Any time</span>
+        <span class="lib-opt" role="menuitemradio" aria-checked="false">Today</span>
+        <span class="lib-opt" role="menuitemradio" aria-checked="false">Past 7 days</span>
+        <span class="lib-opt" role="menuitemradio" aria-checked="false">Past 30 days</span>
+        <span class="lib-opt is-active" role="menuitemradio" aria-checked="true" style="font-weight: 600">Past 12 months<span class="lib-opt-meta" style="color: var(--ink)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 14px; height: 14px; fill: currentColor"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg></span></span>
+        <span class="lib-opt" role="menuitemradio" aria-checked="false">Older than 30 days</span>
+      </div>
+      <div class="lib-pop-foot"><button class="os-btn-text" type="button" style="color: var(--ink)">Choose dates</button></div>
+    </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

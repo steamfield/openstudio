@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="A search that matches nothing names what it searched and the filters in play, and offers the two ways out; the backfill line shows while older charts are still being read.">
+<title>Search with no match</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+<link rel="stylesheet" href="library.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Newsreader:wght@500&amp;family=Schibsted+Grotesk:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell is-wide" style="position: relative; min-height: 900px; height: auto; grid-template-rows: var(--topbar-h) auto">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Main.dc.html"><svg viewBox="0 0 16 16" role="img" aria-label="OpenStudio"><path fill="currentColor" d="M4 0h12v2H4zM14 2h2v10h-2z"></path><path fill="var(--brand-bar)" d="M0 4h5v5H0z"></path><circle fill="var(--brand-point)" cx="9.5" cy="6.5" r="2.5"></circle><path fill="var(--brand-arc)" d="M0 11a5 5 0 0 1 5 5H0z"></path><path fill="var(--brand-area)" d="M7 16l5-5v5z"></path></svg><span>OpenStudio</span></a>
+    <div class="os-topbar-actions" style="margin-left: auto; display: flex; align-items: center; gap: var(--space-3)"><a class="lib-topbar-search" href="QuickSwitcher.dc.html"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><span>Find a chart or project</span><span class="lib-kbd">⌘K</span></a><a class="os-btn os-btn-primary" href="#">New chart</a></div>
+  </header>
+  <div class="lib">
+    <nav class="lib-rail" aria-label="Library">
+      <div class="lib-rail-group" style="padding-top: var(--space-4)"><a class="lib-place" href="Main.dc.html"><span class="lib-place-name">All charts</span><span class="lib-count">612</span></a></div>
+      <div class="lib-rail-head" style="margin-top: var(--space-4)"><span>Projects</span><button class="os-btn-text" type="button" style="font: 500 12px/16px var(--font-sans); color: var(--ink-2)">New project</button></div>
+      
+      <div class="lib-rail-projects"><a class="lib-place" href="#"><span class="lib-place-name">City budget</span><span class="lib-count">15</span></a><a class="lib-place" href="#"><span class="lib-place-name">Election 2026</span><span class="lib-count">34</span></a><a class="lib-place" href="#"><span class="lib-place-name">Heat and drought</span><span class="lib-count">9</span></a><a class="lib-place" href="#"><span class="lib-place-name">Housing costs</span><span class="lib-count">12</span></a><a class="lib-place" href="Project.dc.html" aria-current="page"><span class="lib-place-name">Texas schools</span><span class="lib-count">8</span></a><a class="lib-place" href="#"><span class="lib-place-name">Transit ridership</span><span class="lib-count">6</span></a><a class="lib-place" href="#"><span class="lib-place-name">Weekly jobs report</span><span class="lib-count">52</span></a><a class="lib-place is-archived" href="#"><span class="lib-place-name">Archived projects</span><span class="lib-count">14</span></a></div>
+      <div class="lib-rail-group" style="padding: var(--space-2) 0; border-top: 1px solid var(--line)"><a class="lib-place" href="#"><span class="lib-place-name">Examples</span><span class="lib-count">4</span></a><a class="lib-place" href="Trash.dc.html"><span class="lib-place-name">Trash</span><span class="lib-count">7</span></a></div>
+      <div class="lib-rail-foot"><p><strong>Stored in this browser.</strong> Last backed up 12 days ago.</p><div style="display: flex; gap: var(--space-2)"><button class="os-btn" type="button">Back up all</button><button class="os-btn os-btn-ghost" type="button">Import</button></div></div>
+    </nav>
+    <main class="lib-main">
+      <div class="lib-phead">
+        <div class="lib-phead-title"><h1>Texas schools</h1><button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="More for Texas schools"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button></div>
+        <p>Runs Sunday. Enrollment from TEA PEIMS, Dec 4 pull; poverty from SAIPE 2023.</p>
+        <p class="lib-meta">Made by you · 3 published, 4 drafts, 1 waiting for data</p>
+      </div>
+      <div class="lib-toolbar" role="toolbar" aria-label="Find charts">
+        <label class="os-input-wrap lib-search"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 16px; height: 16px; fill: currentColor"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg><input class="os-input" type="search" placeholder="Search in Texas schools" aria-label="Search charts" value="enrolment"></label>
+        <button class="lib-filter" type="button" aria-haspopup="menu">Type<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button><button class="lib-filter is-on" type="button" aria-haspopup="menu">Status<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button><button class="lib-filter" type="button" aria-haspopup="menu">Edited<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+        <span class="lib-spacer"></span>
+        <span class="lib-meta">0 of 8 charts</span>
+        <button class="lib-filter" type="button" aria-haspopup="menu">Sort: Best match<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+        <div class="os-segmented" role="group" aria-label="View"><button class="os-segment" type="button" aria-pressed="false">List</button><button class="os-segment" type="button" aria-pressed="true">Grid</button></div>
+      </div><div class="lib-tokens" aria-label="Active filters"><span class="lib-token">Status: Published<button type="button" aria-label="Remove Status: Published"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button></span><button class="os-btn-text" type="button" style="color: var(--ink-2)">Clear filters</button></div>
+      <div class="lib-empty" role="status">
+        <h2>No charts match “enrolment” in Texas schools</h2>
+        <p>Searched titles, notes, sources, bylines and column names, with Status: Published.</p>
+        <div class="lib-empty-actions"><button class="os-btn" type="button">Clear filters</button><button class="os-btn" type="button">Search all charts</button></div>
+      </div>
+      <div class="lib-notice" style="margin-top: auto"><span class="pulse" aria-hidden="true" style="display: inline-flex; gap: 3px"><i style="width: 4px; height: 4px; background: var(--muted)"></i><i style="width: 4px; height: 4px; background: var(--muted)"></i><i style="width: 4px; height: 4px; background: var(--muted)"></i></span><p class="lib-meta" style="color: var(--ink-2)">Reading older charts so search can cover their notes and columns: 212 of 612 done. Titles are already searchable.</p></div>
+    </main>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

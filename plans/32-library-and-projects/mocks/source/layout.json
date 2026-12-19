@@ -1,0 +1,132 @@
+{
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "All charts",
+   "expand": "fill"
+  },
+  "FirstRun.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Library, first run",
+   "expand": "fill"
+  },
+  "Search.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Search and filters",
+   "expand": "fill"
+  },
+  "SearchNoMatch.dc.html": {
+   "x": 0,
+   "y": 1180,
+   "w": 1440,
+   "h": 900,
+   "title": "Search with no match",
+   "expand": "fill"
+  },
+  "Selection.dc.html": {
+   "x": 1520,
+   "y": 1180,
+   "w": 1440,
+   "h": 900,
+   "title": "Bulk selection",
+   "expand": "fill"
+  },
+  "DragToProject.dc.html": {
+   "x": 3040,
+   "y": 1180,
+   "w": 1440,
+   "h": 900,
+   "title": "Drag to a project",
+   "expand": "fill"
+  },
+  "Project.dc.html": {
+   "x": 0,
+   "y": 2360,
+   "w": 1440,
+   "h": 900,
+   "title": "Project page",
+   "expand": "fill"
+  },
+  "ProjectEmpty.dc.html": {
+   "x": 1520,
+   "y": 2360,
+   "w": 1440,
+   "h": 900,
+   "title": "Empty project",
+   "expand": "fill"
+  },
+  "RowStates.dc.html": {
+   "x": 3040,
+   "y": 2360,
+   "w": 1440,
+   "h": 900,
+   "title": "Bulk result and unusual rows",
+   "expand": "fill"
+  },
+  "Trash.dc.html": {
+   "x": 0,
+   "y": 3540,
+   "w": 1440,
+   "h": 900,
+   "title": "Trash",
+   "expand": "fill"
+  },
+  "Dialogs.dc.html": {
+   "x": 1520,
+   "y": 3540,
+   "w": 1440,
+   "h": 900,
+   "title": "Dialogs",
+   "expand": "fill"
+  },
+  "QuickSwitcher.dc.html": {
+   "x": 3040,
+   "y": 3540,
+   "w": 1440,
+   "h": 900,
+   "title": "Quick switcher",
+   "expand": "fill"
+  },
+  "AccountsMode.dc.html": {
+   "x": 0,
+   "y": 4720,
+   "w": 1440,
+   "h": 900,
+   "title": "Accounts mode",
+   "expand": "fill"
+  },
+  "EditorCrumb.dc.html": {
+   "x": 1520,
+   "y": 4720,
+   "w": 1440,
+   "h": 520,
+   "title": "Editor top bar with project",
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "FirstRun.dc.html",
+  "Search.dc.html",
+  "SearchNoMatch.dc.html",
+  "Selection.dc.html",
+  "DragToProject.dc.html",
+  "Project.dc.html",
+  "ProjectEmpty.dc.html",
+  "RowStates.dc.html",
+  "Trash.dc.html",
+  "Dialogs.dc.html",
+  "QuickSwitcher.dc.html",
+  "AccountsMode.dc.html",
+  "EditorCrumb.dc.html"
+ ]
+}

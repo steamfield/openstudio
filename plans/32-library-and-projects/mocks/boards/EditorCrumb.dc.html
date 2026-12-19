@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The editor shows the chart’s project before its title and links back to it; at 1024 px the project name truncates first, then the title.">
+<title>Editor top bar with project</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+<link rel="stylesheet" href="library.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Newsreader:wght@500&amp;family=Schibsted+Grotesk:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell is-wide" style="position: relative; min-height: 520px; height: auto; grid-template-rows: var(--topbar-h) auto">
+
+  <main style="padding: var(--space-8); display: flex; flex-direction: column; gap: var(--space-8); background: var(--panel); grid-column: 1 / -1; grid-row: 1 / -1">
+    <div class="lib-head"><div><h1>Editor top bar with the project</h1><p>The top bar as the editor draws it today, with the project before the title. The project name links back to the project page and truncates first; the title keeps at least 160px.</p></div></div>
+    <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+      <span class="lib-meta">1376 px wide</span>
+      <header class="os-topbar" style="width: 1376px; box-sizing: border-box; border: 1px solid var(--line); border-bottom: 1px solid var(--line-strong); gap: var(--space-3)">
+        <a class="os-brand" href="Main.dc.html" style="flex: none"><svg viewBox="0 0 16 16" role="img" aria-label="OpenStudio"><path fill="currentColor" d="M4 0h12v2H4zM14 2h2v10h-2z"></path><path fill="var(--brand-bar)" d="M0 4h5v5H0z"></path><circle fill="var(--brand-point)" cx="9.5" cy="6.5" r="2.5"></circle><path fill="var(--brand-arc)" d="M0 11a5 5 0 0 1 5 5H0z"></path><path fill="var(--brand-area)" d="M7 16l5-5v5z"></path></svg><span>OpenStudio</span></a>
+        <span style="display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; font-weight: 600"><a href="Project.dc.html" style="flex: 0 1 auto; min-width: 48px; overflow: hidden; color: var(--muted); text-decoration: none; text-overflow: ellipsis; white-space: nowrap" title="Back to school 2025: enrollment and staffing">Back to school 2025: enrollment and staffing</a><span style="color: var(--muted); flex: none">/</span><span style="flex: 0 1 auto; min-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Enrollment fell fastest in the biggest urban districts</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg><span class="os-badge os-badge-published" style="flex: none; margin-left: 4px; font-weight: 500">Saved</span></span>
+        <span aria-hidden="true" style="flex: none; width: 24px"></span><nav class="os-steps" aria-label="Steps" style="flex: none"><span class="os-step">Data</span><span class="os-step" aria-current="step">Visualize</span><span class="os-step">Publish</span></nav>
+        <span style="display: flex; gap: var(--space-1); flex: none"><button class="os-btn os-btn-ghost" type="button">Assistant</button><button class="os-btn os-btn-ghost" type="button">Inspector</button><button class="os-btn os-btn-ghost" type="button">Arrange panels</button></span>
+      </header>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+      <span class="lib-meta">1024 px wide</span>
+      <header class="os-topbar" style="width: 1024px; box-sizing: border-box; border: 1px solid var(--line); border-bottom: 1px solid var(--line-strong); gap: var(--space-3)">
+        <a class="os-brand" href="Main.dc.html" style="flex: none"><svg viewBox="0 0 16 16" role="img" aria-label="OpenStudio"><path fill="currentColor" d="M4 0h12v2H4zM14 2h2v10h-2z"></path><path fill="var(--brand-bar)" d="M0 4h5v5H0z"></path><circle fill="var(--brand-point)" cx="9.5" cy="6.5" r="2.5"></circle><path fill="var(--brand-arc)" d="M0 11a5 5 0 0 1 5 5H0z"></path><path fill="var(--brand-area)" d="M7 16l5-5v5z"></path></svg><span>OpenStudio</span></a>
+        <span style="display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; font-weight: 600"><a href="Project.dc.html" style="flex: 0 1 auto; min-width: 48px; overflow: hidden; color: var(--muted); text-decoration: none; text-overflow: ellipsis; white-space: nowrap" title="Back to school 2025: enrollment and staffing">Back to school 2025: enrollment and staffing</a><span style="color: var(--muted); flex: none">/</span><span style="flex: 0 1 auto; min-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Enrollment fell fastest in the biggest urban districts</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg><span class="os-badge os-badge-published" style="flex: none; margin-left: 4px; font-weight: 500">Saved</span></span>
+        <span aria-hidden="true" style="flex: none; width: 24px"></span><nav class="os-steps" aria-label="Steps" style="flex: none"><span class="os-step">Data</span><span class="os-step" aria-current="step">Visualize</span><span class="os-step">Publish</span></nav>
+        <span style="display: flex; gap: var(--space-1); flex: none"><button class="os-btn os-btn-ghost" type="button">Assistant</button><button class="os-btn os-btn-ghost" type="button">Inspector</button><button class="os-btn os-btn-ghost" type="button">Arrange panels</button></span>
+      </header>
+    </div>
+  </main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":520}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

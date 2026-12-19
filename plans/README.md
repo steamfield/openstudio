@@ -87,6 +87,7 @@ Every spec has up to three documents. The product plan (`NN-*.md`) says what to 
 | 29 | [Timed chart sequences](29-timed-chart-sequences.md) | not written | not written | Steps dialog | Timed line charts on OpenChart 9.18.0, with step editing, agent previews and portable playback |
 | 30 | [Social sizes](30-social-sizes.md) | [RFC](technical/30-social-sizes.md) | [Delivery](deliver-social-sizes.md) | [SocialSizes](design/mocks/SocialSizes.dc.html) | Implemented |
 | 31 | [Global and size-specific edits](31-preset-specific-edits.md) | [RFC](technical/31-preset-specific-edits.md) | [Delivery](deliver-social-sizes.md) | [Editing walkthrough](design/mocks/SocialEditing.html) | Implemented |
+| 32 | [Library and projects](32-library-and-projects/proposal.md) | not written | not written | [Library and projects canvas](https://claude.ai/artifact/UJqNKPt44MzLL8QzMDVhxR), mirrored in [32-library-and-projects/mocks](32-library-and-projects/mocks/README.md) with JPGs and a text description of each screen | Proposal and 14 mock boards, both devil's-advocate reviewed and canvas comments folded in 2026-12-19; awaiting sign-off (open: empty-state sketch vs DESIGN.md) |
 
 History, not plans to execute: `sprint-phase2.md`, `sprint-phase3.md` and `sprint-phase1-lane-brief.txt` are sections and briefs from the editor-shell sprint. `architecture-refactor-brief.md` and `error-handling-brief.md` are the briefs for work merged on 2026-11-29; `error-handling-brief.md` still defines the error model RFCs cite.
 
