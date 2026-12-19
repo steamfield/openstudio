@@ -263,3 +263,44 @@ it("member commands use independent sessions and reuse each member's agent token
     },
   ]);
 });
+
+it('an agent and a signed-in user share filing without granting away project ownership', async () => {
+  const server = await accountsServer();
+  const agent = server.as(server.accounts.member.email);
+  const { store } = await openStore();
+  const published = await store.put(chartFixture('schools', { title: 'Enrollment' }), {
+    expectedRevision: null,
+  });
+  const original = await store.get(published.id);
+  const desk = await store.projects.create({ name: 'Sunday', note: 'Runs online' });
+  const refused = await agent.mcp('update_project', { id: desk.id, name: 'Elsewhere' });
+  expect(refused).toMatchObject({ result: { isError: true } });
+  expect(await store.projects.list()).toEqual([desk]);
+  await agent.mcp('move_charts', { ids: [published.id], projectId: desk.id });
+  expect(await store.get(published.id)).toEqual({
+    ...original,
+    meta: { ...published, projectId: desk.id },
+  });
+  await agent.mcp('create_project', { name: 'Schools', note: 'Student counts' });
+  const [schools] = await store.projects.list();
+  const member = await agent.request('/me');
+  expect(member.status).toBe(200);
+  const memberId =
+    member.body && typeof member.body === 'object' && 'id' in member.body ? member.body.id : null;
+  expect(await store.projects.list()).toEqual([
+    {
+      id: expect.any(String),
+      createdAt: expect.any(Number),
+      archived: false,
+      createdBy: { id: memberId, name: 'Bea' },
+      visibility: 'workspace',
+      name: 'Schools',
+      note: 'Student counts',
+    },
+    desk,
+  ]);
+  const receipt = await store.projects.remove(schools.id);
+  expect(await store.projects.restore(receipt)).toEqual(schools);
+  await agent.mcp('update_project', { id: schools.id, archived: true });
+  expect(await store.projects.list()).toEqual([{ ...schools, archived: true }, desk]);
+});
