@@ -5,6 +5,7 @@ import { parseProject, type StudioProject } from '@openstudio/core/project';
 import { StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
+import { createFilingRestore } from './filing-restore';
 import { type ArchiveContents, isZipName, readZipArchive } from './import-archive';
 import {
   emptyBudget,
@@ -15,7 +16,7 @@ import {
 } from './import-limits';
 import { insertChart } from './library-actions';
 import { announceChartWrite } from './library-events';
-import { createFilingRestore, PROJECTS_ENTRY } from './project-archive';
+import { PROJECTS_ENTRY } from './project-archive';
 
 const INVALID_JSON = 'Not valid JSON.';
 const INVALID_UTF8 = 'File is not valid UTF-8 text.';

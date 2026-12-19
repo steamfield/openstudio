@@ -218,7 +218,7 @@ export async function backupSelection(
     const { deletedAt: _chosenFromTrash, ...meta } = record.meta;
     records.push({ ...record, meta });
   }
-  const filedIn = new Set(records.map(({ meta }) => meta.projectId));
+  const filedIn = new Set(records.flatMap(({ meta }) => meta.projectId ?? []));
   if (projectId) filedIn.add(projectId);
   const projects = filedIn.size > 0 ? await store.projects.list() : [];
   const scoped = projects.filter(({ id }) => id !== EXAMPLES_ID && filedIn.has(id));
