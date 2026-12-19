@@ -1,5 +1,4 @@
-import { pendingProjects } from '@openstudio/library/pending-projects';
-/** Stores project files and their private index, thumbnail and assistant sidecars. */
+/** Stores project files and their private index, catalogue, thumbnail and assistant sidecars. */
 
 import * as nodeFs from 'node:fs/promises';
 import { join } from 'node:path';
@@ -12,8 +11,20 @@ import { isChartId } from '@openstudio/library/chart-id';
 import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
 import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
 import type { ChartEvent } from '@openstudio/library/events';
+import {
+  type CatalogueStorage,
+  createProjectStore,
+  type ProjectCatalogue,
+  type ProjectStore,
+} from '@openstudio/library/projects';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
-import type { ChartMeta, ChartRecord, ChartStore, PutOptions } from '@openstudio/library/types';
+import type {
+  ChartMeta,
+  ChartRecord,
+  ChartStore,
+  PurgeOptions,
+  PutOptions,
+} from '@openstudio/library/types';
 import { createLogger, type Logger } from '../logging';
 import { type AgentEdit, AgentEdits } from './agent-edits';
 import { readAssistant, writeAssistant } from './assistant-file';
@@ -30,6 +41,8 @@ import {
   writeIndex,
 } from './index-file';
 import { atomicWrite, hasCode, readProjectText, remove, withSpaceError } from './io';
+import { CatalogueFile } from './projects';
+import { upgradeSearch } from './search-index';
 
 /** Only the filesystem operations needed for chart files, sidecars and atomic writes. */
 export type FileStoreFs = Pick<
@@ -53,14 +66,17 @@ export type FileStore = ChartStore & {
    */
   get(id: string, options?: { assistant: false }): Promise<ChartRecord | null>;
   /** Purges trash and reports chart ids removed entirely, excluding live shadow files.
+   * With `only`, removes nothing outside the listed ids and never a live chart's shadow file.
    * @throws Filesystem errors when trash cannot be removed.
    */
   purgeRemoved(
     before: number,
-    options?: { keep?: readonly string[] },
+    options?: PurgeOptions,
   ): Promise<{ purged: number; removed: string[] }>;
   misnamed(): Promise<string[]>;
   subscribe(listener: (event: ChartEvent) => void): () => void;
+  /** Calls `listener` after each project or filing change that reached disk. */
+  subscribeProjects(listener: () => void): () => void;
   changed(fileName: string): Promise<void>;
   /** Runs work while writes are held.
    * @throws Errors from the held work or a pending index write.
@@ -103,13 +119,15 @@ export async function createFileStore(
       if (!hasCode(error, 'EEXIST')) throw error;
     }
     const firstRun = await isFirstRun(folder, fs);
-    const index =
-      (await readIndex(folder, { fs })) ?? (await rebuildIndex(folder, { ...options, fs }));
+    const saved = await readIndex(folder, { fs });
+    const index = saved ?? (await rebuildIndex(folder, { ...options, fs }));
+    if (saved) await upgradeSearch(folder, index, fs);
     const store = new DiskStore(folder, fs, options.now, {
       index,
       logger: options.logger ?? createLogger('warn'),
     });
     await store.loadThumbnails();
+    await store.openCatalogue();
     if (firstRun && options.seed) {
       await options.seed(store);
       await store.markSeeded();
@@ -133,7 +151,7 @@ async function isFirstRun(folder: string, fs: FileStoreFs): Promise<boolean> {
 
 class DiskStore implements FileStore {
   readonly kind = 'file';
-  readonly projects = pendingProjects;
+  readonly projects: ProjectStore;
   readonly derivesMeta = true;
   private readonly queues = new Map<string, Promise<unknown>>();
   private readonly listeners = new Set<(event: ChartEvent) => void>();
@@ -150,6 +168,7 @@ class DiskStore implements FileStore {
 
   private readonly index: FileIndex;
   private readonly logger: Logger;
+  private readonly catalogue: CatalogueFile;
 
   constructor(
     private readonly folder: string,
@@ -159,6 +178,40 @@ class DiskStore implements FileStore {
   ) {
     this.index = options.index;
     this.logger = options.logger;
+    this.catalogue = new CatalogueFile(folder, fs, (error) =>
+      this.logger.error(
+        { errorClass: error instanceof Error ? error.constructor.name : typeof error },
+        'project listener failed',
+      ),
+    );
+    this.projects = createProjectStore(this.catalogueStorage(), now);
+  }
+
+  /** Loads the project catalogue once the index knows which charts exist.
+   * @throws Filesystem errors when the catalogue cannot be read or pruned.
+   */
+  async openCatalogue(): Promise<void> {
+    await this.catalogue.open((id) => this.entry(id) !== undefined);
+  }
+
+  subscribeProjects(listener: () => void): () => void {
+    return this.catalogue.subscribe(listener);
+  }
+
+  /** Orders catalogue changes behind held writes, and a move behind its chart's queue. */
+  private catalogueStorage(): CatalogueStorage {
+    return {
+      read: () => this.catalogue.read(),
+      change: <T>(edit: (draft: ProjectCatalogue) => T, chartId?: string) => {
+        if (chartId === undefined)
+          return this.queued(CATALOGUE_QUEUE, () => this.catalogue.change(edit));
+        return this.queued(chartId, async () => {
+          if (!isChartId(chartId) || !(await this.refresh(chartId)))
+            throw new ChartNotFoundError(chartId);
+          return this.catalogue.change(edit);
+        });
+      },
+    };
   }
 
   subscribe(listener: (event: ChartEvent) => void): () => void {
@@ -236,7 +289,12 @@ class DiskStore implements FileStore {
     const entry = this.entry(id);
     if (!entry) return null;
     const thumbnail = this.thumbnails.get(id);
-    return { ...entry.meta, ...(thumbnail === undefined ? {} : { thumbnail }) };
+    const projectId = this.catalogue.projectOf(id);
+    return {
+      ...entry.meta,
+      ...(projectId === undefined ? {} : { projectId }),
+      ...(thumbnail === undefined ? {} : { thumbnail }),
+    };
   }
 
   private queued<T>(id: string, work: () => Promise<T>): Promise<T> {
@@ -340,6 +398,7 @@ class DiskStore implements FileStore {
       this.thumbnails.delete(id);
       this.agentEdits.forget(id);
       await this.persist();
+      await this.catalogue.unassign(id);
       await remove(this.thumbnailPath(id), this.fs);
       await writeAssistant(this.folder, id, null, this.fs);
       const revision = previous.meta.revision + 1;
@@ -631,7 +690,7 @@ class DiskStore implements FileStore {
       await writeAssistant(this.folder, id, assistant, this.fs);
     const path = this.path(id, meta.deletedAt !== undefined);
     const stat = await atomicWrite(this.folder, path, body, this.fs);
-    const { thumbnail, ...indexedMeta } = meta;
+    const { thumbnail, projectId: _projectId, ...indexedMeta } = meta;
     await this.save(
       id,
       {
@@ -723,8 +782,8 @@ class DiskStore implements FileStore {
     });
   }
 
-  async purge(before: number, { keep = [] }: { keep?: readonly string[] } = {}): Promise<number> {
-    return (await this.purgeRemoved(before, { keep })).purged;
+  async purge(before: number, options: PurgeOptions = {}): Promise<number> {
+    return (await this.purgeRemoved(before, options)).purged;
   }
 
   /** Purges trash and identifies charts removed entirely.
@@ -732,32 +791,44 @@ class DiskStore implements FileStore {
    */
   async purgeRemoved(
     before: number,
-    { keep = [] }: { keep?: readonly string[] } = {},
+    { keep = [], only }: PurgeOptions = {},
   ): Promise<{ purged: number; removed: string[] }> {
     const retained = new Set(keep);
     const removed: string[] = [];
     const trash = await chartNames(join(this.folder, '.openstudio/trash'), this.fs);
     if (this.closed) return { purged: 0, removed };
-    const ids = new Set([
-      ...Object.keys(this.index.charts),
-      ...trash.map((name) => name.slice(0, -SUFFIX.length)).filter(isChartId),
-    ]);
+    const ids = purgeCandidates(Object.keys(this.index.charts), trash, only);
     const purged = await Promise.all(
       [...ids].map((id) =>
         this.queued(id, async () => {
           if (retained.has(id)) return 0;
-          const meta = await this.refresh(id);
-          if (!meta) return 0;
-          if (meta.deletedAt === undefined) return this.purgeShadow(id, before);
-          if (meta.deletedAt >= before) return 0;
-          await remove(this.path(id, true), this.fs);
-          await this.forget(id);
-          removed.push(id);
-          return 1;
+          const outcome = await this.purgeOne(id, before, only !== undefined);
+          if (outcome === 'chart') removed.push(id);
+          return outcome === 'kept' ? 0 : 1;
         }),
       ),
     );
     return { purged: purged.reduce<number>((sum, value) => sum + value, 0), removed };
+  }
+
+  /** Removes one expired trashed chart, or a live chart's expired shadow unless `targeted`.
+   * @throws Filesystem errors when the file cannot be removed.
+   */
+  private async purgeOne(
+    id: string,
+    before: number,
+    targeted: boolean,
+  ): Promise<'chart' | 'shadow' | 'kept'> {
+    const meta = await this.refresh(id);
+    if (!meta) return 'kept';
+    if (meta.deletedAt === undefined) {
+      if (targeted) return 'kept';
+      return (await this.purgeShadow(id, before)) ? 'shadow' : 'kept';
+    }
+    if (meta.deletedAt >= before) return 'kept';
+    await remove(this.path(id, true), this.fs);
+    await this.forget(id);
+    return 'chart';
   }
 
   private async purgeShadow(id: string, before: number): Promise<number> {
@@ -819,4 +890,20 @@ class DiskStore implements FileStore {
     await Promise.allSettled(this.queues.values());
     await this.indexWrite;
   }
+}
+
+/** Queue key for project changes; never a chart id, so it never waits on a chart. */
+const CATALOGUE_QUEUE = '.projects';
+
+/** Ids a purge visits: every indexed or trashed chart, or only the confirmed ids. */
+function purgeCandidates(
+  indexed: readonly string[],
+  trashNames: readonly string[],
+  only: readonly string[] | undefined,
+): Set<string> {
+  if (only !== undefined) return new Set(only.filter(isChartId));
+  return new Set([
+    ...indexed,
+    ...trashNames.map((name) => name.slice(0, -SUFFIX.length)).filter(isChartId),
+  ]);
 }
