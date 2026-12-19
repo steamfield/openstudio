@@ -85,10 +85,10 @@ describe('search fields', () => {
   });
 
   it('matches on title and project name for rows saved before search fields existed', () => {
-    const old = chart('old', { title: 'Plain', projectId: 'story' });
+    const { search: _newFields, ...old } = chart('old', { title: 'Plain', projectId: 'story' });
     expect('search' in old).toBe(false);
     const rows = (search: string) => summary(queryLibrary([old], [story], { ...all, search }));
-    expect([rows('plai'), rows('stor'), rows('description')]).toEqual([
+    expect([rows('plai'), rows('stor'), rows('fiscal-year')]).toEqual([
       [['old', 'Title', 'Plain']],
       [['old', 'Project', 'Story']],
       [],
