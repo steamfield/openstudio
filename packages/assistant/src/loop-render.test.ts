@@ -350,6 +350,27 @@ describe('the request size ceiling', () => {
     );
   });
 
+  it('sends the same size alone after it did not fit beside another render', async () => {
+    const render = renderTool(() => ({ ok: true, content: '', pngBase64: big }));
+    const request = { format: 'png', targetId: 'builtin:instagram-square' };
+    const s = renderSetup(
+      [
+        [
+          call('r1', 'render_chart', { format: 'png' }),
+          call('r2', 'render_chart', request),
+          done(1, 'toolCalls'),
+        ],
+        [call('retry', 'render_chart', request), done(2, 'toolCalls')],
+        [done(3)],
+      ],
+      render,
+    );
+    await runReply(s.options);
+    expect(s.client.requests[2].messages.at(-1)).toEqual(
+      tools([ok('retry', 'render_chart', '', big)]),
+    );
+  });
+
   it('refuses a single render that cannot fit any request', async () => {
     const render = renderTool(() => ({ ok: true, content: '', pngBase64: big + big }));
     const s = renderSetup(
@@ -372,7 +393,11 @@ describe('a model that refuses image input', () => {
   );
 
   it('retries the failed turn once without the PNG, then asks for SVG instead of later PNGs', async () => {
-    const render = renderTool(() => ({ ok: true, content: fencedSvg('Revenue'), pngBase64: PNG }));
+    const render = renderTool((input) => ({
+      ok: true,
+      content: (input as { format: string }).format === 'both' ? fencedSvg('Revenue') : 'PNG only',
+      pngBase64: PNG,
+    }));
     const client = failingClient([
       [call('r1', 'render_chart', { format: 'both' }), done(1, 'toolCalls')],
       { error: imageRefusal },
@@ -381,12 +406,13 @@ describe('a model that refuses image input', () => {
     ]);
     const s = renderSetup([], render, { client });
     const result = await runReply(s.options);
-    const noImage = tools([refusal('r1', 'render_chart', NO_IMAGES)]);
+    const svgOnly = tools([ok('r1', 'render_chart', fencedSvg('Revenue'))]);
+    const noImage = tools([ok('r1', 'render_chart', RECEIPT)]);
     const second = tools([refusal('r2', 'render_chart', NO_IMAGES)]);
     expect(client.requests.map((request) => request.messages)).toEqual([
       [...history, user],
       [...history, user, native(1), tools([ok('r1', 'render_chart', fencedSvg('Revenue'), PNG)])],
-      [...history, user, native(1), noImage],
+      [...history, user, native(1), svgOnly],
       // The second render ran after the refusal, so its PNG is never sent.
       [...history, user, native(1), noImage, native(2), second],
     ]);

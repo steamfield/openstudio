@@ -106,7 +106,7 @@ function cleanAttributes(element: Element): void {
     if (
       NONVISUAL_ATTRIBUTE.test(name) ||
       (link && !value.trim().startsWith('#')) ||
-      (name === 'style' && value.search(OUTSIDE_URL) !== -1)
+      value.search(OUTSIDE_URL) !== -1
     )
       element.removeAttribute(name);
   }

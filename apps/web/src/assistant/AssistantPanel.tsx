@@ -92,6 +92,7 @@ export default function AssistantPanel({
   const clearOpenDataStatus = openData.clearStatus;
   const [draft, setDraft] = useState('');
   const lastDataRequest = useRef<string | undefined>(undefined);
+  const [sizeReview, setSizeReview] = useState(false);
   const [checks, setChecks] = useState<string[]>();
   const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const appliedRequestKey = useRef<string | null>(null);
@@ -100,6 +101,11 @@ export default function AssistantPanel({
     const key = request?.key ?? null;
     if (key === appliedRequestKey.current) return;
     appliedRequestKey.current = key;
+    if (request?.reviewSizes && draft && !sizeReview) {
+      setRequestFocusKey(request.key);
+      return;
+    }
+    setSizeReview(Boolean(request?.reviewSizes));
     setChecks(request?.checks);
     if (request) {
       // Empty requests open and focus the panel. Leaving Find data clears its draft below.
@@ -108,7 +114,7 @@ export default function AssistantPanel({
       else if (request.text) setDraft(request.text);
       setRequestFocusKey(request.key);
     }
-  }, [request]);
+  }, [request, draft, sizeReview]);
   const filledFindRequest = useRef<object | null>(null);
   const waiting = view.findData?.needs === 'send' ? view.findData.request : undefined;
   useEffect(() => {
@@ -120,6 +126,7 @@ export default function AssistantPanel({
     filledFindRequest.current = waiting;
     setDraft(waiting.question);
     setChecks(undefined);
+    setSizeReview(false);
     setRequestFocusKey(crypto.randomUUID());
   }, [waiting]);
   useEffect(() => {
@@ -127,6 +134,7 @@ export default function AssistantPanel({
       clearOpenDataStatus();
       setDraft('');
       setChecks(undefined);
+      setSizeReview(false);
       lastDataRequest.current = undefined;
     }
     wasFindingData.current = findingData;
@@ -179,7 +187,11 @@ export default function AssistantPanel({
     !view.readOnly && connected && !connected.model ? 'Choose a model to send' : undefined;
   const project = editor.state.history.present;
   const sourceColumns = useMemo(() => hasSourceColumns(project), [project]);
-  const reviewingSizes = editor.state.social.enabled && editor.state.routeStep === 'publish';
+  const editingSize =
+    editor.state.social.enabled &&
+    editor.state.routeStep === 'visualize' &&
+    editor.state.social.scope === 'size';
+  const reviewingSizes = editingSize || sizeReview;
   const showingNextStep =
     !reviewingSizes &&
     showingChat &&
@@ -193,6 +205,7 @@ export default function AssistantPanel({
     session.suggestCharts(text);
     setDraft('');
     setChecks(undefined);
+    setSizeReview(false);
     setRequestFocusKey(crypto.randomUUID());
   }
   useEffect(() => {
@@ -212,6 +225,7 @@ export default function AssistantPanel({
     [dispatch],
   );
   const context = {
+    reviewSizes: sizeReview,
     selected: editor.state.selectedPart ? formatRef(editor.state.selectedPart) : undefined,
     checks,
   };
@@ -223,6 +237,7 @@ export default function AssistantPanel({
     else session.send(draft.trim(), context);
     setDraft('');
     setChecks(undefined);
+    setSizeReview(false);
     void bottom.scrollToBottom({ animation: 'instant' });
   }
   const openChange = useCallback(
@@ -465,6 +480,20 @@ export default function AssistantPanel({
       )}
       {showingChat && connected && reviewingSizes && (
         <div className="shrink-0 px-3 pb-3">
+          {editingSize && (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
+              <span className="type-caption text-muted">Editing this size only</span>
+              <Button
+                variant="text"
+                isDisabled={view.running || view.readOnly}
+                onPress={() =>
+                  dispatch({ type: 'socialChanged', change: { scope: 'global', proof: false } })
+                }
+              >
+                Edit shared chart
+              </Button>
+            </div>
+          )}
           <ImagePermission
             value={view.sendImages}
             blocked={view.imageRestriction}
@@ -485,7 +514,10 @@ export default function AssistantPanel({
               ? refLabel(editor.state.selectedPart, editor.state.history.present)
               : undefined
           }
-          onChange={setDraft}
+          onChange={(value) => {
+            setDraft(value);
+            if (!value) setSizeReview(false);
+          }}
           placeholder={
             view.findData
               ? view.findData.proposal

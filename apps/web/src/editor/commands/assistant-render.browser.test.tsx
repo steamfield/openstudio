@@ -25,6 +25,7 @@ import { editorState } from '../../test/fixtures/editor-state-fixtures';
 import { selectImageSource } from '../state/selectors';
 import { type EditorState, editorReducer } from '../state/state';
 import { type AssistantRenderFormat, renderAssistantChart } from './assistant-render';
+import { readableSvg } from './assistant-svg';
 import type { CommandDeps } from './commands';
 import { createCommands } from './commands';
 import type { ImageRender } from './image-export';
@@ -368,5 +369,13 @@ test('a drawing over 2 MiB is refused with what to ask for instead', async () =>
   const editor = openEditor(chartProject('line', { table, refine: 0 }));
   await expect(editor.draw(undefined, 'svg')).rejects.toThrow(
     /^This drawing needs \d+\.\d MiB, more than the 2 MiB one render can return\. Ask for PNG or SVG alone, or a smaller size\.$/u,
+  );
+});
+
+test('only local paint and filter references survive in SVG sent to the assistant', () => {
+  const source =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="20"><rect fill="url(https://outside.test/p)" filter="url(//outside.test/f)" stroke="url(#local)"/></svg>';
+  expect(readableSvg(source, { width: 50, height: 20 })).toBe(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="20"><rect stroke="url(#local)"/></svg>',
   );
 });

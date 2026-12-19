@@ -138,6 +138,8 @@ export interface ConnectInput {
 
 /** What a request is about, beyond its text. */
 export interface SendContext {
+  /** A Publish review may change only the selected social layouts. */
+  reviewSizes?: boolean;
   selected?: string;
   checks?: readonly string[];
 }

@@ -115,6 +115,8 @@ it('limits changes to checked sizes, renders the adjusted size and undoes it', a
   await studio.getByRole('radiogroup', { name: 'Image output' }).getByText('Social sizes').click();
   await connectEndpoint(studio);
   await enable(studio);
+  await studio.getByRole('button', { name: 'Review sizes with assistant' }).click();
+  await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toHaveFocus();
   await send(studio, 'Move the legend below');
   await expect.element(studio.getByText('Checked the legend.')).toBeVisible();
   const names = bodies[0].tools.map((t) => t.function.name);
@@ -125,4 +127,20 @@ it('limits changes to checked sizes, renders the adjusted size and undoes it', a
   await expect.element(studio.getByText('1080 by 1350 · 1 adjustment')).toBeVisible();
   await studio.getByRole('button', { name: 'Undo', exact: true }).first().click();
   await expect.element(studio.getByText('1080 by 1350 · Global')).toBeVisible();
+});
+
+it('lets the author switch from size placement to a shared edit from the assistant', async () => {
+  const { bodies } = stubCustomModel([
+    () => modelTools([{ name: 'text_set', input: { key: 'title', text: 'City enrollment' } }]),
+    () => modelText('Updated the shared title.'),
+  ]);
+  const studio = await renderStudio({ hash: '#/visualize/refine' });
+  await studio.getByText('Social', { exact: true }).click();
+  await connectEndpoint(studio);
+  await studio.getByRole('button', { name: 'Edit shared chart' }).click();
+  await send(studio, 'Shorten the title');
+  await expect
+    .element(studio.getByRole('button', { name: 'City enrollment, document menu' }))
+    .toBeVisible();
+  expect(bodies[0].tools.map((t) => t.function.name)).not.toContain('render_chart');
 });

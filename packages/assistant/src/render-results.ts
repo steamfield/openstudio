@@ -42,11 +42,13 @@ export function receiptResults(results: readonly ToolResult[], tool: string): To
   );
 }
 
-/** Turns each PNG-bearing result into a tool error asking for SVG; the rest stay as they were. */
+/**
+ * Preserve the requested SVG for a text-only model. A PNG-only result needs another tool call.
+ */
 export function textOnlyResults(results: readonly ToolResult[], tool: string): ToolResult[] {
-  return results.map((result) =>
-    result.pngBase64 === undefined
-      ? result
-      : { ...withoutPng(result), content: imagesUnsupportedMessage(tool), isError: true },
-  );
+  return results.map((result) => {
+    if (result.pngBase64 === undefined) return result;
+    if (/^`{3,}svg\n<svg\b/m.test(result.content)) return withoutPng(result);
+    return { ...withoutPng(result), content: imagesUnsupportedMessage(tool), isError: true };
+  });
 }

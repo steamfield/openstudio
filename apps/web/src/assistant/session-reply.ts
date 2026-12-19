@@ -322,7 +322,7 @@ export function createSessionReply(host: ReplyHost) {
     host.notify();
 
     let dataQuestion: string | undefined;
-    const { tools, renderChart, targets } = chartReplyTools(host);
+    const { tools, renderChart, targets } = chartReplyTools(host, context);
     void runReply({
       mode: chatMode(beforeReplyProject),
       client,
@@ -432,7 +432,7 @@ export function createSessionReply(host: ReplyHost) {
 
   function preview(request: string, context?: SendContext): SentPreview {
     return buildSentPreview({
-      ...chartReplyTools(host),
+      ...chartReplyTools(host, context),
       project: deps.commands.getState().history.present,
       sendRows: host.effectiveRows(),
       connection: state.connection,

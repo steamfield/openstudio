@@ -309,14 +309,15 @@ export async function executeToolCall(
     isCandidates(options) && toolCall.name !== CANDIDATE_TOOL.name ? state.candidates : null;
   // start_candidate is reply-wide even when the preceding candidate changed its project.
   const project = toolCall.name === CANDIDATE_TOOL.name ? null : options.project();
+  // A rendering may be dropped to fit the request. It can be requested alone on a later turn.
+  const renderTool = renderToolFor(toolCall, options);
   const key =
-    typeof toolCall.input === 'string' || REPEATABLE_READS.has(toolCall.name)
+    renderTool || typeof toolCall.input === 'string' || REPEATABLE_READS.has(toolCall.name)
       ? undefined
       : callKey(toolCall, candidate);
   if (key !== undefined && state.successfulCalls.get(project)?.has(key)) {
     return { ok: false, message: REPEATED_CALL_MESSAGE };
   }
-  const renderTool = renderToolFor(toolCall, options);
   const outcome = isFindData(options)
     ? await runHostToolCall(hostToolFor(toolCall, options), toolCall, options)
     : renderTool

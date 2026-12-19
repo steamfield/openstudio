@@ -11,6 +11,7 @@ import { selectImageSource } from '../editor/state/selectors';
 import { socialCatalog, survivingSelection } from '../editor/state/social';
 import { readSocialPresets } from '../editor/state/social-presets';
 import type { EditorState } from '../editor/state/state';
+import type { SendContext } from './assistant-session';
 import type { ReplyHost } from './session-host';
 
 function sizeScope({ social, routeStep }: EditorState) {
@@ -139,11 +140,13 @@ function chartTool(host: ReplyHost, targets: readonly SocialTarget[], scoped: bo
 }
 
 /** Both the exact request preview and the actual reply use this permission and scope. */
-export function chartReplyTools(host: ReplyHost) {
+export function chartReplyTools(host: ReplyHost, context?: SendContext) {
   const state = host.deps.commands.getState();
-  const scoped = sizeScope(state);
+  // Publish checks and ordinary chat concern the shared chart. Only the review action
+  // restricts that reply to the checklist. Visualize has its own explicit edit scope.
+  const scoped = context?.reviewSizes || (state.routeStep === 'visualize' && sizeScope(state));
   const sharing = host.effectiveImages();
-  const targets = sharing ? sizes(state) : [];
+  const targets = sharing && (!scoped || sizeScope(state)) ? sizes(state) : [];
   const renderChart =
     sharing && (!scoped || targets.length) ? chartTool(host, targets, scoped) : undefined;
   const tools = scoped

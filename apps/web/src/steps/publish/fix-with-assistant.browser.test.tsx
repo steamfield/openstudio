@@ -22,6 +22,7 @@ const ADVICE = 'Alt text is automatic. Write one in Annotate.';
 const FIX = { name: 'Fix with assistant', exact: true, includeHidden: true };
 
 interface ProviderBody {
+  tools: { function: { name: string } }[];
   messages: { role: string; content: string }[];
 }
 
@@ -296,4 +297,30 @@ it('drafts a review of just the checked social sizes without sending or changing
     .not.toBeChecked();
   expect(bodies).toEqual([]);
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+});
+
+it.each([
+  false,
+  true,
+])('a device check keeps shared edits in Social sizes with image sharing %s', async (sharing) => {
+  const { studio, bodies } = await publishWithChecks();
+  await connect(studio);
+  await studio.getByRole('radiogroup', { name: 'Image output' }).getByText('Social sizes').click();
+  await checkRow(studio, OUTSIDE).getByRole('button', FIX).click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
+    .toHaveValue(OUTSIDE);
+  if (sharing) {
+    const options = await openSentOptions(studio);
+    await options.getByText('Share images for this chart').click();
+    await studio.userEvent.keyboard('{Escape}');
+  }
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(studio.getByRole('log', { name: 'Conversation' }))
+    .toHaveAttribute('aria-busy', 'false');
+  const tools = bodies[0].tools.map((t) => t.function.name);
+  expect(tools).toContain('text_set');
+  expect(tools).not.toContain('social_setNoteOffset');
+  expect(tools.includes('render_chart')).toBe(sharing);
 });
