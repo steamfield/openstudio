@@ -136,7 +136,9 @@ test('the tab that owns a chart deletes it from the document menu and can undo',
   await documentTrigger(studio).click();
   await studio.getByRole('button', { name: 'Delete chart', exact: true }).click();
 
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'Make your first chart', exact: true }))
+    .toBeVisible();
   await expect.element(studio.getByText(`Deleted ${SAMPLE_TITLE}.`, { exact: true })).toBeVisible();
   const chartLink = studio.getByRole('link', { name: SAMPLE_TITLE, exact: true });
   await expect.element(chartLink).not.toBeInTheDocument();

@@ -77,7 +77,9 @@ test('going back before a blocked read completes stops updates and releases ever
     .toBe(true);
   await expect.element(dialog.getByRole('status')).toHaveTextContent('Applying… 0 of 3');
   history.back();
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   await release();
   // The queued lock is granted after the cancelled run releases its claim.
   await navigator.locks.request(`openstudio.chart.${first.meta.id}`, () => {});
@@ -242,7 +244,9 @@ test('leaving while a chart read is blocked does not update it', async () => {
     )
     .toBe(true);
   history.back();
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   await release();
   await navigator.locks.request(`openstudio.chart.${before[0].meta.id}`, () => {});
   expect(await records(store)).toEqual(before);

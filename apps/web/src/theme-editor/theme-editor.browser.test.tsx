@@ -313,7 +313,9 @@ test('the shared brand opens the chart library from the theme screen', async () 
     .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
     .toHaveValue('Clarity');
   await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   await expect.poll(() => location.hash).toBe('#/');
 });
 

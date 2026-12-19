@@ -54,7 +54,8 @@ export function createdLabel(createdBy?: ChartPerson): string | null {
 }
 
 /** Formats the saved edit time independently of member attribution. */
-function editTime(updatedAt: number, now: number): string {
+/** The relative age of a chart edit or deletion. */
+export function editTime(updatedAt: number, now: number): string {
   const elapsed = now - updatedAt;
   if (elapsed < MINUTE) return 'just now';
   if (elapsed < HOUR) return RELATIVE.format(-Math.floor(elapsed / MINUTE), 'minute');

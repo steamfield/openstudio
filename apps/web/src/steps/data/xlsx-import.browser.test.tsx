@@ -152,7 +152,9 @@ test('dismissing "Which sheet?" with Cancel on the new-chart screen imports noth
     .toBeVisible();
   await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
   location.hash = '#/';
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   await expect
     .poll(
       () =>

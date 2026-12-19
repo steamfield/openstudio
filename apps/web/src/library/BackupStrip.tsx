@@ -27,8 +27,8 @@ export function BackupStrip({
 }: BackupStripProps): JSX.Element {
   const { location } = useChartStore();
   return (
-    <div className="flex flex-wrap items-center gap-3 border-t border-t-line-strong border-b border-b-line py-3">
-      <p className="type-body-strong grow text-ink">{storeWords(location).stored}</p>
+    <div className="flex flex-wrap items-center gap-x-1 gap-y-2 px-4 py-3">
+      <p className="type-caption w-full wrap-anywhere text-muted">{storeWords(location).stored}</p>
       <Button isDisabled={isBackingUp} onPress={onBackupAll}>
         Back up all
       </Button>

@@ -257,5 +257,7 @@ test('presence follows routes, visibility and the visible heartbeat', async () =
   await expect.poll(() => reports.at(-1)).toEqual({ tab, chart: id, visible: true });
   location.hash = '#/';
   await expect.poll(() => reports.at(-1)).toEqual({ tab, chart: null, visible: true });
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
 });

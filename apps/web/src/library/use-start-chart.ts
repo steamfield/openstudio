@@ -2,6 +2,7 @@
 
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import type { StudioProject } from '@openstudio/core/project';
+import { EXAMPLES_ID } from '@openstudio/library/projects';
 import { useEffect, useRef, useState } from 'react';
 import { chartHash } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
@@ -21,7 +22,7 @@ export function isRefusal(cause: unknown): cause is Error {
 }
 
 /** Saves new charts one at a time and reports the pending state and the last failure. */
-export function useStartChart() {
+export function useStartChart(projectId?: string) {
   const { store, unavailableReason, location: storeLocation, pendingOwner } = useChartStore();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
@@ -43,6 +44,7 @@ export function useStartChart() {
     buildProject: () => StudioProject | Promise<StudioProject | null>,
     options: {
       firstSuggestion: boolean;
+      example?: boolean;
       search?: FindDataRequest;
     },
   ): Promise<string | undefined> {
@@ -55,7 +57,13 @@ export function useStartChart() {
     try {
       const project = await buildProject();
       if (!project || !isCurrent()) return undefined;
-      const chart = await createChart(store, project, Date.now(), storeLocation);
+      const chart = await createChart(
+        store,
+        project,
+        Date.now(),
+        storeLocation,
+        projectId ?? (options.example ? EXAMPLES_ID : undefined),
+      );
       if (isCurrent()) {
         const { search, firstSuggestion } = options;
         if (search) keepOpeningSearch(pendingOwner, chart.id, project, search);

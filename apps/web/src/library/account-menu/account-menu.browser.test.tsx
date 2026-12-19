@@ -55,16 +55,18 @@ test('Members navigates to the admin members route', async () => {
   await expect.poll(() => location.hash).toBe('#/admin/members');
 });
 
-test('the browser library keeps exactly its existing top bar actions', async () => {
+test('the browser library offers quick switching and no account menu', async () => {
   const studio = await renderStudio({ hash: '#/' });
   const banner = studio.getByRole('banner');
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   expect(
     banner
       .getByRole('button')
       .elements()
       .map((item) => item.textContent),
-  ).toEqual([]);
+  ).toEqual([`Find a chart or project${navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl K'}`]);
   expect(
     banner
       .getByRole('link')
@@ -141,7 +143,9 @@ test('a sign-out that cannot reach the server stays in the library and asks to t
     .toHaveTextContent('Could not sign out. Try again.');
   expect(notice.getByRole('alert').element().textContent).toBe('Could not sign out. Try again.');
   expect(location.hash).toBe('#/');
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   expect(logged.mock.calls.filter(([message]) => message === 'Could not sign out.')).toEqual([
     ['Could not sign out.', expect.any(TypeError)],
   ]);

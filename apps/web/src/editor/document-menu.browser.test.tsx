@@ -143,7 +143,9 @@ test('Import projects lives in the library instead of the document menu', async 
     .element(menu.getByRole('button', { name: 'Import project', exact: true }))
     .not.toBeInTheDocument();
   await menu.getByRole('button', { name: 'Back to all charts', exact: true }).click();
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   await expect
     .element(studio.getByRole('button', { name: 'Import projects', exact: true }))
     .toBeEnabled();

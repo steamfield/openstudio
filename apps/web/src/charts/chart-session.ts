@@ -29,7 +29,8 @@ import { storeWords } from './store-words';
 
 /** The outcome of trying to open one chart from the library. */
 export type OpenedChart =
-  (ReadChartResult & { assistant?: AssistantRecord }) | { status: 'missing'; id: string };
+  | (ReadChartResult & { assistant?: AssistantRecord; projectId?: string })
+  | { status: 'missing'; id: string };
 
 /**
  * Reads and migrates one chart without writing back to the library.
@@ -39,9 +40,12 @@ export async function openChart(store: ChartStore, id: string): Promise<OpenedCh
   const record = await store.get(id);
   if (!record || record.meta.deletedAt !== undefined) return { status: 'missing', id };
   const opened = readChart(record);
-  return opened.status === 'ready' && record.assistant != null
-    ? { ...opened, assistant: record.assistant }
-    : opened;
+  if (opened.status !== 'ready') return opened;
+  return {
+    ...opened,
+    ...(record.assistant != null && { assistant: record.assistant }),
+    ...(record.meta.projectId && { projectId: record.meta.projectId }),
+  };
 }
 
 /** The outcome of saving a chart at its last known revision. */

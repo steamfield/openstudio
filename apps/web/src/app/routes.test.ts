@@ -24,6 +24,15 @@ import {
 
 const routes: [string, AppRoute][] = [
   ['#/', { name: 'library' }],
+  ['#/mine', { name: 'library', place: 'mine' }],
+  ['#/trash', { name: 'library', place: 'trash' }],
+  ['#/examples', { name: 'library', place: 'examples' }],
+  ['#/project/texas', { name: 'library', place: { projectId: 'texas' } }],
+  ['#/new?project=texas', { name: 'new', projectId: 'texas' }],
+  [
+    '#/new/find?q=tax%20rates&project=texas',
+    { name: 'new', view: 'find', q: 'tax rates', projectId: 'texas' },
+  ],
   ['#/new', { name: 'new' }],
   ['#/new/find', { name: 'new', view: 'find' }],
   ['#/new/find?q=rent', { name: 'new', view: 'find', q: 'rent' }],
@@ -64,6 +73,9 @@ describe('routes', () => {
     ['#/new/find?q=%E0%A4%A', { name: 'new', view: 'find', q: '%E0%A4%A' }],
     ['#/new/find?q=a?b', { name: 'new', view: 'find', q: 'a?b' }],
     ['#/new/find?q=c++', { name: 'new', view: 'find', q: 'c++' }],
+    ['#/project/', { name: 'library' }],
+    ['#/project/bad%2Fpath', { name: 'library' }],
+    ['#/new?project=bad%2Fpath', { name: 'library' }],
     ['#/new/other', { name: 'library' }],
     ['#/new/find/more', { name: 'library' }],
     ['#/new?q=rent', { name: 'library' }],

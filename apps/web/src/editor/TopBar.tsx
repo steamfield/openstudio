@@ -10,6 +10,7 @@ import { DocumentMenu } from './DocumentMenu';
 import { useEditor } from './EditorProvider';
 import { type LayoutPrefs, type PanelSide, writeLayout } from './state/browser-settings';
 import { selectCheckCount, selectPublishLabel } from './state/selectors';
+import { useChartProject } from './useChartProject';
 
 const BAR_CLASSES =
   'flex min-h-topbar min-w-0 items-center gap-x-4 gap-y-1 border-b border-line-strong px-4 ' +
@@ -103,11 +104,29 @@ export function TopBar({
   onToggleInspector(): void;
   prefs: LayoutPrefs;
 }): JSX.Element {
+  const { chartId, initialProjectId } = useEditor();
+  const origin = useChartProject(chartId, initialProjectId);
   return (
     <header className={BAR_CLASSES}>
-      <Brand />
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-        <DocumentMenu />
+      <Brand href={origin?.href} />
+      <div className="flex min-w-0 items-center gap-x-2">
+        {origin && (
+          <>
+            <a
+              href={origin.href}
+              className="type-body min-w-16 max-w-40 truncate text-muted hover:text-ink hover:underline focus-visible:focus-ring"
+              title={origin.name}
+            >
+              {origin.name}
+            </a>
+            <span className="text-muted" aria-hidden="true">
+              /
+            </span>
+          </>
+        )}
+        <div className="min-w-0 max-w-full">
+          <DocumentMenu origin={origin} />
+        </div>
         <SaveState />
       </div>
       <nav aria-label="Steps" className="flex gap-6 self-stretch mx-auto">

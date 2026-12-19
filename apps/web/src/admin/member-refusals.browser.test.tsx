@@ -119,7 +119,7 @@ test.each(['role', 'reset', 'remove', 'invite', 'revoke'])(
       ).toBe(201);
       location.hash = '#/';
       await expect
-        .element(studio.getByRole('heading', { name: 'Charts', exact: true }))
+        .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
         .toBeVisible();
       location.hash = '#/admin/members';
       await expect.element(studio.getByRole('button', { name: 'Revoke invite' })).toBeVisible();

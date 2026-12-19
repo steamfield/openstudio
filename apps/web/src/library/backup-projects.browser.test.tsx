@@ -155,7 +155,7 @@ test('Just imported links each new chart by id beside a same-title original, and
     .toHaveAttribute('href', editorHref(original));
 
   await notice.getByRole('button', { name: 'Show only these', exact: true }).click();
-  await expect.element(studio.getByText('2 charts', { exact: true })).toBeVisible();
+  await expect.element(studio.getByText('2 of 3 charts', { exact: true })).toBeVisible();
   expect((await linkNames(listedCharts(studio), 'Imported two')).sort()).toEqual(
     ['Imported two', withId(SAMPLE_TITLE, restored)].sort(),
   );
@@ -186,7 +186,7 @@ test('a second import replaces the Just imported links and ends the filter', asy
   await importTitles(studio, ['First batch']);
   const firstBatch = await idOf('First batch');
   await justImported(studio).getByRole('button', { name: 'Show only these', exact: true }).click();
-  await expect.element(studio.getByText('1 chart', { exact: true })).toBeVisible();
+  await expect.element(studio.getByText('1 of 2 charts', { exact: true })).toBeVisible();
 
   await importTitles(studio, ['Second batch']);
 
@@ -201,7 +201,7 @@ test('a second import replaces the Just imported links and ends the filter', asy
   const marked = listedCharts(studio).getByRole('listitem').filter({ hasText: 'Just imported' });
   await expect
     .element(marked)
-    .toHaveTextContent('Second batchLine chartJust importedEdited just now');
+    .toHaveTextContent('Second batchLine chartJust importedNo projectDraftEdited just now');
   expect(marked.elements()).toHaveLength(1);
   expect(firstBatch).not.toBe(secondBatch);
 });
@@ -238,7 +238,7 @@ test('dismissing Just imported ends its filter and its row markers', async () =>
   await importTitles(studio, ['Imported one']);
   const notice = justImported(studio);
   await notice.getByRole('button', { name: 'Show only these', exact: true }).click();
-  await expect.element(studio.getByText('1 chart', { exact: true })).toBeVisible();
+  await expect.element(studio.getByText('1 of 2 charts', { exact: true })).toBeVisible();
   await expect.element(listedCharts(studio).getByText('Just imported')).toBeVisible();
 
   await notice.getByRole('button', { name: 'Dismiss notification', exact: true }).click();

@@ -80,6 +80,8 @@ export interface EditorApi extends EditorCommands {
   themeFonts: ThemeAssets | null;
   /** Sends an action to the reducer. */
   dispatch: Dispatch<EditorAction>;
+  /** Initial filing from the same read as the chart body. */
+  initialProjectId?: string;
   /** The id of the open chart. */
   chartId: string;
   /** The current route. */
@@ -247,7 +249,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     [chartId],
   );
   useRouteMemory(route, dispatch);
-  const { session, reload } = useOpenChart(
+  const { session, reload, initialProjectId } = useOpenChart(
     store,
     chartId,
     unavailableReason,
@@ -348,6 +350,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     state,
     dispatch,
     chartId,
+    initialProjectId,
     missingFontFamilies: themeFonts?.missingFamilies ?? [],
     themeFonts,
     route,

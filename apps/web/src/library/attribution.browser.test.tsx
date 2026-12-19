@@ -68,10 +68,10 @@ test('library rows name their creators and editors, then name a removed member a
       .filter({ hasText: new RegExp(`^${title}Line chart`) });
   await expect
     .poll(() => row('Rainfall').element().textContent)
-    .toBe('RainfallLine chartCreated by BeaEdited just now by Bea');
+    .toBe('RainfallLine chartCreated by BeaNo projectDraftEdited just now by Bea');
   await expect
     .poll(() => row('River levels').element().textContent)
-    .toBe('River levelsLine chartCreated by AdaEdited just now by Ada');
+    .toBe('River levelsLine chartCreated by AdaNo projectDraftEdited just now by Ada');
 
   location.hash = '#/admin/members';
   await expect.element(studio.getByRole('button', { name: 'More for Bea' })).toBeVisible();
@@ -83,10 +83,12 @@ test('library rows name their creators and editors, then name a removed member a
   await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
   await expect
     .poll(() => row('Rainfall').element().textContent)
-    .toBe('RainfallLine chartCreated by a former memberEdited just now by a former member');
+    .toBe(
+      'RainfallLine chartCreated by a former memberNo projectDraftEdited just now by a former member',
+    );
   await expect
     .poll(() => row('River levels').element().textContent)
-    .toBe('River levelsLine chartCreated by AdaEdited just now by Ada');
+    .toBe('River levelsLine chartCreated by AdaNo projectDraftEdited just now by Ada');
 });
 
 /** Opens Rainfall and saves Ada's own title, so the next outside write replaces her Undo label. */

@@ -44,7 +44,9 @@ test('a draft that cannot be moved into the library shows a warning and keeps th
   await expect.element(studio.getByText('It is still saved. Reload to try again.')).toBeVisible();
   await expect.element(studio.getByRole('status')).not.toBeInTheDocument();
   expect(localStorage.getItem(LEGACY_DRAFT_KEY)).not.toBeNull();
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
 });
 
 async function renderCrashed(hash: string) {
@@ -119,7 +121,7 @@ test.each(['openstudio', 'openstudio-themes'])(
     ).toBeGreaterThanOrEqual(16);
     await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
     await expect
-      .element(studio.getByRole('heading', { name: 'Charts', exact: true }))
+      .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
       .toBeVisible();
     await expect.element(studio.getByText(UPDATED, { exact: true })).toBeVisible();
     expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(900);
@@ -128,7 +130,9 @@ test.each(['openstudio', 'openstudio-themes'])(
 
 test('a fresh app has no notice after a prior app was upgraded and its databases were deleted', async () => {
   const studio = await renderStudio({ hash: '#/' });
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   await new Promise<void>((resolve, reject) => {
     const request = indexedDB.open('openstudio-themes', 2);
     request.onsuccess = () => {
@@ -147,7 +151,9 @@ test('a fresh app has no notice after a prior app was upgraded and its databases
   await cleanup();
   await Promise.all([deleteDB('openstudio'), deleteDB('openstudio-themes')]);
   const fresh = await renderStudio({ hash: '#/' });
-  await expect.element(fresh.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(fresh.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   await expect
     .element(fresh.getByRole('region', { name: 'Application notice', exact: true }))
     .not.toBeInTheDocument();

@@ -261,7 +261,9 @@ test('a clean cross-tab reload preserves focus in the inspector', async () => {
 test('Delete stays unavailable until chart usage has loaded', async () => {
   const studio = await editor();
   location.hash = '#/';
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   const release = await holdChartListing();
   location.hash = '#/themes/herald';
   await expect

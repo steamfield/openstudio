@@ -13,23 +13,6 @@ import { openStore } from '../store/open-store';
 import { accountsServer } from '../test/local-server';
 import { recordStudioExchanges } from '../test/network/studio-server';
 
-function seededChart() {
-  return {
-    id: expect.any(String),
-    title: 'Amazon pulls away from its peers',
-    search: chartFixture().meta.search,
-    typeLabel: 'Line chart',
-    createdAt: expect.any(Number),
-    updatedAt: expect.any(Number),
-    revision: 1,
-    bytes: expect.any(Number),
-    formatVersion: 2,
-    status: 'ok',
-    thumbnail: expect.any(String),
-    themeId: 'clarity',
-  };
-}
-
 it('Ada lists charts through the proxy and a missing session receives the complete signed-out refusal', async () => {
   const server = await accountsServer();
   await expect(commands.localRead(server.key, '.openstudio/token')).rejects.toThrow('ENOENT');
@@ -40,10 +23,7 @@ it('Ada lists charts through the proxy and a missing session receives the comple
     'No fixture member has email unknown@example.org.',
   );
   const response = await server.request('/charts');
-  expect([response.status, await response.json()]).toEqual([
-    200,
-    { charts: [seededChart()], misnamed: [] },
-  ]);
+  expect([response.status, await response.json()]).toEqual([200, { charts: [], misnamed: [] }]);
   expect(
     JSON.parse(
       document.querySelector<HTMLMetaElement>('meta[name="openstudio-server"]')?.content ?? 'null',
@@ -230,7 +210,7 @@ it("member commands use independent sessions and reuse each member's agent token
         {
           type: 'text',
           text: [
-            `${charts.length} charts`,
+            '1 chart',
             ...charts.map(
               (meta) => `${meta.id}  ${meta.title}  ${meta.typeLabel}  revision ${meta.revision}`,
             ),

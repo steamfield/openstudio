@@ -35,7 +35,9 @@ async function renameWithFailedSave(
 async function backToAllCharts(studio: Studio): Promise<void> {
   await documentTrigger(studio).click();
   await studio.getByRole('button', { name: 'Back to all charts', exact: true }).click();
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
 }
 
 test('going back to the library saves an edit whose autosave failed', async () => {

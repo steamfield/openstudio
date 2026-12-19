@@ -1,141 +1,318 @@
-/** The local chart library, its search and its row actions. */
-
+/** The chart library and project workspace. One store feeds the rail, list and actions. */
 import { StoreFolderChangedError } from '@openstudio/library/errors';
+import { EXAMPLES_ID, type LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta } from '@openstudio/library/types';
 import { useState } from 'react';
+import { useAccount } from '../accounts/use-account';
+import { formatAppRoute } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
 import type { RecentLibraryAddition } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
+import { personName } from '../charts/store-words';
 import { downloadBlob } from '../shared/download';
-import { Button, Notice, TextField } from '../ui';
+import { Button, Notice } from '../ui';
 import { AboutLink } from './AboutLink';
 import { AccountMenu } from './account-menu/AccountMenu';
 import { BackupNotice } from './BackupNotice';
 import { BackupStrip } from './BackupStrip';
-import { ChartRow } from './ChartRow';
-import { DamagedRow } from './DamagedRow';
+import { ChartList } from './ChartList';
+import { FirstRun } from './FirstRun';
 import { FolderProblemsNotice } from './FolderProblemsNotice';
+import { LibraryRail, placeHref } from './LibraryRail';
 import { LibraryTopBar } from './LibraryTopBar';
-import { countLine, namesPeople } from './library-list';
-import { queryLibrary } from './query';
+import { FindChart } from './QuickSwitcher';
+import type { LibraryPlace } from './query';
 import { RecentAdditionNotice } from './RecentAdditionNotice';
 import { RenameDialog, RenameDialogStatus } from './RenameDialog';
+import { PurgeDialog } from './SelectionBar';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
-import { collidingTitleIds, distinctTitle } from './title-collisions';
-import { openLibraryChart, useLibraryActions } from './useLibraryActions';
+import { collidingTitleIds } from './title-collisions';
+import { useBatch } from './useBatch';
+import { useLibraryActions } from './useLibraryActions';
 import { useLibraryBackup } from './useLibraryBackup';
 import { useLibraryCharts } from './useLibraryCharts';
+import { useProjectActions } from './useProjectActions';
 import { useRecentLibraryAddition } from './useRecentLibraryAddition';
 
-/** Lists charts stored in this browser and lets the author manage them. */
-export function LibraryScreen() {
-  const { store, unavailableReason, migrationProblem, location: storeLocation } = useChartStore();
-  const { charts, loadFailed, refresh, indexing, indexFailed } = useLibraryCharts(store);
+function pageTitle(place: LibraryPlace, project?: LibraryProject) {
+  if (typeof place === 'object') return project?.name ?? 'Project';
+  return { all: 'All charts', mine: 'Created by me', trash: 'Trash', examples: 'Examples' }[place];
+}
+
+function facts(project: LibraryProject, charts: ChartMeta[], memberId?: string) {
+  const author =
+    !project.createdBy || project.createdBy.id === memberId ? 'you' : personName(project.createdBy);
+  const drafts = charts.filter((chart) => chart.status === 'ok' && !chart.pendingData).length;
+  const pending = charts.filter((chart) => chart.pendingData).length;
+  return [
+    `Made by ${author}`,
+    drafts && `${drafts} ${drafts === 1 ? 'draft' : 'drafts'}`,
+    pending && `${pending} waiting for data`,
+    project.archived && 'Archived',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** Lists the selected place while keeping undo and failure notices across project changes. */
+export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
+  const { store, unavailableReason, migrationProblem, location: where } = useChartStore();
+  const account = useAccount();
+  const me = account.status === 'ready' ? account.me : undefined;
+  const { charts, projects, loadFailed, projectFailed, refresh, indexing, indexFailed } =
+    useLibraryCharts(store);
   const actions = useLibraryActions(store, refresh);
   const backup = useLibraryBackup(store, refresh);
   const recent = useRecentLibraryAddition(store);
-  // The filter belongs to one addition, so a later import or a dismissal ends it.
-  const [filteredAddition, setFilteredAddition] = useState<RecentLibraryAddition | null>(null);
-  const current = new Map(charts?.map((chart) => [chart.id, chart]));
-  const added = recent.addition?.ids.flatMap((id) => current.get(id) ?? []) ?? [];
-  const filter = added.length && filteredAddition === recent.addition ? recent.addition : null;
-  const shortIds = collidingTitleIds(charts?.filter(({ status }) => status === 'ok') ?? []);
+  const batch = useBatch();
+  const [filtered, setFiltered] = useState<RecentLibraryAddition | null>(null);
+  const [dragged, drag] = useState<ChartMeta[]>([]);
+  const [crossSearch, setCrossSearch] = useState('');
+  const all = charts ?? [];
+  const live = all.filter((c) => c.deletedAt === undefined);
+  const trash = all.filter((c) => c.deletedAt !== undefined);
+  const first =
+    charts && place === 'all' && !projectFailed && !live.some((c) => c.projectId !== EXAMPLES_ID);
+  const current =
+    typeof place === 'object' ? projects.find((p) => p.id === place.projectId) : undefined;
+  const title = pageTitle(place, current);
+  const scope = live.filter((c) => current && c.projectId === current.id);
+  const canPurge = where.kind !== 'server' || me?.role === 'admin';
+  const controls = useProjectActions({
+    charts: all,
+    projects,
+    current,
+    canManage: canPurge || Boolean(me && me.id === current?.createdBy?.id),
+    onDownload: () => void backup.downloadCharts(scope, current?.name, current?.id),
+    onComplete: batch.setNotice,
+  });
+  const shortIds = collidingTitleIds(live.filter((c) => c.status === 'ok'));
+  const byId = new Map(live.map((c) => [c.id, c]));
+  const added = recent.addition?.ids.flatMap((id) => byId.get(id) ?? []) ?? [];
+  const onlyRecent = Boolean(added.length && filtered && filtered === recent.addition);
+  const missing = typeof place === 'object' && charts && !current;
+  const examples = live.filter((c) => c.projectId === EXAMPLES_ID);
+  const ready = charts && !loadFailed;
   return (
-    <>
+    <div className="flex h-full min-h-0 flex-col">
       <LibraryTopBar>
-        <div className="ml-auto flex items-center gap-4">
+        <div className="ml-auto flex min-w-0 items-center gap-3">
           <AboutLink />
-          <Button variant="primary" href="#/new">
-            New chart
-          </Button>
-          {storeLocation.kind === 'server' && <AccountMenu />}
+          {!first && <FindChart />}
+          {!first && (
+            <Button
+              variant="primary"
+              href={formatAppRoute({
+                name: 'new',
+                projectId: current?.archived ? undefined : current?.id,
+              })}
+            >
+              New chart
+            </Button>
+          )}
+          {where.kind === 'server' && <AccountMenu />}
         </div>
       </LibraryTopBar>
-      <main className="mx-auto grid w-full min-w-0 max-w-5xl gap-4 px-4 py-8 wrap-anywhere sm:px-8">
-        <h1 className="type-headline text-ink">Charts</h1>
-        <BackupStrip
-          onBackupAll={() => void backup.backupAll()}
-          onImportFiles={(files) => void backup.importFiles(files)}
-          isBackingUp={backup.isBackingUp}
-          isImporting={backup.isImporting}
-        />
-        {charts && <FolderProblemsNotice />}
-        {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
-        {migrationProblem && (
-          <Notice
-            tone="warning"
-            isLive={false}
-            title="Your earlier draft could not be moved into the library"
-          >
-            It is still saved. Reload to try again.
-          </Notice>
-        )}
-        {backup.feedback && <BackupNotice feedback={backup.feedback} />}
-        {added.length > 0 && recent.addition && (
-          <RecentAdditionNotice
-            addition={recent.addition}
-            charts={added}
-            shortIds={shortIds}
-            isFiltered={filter !== null}
-            onFilterChange={(isFiltered) =>
-              setFilteredAddition(isFiltered ? recent.addition : null)
-            }
-            onDismiss={recent.dismiss}
-          />
-        )}
-        {actions.copiedLink && <Notice title={actions.copiedLink} />}
-        {actions.notice && (
-          <Notice title={actions.notice.message} actions={noticeActions(actions)} />
-        )}
-        {actions.problem && !loadFailed && <Notice tone="danger" title={actions.problem} />}
-        {loadFailed && (
-          <Notice
-            tone="danger"
-            title="Could not load your charts"
-            actions={
-              loadFailed.cause instanceof StoreFolderChangedError ? undefined : (
-                <Button onPress={refresh}>Try again</Button>
-              )
-            }
-          >
-            {libraryFailureDetail(loadFailed.cause, storeLocation)}
-          </Notice>
-        )}
-        {charts && (
-          <ChartList
-            charts={charts}
-            actions={actions}
-            shortIds={shortIds}
-            recent={recent.addition}
-            filter={filter}
-          />
-        )}
-        {indexing && (
-          <p className="type-caption text-muted">
-            Reading older charts so search can cover their notes and columns: {indexing.done} of{' '}
-            {indexing.total} done. Titles are already searchable.
-          </p>
-        )}
-        {indexFailed && (
-          <p className="type-caption text-warning">
-            Some older charts are searchable by title only. Reload to try again.
-          </p>
-        )}
-        {actions.renaming && (
-          <RenameDialogStatus.Provider value={actions.renameStatus}>
-            <RenameDialog
-              title={actions.renaming.title}
-              isOpen
-              onRename={actions.rename}
-              onClose={actions.closeRename}
+      <div className="grid min-h-0 flex-1 grid-cols-[240px_minmax(0,1fr)] max-lg:grid-cols-[196px_minmax(0,1fr)]">
+        <LibraryRail
+          charts={all}
+          projects={projects}
+          place={place}
+          memberId={me?.id}
+          onCreate={controls.create}
+          dragged={dragged}
+          onDrop={(id) => {
+            void batch.act(dragged, { kind: 'move', projectId: id });
+            drag([]);
+          }}
+          footer={
+            <BackupStrip
+              onBackupAll={() => void backup.backupAll()}
+              onImportFiles={(files) => void backup.importFiles(files)}
+              isBackingUp={backup.isBackingUp}
+              isImporting={backup.isImporting}
             />
-          </RenameDialogStatus.Provider>
-        )}
-      </main>
-    </>
+          }
+        />
+        <main className="flex min-h-0 min-w-0 flex-col gap-4 overflow-auto px-5 pt-6 pb-3 xl:px-8">
+          {charts && <FolderProblemsNotice />}
+          {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
+          {migrationProblem && (
+            <Notice
+              tone="warning"
+              isLive={false}
+              title="Your earlier draft could not be moved into the library"
+            >
+              It is still saved. Reload to try again.
+            </Notice>
+          )}
+          {backup.feedback && <BackupNotice feedback={backup.feedback} />}
+          {added.length > 0 && recent.addition && (
+            <RecentAdditionNotice
+              addition={recent.addition}
+              charts={added}
+              shortIds={shortIds}
+              isFiltered={onlyRecent}
+              onFilterChange={(value) => setFiltered(value ? recent.addition : null)}
+              onDismiss={recent.dismiss}
+            />
+          )}
+          {actions.copiedLink && <Notice title={actions.copiedLink} />}
+          {actions.problem && !loadFailed && <Notice tone="danger" title={actions.problem} />}
+          {(loadFailed || projectFailed) && <h1 className="type-headline">{title}</h1>}
+          {loadFailed && (
+            <Notice
+              tone="danger"
+              title="Could not load your charts"
+              actions={
+                loadFailed.cause instanceof StoreFolderChangedError ? undefined : (
+                  <Button onPress={refresh}>Try again</Button>
+                )
+              }
+            >
+              {libraryFailureDetail(loadFailed.cause, where)}
+            </Notice>
+          )}
+          {ready && projectFailed && (
+            <Notice
+              tone="danger"
+              title="Could not load your projects"
+              actions={<Button onPress={refresh}>Try again</Button>}
+            >
+              Your charts are still saved. Reload the project list to see their filing.
+            </Notice>
+          )}
+          {ready &&
+            !projectFailed &&
+            (first ? (
+              <FirstRun />
+            ) : missing ? (
+              <Notice
+                title="This project no longer exists."
+                actions={<Button href="#/">All charts</Button>}
+              />
+            ) : (
+              <>
+                <div className="grid shrink-0 gap-1 pb-1">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <h1 className="type-headline min-w-0 text-ink wrap-anywhere">{title}</h1>
+                    {current && controls.menu}
+                    {place === 'trash' && trash.length > 0 && canPurge && (
+                      <div className="ml-auto">
+                        <Button onPress={() => batch.setConfirmation(trash)}>Empty trash</Button>
+                      </div>
+                    )}
+                    {place === 'examples' && examples.length > 0 && (
+                      <div className="ml-auto">
+                        <Button onPress={() => void batch.act(examples, { kind: 'delete' })}>
+                          Clear examples
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                  {current && (
+                    <>
+                      {controls.note}
+                      <p className="type-caption text-muted">{facts(current, scope, me?.id)}</p>
+                    </>
+                  )}
+                  {place === 'trash' && trash.length > 0 && (
+                    <p className="type-body text-muted">
+                      Deleted charts are kept for 30 days, then removed for good. A restored chart
+                      goes back to its project.
+                    </p>
+                  )}
+                  {place === 'mine' && (
+                    <p className="type-body text-muted">
+                      Charts you started, in any project. Projects are shared with everyone on this
+                      server.
+                    </p>
+                  )}
+                </div>
+                <ChartList
+                  key={placeHref(place)}
+                  place={place}
+                  charts={all}
+                  projects={projects}
+                  current={current}
+                  title={title}
+                  memberId={me?.id}
+                  actions={actions}
+                  batch={batch}
+                  controls={controls}
+                  shortIds={shortIds}
+                  recent={recent.addition}
+                  onlyRecent={onlyRecent}
+                  clearRecent={() => setFiltered(null)}
+                  canPurge={canPurge}
+                  drag={drag}
+                  download={(rows) => void backup.downloadCharts(rows)}
+                  initialSearch={place === 'all' ? crossSearch : ''}
+                  onEverywhere={(q) => {
+                    setCrossSearch(q);
+                    location.hash = '#/';
+                  }}
+                />
+              </>
+            ))}
+          {indexing && (
+            <p className="type-caption text-muted">
+              Reading older charts so search can cover their notes and columns: {indexing.done} of{' '}
+              {indexing.total} done. Titles are already searchable.
+            </p>
+          )}
+          {indexFailed && (
+            <p className="type-caption text-warning">
+              Some older charts are searchable by title only. Reload to try again.
+            </p>
+          )}
+          {actions.renaming && (
+            <RenameDialogStatus.Provider value={actions.renameStatus}>
+              <RenameDialog
+                title={actions.renaming.title}
+                isOpen
+                onRename={actions.rename}
+                onClose={actions.closeRename}
+              />
+            </RenameDialogStatus.Provider>
+          )}
+          {controls.dialogs}
+          {batch.confirmation && (
+            <PurgeDialog
+              charts={batch.confirmation}
+              onClose={() => batch.setConfirmation(undefined)}
+              onConfirm={() => {
+                if (batch.confirmation) void batch.act(batch.confirmation, { kind: 'purge' });
+                batch.setConfirmation(undefined);
+              }}
+            />
+          )}
+          {(batch.notice || actions.notice) && (
+            <div className="fixed inset-x-0 bottom-6 z-10 mx-auto w-fit max-w-160 border-x border-line-strong bg-canvas">
+              {batch.notice ? (
+                <Notice
+                  title={batch.notice.message}
+                  onDismiss={() => batch.setNotice(undefined)}
+                  actions={
+                    batch.undo && (
+                      <Button isDisabled={batch.pending} onPress={batch.undo}>
+                        Undo
+                      </Button>
+                    )
+                  }
+                />
+              ) : (
+                actions.notice && (
+                  <Notice title={actions.notice.message} actions={noticeActions(actions)} />
+                )
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
   );
 }
-
 type LibraryActions = ReturnType<typeof useLibraryActions>;
 
 function noticeActions(actions: LibraryActions) {
@@ -157,70 +334,6 @@ function noticeActions(actions: LibraryActions) {
           Download project
         </Button>
       )}
-    </>
-  );
-}
-
-interface ChartListProps {
-  charts: ChartMeta[];
-  actions: LibraryActions;
-  shortIds: ReadonlyMap<string, string>;
-  recent: RecentLibraryAddition | null;
-  /** The addition whose charts are the only ones listed, or null to list every match. */
-  filter: RecentLibraryAddition | null;
-}
-
-function ChartList({ charts, actions, shortIds, recent, filter }: ChartListProps) {
-  const [search, setSearch] = useState('');
-  const matching = queryLibrary(charts, [], { place: 'all', search, now: Date.now() });
-  const visible = filter ? matching.filter(({ chart }) => filter.ids.includes(chart.id)) : matching;
-  const attributed = namesPeople(charts);
-  return (
-    <>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-        <div className="w-full max-w-80 sm:w-80">
-          <TextField
-            label="Search charts"
-            placeholder="Search titles, notes, sources and columns"
-            value={search}
-            onChange={setSearch}
-          />
-        </div>
-        <p className="type-caption ml-auto text-muted">
-          {charts.length && visible.length === 0
-            ? 'No matching charts'
-            : countLine(visible.map((row) => row.chart))}
-        </p>
-      </div>
-      <ul aria-label="Charts" className="border-t border-line-strong">
-        {visible.map(({ chart: meta, match }) =>
-          meta.status === 'ok' ? (
-            <ChartRow
-              match={match}
-              key={meta.id}
-              meta={meta}
-              attributed={attributed}
-              shortId={shortIds.get(meta.id)}
-              recent={recent?.ids.includes(meta.id) ? recent.kind : undefined}
-              onOpen={() => openLibraryChart(meta)}
-              onDuplicate={() => void actions.duplicate(meta.id)}
-              onRename={() => void actions.showRename(meta)}
-              onCopyLink={() =>
-                void actions.copyLink(meta, distinctTitle(meta.title, shortIds.get(meta.id)))
-              }
-              onDownload={() => void actions.download(meta)}
-              onDelete={() => void actions.remove(meta)}
-            />
-          ) : (
-            <DamagedRow
-              key={meta.id}
-              meta={meta}
-              attributed={attributed}
-              onDownload={() => void actions.download(meta)}
-            />
-          ),
-        )}
-      </ul>
     </>
   );
 }

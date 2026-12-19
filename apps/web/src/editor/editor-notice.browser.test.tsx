@@ -240,7 +240,9 @@ test('a damaged chart opens its library row, not the editor', async () => {
   const studio = await renderStudio();
   await seedDamagedChart('  { damaged original\n');
   location.hash = '#/chart/damaged-chart/data';
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   await expect.element(studio.getByText('Damaged chart', { exact: true })).toBeVisible();
   await expect.element(studio.getByRole('navigation', { name: 'Steps' })).not.toBeInTheDocument();
 });

@@ -160,7 +160,7 @@ test.each(['#/admin', '#/admin/members', '#/admin/assistant', '#/admin/system'])
   async (hash) => {
     const studio = await renderStudio({ hash });
     await expect
-      .element(studio.getByRole('heading', { name: 'Charts', exact: true }))
+      .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
       .toBeVisible();
     await expect.poll(() => location.hash).toBe('#/');
   },

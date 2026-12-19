@@ -43,6 +43,7 @@ const openData = createOpenDataClient();
 
 /** Props for {@link FindDataScreen}. */
 export interface FindDataScreenProps {
+  projectId?: string;
   /** The route's search text, already trimmed; absent opens the page with no search. */
   query?: string;
   cache: DatasetSearchCache;

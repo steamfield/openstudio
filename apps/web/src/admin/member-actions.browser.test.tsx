@@ -65,7 +65,9 @@ test('an Admin invite is shown once, copied, listed after Done, and consumed int
     await server.useLink(url, { name: 'Sam', password: server.accounts.member.password }),
   ).toEqual({ status: 303, location: '/' });
   await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   location.hash = '#/admin/members';
   await rows(studio, 'Members', [ada, ['Sam', 'sam@example.org', 'Admin', 'Never', ''], bea]);
   await expect.element(studio.getByText('No open invites.', { exact: true })).toBeVisible();

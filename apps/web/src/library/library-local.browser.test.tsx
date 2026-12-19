@@ -16,7 +16,7 @@ const locations = [undefined, 'local'] as const;
 
 test.each(locations)('the library names its storage location (%s)', async (store) => {
   const studio = await renderStudio({ store, hash: '#/' });
-  const library = studio.getByRole('main');
+  const library = studio.getByRole('navigation', { name: 'Library' });
   const sentence = studio.local
     ? `Stored in ${studio.local.folder}/charts.`
     : 'Stored in this browser. Back up to keep them safe.';
@@ -27,7 +27,9 @@ test.each(locations)('the library names its storage location (%s)', async (store
 test.each(locations)('a missing routed chart names its storage location (%s)', async (store) => {
   const studio = await renderStudio({ store, hash: '#/chart/missing/data' });
   const library = studio.getByRole('main');
-  await expect.element(library.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(library.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   await expect
     .element(
       library.getByText(
@@ -136,10 +138,14 @@ test('a linked file is damaged with no raw download while a damaged file keeps i
     .filter({ hasText: "This chart's file is damaged and cannot be opened here." });
   await expect
     .element(linked)
-    .toMatchTextContent(wholeText('Untitled chartLinked files are not opened.Edited just now'));
-  await expect.element(linked.getByRole('button')).not.toBeInTheDocument();
+    .toMatchTextContent(
+      wholeText('Untitled chartLinked files are not opened.No projectDamagedEdited just now'),
+    );
+  await expect
+    .element(linked.getByRole('button', { name: 'Download raw file' }))
+    .not.toBeInTheDocument();
   await expect
     .element(damaged.getByRole('button', { name: 'Download raw file', exact: true }))
     .toBeVisible();
-  await expect.element(studio.getByText('4 charts, 2 damaged', { exact: true })).toBeVisible();
+  await expect.element(studio.getByText('3 charts, 2 damaged', { exact: true })).toBeVisible();
 });

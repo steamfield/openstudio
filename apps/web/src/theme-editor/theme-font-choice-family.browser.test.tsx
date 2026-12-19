@@ -155,7 +155,9 @@ test('opening a saved font theme draws only after the stored face is ready', asy
     themes: { stored: [theme], assets: [bytes] },
     hash: '#/',
   });
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   const release = await holdThemeAssets();
   location.hash = '#/themes/herald';
   await expect

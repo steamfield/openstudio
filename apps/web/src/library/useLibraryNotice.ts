@@ -30,6 +30,7 @@ export function useLibraryNotice(
   store: ChartStore,
   refresh: () => void,
   showProblem: (message: string) => void,
+  visit = location.hash,
 ) {
   const [notice, setNotice] = useState(() => {
     const previous = claimAppNotice();
@@ -41,6 +42,8 @@ export function useLibraryNotice(
   }, []);
 
   useEffect(() => {
+    const entry = readAppNotice();
+    if (!entry?.undoChartId) setNotice(entry);
     let validateHistory = true;
     function receiveDeletion() {
       const deletion = pendingDeletions.get(store);
@@ -62,7 +65,7 @@ export function useLibraryNotice(
     if (validateHistory && previous?.undoChartId) {
       void store.list({ includeDeleted: true }).then(
         (charts) => {
-          if (!validateHistory || !isLibrary()) return;
+          if (!validateHistory || !isLibrary() || location.hash !== visit) return;
           const stillDeleted = charts.some(
             ({ id, deletedAt }) => id === previous.undoChartId && deletedAt !== undefined,
           );
@@ -81,7 +84,7 @@ export function useLibraryNotice(
       deletionEvents.removeEventListener(DELETION_COMPLETED, receiveDeletion);
       unsubscribeNotices();
     };
-  }, [store, refresh, replaceNotice, showProblem]);
+  }, [store, refresh, replaceNotice, showProblem, visit]);
 
   function clearUndo(id: string) {
     if (readAppNotice()?.undoChartId === id) replaceNotice(null);

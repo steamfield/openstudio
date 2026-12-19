@@ -67,7 +67,9 @@ test('a dirty hash change is cancelled or discarded without losing history state
   );
   await dialog.getByRole('button', { name: 'Discard changes', exact: true }).click();
   await expect.poll(() => location.hash).toBe('#/');
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   expect(history.state).toEqual({
     firstSuggestion: true,
     visualizeTab: 'chart-type',

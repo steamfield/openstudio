@@ -16,7 +16,7 @@ import { renderStudio } from '../test/studio';
 import { editorHref, storedCharts, withId } from './chart-links.test-support';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
-const heading = { name: 'Charts', exact: true };
+const heading = { name: 'All charts', exact: true };
 
 function pauseBrowserTransaction(mode: IDBTransactionMode, stores: string) {
   const completed = Promise.withResolvers<void>();
@@ -111,7 +111,7 @@ test('search narrows six charts to the one matching title', async () => {
   for (const title of [SAMPLE_TITLE, ...titles])
     await expect.element(chart(studio, title)).toBeVisible();
   await studio.getByRole('textbox', { name: 'Search charts', exact: true }).fill('  rAINfALL ');
-  await expect.element(studio.getByText('1 chart', { exact: true })).toBeVisible();
+  await expect.element(studio.getByText('1 of 6 charts', { exact: true })).toBeVisible();
   await expect.element(chart(studio, 'Monthly Rainfall')).toBeVisible();
   for (const title of [SAMPLE_TITLE, ...titles.filter((value) => value !== 'Monthly Rainfall')]) {
     await expect.element(chart(studio, title)).not.toBeInTheDocument();
@@ -143,7 +143,7 @@ test('Duplicate opens a copy under the same title, and back in the library each 
   const marked = charts.getByRole('listitem').filter({ hasText: 'Just duplicated' });
   await expect
     .element(marked)
-    .toHaveTextContent(`${copyName}Line chartJust duplicatedEdited just now`);
+    .toHaveTextContent(`${copyName}Line chartJust duplicatedNo projectDraftEdited just now`);
   expect(marked.elements()).toHaveLength(1);
 
   await notice.getByRole('button', { name: 'Dismiss notification', exact: true }).click();
@@ -324,12 +324,12 @@ test('a purged deletion no longer offers Undo when revisiting its library entry'
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await rowAction(studio, SAMPLE_TITLE, 'Delete chart');
   await expect.element(undo).toBeVisible();
-  await studio.getByRole('link', { name: 'New chart', exact: true }).click();
-  await expect.element(studio.getByRole('textbox', { name: 'Your data' })).toBeVisible();
+  await studio.getByRole('link', { name: 'Trash', exact: true }).click();
+  await expect.element(studio.getByRole('heading', { name: 'Trash', exact: true })).toBeVisible();
   const { store } = await openStore();
   await store.purge(Date.now() + 1);
   history.back();
-  await expect.element(studio.getByText('No charts yet', { exact: true })).toBeVisible();
+  await expect.element(studio.getByText('Make your first chart', { exact: true })).toBeVisible();
   await expect.poll(() => history.state?.undoChartId).toBeUndefined();
   await expect.element(undo).not.toBeInTheDocument();
   await expect
@@ -350,7 +350,9 @@ test('a failed first library read does not report an empty library', async () =>
     .toHaveTextContent(
       'Could not load your chartsChart storage is not working. Reload the page and try again.Try again',
     );
-  await expect.element(studio.getByText('No charts yet', { exact: true })).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByText('Make your first chart', { exact: true }))
+    .not.toBeInTheDocument();
   await studio.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect.element(chart(studio, SAMPLE_TITLE)).toBeVisible();
   await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();

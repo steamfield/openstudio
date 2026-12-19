@@ -1,115 +1,275 @@
-/** A readable chart's thumbnail, link, edit time and actions. */
-
+/** A chart in either the scannable list or the thumbnail grid. */
+import { LINKED_FILE_REASON } from '@openstudio/library/chart-record';
 import type { ChartMeta } from '@openstudio/library/types';
-import { Badge, Button, Menu } from '../ui';
+import { type DragEvent, useRef } from 'react';
+import type { RecentLibraryAddition } from '../charts/library-actions';
+import { Button, Checkbox, Menu } from '../ui';
 import { ChartThumb } from './ChartThumb';
-import { createdLabel, libraryChartHash, rowEditedLabel } from './library-list';
+import { createdLabel, editTime, libraryChartHash, rowEditedLabel } from './library-list';
 import type { LibraryMatch } from './query';
 import { distinctTitle } from './title-collisions';
+import type { useChartSelection } from './useChartSelection';
+import { openLibraryChart, type useLibraryActions } from './useLibraryActions';
 
-const RECENT_BADGES = { duplicated: 'Just duplicated', imported: 'Just imported' } as const;
+const LABELS = { duplicated: 'Just duplicated', imported: 'Just imported' };
+const DAY = 86400000;
+const RETENTION = 30;
 
-/** The metadata and actions of one readable chart. */
-export interface ChartRowProps {
-  meta: ChartMeta;
-  match?: LibraryMatch['match'];
-  /** Whether any chart in the library names a person; every row then uses the attribution columns. */
-  attributed: boolean;
-  /** The short id shown after the title when another chart shows the same title. */
+interface RowProps extends LibraryMatch {
+  index: number;
+  size: number;
+  grid: boolean;
+  name?: string;
   shortId?: string;
-  /** How the author just added this chart, while the library still points it out. */
-  recent?: keyof typeof RECENT_BADGES;
-  onOpen(): void;
-  onDuplicate(): void;
-  onRename(): void;
-  onCopyLink(): void;
-  onDownload(): void;
-  onDelete(): void;
+  recent?: RecentLibraryAddition['kind'];
+  actions: ReturnType<typeof useLibraryActions>;
+  selection: ReturnType<typeof useChartSelection>;
+  onDrag: (charts: ChartMeta[]) => void;
+  onMove: (charts: ChartMeta[]) => void;
+  onRestore: (chart: ChartMeta) => void;
+  onPurge?: (charts: ChartMeta[]) => void;
 }
 
-/** Shows one readable chart and its actions. */
-export function ChartRow({
-  meta,
-  match,
-  attributed,
-  shortId,
-  recent,
-  onOpen,
-  onDuplicate,
-  onRename,
-  onCopyLink,
-  onDownload,
-  onDelete,
-}: ChartRowProps) {
-  const created = createdLabel(meta.createdBy);
-  const label = `Actions for ${distinctTitle(meta.title, shortId)}`;
+function RowActions(props: RowProps) {
+  const { chart, actions, onMove, onRestore, onPurge } = props;
+  const title = distinctTitle(chart.title, props.shortId);
+  if (chart.deletedAt !== undefined)
+    return (
+      <div className="flex items-center justify-end gap-1">
+        <Button variant="ghost" onPress={() => onRestore(chart)}>
+          Restore
+        </Button>
+        {onPurge && (
+          <Button variant="ghost" onPress={() => onPurge([chart])}>
+            Delete now
+          </Button>
+        )}
+      </div>
+    );
+  const label = `Actions for ${title}`;
+  const readable = chart.status === 'ok';
+  return (
+    <Menu
+      label={label}
+      trigger={<Button variant="ghost" icon="overflow" aria-label={label} />}
+      sections={[
+        {
+          id: 'chart',
+          items: [
+            ...(readable
+              ? [
+                  { id: 'open', label: 'Open', onAction: () => openLibraryChart(chart) },
+                  {
+                    id: 'duplicate',
+                    label: 'Duplicate',
+                    onAction: () => void actions.duplicate(chart.id),
+                  },
+                  {
+                    id: 'rename',
+                    label: 'Edit chart title',
+                    onAction: () => void actions.showRename(chart),
+                  },
+                  {
+                    id: 'copy-link',
+                    label: 'Copy link',
+                    onAction: () => void actions.copyLink(chart, title),
+                  },
+                  {
+                    id: 'download',
+                    label: 'Download project',
+                    onAction: () => void actions.download(chart),
+                  },
+                ]
+              : []),
+            { id: 'move', label: 'Move to project', onAction: () => onMove([chart]) },
+            {
+              id: 'delete',
+              label: 'Delete chart',
+              onAction: () => void actions.remove(chart),
+              isDanger: true,
+            },
+          ],
+        },
+      ]}
+    />
+  );
+}
+
+function ChartTitle({ chart, shortId, recent, match, actions }: RowProps) {
+  const readable = chart.status === 'ok';
+  const text = match && match.field !== 'Title' ? `${match.field}: ${match.text}` : chart.typeLabel;
+  const reason =
+    chart.statusReason ??
+    (chart.status === 'newer'
+      ? 'Saved by a newer OpenStudio. Update this install to open it.'
+      : "This chart's file is damaged and cannot be opened here.");
+  const title = (
+    <>
+      <span className="truncate">{chart.title}</span>
+      {shortId && <span className="type-data shrink-0 text-muted"> · ID {shortId}</span>}
+    </>
+  );
+  return (
+    <div className="min-w-0">
+      {readable && chart.deletedAt === undefined ? (
+        <a
+          href={libraryChartHash(chart)}
+          draggable={false}
+          className="type-body-strong flex min-w-0 gap-1 text-ink hover:underline focus-visible:focus-ring"
+          title={chart.title}
+        >
+          {title}
+        </a>
+      ) : (
+        <span title={chart.title} className="type-body-strong flex min-w-0 gap-1 text-ink">
+          {title}
+        </span>
+      )}
+      <div className="type-caption flex items-center gap-2 text-muted">
+        {readable ? (
+          <span className="truncate" title={text}>
+            {text}
+          </span>
+        ) : (
+          <span className="truncate text-danger" title={reason}>
+            {reason}
+          </span>
+        )}
+        {recent && <span className="shrink-0 text-ink">{LABELS[recent]}</span>}
+        {chart.createdBy && (
+          <span className="truncate" title={createdLabel(chart.createdBy) ?? undefined}>
+            {createdLabel(chart.createdBy)}
+          </span>
+        )}
+        {!readable &&
+          chart.statusReason !== LINKED_FILE_REASON &&
+          chart.deletedAt === undefined && (
+            <Button
+              variant="ghost"
+              aria-label="Download raw file"
+              onPress={() => void actions.download(chart)}
+            >
+              Raw file
+            </Button>
+          )}
+      </div>
+    </div>
+  );
+}
+
+function Status({ chart }: { chart: ChartMeta }) {
+  if (chart.status !== 'ok')
+    return (
+      <span className="type-caption text-danger">
+        {chart.status === 'newer' ? 'Newer version' : 'Damaged'}
+      </span>
+    );
+  return (
+    <span className="type-caption flex items-center gap-1.5 text-ink-2">
+      <span aria-hidden="true" className="size-1.5 shrink-0 border border-ink-2" />
+      {chart.pendingData ? 'Waiting for data' : 'Draft'}
+    </span>
+  );
+}
+
+function Edited({ chart }: { chart: ChartMeta }) {
+  if (chart.deletedAt === undefined) {
+    const label = rowEditedLabel(chart, Date.now());
+    return (
+      <span className="type-caption line-clamp-2 text-muted" title={label}>
+        {label}
+      </span>
+    );
+  }
+  const elapsed = Math.floor((Date.now() - chart.deletedAt) / DAY);
+  const left = Math.max(0, RETENTION - elapsed);
+  return (
+    <div className="type-caption text-muted">
+      <p>Deleted {editTime(chart.deletedAt, Date.now())}</p>
+      <p className={left <= 7 ? 'text-warning' : ''}>
+        Removed for good {left === 0 ? 'today' : `in ${left} ${left === 1 ? 'day' : 'days'}`}
+      </p>
+    </div>
+  );
+}
+
+/** The heading shares row tracks so its columns stay aligned at narrow widths. */
+export const LIVE_TRACKS = 'grid-cols-[20px_64px_minmax(0,1fr)_16%_13%_15%_28px]';
+/** Trash makes room for the two recovery actions instead of a status. */
+export const TRASH_TRACKS = 'grid-cols-[20px_64px_minmax(0,1fr)_14%_22%_164px]';
+
+/** A draggable result with independent check, open and action targets. */
+export function ChartRow(props: RowProps) {
+  const { chart, grid, selection, name, index, size, onDrag } = props;
+  const shift = useRef(false);
+  const checked = selection.ids.has(chart.id);
+  const trash = chart.deletedAt !== undefined;
+  const start = (event: DragEvent) => {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', chart.title);
+    onDrag(selection.dragRows(chart));
+  };
+  const layout = grid
+    ? 'relative flex flex-col gap-1 pb-5'
+    : `grid items-center gap-3 border-b border-line ${trash ? TRASH_TRACKS : LIVE_TRACKS}`;
+  const project = (
+    <span className="type-caption truncate text-muted" title={name}>
+      {name ?? 'No project'}
+    </span>
+  );
   return (
     <li
-      className={
-        attributed
-          ? 'grid grid-cols-[auto_minmax(0,1fr)_200px_240px_auto] items-center gap-4 border-b border-line py-2.5'
-          : 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-line py-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:gap-x-4'
-      }
+      aria-setsize={size}
+      aria-posinset={index + 1}
+      draggable={!trash}
+      onDragStart={start}
+      onDragEnd={() => onDrag([])}
+      className={`group min-w-0 hover:bg-panel focus-within:bg-panel ${layout} ${checked ? 'bg-panel' : ''}`}
     >
       <div
-        className={
-          attributed
-            ? 'grid h-10 w-16 items-center overflow-hidden border border-line bg-canvas text-ink-2'
-            : 'row-span-2 grid h-10 w-16 items-center overflow-hidden border border-line bg-canvas text-ink-2 sm:row-span-1'
-        }
+        className={`${grid ? 'absolute top-2 left-2 bg-canvas px-1' : 'grid place-items-center'} ${selection.selected.length ? '' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100'}`}
+        onPointerDownCapture={(event) => {
+          shift.current = event.shiftKey;
+        }}
+        onKeyDownCapture={(event) => {
+          shift.current = event.shiftKey;
+        }}
       >
-        <ChartThumb meta={meta} />
-      </div>
-      <div className="grid min-w-0 gap-0.5">
-        <a
-          href={libraryChartHash(meta)}
-          className="type-body-strong flex min-w-0 gap-1 text-ink hover:underline focus-visible:focus-ring"
-          title={meta.title}
-        >
-          <span className="truncate">{meta.title}</span>
-          {shortId && <span className="type-data shrink-0 text-muted"> · ID {shortId}</span>}
-        </a>
-        <span className="type-caption flex flex-wrap items-center gap-x-3 text-muted">
-          {match && match.field !== 'Title' ? `${match.field}: ${match.text}` : meta.typeLabel}
-          {meta.pendingData && <Badge>Waiting for data</Badge>}
-          {recent && <Badge>{RECENT_BADGES[recent]}</Badge>}
-        </span>
-      </div>
-      {attributed && <span className="type-label min-w-0 wrap-anywhere text-muted">{created}</span>}
-      <span
-        className={
-          attributed
-            ? 'type-label min-w-0 wrap-anywhere text-muted'
-            : 'type-caption col-start-2 row-start-2 text-muted sm:col-start-auto sm:row-start-auto sm:w-30'
-        }
-      >
-        {rowEditedLabel(meta, Date.now())}
-      </span>
-      <div
-        className={
-          attributed
-            ? 'shrink-0'
-            : 'col-start-3 row-span-2 row-start-1 sm:col-start-auto sm:row-span-1 sm:row-start-auto'
-        }
-      >
-        <Menu
-          label={label}
-          trigger={<Button variant="ghost" icon="overflow" aria-label={label} />}
-          sections={[
-            {
-              id: 'chart',
-              items: [
-                { id: 'open', label: 'Open', onAction: onOpen },
-                { id: 'duplicate', label: 'Duplicate', onAction: onDuplicate },
-                { id: 'rename', label: 'Edit chart title', onAction: onRename },
-                { id: 'copy-link', label: 'Copy link', onAction: onCopyLink },
-                { id: 'download', label: 'Download project', onAction: onDownload },
-                { id: 'delete', label: 'Delete chart', onAction: onDelete, isDanger: true },
-              ],
-            },
-          ]}
+        <Checkbox
+          hideLabel
+          label={`Select ${distinctTitle(chart.title, props.shortId)}`}
+          value={checked}
+          onChange={(value) => selection.toggle(chart.id, value, shift.current)}
         />
       </div>
+      <div
+        className={`grid min-h-0 overflow-hidden border border-line bg-canvas text-ink-2 ${grid ? 'mb-1 flex-1' : 'h-10 w-16'}`}
+      >
+        {chart.status === 'ok' && <ChartThumb meta={chart} />}
+      </div>
+      <ChartTitle {...props} />
+      {grid ? (
+        <div className="flex items-center justify-between gap-3">
+          {project}
+          {!trash && <Status chart={chart} />}
+        </div>
+      ) : (
+        <>
+          {project}
+          {!trash && <Status chart={chart} />}
+        </>
+      )}
+      {grid ? (
+        <div className="flex items-center justify-between">
+          <Edited chart={chart} />
+          <RowActions {...props} />
+        </div>
+      ) : (
+        <>
+          <Edited chart={chart} />
+          <RowActions {...props} />
+        </>
+      )}
     </li>
   );
 }

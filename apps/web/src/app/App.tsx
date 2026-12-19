@@ -9,6 +9,7 @@ import { Shell } from '../editor/Shell';
 import { FindDataScreen } from '../library/FindDataScreen';
 import { LibraryScreen } from '../library/LibraryScreen';
 import { NewChartScreen } from '../library/NewChartScreen';
+import { QuickSwitcher } from '../library/QuickSwitcher';
 import { openLibraryChart } from '../library/useLibraryActions';
 import type { DatasetSearchCache } from '../opendata/use-dataset-search';
 import { Specimen } from '../specimen/Specimen';
@@ -143,16 +144,16 @@ function LibraryRoute({
 }) {
   switch (route.name) {
     case 'library':
-      return <LibraryScreen />;
+      return <LibraryScreen place={route.place ?? 'all'} />;
     case 'admin':
       return <AdminScreen tab={route.tab} />;
     case 'themes':
       return <ThemeEditorScreen id={route.id} back={route.back} />;
     case 'new':
       return route.view === 'find' ? (
-        <FindDataScreen query={route.q} cache={searchCache} />
+        <FindDataScreen query={route.q} cache={searchCache} projectId={route.projectId} />
       ) : (
-        <NewChartScreen />
+        <NewChartScreen projectId={route.projectId} />
       );
     case 'legacy':
       return <LegacyRoute route={route.route} />;
@@ -181,9 +182,11 @@ export function App() {
   return (
     <StoreProvider>
       <FolderPresence route={route} />
-      <RouteBoundary key={route.name === 'new' ? `new/${route.view ?? ''}` : route.name}>
-        <LibraryRoute route={route} searchCache={searchCache.current} />
-      </RouteBoundary>
+      <QuickSwitcher route={route}>
+        <RouteBoundary key={route.name === 'new' ? `new/${route.view ?? ''}` : route.name}>
+          <LibraryRoute route={route} searchCache={searchCache.current} />
+        </RouteBoundary>
+      </QuickSwitcher>
     </StoreProvider>
   );
 }

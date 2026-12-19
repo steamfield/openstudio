@@ -1,5 +1,6 @@
 /** Loads metadata and refreshes the list after library actions or edits in another tab. */
 
+import type { LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { onLibraryChange, onProjectsChanged, onStoreReconnect } from '../charts/library-events';
@@ -7,6 +8,8 @@ import { onLibraryChange, onProjectsChanged, onStoreReconnect } from '../charts/
 /** Reads the library list and exposes whether the load failed and a refresh action to the screen. */
 export function useLibraryCharts(store: ChartStore) {
   const [charts, setCharts] = useState<ChartMeta[] | null>(null);
+  const [projects, setProjects] = useState<LibraryProject[]>([]);
+  const [projectFailed, setProjectFailed] = useState(false);
   const [loadFailed, setLoadFailed] = useState<{ cause: unknown } | null>(null);
   const [indexing, setIndexing] = useState<{ done: number; total: number } | null>(null);
   const [indexFailed, setIndexFailed] = useState(false);
@@ -15,9 +18,17 @@ export function useLibraryCharts(store: ChartStore) {
     request.current?.abort();
     const current = new AbortController();
     request.current = current;
-    void store.list().then(
-      (metas) => {
+    void Promise.all([
+      store.list({ includeDeleted: true }),
+      store.projects.list().catch((error: unknown) => {
+        if (!current.signal.aborted) console.error('Could not load library projects.', error);
+        return null;
+      }),
+    ]).then(
+      ([metas, groups]) => {
         if (current.signal.aborted) return;
+        setProjectFailed(groups === null);
+        if (groups) setProjects(groups);
         setCharts(metas);
         setLoadFailed(null);
       },
@@ -67,5 +78,5 @@ export function useLibraryCharts(store: ChartStore) {
       );
     return () => current.abort();
   }, [store, refresh]);
-  return { charts, loadFailed, refresh, indexing, indexFailed };
+  return { charts, projects, projectFailed, loadFailed, refresh, indexing, indexFailed };
 }

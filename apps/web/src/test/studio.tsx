@@ -20,6 +20,7 @@ interface StudioOptions {
   store?: 'local';
   hash?: string;
   project?: StudioProject;
+  empty?: boolean;
   charts?: StudioProject[];
   themes?: {
     stored?: StudioTheme[];
@@ -55,7 +56,8 @@ async function waitForMountedApp(studio: RenderResult): Promise<void> {
 export async function renderStudio({
   store: storeMode,
   hash,
-  // The default must match the exact sample seeded by bootstrap, including its title and row ids.
+  empty = false,
+  // Existing-library tests start with one chart unless a first-run journey asks for none.
   project = newProject(structuredClone(revenueSpec)),
   charts = [],
   themes,
@@ -94,9 +96,10 @@ export async function renderStudio({
   for (const [index, extra] of charts.entries()) {
     await seed(extra, now - charts.length + index);
   }
-  const { id } = await seed(project, now);
+  const id = empty ? undefined : (await seed(project, now)).id;
   const route = hash === undefined ? null : parseAppRoute(hash);
-  if (route?.name === 'legacy') setHash(chartHash(id, route.route));
+  if (!id) setHash(hash ?? '#/');
+  else if (route?.name === 'legacy') setHash(chartHash(id, route.route));
   else setHash(hash ?? chartHash(id, DEFAULT_ROUTE));
   // Browser files reuse their viewport between tests. Avoid a provider round trip and resize
   // when the next test asks for the size already in use; custom viewport cases still resize.

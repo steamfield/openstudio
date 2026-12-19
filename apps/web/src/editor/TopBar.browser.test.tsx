@@ -10,5 +10,7 @@ test.each([
   const brand = studio.getByRole('banner').getByRole('link', { name: /^(OpenStudio|All charts)$/ });
   await brand.click();
   await expect.poll(() => location.hash).toBe('#/');
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
 });

@@ -131,6 +131,8 @@ const rules: Rule[] = [
       'apps/web/src/ui/ColorField.tsx',
       // The meter's fill is a share computed at runtime.
       'apps/web/src/ui/Meter.tsx',
+      // Window spacing and grid tracks depend on scroll position and measured width.
+      'apps/web/src/library/ChartWindow.tsx',
       'apps/web/src/editor/Canvas.tsx',
       // The exact social frame, fit transform and measured note hit regions.
       'apps/web/src/editor/SocialCanvas.tsx',

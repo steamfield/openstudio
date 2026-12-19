@@ -301,7 +301,9 @@ test('Leaving a chart with image fonts pending downloads nothing and shows no no
   ready.mockRestore();
   release();
   await fonts;
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   expect(files).toEqual([]);
   expect(log.mock.calls).toEqual([]);
   await expect

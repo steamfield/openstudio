@@ -41,20 +41,29 @@ async function fileProject(
 }
 
 /** Starts a new chart from the library and opens it on Data after it is saved. */
-export function NewChartScreen() {
+export function NewChartScreen({
+  projectId,
+  first = false,
+}: {
+  projectId?: string;
+  first?: boolean;
+} = {}) {
+  const Wrapper = first ? 'section' : 'main';
   const [text, setText] = useState('');
   const hasDraft = Boolean(text.trim());
   const { themes } = useThemeStore();
-  const { unavailableReason, start, pending, failure } = useStartChart();
+  const { unavailableReason, start, pending, failure } = useStartChart(projectId);
   const { chooseSheet, sheetPicker } = useSheetChoice();
   const { startFromPaste, review, dialog } = useStartFromPaste(start);
   usePagePaste(startFromPaste);
   return (
     <>
-      <NewChartTopBar />
-      <main className="mx-auto grid w-full min-w-0 max-w-276 gap-8 px-4 py-10 sm:px-8">
+      {!first && <NewChartTopBar />}
+      <Wrapper className="mx-auto grid w-full min-w-0 max-w-276 gap-8 px-4 py-10 sm:px-8">
         <header className="grid gap-1">
-          <h1 className="type-headline text-ink">New chart</h1>
+          <h1 className="type-headline text-ink">
+            {first ? 'Make your first chart' : 'New chart'}
+          </h1>
           <p className="type-body-large text-ink-2">
             {hasDraft
               ? 'Create a chart to see suggestions based on your columns.'
@@ -94,12 +103,12 @@ export function NewChartScreen() {
                   const project = buildProject();
                   return theme ? withTheme(project, theme) : project;
                 },
-                { firstSuggestion: false },
+                { firstSuggestion: false, example: true },
               )
             }
           />
         )}
-      </main>
+      </Wrapper>
       {sheetPicker}
       {dialog}
     </>

@@ -40,7 +40,7 @@ export function captureBinaryDownloads() {
 export async function uploadProjects(studio: Studio, files: File[]) {
   const button = studio.getByRole('button', { name: 'Import projects', exact: true });
   await expect.element(button).toBeEnabled();
-  const main = await studio.getByRole('main').findElement();
+  const main = await studio.getByRole('navigation', { name: 'Library' }).findElement();
   const input = main.querySelector('input[type=file]');
   if (!input) throw new Error('Import projects is missing its file input.');
   const activate = vi.fn((event: Event) => event.preventDefault());

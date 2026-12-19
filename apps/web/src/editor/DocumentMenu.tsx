@@ -63,10 +63,13 @@ function DocumentMenuTrigger({ title }: { title: string }): JSX.Element {
   );
 }
 
+type Origin = { name: string; href: string };
 function ChartActions({
+  origin,
   closeThenRun,
   openLastAgentEdit,
 }: {
+  origin?: Origin;
   closeThenRun(run: () => void): void;
   /** Opens the last agent edit dialog; absent when the chart is not on a server. */
   openLastAgentEdit?: () => void;
@@ -108,11 +111,11 @@ function ChartActions({
           variant="ghost"
           onPress={() =>
             closeThenRun(() => {
-              location.hash = '#/';
+              location.hash = origin?.href ?? '#/';
             })
           }
         >
-          Back to all charts
+          {origin ? `Back to ${origin.name}` : 'Back to all charts'}
         </Button>
         <Button variant="ghost" onPress={() => closeThenRun(deleteChart)}>
           <span className="text-danger">Delete chart</span>
@@ -123,7 +126,7 @@ function ChartActions({
 }
 
 /** The title's menu for renaming, copying, downloading and deleting a chart. */
-export function DocumentMenu(): JSX.Element {
+export function DocumentMenu({ origin }: { origin?: Origin }): JSX.Element {
   const { title, rename, state, chartId } = useEditor();
   const { token } = useChartStore();
   const { isOpen, name, setName, changeOpen, markEscape, closeThenRun } = useDocumentName(
@@ -149,6 +152,7 @@ export function DocumentMenu(): JSX.Element {
             />
           </Field>
           <ChartActions
+            origin={origin}
             closeThenRun={closeThenRun}
             openLastAgentEdit={token ? () => setLastEditOpen(true) : undefined}
           />

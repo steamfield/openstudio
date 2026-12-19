@@ -27,8 +27,8 @@ export type EditorRoute =
 
 /** The library, an app screen, or a chart at a particular editor step. */
 export type AppRoute =
-  | { name: 'library' }
-  | { name: 'new'; view?: 'find'; q?: string }
+  | { name: 'library'; place?: 'mine' | 'trash' | 'examples' | { projectId: string } }
+  | { name: 'new'; view?: 'find'; q?: string; projectId?: string }
   | { name: 'specimen' }
   | { name: 'admin'; tab: AdminTab }
   | { name: 'themes'; id?: string; back?: string }
@@ -73,9 +73,12 @@ export function parseAppRoute(hash: string): AppRoute {
   const separator = hash.indexOf('?');
   const path = separator < 0 ? hash : hash.slice(0, separator);
   const query = separator < 0 ? undefined : hash.slice(separator + 1);
+  const project = new URLSearchParams(query).get('project') ?? undefined;
+  const filing = isChartId(project) ? { projectId: project } : {};
+  if (path === '#/new' && filing.projectId) return { name: 'new', ...filing };
   if (path === '#/new/find') {
     const q = findQuery(query);
-    return { name: 'new', view: 'find', ...(q ? { q } : {}) };
+    return { name: 'new', view: 'find', ...(q ? { q } : {}), ...filing };
   }
   if (path === '#/themes' || path.startsWith('#/themes/')) {
     const parts = path.slice(2).split('/');
@@ -100,6 +103,10 @@ export function parseAppRoute(hash: string): AppRoute {
     return { name: 'library' };
   }
   const [name, id, ...step] = segments;
+  if (name === 'project' && isChartId(id) && !step.length)
+    return { name: 'library', place: { projectId: id } };
+  if (segments.length === 1 && (name === 'trash' || name === 'examples' || name === 'mine'))
+    return { name: 'library', place: name };
   if (name === 'admin') {
     if (segments.length === 1) return { name, tab: 'members' };
     const tab = ADMIN_TABS.find((tab) => tab === id);
@@ -133,7 +140,10 @@ export function themesHash(id?: string, back?: string): string {
 export function formatAppRoute(route: AppRoute): string {
   switch (route.name) {
     case 'library':
-      return '#/';
+      if (!route.place) return '#/';
+      return typeof route.place === 'string'
+        ? `#/${route.place}`
+        : `#/project/${encodeURIComponent(route.place.projectId)}`;
     case 'admin':
       return `#/admin/${route.tab}`;
     case 'legacy':
@@ -142,9 +152,13 @@ export function formatAppRoute(route: AppRoute): string {
       return chartHash(route.id, route.route);
     case 'themes':
       return themesHash(route.id, route.back);
-    case 'new':
-      if (route.view !== 'find') return '#/new';
-      return `#/new/find${route.q?.trim() ? `?q=${encodeURIComponent(route.q.trim())}` : ''}`;
+    case 'new': {
+      const find = route.view === 'find';
+      const params = [];
+      if (find && route.q?.trim()) params.push(`q=${encodeURIComponent(route.q.trim())}`);
+      if (route.projectId) params.push(`project=${encodeURIComponent(route.projectId)}`);
+      return `#/new${find ? '/find' : ''}${params.length ? `?${params.join('&')}` : ''}`;
+    }
     default:
       return `#/${route.name}`;
   }

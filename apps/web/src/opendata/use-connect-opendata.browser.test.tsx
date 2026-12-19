@@ -72,7 +72,9 @@ test('a same-tab exchange keeps its key after leaving discovery and does not res
     .toBeVisible();
   await expect.poll(() => network.requests.map(({ path }) => path)).toEqual(['/v1/auth/app-keys']);
   location.hash = '#/';
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   answer.resolve(connectedResponse());
   await expect.poll(getOpenDataKey).toEqual({
     key: OD_KEY,

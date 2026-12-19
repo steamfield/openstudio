@@ -24,6 +24,7 @@ export function openLibrary(notice: AppNotice, replace = false): void {
 export interface OpenChartHandle {
   /** The open chart's session; null while the chart is opening. */
   session: ChartSession | null;
+  initialProjectId?: string;
   /** Opens the chart again from the store with a fresh session. */
   reload(): Promise<void>;
 }
@@ -37,6 +38,7 @@ export function useOpenChart(
   storeLocation: StoreLocation,
   latestState: RefObject<EditorState>,
 ): OpenChartHandle {
+  const [initialProjectId, setInitialProjectId] = useState<string>();
   const [session, setSession] = useState<ChartSession | null>(null);
   const opening = useRef<AbortController | null>(null);
   const reload = useCallback(async () => {
@@ -73,6 +75,7 @@ export function useOpenChart(
         dispatch({ type: 'findDataRequested', request: search });
         dispatch({ type: 'assistantRequested', text: '', checks: [] });
       }
+      setInitialProjectId(opened.projectId);
       setSession(
         createChartSession(
           store,
@@ -100,5 +103,5 @@ export function useOpenChart(
   }, [reload]);
   // Presses waiting for map boundaries on this chart end when the chart closes.
   useEffect(() => () => forgetWaitingPresses(chartId), [chartId]);
-  return { session, reload };
+  return { session, reload, initialProjectId };
 }

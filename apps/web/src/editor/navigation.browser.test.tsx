@@ -29,7 +29,7 @@ test.each(['', '#/', '#/nope', '#/visualize/nope'])(
   async (hash) => {
     const studio = await renderStudio({ hash });
     await expect
-      .element(studio.getByRole('heading', { name: 'Charts', exact: true }))
+      .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
       .toBeVisible();
     await expect.element(studio.getByRole('navigation', { name: 'Steps' })).not.toBeInTheDocument();
   },
@@ -46,7 +46,9 @@ test('the Data deep link opens Data without an inspector', async () => {
 
 test('an unknown chart opens the library with a notice on the history entry', async () => {
   const studio = await renderStudio({ hash: '#/chart/unknown/data' });
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   expect(location.hash).toBe('#/');
   expect(history.state).toEqual({ message: 'That chart is not in this browser.' });
   await expect.element(studio.getByRole('navigation', { name: 'Steps' })).not.toBeInTheDocument();
@@ -111,7 +113,9 @@ test('Delete after a refused save lets Undo restore the last saved version', asy
   await documentTrigger(studio).click();
   await studio.getByRole('button', { name: 'Delete chart', exact: true }).click();
 
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'Make your first chart', exact: true }))
+    .toBeVisible();
   await expect
     .element(
       studio.getByText(

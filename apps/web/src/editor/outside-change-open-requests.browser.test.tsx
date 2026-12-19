@@ -217,7 +217,9 @@ test('Back leaves during a held save and the unmount save still lands', async ()
   expect(await studio.local.readFile(`charts/${id}.studio.json`)).toBe(before);
   history.back();
   await started.promise;
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
   expect(parseAppRoute(location.hash)).toEqual({ name: 'library' });
   expect(await studio.local.readFile(`charts/${id}.studio.json`)).toBe(before);
   const expected = applyOperation(
@@ -286,7 +288,7 @@ test.each(['manual navigation', 'a folder change'])(
     }
     await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
     await expect
-      .element(studio.getByRole('heading', { name: 'Charts', exact: true }))
+      .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
       .toBeVisible();
     // Lock handoff follows the pending save's completion, so it bounds the delayed callback.
     const claim = await claimChart(id);
@@ -297,7 +299,7 @@ test.each(['manual navigation', 'a folder change'])(
     release.resolve();
     await gained.promise;
     await expect
-      .element(studio.getByRole('heading', { name: 'Charts', exact: true }))
+      .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
       .toBeVisible();
     expect(parseAppRoute(location.hash)).toEqual({ name: 'library' });
   },
@@ -433,7 +435,7 @@ test.each(['library', 'specimen'])(
     await expect
       .element(
         studio.getByRole('heading', {
-          name: target === 'library' ? 'Charts' : 'Primitives',
+          name: target === 'library' ? 'All charts' : 'Primitives',
           exact: true,
         }),
       )

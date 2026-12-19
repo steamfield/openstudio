@@ -1,0 +1,117 @@
+/** Exercises real library navigation, selection, recovery and keyboard switching. */
+import { chartProject } from '@openstudio/core/test/generate/charts';
+import { expect, test } from 'vitest';
+import { openStore } from '../store/open-store';
+import { SAMPLE_TITLE } from '../test/document-menu';
+import { renderStudio } from '../test/studio';
+
+const chart = (title: string) => chartProject('line', { title });
+type Studio = Awaited<ReturnType<typeof renderStudio>>;
+
+async function newProject(studio: Studio, name: string) {
+  await studio.getByRole('button', { name: 'New project', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'New project' });
+  await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
+  await dialog.getByRole('button', { name: 'Create project' }).click();
+  await expect.element(studio.getByRole('heading', { name, exact: true })).toBeVisible();
+}
+
+test('a project started from the rail stays in the editor and on the return trip', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  await newProject(studio, 'Schools');
+  await studio.getByRole('link', { name: 'New chart' }).click();
+  const paste = studio.getByRole('textbox', { name: 'Your data' }).first();
+  await paste.fill('Year,Students\n2024,150\n2025,164');
+  await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
+  const crumb = studio.getByRole('banner').getByRole('link', { name: 'Schools' });
+  await expect.element(crumb).toBeVisible();
+  await crumb.click();
+  await expect.element(studio.getByRole('heading', { name: 'Schools', exact: true })).toBeVisible();
+  const { store } = await openStore();
+  const [project] = await store.projects.list();
+  const entries = (await store.list()).filter((c) => c.projectId === project.id);
+  expect(entries.map((c) => c.search?.columns)).toEqual([['Year', 'Students']]);
+  await expect
+    .element(
+      studio.getByRole('list', { name: 'Charts' }).getByRole('link', { name: entries[0].title }),
+    )
+    .toBeVisible();
+});
+
+test('Ctrl K reaches a different chart from the editor, then a project from the library', async () => {
+  const studio = await renderStudio({ hash: '#/', charts: [chart('Metro map')] });
+  await newProject(studio, 'Transit');
+  await studio.getByRole('link', { name: 'All charts' }).click();
+  await studio.getByRole('link', { name: SAMPLE_TITLE, exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: `${SAMPLE_TITLE}, document menu` }))
+    .toBeVisible();
+  const jump = async (term: string) => {
+    await studio.userEvent.keyboard('{Control>}k{/Control}');
+    const dialog = studio.getByRole('dialog', { name: 'Find a chart or project' });
+    await dialog.getByRole('combobox').fill(term);
+    await expect
+      .element(dialog.getByRole('option').filter({ hasText: term }).first())
+      .toBeVisible();
+    await studio.userEvent.keyboard('{Enter}');
+  };
+  await jump('Metro map');
+  await expect
+    .element(studio.getByRole('button', { name: 'Metro map, document menu' }))
+    .toBeVisible();
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
+  await jump('Transit');
+  await expect.element(studio.getByRole('heading', { name: 'Transit', exact: true })).toBeVisible();
+});
+
+test('Select all deletes matches outside the window and Undo restores exactly the same charts', async () => {
+  const workspace = Array.from({ length: 38 }, (_, i) => chart(`District ${i + 1}`));
+  const studio = await renderStudio({ hash: '#/', charts: workspace });
+  const { store } = await openStore();
+  const original = await store.list();
+  const search = studio.getByRole('textbox', { name: 'Search charts' });
+  await search.fill('District');
+  await expect.element(studio.getByText('38 of 39 charts', { exact: true })).toBeVisible();
+  const list = studio.getByRole('list', { name: 'Charts' });
+  await expect
+    .element(list.getByRole('link', { name: 'District 1', exact: true }))
+    .not.toBeInTheDocument();
+  (await list.getByRole('link', { name: 'District 38', exact: true }).findElement()).focus();
+  await studio.userEvent.keyboard('{Control>}a{/Control}');
+  await expect.element(studio.getByText('38 selected', { exact: true })).toBeVisible();
+  await studio.getByRole('button', { name: 'Delete', exact: true }).click();
+  const live = async () => (await store.list()).map((c) => [c.id, c.title]);
+  await expect
+    .poll(live)
+    .toEqual(original.filter((c) => c.title === SAMPLE_TITLE).map((c) => [c.id, c.title]));
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.poll(live).toEqual(original.map((c) => [c.id, c.title]));
+});
+
+test('Trash restores one chart and only permanently removes the confirmed remainder', async () => {
+  const studio = await renderStudio({ hash: '#/', charts: [chart('Ridership')] });
+  const { store } = await openStore();
+  await expect.element(studio.getByRole('link', { name: 'Ridership' })).toBeVisible();
+  await studio.userEvent.keyboard('{Control>}a{/Control}');
+  await studio.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect.element(studio.getByText('Make your first chart', { exact: true })).toBeVisible();
+  await studio.getByRole('link', { name: 'Trash', exact: true }).click();
+  const row = studio.getByRole('listitem').filter({ hasText: 'Ridership' });
+  await row.getByRole('button', { name: 'Restore' }).click();
+  await expect.element(row).not.toBeInTheDocument();
+  await studio.getByRole('button', { name: 'Empty trash' }).click();
+  const dialog = studio.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect.element(studio.getByText(SAMPLE_TITLE, { exact: true })).toBeVisible();
+  await studio.getByRole('button', { name: 'Empty trash' }).click();
+  await dialog.getByRole('button', { name: 'Remove 1 chart' }).click();
+  await expect
+    .element(studio.getByText('Nothing deleted in the last 30 days.', { exact: true }))
+    .toBeVisible();
+  expect((await store.list({ includeDeleted: true })).map((c) => [c.title, c.deletedAt])).toEqual([
+    ['Ridership', undefined],
+  ]);
+});

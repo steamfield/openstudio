@@ -50,6 +50,7 @@ Implement queryLibrary using query.ts types. Pure metadata in, ordered matches o
 ### Phase 2: Manage projects on a server and exchange libraries
 Depends on: phase 1
 Scaffold: e45c0c732dbd20af4711832c25db3b3161f1f5df
+Tag: library-and-projects-phase-2
 Demo: create a project over HTTP, write and list with MCP, download it and import the archive.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
