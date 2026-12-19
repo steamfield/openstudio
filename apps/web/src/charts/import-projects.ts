@@ -15,6 +15,7 @@ import {
 } from './import-limits';
 import { insertChart } from './library-actions';
 import { announceChartWrite } from './library-events';
+import { createFilingRestore, PROJECTS_ENTRY } from './project-archive';
 
 const INVALID_JSON = 'Not valid JSON.';
 const INVALID_UTF8 = 'File is not valid UTF-8 text.';
@@ -80,14 +81,16 @@ function untried(files: ImportProjectFile[], stop: StoreStop): ImportProjectFail
 }
 
 /**
- * Stores each readable entry as a new chart without announcing it, adding to `result`.
- * Returns the store failure that stopped it, after reporting every entry it did not try.
+ * Stores each readable entry as a new chart without announcing it, adding to `result` and to
+ * `created` by entry name. Returns the store failure that stopped it, after reporting every
+ * entry it did not try.
  */
 async function storeEntries(
   store: ChartStore,
   entries: ImportProjectFile[],
   now: number,
   result: ImportProjectsResult,
+  created: Map<string, ChartMeta>,
 ): Promise<StoreStop | null> {
   for (const [index, entry] of entries.entries()) {
     let project: StudioProject;
@@ -98,7 +101,9 @@ async function storeEntries(
       continue;
     }
     try {
-      result.created.push(await insertChart(store, project, now));
+      const meta = await insertChart(store, project, now);
+      result.created.push(meta);
+      created.set(entry.name, meta);
     } catch (error) {
       if (!(error instanceof StoreFullError || error instanceof StoreUnavailableError)) throw error;
       result.failed.push(...untried(entries.slice(index), error));
@@ -108,6 +113,20 @@ async function storeEntries(
   return null;
 }
 
+/** Splits one file's contents into theme entries, chart entries and its archive filing, if any. */
+function sortEntries(file: ImportProjectFile, entries: ImportProjectFile[]) {
+  const themes: ImportProjectFile[] = [];
+  const charts: ImportProjectFile[] = [];
+  let filing: Uint8Array | undefined;
+  for (const entry of entries) {
+    if (isZipName(file.name) && entry.name === PROJECTS_ENTRY) filing = entry.bytes;
+    else if (entry.name.startsWith('themes/') || entry.name.toLowerCase().endsWith('.theme.json'))
+      themes.push(entry);
+    else charts.push(entry);
+  }
+  return { themes, charts, filing };
+}
+
 /**
  * Imports project files (`.studio.json`, `.json`) and backup `.zip` archives as new charts.
  * Upgrades version 1 files, derives chart types for plain OpenChart specs, and never
@@ -115,9 +134,12 @@ async function storeEntries(
  * each zip has its own, so the parts of a split backup import together; zips are read one at
  * a time. When the store fills up or becomes unavailable, it stops and reports that file and
  * every untried chart with the store's message, keeping the charts already created. Theme
- * entries still reach their separate store. Other tabs
+ * entries still reach their separate store. A backup's `projects.json` files its charts into
+ * new projects, one per backed-up project across every part of a split backup; filing that
+ * cannot be read or written is reported and leaves those charts unfiled. Other tabs
  * hear about the import once, at the end.
  * @throws {StaleWriteError} In the unlikely case a generated chart id already exists.
+ * @throws Unexpected store errors while filing, after the charts already created are announced.
  */
 export async function importProjectFiles(
   store: ChartStore,
@@ -134,20 +156,20 @@ export async function importProjectFiles(
   }
   const result: ImportProjectsResult = { created: [], failed: [], themeEntries: [] };
   const looseBudget = emptyBudget();
+  const filing = createFilingRestore(store, location);
   let stop: StoreStop | null = null;
   try {
     for (const file of files) {
       const { entries, failed } = contentsOf(file, looseBudget);
       result.failed.push(...failed);
-      const projects: ImportProjectFile[] = [];
-      for (const entry of entries) {
-        if (entry.name.startsWith('themes/') || entry.name.toLowerCase().endsWith('.theme.json'))
-          result.themeEntries.push(entry);
-        else projects.push(entry);
-      }
-      if (stop) result.failed.push(...untried(projects, stop));
-      else stop = await storeEntries(store, projects, now, result);
+      const sorted = sortEntries(file, entries);
+      result.themeEntries.push(...sorted.themes);
+      const created = new Map<string, ChartMeta>();
+      if (stop) result.failed.push(...untried(sorted.charts, stop));
+      else stop = await storeEntries(store, sorted.charts, now, result, created);
+      result.failed.push(...(await filing.restore(sorted.filing, created)));
     }
+    result.failed.push(...(await filing.finish()));
   } finally {
     if (result.created.length > 0)
       announceChartWrite(result.created[0].id, result.created[0].revision, location);

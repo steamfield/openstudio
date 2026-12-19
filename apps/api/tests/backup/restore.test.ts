@@ -5,6 +5,7 @@ import { createWriteStream } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import { join } from 'node:path';
 import { StoreFullError } from '@openstudio/library/errors';
+import { EXAMPLES_ID } from '@openstudio/library/projects';
 import { listMembers } from '../../src/accounts/users';
 import { createApp } from '../../src/app';
 import {
@@ -219,4 +220,34 @@ test('restore keeps an existing empty destination after ENOSPC mid-copy', async 
     ),
   );
   expect(await fs.readdir(folder)).toEqual([]);
+});
+
+test('a restored snapshot keeps projects, notes, archive state and chart assignments', async () => {
+  const { store, backups } = await fixture();
+  await store.put({ meta: { id: 'filed' }, body: chart('Filed') });
+  await store.put({ meta: { id: 'example' }, body: chart('Example') });
+  await store.put({ meta: { id: 'loose' }, body: chart('Loose') });
+  const schools = await store.projects.create({ name: 'Schools', note: 'Due Friday' });
+  const empty = await store.projects.create({ name: 'Next week' });
+  await store.projects.move('filed', schools.id);
+  await store.projects.move('example', EXAMPLES_ID);
+  await store.projects.update(schools.id, { archived: true });
+  const backup = await backups.take();
+
+  const target = join(await temp(), 'restored');
+  await restoreSnapshot(backup.path, target, { knownSchema: MIGRATIONS.length });
+  const restored = await createFileStore(target, { now: () => NOW });
+  try {
+    const filing = (await restored.list()).map(({ id, projectId }) => [id, projectId ?? null]);
+    expect([await restored.projects.list(), filing.sort()]).toEqual([
+      [empty, { ...schools, archived: true }],
+      [
+        ['example', EXAMPLES_ID],
+        ['filed', schools.id],
+        ['loose', null],
+      ],
+    ]);
+  } finally {
+    await restored.close();
+  }
 });

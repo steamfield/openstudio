@@ -1,4 +1,4 @@
-/** Exercises Back up all and Import projects for charts: downloads, imported counts, the Just imported links and filter, unreadable files, full stores and refused selections. */
+/** Exercises Back up all and Import projects for charts: downloads, project filing, imported counts, the Just imported links and filter, unreadable files, full stores and refused selections. */
 
 import { serializeProject } from '@openstudio/core/project';
 import { chartProject } from '@openstudio/core/test/generate/charts';
@@ -305,6 +305,47 @@ test('Back up all downloads a zip with ok charts, verbatim raw charts, and no de
   expect(rawEntry).toBeDefined();
   expect(JSON.parse(strFromU8(archive[studioEntry!])).spec.chrome.title).toBe(SAMPLE_TITLE);
   expect(strFromU8(archive[rawEntry!])).toBe(rawDamaged);
+});
+
+test('Back up all carries project filing, and importing the backup files the copies in a new project', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const sample = await idOf(SAMPLE_TITLE);
+  // The library has no project controls yet, so file the chart through the store the app uses.
+  const { store } = await openStore();
+  const schools = await store.projects.create({ name: 'Schools', note: 'Due Friday' });
+  await store.projects.move(sample, schools.id);
+
+  const downloads = captureBinaryDownloads();
+  await studio.getByRole('button', { name: 'Back up all', exact: true }).click();
+  await expect.poll(() => downloads.length).toBe(1);
+  const bytes = await downloads[0].bytes;
+  const entry = await sampleBackupName(studio);
+  expect(JSON.parse(strFromU8(unzipSync(bytes)['projects.json']))).toEqual({
+    format: 'openstudio-projects',
+    version: 1,
+    projects: [{ id: schools.id, name: 'Schools', note: 'Due Friday', archived: false }],
+    assignments: { [entry]: schools.id },
+  });
+
+  await uploadProjects(studio, [
+    new File([bytes.slice()], downloads[0].name, { type: 'application/zip' }),
+  ]);
+  await expect
+    .element(justImported(studio).getByText('Just imported 1 chart', { exact: true }))
+    .toBeVisible();
+  const projects = await store.projects.list();
+  const restored = projects.find(({ name }) => name === 'Schools (2)');
+  const filing = (await store.list()).map(({ id, projectId }) => [id, projectId]).sort();
+  expect([projects.map(({ name, note }) => [name, note]), filing]).toEqual([
+    [
+      ['Schools', 'Due Friday'],
+      ['Schools (2)', 'Due Friday'],
+    ],
+    [
+      [sample, schools.id],
+      [await idOf(SAMPLE_TITLE, [sample]), restored?.id],
+    ].sort(),
+  ]);
 });
 
 test('library refreshes title and edited time when another tab announces a library change', async () => {
