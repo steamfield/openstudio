@@ -31,14 +31,7 @@ test('lists built-ins and stored themes with their live chart usage', async () =
         await studio.getByRole('grid', { name: 'Themes', exact: true }).getByRole('row').elements()
       ).map((row) => row.textContent),
     )
-    .toEqual([
-      'ClarityBuilt in',
-      'BroadsheetBuilt in',
-      'WireBuilt in',
-      'High contrastBuilt in',
-      'Herald2 charts',
-      'Herald SportNo charts',
-    ]);
+    .toEqual([...builtInRows, 'Herald2 charts', 'Herald SportNo charts']);
   await expectNotices(studio, []);
 });
 test('a built-in opens read-only with every editing control disabled', async () => {

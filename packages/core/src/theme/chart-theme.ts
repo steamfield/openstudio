@@ -1,8 +1,14 @@
 /** A chart's relation to a theme: which theme it follows, applying one, and whether it is current. */
 
-import { adaptTheme, type ResolvedTheme, resolveTheme } from '@opendata-ai/openchart-core';
+import {
+  adaptTheme,
+  type ChartSpec,
+  type ResolvedTheme,
+  resolveTheme,
+} from '@opendata-ai/openchart-core';
 import { sameJson } from '../document';
 import type { StudioProject } from '../project';
+import { chartOf } from '../spec-kind';
 import { CLARITY_SNAPSHOT } from './built-in';
 import type { ChartTheme, ThemeInput } from './types';
 
@@ -17,13 +23,58 @@ export function chartTheme(project: StudioProject): ChartTheme {
     : (project.theme ?? {});
 }
 
+/** Removes a fixed mark color when changing the palette or switching color modes. */
+export function withoutMarkPaint(mark: ChartSpec['mark']): ChartSpec['mark'] {
+  if (typeof mark === 'string') return mark;
+  const next = { ...mark };
+  delete next.fill;
+  delete next.stroke;
+  if ('color' in next) delete next.color;
+  return next;
+}
+
+/** A theme replaces fixed paint and category palettes. Numeric and conditional colors encode data. */
+export function hasChartColorOverrides(chart: ChartSpec): boolean {
+  const { color } = chart.encoding;
+  const mark = chart.mark;
+  if (
+    typeof mark !== 'string' &&
+    (mark.fill !== undefined ||
+      mark.stroke !== undefined ||
+      ('color' in mark && mark.color !== undefined))
+  )
+    return true;
+  if (!color) return false;
+  if (!('field' in color)) return 'value' in color && !('condition' in color);
+  return (
+    (color.type === 'nominal' || color.type === 'ordinal') &&
+    (color.scale?.range !== undefined || color.scale?.scheme !== undefined)
+  );
+}
+
+function resetChartColors(chart: ChartSpec): ChartSpec {
+  if (!hasChartColorOverrides(chart)) return chart;
+  const encoding = { ...chart.encoding };
+  const { color } = encoding;
+  if (color && 'field' in color) {
+    if ((color.type === 'nominal' || color.type === 'ordinal') && color.scale) {
+      const { range: _range, scheme: _scheme, ...scale } = color.scale;
+      encoding.color = { ...color, scale };
+    }
+  } else if (color && !('condition' in color)) delete encoding.color;
+  const next = { ...chart };
+  next.mark = withoutMarkPaint(chart.mark);
+  next.encoding = encoding;
+  return next;
+}
+
 /**
- * The project with `theme.config` as its whole `spec.theme`, `theme.ref` naming the theme, its
- * dark mode kept, and `spec.watermark` set from `theme.footer.attribution`. A logo override
- * survives only when the incoming theme has a logo.
+ * Apply the theme snapshot, reference and attribution together, clearing author-set chart
+ * colors but keeping dark mode. A logo override survives only if the new theme has a logo.
  */
 export function withTheme(project: StudioProject, theme: ThemeInput): StudioProject {
-  let spec = project.spec;
+  const chart = chartOf(project.spec);
+  let spec = chart ? resetChartColors(chart) : project.spec;
   if (!theme.config.logo && spec.chrome?.logo !== undefined) {
     const { logo: _logo, ...chrome } = spec.chrome;
     const { chrome: _chrome, ...rest } = spec;
@@ -50,7 +101,7 @@ export const RENDERED_THEME_KEYS = [
   'logo',
 ] as const satisfies readonly (keyof ResolvedTheme)[];
 
-/** Compares resolved light and dark appearance, so sparse legacy Clarity stays current. */
+/** Compares resolved light and dark appearance, so the compact default stays current. */
 export function themeIsCurrent(project: StudioProject, theme: ThemeInput): boolean {
   const current = resolveTheme(project.spec.theme);
   const expected = resolveTheme(theme.config);

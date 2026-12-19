@@ -19,6 +19,10 @@ it('selects a theme by pointer and keyboard with the editor’s grid and row nam
     line: getComputedStyle(row).lineHeight,
     minHeight: getComputedStyle(row).minHeight,
   }).toEqual({ font: '13px', line: '18px', minHeight: '28px' });
+  const publications = ['Record', 'Weekly', 'Atlas', 'Ledger', 'Bulletin'].map((name) => ({
+    name,
+    selected: 'false',
+  }));
   const rows = () =>
     grid
       .getByRole('row')
@@ -32,6 +36,7 @@ it('selects a theme by pointer and keyboard with the editor’s grid and row nam
     { name: 'Broadsheet', selected: 'false' },
     { name: 'Wire', selected: 'false' },
     { name: 'High contrast', selected: 'false' },
+    ...publications,
   ]);
   await grid.getByRole('row', { name: 'Broadsheet', exact: true }).click();
   await expect
@@ -44,6 +49,7 @@ it('selects a theme by pointer and keyboard with the editor’s grid and row nam
     { name: 'Broadsheet', selected: 'false' },
     { name: 'Wire In use', selected: 'true' },
     { name: 'High contrast', selected: 'false' },
+    ...publications,
   ]);
   const more = grid.getByRole('button', { name: 'More for Clarity', exact: true });
   await expect.element(more).toHaveAttribute('aria-disabled', 'true');
@@ -53,5 +59,6 @@ it('selects a theme by pointer and keyboard with the editor’s grid and row nam
     { name: 'Broadsheet', selected: 'false' },
     { name: 'Wire In use', selected: 'true' },
     { name: 'High contrast', selected: 'false' },
+    ...publications,
   ]);
 });

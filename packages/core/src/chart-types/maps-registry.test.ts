@@ -1,5 +1,5 @@
 /** The choropleth chart type (RFC 08): its registry entry, `fits`, what `chartType.choose` builds from a table and a loaded geography, and how a map type is derived. */
-import { clarity, type DataRow, type GeoMapSpec } from '@opendata-ai/openchart-core';
+import type { DataRow, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { US_STATES, WORLD_COUNTRIES } from '../../test/fixtures/map-geographies';
 import {
@@ -17,6 +17,7 @@ import { REGION_KEY_FIELD, UNATTACHED_TOPOLOGY } from '../geography/types';
 import { columnInputSpec } from '../operations/columns';
 import { newProject, type StudioProject } from '../project';
 import { chartOf, mapOf } from '../spec-kind';
+import { CLARITY_SNAPSHOT } from '../theme/built-in';
 import { profileColumns } from './assign';
 import { choropleth, STATE_RATES_PASTED } from './maps.test-support';
 import { CHART_TYPES, chartTypeDef, GALLERY_GROUPS } from './registry';
@@ -25,7 +26,7 @@ import { suggestChartTypes } from './suggest';
 /** What a pasted table's spec carries into any chart built from it. */
 const PASTED_SETTINGS = {
   chrome: { title: 'What does your data show?' },
-  theme: clarity,
+  theme: CLARITY_SNAPSHOT,
   watermark: true,
 };
 
@@ -187,7 +188,7 @@ describe('chartType.choose with a map type', () => {
         tooltip,
       },
       chrome,
-      theme: clarity,
+      theme: CLARITY_SNAPSHOT,
       a11y: { description: 'Unemployment rate in four states.' },
     });
     const { project } = applied(run(bars, 'chartType.choose', CHOOSE_US_STATES));
@@ -201,7 +202,7 @@ describe('chartType.choose with a map type', () => {
         tooltip,
       },
       chrome,
-      theme: clarity,
+      theme: CLARITY_SNAPSHOT,
       a11y: { description: 'Unemployment rate in four states.' },
     });
   });

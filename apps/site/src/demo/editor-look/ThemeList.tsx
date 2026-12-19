@@ -48,11 +48,11 @@ export function ThemeList({ themes, selected, onSelect }: ThemeListProps) {
               }}
             >
               <td className="flex min-w-0 flex-1 items-center gap-2">
-                <span aria-hidden="true" className="flex h-4 w-8.5 shrink-0 gap-0.5">
-                  {theme.swatches.slice(0, 3).map((color, i) => (
+                <span aria-hidden="true" className="flex h-4 w-14.5 shrink-0 gap-0.5">
+                  {theme.swatches.slice(0, 6).map((color, i) => (
                     <span
                       key={`${i}-${color}`}
-                      className="h-4 w-2.5 shrink-0 border border-line"
+                      className="h-4 w-2 shrink-0 border border-line"
                       style={{ backgroundColor: color }}
                     />
                   ))}

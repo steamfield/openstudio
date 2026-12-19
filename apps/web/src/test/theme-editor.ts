@@ -107,12 +107,18 @@ export async function themeRows(studio: Awaited<ReturnType<typeof renderStudio>>
     await studio.getByRole('grid', { name: 'Themes', exact: true }).getByRole('row').elements()
   ).map((row) => row.textContent);
 }
-export const builtInRows = [
-  'ClarityBuilt in',
-  'BroadsheetBuilt in',
-  'WireBuilt in',
-  'High contrastBuilt in',
+export const builtInNames = [
+  'Clarity',
+  'Broadsheet',
+  'Wire',
+  'High contrast',
+  'Record',
+  'Weekly',
+  'Atlas',
+  'Ledger',
+  'Bulletin',
 ];
+export const builtInRows = builtInNames.map((name) => `${name}Built in`);
 export async function drop(
   studio: Awaited<ReturnType<typeof renderStudio>>,
   files: File[],

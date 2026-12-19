@@ -1,6 +1,6 @@
 /** Builds the project a new chart starts from, shared by the library and the editor's import. */
 
-import { clarity, type FieldMetadata } from '@opendata-ai/openchart-core';
+import type { FieldMetadata } from '@opendata-ai/openchart-core';
 import { tableUnits } from './chart-types/unit-defaults';
 import { type ImportedData, importDelimited } from './document';
 import { IDENTITY_KEY } from './import/table';
@@ -8,6 +8,7 @@ import { chartSnapshot } from './opendata/chart-result';
 import { newProject, parseProject, type StudioProject } from './project';
 import { isPercentFormat } from './reading/numbers';
 import { STARTER_TITLE } from './starter-title';
+import { CLARITY_SNAPSHOT } from './theme/built-in';
 import { withTheme } from './theme/chart-theme';
 import type { ThemeInput } from './theme/types';
 
@@ -48,7 +49,7 @@ function importedFields(imported: ImportedData): Record<string, FieldMetadata> {
 export function tableProject(imported: ImportedData, theme?: ThemeInput): StudioProject {
   const born = newProject({
     type: 'table',
-    theme: clarity,
+    theme: CLARITY_SNAPSHOT,
     watermark: true,
     mobileLayout: 'priority',
     rowKey: imported.key,

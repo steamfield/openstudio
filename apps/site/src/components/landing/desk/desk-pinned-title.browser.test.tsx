@@ -323,7 +323,7 @@ describe('the pinned hero chart', () => {
     await userEvent.click(desk.getByRole('button', { name: 'Grouped column' }));
     await expect
       .poll(pinnedSeen)
-      .toEqual({ chart: description('Bar'), colors: colorMap('Amazon') });
+      .toEqual({ chart: description('Bar'), colors: colorMap('Amazon', 'bar') });
     scrollTabsTo(desk, 284);
     await expect.element(pinnedChart()).not.toBeVisible();
     await userEvent.click(desk.getByRole('tab', { name: 'Refine' }));
@@ -332,11 +332,15 @@ describe('the pinned hero chart', () => {
     await userEvent.click(
       desk.getByRole('group', { name: 'Highlight' }).getByText('Amazon', { exact: true }),
     );
-    await expect.poll(pinnedSeen).toEqual({ chart: description('Bar'), colors: colorMap() });
+    await expect
+      .poll(pinnedSeen)
+      .toEqual({ chart: description('Bar'), colors: colorMap(undefined, 'bar') });
     await userEvent.click(
       desk.getByRole('group', { name: 'Highlight' }).getByText('Apple', { exact: true }),
     );
-    await expect.poll(pinnedSeen).toEqual({ chart: description('Bar'), colors: colorMap('Apple') });
+    await expect
+      .poll(pinnedSeen)
+      .toEqual({ chart: description('Bar'), colors: colorMap('Apple', 'bar') });
   });
 
   test('the inspector-edge pin leaves controls and scroll untouched with the same bar-to-tab gap as before its first mount', async () => {

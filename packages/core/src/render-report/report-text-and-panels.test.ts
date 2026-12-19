@@ -219,11 +219,41 @@ it.each(['line', 'area', 'line with points', 'area with points'] as const)(
     const chartSize: ReportSize = { id: 'chart', width: 768, height: 480 };
     const report = renderReport(newProject(spec), [chartSize]);
     const series = [
-      { name: 'Amazon', color: '#0f766e', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
-      { name: 'Apple', color: '#52525b', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
-      { name: 'Alphabet', color: '#78716c', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
-      { name: 'Microsoft', color: '#64748b', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
-      { name: 'Meta', color: '#71717a', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
+      {
+        name: 'Amazon',
+        color: type === 'line' ? '#1f6afc' : '#005f9a',
+        marks: 6,
+        labelsDrawn: 1,
+        labelsHidden: 0,
+      },
+      {
+        name: 'Apple',
+        color: type === 'line' ? '#960000' : '#be0600',
+        marks: 6,
+        labelsDrawn: 1,
+        labelsHidden: 0,
+      },
+      {
+        name: 'Alphabet',
+        color: type === 'line' ? '#00754d' : '#00a282',
+        marks: 6,
+        labelsDrawn: 1,
+        labelsHidden: 0,
+      },
+      {
+        name: 'Microsoft',
+        color: type === 'line' ? '#a00eb2' : '#d447d2',
+        marks: 6,
+        labelsDrawn: 1,
+        labelsHidden: 0,
+      },
+      {
+        name: 'Meta',
+        color: type === 'line' ? '#966e00' : '#c08400',
+        marks: 6,
+        labelsDrawn: 1,
+        labelsHidden: 0,
+      },
     ];
     expect({ series: report.sizes[0].series, legend: report.sizes[0].legend }).toEqual({
       series,
@@ -251,7 +281,7 @@ it.each(['legend', 'both', 'facet'] as const)(
     if (variant === 'facet') spec.encoding.facet = { field: 'company', type: 'nominal' };
     const report = renderReport(newProject(spec), [size]);
     const names = ['Amazon', 'Apple', 'Alphabet', 'Microsoft', 'Meta'];
-    const colors = ['#0f766e', '#52525b', '#78716c', '#64748b', '#71717a'];
+    const colors = ['#1f6afc', '#960000', '#00754d', '#a00eb2', '#966e00'];
     expect({ series: report.sizes[0].series, legend: report.sizes[0].legend }).toEqual({
       series: (variant === 'facet' ? [...names].sort() : names).map((name) => ({
         name,

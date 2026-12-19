@@ -9,7 +9,11 @@ import { operations } from './registry';
 import { OperationInputError, OperationRefusedError } from './types';
 
 const context = { now: () => 0, newId: () => 'id-1' };
-const project = { ...newProject(revenueSpec), theme: { darkMode: 'force' } };
+const overridden = structuredClone(revenueSpec);
+const color = overridden.encoding.color;
+if (!color || !('field' in color) || !color.scale) throw new Error('Missing sample colors');
+color.scale.range = ['#124567', '#abcd12', '#336655', '#aaaabb', '#009999'];
+const project = { ...newProject(overridden), theme: { darkMode: 'force' } };
 const herald: ThemeInput = {
   id: 'herald',
   name: 'Herald',
@@ -18,6 +22,29 @@ const herald: ThemeInput = {
 };
 
 describe('theme.apply', () => {
+  it('clears a single mark color and leaves the line settings and quantitative palette alone', () => {
+    const spec = structuredClone(revenueSpec);
+    spec.mark = { type: 'line', strokeWidth: 4, stroke: '#112233' };
+    spec.encoding.color = { field: 'revenue', type: 'quantitative', scale: { scheme: 'blue' } };
+    const original = newProject(spec);
+    expect(
+      applyOperation(original, { name: 'theme.apply', input: { theme: herald } }, context),
+    ).toEqual({
+      ok: true,
+      label: 'Apply theme “Herald”',
+      project: {
+        ...original,
+        theme: { ref: { id: 'herald', name: 'Herald' } },
+        spec: {
+          ...spec,
+          mark: { type: 'line', strokeWidth: 4 },
+          theme: herald.config,
+          watermark: false,
+        },
+      },
+    });
+  });
+
   it('applies a resolved theme with its label and keeps forced dark mode', () => {
     expect(
       applyOperation(project, { name: 'theme.apply', input: { theme: herald } }, context),
@@ -26,7 +53,7 @@ describe('theme.apply', () => {
       project: {
         ...project,
         theme: { darkMode: 'force', ref: { id: 'herald', name: 'Herald' } },
-        spec: { ...project.spec, theme: { fonts: { family: 'Herald' } }, watermark: false },
+        spec: { ...revenueSpec, theme: { fonts: { family: 'Herald' } }, watermark: false },
       },
       label: 'Apply theme “Herald”',
     });
@@ -58,7 +85,12 @@ describe('theme.apply', () => {
       project: {
         ...current,
         theme: { ...current.theme, ref: { id: 'herald', name: 'Herald' } },
-        spec: { ...current.spec, theme: branded.config, watermark: false },
+        spec: {
+          ...current.spec,
+          encoding: revenueSpec.encoding,
+          theme: branded.config,
+          watermark: false,
+        },
       },
       label: 'Apply theme “Herald”',
     });
@@ -78,7 +110,7 @@ describe('theme.apply', () => {
       project: {
         ...current,
         theme: { ...current.theme, ref: { id: 'herald', name: 'Herald' } },
-        spec: { ...project.spec, theme: herald.config, watermark: false },
+        spec: { ...revenueSpec, theme: herald.config, watermark: false },
       },
       label: 'Apply theme “Herald”',
     });
@@ -96,7 +128,7 @@ describe('theme.apply', () => {
       project: {
         ...current,
         theme: { ...current.theme, ref: { id: 'herald', name: 'Herald' } },
-        spec: { ...spec, theme: herald.config, watermark: false },
+        spec: { ...spec, encoding: revenueSpec.encoding, theme: herald.config, watermark: false },
       },
       label: 'Apply theme “Herald”',
     });

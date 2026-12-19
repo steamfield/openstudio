@@ -32,6 +32,8 @@ export interface GridListProps<T extends { id: string; name: string }> {
   /** Disabled rows cannot be selected or acted on. */
   disabledKeys?: Iterable<string>;
   onSelectionChange: (key: string) => void;
+  /** Pressing the selected row can restore its defaults. */
+  onReselect?: () => void;
   /** The row's content, including its full accessible name. */
   renderRow: (item: T) => ReactNode;
   /** The row's More menu; no More button when absent or empty. Its label is "More for <name>". */
@@ -82,6 +84,7 @@ export function GridList<T extends { id: string; name: string }>({
   selectedKey,
   disabledKeys,
   onSelectionChange,
+  onReselect,
   renderRow,
   rowMenu,
 }: GridListProps<T>): JSX.Element {
@@ -94,7 +97,7 @@ export function GridList<T extends { id: string; name: string }>({
       <AriaGridList
         aria-labelledby={labelId}
         items={items}
-        dependencies={[renderRow, rowMenu]}
+        dependencies={[renderRow, rowMenu, selectedKey, onReselect]}
         disabledKeys={disabledKeys}
         selectionMode="single"
         disallowEmptySelection
@@ -111,6 +114,7 @@ export function GridList<T extends { id: string; name: string }>({
           return (
             <GridListItem
               id={item.id}
+              onPress={item.id === selectedKey ? onReselect : undefined}
               render={(props) => (
                 <RowWithMenuFocus
                   {...props}

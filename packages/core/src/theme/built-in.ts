@@ -1,4 +1,4 @@
-/** The built-ins pin OpenChart 10.0.0-rc.1's config settings, including both color schemes. */
+/** Built-in chart themes pin their light and dark settings independently of engine defaults. */
 import { mergeThemeConfig, type ThemeConfig } from '@opendata-ai/openchart-core';
 import type { StudioTheme } from './types';
 
@@ -10,9 +10,26 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-/** The deprecated preset stays exact for legacy chart detection. */
-export const CLARITY_SNAPSHOT: Readonly<ThemeConfig> = deepFreeze({
+// Each row is one series. Lines also color endpoint text, so light mode uses darker
+// ink there than on large fills. On dark paper the same ink works for both.
+function palette(...rows: [line: string, dark: string, fill?: string][]) {
+  return {
+    categorical: rows.map(([light, dark]) => ({ light, dark })),
+    categoricalFill: rows.map(([line, dark, fill]) => ({ light: fill ?? line, dark })),
+  };
+}
+
+/** The compact default stored on new charts and samples. */
+export const CLARITY_SNAPSHOT = deepFreeze({
   colors: {
+    ...palette(
+      ['#1f6afc', '#0098ec', '#005f9a'],
+      ['#960000', '#ff6253', '#be0600'],
+      ['#00754d', '#49e6a3', '#00a282'],
+      ['#a00eb2', '#feacff', '#d447d2'],
+      ['#966e00', '#ffea63', '#c08400'],
+      ['#26303d', '#b9c0c6', '#222320'],
+    ),
     background: {
       light: '#ffffff',
       dark: '#09090b',
@@ -30,63 +47,11 @@ export const CLARITY_SNAPSHOT: Readonly<ThemeConfig> = deepFreeze({
       },
     },
   },
-});
+} satisfies ThemeConfig);
 
 /** Explicit settings shared by every built-in; these do not follow future engine defaults. */
 const SHARED_CONFIG: ThemeConfig = {
   colors: {
-    categorical: [
-      {
-        light: '#0066a7',
-        dark: '#75c2f2',
-      },
-      {
-        light: '#9b6d1d',
-        dark: '#fecf7e',
-      },
-      {
-        light: '#0b4c39',
-        dark: '#1f9a7c',
-      },
-      {
-        light: '#83628d',
-        dark: '#f8d6fa',
-      },
-      {
-        light: '#4d5c1d',
-        dark: '#9bb272',
-      },
-      {
-        light: '#6e1957',
-        dark: '#af639d',
-      },
-    ],
-    categoricalFill: [
-      {
-        light: '#2278ae',
-        dark: '#67b6e7',
-      },
-      {
-        light: '#b08652',
-        dark: '#fcc48e',
-      },
-      {
-        light: '#06593f',
-        dark: '#449171',
-      },
-      {
-        light: '#987e9c',
-        dark: '#eacff5',
-      },
-      {
-        light: '#5a6725',
-        dark: '#9aa35d',
-      },
-      {
-        light: '#6c345b',
-        dark: '#a16691',
-      },
-    ],
     sequential: {
       blue: [
         { light: '#e2eff5', dark: '#d4e9f5' },
@@ -282,9 +247,10 @@ const SHARED_CONFIG: ThemeConfig = {
 };
 /**
  * OpenChart's default headline face. A theme that names `fonts.family` draws its headline in that
- * family, so Clarity names this one; the other built-ins keep their headline in their own family.
+ * family unless the theme supplies a separate headline face.
  */
 const CLARITY_CONFIG = mergeThemeConfig(SHARED_CONFIG, {
+  colors: CLARITY_SNAPSHOT.colors,
   chrome: {
     title: {
       fontFamily:
@@ -292,60 +258,17 @@ const CLARITY_CONFIG = mergeThemeConfig(SHARED_CONFIG, {
     },
   },
 });
+
 const BROADSHEET_CONFIG = mergeThemeConfig(SHARED_CONFIG, {
   colors: {
-    categorical: [
-      {
-        light: '#1d5f8a',
-        dark: '#5e9fd6',
-      },
-      {
-        light: '#e3120b',
-        dark: '#f4655a',
-      },
-      {
-        light: '#7fb0d3',
-        dark: '#93c2e2',
-      },
-      {
-        light: '#e0a63b',
-        dark: '#e0b267',
-      },
-      {
-        light: '#3a8a6e',
-        dark: '#4fb093',
-      },
-      {
-        light: '#8c8680',
-        dark: '#9aa1a8',
-      },
-    ],
-    categoricalFill: [
-      {
-        light: '#3b7097',
-        dark: '#80b5e3',
-      },
-      {
-        light: '#ee493a',
-        dark: '#ec5b50',
-      },
-      {
-        light: '#97c2e2',
-        dark: '#acd3eb',
-      },
-      {
-        light: '#efbb64',
-        dark: '#c6ad55',
-      },
-      {
-        light: '#579a81',
-        dark: '#5bd2ac',
-      },
-      {
-        light: '#9e9893',
-        dark: '#b4b9bf',
-      },
-    ],
+    ...palette(
+      ['#10547e', '#80afe6', '#1c5d87'],
+      ['#bc322d', '#fe7462', '#bd3028'],
+      ['#09836c', '#54db99', '#3f9b7d'],
+      ['#a46600', '#ffd36b', '#b58010'],
+      ['#601c4e', '#ce86ae', '#641f51'],
+      ['#52473d', '#d5d1d2', '#605349'],
+    ),
     background: {
       light: '#fffdf9',
       dark: '#12181f',
@@ -438,6 +361,14 @@ const BROADSHEET_CONFIG = mergeThemeConfig(SHARED_CONFIG, {
 // Wire uses 12px axis labels to meet the engine's Publish check.
 const WIRE_CONFIG = mergeThemeConfig(SHARED_CONFIG, {
   colors: {
+    ...palette(
+      ['#005b4e', '#23c5bc', '#00675b'],
+      ['#c74e05', '#ff9142', '#d75814'],
+      ['#403971', '#9298fd', '#3d3b72'],
+      ['#bb4777', '#ec5a8e', '#ca4f84'],
+      ['#6b7b43', '#bde37b', '#82924f'],
+      ['#237ca9', '#a5daff', '#5095c0'],
+    ),
     background: {
       light: '#ffffff',
       dark: '#0a0a0a',
@@ -510,60 +441,170 @@ const WIRE_CONFIG = mergeThemeConfig(SHARED_CONFIG, {
   },
   borderRadius: 2,
 });
+// Publication styles use the bundled faces, including in offline exports.
+type Ink = { light: string; dark: string };
+
+function publication({
+  colors,
+  paper,
+  ink,
+  axis,
+  gridline,
+  family,
+  headline = family,
+  size,
+  weight,
+  padding,
+  rule = null,
+}: {
+  colors: ReturnType<typeof palette>;
+  paper: Ink;
+  ink: Ink;
+  axis: Ink;
+  gridline: Ink;
+  family: string;
+  headline?: string;
+  size: number;
+  weight: 600 | 700 | 800;
+  padding: number;
+  rule?: ThemeConfig['rule'];
+}) {
+  return mergeThemeConfig(SHARED_CONFIG, {
+    colors: {
+      ...colors,
+      background: paper,
+      text: ink,
+      axis,
+      gridline,
+      gridlineZero: axis,
+      annotationPlate: paper,
+      annotationMarkerFill: paper,
+      annotationText: axis,
+    },
+    fonts: { family, sizes: { title: size } },
+    spacing: { padding, chromeToChart: padding },
+    chrome: {
+      eyebrow: { color: rule?.color ?? colors.categorical[0], fontWeight: 700 },
+      title: { fontFamily: headline, fontSize: size, fontWeight: weight, color: ink },
+      subtitle: { color: axis },
+      source: { color: axis },
+      byline: { color: axis },
+      footer: { color: axis },
+    },
+    rule,
+    borderRadius: 0,
+  });
+}
+
+const RECORD_CONFIG = publication({
+  colors: palette(
+    ['#1179bb', '#63c0ff', '#1189d0'],
+    ['#cd2035', '#fa6b6d', '#c01819'],
+    ['#1e5510', '#93cea8', '#2f674f'],
+    ['#a66700', '#ffd371', '#bd8108'],
+    ['#753c8a', '#b27ac3', '#7b4696'],
+    ['#555555', '#ada8b7', '#4e4a60'],
+  ),
+  paper: { light: '#ffffff', dark: '#151515' },
+  ink: { light: '#121212', dark: '#f7f7f7' },
+  axis: { light: '#555555', dark: '#c0c0c0' },
+  gridline: { light: '#e4e4e4', dark: '#383838' },
+  family: '"Libre Franklin", Arial, sans-serif',
+  headline: '"Source Serif 4", Georgia, serif',
+  size: 30,
+  weight: 700,
+  padding: 20,
+});
+
+const WEEKLY_CONFIG = publication({
+  colors: palette(
+    ['#004782', '#4fbcf6', '#005990'],
+    ['#b30032', '#ff6f76', '#dc464c'],
+    ['#007951', '#a6ebc4', '#00928e'],
+    ['#8f6000', '#ffd456', '#a87800'],
+    ['#5a1c4e', '#ca7db5', '#5a1d55'],
+    ['#59646e', '#cacee0', '#4a5352'],
+  ),
+  paper: { light: '#e9edf0', dark: '#11212d' },
+  ink: { light: '#0c0c0c', dark: '#f8fbfc' },
+  axis: { light: '#3f5661', dark: '#bdcfd7' },
+  gridline: { light: '#b7c6cf', dark: '#3f5661' },
+  family: '"Source Sans 3", Arial, sans-serif',
+  size: 27,
+  weight: 800,
+  padding: 16,
+  rule: { color: { light: '#d62926', dark: '#ff7168' }, width: 44, thickness: 5 },
+});
+
+const ATLAS_CONFIG = publication({
+  colors: palette(
+    ['#536492', '#9baffa', '#495e8a'],
+    ['#c1503e', '#ff9480', '#c4523e'],
+    ['#00837b', '#04a9a5', '#199088'],
+    ['#935cbf', '#f8a7dc', '#b96fc5'],
+    ['#18470f', '#709b3a', '#124109'],
+    ['#9d6b00', '#fdd96c', '#b27e02'],
+  ),
+  paper: { light: '#ffffff', dark: '#131c2b' },
+  ink: { light: '#2d2e2d', dark: '#f1f4fa' },
+  axis: { light: '#5b5b5b', dark: '#bdc6d2' },
+  gridline: { light: '#dddddd', dark: '#394354' },
+  family: '"Open Sans", Arial, sans-serif',
+  headline: '"Playfair Display", Georgia, serif',
+  size: 28,
+  weight: 600,
+  padding: 24,
+});
+
+const LEDGER_CONFIG = publication({
+  colors: palette(
+    ['#0a4b8f', '#90bcff', '#04549b'],
+    ['#a62151', '#fe7498', '#ae2f5b'],
+    ['#007b76', '#59e5d7', '#169392'],
+    ['#a45b00', '#ffbc5e', '#ad6409'],
+    ['#54265e', '#b57ac2', '#552561'],
+    ['#746f3b', '#b4b976', '#78733e'],
+  ),
+  paper: { light: '#fff1e5', dark: '#241e1b' },
+  ink: { light: '#33302e', dark: '#fff1e5' },
+  axis: { light: '#60534b', dark: '#d8c9ba' },
+  gridline: { light: '#cec6b9', dark: '#574b42' },
+  family: '"IBM Plex Sans", Arial, sans-serif',
+  headline: 'Lora, Georgia, serif',
+  size: 25,
+  weight: 600,
+  padding: 18,
+});
+
+const BULLETIN_CONFIG = publication({
+  colors: palette(
+    ['#0f7e9f', '#5fd1fb', '#007090'],
+    ['#a66700', '#ffbe3d', '#bf7c00'],
+    ['#89204e', '#e87cac', '#8a204b'],
+    ['#537f52', '#74c58d', '#2ba07a'],
+    ['#20264f', '#9c96f9', '#1f2852'],
+    ['#b22825', '#fc754f', '#c33a27'],
+  ),
+  paper: { light: '#ffffff', dark: '#141c22' },
+  ink: { light: '#222222', dark: '#ffffff' },
+  axis: { light: '#444444', dark: '#c4cdd3' },
+  gridline: { light: '#cbcbcb', dark: '#43515a' },
+  family: 'Roboto, Arial, sans-serif',
+  size: 29,
+  weight: 800,
+  padding: 14,
+});
+
 const HIGH_CONTRAST_CONFIG = mergeThemeConfig(SHARED_CONFIG, {
   colors: {
-    categorical: [
-      {
-        light: '#000000',
-        dark: '#ffffff',
-      },
-      {
-        light: '#447744',
-        dark: '#447744',
-      },
-      {
-        light: '#ff0000',
-        dark: '#ff0000',
-      },
-      {
-        light: '#9977ff',
-        dark: '#9977ff',
-      },
-      {
-        light: '#0044ff',
-        dark: '#0044ff',
-      },
-      {
-        light: '#ff4499',
-        dark: '#ff4499',
-      },
-    ],
-    categoricalFill: [
-      {
-        light: '#000000',
-        dark: '#ffffff',
-      },
-      {
-        light: '#447744',
-        dark: '#447744',
-      },
-      {
-        light: '#ff0000',
-        dark: '#ff0000',
-      },
-      {
-        light: '#9977ff',
-        dark: '#9977ff',
-      },
-      {
-        light: '#0044ff',
-        dark: '#0044ff',
-      },
-      {
-        light: '#ff4499',
-        dark: '#ff4499',
-      },
-    ],
+    ...palette(
+      ['#000000', '#ffffff'],
+      ['#0044cf', '#4b97fb'],
+      ['#bb4f00', '#ffd137'],
+      ['#007c6c', '#17c6a2'],
+      ['#9357c8', '#daa4ff'],
+      ['#d81e6b', '#ff5781'],
+    ),
     text: {
       light: '#000000',
       dark: '#ffffff',
@@ -623,6 +664,11 @@ export const BUILT_IN_THEMES: readonly StudioTheme[] = [
   { id: 'broadsheet', name: 'Broadsheet', config: BROADSHEET_CONFIG },
   { id: 'wire', name: 'Wire', config: WIRE_CONFIG },
   { id: 'high-contrast', name: 'High contrast', config: HIGH_CONTRAST_CONFIG },
+  { id: 'studio-record', name: 'Record', config: RECORD_CONFIG },
+  { id: 'studio-weekly', name: 'Weekly', config: WEEKLY_CONFIG },
+  { id: 'studio-atlas', name: 'Atlas', config: ATLAS_CONFIG },
+  { id: 'studio-ledger', name: 'Ledger', config: LEDGER_CONFIG },
+  { id: 'studio-bulletin', name: 'Bulletin', config: BULLETIN_CONFIG },
 ].map((theme) => {
   if (!theme.config) throw new Error('A built-in theme must have a config.');
   return {

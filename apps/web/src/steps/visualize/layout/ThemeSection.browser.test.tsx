@@ -1,6 +1,6 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import { newProject } from '@openstudio/core/project';
-import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
+import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import type { StudioTheme } from '@openstudio/core/theme/types';
@@ -8,6 +8,7 @@ import { openDB } from 'idb';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { RENDERED_DOWNLOAD, SAMPLE_TITLE } from '../../../test/document-menu';
 import { renderStudio } from '../../../test/studio';
+import { builtInNames } from '../../../test/theme-editor';
 import { expectTooltip } from '../../../test/tooltip';
 import { goToStep, preview } from '../../../test/visualize-step';
 
@@ -40,7 +41,7 @@ test('Layout lists the complete built-in and stored themes with their notes', as
       .getByRole('row')
       .elements()
       .map((row) => row.textContent),
-  ).toEqual(['ClarityIn use', 'Broadsheet', 'Wire', 'High contrast', 'HeraldYours', 'ZuluYours']);
+  ).toEqual(['ClarityIn use', ...builtInNames.slice(1), 'HeraldYours', 'ZuluYours']);
   const herald = list.getByRole('row', { name: 'Herald Yours', exact: true });
   const name = (
     await herald.getByText('Herald', { exact: true }).findElement()
@@ -137,9 +138,12 @@ test('Use for new charts refreshes default notes and keeps the edit menu', async
       list.getByRole('row', { name: 'Clarity In use · Default for new charts', exact: true }),
     )
     .toBeVisible();
-  await list
-    .getByRole('row', { name: 'Clarity In use · Default for new charts', exact: true })
-    .click();
+  // Focus without applying the palette to the sample's custom series.
+  (
+    list
+      .getByRole('row', { name: 'Clarity In use · Default for new charts', exact: true })
+      .element() as HTMLElement
+  ).focus();
   await studio.userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowRight}');
   await expect
     .element(list.getByRole('button', { name: 'More for Wire', exact: true }))
@@ -205,7 +209,7 @@ test('a missing saved default gives no row a default note', async () => {
         .elements()
         .map((row) => row.textContent),
     )
-    .toEqual(['ClarityIn use', 'Broadsheet', 'Wire', 'High contrast']);
+    .toEqual(['ClarityIn use', ...builtInNames.slice(1)]);
 });
 
 test.each(['QuotaExceededError', 'UnknownError'])(
@@ -256,14 +260,11 @@ test.each(['QuotaExceededError', 'UnknownError'])(
   },
 );
 
-test('the Refine series color note appears only after a series color is set', async () => {
-  const unpinned = structuredClone(revenueSpec);
-  const color = unpinned.encoding.color;
-  if (color && 'field' in color) delete color.scale;
-  const studio = await renderStudio({ hash: '#/visualize/layout', project: newProject(unpinned) });
+test('choosing the current theme replaces a Refine color and Undo restores it', async () => {
+  const studio = await renderStudio({ hash: '#/visualize/layout' });
   const note = studio
     .getByRole('tabpanel')
-    .getByText('Series colors set in Refine stay as they are.', { exact: true });
+    .getByText('Choosing a theme replaces custom chart colors.', { exact: true });
   await expect.element(studio.getByRole('grid', { name: 'Theme', exact: true })).toBeVisible();
   await expect.element(note).not.toBeInTheDocument();
   await studio.getByRole('tab', { name: 'Refine', exact: true }).click();
@@ -271,7 +272,18 @@ test('the Refine series color note appears only after a series color is set', as
   await studio.userEvent.keyboard('{Enter}');
   await studio.getByRole('tab', { name: 'Layout', exact: true }).click();
   await expect.element(note).toBeVisible();
-  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await studio.getByRole('row', { name: 'Clarity In use', exact: true }).click();
+  await expect.element(note).not.toBeInTheDocument();
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toHaveAccessibleDescription('Apply theme “Clarity”');
+  await studio.getByRole('tab', { name: 'Refine', exact: true }).click();
+  const amazon = studio.getByRole('textbox', { name: 'Amazon color', exact: true });
+  await expect.element(amazon).toHaveValue('#1f6afc');
+  await undo.click();
+  await expect.element(amazon).toHaveValue('#123456');
+  await studio.getByRole('tab', { name: 'Layout', exact: true }).click();
+  await expect.element(note).toBeVisible();
+  await undo.click();
   await expect.element(note).not.toBeInTheDocument();
 });
 
@@ -288,7 +300,7 @@ test('built-in themes remain available while the stored themes and default are l
         .getByRole('row')
         .elements()
         .map((row) => row.textContent),
-    ).toEqual(['ClarityIn use', 'Broadsheet', 'Wire', 'High contrast']);
+    ).toEqual(['ClarityIn use', ...builtInNames.slice(1)]);
     await expect
       .element(list.getByRole('row', { name: 'Clarity In use', exact: true }))
       .toHaveAttribute('aria-selected', 'true');
@@ -302,11 +314,5 @@ test('built-in themes remain available while the stored themes and default are l
       .getByRole('row')
       .elements()
       .map((row) => row.textContent),
-  ).toEqual([
-    'ClarityIn use · Default for new charts',
-    'Broadsheet',
-    'Wire',
-    'High contrast',
-    'HeraldYours',
-  ]);
+  ).toEqual(['ClarityIn use · Default for new charts', ...builtInNames.slice(1), 'HeraldYours']);
 });

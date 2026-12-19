@@ -76,16 +76,18 @@ it('lists built-ins in their fixed order then stored themes by name with light s
   expect(listing.failed).toBe(false);
   expect(listing.themes.map(({ id }) => id)).toEqual([...BUILT_IN_IDS, 'alpha', 'zulu']);
   expect(
-    listing.themes.slice(0, 4).map(({ builtIn, selectable, unreadable, theme }) => ({
-      builtIn,
-      selectable,
-      unreadable,
-      theme,
-    })),
+    listing.themes
+      .slice(0, BUILT_IN_IDS.length)
+      .map(({ builtIn, selectable, unreadable, theme }) => ({
+        builtIn,
+        selectable,
+        unreadable,
+        theme,
+      })),
   ).toEqual(
     BUILT_IN_THEMES.map((theme) => ({ builtIn: true, selectable: true, unreadable: null, theme })),
   );
-  expect(listing.themes.slice(4)).toEqual(
+  expect(listing.themes.slice(BUILT_IN_IDS.length)).toEqual(
     [alpha, zulu].map((theme) => ({
       id: theme.id,
       name: theme.name,
@@ -93,7 +95,7 @@ it('lists built-ins in their fixed order then stored themes by name with light s
       selectable: true,
       unreadable: null,
       theme,
-      swatches: ['#112233', '#445566', '#778899'],
+      swatches: ['#112233', '#445566', '#778899', '#aabbcc'],
     })),
   );
   expect(error.mock.calls).toEqual([]);
@@ -108,7 +110,7 @@ it.each(['damaged', 'newer'] as const)(
     await seed(factory, theme, status === 'damaged' ? '{invalid' : '{"version":2}');
     const first = await listThemes(store);
     expect(await listThemes(store)).toEqual(first);
-    expect(first.themes.slice(4)).toEqual([
+    expect(first.themes.slice(BUILT_IN_IDS.length)).toEqual([
       {
         id: theme.id,
         name: theme.name,

@@ -5,6 +5,7 @@ import { encodingRows } from '../composition';
 import { highlightOf } from '../refine/color-controls';
 import { colorTargetNoun } from '../refine/orientation';
 import { categoryField, withSeriesColor } from '../series-style';
+import { withoutMarkPaint } from '../theme/chart-theme';
 import { checkedEncoding } from './refine-chart-spec';
 import { OperationRefusedError } from './types';
 
@@ -17,15 +18,6 @@ export function withCategoryColor(chart: ChartSpec): ChartSpec {
     ...chart.encoding,
     color: { field, type: 'nominal', legend: null },
   });
-}
-
-function withoutMarkPaint(mark: ChartSpec['mark']): ChartSpec['mark'] {
-  if (typeof mark === 'string') return mark;
-  const next = { ...mark };
-  delete next.fill;
-  delete next.stroke;
-  if ('color' in next) delete next.color;
-  return next;
 }
 
 /** Sets a named palette or restores the theme palette. @throws OperationRefusedError When no color field exists or observations cannot be drawn. @throws Error When transforms fail. */

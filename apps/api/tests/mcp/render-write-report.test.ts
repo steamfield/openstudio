@@ -122,7 +122,7 @@ test('create_chart inherits the measured report and PNG from writeResult', async
       'title: "Created"; 1 line',
       'x axis: "0", "0.5", "1", "1.5", "2", "2.5", "3", "3.5", "4"',
       'y axis: "A", "B"',
-      'Series "Series" #2278ae: 2 marks; labels 2 drawn, 0 hidden',
+      'Series "Series" #005f9a: 2 marks; labels 2 drawn, 0 hidden',
       'Legend: none',
       'Checks: none',
       '',
@@ -130,7 +130,7 @@ test('create_chart inherits the measured report and PNG from writeResult', async
       'title: "Created"; 1 line',
       'x axis: "0", "2", "4"',
       'y axis: "A", "B"',
-      'Series "Series" #2278ae: 2 marks; labels 2 drawn, 0 hidden',
+      'Series "Series" #005f9a: 2 marks; labels 2 drawn, 0 hidden',
       'Legend: none',
       'Checks: none',
     ].join('\n');

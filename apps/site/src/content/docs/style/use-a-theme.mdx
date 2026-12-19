@@ -3,7 +3,7 @@ title: Use a theme
 description: Give your chart a built-in theme, choose light or dark output, and format numbers and dates for your readers.
 section: style
 order: 1
-updated: 2026-12-07
+updated: 2026-12-19
 ---
 
 import Walkthrough from '../../../components/docs/Walkthrough.astro';
@@ -17,9 +17,23 @@ Give your chart a consistent look with a theme, a set of fonts, colors, spacing,
 
 ## Choose a theme for your chart
 
-Open **Visualize**, then **Layout**. Pick from **Clarity**, **Broadsheet**, **Wire** and **High contrast**, or a theme you've added to this browser. **In use** marks the chart's current theme. Select another row to apply it; **Undo** takes it back.
+Open **Visualize**, then **Layout**. **In use** marks the chart's current theme. Choose a built-in theme or one you've saved. The swatches show the first six series colors in light mode.
 
-Colors you've set for individual series in **Refine** stay as they are when you change themes. To make your desk's own fonts, colors and logo available together, follow [Make your house theme](/docs/style/make-your-house-theme/).
+| Theme | What to expect |
+| --- | --- |
+| Clarity | The default for new charts, with a bold headline and distinct blue, red, green, purple, ochre and slate lines |
+| Broadsheet | Serif type throughout, warm paper and a short red rule |
+| Wire | Compact labels and tight spacing for small charts |
+| High contrast | Black or white text, strong gridlines and vivid colors |
+| Record | A large newspaper headline, fine rules and blue and red lines |
+| Weekly | A red rule, bold sans serif title and cool gray background |
+| Atlas | A Playfair Display title, generous margins and muted blue and rust |
+| Ledger | A salmon background with navy and raspberry marks |
+| Bulletin | A heavy sans serif headline with teal and amber marks |
+
+Selecting a theme replaces individual colors and category palettes set in **Refine**. Select **In use** again to restore the current theme's colors. **Undo** brings back your previous colors and theme together. Highlights, line styles and numeric color scales stay in place.
+
+To make your desk's own fonts, colors and logo available together, follow [Make your house theme](/docs/style/make-your-house-theme/).
 
 Open a theme's **More** menu and choose **Use for new charts** to make it the default for charts you create from then on. **Edit theme** opens that theme for editing.
 
@@ -48,7 +62,7 @@ Use **Include [OpenChart](https://openchart.steamfield.io) attribution** in **Fo
 | "Theme updated" | Your chart has an older copy of its theme | Press **Apply theme update**, or keep the chart's current look |
 | "Theme not in this browser" | An imported chart uses a theme you haven't added here | Press **Import theme** to add its `.theme.json` file, or keep its look as it is |
 | "Themes could not be loaded. Reload the page to try again." | The editor couldn't read the themes stored in this browser | Reload the page |
-| Series colors stay the same after a theme change | Colors set in **Refine** override the theme palette | Check the series colors in **Refine** |
+| A numeric color scale stays the same | The scale maps colors to values | Change its palette in **Refine** |
 | No **Logo** switch | The theme has no logo | Add one through **Edit themes** |
 | A light image after choosing **Reader’s device** | An image has no reader preference to follow | Choose **Dark** before exporting a dark image |
 

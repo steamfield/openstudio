@@ -22,13 +22,15 @@ test('the default theme set in Layout applies to a chart pasted after a real rel
   await page.getByRole('tab', { name: 'Layout', exact: true }).click();
 
   const rows = page.getByRole('grid', { name: 'Theme', exact: true }).getByRole('row');
-  await expect(rows).toHaveText(['Clarity', 'BroadsheetIn use · Default for new charts', 'Wire', 'High contrast']);
+  await expect(rows).toHaveText(BUILT_IN_THEMES.map(({ name }) =>
+    name === 'Broadsheet' ? 'BroadsheetIn use · Default for new charts' : name,
+  ));
   await expect(page.getByRole('row', { name: /^Broadsheet/ })).toHaveAttribute('aria-selected', 'true');
   const title = paper(page).getByText('What does your data show?', { exact: true });
   await expect.poll(() => title.evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Source Serif 4');
 });
 
-const builtIns = ['ClarityBuilt in', 'BroadsheetBuilt in', 'WireBuilt in', 'High contrastBuilt in'];
+const builtIns = BUILT_IN_THEMES.map(({ name }) => `${name}Built in`);
 
 // Boundaries: a real reload, then a real theme file download imported into a fresh browser profile.
 // The theme must come back from IndexedDB, and the exported file must carry the whole saved theme.

@@ -3,7 +3,8 @@
  * with the loaded sets in its context, and the settings every build keeps. Core tests may not
  * import `@openstudio/geography`, so the sets are the hand-built ones in `test/fixtures`.
  */
-import { clarity, type DataRow } from '@opendata-ai/openchart-core';
+import type { DataRow } from '@opendata-ai/openchart-core';
+import { CLARITY_SNAPSHOT } from '../../src/theme/built-in';
 import { csvFormat } from 'd3-dsv';
 import { US_STATES, WORLD_COUNTRIES } from './map-geographies';
 import { okResult } from './operation-assertions';
@@ -88,7 +89,7 @@ export function mapWithoutFeatures(project: StudioProject) {
 /** What a pasted table's spec carries into any chart built from it. */
 export const PASTED_SETTINGS = {
   chrome: { title: 'What does your data show?' },
-  theme: clarity,
+  theme: CLARITY_SNAPSHOT,
   watermark: true,
 };
 

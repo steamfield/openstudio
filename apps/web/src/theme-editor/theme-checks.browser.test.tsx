@@ -1,6 +1,7 @@
+import { broadsheet } from '@opendata-ai/openchart-core';
 import { expect, test } from 'vitest';
 import { renderStudio } from '../test/studio';
-import { editor } from '../test/theme-editor';
+import { editor, herald } from '../test/theme-editor';
 
 async function paste(studio: Awaited<ReturnType<typeof editor>>, colors: string) {
   await studio.getByRole('button', { name: 'Paste hex values', exact: true }).click();
@@ -81,8 +82,24 @@ test('a dark-only flag names the mode', async () => {
     );
 });
 
-test('a built-in theme shows all its flags while its palette is read-only', async () => {
+test('Broadsheet shows its read-only palette without color warnings', async () => {
   const studio = await renderStudio({ hash: '#/themes/broadsheet' });
+  const palette = studio.getByRole('grid', { name: 'Categorical palette, in order', exact: true });
+  const colors = ['#10547e', '#bc322d', '#09836c', '#a46600', '#601c4e', '#52473d'];
+  for (const [index, color] of colors.entries()) {
+    const field = palette.getByRole('textbox', { name: `Color ${index + 1}`, exact: true });
+    await expect.element(field).toBeDisabled();
+    await expect.element(field).toHaveValue(color);
+    await expect.element(field).toHaveAccessibleDescription('');
+  }
+  await expect
+    .element(studio.getByRole('button', { name: 'Colors 6 categorical', exact: true }))
+    .toBeVisible();
+});
+
+test('a saved copy of the old Broadsheet palette still reports every warning', async () => {
+  const copy = { ...herald, config: broadsheet };
+  const studio = await renderStudio({ hash: '#/themes/herald', themes: { stored: [copy] } });
   const palette = studio.getByRole('grid', { name: 'Categorical palette, in order', exact: true });
   const descriptions = [
     '',
@@ -94,7 +111,6 @@ test('a built-in theme shows all its flags while its palette is read-only', asyn
   ];
   for (const [index, description] of descriptions.entries()) {
     const field = palette.getByRole('textbox', { name: `Color ${index + 1}`, exact: true });
-    await expect.element(field).toBeDisabled();
     await expect.element(field).toHaveAccessibleDescription(description);
   }
   await expect

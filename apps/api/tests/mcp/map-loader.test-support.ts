@@ -167,7 +167,7 @@ export const barSizes = [
       'title: "What does your data show?"; 1 line',
       axis,
       'y axis: "Texas", "California", "Ohio", "Atlantis"',
-      'Series "Series" #2278ae: 4 marks; labels 4 drawn, 0 hidden',
+      'Series "Series" #005f9a: 4 marks; labels 4 drawn, 0 hidden',
       'Legend: none',
       STARTER_CHECK,
     ].join('\n'),

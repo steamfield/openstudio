@@ -8,6 +8,7 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import { RENDERED_DOWNLOAD } from '../../../test/document-menu';
 import { seedRawThemes } from '../../../test/storage';
 import { renderStudio } from '../../../test/studio';
+import { builtInNames } from '../../../test/theme-editor';
 import { expectTooltip } from '../../../test/tooltip';
 import { goToStep, preview } from '../../../test/visualize-step';
 import { generatedChart } from '../../steps.test-support';
@@ -137,7 +138,7 @@ test('a pasted spec with its own theme has no selected row and no theme notice',
       .getByRole('row')
       .elements()
       .map((row) => row.getAttribute('aria-selected')),
-  ).toEqual(['false', 'false', 'false', 'false']);
+  ).toEqual(BUILT_IN_THEMES.map(() => 'false'));
   await expect.element(section.getByText('Theme updated', { exact: true })).not.toBeInTheDocument();
   await expect
     .element(section.getByText('Theme not in this browser', { exact: true }))
@@ -178,10 +179,7 @@ test.each(['damaged', 'newer'] as const)(
         .elements()
         .map((item) => item.textContent),
     ).toEqual([
-      'Clarity',
-      'Broadsheet',
-      'Wire',
-      'High contrast',
+      ...builtInNames,
       `damaged${status === 'damaged' ? 'In use · ' : ''}Can't be read`,
       `newer${status === 'newer' ? 'In use · ' : ''}Needs a newer OpenStudio`,
     ]);
@@ -198,7 +196,7 @@ test.each(['damaged', 'newer'] as const)(
         .getByRole('row')
         .elements()
         .map((item) => item.getAttribute('aria-selected')),
-    ).toEqual(['false', 'false', 'false', 'false', null, null]);
+    ).toEqual([...BUILT_IN_THEMES.map(() => 'false'), null, null]);
     await expect
       .element(section.getByText('Theme updated', { exact: true }))
       .not.toBeInTheDocument();
@@ -250,7 +248,7 @@ test.each(['list failure', 'memory fallback'])(
         .getByRole('row')
         .elements()
         .map((row) => row.textContent),
-    ).toEqual(['ClarityIn use', 'Broadsheet', 'Wire', 'High contrast']);
+    ).toEqual(['ClarityIn use', ...builtInNames.slice(1)]);
     await section.getByRole('row', { name: 'Wire', exact: true }).click();
     await expect
       .element(section.getByRole('row', { name: 'Wire In use' }))

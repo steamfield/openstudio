@@ -78,7 +78,17 @@ async function mount({
   };
 }
 const rowState = (selected: string) =>
-  ['Clarity', 'Broadsheet', 'Wire', 'High contrast'].map((name) => ({
+  [
+    'Clarity',
+    'Broadsheet',
+    'Wire',
+    'High contrast',
+    'Record',
+    'Weekly',
+    'Atlas',
+    'Ledger',
+    'Bulletin',
+  ].map((name) => ({
     name: `${name}${name === selected ? ' In use' : ''}`,
     selected: String(name === selected),
   }));
@@ -114,7 +124,17 @@ describe('Use a theme', () => {
     const view = await mount();
     await view.reset();
     await view.root.getByRole('tab', { name: 'Layout', exact: true }).click();
-    for (const name of ['Broadsheet', 'Wire', 'High contrast', 'Clarity']) {
+    for (const name of [
+      'Broadsheet',
+      'Wire',
+      'High contrast',
+      'Record',
+      'Weekly',
+      'Atlas',
+      'Ledger',
+      'Bulletin',
+      'Clarity',
+    ]) {
       if (name === 'Clarity')
         await view.root.getByRole('row', { name: 'Wire', exact: true }).click();
       const before = view.read();

@@ -1,8 +1,11 @@
 /** Selects chart themes and reports the active library default. */
-import { resolveTheme } from '@opendata-ai/openchart-core';
 import { chartOf } from '@openstudio/core/spec-kind';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
-import { chartTheme, themeIsCurrent } from '@openstudio/core/theme/chart-theme';
+import {
+  chartTheme,
+  hasChartColorOverrides,
+  themeIsCurrent,
+} from '@openstudio/core/theme/chart-theme';
 import { StoreFullError } from '@openstudio/library/errors';
 import { ThemeNotAllowedError } from '@openstudio/library/theme-errors';
 import type { ThemeStore } from '@openstudio/library/theme-types';
@@ -15,6 +18,7 @@ import { themeFailure } from '../../../theme-editor/theme-failure';
 import { onThemeChange } from '../../../themes/theme-events';
 import {
   type ListedTheme,
+  listed,
   listThemes,
   setDefaultTheme,
   type ThemeListing,
@@ -37,15 +41,7 @@ async function loadThemes(themes: ThemeStore): Promise<LoadedThemes> {
   return { listing, defaultId: usable ? id : null };
 }
 
-const BUILT_IN_ROWS: ListedTheme[] = BUILT_IN_THEMES.map((theme) => ({
-  id: theme.id,
-  name: theme.name,
-  builtIn: true,
-  selectable: true,
-  unreadable: null,
-  swatches: resolveTheme(theme.config).colors.categorical.slice(0, 3),
-  theme,
-}));
+const BUILT_IN_ROWS = BUILT_IN_THEMES.map((theme) => listed(theme, true));
 
 /** The chart's theme snapshot, the themes this browser offers, and their standing conditions. */
 export function ThemeSection(): JSX.Element {
@@ -84,8 +80,7 @@ export function ThemeSection(): JSX.Element {
       ? current.theme
       : null;
   const chart = chartOf(spec);
-  const color = chart?.encoding.color;
-  const hasSeriesColors = color && 'scale' in color && color.scale?.range !== undefined;
+  const hasOverrides = chart && hasChartColorOverrides(chart);
 
   function choose(row: ListedTheme) {
     if (!row.selectable || !row.theme) return;
@@ -172,6 +167,7 @@ export function ThemeSection(): JSX.Element {
         items={rows}
         selectedKey={current?.selectable ? current.id : null}
         disabledKeys={rows.filter((row) => !row.selectable).map((row) => row.id)}
+        onReselect={current && (hasOverrides || updatedTheme) ? () => choose(current) : undefined}
         onSelectionChange={(id) => {
           const row = rows.find((row) => row.id === id);
           if (row) choose(row);
@@ -201,14 +197,12 @@ export function ThemeSection(): JSX.Element {
         renderRow={(row) => (
           <span className="flex min-w-0 items-center gap-2">
             <ColorChips colors={row.swatches} />
-            <span className="type-body min-w-0 flex-1 truncate" title={row.name}>
-              {row.name}
-            </span>
-            {note(row) && (
-              <span className="type-caption max-w-1/2 truncate text-muted" title={note(row)}>
-                {note(row)}
+            <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2">
+              <span className="type-body min-w-0 truncate" title={row.name}>
+                {row.name}
               </span>
-            )}
+              {note(row) && <span className="type-caption text-muted">{note(row)}</span>}
+            </span>
           </span>
         )}
       />
@@ -219,8 +213,8 @@ export function ThemeSection(): JSX.Element {
       </div>
       {/* Import announces themeChanged; the subscription refreshes this section. */}
       <ImportThemeDialog isOpen={importOpen} onOpenChange={setImportOpen} onImported={() => {}} />
-      {hasSeriesColors && (
-        <p className="type-caption text-muted">Series colors set in Refine stay as they are.</p>
+      {hasOverrides && (
+        <p className="type-caption text-muted">Choosing a theme replaces custom chart colors.</p>
       )}
     </Section>
   );

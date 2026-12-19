@@ -43,7 +43,7 @@ export const FINAL_CHART_NAME = `Line chart showing ${DESK_TITLE} from 2019 to 2
 export const SERIES = ['Amazon', 'Apple', 'Alphabet', 'Microsoft', 'Meta'];
 
 /** The sample's own series colors, before anything is highlighted. */
-export const SAMPLE_COLORS = ['#0f766e', '#52525b', '#78716c', '#64748b', '#71717a'];
+export const SAMPLE_COLORS = ['#1f6afc', '#960000', '#00754d', '#a00eb2', '#966e00'];
 
 /** OpenChart's muted color for the series a highlight leaves out. */
 export const MUTED = '#d4d4d8';
@@ -56,13 +56,16 @@ export function stillsHtml(): string {
 }
 
 /** The sample's colors, or the highlight's when `highlighted` names a series, as the browser computes them. */
-export function colorMap(highlighted?: string): Record<string, string> {
+export function colorMap(
+  highlighted?: string,
+  mark: 'line' | 'bar' = 'line',
+): Record<string, string> {
+  const colors =
+    mark === 'bar' ? ['#005f9a', '#be0600', '#00a282', '#d447d2', '#c08400'] : SAMPLE_COLORS;
   return Object.fromEntries(
     SERIES.map((name, index) => [
       name,
-      computed(
-        highlighted === undefined || name === highlighted ? (SAMPLE_COLORS[index] ?? '') : MUTED,
-      ),
+      computed(highlighted === undefined || name === highlighted ? (colors[index] ?? '') : MUTED),
     ]),
   );
 }

@@ -46,7 +46,17 @@ export interface StudioTheme {
 export type ThemeInput = Pick<StudioTheme, 'id' | 'name' | 'config' | 'footer'>;
 
 /** Ids of the themes that live in code. Theme stores refuse to write them. */
-export const BUILT_IN_IDS = ['clarity', 'broadsheet', 'wire', 'high-contrast'] as const;
+export const BUILT_IN_IDS = [
+  'clarity',
+  'broadsheet',
+  'wire',
+  'high-contrast',
+  'studio-record',
+  'studio-weekly',
+  'studio-atlas',
+  'studio-ledger',
+  'studio-bulletin',
+] as const;
 
 /** The id of a built-in theme. */
 export type BuiltInId = (typeof BUILT_IN_IDS)[number];

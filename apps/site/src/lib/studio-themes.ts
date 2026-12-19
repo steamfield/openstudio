@@ -13,5 +13,5 @@ export const builtInThemes = BUILT_IN_THEMES.map(({ id, name, config, footer }) 
   name,
   config,
   footer,
-  swatches: resolveTheme(config).colors.categorical.slice(0, 3),
+  swatches: resolveTheme(config).colors.categorical.slice(0, 6),
 }));

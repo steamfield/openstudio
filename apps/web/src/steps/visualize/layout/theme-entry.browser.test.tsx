@@ -7,6 +7,7 @@ import { parseAppRoute } from '../../../app/routes';
 import { openThemeStore } from '../../../store/open-theme-store';
 import { seedThemes } from '../../../test/storage';
 import { renderStudio } from '../../../test/studio';
+import { builtInNames } from '../../../test/theme-editor';
 import { THEMES_CHANNEL } from '../../../themes/theme-events';
 
 test('Edit themes links to Herald with the chart Layout return route', async () => {
@@ -52,9 +53,7 @@ test('theme events refresh the rows and default note without reloading', async (
       .map((row) => row.textContent),
   ).toEqual([
     'ClarityIn use · Default for new charts',
-    'Broadsheet',
-    'Wire',
-    'High contrast',
+    ...builtInNames.slice(1),
     'Herald SportYours',
   ]);
   await themes.setDefaultId('herald-sport');
@@ -74,9 +73,7 @@ test('theme events refresh the rows and default note without reloading', async (
       .map((row) => row.textContent),
   ).toEqual([
     'ClarityIn use',
-    'Broadsheet',
-    'Wire',
-    'High contrast',
+    ...builtInNames.slice(1),
     'Herald SportDefault for new charts · Yours',
   ]);
 });
@@ -97,7 +94,7 @@ test('a changed theme announces an update to an open chart', async () => {
       .getByRole('paragraph')
       .elements()
       .map((item) => item.textContent),
-  ).toEqual(['Series colors set in Refine stay as they are.']);
+  ).toEqual([]);
   const { themes } = await openThemeStore();
   const record = await themes.get('herald');
   if (!record) throw new Error('Herald is missing');
@@ -121,7 +118,7 @@ test('a changed theme announces an update to an open chart', async () => {
       .getByRole('paragraph')
       .elements()
       .map((item) => item.textContent),
-  ).toEqual(['Theme updated', 'Series colors set in Refine stay as they are.']);
+  ).toEqual(['Theme updated']);
   await expect
     .element(
       section.getByText('“Herald” was updated. Apply it to this chart, or keep its current look.', {

@@ -32,7 +32,10 @@ export function ApplyAllDialog({
         </>
       }
     >
-      <p>Charts open in another tab are skipped. This can’t be undone from the chart.</p>
+      <p>
+        The theme replaces custom chart colors. Charts open in another tab are skipped. This can’t
+        be undone from the chart.
+      </p>
       {progress && (
         <output>
           Applying… {progress.completed} of {count}

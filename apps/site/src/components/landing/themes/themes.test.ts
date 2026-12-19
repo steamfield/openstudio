@@ -108,11 +108,11 @@ describe('the themes section', () => {
         hasTitle: true,
         sourceLines: [],
         legend: [
-          ['Coal', '#3b7097'],
-          ['Gas', '#ee493a'],
-          ['Nuclear', '#97c2e2'],
-          ['Renewables', '#efbb64'],
-          ['Other', '#579a81'],
+          ['Coal', '#1c5d87'],
+          ['Gas', '#bd3028'],
+          ['Nuclear', '#3f9b7d'],
+          ['Renewables', '#b58010'],
+          ['Other', '#641f51'],
         ],
       },
       {

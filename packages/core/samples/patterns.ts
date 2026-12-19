@@ -1,5 +1,6 @@
-import { type ChartSpec, clarity, type VizSpec } from '@opendata-ai/openchart-core';
+import type { ChartSpec, VizSpec } from '@opendata-ai/openchart-core';
 import worldTopo from 'world-atlas/countries-110m.json';
+import { CLARITY_SNAPSHOT } from '../src/theme/built-in';
 import {
   bigTechRevenue,
   energyMix,
@@ -17,7 +18,7 @@ export interface ReferencePattern {
   takeaway: string;
   spec: VizSpec;
 }
-const common = { theme: clarity, watermark: false, animation: 'fluid' as const };
+const common = { theme: CLARITY_SNAPSHOT, watermark: false, animation: 'fluid' as const };
 const keyedRevenue = bigTechRevenue.data.map((row) => ({
   ...row,
   id: `${row.company.toLowerCase()}_${row.year.replaceAll('-', '')}`,
@@ -42,7 +43,6 @@ export const revenueSpec: ChartSpec = {
       type: 'nominal',
       scale: {
         domain: ['Amazon', 'Apple', 'Alphabet', 'Microsoft', 'Meta'],
-        range: ['#0f766e', '#52525b', '#78716c', '#64748b', '#71717a'],
       },
     },
   },

@@ -2,7 +2,6 @@ import {
   adaptTheme,
   broadsheet,
   checkPaletteDistinguishability,
-  clarity,
   contrastRatio,
   resolveTheme,
   wire,
@@ -49,7 +48,15 @@ describe('built-in chart themes', () => {
     expect(theme.footer).toEqual({ attribution: true });
   });
 
-  it('pins the same full config key-path set for all built-ins, plus the Clarity headline face', () => {
+  it('pins the full config keys including explicit headline faces', () => {
+    const headline = new Set([
+      'clarity',
+      'studio-record',
+      'studio-weekly',
+      'studio-atlas',
+      'studio-ledger',
+      'studio-bulletin',
+    ]);
     const paths = keyPaths(requiredTheme('broadsheet').config);
     expect(paths).toEqual(
       expect.arrayContaining([
@@ -65,7 +72,7 @@ describe('built-in chart themes', () => {
     );
     for (const id of BUILT_IN_IDS)
       expect(keyPaths(requiredTheme(id).config), id).toEqual(
-        id === 'clarity' ? [...paths, 'chrome.title.fontFamily'].sort() : paths,
+        headline.has(id) ? [...paths, 'chrome.title.fontFamily'].sort() : paths,
       );
     for (const theme of BUILT_IN_IDS.map(requiredTheme)) {
       const colors = theme.config.colors;
@@ -138,7 +145,7 @@ describe('built-in chart themes', () => {
       for (const key of ['title', 'source'] as const)
         expect(Object.keys(theme.config.chrome?.[key] ?? {}).sort(), theme.id).toEqual([
           'color',
-          ...(theme.id === 'clarity' && key === 'title' ? ['fontFamily'] : []),
+          ...(headline.has(theme.id) && key === 'title' ? ['fontFamily'] : []),
           'fontSize',
           'fontWeight',
           'lineHeight',
@@ -162,24 +169,33 @@ describe('built-in chart themes', () => {
     }
   });
 
-  it('freezes the deprecated Clarity preset at OpenChart 9.6.1', () => {
-    expect(CLARITY_SNAPSHOT).toEqual(clarity);
+  it('starts with Clarity and uses its full line palette on both backgrounds', () => {
+    const first = BUILT_IN_THEMES[0];
+    expect(first.id).toBe('clarity');
     expect(Object.isFrozen(CLARITY_SNAPSHOT)).toBe(true);
     expect(Object.isFrozen(CLARITY_SNAPSHOT.colors)).toBe(true);
     expect(Object.isFrozen(CLARITY_SNAPSHOT.chrome?.eyebrow)).toBe(true);
-  });
-
-  it('expands Clarity without changing its light or dark drawing or reporting legacy charts as updated', () => {
-    const legacy = resolveTheme(CLARITY_SNAPSHOT);
-    const expanded = resolveTheme(requiredTheme('clarity').config);
-    expect(appearance(expanded)).toEqual(appearance(legacy));
-    expect(appearance(adaptTheme(expanded))).toEqual(appearance(adaptTheme(legacy)));
-    expect(
-      themeIsCurrent(
-        newProject({ ...revenueSpec, theme: CLARITY_SNAPSHOT }),
-        requiredTheme('clarity'),
-      ),
-    ).toBe(true);
+    const starter = resolveTheme(revenueSpec.theme);
+    expect(starter.colors.categorical).toEqual([
+      '#1f6afc',
+      '#960000',
+      '#00754d',
+      '#a00eb2',
+      '#966e00',
+      '#26303d',
+    ]);
+    expect(adaptTheme(starter).colors.categorical).toEqual([
+      '#0098ec',
+      '#ff6253',
+      '#49e6a3',
+      '#feacff',
+      '#ffea63',
+      '#b9c0c6',
+    ]);
+    const expanded = resolveTheme(first.config);
+    expect(appearance(expanded)).toEqual(appearance(starter));
+    expect(appearance(adaptTheme(expanded))).toEqual(appearance(adaptTheme(starter)));
+    expect(themeIsCurrent(newProject(revenueSpec), first)).toBe(true);
   });
 
   it('uses the bundled serif for Broadsheet and compact Inter for Wire', () => {
@@ -194,13 +210,17 @@ describe('built-in chart themes', () => {
     expect(wire.spacing.chartToFooter).toBeLessThan(clarity.spacing.chartToFooter);
   });
 
-  it('keeps the original Broadsheet and Wire drawing with the bundled font substitutions', () => {
+  it('keeps the Broadsheet and Wire layout and ink outside their new series palettes', () => {
     for (const [id, preset, family] of [
       ['broadsheet', broadsheet, '"Source Serif 4", Georgia, serif'],
       ['wire', wire, requiredTheme('clarity').config.fonts?.family],
     ] as const) {
+      const { colors } = requiredTheme(id).config;
+      if (!colors || Array.isArray(colors)) throw new Error('Missing color object');
+      const { categorical, categoricalFill } = colors;
       const original = resolveTheme({
         ...preset,
+        colors: { ...preset.colors, categorical, categoricalFill },
         fonts: {
           ...preset.fonts,
           family,
@@ -213,8 +233,37 @@ describe('built-in chart themes', () => {
     }
   });
 
-  it('gives resolved High contrast ink 7:1, every series 3:1 and distinguishes all pairs', () => {
-    // OpenChart's default ΔE (CIE76, 15). High contrast's nearest pair under deuteranopia is ~25.8.
+  it('gives each theme a distinct six-color palette that stays legible on both backgrounds', () => {
+    const palettes = new Set<string>();
+    for (const { id, config } of BUILT_IN_THEMES) {
+      const light = resolveTheme(config);
+      for (const { colors, isDark } of [light, adaptTheme(light)]) {
+        const mode = id + (isDark ? ' dark' : ' light');
+        const key = colors.categorical.join(',');
+        expect(palettes.has(key), mode).toBe(false);
+        palettes.add(key);
+        // Strokes also color small endpoint labels. Filled marks only need graphic contrast.
+        for (const [palette, minimum] of [
+          [colors.categorical, 4.5],
+          [colors.categoricalFill, 3],
+        ] as const) {
+          expect(palette, mode).toHaveLength(6);
+          expect(
+            palette.filter((color) => contrastRatio(color, colors.background) < minimum),
+            mode,
+          ).toEqual([]);
+          // OpenChart checks every pair in CIE Lab after simulation (CIE76 ΔE ≥ 15).
+          for (const vision of ['protanopia', 'deuteranopia', 'tritanopia'] as const)
+            expect(
+              checkPaletteDistinguishability(palette, vision, id === 'clarity' ? 19 : 15),
+              `${mode} ${vision}`,
+            ).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('gives resolved High contrast ink 7:1, every series 4.5:1 and distinguishes all pairs', () => {
     expect(checkPaletteDistinguishability(['#d62728', '#2ca02c'], 'deuteranopia')).toBe(false);
     const light = resolveTheme(requiredTheme('high-contrast').config);
     for (const theme of [light, adaptTheme(light)]) {
@@ -227,7 +276,7 @@ describe('built-in chart themes', () => {
         expect(contrastRatio(color, theme.colors.background)).toBeGreaterThanOrEqual(7);
       for (const palette of [theme.colors.categorical, theme.colors.categoricalFill]) {
         for (const color of palette)
-          expect(contrastRatio(color, theme.colors.background)).toBeGreaterThanOrEqual(3);
+          expect(contrastRatio(color, theme.colors.background)).toBeGreaterThanOrEqual(4.5);
         expect(checkPaletteDistinguishability(palette, 'deuteranopia')).toBe(true);
       }
     }

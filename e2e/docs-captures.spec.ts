@@ -1,4 +1,5 @@
 /** Boundary: committed PNGs, real project/backup downloads and layout in the built editor. */
+import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { expect, test } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { downloadBackupZip } from './support/backup';
@@ -231,7 +232,7 @@ test('House theme captures show duplication, editing, saving and updating an exi
   await page.getByRole('tab', { name: 'Layout', exact: true }).click();
   await page.getByRole('link', { name: 'Edit themes', exact: true }).click();
   await expect(page.getByRole('grid', { name: 'Themes', exact: true }).getByRole('row')).toHaveText(
-    ['ClarityBuilt in', 'BroadsheetBuilt in', 'WireBuilt in', 'High contrastBuilt in'],
+    BUILT_IN_THEMES.map(({ name }) => `${name}Built in`),
   );
   await expect(
     page
@@ -339,7 +340,7 @@ test('House theme captures show duplication, editing, saving and updating an exi
   await usage.getByRole('button', { name: 'Apply to all charts', exact: true }).click();
   const confirm = page.getByRole('dialog', { name: `Apply ${name} to 1 chart?`, exact: true });
   await expect(confirm).toHaveText(
-    `Apply ${name} to 1 chart?Charts open in another tab are skipped. This can’t be undone from the chart.CancelApply to charts`,
+    `Apply ${name} to 1 chart?The theme replaces custom chart colors. Charts open in another tab are skipped. This can’t be undone from the chart.CancelApply to charts`,
   );
   await confirm.getByRole('button', { name: 'Apply to charts', exact: true }).click();
   await expect(

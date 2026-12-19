@@ -44,11 +44,11 @@ it('reports chart axes and alt text from the layout at each requested size', () 
 it('reports the named series and their resolved colors', () => {
   const report = renderReport(newProject(structuredClone(revenueSpec)), sizes);
   const expected = [
-    { name: 'Amazon', color: '#0f766e' },
-    { name: 'Apple', color: '#52525b' },
-    { name: 'Alphabet', color: '#78716c' },
-    { name: 'Microsoft', color: '#64748b' },
-    { name: 'Meta', color: '#71717a' },
+    { name: 'Amazon', color: '#1f6afc' },
+    { name: 'Apple', color: '#960000' },
+    { name: 'Alphabet', color: '#00754d' },
+    { name: 'Microsoft', color: '#a00eb2' },
+    { name: 'Meta', color: '#966e00' },
   ];
   expect(
     report.sizes.map(({ series }) => series.map(({ name, color }) => ({ name, color }))),
@@ -171,12 +171,15 @@ it('reports diagnostics and fix advice for both layouts and the theme palette', 
       colors: { categorical: ['#777777', '#777777'], background: '#ffffff' },
     },
   };
+  const color = spec.encoding.color;
+  if (!color || !('field' in color) || !color.scale) throw new Error('Missing sample colors');
+  color.scale.range = ['#008800', '#4444bb', '#773311', '#782097', '#003366'];
   const report = renderReport(newProject(spec), sizes);
   // The spec's own color range replaces the palette, so palette flags cannot apply.
   expect(report.paletteFlags).toEqual([]);
   const paletteSpec: ChartSpec = structuredClone(spec);
   if (paletteSpec.encoding.color && 'scale' in paletteSpec.encoding.color)
-    delete paletteSpec.encoding.color.scale;
+    delete paletteSpec.encoding.color.scale?.range;
   expect(renderReport(newProject(paletteSpec), sizes).paletteFlags).toEqual(
     paletteFlags(spec.theme?.colors),
   );

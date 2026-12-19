@@ -5,6 +5,7 @@ import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { expect, test } from 'vitest';
 import { openThemeStore } from '../store/open-theme-store';
 import { renderStudio } from '../test/studio';
+import { builtInNames } from '../test/theme-editor';
 import { saveTheme } from '../themes/theme-library';
 import { changed, herald, openMissing, upload } from './ImportThemeDialog.test-support';
 
@@ -40,7 +41,7 @@ test('a missing theme can be imported into Layout', async () => {
       .getByRole('row')
       .elements()
       .map((row) => row.textContent),
-  ).toEqual(['Clarity', 'Broadsheet', 'Wire', 'High contrast', 'HeraldIn use · Yours']);
+  ).toEqual([...builtInNames, 'HeraldIn use · Yours']);
 });
 
 test('collision offers replacement and copying, and replace updates the stored theme', async () => {
@@ -91,7 +92,7 @@ test('collision offers replacement and copying, and replace updates the stored t
       .getByRole('row')
       .elements()
       .map((row) => row.textContent),
-  ).toEqual(['Clarity', 'Broadsheet', 'Wire', 'High contrast', 'Changed HeraldYours']);
+  ).toEqual([...builtInNames, 'Changed HeraldYours']);
 });
 
 test('same content is reported without writing', async () => {
@@ -208,14 +209,7 @@ test('copy preserves the original and adds a separately named theme', async () =
       .getByRole('row')
       .elements()
       .map((row) => row.textContent),
-  ).toEqual([
-    'Clarity',
-    'Broadsheet',
-    'Wire',
-    'High contrast',
-    'Copy of Changed HeraldYours',
-    'HeraldYours',
-  ]);
+  ).toEqual([...builtInNames, 'Copy of Changed HeraldYours', 'HeraldYours']);
 });
 
 test('importing a changed file replaces the missing notice with an update', async () => {

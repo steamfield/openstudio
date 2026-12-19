@@ -5,6 +5,7 @@ import { newChartFromText, pendingTableProject } from '@openstudio/core/new-char
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { serializeProject } from '@openstudio/core/project';
 import { filteredPublication } from '@openstudio/core/test/fixtures/phase-3-projects';
+import { CLARITY_SNAPSHOT } from '@openstudio/core/theme/built-in';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { ChartNotFoundError } from '@openstudio/library/errors';
 import { saveChart } from '../../src/mcp/chart-target';
@@ -204,7 +205,8 @@ test('read_chart withholds identity values while exposing prepared rows', async 
   const { fixture } = await import('@openstudio/core/test/assistant-fixtures');
   const { client, context } = await mcpClient({ era: 'modern' });
   try {
-    const project = fixture('revenue');
+    const revenue = fixture('revenue');
+    const project = { ...revenue, spec: { ...revenue.spec, theme: CLARITY_SNAPSHOT } };
     const identity = String(project.source[0].id);
     const expected = renderContext(buildAssistantContext(project, { sendRows: true }), 'mcp');
     expect(expected).not.toContain(identity);

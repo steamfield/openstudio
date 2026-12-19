@@ -44,7 +44,7 @@ export interface ListedTheme {
   selectable: boolean;
   /** Why a stored row cannot be selected; null for a readable theme. */
   unreadable: 'damaged' | 'newer' | null;
-  /** The first three categorical colors, light values. */
+  /** The first six categorical colors, light values. */
   swatches: string[];
   /** The parsed theme, or null when it is not selectable. */
   theme: StudioTheme | null;
@@ -138,14 +138,15 @@ function warnDefault(id: string, cause?: unknown) {
   );
 }
 
-function listed(theme: StudioTheme, builtIn: boolean): ListedTheme {
+/** A readable theme and the swatches shown in both theme lists. */
+export function listed(theme: StudioTheme, builtIn: boolean): ListedTheme {
   return {
     id: theme.id,
     name: theme.name,
     builtIn,
     selectable: true,
     unreadable: null,
-    swatches: resolveTheme(theme.config).colors.categorical.slice(0, 3),
+    swatches: resolveTheme(theme.config).colors.categorical.slice(0, 6),
     theme,
   };
 }

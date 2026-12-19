@@ -1,6 +1,6 @@
 /** Stored themes as a newsroom would have: a house style built on one of the built-in themes. */
 import { BUILT_IN_THEMES } from '../../src/theme/built-in';
-import type { StudioTheme } from '../../src/theme/types';
+import type { BuiltInId, StudioTheme } from '../../src/theme/types';
 import { DEFAULT_SEED, fakerFor } from './seed';
 
 /** What a test can pin on a generated theme. */
@@ -9,7 +9,7 @@ export interface ThemeOptions {
   /** The theme's name, such as `Riverside Courier`; the id is its slug. */
   name?: string;
   /** The id of the built-in theme it is built on, drawn from the seed unless pinned. */
-  base?: 'clarity' | 'broadsheet' | 'wire' | 'high-contrast';
+  base?: BuiltInId;
 }
 
 const PAPERS = ['Herald', 'Tribune', 'Courier', 'Ledger', 'Gazette', 'Sentinel'];

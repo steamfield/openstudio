@@ -40,7 +40,7 @@ export async function confirm(studio: Studio, name: string, count: number) {
   await expect
     .poll(async () => (await dialog.findElement()).textContent)
     .toBe(
-      `Apply ${name} to ${count} ${count === 1 ? 'chart' : 'charts'}?Charts open in another tab are skipped. This can’t be undone from the chart.CancelApply to charts`,
+      `Apply ${name} to ${count} ${count === 1 ? 'chart' : 'charts'}?The theme replaces custom chart colors. Charts open in another tab are skipped. This can’t be undone from the chart.CancelApply to charts`,
     );
   await expect.element(dialog.getByRole('button', { name: 'Cancel', exact: true })).toHaveFocus();
   return dialog;

@@ -229,7 +229,7 @@ describe('per-category colors and guards', () => {
           field: 'company',
           type: 'nominal',
           legend: null,
-          scale: { domain: ['Acme', 'Beta', 'Core'], range: ['#d9622b', '#b08652', '#06593f'] },
+          scale: { domain: ['Acme', 'Beta', 'Core'], range: ['#d9622b', '#be0600', '#00a282'] },
         }),
         `Set the Acme ${type} color to #d9622b`,
       );
@@ -242,7 +242,7 @@ describe('per-category colors and guards', () => {
       colored(line, {
         field: 'company',
         type: 'nominal',
-        scale: { domain: ['Acme', 'Beta'], range: ['#c0392b', '#9b6d1d'] },
+        scale: { domain: ['Acme', 'Beta'], range: ['#c0392b', '#960000'] },
       }),
       'Set the Acme series color to #c0392b',
     );
@@ -330,7 +330,7 @@ describe('color transitions', () => {
       legend: null,
       scale: {
         domain: ['2023-01-01', '2024-01-01'],
-        range: ['#d9622b', '#b08652'],
+        range: ['#d9622b', '#be0600'],
       },
     });
   });

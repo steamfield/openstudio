@@ -198,7 +198,7 @@ it('words the whole Layout missing-theme notice for the server after its theme i
   await expect
     .poll(async () => (await section.findElement()).textContent)
     .toBe(
-      `Theme not on ${server.folder}This chart uses “Herald”, which is not on ${server.folder}. It keeps its look. Import the theme or choose another to change it.Import themeThemeClarityBroadsheetWireHigh contrastEdit themesSeries colors set in Refine stay as they are.`,
+      `Theme not on ${server.folder}This chart uses “Herald”, which is not on ${server.folder}. It keeps its look. Import the theme or choose another to change it.Import themeThemeClarityBroadsheetWireHigh contrastRecordWeeklyAtlasLedgerBulletinEdit themes`,
     );
 });
 
@@ -357,7 +357,7 @@ it('words the Layout listing failure for the server after sign-out', async () =>
   await expect
     .poll(async () => (await section.findElement()).textContent)
     .toBe(
-      `${server.folder} is not answering. Try again in a moment.ThemeClarityIn useBroadsheetWireHigh contrastEdit themesSeries colors set in Refine stay as they are.`,
+      `${server.folder} is not answering. Try again in a moment.ThemeClarityIn useBroadsheetWireHigh contrastRecordWeeklyAtlasLedgerBulletinEdit themes`,
     );
 });
 

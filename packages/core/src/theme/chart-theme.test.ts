@@ -270,10 +270,7 @@ describe('a chart’s theme', () => {
       ...revenueSpec,
       theme: {
         ...CLARITY_SNAPSHOT,
-        colors: {
-          axis: { light: '#52525b', dark: '#a1a1aa' },
-          background: { light: '#ffffff', dark: '#09090b' },
-        },
+        colors: Object.fromEntries(Object.entries(CLARITY_SNAPSHOT.colors).reverse()),
       },
     });
     expect(chartTheme(project)).toEqual({ ref: { id: 'clarity', name: 'Clarity' } });
@@ -355,7 +352,7 @@ describe('a chart’s theme', () => {
   });
 
   it.each([true, false])(
-    'replaces the whole snapshot and attribution (%s), retaining dark mode and Refine colors',
+    'replaces the whole snapshot and attribution (%s), retaining dark mode and resetting Refine colors',
     (attribution) => {
       const spec = {
         ...revenueSpec,
@@ -368,7 +365,8 @@ describe('a chart’s theme', () => {
           color: {
             field: 'company',
             type: 'nominal' as const,
-            scale: { range: ['#111111', '#eeeeee'] },
+            highlight: ['Amazon'],
+            scale: { domain: ['Amazon', 'Apple'], scheme: 'blue', range: ['#111111', '#eeeeee'] },
           },
         },
       };
@@ -376,7 +374,15 @@ describe('a chart’s theme', () => {
       const before = structuredClone(project);
       expect(withTheme(project, { ...herald, footer: { attribution } })).toEqual({
         ...project,
-        spec: { ...project.spec, theme: herald.config, watermark: attribution },
+        spec: {
+          ...project.spec,
+          theme: herald.config,
+          watermark: attribution,
+          encoding: {
+            ...spec.encoding,
+            color: { ...spec.encoding.color, scale: { domain: ['Amazon', 'Apple'] } },
+          },
+        },
         theme: { ...project.theme, ref: { id: 'herald', name: 'Herald' } },
       });
       expect(project).toEqual(before);
