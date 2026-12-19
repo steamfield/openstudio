@@ -1,17 +1,16 @@
 /** Accounts boundaries over the built editor, real sessions and the shared server library. */
 import type { Page } from '@playwright/test';
 import { expect, test } from './support/accounts';
-import { libraryChart, openLibrary, renameOpenChart } from './support/library';
+import { createSampleChart, libraryChart, openExamples, renameOpenChart, SAMPLE_TITLE } from './support/library';
 import { commitRenameWithoutSaveWait, expectChartTitle } from './support/tabs';
-
-const SAMPLE_TITLE = 'Amazon pulls away from its peers';
 
 // Boundary: real redirects and cookies preserve a chart hash through the sign-in form.
 test('signing in returns to the requested chart with its full hash', async ({
   page, context, browser, accounts,
 }) => {
   await accounts.signIn(context, accounts.accounts.admin.email);
-  await openLibrary(page);
+  await createSampleChart(page);
+  await openExamples(page);
   const hash = await libraryChart(page, SAMPLE_TITLE).getAttribute('href');
   if (!hash) throw new Error('The library chart has no editor link.');
   const signedOut = await browser.newContext();
@@ -35,7 +34,8 @@ test('Bea sees Ada edit a title without reloading the library', async ({
   page, context, browser, accounts,
 }) => {
   await accounts.signIn(context, accounts.accounts.admin.email);
-  await openLibrary(page);
+  await createSampleChart(page);
+  await openExamples(page);
   await libraryChart(page, SAMPLE_TITLE).click();
   const member = await browser.newContext();
   try {
@@ -44,7 +44,7 @@ test('Bea sees Ada edit a title without reloading the library', async ({
     const connected = library.waitForResponse((response) =>
       new URL(response.url()).pathname === '/_studio/v1/events' && response.status() === 200,
     );
-    await library.goto(`${accounts.origin}/#/`);
+    await library.goto(`${accounts.origin}/#/examples`);
     const titles = library.getByRole('list', { name: 'Charts', exact: true }).getByRole('link');
     await expect(titles).toHaveText([SAMPLE_TITLE]);
     await connected;
@@ -65,7 +65,8 @@ test('signing Ada out refuses the next editor save and shows the signed-out noti
   page, context, accounts,
 }) => {
   await accounts.signIn(context, accounts.accounts.admin.email);
-  await openLibrary(page);
+  await createSampleChart(page);
+  await openExamples(page);
   await libraryChart(page, SAMPLE_TITLE).click();
   await expectChartTitle(page, SAMPLE_TITLE);
   await expect(page.getByRole('banner').getByRole('status')).toHaveText('Saved');

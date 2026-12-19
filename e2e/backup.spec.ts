@@ -4,19 +4,19 @@ import { expect, test } from '@playwright/test';
 import { downloadBackupZip, importBackupFiles } from './support/backup';
 import { createLibraryChart, libraryChart, openLibrary } from './support/library';
 
-const SAMPLE_TITLE = 'Amazon pulls away from its peers';
+const COMPANION_TITLE = 'Backup companion chart';
 
 test('Back up all downloads a zip that Import projects restores as new charts', async ({
   page,
 }) => {
-  await openLibrary(page);
+  await createLibraryChart(page, COMPANION_TITLE, 'country,value\nCanada,12.5\nMexico,24.1');
   await createLibraryChart(page, 'Backup round-trip chart', 'country,value\nJapan,84.7\nBrazil,75.8');
   await openLibrary(page);
-  await expect(libraryChart(page, SAMPLE_TITLE)).toBeVisible();
+  await expect(libraryChart(page, COMPANION_TITLE)).toBeVisible();
   await expect(libraryChart(page, 'Backup round-trip chart')).toBeVisible();
   await expect(page.getByText('2 charts', { exact: true })).toBeVisible();
 
-  const titles = [SAMPLE_TITLE, 'Backup round-trip chart'];
+  const titles = [COMPANION_TITLE, 'Backup round-trip chart'];
   const originals = await Promise.all(titles.map((title) => libraryChart(page, title).getAttribute('href')));
   const backup = await downloadBackupZip(page);
   expect(backup.name).toMatch(/^openstudio-backup-\d{4}-\d{2}-\d{2}\.zip$/);

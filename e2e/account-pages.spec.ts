@@ -51,7 +51,7 @@ test('setup disables every field and announces account creation before the redir
     release();
     await submit;
     await expect(page).toHaveURL(`${accounts.origin}/`);
-    await expect(page.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Make your first chart', exact: true })).toBeVisible();
   } finally {
     release();
     await accounts.stop();

@@ -1,7 +1,7 @@
 /** Two-tab Web Locks and BroadcastChannel coordination in desktop Chromium. */
 
 import { expect, test } from '@playwright/test';
-import { libraryChart, openLibrary } from './support/library';
+import { createSampleChart, libraryChart, openExamples, SAMPLE_TITLE } from './support/library';
 import {
   applyJsonTitle,
   commitRenameWithoutSaveWait,
@@ -14,11 +14,10 @@ import {
   takeOverChart,
 } from './support/tabs';
 
-const SAMPLE_TITLE = 'Amazon pulls away from its peers';
-
 test('closing the owning tab promotes a waiting viewer tab at once', async ({ context }) => {
   const ownerTab = await context.newPage();
-  await openLibrary(ownerTab);
+  await createSampleChart(ownerTab);
+  await openExamples(ownerTab);
   await libraryChart(ownerTab, SAMPLE_TITLE).click();
   await expectChartOwner(ownerTab);
 
@@ -33,7 +32,8 @@ test('Take over flushes a pending edit from the owner, loads it in the taker, an
   context,
 }) => {
   const ownerTab = await context.newPage();
-  await openLibrary(ownerTab);
+  await createSampleChart(ownerTab);
+  await openExamples(ownerTab);
   await libraryChart(ownerTab, SAMPLE_TITLE).click();
   await expectChartOwner(ownerTab);
 

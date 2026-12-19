@@ -1,7 +1,7 @@
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { expect, test } from '@playwright/test';
 import { bytesOf, downloadOf } from './support/fixtures';
-import { openLibrary } from './support/library';
+import { openFirstRun } from './support/library';
 import { goToStep, openEditor, paper } from './support/shell';
 
 // Boundary: a real reload. The default theme must come back from IndexedDB on a fresh page load,
@@ -14,8 +14,7 @@ test('the default theme set in Layout applies to a chart pasted after a real rel
   await expect(list.getByRole('row', { name: 'Broadsheet Default for new charts', exact: true })).toBeVisible();
 
   await page.reload();
-  await openLibrary(page);
-  await page.getByRole('link', { name: 'New chart', exact: true }).click();
+  await openFirstRun(page);
   await page.getByRole('textbox', { name: 'Your data', exact: true }).fill('country,value\nJapan,84.7\nBrazil,75.8');
   await page.getByRole('button', { name: 'Create chart', exact: true }).click();
   await goToStep(page, 'Visualize');

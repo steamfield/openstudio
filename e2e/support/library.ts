@@ -5,10 +5,39 @@ import { expect, type Locator, type Page } from '@playwright/test';
 const LIBRARY_DB = 'openstudio';
 const HOUR_MS = 60 * 60 * 1000;
 
-/** Opens the library through its canonical hash. */
+/** Title of the chart the "Change over time" sample opens with. */
+export const SAMPLE_TITLE = 'Amazon pulls away from its peers';
+
+/** Opens the populated library through its canonical hash, under its All charts heading. */
 export async function openLibrary(page: Page): Promise<void> {
   await page.goto('./#/');
-  await expect(page.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'All charts', exact: true })).toBeVisible();
+}
+
+/** Opens a library that holds no chart of its own and waits for the first-run intake. */
+export async function openFirstRun(page: Page): Promise<void> {
+  await page.goto('./#/');
+  await expect(page.getByRole('heading', { name: 'Make your first chart', exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Your data', exact: true })).toBeVisible();
+}
+
+/** Opens the Examples place, where sample copies are filed. */
+export async function openExamples(page: Page): Promise<void> {
+  await page.goto('./#/examples');
+  await expect(page.getByRole('heading', { name: 'Examples', exact: true })).toBeVisible();
+}
+
+/**
+ * Starts the revenue sample from the new chart screen the way a first-time author does, and
+ * returns the id of the copy it filed under Examples. Waits until the editor has the copy open.
+ */
+export async function createSampleChart(page: Page): Promise<string> {
+  await page.goto('./#/new');
+  await page.getByRole('button', { name: 'Change over time', exact: true }).click();
+  await expect(page).toHaveURL(/#\/chart\/[^/]+\/data$/);
+  const id = new URL(page.url()).hash.split('/')[2];
+  await expect(page.getByRole('button', { name: `${SAMPLE_TITLE}, document menu` })).toBeVisible();
+  return id;
 }
 
 /** An openable chart by its library link name. */
@@ -16,9 +45,9 @@ export function libraryChart(page: Page, title: string): Locator {
   return page.getByRole('link', { name: title, exact: true });
 }
 
-/** Creates and names a chart through the library's new chart screen. */
+/** Creates and names a chart through the new chart screen, which every library state can reach. */
 export async function createLibraryChart(page: Page, title: string, text: string): Promise<void> {
-  await page.getByRole('link', { name: 'New chart', exact: true }).click();
+  await page.goto('./#/new');
   await page.getByRole('textbox', { name: 'Your data', exact: true }).fill(text);
   await page.getByRole('button', { name: 'Create chart', exact: true }).click();
   const initialTitle = 'What does your data show?';

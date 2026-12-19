@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { StepName } from './fixtures';
+import { createSampleChart } from './library';
 
 /**
  * The editor's frame: the top bar's steps and save state, the notice row, and
@@ -19,11 +20,15 @@ function stepsNav(page: Page): Locator {
 }
 
 /**
- * Opens the editor at `hash` (Visualize, Refine by default), then waits for nav "Steps" and
- * the fonts. The bottom sheet is left as the page loads it.
+ * Opens the editor at the chart link `hash`, then waits for nav "Steps" and the fonts. The bottom
+ * sheet is left as the page loads it. A step link with no chart (`#/visualize/layout`, Visualize,
+ * Refine when omitted) opens the revenue sample, which this starts from the new chart screen.
  */
 export async function openEditor(page: Page, hash = ''): Promise<void> {
-  await page.goto(`./${hash || '#/visualize/refine'}`);
+  const target = hash.startsWith('#/chart/')
+    ? hash
+    : `#/chart/${await createSampleChart(page)}${(hash || '#/visualize/refine').slice(1)}`;
+  await page.goto(`./${target}`);
   await expect(stepsNav(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }

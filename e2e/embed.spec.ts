@@ -14,6 +14,7 @@ import {
   underPath,
 } from './support/embed';
 import { downloadOf, textOf } from './support/fixtures';
+import { openFirstRun } from './support/library';
 import { goToStep } from './support/shell';
 
 for (const host of [
@@ -274,8 +275,7 @@ test('retimed Zoom survives reload and matches the downloaded sequence at eight 
     { encoding: 'utf8' },
   );
   expect(JSON.parse(project).version).toBe(4);
-  await page.goto('./#/');
-  await page.getByRole('link', { name: 'New chart', exact: true }).click();
+  await openFirstRun(page);
   await page.getByRole('textbox', { name: 'Your data', exact: true }).fill(project);
   await page.getByRole('button', { name: 'Create chart', exact: true }).click();
   await goToStep(page, 'Visualize');
