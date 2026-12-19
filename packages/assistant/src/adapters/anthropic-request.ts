@@ -36,17 +36,27 @@ export function anthropicAssistantMessage(text: string): NativeMessage {
   };
 }
 
-/** Builds the native message answering a turn’s tool calls in order. */
+/** A tool result's content: its text alone, or text blocks and the PNG as an image block. */
+function toolResultContent({ content, pngBase64 }: ToolResult): string | unknown[] {
+  if (pngBase64 === undefined) return content;
+  // Anthropic refuses an empty text block, so a PNG-only result sends the image alone.
+  return [
+    ...(content ? [{ type: 'text', text: content }] : []),
+    { type: 'image', source: { type: 'base64', media_type: 'image/png', data: pngBase64 } },
+  ];
+}
+
+/** Builds the native message answering a turn’s tool calls in order, PNGs inside their results. */
 export function anthropicToolResults(results: readonly ToolResult[]): NativeMessage {
   return {
     provider: 'anthropic',
     message: {
       role: 'user',
-      content: results.map(({ id, content, isError }) => ({
+      content: results.map((result) => ({
         type: 'tool_result',
-        tool_use_id: id,
-        content,
-        is_error: isError,
+        tool_use_id: result.id,
+        content: toolResultContent(result),
+        is_error: result.isError,
       })),
     },
   };

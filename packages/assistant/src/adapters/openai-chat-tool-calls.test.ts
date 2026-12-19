@@ -6,6 +6,7 @@ import { createModelClient, PROVIDERS } from '../providers';
 import { expectTurn } from './adapter.test-support';
 import { createOpenAIChatClient } from './openai-chat';
 import {
+  answerFrames,
   answerOpenAi,
   call,
   collect,
@@ -437,4 +438,49 @@ it('keeps complete idless calls to the same tool separate', async () => {
       ],
     ),
   );
+});
+
+describe('render results with a PNG', () => {
+  const png = 'iVBORw0KGgoAAAANSUhEUg==';
+  const results = [
+    { id: 'call-edit', name: 'text_set', content: 'Set the title', isError: false },
+    {
+      id: 'call-render',
+      name: 'render_chart',
+      content: '```svg\n<svg/>\n```',
+      isError: false,
+      pngBase64: png,
+    },
+    { id: 'call-axis', name: 'axis_setTitle', content: 'Axis failed', isError: true },
+  ];
+
+  it.each([
+    ['openai', undefined],
+    ['openrouter', undefined],
+    ['custom', 'https://models.assistant.test/v1'],
+  ] as const)('%s sends each tool message in order, then the PNG as a user image', async (provider, baseUrl) => {
+    const log = answerFrames(
+      [frame({ role: 'assistant', content: 'Looks clear' }), frame({}, 'stop'), terminal],
+      baseUrl ?? PROVIDERS[provider].baseUrl,
+    );
+    const client = await createModelClient(provider, { key: 'test-key', baseUrl });
+    await consume(client, { ...streamRequest, messages: [client.toolResults(results)] });
+    expect((await log.sent()).map(({ body }) => body)).toEqual([
+      expect.objectContaining({
+        messages: [
+          { role: 'system', content: 'System' },
+          { role: 'tool', tool_call_id: 'call-edit', content: 'Set the title' },
+          { role: 'tool', tool_call_id: 'call-render', content: '```svg\n<svg/>\n```' },
+          { role: 'tool', tool_call_id: 'call-axis', content: 'Axis failed' },
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: 'PNG from render_chart call call-render:' },
+              { type: 'image_url', image_url: { url: `data:image/png;base64,${png}` } },
+            ],
+          },
+        ],
+      }),
+    ]);
+  });
 });

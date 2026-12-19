@@ -11,6 +11,7 @@ import type { AssistantTool } from '@openstudio/core/assistant/tools';
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
+import { isImageInputRefusal } from './image-refusal';
 import {
   isTokenCeiling,
   MAX_OUTPUT_TOKENS,
@@ -22,6 +23,8 @@ import {
   type TurnEvent,
   type TurnRequest,
 } from './model-client';
+import { MAX_TURN_BODY_BYTES, turnBodyBytes } from './proxy-wire';
+import { type ToolTurnMessages, toolTurnMessages } from './render-turn';
 import {
   createLoopState,
   executeToolCall,
@@ -29,6 +32,7 @@ import {
   isCandidates,
   isFindData,
   type LoopState,
+  offeredRenderTool,
   settleToolCall,
   type ToolCallEvent,
 } from './tool-execution';
@@ -41,12 +45,13 @@ export { CANDIDATE_FIRST_MESSAGE } from './tool-execution';
  * which ends the reply as `hostEnded` carrying `cause`.
  */
 export type HostToolOutcome =
-  | { ok: true; content: string }
+  | { ok: true; content: string; pngBase64?: string }
   | { ok: false; message: string }
   | { ok: false; message: string; end: true; cause: unknown };
 
 /**
- * A tool the caller executes outside the chart, offered only in find-data mode. `run` may take
+ * A tool the caller executes outside the chart: the find-data tools, or `renderChart` in edit
+ * modes. `run` may take
  * time (a network call); expected failures resolve `{ ok: false }`, and a rejection that isn't the
  * reply's abort is unexpected and rejects `runReply`.
  */
@@ -136,6 +141,13 @@ export interface ReplyOptions {
   mode?: 'edit' | 'opendata-edit' | 'candidates' | 'quick-candidates' | 'find-data';
   /** Find-data mode's tools, executed by the caller; ignored in the other modes. */
   hostTools?: readonly HostTool[];
+  /**
+   * The caller's `render_chart` tool, offered and run only in `'edit'` and `'opendata-edit'`.
+   * The caller supplies its definition and validates its input. A success's `pngBase64` and
+   * content (fenced SVG, returned as given) reach only the next model turn; the history and
+   * later requests keep a short receipt instead.
+   */
+  renderChart?: HostTool;
 }
 
 /**
@@ -213,7 +225,8 @@ type DoneEvent = Extract<TurnEvent, { type: 'done' }>;
 
 type StreamTurnOutcome =
   | { status: 'done'; done: DoneEvent; toolCalls: ToolCallEvent[] }
-  | { status: 'ended'; ending: ReplyEnding };
+  /** `streamed` is true once any event reached the reply, which makes a retry unsafe. */
+  | { status: 'ended'; ending: ReplyEnding; streamed?: boolean };
 
 type TurnToolsOutcome =
   | { status: 'continue'; results: ToolResult[] }
@@ -235,25 +248,28 @@ function systemPrompt(options: Pick<ReplyOptions, 'system' | 'mode'>): string {
 }
 
 function buildToolDefinitions(
-  options: Pick<ReplyOptions, 'tools' | 'mode' | 'hostTools'>,
+  options: Pick<ReplyOptions, 'tools' | 'mode' | 'hostTools' | 'renderChart'>,
 ): ToolDefinition[] {
   if (isFindData(options)) return (options.hostTools ?? []).map((tool) => tool.definition);
+  const render = offeredRenderTool(options);
   return [
     ...options.tools.map(({ name, description, input }) => ({ name, description, input })),
     ...(options.mode === 'quick-candidates' ? [] : [COMPUTE_TOOL]),
     ...(options.mode === 'opendata-edit' ? [REVISION_TOOL] : []),
     isCandidates(options) ? CANDIDATE_TOOL : SUGGEST_TOOL,
+    ...(render ? [render.definition] : []),
   ];
 }
 
 /**
  * Builds a provider turn with the mode's tools, system prompt and token limit: operation and
- * auxiliary tools in edit and candidates mode, only `hostTools` in find-data mode.
+ * auxiliary tools in edit and candidates mode, plus `renderChart` in the edit modes, and only
+ * `hostTools` in find-data mode.
  */
 export function buildTurnRequest(
   options: Pick<
     ReplyOptions,
-    'model' | 'system' | 'tools' | 'mode' | 'hostTools' | 'maxOutputTokens'
+    'model' | 'system' | 'tools' | 'mode' | 'hostTools' | 'maxOutputTokens' | 'renderChart'
   >,
   messages: readonly NativeMessage[],
 ): TurnRequest {
@@ -297,10 +313,12 @@ async function streamSingleTurn(
 ): Promise<StreamTurnOutcome> {
   const toolCalls: ToolCallEvent[] = [];
   let doneEvent: DoneEvent | undefined;
+  let streamed = false;
   try {
     const stream = options.client.streamTurn(buildTurnRequest(options, messages), options.signal);
     for await (const event of stream) {
       if (options.signal.aborted) return { status: 'ended', ending: { kind: 'stopped' } };
+      streamed = true;
       const done = recordStreamEvent(event, options.onEvent, toolCalls);
       if (done !== undefined) doneEvent = done;
       if (options.signal.aborted) return { status: 'ended', ending: { kind: 'stopped' } };
@@ -310,7 +328,7 @@ async function streamSingleTurn(
       return { status: 'ended', ending: { kind: 'stopped' } };
     }
     if (error instanceof ProviderError) {
-      return { status: 'ended', ending: { kind: 'providerError', error } };
+      return { status: 'ended', ending: { kind: 'providerError', error }, streamed };
     }
     throw error;
   }
@@ -346,12 +364,65 @@ async function runTurnToolCalls(
   return { status: 'continue', results };
 }
 
+/** Whether a failed turn refused the images it carried before anything streamed. */
+function refusedImages(streamed: StreamTurnOutcome, turnMessages: ToolTurnMessages | undefined) {
+  return (
+    turnMessages?.textOnly !== undefined &&
+    streamed.status === 'ended' &&
+    streamed.streamed === false &&
+    streamed.ending.kind === 'providerError' &&
+    isImageInputRefusal(streamed.ending.error)
+  );
+}
+
+/**
+ * Streams one turn after tool results. Render output goes only into this request; when the
+ * model refuses the images it carried before anything streamed, the turn is retried once without
+ * them and the history keeps the text-only receipt.
+ */
+async function streamAfterResults(
+  options: ReplyOptions,
+  conversation: NativeMessage[],
+  turnMessages: ToolTurnMessages | undefined,
+  state: LoopState,
+): Promise<StreamTurnOutcome> {
+  if (turnMessages?.next === undefined) return streamSingleTurn(options, [...conversation]);
+  const earlier = conversation.slice(0, -1);
+  const streamed = await streamSingleTurn(options, [...earlier, turnMessages.next]);
+  if (!refusedImages(streamed, turnMessages) || turnMessages.textOnly === undefined) {
+    return streamed;
+  }
+  state.imagesRefused = true;
+  conversation[conversation.length - 1] = turnMessages.textOnly.kept;
+  if (options.signal.aborted) return { status: 'ended', ending: { kind: 'stopped' } };
+  return streamSingleTurn(options, [...earlier, turnMessages.textOnly.next]);
+}
+
+/** The native message answering this turn's calls, with render output kept out of history. */
+function buildToolTurn(
+  results: readonly ToolResult[],
+  options: ReplyOptions,
+  conversation: readonly NativeMessage[],
+  state: LoopState,
+): ToolTurnMessages {
+  return toolTurnMessages(results, {
+    client: options.client,
+    renderTool: offeredRenderTool(options)?.definition.name,
+    measure: (message) =>
+      turnBodyBytes(options.client.provider, buildTurnRequest(options, [...conversation, message])),
+    limit: MAX_TURN_BODY_BYTES,
+    imagesRefused: state.imagesRefused,
+  });
+}
+
 /**
  * Streams turns from `options.client`, executes tool calls, and resolves with the reply ending.
  * Expected endings (`done`, `stopped`, `refused`, `failed`, `limit`, `providerError`, `hostEnded`) resolve in `ReplyResult`.
  * Only `done` keeps the reply's new messages in `ReplyResult.messages`; every other ending returns the input history unchanged.
+ * Render output reaches only the request right after its call; returned messages hold its receipt.
  * @throws {Error} Only on unexpected failures outside `ProviderError` and aborts while `options.signal.aborted` is true,
- * including whatever a host tool's `run` rejects with other than the reply's abort.
+ * including whatever a host tool's `run` rejects with other than the reply's abort, and
+ * `InvalidRenderOutputError` when `renderChart` returns an unreadable PNG.
  */
 export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
   const initialMessages = [...options.messages];
@@ -369,11 +440,13 @@ export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
     options.client.userMessage(options.request),
   ];
 
+  let turnMessages: ToolTurnMessages | undefined;
   for (let turn = 1; turn <= REPLY_LIMITS.turns; turn += 1) {
     options.onTurnStart?.(turn);
     // Checked after the callback, so a Stop pressed as the round starts sends no request.
     if (options.signal.aborted) return halt({ kind: 'stopped' });
-    const streamed = await streamSingleTurn(options, [...conversation]);
+    const streamed = await streamAfterResults(options, conversation, turnMessages, state);
+    turnMessages = undefined;
     if (streamed.status === 'ended') return halt(streamed.ending);
 
     const { done, toolCalls } = streamed;
@@ -415,7 +488,8 @@ export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
     const executed = await runTurnToolCalls(toolCalls, options, state);
     if (executed.status === 'ended') return halt(executed.ending);
     if (options.signal.aborted) return halt({ kind: 'stopped' });
-    conversation.push(options.client.toolResults(executed.results));
+    turnMessages = buildToolTurn(executed.results, options, conversation, state);
+    conversation.push(turnMessages.kept);
     if (
       options.mode === 'quick-candidates' &&
       changes.some(({ operation }) => operation === 'chartType.choose')

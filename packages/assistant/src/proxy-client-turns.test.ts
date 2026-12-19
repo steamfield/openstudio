@@ -19,7 +19,12 @@ import {
   signal,
   transport,
 } from './proxy-client.test-support';
-import { formatTurnFrame, ORGANIZATION_PROVIDERS, PROXY_HEARTBEAT } from './proxy-wire';
+import {
+  formatTurnFrame,
+  MAX_TURN_BODY_BYTES,
+  ORGANIZATION_PROVIDERS,
+  PROXY_HEARTBEAT,
+} from './proxy-wire';
 
 const events: TurnEvent[] = [
   { type: 'text', delta: 'Hello café' },
@@ -106,6 +111,13 @@ it.each(
   const results = [
     { id: 'a', name: 'inspect', content: 'Result', isError: false },
     { id: 'b', name: 'edit', content: 'Refused', isError: true },
+    {
+      id: 'c',
+      name: 'render_chart',
+      content: '```svg\n<svg/>\n```',
+      isError: false,
+      pngBase64: 'iVBORw0KGgo=',
+    },
   ];
   expect({
     provider: proxy.provider,
@@ -398,4 +410,54 @@ it.each([
       toolMessage,
     ]),
   ]);
+});
+
+it.each(
+  ORGANIZATION_PROVIDERS,
+)('%s posts a render PNG on the next turn only and refuses one that would pass 4 MiB', async (provider) => {
+  const bodies: string[] = [];
+  const frames: TurnEvent[][] = [
+    [
+      { type: 'toolCall', id: 'r1', name: 'render_chart', input: { format: 'png' } },
+      { type: 'toolCall', id: 'r2', name: 'render_chart', input: { format: 'png', target: 'x' } },
+      { type: 'done', stop: 'toolCalls', native: { provider, message: { role: 'assistant' } } },
+    ],
+    [{ type: 'done', stop: 'end', native: { provider, message: { role: 'assistant' } } }],
+  ];
+  const proxy = createProxyClient(provider, {
+    get: async () => {
+      throw new Error('Unexpected GET');
+    },
+    post: async (_path, body) => {
+      bodies.push(body);
+      return sseResponse((frames[bodies.length - 1] ?? []).map(formatTurnFrame));
+    },
+  });
+  const png = 'A'.repeat(2.5 * 1024 * 1024);
+  const result = await runReply({
+    client: proxy,
+    model: 'new-model',
+    system: 'System',
+    messages: [],
+    request: 'Check the chart',
+    tools: [],
+    project: () => fixture('revenue'),
+    apply: () => ({ ok: false, message: 'No edits in this test.' }),
+    sendRows: false,
+    signal,
+    onEvent: () => {},
+    renderChart: {
+      definition: { name: 'render_chart', description: 'Draw', input: { type: 'object' } },
+      run: async () => ({ ok: true, content: '', pngBase64: png }),
+    },
+  });
+  expect(result.ending).toEqual({ kind: 'done' });
+  expect(bodies).toHaveLength(2);
+  const sizes = bodies.map((body) => new TextEncoder().encode(body).byteLength);
+  expect(sizes[1]).toBeLessThanOrEqual(MAX_TURN_BODY_BYTES);
+  expect(sizes[1]).toBeGreaterThan(2.5 * 1024 * 1024);
+  expect(bodies[1].split(png).length - 1).toBe(1);
+  expect(bodies[1]).toContain('render_chart output was not sent');
+  expect(JSON.stringify(result.messages)).not.toContain('AAAA');
+  expect(JSON.stringify(result.messages)).toContain('The rendered chart was shown');
 });

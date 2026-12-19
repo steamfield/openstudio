@@ -12,6 +12,8 @@ import { PROVIDER_IDS } from './provider-id';
 export const ORGANIZATION_PROVIDERS = ['openrouter', 'openai', 'anthropic', 'gemini'] as const;
 /** A provider supported by the organization's proxy. */
 export type OrganizationProvider = (typeof ORGANIZATION_PROVIDERS)[number];
+/** The most bytes the server accepts in one serialized `TurnBody`. */
+export const MAX_TURN_BODY_BYTES = 4 * 1024 * 1024;
 /** One provider-native turn sent to the server. */
 export interface TurnBody {
   provider: OrganizationProvider;
@@ -32,6 +34,13 @@ export interface OrganizationAssistant {
   defaultModel: { provider: OrganizationProvider; id: string } | null;
   sendRows: boolean;
   ownKeys: boolean;
+}
+/**
+ * UTF-8 bytes of the `TurnBody` the proxy client would post for `request`, escapes included.
+ * @throws {TypeError} If a native payload cannot be serialized as JSON.
+ */
+export function turnBodyBytes(provider: ProviderId, request: TurnRequest): number {
+  return new TextEncoder().encode(JSON.stringify({ provider, request })).byteLength;
 }
 /** A streamed event or a refusal after streaming has begun. */
 export type TurnFrame = TurnEvent | { type: 'error'; kind: ProviderErrorKind; message: string };
