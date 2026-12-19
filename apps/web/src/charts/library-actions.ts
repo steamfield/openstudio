@@ -85,8 +85,8 @@ export function insertChart(
  * @throws Error or TypeError when the project cannot be serialized within the size limit.
  * @throws StaleWriteError if the generated id already exists.
  * @throws StoreFullError or StoreUnavailableError if the store cannot save the chart.
- * @throws ProjectError when `projectId` is malformed, missing or archived, before anything is
- * saved, or when the project is removed between the save and its filing; the chart stays saved.
+ * @throws ProjectError when the destination is invalid before the save.
+ * @throws ChartFilingError when the saved chart could not be filed.
  */
 export async function createChart(
   store: ChartStore,

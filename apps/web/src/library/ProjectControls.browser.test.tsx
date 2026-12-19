@@ -209,9 +209,7 @@ test('Deleting a project keeps its charts by default and Undo files them back', 
   await studio.getByRole('link', { name: /^Election/ }).click();
   await projectMenu(studio, 'Election', 'Delete project');
   const dialog = studio.getByRole('dialog', { name: 'Delete Election?' });
-  await expect
-    .element(dialog.getByRole('radio', { name: 'Keep them, in no project' }))
-    .toBeChecked();
+  await expect.element(dialog.getByRole('radio', { name: 'Keep it, in no project' })).toBeChecked();
   await dialog.getByRole('button', { name: 'Delete project' }).click();
   await expect
     .element(notice(studio, 'Deleted Election. Its 1 chart is in no project now.'))
@@ -454,4 +452,25 @@ test('An admin deletes another member’s project after being told who made it, 
   expect(projects.map((p: { id: string; name: string }) => [p.id, p.name])).toEqual([
     [id, 'Desk budget'],
   ]);
+});
+
+test('a new chart saved before a filing refusal is available in All charts with a single warning', async () => {
+  const studio = await renderStudio({ store: 'local', hash: '#/', empty: true });
+  await newProject(studio, 'Budget');
+  network.use(
+    http.put(`${STUDIO_V1}/charts/:id/project`, () => HttpResponse.json({}, { status: 500 })),
+  );
+  await studio.getByRole('link', { name: 'New chart', exact: true }).click();
+  await studio.getByRole('button', { name: 'Change over time', exact: true }).click();
+  await expect.element(studio.getByRole('heading', { name: 'All charts', level: 1 })).toBeVisible();
+  await expect
+    .element(
+      studio.getByText(
+        `“${SAMPLE_TITLE}” was saved. Check its project in All charts before making another copy.`,
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect.element(studio.getByRole('link', { name: SAMPLE_TITLE, exact: true })).toBeVisible();
+  expect(await filing()).toEqual([[SAMPLE_TITLE, null, false]]);
 });

@@ -4,9 +4,10 @@ import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors'
 import type { StudioProject } from '@openstudio/core/project';
 import { EXAMPLES_ID, ProjectError } from '@openstudio/library/projects';
 import { useEffect, useRef, useState } from 'react';
+import { showAppNotice } from '../app/notices';
 import { chartHash } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
-import { createChart } from '../charts/library-actions';
+import { ChartFilingError, createChart } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { stageOpeningSearch } from '../opendata/opening-search';
 import { keepOpeningSearch } from '../opendata/pending-owner';
@@ -75,6 +76,13 @@ export function useStartChart(projectId?: string) {
       }
       return undefined;
     } catch (cause) {
+      if (cause instanceof ChartFilingError) {
+        if (location.hash === startingHash) {
+          location.hash = '#/';
+          showAppNotice({ message: cause.message });
+        }
+        return undefined;
+      }
       const refusal = isRefusal(cause);
       // A refused file or destination is the author's to fix; only store and unexpected failures are logged.
       if (!refusal && !(cause instanceof ProjectError))

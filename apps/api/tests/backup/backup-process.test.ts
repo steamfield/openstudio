@@ -6,6 +6,7 @@ import { mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/pro
 import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
+import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { readManifest } from '../../src/backup-format';
 import { takeFolderLock } from '../../src/file-store/folder-lock';
 import { PASSWORD } from '../helpers/accounts';
@@ -41,6 +42,8 @@ async function fixture(accounts: boolean) {
 
 test('running accounts CLI writes a private redacted key, backs up through HTTP, then removes it', async () => {
   const { folder, env } = await fixture(true);
+  await mkdir(join(folder, 'charts'));
+  await writeFile(join(folder, 'charts/budget.studio.json'), chartFixture('budget').body);
   const server = await harness.startLocal(
     (port) => [
       process.execPath,

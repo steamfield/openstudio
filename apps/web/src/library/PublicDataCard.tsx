@@ -19,7 +19,7 @@ export interface PublicDataCardProps {
 export function PublicDataCard({ disabled, projectId, compact = false }: PublicDataCardProps) {
   const [query, setQuery] = useState('');
   function find(text: string) {
-    if (!disabled && text.trim())
+    if (!disabled && (compact || text.trim()))
       location.hash = formatAppRoute({ name: 'new', view: 'find', q: text, projectId });
   }
   return (
@@ -41,7 +41,7 @@ export function PublicDataCard({ disabled, projectId, compact = false }: PublicD
         </div>
         <form
           aria-label="Search public data"
-          className="flex gap-2"
+          className={compact ? 'grid gap-3' : 'flex gap-2'}
           onSubmit={(event) => {
             event.preventDefault();
             find(query);
@@ -55,9 +55,11 @@ export function PublicDataCard({ disabled, projectId, compact = false }: PublicD
             onChange={setQuery}
             isDisabled={disabled}
           />
-          <Button type="submit" isDisabled={disabled}>
-            Search
-          </Button>
+          <div>
+            <Button type="submit" isDisabled={disabled}>
+              {compact ? 'Find public data' : 'Search'}
+            </Button>
+          </div>
         </form>
         {!compact && (
           <ul className="border-b border-line">

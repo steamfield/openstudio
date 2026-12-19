@@ -34,6 +34,8 @@ function withoutDecoration(spec: ChartSpec, compact: boolean): ChartSpec {
   const responsive = rest.responsive === false ? false : { ...authored, labelSummary: false };
   const clean: ChartSpec = structuredClone({ ...rest, responsive, chrome: { logo: false } });
   if (!compact) return clean;
+  // Sparkline layout gives the plot the full box even for multiple series.
+  clean.display = 'sparkline';
   clean.labels = false;
   clean.endpointLabels = false;
   clean.legend = { show: false };

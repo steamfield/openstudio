@@ -89,17 +89,20 @@ export function SampleTiles({ pending, heading, caption, only, onChoose }: Sampl
         </h2>
         {caption && <p className="type-caption text-muted">{caption}</p>}
       </div>
-      <ul aria-label={heading} className="grid grid-cols-2 gap-6 sm:grid-cols-4">
+      <ul
+        aria-label={heading}
+        className={`grid grid-cols-2 sm:grid-cols-4 ${only ? 'gap-4' : 'gap-6'}`}
+      >
         {samples.map(({ id, title, description, spec }) => (
           <li key={id} className="min-w-0">
             <Button
               aria-label={title}
               isDisabled={pending}
               onPress={() => onChoose(() => newProject(spec))}
-              className="grid w-full cursor-pointer gap-2 text-left transition-chrome data-hovered:bg-panel data-focus-visible:focus-ring data-disabled:cursor-not-allowed data-disabled:text-muted"
+              className={`grid w-full cursor-pointer gap-2 text-left transition-chrome data-hovered:bg-panel data-focus-visible:focus-ring data-disabled:cursor-not-allowed data-disabled:text-muted ${only ? 'h-full content-start border border-line data-hovered:border-line-strong' : ''}`}
             >
               <SampleDrawing id={id} title={title} />
-              <span className="grid gap-1">
+              <span className={`grid gap-1 ${only ? 'px-3 pb-3' : ''}`}>
                 <span className={`type-body-strong ${pending ? 'text-muted' : 'text-ink'}`}>
                   {title}
                 </span>

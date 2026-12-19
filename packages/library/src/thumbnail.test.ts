@@ -33,6 +33,9 @@ describe('thumbnailFor', () => {
     expect(trimmed).not.toContain('Annual revenue');
     expect(trimmed).not.toContain('<text');
     expect(trimmed).toContain('<path');
+    // The sample's tallest series should reach the top half even in a compact preview.
+    const points = [...trimmed.matchAll(/(?:M|C| )[-.\d]+,([.\d]+)/g)];
+    expect(points.some(([, y]) => Number(y) < 40)).toBe(true);
   });
 
   it('renders at a requested size, so a larger thumbnail leaves room for the plot', () => {

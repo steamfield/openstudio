@@ -89,7 +89,7 @@ function useQuery({ place, memberId, initialSearch, charts, projects, onlyRecent
   const [criteria, setCriteria] = useState<LibraryQuery>({
     place,
     now: Date.now(),
-    sort: prefs.sort,
+    sort: initialSearch ? undefined : prefs.sort,
     search: initialSearch,
   });
   const query = { ...criteria, now: Date.now(), memberId };
@@ -194,6 +194,7 @@ export function ChartList(props: Props) {
       {matches.length ? (
         <>
           <Headings trash={trash} grid={grid} selection={selection} size={matches.length} />
+          {grid && <div className="h-4 shrink-0" />}
           <ChartWindow
             rows={matches}
             grid={grid}

@@ -137,7 +137,11 @@ function choices({ charts, projects }: Index, route: AppRoute, term: string): Op
       detail: '',
       href: formatAppRoute({ name: 'new', projectId: relevant.id }),
     });
-  return [...groups, ...links, ...actions];
+  return [
+    ...groups,
+    ...links,
+    ...actions.filter(({ name }) => name.toLowerCase().includes(phrase)),
+  ];
 }
 
 function FindDialog({ route, close }: { route: AppRoute; close: () => void }) {
@@ -280,9 +284,9 @@ function QuickResults({
       <p className="type-caption text-muted">
         {!index
           ? 'Searching…'
-          : items[0]?.group === 'Actions' && term
+          : items.length === 0 && term
             ? 'No charts or projects match.'
-            : 'Arrow keys move · Enter opens · ⌘ Enter opens in a new tab · Esc closes'}
+            : `Arrow keys move · Enter opens · ${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} Enter opens in a new tab · Esc closes`}
       </p>
     </>
   );

@@ -12,7 +12,7 @@ import { expectCell } from '../test/grid';
 import { renderStudio } from '../test/studio';
 
 const STORAGE_LINE =
-  'Charts are saved in this browser as you work. Your data stays in this browser.';
+  'Charts are saved in this browser as you work. Back up your library before clearing browser data.';
 
 /** The id of the chart the editor has open. */
 function openChartId(): string {
@@ -45,7 +45,7 @@ test('an empty library is the first-run intake, with four examples and where cha
   await expect
     .element(main.getByRole('complementary', { name: 'Public data' }))
     .toHaveTextContent(
-      'No data yet? via OpenDataSearch tables from the Census Bureau, BLS, the Fed and other agencies.SearchYour search is sent to OpenData.',
+      'No data yet? via OpenDataSearch tables from the Census Bureau, BLS, the Fed and other agencies.Find public dataYour search is sent to OpenData.',
     );
   const examples = main.getByRole('list', { name: 'Examples' });
   expect(
@@ -163,4 +163,15 @@ test('in local mode the storage line names the charts folder', async () => {
         ),
     )
     .toBeVisible();
+});
+
+test('Find public data opens the search page from an empty library even before typing a query', async () => {
+  const studio = await renderStudio({ empty: true });
+  await studio.getByRole('button', { name: 'Find public data', exact: true }).click();
+  await expect
+    .element(studio.getByRole('heading', { name: 'Public data', level: 1 }))
+    .toBeVisible();
+  expect(location.hash).toBe('#/new/find');
+  const { store } = await openStore();
+  expect(await store.list()).toEqual([]);
 });

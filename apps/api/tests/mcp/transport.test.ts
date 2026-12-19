@@ -286,7 +286,7 @@ test('log flush failures exit through the stderr fallback without writing to clo
       },
     ]);
     expect(running.output().stdout).toBe(
-      `${startLines({ version: APP_VERSION, folder: await realpath(join(folder, 'charts')), charts: 1, port: running.port }).join('\n')}\n`,
+      `${startLines({ version: APP_VERSION, folder: await realpath(join(folder, 'charts')), charts: 0, port: running.port }).join('\n')}\n`,
     );
   } finally {
     await harness.cleanup();

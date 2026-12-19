@@ -48,6 +48,7 @@ export function DeleteProjectDialog(props: Props) {
   const { project, charts, memberId, pending, error, onDelete, onClose } = props;
   const [fate, setFate] = useState<Fate>('keep');
   const locked = useLockedTitles(charts, fate === 'trash');
+  const single = charts.length === 1;
   const maker = project.createdBy;
   const someoneElse = maker && maker.id !== memberId;
   const lockedSentence =
@@ -72,17 +73,26 @@ export function DeleteProjectDialog(props: Props) {
     >
       {charts.length ? (
         <Field
-          label={`It holds ${chartCount(charts.length)}. What should happen to them?`}
+          label={`It holds ${chartCount(charts.length)}. What should happen to ${single ? 'it' : 'them'}?`}
           layout="stack"
-          help={fate === 'keep' ? 'They stay in All charts.' : 'Restorable for 30 days.'}
+          help={
+            fate === 'keep'
+              ? single
+                ? 'It stays in All charts.'
+                : 'They stay in All charts.'
+              : 'You can restore deleted charts for 30 days.'
+          }
         >
           <RadioGroup<Fate>
             label="What happens to its charts"
             value={fate}
             onChange={setFate}
             options={[
-              { value: 'keep', label: 'Keep them, in no project' },
-              { value: 'trash', label: 'Move them to Trash' },
+              {
+                value: 'keep',
+                label: single ? 'Keep it, in no project' : 'Keep them, in no project',
+              },
+              { value: 'trash', label: single ? 'Move it to Trash' : 'Move them to Trash' },
             ]}
           />
         </Field>

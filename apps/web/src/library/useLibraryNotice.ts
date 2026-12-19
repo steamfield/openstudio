@@ -90,5 +90,5 @@ export function useLibraryNotice(
     if (readAppNotice()?.undoChartId === id) replaceNotice(null);
   }
 
-  return { notice, clearUndo };
+  return { notice, clearUndo, dismissNotice: () => replaceNotice(null) };
 }

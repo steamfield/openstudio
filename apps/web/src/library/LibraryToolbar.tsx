@@ -62,7 +62,7 @@ function SortMenu({
       isOpen={open}
       onOpenChange={setOpen}
       trigger={
-        <Button variant="ghost">
+        <Button>
           Sort: {SORT_LABELS[current]}
           <Icon name="caret-down" />
         </Button>
@@ -113,7 +113,7 @@ export function LibraryToolbar({
       <div
         role="toolbar"
         aria-label="Find charts"
-        className="flex min-h-11 flex-wrap items-center gap-2 border-b border-line-strong pb-2"
+        className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line-strong pb-2"
       >
         <div className="w-80 min-w-48 max-w-full flex-initial">
           <TextField
@@ -130,18 +130,19 @@ export function LibraryToolbar({
           projects={projects}
           names={names}
         />
-        <span className="flex-1" />
-        <span className="type-label whitespace-nowrap text-muted">{count}</span>
-        <SortMenu query={query} searching={searching} onChange={onChange} />
-        <Segmented
-          label="View"
-          options={[
-            { value: 'list', label: 'List' },
-            { value: 'grid', label: 'Grid' },
-          ]}
-          value={grid ? 'grid' : 'list'}
-          onChange={(value) => onGrid(value === 'grid')}
-        />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <span className="type-label whitespace-nowrap text-muted">{count}</span>
+          <SortMenu query={query} searching={searching} onChange={onChange} />
+          <Segmented
+            label="View"
+            options={[
+              { value: 'list', label: 'List' },
+              { value: 'grid', label: 'Grid' },
+            ]}
+            value={grid ? 'grid' : 'list'}
+            onChange={(value) => onGrid(value === 'grid')}
+          />
+        </div>
       </div>
       <FilterTokens
         tokens={tokens}

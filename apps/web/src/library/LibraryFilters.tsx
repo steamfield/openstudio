@@ -29,8 +29,8 @@ export function FilterPopover({
       isOpen={open}
       onOpenChange={setOpen}
       trigger={
-        <Button variant={active ? 'secondary' : 'ghost'}>
-          {label}
+        <Button>
+          <span className={active ? 'type-body-strong' : undefined}>{label}</span>
           <Icon name="caret-down" />
         </Button>
       }

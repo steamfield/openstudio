@@ -106,3 +106,38 @@ test('the project filter finds archived stories and keeps the pinned places avai
     .element(studio.getByRole('heading', { name: 'Elections', exact: true }))
     .toBeVisible();
 });
+
+test('a switcher search with no match cannot start a new chart by mistake', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  await studio.userEvent.keyboard('{Control>}k{/Control}');
+  const dialog = studio.getByRole('dialog', { name: 'Find a chart or project' });
+  await dialog.getByRole('combobox').fill('a chart nobody has made');
+  await expect.element(dialog.getByText('No charts or projects match.')).toBeVisible();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(dialog.getByRole('combobox')).toHaveValue('a chart nobody has made');
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(studio.getByRole('heading', { name: 'All charts' })).toBeVisible();
+});
+
+test('an empty project downloads with its note and no unrelated charts or projects', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const { store } = await openStore();
+  const next = await store.projects.create({ name: 'Next week', note: 'Budget deadline' });
+  await store.projects.create({ name: 'Last week' });
+  announceProjectsChanged();
+  await studio.getByRole('link', { name: 'Next week', exact: true }).click();
+  const downloads = captureBinaryDownloads();
+  await studio.getByRole('button', { name: 'More for Next week' }).click();
+  await studio.getByRole('menuitem', { name: 'Download project charts' }).click();
+  await expect
+    .poll(() => downloads.map(({ name }) => name))
+    .toEqual([expect.stringMatching(/^next-week-\d{4}-\d\d-\d\d\.zip$/)]);
+  const archive = unzipSync(await downloads[0].bytes);
+  expect(Object.keys(archive)).toEqual(['projects.json']);
+  expect(JSON.parse(strFromU8(archive['projects.json']))).toEqual({
+    format: 'openstudio-projects',
+    version: 1,
+    projects: [{ id: next.id, name: 'Next week', note: 'Budget deadline', archived: false }],
+    assignments: {},
+  });
+});

@@ -67,7 +67,6 @@ export function ProjectMenu(props: MenuProps) {
               id: 'download',
               label: 'Download project charts',
               onAction: props.onDownload,
-              isDisabled: !count,
             },
             {
               id: 'archive',

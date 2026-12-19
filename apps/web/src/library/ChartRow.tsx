@@ -243,7 +243,7 @@ export function ChartRow(props: RowProps) {
         />
       </div>
       <div
-        className={`grid min-h-0 overflow-hidden border border-line bg-canvas text-ink-2 ${grid ? 'mb-1 flex-1' : 'h-10 w-16'}`}
+        className={`grid min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden border border-line bg-canvas text-ink-2 [&>svg]:size-full ${grid ? 'mb-1 flex-1 p-3' : 'h-10 w-16 p-1'}`}
       >
         {chart.status === 'ok' && <ChartThumb meta={chart} />}
       </div>

@@ -31,7 +31,7 @@ export function useLibraryActions(store: ChartStore, refresh: () => void) {
   const { location: storeLocation } = useChartStore();
   const [problem, setProblem] = useState('');
   const [copiedLink, setCopiedLink] = useState('');
-  const { notice, clearUndo } = useLibraryNotice(store, refresh, setProblem);
+  const { notice, clearUndo, dismissNotice } = useLibraryNotice(store, refresh, setProblem);
   const [undoPending, setUndoPending] = useState(false);
   const active = useRef(true);
   useEffect(() => {
@@ -117,6 +117,7 @@ export function useLibraryActions(store: ChartStore, refresh: () => void) {
   return {
     notice,
     clearUndo,
+    dismissNotice,
     problem,
     copiedLink,
     copyLink,

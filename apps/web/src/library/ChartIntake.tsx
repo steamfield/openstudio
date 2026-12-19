@@ -58,7 +58,7 @@ function useProjectName(projectId?: string): string | undefined {
         if (current) setName(projects.find(({ id }) => id === projectId)?.name);
       },
       // A list that fails leaves the name out; creating the chart reports the store's problem.
-      () => undefined,
+      (cause: unknown) => console.warn('Could not read the destination project.', cause),
     );
     return () => {
       current = false;
@@ -147,10 +147,12 @@ export function ChartIntake({ projectId, first = false }: ChartIntakeProps) {
         />
       )}
       {first && !unavailableReason && (
-        <p className="type-body text-muted">
-          {location.kind === 'server'
-            ? `Charts are saved on ${location.host} as you work. ${words.dataPrivacy}`
-            : `Charts are saved ${location.kind === 'folder' ? `in ${location.path.replace(/\/$/, '')}/charts` : 'in this browser'} as you work. ${words.dataPrivacy}`}
+        <p className="type-caption text-muted wrap-anywhere">
+          {location.kind === 'browser'
+            ? 'Charts are saved in this browser as you work. Back up your library before clearing browser data.'
+            : location.kind === 'server'
+              ? `Charts are saved on ${location.host} as you work. ${words.dataPrivacy}`
+              : `Charts are saved in ${location.path.replace(/\/$/, '')}/charts as you work. ${words.dataPrivacy}`}
         </p>
       )}
       {sheetPicker}

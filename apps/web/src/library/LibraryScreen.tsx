@@ -8,8 +8,6 @@ import { formatAppRoute } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
 import type { RecentLibraryAddition } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
-import { personName } from '../charts/store-words';
-import { downloadBlob } from '../shared/download';
 import { Button, Notice } from '../ui';
 import { AboutLink } from './AboutLink';
 import { AccountMenu } from './account-menu/AccountMenu';
@@ -18,13 +16,13 @@ import { BackupStrip } from './BackupStrip';
 import { ChartList } from './ChartList';
 import { FirstRun } from './FirstRun';
 import { FolderProblemsNotice } from './FolderProblemsNotice';
+import { LibraryFeedback } from './LibraryFeedback';
+import { LibraryHeading } from './LibraryHeading';
 import { LibraryRail, placeHref } from './LibraryRail';
 import { LibraryTopBar } from './LibraryTopBar';
 import { FindChart } from './QuickSwitcher';
 import type { LibraryPlace } from './query';
 import { RecentAdditionNotice } from './RecentAdditionNotice';
-import { RenameDialog, RenameDialogStatus } from './RenameDialog';
-import { PurgeDialog } from './SelectionBar';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
 import { collidingTitleIds } from './title-collisions';
 import { useBatch } from './useBatch';
@@ -37,21 +35,6 @@ import { useRecentLibraryAddition } from './useRecentLibraryAddition';
 function pageTitle(place: LibraryPlace, project?: LibraryProject) {
   if (typeof place === 'object') return project?.name ?? 'Project';
   return { all: 'All charts', mine: 'Created by me', trash: 'Trash', examples: 'Examples' }[place];
-}
-
-function facts(project: LibraryProject, charts: ChartMeta[], memberId?: string) {
-  const author =
-    !project.createdBy || project.createdBy.id === memberId ? 'you' : personName(project.createdBy);
-  const drafts = charts.filter((chart) => chart.status === 'ok' && !chart.pendingData).length;
-  const pending = charts.filter((chart) => chart.pendingData).length;
-  return [
-    `Made by ${author}`,
-    drafts && `${drafts} ${drafts === 1 ? 'draft' : 'drafts'}`,
-    pending && `${pending} waiting for data`,
-    project.archived && 'Archived',
-  ]
-    .filter(Boolean)
-    .join(' · ');
 }
 
 /** Lists the selected place while keeping undo and failure notices across project changes. */
@@ -107,7 +90,7 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
       <LibraryTopBar>
         <div className="ml-auto flex min-w-0 items-center gap-3">
           <AboutLink />
-          {!first && <FindChart />}
+          <FindChart />
           {!first && (
             <Button
               variant="primary"
@@ -202,42 +185,18 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
               />
             ) : (
               <>
-                <div className="grid shrink-0 gap-1 pb-1">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <h1 className="type-headline min-w-0 text-ink wrap-anywhere">{title}</h1>
-                    {current && controls.menu}
-                    {place === 'trash' && trash.length > 0 && canPurge && (
-                      <div className="ml-auto">
-                        <Button onPress={() => batch.setConfirmation(trash)}>Empty trash</Button>
-                      </div>
-                    )}
-                    {place === 'examples' && examples.length > 0 && (
-                      <div className="ml-auto">
-                        <Button onPress={() => void batch.act(examples, { kind: 'delete' })}>
-                          Clear examples
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                  {current && (
-                    <>
-                      {controls.note}
-                      <p className="type-caption text-muted">{facts(current, scope, me?.id)}</p>
-                    </>
-                  )}
-                  {place === 'trash' && trash.length > 0 && (
-                    <p className="type-body text-muted">
-                      Deleted charts are kept for 30 days, then removed for good. A restored chart
-                      goes back to its project.
-                    </p>
-                  )}
-                  {place === 'mine' && (
-                    <p className="type-body text-muted">
-                      Charts you started, in any project. Projects are shared with everyone on this
-                      server.
-                    </p>
-                  )}
-                </div>
+                <LibraryHeading
+                  place={place}
+                  current={current}
+                  title={title}
+                  scope={scope}
+                  memberId={me?.id}
+                  trash={trash}
+                  examples={examples}
+                  canPurge={canPurge}
+                  batch={batch}
+                  controls={controls}
+                />
                 <ChartList
                   key={placeHref(place)}
                   place={place}
@@ -275,74 +234,10 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
               Some older charts are searchable by title only. Reload to try again.
             </p>
           )}
-          {actions.renaming && (
-            <RenameDialogStatus.Provider value={actions.renameStatus}>
-              <RenameDialog
-                title={actions.renaming.title}
-                isOpen
-                onRename={actions.rename}
-                onClose={actions.closeRename}
-              />
-            </RenameDialogStatus.Provider>
-          )}
           {controls.dialogs}
-          {batch.confirmation && (
-            <PurgeDialog
-              charts={batch.confirmation}
-              onClose={() => batch.setConfirmation(undefined)}
-              onConfirm={() => {
-                if (batch.confirmation) void batch.act(batch.confirmation, { kind: 'purge' });
-                batch.setConfirmation(undefined);
-              }}
-            />
-          )}
-          {(batch.notice || actions.notice) && (
-            <div className="fixed inset-x-0 bottom-6 z-10 mx-auto w-fit max-w-160 border-x border-line-strong bg-canvas">
-              {batch.notice ? (
-                <Notice
-                  title={batch.notice.message}
-                  onDismiss={() => batch.setNotice(undefined)}
-                  actions={
-                    batch.undo && (
-                      <Button isDisabled={batch.pending} onPress={batch.undo}>
-                        Undo
-                      </Button>
-                    )
-                  }
-                />
-              ) : (
-                actions.notice && (
-                  <Notice title={actions.notice.message} actions={noticeActions(actions)} />
-                )
-              )}
-            </div>
-          )}
+          <LibraryFeedback actions={actions} batch={batch} />
         </main>
       </div>
     </div>
-  );
-}
-type LibraryActions = ReturnType<typeof useLibraryActions>;
-
-function noticeActions(actions: LibraryActions) {
-  const { undoChartId, download } = actions.notice ?? {};
-  if (!undoChartId && !download) return undefined;
-  return (
-    <>
-      {undoChartId && (
-        <Button isDisabled={actions.undoPending} onPress={() => void actions.undo(undoChartId)}>
-          Undo
-        </Button>
-      )}
-      {download && (
-        <Button
-          onPress={() =>
-            downloadBlob(new Blob([download.contents], { type: 'application/json' }), download.name)
-          }
-        >
-          Download project
-        </Button>
-      )}
-    </>
   );
 }
