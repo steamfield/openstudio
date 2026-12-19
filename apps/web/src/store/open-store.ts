@@ -6,6 +6,7 @@ import type { StoreLocation } from '@openstudio/library/location';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import type { ChartStore } from '@openstudio/library/types';
 import { wrap } from 'idb';
+import { CATALOGUE_STORE } from './indexed-projects';
 import { createIndexedDbStore } from './indexeddb-store';
 import { readDocumentServerTag, refreshServerTag } from './server-tag';
 
@@ -17,12 +18,25 @@ const NEWER_LIBRARY =
   'This library was upgraded by a newer OpenStudio. Update this install to open it.';
 const OPEN_TIMEOUT_MS = 5_000;
 
-async function openDatabase(factory: IDBFactory) {
-  const request = factory.open(LIBRARY_DB, 1);
-  request.addEventListener('upgradeneeded', () => {
-    const db = request.result;
+/** The library schema this build reads: 1 holds charts, 2 adds the filing catalogue. */
+export const LIBRARY_VERSION = 2;
+
+/**
+ * Brings a library database from `oldVersion` to {@link LIBRARY_VERSION} inside its upgrade
+ * transaction, keeping every stored chart as it was.
+ */
+export function upgradeLibrary(db: IDBDatabase, oldVersion: number): void {
+  if (oldVersion < 1) {
     db.createObjectStore('meta', { keyPath: 'id' }).createIndex('updatedAt', 'updatedAt');
     db.createObjectStore('bodies', { keyPath: 'id' });
+  }
+  if (oldVersion < 2) db.createObjectStore(CATALOGUE_STORE);
+}
+
+async function openDatabase(factory: IDBFactory) {
+  const request = factory.open(LIBRARY_DB, LIBRARY_VERSION);
+  request.addEventListener('upgradeneeded', (event) => {
+    upgradeLibrary(request.result, event.oldVersion);
   });
 
   let timedOut = false;
