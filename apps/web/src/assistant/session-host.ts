@@ -14,6 +14,8 @@ export interface SessionHost {
     connection: Connection;
     transcript: Transcript;
     sendRows: boolean;
+    /** The chart's saved image and SVG sharing switch, before workspace and access checks. */
+    sendImages: boolean;
     running: boolean;
     usage: SessionUsage | undefined;
     activity: Activity | undefined;
@@ -45,6 +47,11 @@ export interface SessionHost {
   resetConversationForSwitch(provider: ProviderId, model: string, withDivider: boolean): void;
   disconnected(): void;
   effectiveRows(): boolean;
+  /**
+   * Whether a rendered image or SVG may be sent now: the chart's switch is on, the workspace
+   * allows rows, this tab can edit and the session is live. Check it before and after a render.
+   */
+  effectiveImages(): boolean;
   replyTarget(): { client: ModelClient; model: string; project: StudioProject } | undefined;
   refreshUsage(): Promise<void>;
   discardRejectedKey(provider: ProviderId): Promise<void>;
@@ -88,6 +95,7 @@ export interface ReplyHost
     | 'observe'
     | 'persistRecord'
     | 'effectiveRows'
+    | 'effectiveImages'
     | 'replyTarget'
     | 'discardRejectedKey'
     | 'replyFinished'

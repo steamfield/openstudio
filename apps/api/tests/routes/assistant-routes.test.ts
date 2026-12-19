@@ -46,6 +46,17 @@ it('reads, replaces and clears assistant state without changing the project, met
   ]).toEqual([204, '', null, original]);
 });
 
+it('keeps an image sharing switch that is on and saves one that is off as absent', async () => {
+  const { app, store } = testApp();
+  await store.put(chartFixture());
+  const on = { ...assistant, sendImages: true };
+  expect((await app.request(path, put(on))).status).toBe(204);
+  expect(await (await app.request(path)).json()).toEqual(on);
+  expect((await app.request(path, put({ ...assistant, sendImages: false }))).status).toBe(204);
+  const off = await (await app.request(path)).json();
+  expect([off, 'sendImages' in off]).toEqual([assistant, false]);
+});
+
 const malformedRecords: [unknown, string][] = [
   [[], 'The assistant "record" field must be an object.'],
   [{}, 'The assistant "sendRows" field must be true or false.'],
@@ -53,6 +64,10 @@ const malformedRecords: [unknown, string][] = [
     { sendRows: 'yes', transcript: { entries: [] } },
     'The assistant "sendRows" field must be true or false.',
   ],
+  ...['yes', null, 1].map((sendImages): [unknown, string] => [
+    { sendRows: true, sendImages, transcript: { entries: [] } },
+    'The assistant "sendImages" field must be true or false.',
+  ]),
   [{ sendRows: true }, 'The assistant "transcript" field must be an object.'],
   [
     { sendRows: true, transcript: { entries: {} } },
@@ -213,6 +228,7 @@ it.each(
 it.each([
   ...malformedRecords.map(([value]): [unknown, boolean] => [value, false]),
   [assistant, true],
+  [{ ...assistant, sendImages: true }, true],
   [
     {
       sendRows: false,
