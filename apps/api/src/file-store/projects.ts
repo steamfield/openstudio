@@ -109,7 +109,9 @@ export function withoutOrphans(
  * change reads it again and throws, so an unreadable file is never treated as empty.
  */
 export class CatalogueFile {
-  private current: ProjectCatalogue | null = null;
+  private current: ProjectCatalogue = emptyCatalogue();
+  private unavailable = true;
+  private readonly forgotten = new Set<string>();
   private tail: Promise<unknown> = Promise.resolve();
   private readonly listeners = new Set<() => void>();
 
@@ -122,31 +124,39 @@ export class CatalogueFile {
 
   /**
    * Loads the file, pruning assignments to unknown charts and saving only if any were pruned.
-   * An unreadable file leaves the catalogue unloaded; later calls read it again and throw.
+   * Only startup has a complete index. During sync a catalogue may precede its chart files.
    * @throws Filesystem errors when pruned assignments cannot be saved.
    */
   async open(): Promise<void> {
+    await this.reload(true);
+  }
+
+  private async reload(startup: boolean): Promise<void> {
     try {
-      this.current = await this.readAndPrune();
+      this.current = await this.readAndPrune(startup);
+      this.unavailable = false;
     } catch (error) {
       if (!(error instanceof StoreUnavailableError)) throw error;
-      this.current = null;
+      this.unavailable = true;
       this.logger.warn({ errorClass: error.name }, error.message);
     }
   }
 
-  /** The project a chart is filed in, or undefined when unfiled or the catalogue is unreadable. */
+  /** The last confirmed filing, including while an outside replacement is unreadable. */
   projectOf(chartId: string): string | undefined {
-    const assignments = this.current?.assignments;
-    return assignments && Object.hasOwn(assignments, chartId) ? assignments[chartId] : undefined;
+    if (this.forgotten.has(chartId)) return undefined;
+    const assignments = this.current.assignments;
+    return Object.hasOwn(assignments, chartId) ? assignments[chartId] : undefined;
   }
 
   /** Reloads outside edits, suppressing the watcher's echo of our own writes. */
   refresh(): Promise<void> {
     return this.serial(async () => {
       const previous = this.current;
-      await this.open();
-      if (!isDeepStrictEqual(previous, this.current)) this.notify();
+      const unavailable = this.unavailable;
+      await this.reload(false);
+      if (unavailable !== this.unavailable || !isDeepStrictEqual(previous, this.current))
+        this.notify();
     });
   }
 
@@ -172,12 +182,11 @@ export class CatalogueFile {
   change<T>(edit: (draft: ProjectCatalogue) => T): Promise<T> {
     return this.serial(async () => {
       // A write can arrive before the watcher delivers an outside replacement.
-      const draft = this.current
-        ? await readCatalogue(this.folder, this.fs)
-        : structuredClone(await this.loaded());
+      const draft = await this.readAndPrune(false);
       const result = edit(draft);
       await writeCatalogue(this.folder, draft, this.fs);
       this.current = draft;
+      this.unavailable = false;
       this.notify();
       return result;
     });
@@ -188,6 +197,10 @@ export class CatalogueFile {
    * @throws The errors of {@link change}.
    */
   async unassign(chartId: string): Promise<void> {
+    if (this.unavailable) {
+      this.forgotten.add(chartId);
+      return;
+    }
     if (this.projectOf(chartId) === undefined) return;
     await this.change((draft) => {
       delete draft.assignments[chartId];
@@ -195,15 +208,20 @@ export class CatalogueFile {
   }
 
   private async loaded(): Promise<ProjectCatalogue> {
-    if (!this.current) this.current = await this.readAndPrune();
+    if (this.unavailable) {
+      this.current = await this.readAndPrune(false);
+      this.unavailable = false;
+    }
     return this.current;
   }
 
-  private async readAndPrune(): Promise<ProjectCatalogue> {
+  private async readAndPrune(startup: boolean): Promise<ProjectCatalogue> {
     const loaded = await readCatalogue(this.folder, this.fs);
-    const pruned = withoutOrphans(loaded, this.known);
+    if (!startup && !this.forgotten.size) return loaded;
+    const pruned = withoutOrphans(loaded, startup ? this.known : (id) => !this.forgotten.has(id));
     if (Object.keys(pruned.assignments).length !== Object.keys(loaded.assignments).length)
       await writeCatalogue(this.folder, pruned, this.fs);
+    this.forgotten.clear();
     return pruned;
   }
 

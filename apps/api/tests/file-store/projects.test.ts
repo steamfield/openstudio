@@ -374,3 +374,32 @@ test('chart reads retain the last committed filing while the watcher reloads the
     await refresh;
   }
 });
+
+test('a synced catalogue can arrive before its new chart, even across a project edit', async () => {
+  const folder = tempFolder('openstudio-projects-');
+  const store = await open(folder);
+  const project = await store.projects.create({ name: 'News' });
+  const assignments = { arrivals: project.id };
+  await fs.writeFile(cataloguePath(folder), JSON.stringify({ projects: [project], assignments }));
+  await store.changed('.openstudio/projects.json');
+  const updated = await store.projects.update(project.id, { note: 'Monday' });
+  await fs.writeFile(chartPath(folder, 'arrivals'), pretty('arrivals', 'Arrivals'));
+  await store.changed('arrivals.studio.json');
+  expect(await savedCatalogue(folder)).toEqual({ projects: [updated], assignments });
+  expect((await store.getMeta('arrivals'))?.projectId).toBe(project.id);
+});
+
+test('a broken outside replacement preserves known filing and reports the read failure until repaired', async () => {
+  const folder = tempFolder('openstudio-projects-');
+  const store = await open(folder);
+  const chart = await store.put(chartFixture('filed'));
+  await store.projects.move(chart.id, EXAMPLES_ID);
+  await fs.writeFile(cataloguePath(folder), '{');
+  await store.changed('.openstudio/projects.json');
+  await expect(store.projects.list()).rejects.toBeInstanceOf(StoreUnavailableError);
+  expect(await store.list()).toEqual([{ ...chart, projectId: EXAMPLES_ID }]);
+  await fs.writeFile(cataloguePath(folder), JSON.stringify({ projects: [], assignments: {} }));
+  await store.changed('.openstudio/projects.json');
+  expect(await store.projects.list()).toEqual([]);
+  expect(await store.list()).toEqual([chart]);
+});

@@ -182,7 +182,9 @@ test.each(eras)('%s delete_project removes the project and keeps its charts', as
     const bodies = await Promise.all(['fares', 'old-route'].map((id) => store.get(id)));
     const result = await client.callTool({ name: 'delete_project', arguments: { id: transit } });
     expect(clean(result)).toEqual(
-      text('Deleted project "Transit". Its 1 chart stayed in the library, now unfiled.'),
+      text(
+        'Deleted project "Transit". Its charts are now unfiled, including any in Trash. No charts were deleted.',
+      ),
     );
     expect((await store.projects.list()).map(({ name }) => name)).toEqual(['Budget']);
     expect(await filings(store)).toEqual([

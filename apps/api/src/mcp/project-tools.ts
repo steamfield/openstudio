@@ -112,10 +112,9 @@ export async function updateProject(input: unknown, context: ToolContext): Promi
 export async function deleteProject(input: unknown, context: ToolContext): Promise<CallToolResult> {
   const { id } = input as { id: string };
   const project = await projectById(context, id);
-  const kept = liveCounts(await context.store.list()).get(project.id) ?? 0;
   await context.store.projects.remove(project.id);
   return textResult(
-    `Deleted project "${project.name}". Its ${plural(kept, 'chart')} stayed in the library, now unfiled.`,
+    `Deleted project "${project.name}". Its charts are now unfiled, including any in Trash. No charts were deleted.`,
   );
 }
 
