@@ -3,6 +3,7 @@ import { serializeProject } from '@openstudio/core/project';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { SignedOutError } from '@openstudio/library/errors';
+import { searchFields } from '@openstudio/library/search-fields';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { expect, it, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
@@ -14,6 +15,7 @@ function seededChart() {
   return {
     id: expect.any(String),
     title: 'Amazon pulls away from its peers',
+    search: chartFixture().meta.search,
     typeLabel: 'Line chart',
     createdAt: expect.any(Number),
     updatedAt: expect.any(Number),
@@ -191,10 +193,11 @@ it("member commands use independent sessions and reuse each member's agent token
   });
   const linId =
     me.body !== null && typeof me.body === 'object' && 'id' in me.body ? me.body.id : null;
+  const rainfall = chartProject('line', { title: 'Rainfall' });
   const record = chartFixture(
     'lin-chart',
-    { title: 'Rainfall' },
-    serializeProject(chartProject('line', { title: 'Rainfall' })),
+    { title: 'Rainfall', search: searchFields(rainfall) },
+    serializeProject(rainfall),
   );
   const saved = await lin.request('/charts/lin-chart', {
     method: 'PUT',

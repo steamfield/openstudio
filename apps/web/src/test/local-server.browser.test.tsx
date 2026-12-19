@@ -37,6 +37,7 @@ it('proxies health and lists a chart written into the local folder by a browser 
   const response = await local.request('/charts');
   const expected = {
     id: 'command-written',
+    search: record.meta.search,
     title: 'Written outside the editor',
     typeLabel: 'Line chart',
     createdAt: expect.any(Number),

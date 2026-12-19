@@ -7,6 +7,7 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import { page as browserPage } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { RecoveryScreen } from '../editor/RecoveryScreen';
+import { LIBRARY_DB, LIBRARY_VERSION } from '../store/open-store';
 import { LEGACY_DRAFT_KEY, LIBRARY_MARKER_KEY } from '../test/legacy-storage';
 import { seedLegacyDraft, seedThemes } from '../test/storage';
 import { renderStudio } from '../test/studio';
@@ -95,7 +96,7 @@ test.each(['openstudio', 'openstudio-themes'])(
     const studio = await renderStudio();
     await expect.element(studio.getByText(UPDATED, { exact: true })).not.toBeInTheDocument();
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open(name, 2);
+      const request = indexedDB.open(name, name === LIBRARY_DB ? LIBRARY_VERSION + 1 : 2);
       request.onsuccess = () => {
         request.result.close();
         resolve();

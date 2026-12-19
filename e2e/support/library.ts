@@ -48,7 +48,7 @@ export async function backdateLibraryChart(
       if (document.querySelector('meta[name="openstudio-server"]'))
         throw new Error('backdateLibraryChart is IndexedDB-only; local mode derives updatedAt from the server clock.');
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open(dbName, 1);
+        const request = indexedDB.open(dbName);
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error ?? new Error('Could not open library database.'));
       });
@@ -111,7 +111,7 @@ export async function hasStoredChartTitle(page: Page, title: string): Promise<bo
         return result.charts.some((meta) => meta.title === targetTitle);
       }
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open(dbName, 1);
+        const request = indexedDB.open(dbName);
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error ?? new Error('Could not open library database.'));
       });
