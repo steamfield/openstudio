@@ -90,13 +90,13 @@ Unexpected failures return the fixed 500 sentence and log their class and stack 
 
 Projects group charts in the library without changing chart bodies or revisions. The same token, Origin and accounts session rules as the chart routes apply. Request bodies are strict JSON: an unknown field, such as `id`, `createdBy` or `visibility`, returns 400, so a client can never choose a project's identity or owner.
 
-| Method and path           | Success | Body                                                                                  |
-| ------------------------- | ------- | ------------------------------------------------------------------------------------- |
-| `GET /projects`           | 200     | `{ projects }` in name order, archived projects included                              |
-| `POST /projects`          | 201     | The new project; accepts `{ name, note? }`                                            |
-| `PATCH /projects/:id`     | 200     | The changed project; accepts any of `{ name?, note?, archived? }`                     |
-| `DELETE /projects/:id`    | 200     | `{ receipt }`; the project's charts stay in the library, unfiled                      |
-| `POST /projects/restore`  | 200     | The original project, same id, creator, note and archive state; accepts `{ receipt }` |
+| Method and path           | Success | Body                                                                                                                                                                    |
+| ------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /projects`           | 200     | `{ projects }` in name order, archived projects included                                                                                                                |
+| `POST /projects`          | 201     | The new project; accepts `{ name, note? }`                                                                                                                              |
+| `PATCH /projects/:id`     | 200     | The changed project; accepts any of `{ name?, note?, archived? }`                                                                                                       |
+| `DELETE /projects/:id`    | 200     | `{ receipt }`; the project's charts stay in the library, unfiled                                                                                                        |
+| `POST /projects/restore`  | 200     | The original project, same id, creator, note and archive state; accepts `{ receipt }`                                                                                   |
 | `PUT /charts/:id/project` | 204     | Empty. Accepts `{ projectId, undoFrom? }`, with null to unfile. Undo requires the current filing to match and allows returning to the previous archive in this session. |
 
 Invalid names and notes, duplicate names, missing or archived destinations and expired or used receipts are `ProjectError` refusals: 422 with code `invalid_project` and the store's sentence. A missing or invalid chart id on filing returns 404. The receipt is opaque, single use and lives only while the server runs; it travels in the body so it stays out of paths and request records. Restore puts back the project only: the caller refiles charts it still considers safe to move.
