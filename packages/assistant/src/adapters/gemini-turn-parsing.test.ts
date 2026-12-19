@@ -450,3 +450,56 @@ it('ignores comment-only and event-only frames between valid Gemini events', asy
     },
   ]);
 });
+
+it('sends a render PNG as inline data after every function response', async () => {
+  const png = 'iVBORw0KGgoAAAANSUhEUg==';
+  const log = answerFrames([
+    frame({
+      candidates: [
+        { content: { role: 'model', parts: [{ text: 'Looks clear' }] }, finishReason: 'STOP' },
+      ],
+    }),
+  ]);
+  const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
+  const results = client.toolResults([
+    {
+      id: 'call-render',
+      name: 'render_chart',
+      content: '```svg\n<svg/>\n```',
+      isError: false,
+      pngBase64: png,
+    },
+    { id: 'call-axis', name: 'axis_setTitle', content: 'Axis failed', isError: true },
+  ]);
+  for await (const _event of client.streamTurn(
+    { ...streamRequest, messages: [results] },
+    signal(),
+  ));
+  expect((await log.sent()).map(({ body }) => body)).toEqual([
+    expect.objectContaining({
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              functionResponse: {
+                id: 'call-render',
+                name: 'render_chart',
+                response: { result: '```svg\n<svg/>\n```' },
+              },
+            },
+            {
+              functionResponse: {
+                id: 'call-axis',
+                name: 'axis_setTitle',
+                response: { error: 'Axis failed' },
+              },
+            },
+            { text: 'PNG from render_chart call call-render:' },
+            { inlineData: { mimeType: 'image/png', data: png } },
+          ],
+        },
+      ],
+    }),
+  ]);
+});

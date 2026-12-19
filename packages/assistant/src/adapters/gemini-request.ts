@@ -38,7 +38,22 @@ export function geminiAssistantMessage(provider: ProviderId, text: string): Nati
   return { provider, message: { role: 'model', parts: [{ text }] } };
 }
 
-/** Builds the native message answering a turn’s tool calls in order. */
+/** A label naming the call, then the PNG as inline data, for each result that carries one. */
+function imageParts(results: readonly ToolResult[]): Record<string, unknown>[] {
+  return results.flatMap(({ id, name, pngBase64 }) =>
+    pngBase64 === undefined
+      ? []
+      : [
+          { text: `PNG from ${name} call ${id}:` },
+          { inlineData: { mimeType: 'image/png', data: pngBase64 } },
+        ],
+  );
+}
+
+/**
+ * Builds the native message answering a turn’s tool calls in order. Function responses take
+ * only JSON, so PNGs follow them as inline data parts in the same message.
+ */
 export function geminiToolResults(
   provider: ProviderId,
   results: readonly ToolResult[],
@@ -47,13 +62,16 @@ export function geminiToolResults(
     provider: provider,
     message: {
       role: 'user',
-      parts: results.map(({ id, name, content, isError }) => ({
-        functionResponse: {
-          id,
-          name,
-          response: isError ? { error: content } : { result: content },
-        },
-      })),
+      parts: [
+        ...results.map(({ id, name, content, isError }) => ({
+          functionResponse: {
+            id,
+            name,
+            response: isError ? { error: content } : { result: content },
+          },
+        })),
+        ...imageParts(results),
+      ],
     },
   };
 }

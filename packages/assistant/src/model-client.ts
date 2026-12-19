@@ -27,6 +27,11 @@ export interface ToolResult {
   name: string;
   content: string;
   isError: boolean;
+  /**
+   * A PNG of the chart, base64 without a data URL prefix, that the provider message builders send
+   * as native image input. Set only on a successful `render_chart` result for the next turn.
+   */
+  pngBase64?: string;
 }
 
 /** Maximum output requested for one model response, including through the workspace proxy. */
