@@ -2,7 +2,13 @@
 
 import type { LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta } from '@openstudio/library/types';
-import type { LibraryQuery } from './query';
+import { useMemo, useState } from 'react';
+import { Button, Icon, Popover, RadioGroup, Segmented, TextField } from '../ui';
+import { FilterTokens, filterTokens, useFilterNames, withoutFilters } from './FilterTokens';
+import { LibraryFilters } from './LibraryFilters';
+import { type LibraryPlace, type LibraryQuery, type LibrarySort, queryLibrary } from './query';
+import { readView, savedSorts } from './view-preferences';
+
 export interface ToolbarProps {
   query: LibraryQuery;
   onChange: (query: LibraryQuery) => void;
@@ -12,15 +18,136 @@ export interface ToolbarProps {
   grid: boolean;
   onGrid: (value: boolean) => void;
 }
-export function LibraryToolbar(_props: ToolbarProps): import('react').JSX.Element {
+
+const SORT_LABELS: Record<LibrarySort, string> = {
+  edited: 'Last edited',
+  created: 'Created',
+  title: 'Title',
+  best: 'Best match',
+  deleted: 'Recently deleted',
+};
+
+/** The search field's hint: it names the place when the place narrows the search. */
+function placeholder(place: LibraryPlace, projects: readonly LibraryProject[]): string {
+  if (place === 'trash') return 'Search in Trash';
+  if (place === 'examples') return 'Search in Examples';
+  if (typeof place === 'object')
+    return `Search in ${projects.find((p) => p.id === place.projectId)?.name ?? 'this project'}`;
+  return 'Search titles, notes, sources and columns';
+}
+
+/** The sort the list is in: an explicit choice where it applies, else the view's default. */
+function shownSort(query: LibraryQuery, searching: boolean): LibrarySort {
+  const { sort, place } = query;
+  const applies =
+    sort === 'best' ? searching : sort === 'deleted' ? place === 'trash' : sort !== undefined;
+  if (sort && applies) return sort;
+  return place === 'trash' ? 'deleted' : searching ? 'best' : 'edited';
+}
+
+function SortMenu({
+  query,
+  searching,
+  onChange,
+}: Pick<ToolbarProps, 'query' | 'onChange'> & { searching: boolean }) {
+  const [open, setOpen] = useState(false);
+  const current = shownSort(query, searching);
+  const choices: LibrarySort[] = [
+    ...(searching ? (['best'] as const) : []),
+    ...savedSorts(query.place),
+  ];
+  return (
+    <Popover
+      label="Sort"
+      isOpen={open}
+      onOpenChange={setOpen}
+      trigger={
+        <Button variant="ghost">
+          Sort: {SORT_LABELS[current]}
+          <Icon name="caret-down" />
+        </Button>
+      }
+    >
+      <RadioGroup
+        label="Sort by"
+        options={choices.map((value) => ({ value, label: SORT_LABELS[value] }))}
+        value={current}
+        onChange={(sort) => {
+          onChange({ ...query, sort });
+          setOpen(false);
+        }}
+      />
+    </Popover>
+  );
+}
+
+/** Search, filters, count, sort and the List or Grid choice, over the tokens of the filters in force. */
+export function LibraryToolbar({
+  query,
+  onChange,
+  charts,
+  projects,
+  count,
+  grid,
+  onGrid,
+}: ToolbarProps) {
+  const { place, memberId, includeArchived } = query;
+  const searching = Boolean(query.search?.trim());
+  const scope = useMemo(
+    () =>
+      queryLibrary(charts, projects, { place, memberId, includeArchived, now: query.now }).map(
+        (row) => row.chart,
+      ),
+    [charts, projects, place, memberId, includeArchived, query.now],
+  );
+  const names = useFilterNames(scope, projects);
+  const tokens = filterTokens(query, names);
+  const search = (text: string) => {
+    const typing = text.trim() !== '';
+    // A search starts in Best match and gives the saved sort back when it ends.
+    const sort = typing === searching ? query.sort : typing ? undefined : readView(place).sort;
+    onChange({ ...query, search: text, sort });
+  };
   return (
     <>
-      <input
-        aria-label="Search charts"
-        value={_props.query.search ?? ''}
-        onChange={(e) => _props.onChange({ ..._props.query, search: e.target.value })}
+      <div
+        role="toolbar"
+        aria-label="Find charts"
+        className="flex min-h-11 flex-wrap items-center gap-2 border-b border-line-strong pb-2"
+      >
+        <div className="w-80 min-w-48 max-w-full flex-initial">
+          <TextField
+            label="Search charts"
+            placeholder={placeholder(place, projects)}
+            value={query.search ?? ''}
+            onChange={search}
+          />
+        </div>
+        <LibraryFilters
+          query={query}
+          onChange={onChange}
+          scope={scope}
+          projects={projects}
+          names={names}
+        />
+        <span className="flex-1" />
+        <span className="type-label whitespace-nowrap text-muted">{count}</span>
+        <SortMenu query={query} searching={searching} onChange={onChange} />
+        <Segmented
+          label="View"
+          options={[
+            { value: 'list', label: 'List' },
+            { value: 'grid', label: 'Grid' },
+          ]}
+          value={grid ? 'grid' : 'list'}
+          onChange={(value) => onGrid(value === 'grid')}
+        />
+      </div>
+      <FilterTokens
+        tokens={tokens}
+        onRemove={onChange}
+        onClear={() => onChange(withoutFilters(query))}
       />
-      <span>{_props.count}</span>
     </>
   );
 }
