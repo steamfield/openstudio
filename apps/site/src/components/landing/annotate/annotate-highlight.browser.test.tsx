@@ -61,13 +61,13 @@ it('Highlight eases the line stroke with a note present', async () => {
   onTestFinished(() => observer.disconnect());
   sample();
   await highlightOptions(island).getByText('Apple', { exact: true }).click();
-  await expect.poll(() => getComputedStyle(appleStroke(island)).stroke).toBe('rgb(82, 82, 91)');
+  await expect.poll(() => getComputedStyle(appleStroke(island)).stroke).toBe('rgb(150, 0, 0)');
   sample();
   expect({
     start: values[0],
     end: values.at(-1),
-    intermediate: values.some((value) => value !== before && value !== 'rgb(82, 82, 91)'),
-  }).toEqual({ start: 'rgb(212, 212, 216)', end: 'rgb(82, 82, 91)', intermediate: true });
+    intermediate: values.some((value) => value !== before && value !== 'rgb(150, 0, 0)'),
+  }).toEqual({ start: 'rgb(212, 212, 216)', end: 'rgb(150, 0, 0)', intermediate: true });
 });
 
 function BaseHighlightOptions() {

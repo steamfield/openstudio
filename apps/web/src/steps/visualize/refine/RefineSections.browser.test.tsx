@@ -27,7 +27,7 @@ test.each([
     [
       /^Horizontal axis/,
       /^Vertical axis/,
-      'Colors Series, custom colors',
+      'Colors Series, theme palette',
       'Labels Names at line ends',
       'Lines 5 lines, 2px',
       'Legend Automatic',
@@ -96,18 +96,18 @@ describe('split bars, Theme colors and sections that stay available', () => {
 
   test('choosing Theme replaces authored custom colors in one undo step', async () => {
     const studio = await renderStudio();
-    const before = chartOf(await readDocument(studio));
-    if (!before) throw new Error('Expected a chart.');
-    const expected = structuredClone(before);
-    const color = expected.encoding.color;
+    const themed = await readDocument(studio);
+    await studio.getByRole('textbox', { name: 'Amazon color', exact: true }).fill('#1b7fa3');
+    await studio.userEvent.keyboard('{Enter}');
+    const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+    await expect.element(undo).toBeEnabled();
+    const before = await readDocument(studio);
+    const color = chartOf(before)?.encoding.color;
     if (!color || !('field' in color) || !color.scale?.range)
       throw new Error('Expected custom colors.');
-    delete color.scale.range;
     await choose(studio, 'Palette', 'Theme');
-    await expect
-      .element(studio.getByRole('button', { name: 'Undo', exact: true }))
-      .toHaveAccessibleDescription('Use the theme palette');
-    expect(await readDocument(studio)).toEqual(expected);
+    await expect.element(undo).toHaveAccessibleDescription('Use the theme palette');
+    expect(await readDocument(studio)).toEqual(themed);
     await studio.getByRole('button', { name: /Palette$/ }).click();
     await expect
       .element(studio.getByRole('option', { name: 'Custom colors', exact: true }))
