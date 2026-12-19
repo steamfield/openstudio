@@ -32,7 +32,7 @@ Test cases: create, trim, rename, note, archive, unarchive, duplicate and invali
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/web/src/store/indexeddb-store.ts, apps/web/src/store/indexed-projects.ts, apps/web/src/store/open-store.ts, apps/web/src/store/open-store.test.ts, apps/web/src/store/project-upgrade.test.ts, apps/web/src/test/indexed-store.ts, packages/library/src/memory-store.ts | projects.ts, types.ts | packages/library/test/describe-project-store.ts, apps/web/src/store/contract.test.ts | opus | merged | t3/library-projects-store | browser stores pass the contract |
 | b | M | apps/api/src/file-store/file-store.ts, apps/api/src/file-store/projects.ts, apps/api/src/file-store/index-file.ts, apps/api/src/file-store/search-index.ts, apps/api/tests/file-store/projects.test.ts | projects.ts, types.ts | packages/library/test/describe-project-store.ts, apps/api/tests/file-store/file-store.test.ts | opus | merged | t3/file-store-project-catalogue | sidecar survives rebuild and purge |
-| c | M | apps/web/src/library/query.ts, apps/web/src/library/query.test.ts, apps/web/src/library/library-dates.ts | types.ts, projects.ts | apps/web/src/library/query-cases.test.ts | sonnet | running | t3/library-query-filters | metadata-only queries pass |
+| c | M | apps/web/src/library/query.ts, apps/web/src/library/query.test.ts, apps/web/src/library/library-dates.ts | types.ts, projects.ts | apps/web/src/library/query-cases.test.ts | sonnet | merged | t3/library-query-filters | metadata-only queries pass |
 
 #### Lane a brief
 
@@ -101,3 +101,4 @@ Inline: Astra owns the workspace layout, rows, windowing, selection, drag, rail,
 ## Follow-ups
 
 - Accepted both store reviews. A broken catalogue no longer interrupts removal or leaves orphaned sidecars. Reload drops assignments for missing charts, invalid references refuse writes, open logs the refusal. Both stores share parse recovery and the browser adapters share filing helpers. Corrupt bodies get title-only search once. Memory has no pre-upgrade rows.
+- Search uses title then field matches, prefix first. My charts means creator, Person includes last editor, calendar ranges use local time. Validate custom dates before applying.
