@@ -146,7 +146,7 @@ export interface EditorState {
   /** One opening public-data request, consumed by the lazily mounted assistant. */
   findDataRequest: FindDataRequest | null;
   /** A contextual request for the composer; each press gets a fresh key. Never saved. */
-  assistantRequest: { text: string; checks: string[]; key: string } | null;
+  assistantRequest: { reviewSizes?: boolean; text: string; checks: string[]; key: string } | null;
   /** Set by an edit, so the next new present is saved. */
   autosaveArmed: boolean;
   /** The chart's save state as the top bar shows it. */
@@ -321,7 +321,7 @@ export type EditorAction =
   | { type: 'boundariesAttached'; loaded: LoadedGeography }
   | { type: 'assistantRecordChanged'; record: AssistantRecord }
   | { type: 'findDataRequested'; request: FindDataRequest }
-  | { type: 'assistantRequested'; text: string; checks: string[] }
+  | { type: 'assistantRequested'; reviewSizes?: boolean; text: string; checks: string[] }
   | { type: 'operationApplied'; project: StudioProject; label: string; group?: string }
   | { type: 'editGroupClosed'; group?: string }
   | { type: 'undone' }
@@ -541,9 +541,14 @@ function withChangedColumn(
 /** Which part of the chart the inspector is set to. Not an edit, so it never arms autosave. */
 const inspectorReducers = {
   findDataRequested: (state, { request }) => ({ ...state, findDataRequest: request }),
-  assistantRequested: (state, { text, checks }) => ({
+  assistantRequested: (state, { text, checks, reviewSizes }) => ({
     ...state,
-    assistantRequest: { text, checks, key: crypto.randomUUID() },
+    assistantRequest: {
+      text,
+      checks,
+      ...(reviewSizes ? { reviewSizes } : {}),
+      key: crypto.randomUUID(),
+    },
   }),
   assistantSetupVisibilityChanged: (state, { visible }) =>
     state.assistantSetupVisible === visible ? state : { ...state, assistantSetupVisible: visible },

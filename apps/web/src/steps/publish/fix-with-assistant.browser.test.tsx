@@ -288,8 +288,12 @@ it('drafts a review of just the checked social sizes without sending or changing
   await expect
     .element(draft)
     .toHaveValue(
-      'Review this chart for Instagram square (1080 × 1080 px) and LinkedIn landscape (1200 × 628 px). Check for clipped labels, overlapping notes and crowded legends. Suggest fixes and tell me what to verify in each preview. Leave the chart and data unchanged.',
+      'Review Instagram square (1080 by 1080 px) and LinkedIn landscape (1200 by 628 px). Render each size and check for clipping and overlap. Adjust notes and legends for that size only, then recheck. If images are off, give me a checklist.',
     );
+  await expect.element(studio.getByRole('region', { name: 'Next step' })).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('switch', { name: 'Share images for this chart' }))
+    .not.toBeChecked();
   expect(bodies).toEqual([]);
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 });

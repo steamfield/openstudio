@@ -21,7 +21,7 @@ export function PublishedData({
   const { state, downloadData, stalePreparation } = useEditor();
   const project = state.history.present;
   const publication = useMemo(
-    () => stalePreparation ? undefined : inspectPublication(project),
+    () => (stalePreparation ? undefined : inspectPublication(project)),
     [project, stalePreparation],
   );
   const disabled = state.exporting || !publication;

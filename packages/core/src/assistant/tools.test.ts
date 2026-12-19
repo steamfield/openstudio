@@ -5,7 +5,6 @@ import { mergeToolSpecs, TOOL_SPECS } from './tool-specs/index';
 import {
   assistantTools,
   editorAssistantTools,
-  PENDING_CONTROLS,
   toolName,
   toolOperation,
   WONT_EXPOSE,
@@ -94,9 +93,10 @@ describe('assistant tools', () => {
     expect(unregistered).toEqual([]);
   });
 
-  it('holds size-specific agent tools until the editor assistant can preview their scope', () => {
+  it('separates size adjustments from shared edits', () => {
     const agentTools = assistantTools();
-    const held = agentTools.filter((tool) => PENDING_CONTROLS.has(tool.operation));
+    const held = agentTools.filter((tool) => tool.operation.startsWith('social.'));
+    expect(editorAssistantTools('size')).toEqual(held);
     expect(held.map((tool) => tool.operation).sort()).toEqual([
       'social.reset',
       'social.setLegendPosition',
@@ -108,7 +108,7 @@ describe('assistant tools', () => {
         .filter((name) => ['map.setSymbols', 'map.setTooltip', 'map.setKeys'].includes(name)),
     ).toEqual(['map.setSymbols', 'map.setTooltip', 'map.setKeys']);
     expect(editorAssistantTools()).toEqual(
-      agentTools.filter((tool) => !PENDING_CONTROLS.has(tool.operation)),
+      agentTools.filter((tool) => !tool.operation.startsWith('social.')),
     );
   });
 

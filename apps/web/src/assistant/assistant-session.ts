@@ -11,6 +11,7 @@ import {
 } from '@openstudio/core/assistant/transcript';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import type { CommandDeps } from '../editor/commands/commands';
+import type { ImageRender } from '../editor/commands/image-export';
 import type { FindDataRequest } from '../opendata/request';
 import type { ProposedData } from '../opendata/tools';
 
@@ -213,6 +214,8 @@ export interface AssistantSession {
 
 /** What a session needs from the editor. */
 export interface SessionDeps {
+  /** Current export appearance. Null while theme assets are loading. */
+  imageRender?(): ImageRender | null;
   organization?: { host: string; transport: OrganizationTransport };
   commands: CommandDeps;
   record: AssistantRecord | null;

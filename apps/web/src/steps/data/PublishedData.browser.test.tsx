@@ -1,6 +1,5 @@
 /** Verifies the published-data sentence and the files handed to the browser. */
 
-import { openPublishedData } from '../../test/data-step';
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { parseProject, prepareProject } from '@openstudio/core/project';
@@ -10,6 +9,7 @@ import { filteredPublication } from '@openstudio/core/test/fixtures/phase-3-proj
 import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { csvParseRows } from 'd3-dsv';
 import { expect, test } from 'vitest';
+import { openPublishedData } from '../../test/data-step';
 import { captureProjectDownload } from '../../test/document-menu';
 import { renderStudio } from '../../test/studio';
 import { openSample } from '../../test/visualize-step';

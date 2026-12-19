@@ -1,5 +1,5 @@
 /** Discloses row sharing and opens the exact request preview from the composer. */
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button, Popover, Switch } from '../ui';
 import { AssistantAction } from './AssistantAction';
 import { REVISION_PRIVACY_COPY } from './assistant-copy';
@@ -7,6 +7,8 @@ import { REVISION_PRIVACY_COPY } from './assistant-copy';
 /** Shows the current row-sharing choice without adding controls under the request. */
 export function SentPopover({
   sendRows,
+  sendImages,
+  onImages,
   openData,
   rowsBlocked = false,
   disabled,
@@ -15,6 +17,8 @@ export function SentPopover({
   onPreview,
 }: {
   sendRows: boolean;
+  sendImages?: boolean;
+  onImages?(on: boolean): void;
   rowsBlocked?: boolean;
   openData?: boolean;
   disabled: boolean;
@@ -30,8 +34,8 @@ export function SentPopover({
       onOpenChange={setOpen}
       trigger={
         <AssistantAction
-          name={`What is sent: ${sendRows && !rowsBlocked ? 'rows' : 'no rows'}`}
-          tooltip="What is sent"
+          name={`What is sent: ${sendRows && !rowsBlocked ? 'rows' : 'no rows'}${sendImages ? ', images' : ''}`}
+          tooltip={sendImages ? 'What is sent · Images on' : 'What is sent'}
           icon="rows"
         />
       }
@@ -55,6 +59,14 @@ export function SentPopover({
             !rowsBlocked &&
             ` A suggestion sends the column names and types${sendRows ? ' and rows' : ''}.`}
         </p>
+        {onImages && (
+          <ImagePermission
+            value={!!sendImages}
+            blocked={rowsBlocked}
+            disabled={disabled}
+            onChange={onImages}
+          />
+        )}
         {openData && <p className="type-caption text-muted">{REVISION_PRIVACY_COPY}</p>}
         <Button
           variant="text"
@@ -67,5 +79,36 @@ export function SentPopover({
         </Button>
       </div>
     </Popover>
+  );
+}
+
+/** The same permission in the disclosure and alongside a social review request. */
+export function ImagePermission({
+  value,
+  blocked,
+  disabled,
+  onChange,
+}: {
+  value: boolean;
+  blocked: boolean;
+  disabled: boolean;
+  onChange(on: boolean): void;
+}) {
+  const id = useId();
+  return (
+    <div className="grid gap-1">
+      <Switch
+        label="Share images for this chart"
+        value={value}
+        isDisabled={disabled || blocked}
+        onChange={onChange}
+        aria-describedby={id}
+      />
+      <p id={id} className="type-caption text-muted">
+        {blocked
+          ? 'Workspace settings block chart images because they can reveal row values.'
+          : 'The assistant can request PNG or SVG until you turn this off. Labels and values may be visible even with rows off.'}
+      </p>
+    </div>
   );
 }

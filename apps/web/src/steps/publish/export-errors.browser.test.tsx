@@ -28,6 +28,7 @@ function failDownload() {
 test('A failed PNG explains the failure under Export image', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   failDownload();
+  await studio.getByRole('button', { name: 'Image', exact: true }).click();
   await studio.getByRole('button', { name: 'Export image', exact: true }).click();
   const failure = image(studio).getByRole('alert');
   await expect

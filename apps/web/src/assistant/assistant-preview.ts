@@ -12,7 +12,7 @@ import {
   openAIChatRequestBody,
   openAIChatUserMessage,
 } from '@openstudio/assistant/adapters/openai-chat-request';
-import { buildTurnRequest, SYSTEM_PROMPT } from '@openstudio/assistant/loop';
+import { buildTurnRequest, type HostTool, SYSTEM_PROMPT } from '@openstudio/assistant/loop';
 import type { NativeMessage, ProviderId } from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import {
@@ -22,7 +22,7 @@ import {
   ROW_LIMITS,
   renderContext,
 } from '@openstudio/core/assistant/context';
-import { editorAssistantTools } from '@openstudio/core/assistant/tools';
+import { type AssistantTool, editorAssistantTools } from '@openstudio/core/assistant/tools';
 import type { StudioProject } from '@openstudio/core/project';
 import { optionalChartRef } from '../shared/optional-chart-ref';
 import { REVISION_PRIVACY_COPY } from './assistant-copy';
@@ -32,6 +32,8 @@ import { chatMode } from './open-data-revision';
 
 /** Inputs needed to build the "See what is sent" preview without any API key. */
 export interface PreviewRequest {
+  tools?: AssistantTool[];
+  renderChart?: HostTool;
   project: StudioProject;
   sendRows: boolean;
   connection: Connection;
@@ -79,25 +81,34 @@ function wireBody(
   nativeMessages: readonly NativeMessage[],
   text: string,
   mode: ReturnType<typeof chatMode>,
+  { tools = editorAssistantTools(), renderChart }: PreviewRequest,
   maxOutputTokens?: number,
 ): Record<string, unknown> {
-  const tools = editorAssistantTools();
   const adapter = PROVIDERS[provider].adapter;
   if (adapter === 'anthropic-messages') {
     const messages = [...nativeMessages, anthropicUserMessage(text)];
     return anthropicRequestBody(
-      buildTurnRequest({ mode, model, system: SYSTEM_PROMPT, tools, maxOutputTokens }, messages),
+      buildTurnRequest(
+        { mode, model, system: SYSTEM_PROMPT, tools, renderChart, maxOutputTokens },
+        messages,
+      ),
     );
   }
   if (adapter === 'gemini') {
     const messages = [...nativeMessages, geminiUserMessage(provider, text)];
     return geminiRequestBody(
-      buildTurnRequest({ mode, model, system: SYSTEM_PROMPT, tools, maxOutputTokens }, messages),
+      buildTurnRequest(
+        { mode, model, system: SYSTEM_PROMPT, tools, renderChart, maxOutputTokens },
+        messages,
+      ),
     );
   }
   const messages = [...nativeMessages, openAIChatUserMessage(provider, text)];
   return openAIChatRequestBody(
-    buildTurnRequest({ mode, model, system: SYSTEM_PROMPT, tools, maxOutputTokens }, messages),
+    buildTurnRequest(
+      { mode, model, system: SYSTEM_PROMPT, tools, renderChart, maxOutputTokens },
+      messages,
+    ),
     provider,
   );
 }
@@ -161,6 +172,11 @@ export function buildSentPreview(input: PreviewRequest): SentPreview {
     { label: 'Rows', text: summarizeRows(input.project, built, input.sendRows) },
     { label: 'Tools', text: 'Every edit it can make, described so the model can call it' },
   ];
+  if (input.renderChart)
+    parts.push({
+      label: 'Chart images',
+      text: 'The model can request a PNG or SVG during this reply, including visible labels and values.',
+    });
   const mode = chatMode(input.project);
   if (mode === 'opendata-edit')
     parts.push({
@@ -174,6 +190,7 @@ export function buildSentPreview(input: PreviewRequest): SentPreview {
     input.nativeMessages,
     text,
     mode,
+    input,
     outputCeiling(input.connection),
   );
   return { parts, body: JSON.stringify(body, null, 2) };

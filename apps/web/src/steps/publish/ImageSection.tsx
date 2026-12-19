@@ -91,15 +91,36 @@ export function ImageSection({
   footer: HTMLFieldSetElement | null;
 }): JSX.Element {
   const { state } = useEditor();
+  const errorTarget = useRef<HTMLDivElement>(null);
+  const [revealError, setRevealError] = useState(false);
+  const errorFocus = revealError
+    ? { key: 'image-error', target: errorTarget, onHandled: () => setRevealError(false) }
+    : undefined;
   return (
-    <Section title="Image" focusRequest={focusRequest}>
+    <Section title="Image" focusRequest={errorFocus ?? focusRequest}>
       <SocialMode publish />
-      {state.social.enabled ? <SocialImageControls /> : <SingleImage footer={footer} />}
+      {state.social.enabled ? (
+        <SocialImageControls />
+      ) : (
+        <SingleImage
+          footer={footer}
+          errorTarget={errorTarget}
+          revealError={() => setRevealError(true)}
+        />
+      )}
     </Section>
   );
 }
 
-function SingleImage({ footer }: { footer: HTMLFieldSetElement | null }) {
+function SingleImage({
+  footer,
+  errorTarget,
+  revealError,
+}: {
+  footer: HTMLFieldSetElement | null;
+  errorTarget: React.RefObject<HTMLDivElement | null>;
+  revealError(): void;
+}) {
   const size = useRef<HTMLButtonElement>(null);
   const {
     state,
@@ -150,7 +171,8 @@ function SingleImage({ footer }: { footer: HTMLFieldSetElement | null }) {
   async function run(exportOptions = options, previewWidth = state.previewWidth) {
     const failure = await exportImage(exportOptions, previewWidth);
     setFeedback({ project, options: exportOptions, previewWidth, failure });
-    if (!failure) clearMeasurementError();
+    if (failure) revealError();
+    else clearMeasurementError();
   }
   const vector = options.format === 'svg';
   const maximum = vector || !measurement ? 3 : largestScale(measurement.width, measurement.height);
@@ -328,26 +350,28 @@ function SingleImage({ footer }: { footer: HTMLFieldSetElement | null }) {
           footer,
         )}
       {failure && message && (
-        <Notice
-          tone={failure.tone}
-          title={message.message}
-          actions={
-            failure.tone === 'danger' && (
-              <Button
-                variant="secondary"
-                isDisabled={blocked || state.renderError !== null}
-                onPress={() => {
-                  const retry = currentFeedback?.failure ? currentFeedback : undefined;
-                  void run(retry?.options ?? options, retry?.previewWidth ?? state.previewWidth);
-                }}
-              >
-                Try again
-              </Button>
-            )
-          }
-        >
-          {message.body}
-        </Notice>
+        <div ref={errorTarget} tabIndex={-1} className="focus-visible:focus-ring-inset">
+          <Notice
+            tone={failure.tone}
+            title={message.message}
+            actions={
+              failure.tone === 'danger' && (
+                <Button
+                  variant="secondary"
+                  isDisabled={blocked || state.renderError !== null}
+                  onPress={() => {
+                    const retry = currentFeedback?.failure ? currentFeedback : undefined;
+                    void run(retry?.options ?? options, retry?.previewWidth ?? state.previewWidth);
+                  }}
+                >
+                  Try again
+                </Button>
+              )
+            }
+          >
+            {message.body}
+          </Notice>
+        </div>
       )}
     </>
   );

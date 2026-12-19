@@ -23,6 +23,7 @@ import { NextStep } from './NextStep';
 import { chatMode } from './open-data-revision';
 import { ProviderMenu } from './ProviderMenu';
 import { SentDialog } from './SentDialog';
+import { ImagePermission } from './SentPopover';
 import { SetupCard } from './SetupCard';
 import { usageSummary } from './session-usage';
 import { useAssistant } from './useAssistant';
@@ -102,7 +103,7 @@ export default function AssistantPanel({
     setChecks(request?.checks);
     if (request) {
       // Empty requests open and focus the panel. Leaving Find data clears its draft below.
-      if (request.text === NEXT_STEP_SUGGEST_REQUEST)
+      if (request.text === NEXT_STEP_SUGGEST_REQUEST || request.reviewSizes)
         setDraft((current) => current || request.text);
       else if (request.text) setDraft(request.text);
       setRequestFocusKey(request.key);
@@ -178,7 +179,9 @@ export default function AssistantPanel({
     !view.readOnly && connected && !connected.model ? 'Choose a model to send' : undefined;
   const project = editor.state.history.present;
   const sourceColumns = useMemo(() => hasSourceColumns(project), [project]);
+  const reviewingSizes = editor.state.social.enabled && editor.state.routeStep === 'publish';
   const showingNextStep =
+    !reviewingSizes &&
     showingChat &&
     connected &&
     !view.readOnly &&
@@ -460,6 +463,16 @@ export default function AssistantPanel({
           ))}
         </div>
       )}
+      {showingChat && connected && reviewingSizes && (
+        <div className="shrink-0 px-3 pb-3">
+          <ImagePermission
+            value={view.sendImages}
+            blocked={view.organization?.rows === false}
+            disabled={view.readOnly}
+            onChange={session.setSendImages}
+          />
+        </div>
+      )}
       {showingComposer && (
         <Composer
           panelRef={panelRef}
@@ -491,6 +504,8 @@ export default function AssistantPanel({
           onSend={send}
           onStop={session.stop}
           onRows={session.setSendRows}
+          sendImages={showingChat && view.sendImages}
+          onImages={showingChat ? session.setSendImages : undefined}
           onPreview={() => setShowSent(true)}
         />
       )}

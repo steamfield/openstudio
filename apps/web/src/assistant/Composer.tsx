@@ -28,6 +28,8 @@ export interface ComposerProps {
   disabled: boolean;
   running: boolean;
   sendRows: boolean;
+  sendImages?: boolean;
+  onImages?(on: boolean): void;
   rowsBlocked?: boolean;
   openData?: boolean;
   onSend(): void;
@@ -135,7 +137,7 @@ export function Composer(props: ComposerProps) {
           aria-describedby={description}
           rows={2}
           placeholder={props.placeholder ?? 'Ask for a change, or ask about the data'}
-          className="type-body block min-h-12 w-full resize-y bg-transparent px-1 py-1 text-ink outline-none placeholder:text-muted placeholder:opacity-100 disabled:text-muted"
+          className="type-body block min-h-12 max-h-[min(30vh,14rem)] w-full resize-y field-sizing-content bg-transparent px-1 py-1 text-ink outline-none placeholder:text-muted placeholder:opacity-100 disabled:text-muted"
         />
       </AriaTextField>
       <div className="flex min-w-0 items-center gap-1">
@@ -155,6 +157,8 @@ export function Composer(props: ComposerProps) {
           disabled={props.disabled}
           suggesting={Boolean(props.onSuggest)}
           onRows={props.onRows}
+          sendImages={props.sendImages}
+          onImages={props.onImages}
           onPreview={props.onPreview}
         />
         {props.onSuggest && (

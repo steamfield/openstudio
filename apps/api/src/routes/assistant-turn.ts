@@ -2,7 +2,12 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { ProviderError, type TurnEvent } from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
-import { formatTurnFrame, PROXY_HEARTBEAT, type TurnFrame } from '@openstudio/assistant/proxy-wire';
+import {
+  formatTurnFrame,
+  MAX_TURN_BODY_BYTES,
+  PROXY_HEARTBEAT,
+  type TurnFrame,
+} from '@openstudio/assistant/proxy-wire';
 import { bodyLimit } from 'hono/body-limit';
 import { type SSEStreamingApi, streamSSE } from 'hono/streaming';
 import type { AccountsDeps } from '../accounts/deps';
@@ -54,7 +59,7 @@ export function assistantTurnRoutes(
   router.use(
     '/assistant/turn',
     bodyLimit({
-      maxSize: 4 * 1024 * 1024,
+      maxSize: MAX_TURN_BODY_BYTES,
       onError: () => {
         throw new AppError('payload_too_large');
       },

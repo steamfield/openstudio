@@ -95,11 +95,12 @@ export function SocialImageControls() {
           onPress={() => {
             const sizes = targets
               .filter(({ id }) => checked.includes(id))
-              .map((target) => `${displayName(target)} (${target.width} × ${target.height} px)`);
+              .map((target) => `${displayName(target)} (${target.width} by ${target.height} px)`);
             const list = new Intl.ListFormat('en').format(sizes);
             dispatch({
               type: 'assistantRequested',
-              text: `Review this chart for ${list}. Check for clipped labels, overlapping notes and crowded legends. Suggest fixes and tell me what to verify in each preview. Leave the chart and data unchanged.`,
+              reviewSizes: true,
+              text: `Review ${list}. Render each size and check for clipping and overlap. Adjust notes and legends for that size only, then recheck. If images are off, give me a checklist.`,
               checks: [],
             });
           }}

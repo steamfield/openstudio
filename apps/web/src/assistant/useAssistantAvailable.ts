@@ -32,4 +32,3 @@ export function useAssistantAvailable() {
     ? !!policy && ((policy.enabled && policy.models.length > 0) || (personal && policy.ownKeys))
     : personal;
 }
-

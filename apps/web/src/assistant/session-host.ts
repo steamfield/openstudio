@@ -113,7 +113,7 @@ export interface ReplyHost
     | 'running'
     | 'transcript'
   >;
-  deps: Pick<SessionDeps, 'commands'>;
+  deps: Pick<SessionDeps, 'commands' | 'imageRender'>;
 }
 
 /** The shared state and coordinator actions used by the candidates controller. */
