@@ -42,9 +42,13 @@ describe('health and the OpenAPI document', () => {
       '/_studio/v1/charts/{id}/assistant',
       '/_studio/v1/charts/{id}/last-agent-edit',
       '/_studio/v1/charts/{id}/meta',
+      '/_studio/v1/charts/{id}/project',
       '/_studio/v1/charts/{id}/restore',
       '/_studio/v1/health',
       '/_studio/v1/presence',
+      '/_studio/v1/projects',
+      '/_studio/v1/projects/restore',
+      '/_studio/v1/projects/{id}',
       '/_studio/v1/purge',
     ]);
     expect(
@@ -76,7 +80,24 @@ describe('health and the OpenAPI document', () => {
       '/_studio/v1/charts/{id}/meta': { get: ['200', '404', '500'] },
       '/_studio/v1/charts/{id}/restore': { post: ['204', '404', '409', '500', '507'] },
       '/_studio/v1/purge': { post: ['200', '400', '403', '413', '415', '500', '507'] },
+      '/_studio/v1/charts/{id}/project': {
+        put: ['204', '400', '404', '413', '415', '422', '500', '507'],
+      },
+      '/_studio/v1/projects': {
+        get: ['200', '400', '500'],
+        post: ['201', '400', '413', '415', '422', '500', '507'],
+      },
+      '/_studio/v1/projects/{id}': {
+        patch: ['200', '400', '403', '413', '415', '422', '500', '507'],
+        delete: ['200', '400', '403', '422', '500', '507'],
+      },
+      '/_studio/v1/projects/restore': {
+        post: ['200', '400', '403', '413', '415', '422', '500', '507'],
+      },
     });
+    for (const input of ['CreateProject', 'ProjectPatch', 'ChartProject', 'ProjectReceipt'])
+      expect(doc.components.schemas).toHaveProperty(`${input}.additionalProperties`, false);
+    expect(doc.components.schemas).toHaveProperty('LibraryProject');
     expect(doc.components.schemas).toHaveProperty('ChartMeta.properties.pendingData', {
       type: 'boolean',
     });
@@ -110,6 +131,7 @@ describe('errors', () => {
     ['null cutoff', { before: null }, 'json.before'],
     ['wrong keep type', { before: 1, keep: 'chart' }, 'json.keep'],
     ['invalid retained id', { before: 1, keep: ['bad_name'] }, 'json.keep.0'],
+    ['invalid confirmed id', { before: 1, only: ['bad_name'] }, 'json.only.0'],
   ])('purge with %s is the 400 envelope with issues', async (_, body, path) => {
     const { app } = testApp();
     const res = await app.request('/_studio/v1/purge', jsonBody(body));

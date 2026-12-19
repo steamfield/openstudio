@@ -36,6 +36,7 @@ import { chartRoutes, type RouteStore } from './routes/charts';
 import { type ChartEventSource, type EventOptions, eventRoutes } from './routes/events';
 import { healthRoutes } from './routes/health';
 import { presenceRoutes } from './routes/presence';
+import { projectRoutes } from './routes/projects';
 import { systemRoutes } from './routes/system';
 import { themeRoutes } from './routes/themes';
 import { signInGuard, signInRoutes } from './sign-in';
@@ -282,6 +283,7 @@ function mountResourceRoutes(
       requireRevision: options.mode === 'accounts',
     }),
   );
+  app.route('/_studio/v1', projectRoutes(options.store, { attribution: dependencies.attribution }));
   if (options.mode === 'accounts' && options.themes)
     app.route('/_studio/v1', themeRoutes(options.themes));
   app.route('/_studio/v1', presenceRoutes(presence));
