@@ -56,22 +56,24 @@ test('builds the connect URL with S256, a 43-character challenge, callback and r
   expect(url.searchParams.get('code_challenge')).toBe(challenge);
 });
 
-test.each([
-  400, 409, 429,
-])('HTTP %s preserves OpenData detail and consumes the callback once', async (status) => {
-  const consoleWatch = watchConnectConsole();
-  savedOpenDataReturn();
-  stubOpenData({
-    '/v1/auth/app-keys': () => Response.json({ detail: `OpenData refusal ${status}` }, { status }),
-  });
-  await expect(finishConnectInThisTab()).rejects.toThrow(
-    new ConnectError(`OpenData refusal ${status}`),
-  );
-  expect(sessionStorage.getItem(CONNECT_SESSION)).toBeNull();
-  expect(sessionStorage.getItem(CONNECT_CALLBACK)).toBeNull();
-  expect(await finishConnectInThisTab()).toBeNull();
-  consoleWatch.expectPrivate('a'.repeat(43));
-});
+test.each([400, 409, 429])(
+  'HTTP %s preserves OpenData detail and consumes the callback once',
+  async (status) => {
+    const consoleWatch = watchConnectConsole();
+    savedOpenDataReturn();
+    stubOpenData({
+      '/v1/auth/app-keys': () =>
+        Response.json({ detail: `OpenData refusal ${status}` }, { status }),
+    });
+    await expect(finishConnectInThisTab()).rejects.toThrow(
+      new ConnectError(`OpenData refusal ${status}`),
+    );
+    expect(sessionStorage.getItem(CONNECT_SESSION)).toBeNull();
+    expect(sessionStorage.getItem(CONNECT_CALLBACK)).toBeNull();
+    expect(await finishConnectInThisTab()).toBeNull();
+    consoleWatch.expectPrivate('a'.repeat(43));
+  },
+);
 
 test('network failure is typed and consumes the handshake', async () => {
   const consoleWatch = watchConnectConsole();
@@ -88,44 +90,39 @@ test('network failure is typed and consumes the handshake', async () => {
   consoleWatch.expectPrivate('a'.repeat(43));
 });
 
-test.each([
-  null,
-  {},
-  { code: 5, state: 'saved-state' },
-  { code: 'code', state: 'wrong' },
-])('invalid returned query %j is refused before exchange', async (callback) => {
-  savedOpenDataReturn(undefined, callback);
-  const { requests } = stubOpenData({ '/v1/auth/app-keys': connectedResponse });
-  await expect(finishConnectInThisTab()).rejects.toBeInstanceOf(ConnectError);
-  expect(requests).toEqual([]);
-  expect(await finishConnectInThisTab()).toBeNull();
-});
+test.each([null, {}, { code: 5, state: 'saved-state' }, { code: 'code', state: 'wrong' }])(
+  'invalid returned query %j is refused before exchange',
+  async (callback) => {
+    savedOpenDataReturn(undefined, callback);
+    const { requests } = stubOpenData({ '/v1/auth/app-keys': connectedResponse });
+    await expect(finishConnectInThisTab()).rejects.toBeInstanceOf(ConnectError);
+    expect(requests).toEqual([]);
+    expect(await finishConnectInThisTab()).toBeNull();
+  },
+);
 
-test.each([
-  '{',
-  'null',
-  '{}',
-  '{"verifier":3,"state":"s","returnTo":"/"}',
-])('invalid saved handshake %s is consumed without exchanging', async (saved) => {
-  savedOpenDataReturn();
-  sessionStorage.setItem(CONNECT_SESSION, saved);
-  const { requests } = stubOpenData({ '/v1/auth/app-keys': connectedResponse });
-  await expect(finishConnectInThisTab()).rejects.toBeInstanceOf(ConnectError);
-  expect(requests).toEqual([]);
-  expect(await finishConnectInThisTab()).toBeNull();
-});
+test.each(['{', 'null', '{}', '{"verifier":3,"state":"s","returnTo":"/"}'])(
+  'invalid saved handshake %s is consumed without exchanging',
+  async (saved) => {
+    savedOpenDataReturn();
+    sessionStorage.setItem(CONNECT_SESSION, saved);
+    const { requests } = stubOpenData({ '/v1/auth/app-keys': connectedResponse });
+    await expect(finishConnectInThisTab()).rejects.toBeInstanceOf(ConnectError);
+    expect(requests).toEqual([]);
+    expect(await finishConnectInThisTab()).toBeNull();
+  },
+);
 
-test.each([
-  { key: 'bad', email: 'author@example.com' },
-  { email: 'author@example.com' },
-  null,
-])('exchange response %j without a usable key gets a typed refusal', async (body) => {
-  savedOpenDataReturn();
-  stubOpenData({ '/v1/auth/app-keys': () => Response.json(body, { status: 201 }) });
-  await expect(finishConnectInThisTab()).rejects.toThrow(
-    new ConnectError('OpenData returned no usable key. Connect again.'),
-  );
-});
+test.each([{ key: 'bad', email: 'author@example.com' }, { email: 'author@example.com' }, null])(
+  'exchange response %j without a usable key gets a typed refusal',
+  async (body) => {
+    savedOpenDataReturn();
+    stubOpenData({ '/v1/auth/app-keys': () => Response.json(body, { status: 201 }) });
+    await expect(finishConnectInThisTab()).rejects.toThrow(
+      new ConnectError('OpenData returned no usable key. Connect again.'),
+    );
+  },
+);
 
 // OpenData sends "" for an account whose sign-in carries no email address.
 test.each([

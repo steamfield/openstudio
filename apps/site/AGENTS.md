@@ -8,15 +8,15 @@ Repository-wide rules still apply: the root `AGENTS.md`, `.claude/rules/testing.
 
 Run from `apps/site/` after `bun install --frozen-lockfile` at the repository root.
 
-| Command | What it does |
-| --- | --- |
-| `bun run dev` | Astro dev server on 4321 (no search index; build and preview to try search) |
-| `bun run check` | The workspace `tsc` over `.ts` and `.tsx`, then `astro check` over `.astro` (through `tsconfig.astro.json`) |
-| `bun run build` | Static build into `dist/`, then the acceptance tests in `tests/` (`tests/build/`, `tests/docs/`, `tests/walkthrough/`) over it |
-| `bun run preview` | Serve `dist/` |
-| `bun run e2e` | Playwright against `dist/`, building first when `dist/index.html` is missing |
-| `bunx vitest run --project site <file>` | One unit test file, from the repository root |
-| `bunx playwright test e2e/<file>` | One browser spec, after a build |
+| Command                                 | What it does                                                                                                                   |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `bun run dev`                           | Astro dev server on 4321 (no search index; build and preview to try search)                                                    |
+| `bun run check`                         | The workspace `tsc` over `.ts` and `.tsx`, then `astro check` over `.astro` (through `tsconfig.astro.json`)                    |
+| `bun run build`                         | Static build into `dist/`, then the acceptance tests in `tests/` (`tests/build/`, `tests/docs/`, `tests/walkthrough/`) over it |
+| `bun run preview`                       | Serve `dist/`                                                                                                                  |
+| `bun run e2e`                           | Playwright against `dist/`, building first when `dist/index.html` is missing                                                   |
+| `bunx vitest run --project site <file>` | One unit test file, from the repository root                                                                                   |
+| `bunx playwright test e2e/<file>`       | One browser spec, after a build                                                                                                |
 
 Biome runs from the root (`bun run lint`) and skips `.astro` files.
 

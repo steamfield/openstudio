@@ -27,28 +27,27 @@ it.each([
     extra: ['--base-url', 'https://example.invalid/v1'],
     message: '--base-url is only supported with --provider custom.',
   },
-])('refuses an invalid base URL configuration for $provider', async ({
-  provider,
-  extra,
-  message,
-}) => {
-  const stdout: string[] = [],
-    stderr: string[] = [];
-  const status = await runEvaluationCommand(
-    ['--provider', provider, '--model', 'x', '--shape', 'named', ...extra],
-    {
-      key,
-      cases: () => [evaluation],
-      load,
-      createClient: async () => {
-        throw new Error('Provider factory must not run.');
+])(
+  'refuses an invalid base URL configuration for $provider',
+  async ({ provider, extra, message }) => {
+    const stdout: string[] = [],
+      stderr: string[] = [];
+    const status = await runEvaluationCommand(
+      ['--provider', provider, '--model', 'x', '--shape', 'named', ...extra],
+      {
+        key,
+        cases: () => [evaluation],
+        load,
+        createClient: async () => {
+          throw new Error('Provider factory must not run.');
+        },
+        write: (text) => stdout.push(text),
+        error: (text) => stderr.push(text),
       },
-      write: (text) => stdout.push(text),
-      error: (text) => stderr.push(text),
-    },
-  );
-  expect({ status, stdout, stderr }).toEqual({ status: 1, stdout: [], stderr: [message] });
-});
+    );
+    expect({ status, stdout, stderr }).toEqual({ status: 1, stdout: [], stderr: [message] });
+  },
+);
 
 it('passes custom base URLs and the explicit model without mutating a frozen client', async () => {
   const client = Object.freeze(scriptedClient([[done]], 'custom'));

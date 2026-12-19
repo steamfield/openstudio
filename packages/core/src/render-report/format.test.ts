@@ -99,62 +99,59 @@ it('includes the report sections in order and rounds annotation pixels', () => {
   expect(text).not.toContain('20.7');
 });
 
-it.each([
-  'ticks',
-  'legend',
-  'annotations',
-  'checks',
-] as const)('limits the %s list and preserves the first twelve entries', (kind) => {
-  const names = Array.from({ length: 13 }, (_, i) => `item-${String(i + 1).padStart(2, '0')}`);
-  const size = { ...base.sizes[0] };
-  if (kind === 'ticks') size.axes = [{ axis: 'x', tickLabels: names }];
-  if (kind === 'legend') size.legend = { entries: names };
-  if (kind === 'annotations')
-    size.annotations = names.map((text, index) => ({ index, text, drawn: null }));
-  if (kind === 'checks')
-    size.checks = names.map((message) => ({
-      code: 'test',
-      severity: 'warning',
-      path: '/',
-      message,
-    }));
-  const text = formatReport({ ...base, sizes: [size] });
-  for (const name of names.slice(0, 12)) expect(text).toContain(name);
-  expect(text).not.toContain(names[12]);
-  expect(text).toContain('and 1 more');
-  if (kind === 'ticks') size.axes = [{ axis: 'x', tickLabels: names.slice(0, 12) }];
-  if (kind === 'legend') size.legend = { entries: names.slice(0, 12) };
-  if (kind === 'annotations') size.annotations = size.annotations.slice(0, 12);
-  if (kind === 'checks') size.checks = size.checks.slice(0, 12);
-  const atLimit = formatReport({ ...base, sizes: [size] });
-  for (const name of names.slice(0, 12)) expect(atLimit).toContain(name);
-  expect(atLimit).not.toContain('more');
-});
+it.each(['ticks', 'legend', 'annotations', 'checks'] as const)(
+  'limits the %s list and preserves the first twelve entries',
+  (kind) => {
+    const names = Array.from({ length: 13 }, (_, i) => `item-${String(i + 1).padStart(2, '0')}`);
+    const size = { ...base.sizes[0] };
+    if (kind === 'ticks') size.axes = [{ axis: 'x', tickLabels: names }];
+    if (kind === 'legend') size.legend = { entries: names };
+    if (kind === 'annotations')
+      size.annotations = names.map((text, index) => ({ index, text, drawn: null }));
+    if (kind === 'checks')
+      size.checks = names.map((message) => ({
+        code: 'test',
+        severity: 'warning',
+        path: '/',
+        message,
+      }));
+    const text = formatReport({ ...base, sizes: [size] });
+    for (const name of names.slice(0, 12)) expect(text).toContain(name);
+    expect(text).not.toContain(names[12]);
+    expect(text).toContain('and 1 more');
+    if (kind === 'ticks') size.axes = [{ axis: 'x', tickLabels: names.slice(0, 12) }];
+    if (kind === 'legend') size.legend = { entries: names.slice(0, 12) };
+    if (kind === 'annotations') size.annotations = size.annotations.slice(0, 12);
+    if (kind === 'checks') size.checks = size.checks.slice(0, 12);
+    const atLimit = formatReport({ ...base, sizes: [size] });
+    for (const name of names.slice(0, 12)) expect(atLimit).toContain(name);
+    expect(atLimit).not.toContain('more');
+  },
+);
 
-it.each([
-  'chart',
-  'table',
-  'map',
-] as const)('formats a %s report with its size and details', (kind) => {
-  const size = {
-    ...base.sizes[0],
-    ...(kind === 'table'
-      ? { table: { columns: [{ name: 'Region' }], rowsShown: 1, rows: 3, overflowsPhone: true } }
-      : {}),
-    ...(kind === 'map' ? { map: { regions: 7, warnings: ['Unmatched keys'] } } : {}),
-  };
-  const text = formatReport({ ...base, kind, sizes: [size] });
-  expect(text).toContain('768');
-  expect(text).toContain('480');
-  if (kind === 'table') {
-    expect(text).toContain('Region');
-    expect(text).toContain('3');
-  }
-  if (kind === 'map') {
-    expect(text).toContain('7');
-    expect(text).toContain('Unmatched keys');
-  }
-});
+it.each(['chart', 'table', 'map'] as const)(
+  'formats a %s report with its size and details',
+  (kind) => {
+    const size = {
+      ...base.sizes[0],
+      ...(kind === 'table'
+        ? { table: { columns: [{ name: 'Region' }], rowsShown: 1, rows: 3, overflowsPhone: true } }
+        : {}),
+      ...(kind === 'map' ? { map: { regions: 7, warnings: ['Unmatched keys'] } } : {}),
+    };
+    const text = formatReport({ ...base, kind, sizes: [size] });
+    expect(text).toContain('768');
+    expect(text).toContain('480');
+    if (kind === 'table') {
+      expect(text).toContain('Region');
+      expect(text).toContain('3');
+    }
+    if (kind === 'map') {
+      expect(text).toContain('7');
+      expect(text).toContain('Unmatched keys');
+    }
+  },
+);
 
 it.each(referencePatterns)('formats the $id sample within the output budget', ({ spec }) => {
   const project = newProject(structuredClone(spec));

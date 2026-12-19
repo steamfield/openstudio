@@ -130,48 +130,47 @@ const catalogs: {
   },
 ];
 
-test.each(catalogs)('$provider catalog adds list prices beside each tested model', async ({
-  provider,
-  path,
-  models,
-}) => {
-  const tested = PROVIDERS[provider].testedModels;
-  const json =
-    provider === 'gemini'
-      ? {
-          models: tested.map((id) => ({
-            name: `models/${id}`,
-            displayName: models.find((model) => model.id === id)?.label ?? id,
-            supportedGenerationMethods: ['generateContent'],
-          })),
-        }
-      : {
-          data: tested.map((id) => ({
-            id,
-            display_name: models.find((model) => model.id === id)?.label ?? id,
-          })),
-          has_more: false,
-        };
-  f.fake.enqueue(path, { status: 200, json });
-  await success(await f.request(`/admin/assistant/keys/${provider}`, 'PUT', { key: KEY }), {
-    provider,
-    label: '••••3f9a',
-    updatedAt: NOW,
-    readable: true,
-  });
-  f.fake.enqueue(path, { status: 200, json });
-  const response = await f.request(`/admin/assistant/catalog/${provider}`);
-  const body = await response.clone().json();
-  expect(body).toEqual(
-    tested.map((id) => ({
-      id,
-      label: expect.any(String),
-      tested: true,
-      pricing: { input: expect.any(Number), output: expect.any(Number) },
-    })),
-  );
-  await success(response, models);
-});
+test.each(catalogs)(
+  '$provider catalog adds list prices beside each tested model',
+  async ({ provider, path, models }) => {
+    const tested = PROVIDERS[provider].testedModels;
+    const json =
+      provider === 'gemini'
+        ? {
+            models: tested.map((id) => ({
+              name: `models/${id}`,
+              displayName: models.find((model) => model.id === id)?.label ?? id,
+              supportedGenerationMethods: ['generateContent'],
+            })),
+          }
+        : {
+            data: tested.map((id) => ({
+              id,
+              display_name: models.find((model) => model.id === id)?.label ?? id,
+            })),
+            has_more: false,
+          };
+    f.fake.enqueue(path, { status: 200, json });
+    await success(await f.request(`/admin/assistant/keys/${provider}`, 'PUT', { key: KEY }), {
+      provider,
+      label: '••••3f9a',
+      updatedAt: NOW,
+      readable: true,
+    });
+    f.fake.enqueue(path, { status: 200, json });
+    const response = await f.request(`/admin/assistant/catalog/${provider}`);
+    const body = await response.clone().json();
+    expect(body).toEqual(
+      tested.map((id) => ({
+        id,
+        label: expect.any(String),
+        tested: true,
+        pricing: { input: expect.any(Number), output: expect.any(Number) },
+      })),
+    );
+    await success(response, models);
+  },
+);
 
 test.each([401, 503])('catalog refusal %s masks every echoed credential', async (status) => {
   await putKey(f);

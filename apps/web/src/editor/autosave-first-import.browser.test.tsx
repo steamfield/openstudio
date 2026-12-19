@@ -33,22 +33,22 @@ test('edits after a failed first save wait for the normal autosave delay', async
   expect((await savedProject()).source.map((row) => row.State)).toEqual(['Iowa', 'Ohio']);
 });
 
-test.each([
-  'pagehide',
-  'visibilitychange',
-])('%s retries a failed first import into a waiting draft', async (event) => {
-  const studio = await failedFirstSave();
-  if (event === 'visibilitychange') {
-    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
-    onTestFinished(() => visibility.mockRestore());
-    document.dispatchEvent(new Event(event));
-  } else window.dispatchEvent(new PageTransitionEvent(event));
-  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
-  expect((await savedProject()).source.map((row) => [row.State, row.Rent])).toEqual([
-    ['Iowa', 900],
-    ['Ohio', 1000],
-  ]);
-});
+test.each(['pagehide', 'visibilitychange'])(
+  '%s retries a failed first import into a waiting draft',
+  async (event) => {
+    const studio = await failedFirstSave();
+    if (event === 'visibilitychange') {
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      onTestFinished(() => visibility.mockRestore());
+      document.dispatchEvent(new Event(event));
+    } else window.dispatchEvent(new PageTransitionEvent(event));
+    await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
+    expect((await savedProject()).source.map((row) => [row.State, row.Rent])).toEqual([
+      ['Iowa', 900],
+      ['Ohio', 1000],
+    ]);
+  },
+);
 
 test('redoing the saved first import before Undo saves leaves the chart saved', async () => {
   const studio = await renderStudio({ project: pendingTableProject('Rent'), hash: '#/data' });

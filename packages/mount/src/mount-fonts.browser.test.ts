@@ -7,55 +7,55 @@ import { page } from 'vitest/browser';
 import { drawnGeometry, fontSpec, loadLateFace } from '../test/fonts';
 import { mount } from './mount.test-support';
 
-test.each([
-  'bar',
-  'choropleth',
-] as const)('a %s remeasures a face registered after its first draw', async (type) => {
-  const family = `Late mount ${type}`;
-  const spec = fontSpec(type, family);
-  const { container, mounted } = mount(spec);
-  await mounted.whenDrawn();
-  if (type === 'choropleth')
-    await page
-      .getByLabelText(/^Map showing/)
-      .first()
-      .hover({ position: { x: 1, y: 1 } });
-  const fallback = drawnGeometry(container);
-  await loadLateFace(family);
-  const fresh = mount(spec);
-  await fresh.mounted.whenDrawn();
-  const expected = drawnGeometry(fresh.container);
-  expect(expected).not.toEqual(fallback);
-  await expect.poll(() => drawnGeometry(container)).toEqual(expected);
-});
+test.each(['bar', 'choropleth'] as const)(
+  'a %s remeasures a face registered after its first draw',
+  async (type) => {
+    const family = `Late mount ${type}`;
+    const spec = fontSpec(type, family);
+    const { container, mounted } = mount(spec);
+    await mounted.whenDrawn();
+    if (type === 'choropleth')
+      await page
+        .getByLabelText(/^Map showing/)
+        .first()
+        .hover({ position: { x: 1, y: 1 } });
+    const fallback = drawnGeometry(container);
+    await loadLateFace(family);
+    const fresh = mount(spec);
+    await fresh.mounted.whenDrawn();
+    const expected = drawnGeometry(fresh.container);
+    expect(expected).not.toEqual(fallback);
+    await expect.poll(() => drawnGeometry(container)).toEqual(expected);
+  },
+);
 
-test.each([
-  'bar',
-  'choropleth',
-] as const)('a %s remeasures its updated chrome in a spaced quoted font stack', async (type) => {
-  const family = `Updated mount, ${type}`;
-  const spec = fontSpec(type, 'monospace');
-  const { container, mounted } = mount(spec);
-  await mounted.whenDrawn();
-  const next = fontSpec(type, family);
-  // Only the title uses the late face; the body stays in its original font.
-  next.theme.fonts.family = 'monospace';
-  next.theme.chrome.title.fontFamily = `  "Absent, fallback",   "${family}", monospace  `;
-  mounted.update(next);
-  await mounted.whenDrawn();
-  if (type === 'choropleth')
-    await page
-      .getByLabelText(/^Map showing/)
-      .first()
-      .hover({ position: { x: 1, y: 1 } });
-  const fallback = drawnGeometry(container);
-  await loadLateFace(family);
-  const fresh = mount(next);
-  await fresh.mounted.whenDrawn();
-  const expected = drawnGeometry(fresh.container);
-  expect(expected).not.toEqual(fallback);
-  await expect.poll(() => drawnGeometry(container)).toEqual(expected);
-});
+test.each(['bar', 'choropleth'] as const)(
+  'a %s remeasures its updated chrome in a spaced quoted font stack',
+  async (type) => {
+    const family = `Updated mount, ${type}`;
+    const spec = fontSpec(type, 'monospace');
+    const { container, mounted } = mount(spec);
+    await mounted.whenDrawn();
+    const next = fontSpec(type, family);
+    // Only the title uses the late face; the body stays in its original font.
+    next.theme.fonts.family = 'monospace';
+    next.theme.chrome.title.fontFamily = `  "Absent, fallback",   "${family}", monospace  `;
+    mounted.update(next);
+    await mounted.whenDrawn();
+    if (type === 'choropleth')
+      await page
+        .getByLabelText(/^Map showing/)
+        .first()
+        .hover({ position: { x: 1, y: 1 } });
+    const fallback = drawnGeometry(container);
+    await loadLateFace(family);
+    const fresh = mount(next);
+    await fresh.mounted.whenDrawn();
+    const expected = drawnGeometry(fresh.container);
+    expect(expected).not.toEqual(fallback);
+    await expect.poll(() => drawnGeometry(container)).toEqual(expected);
+  },
+);
 
 test('an unrelated face leaves a settled drawing undisturbed', async () => {
   const { container, mounted } = mount(fontSpec('bar', 'Unloaded unused chart face'));

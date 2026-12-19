@@ -131,27 +131,25 @@ test('ignores stray filenames, built-ins and linked theme bodies on reads and re
   expect(await reopened.list()).toEqual([{ meta: { ...meta, updatedAt }, body: record().body }]);
 });
 
-test.each([
-  '../x',
-  'A',
-  '',
-  'a'.repeat(300),
-])('refuses unsafe id %s without reading the disk', async (id) => {
-  const folder = await fixture.temp();
-  let opened = false;
-  const store = await fixture.open(folder, {
-    fs: {
-      ...fs,
-      readFile: reads(async () => {
-        if (opened) throw new Error('Invalid ids must not read files.');
-      }),
-    },
-  });
-  opened = true;
-  expect(await store.get(id)).toBeNull();
-  await expect(store.put(record(id))).rejects.toBeInstanceOf(ThemeFormatError);
-  await expect(store.delete(id)).rejects.toEqual(new ThemeNotFoundError(id));
-});
+test.each(['../x', 'A', '', 'a'.repeat(300)])(
+  'refuses unsafe id %s without reading the disk',
+  async (id) => {
+    const folder = await fixture.temp();
+    let opened = false;
+    const store = await fixture.open(folder, {
+      fs: {
+        ...fs,
+        readFile: reads(async () => {
+          if (opened) throw new Error('Invalid ids must not read files.');
+        }),
+      },
+    });
+    opened = true;
+    expect(await store.get(id)).toBeNull();
+    await expect(store.put(record(id))).rejects.toBeInstanceOf(ThemeFormatError);
+    await expect(store.delete(id)).rejects.toEqual(new ThemeNotFoundError(id));
+  },
+);
 
 test.each(['../x', 'A'.repeat(64), 'a'.repeat(63)])('ignores malformed asset id %s', async (id) => {
   const folder = await fixture.temp();

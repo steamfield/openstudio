@@ -10,57 +10,57 @@ import { sectionHead } from '../test/visualize-step';
 test.each([
   { operation: 'theme.apply', section: 'Theme' },
   { operation: 'theme.setLocale', section: 'Output' },
-] as const)('a saved $operation change reopens and marks $section', async ({
-  operation,
-  section,
-}) => {
-  const studio = await renderStudio({
-    project: chartProject('line'),
-    hash: '#/',
-    viewport: { width: 1440, height: 900 },
-  });
-  const { store } = await openStore();
-  const [chart] = await store.list();
-  await store.putAssistant(chart.id, {
-    sendRows: false,
-    transcript: {
-      entries: [
-        {
-          role: 'assistant',
-          id: 'saved',
-          text: 'Updated the presentation.',
-          status: 'done',
-          changes: [{ operation, label: `Change ${section}` }],
-        },
-      ],
-    },
-  });
-  await studio.getByRole('link', { name: chart.title, exact: true }).click();
-  await studio.getByRole('tab', { name: 'Layout', exact: true }).click();
-  const head = sectionHead(studio, section);
-  await head.click();
-  await expect.element(head).toHaveAttribute('aria-expanded', 'false');
-  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
-  await studio
-    .getByRole('list', { name: 'What changed', exact: true })
-    .getByRole('button', { name: `Change ${section}`, exact: true })
-    .click();
-  await expect.element(head).toHaveAttribute('aria-expanded', 'true');
-  await expect
-    .element(studio.getByRole('button', { name: 'Clear the mark', exact: true }))
-    .toHaveLength(1);
-  await expect
-    .element(
-      studio
-        .getByRole('heading', { name: `${section} Clear the mark`, exact: true })
-        .getByRole('button', { name: 'Clear the mark', exact: true }),
-    )
-    .toBeVisible();
-  const panel = studio.getByRole('group', { name: section, exact: true });
-  if (section === 'Theme')
-    await expect.element(panel.getByRole('grid', { name: 'Theme', exact: true })).toBeVisible();
-  else await expect.element(panel.getByRole('button', { name: / Output locale$/ })).toBeVisible();
-});
+] as const)(
+  'a saved $operation change reopens and marks $section',
+  async ({ operation, section }) => {
+    const studio = await renderStudio({
+      project: chartProject('line'),
+      hash: '#/',
+      viewport: { width: 1440, height: 900 },
+    });
+    const { store } = await openStore();
+    const [chart] = await store.list();
+    await store.putAssistant(chart.id, {
+      sendRows: false,
+      transcript: {
+        entries: [
+          {
+            role: 'assistant',
+            id: 'saved',
+            text: 'Updated the presentation.',
+            status: 'done',
+            changes: [{ operation, label: `Change ${section}` }],
+          },
+        ],
+      },
+    });
+    await studio.getByRole('link', { name: chart.title, exact: true }).click();
+    await studio.getByRole('tab', { name: 'Layout', exact: true }).click();
+    const head = sectionHead(studio, section);
+    await head.click();
+    await expect.element(head).toHaveAttribute('aria-expanded', 'false');
+    await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+    await studio
+      .getByRole('list', { name: 'What changed', exact: true })
+      .getByRole('button', { name: `Change ${section}`, exact: true })
+      .click();
+    await expect.element(head).toHaveAttribute('aria-expanded', 'true');
+    await expect
+      .element(studio.getByRole('button', { name: 'Clear the mark', exact: true }))
+      .toHaveLength(1);
+    await expect
+      .element(
+        studio
+          .getByRole('heading', { name: `${section} Clear the mark`, exact: true })
+          .getByRole('button', { name: 'Clear the mark', exact: true }),
+      )
+      .toBeVisible();
+    const panel = studio.getByRole('group', { name: section, exact: true });
+    if (section === 'Theme')
+      await expect.element(panel.getByRole('grid', { name: 'Theme', exact: true })).toBeVisible();
+    else await expect.element(panel.getByRole('button', { name: / Output locale$/ })).toBeVisible();
+  },
+);
 
 test('a saved change for a missing column preserves the open settings without marking them', async () => {
   const studio = await renderStudio({

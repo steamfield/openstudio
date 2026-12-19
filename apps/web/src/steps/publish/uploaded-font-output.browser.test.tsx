@@ -212,40 +212,43 @@ test.each([
     ],
     files: { 'font-1.woff2': interURL, 'font-2.woff2': schibstedURL },
   },
-])('Download embed includes exactly the required bundled and uploaded faces for $id', async (row) => {
-  const { bytes, medium, semibold, theme, project } = await fixture(
-    'family' in row ? row.family : undefined,
-  );
-  const studio = await renderStudio({
-    hash: '#/publish',
-    project: withTheme(project, row.theme ?? theme),
-    themes: { stored: [theme], assets: [bytes, medium, semibold] },
-  });
-  const files = captureProjectDownloadBytes();
-  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
-  await studio.getByRole('button', { name: 'Download embed', exact: true }).click();
-  await expect
-    .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
-    .toEqual(['amazon-pulls-away-from-its-peers.zip']);
-  const archive = unzipSync(await files[0].bytes);
-  const base = 'amazon-pulls-away-from-its-peers/fonts/';
-  expect(faces(strFromU8(archive[`${base}fonts.css`]))).toEqual(row.faces);
-  const expectedFiles = Object.fromEntries(
-    await Promise.all(
-      Object.entries(row.files).map(async ([name, url]) => [
-        name,
-        new Uint8Array(await (await fetch(url)).arrayBuffer()),
-      ]),
-    ),
-  );
-  expect(
-    Object.fromEntries(
-      Object.entries(archive)
-        .filter(([path]) => path.startsWith(base) && path.endsWith('.woff2'))
-        .map(([path, bytes]) => [path.slice(base.length), bytes]),
-    ),
-  ).toEqual(expectedFiles);
-});
+])(
+  'Download embed includes exactly the required bundled and uploaded faces for $id',
+  async (row) => {
+    const { bytes, medium, semibold, theme, project } = await fixture(
+      'family' in row ? row.family : undefined,
+    );
+    const studio = await renderStudio({
+      hash: '#/publish',
+      project: withTheme(project, row.theme ?? theme),
+      themes: { stored: [theme], assets: [bytes, medium, semibold] },
+    });
+    const files = captureProjectDownloadBytes();
+    await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
+    await studio.getByRole('button', { name: 'Download embed', exact: true }).click();
+    await expect
+      .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
+      .toEqual(['amazon-pulls-away-from-its-peers.zip']);
+    const archive = unzipSync(await files[0].bytes);
+    const base = 'amazon-pulls-away-from-its-peers/fonts/';
+    expect(faces(strFromU8(archive[`${base}fonts.css`]))).toEqual(row.faces);
+    const expectedFiles = Object.fromEntries(
+      await Promise.all(
+        Object.entries(row.files).map(async ([name, url]) => [
+          name,
+          new Uint8Array(await (await fetch(url)).arrayBuffer()),
+        ]),
+      ),
+    );
+    expect(
+      Object.fromEntries(
+        Object.entries(archive)
+          .filter(([path]) => path.startsWith(base) && path.endsWith('.woff2'))
+          .map(([path, bytes]) => [path.slice(base.length), bytes]),
+      ),
+    ).toEqual(expectedFiles);
+  },
+);
 
 test('Test locally serves the uploaded font in its font stylesheet', async () => {
   const { bytes, medium, semibold, theme, project } = await fixture();

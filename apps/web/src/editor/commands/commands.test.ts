@@ -367,21 +367,20 @@ describe('exports without an open chart', () => {
       label: 'Embed export failed.',
       message: "The embed couldn't be made. Try again.",
     },
-  ])('refuses $command instead of omitting the theme store', async ({
-    command,
-    message,
-    label,
-  }) => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    try {
-      const { commands, dispatched } = commandsOver(stateWith(untitled));
-      expect(await commands[command]()).toEqual({ tone: 'danger', message });
-      expect(dispatched).toEqual([{ type: 'exportStarted' }, { type: 'exportStopped' }]);
-      expect(error.mock.calls).toEqual([
-        [label, new Error('A chart must be open to export its fonts.')],
-      ]);
-    } finally {
-      error.mockRestore();
-    }
-  });
+  ])(
+    'refuses $command instead of omitting the theme store',
+    async ({ command, message, label }) => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const { commands, dispatched } = commandsOver(stateWith(untitled));
+        expect(await commands[command]()).toEqual({ tone: 'danger', message });
+        expect(dispatched).toEqual([{ type: 'exportStarted' }, { type: 'exportStopped' }]);
+        expect(error.mock.calls).toEqual([
+          [label, new Error('A chart must be open to export its fonts.')],
+        ]);
+      } finally {
+        error.mockRestore();
+      }
+    },
+  );
 });

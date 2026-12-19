@@ -324,20 +324,23 @@ describe('editor selectors: the one primary per screen', () => {
     ['publish', true, true, true, 'downloadProject'],
     ['publish', false, false, true, 'downloadProject'],
     ['publish', false, true, true, 'downloadProject'],
-  ])('on %s with data %s, render error %s and a failing save %s, %s leads', (screen, hasData, renderError, saveFailing, expected) => {
-    const spec = hasData ? revenueSpec : { ...revenueSpec, data: [] };
-    const state = stateOf(spec, {
-      renderError: renderError ? 'Cannot draw.' : null,
-      ...(saveFailing ? FAILED_SAVE : {}),
-    });
-    const route = ROUTES[screen];
-    const primary = selectPrimaryAction(state, route);
-    expect(primary).toBe(expected);
-    const primaries = visibleCandidates(state, route).filter(
-      (candidate) => selectActionVariant(primary, candidate) === 'primary',
-    );
-    expect(primaries).toEqual(expected === 'none' ? [] : [expected]);
-  });
+  ])(
+    'on %s with data %s, render error %s and a failing save %s, %s leads',
+    (screen, hasData, renderError, saveFailing, expected) => {
+      const spec = hasData ? revenueSpec : { ...revenueSpec, data: [] };
+      const state = stateOf(spec, {
+        renderError: renderError ? 'Cannot draw.' : null,
+        ...(saveFailing ? FAILED_SAVE : {}),
+      });
+      const route = ROUTES[screen];
+      const primary = selectPrimaryAction(state, route);
+      expect(primary).toBe(expected);
+      const primaries = visibleCandidates(state, route).filter(
+        (candidate) => selectActionVariant(primary, candidate) === 'primary',
+      );
+      expect(primaries).toEqual(expected === 'none' ? [] : [expected]);
+    },
+  );
 
   it.each<[string, Partial<EditorState>, PrimaryAction]>([
     [

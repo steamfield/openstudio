@@ -86,24 +86,25 @@ describe('tableColumn.setCellVisualization', () => {
     ['category', 'Region', 'Show the Region column as colored categories'],
   ];
 
-  it.each(
-    labels,
-  )('%s on a column that fits writes it and is labelled for the heading', (id, heading, label) => {
-    const project = countriesProject();
-    const column = countriesColumn(heading);
-    const columns = countriesTable.columns.map((each) =>
-      each === column ? { ...each, ...written[id] } : each,
-    );
-    expectEdit(
-      project,
-      {
-        name: 'tableColumn.setCellVisualization',
-        input: { ref: `column:${column.key}`, visualization: id },
-      },
-      updateSpec(project, { ...countriesTable, columns }),
-      label,
-    );
-  });
+  it.each(labels)(
+    '%s on a column that fits writes it and is labelled for the heading',
+    (id, heading, label) => {
+      const project = countriesProject();
+      const column = countriesColumn(heading);
+      const columns = countriesTable.columns.map((each) =>
+        each === column ? { ...each, ...written[id] } : each,
+      );
+      expectEdit(
+        project,
+        {
+          name: 'tableColumn.setCellVisualization',
+          input: { ref: `column:${column.key}`, visualization: id },
+        },
+        updateSpec(project, { ...countriesTable, columns }),
+        label,
+      );
+    },
+  );
 
   const refusals: [CellVisualization, string, string][] = [
     ['bar', 'Country', 'Bar needs a column of numbers.'],
@@ -115,18 +116,19 @@ describe('tableColumn.setCellVisualization', () => {
     ['category', 'Country', 'Colored category needs 6 or fewer different values.'],
   ];
 
-  it.each(
-    refusals,
-  )('refuses %s on %s with the fit reason and leaves the project unchanged', (id, heading, reason) => {
-    const project = countriesProject();
-    const column = countriesColumn(heading);
-    const result = run(project, 'tableColumn.setCellVisualization', {
-      ref: `column:${column.key}`,
-      visualization: id,
-    });
-    expect(result).toMatchObject({ ok: false, reason: 'refused', message: reason });
-    expect(project).toEqual(countriesProject());
-  });
+  it.each(refusals)(
+    'refuses %s on %s with the fit reason and leaves the project unchanged',
+    (id, heading, reason) => {
+      const project = countriesProject();
+      const column = countriesColumn(heading);
+      const result = run(project, 'tableColumn.setCellVisualization', {
+        ref: `column:${column.key}`,
+        visualization: id,
+      });
+      expect(result).toMatchObject({ ok: false, reason: 'refused', message: reason });
+      expect(project).toEqual(countriesProject());
+    },
+  );
 
   it('never refuses Text, even on an empty column', () => {
     // Keep these authored columns and their settings when reading the table.

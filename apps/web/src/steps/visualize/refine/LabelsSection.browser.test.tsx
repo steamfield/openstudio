@@ -162,68 +162,72 @@ test('Lines keep Endpoint labels', async () => {
 
 /** Refused affixes can be retried by restoring their saved text. */
 describe('refused affixes retried by restoring the saved text', () => {
-  test.each([
-    'Prefix',
-    'Suffix',
-  ])('restoring the saved %s clears a refused affix', async (label) => {
-    const studio = await renderStudio({ project: projectNearSizeLimit() });
-    const labels = studio.getByRole('group', { name: /^Labels/ });
-    const field = labels.getByRole('textbox', { name: label, exact: true });
-    const saved = label === 'Prefix' ? '$' : 'bn';
-    await expect.element(field).toHaveValue(saved);
-    await field.fill('x'.repeat(256));
-    await studio.userEvent.keyboard('{Enter}');
-    const alert = labels.getByRole('alert');
-    await expect
-      .element(alert)
-      .toHaveTextContent('This project exceeds 20 MB. Reduce the source data before saving.');
-    await expect.element(field).toHaveAttribute('aria-invalid', 'true');
-    await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
-    await field.fill(saved);
-    await studio.userEvent.keyboard('{Enter}');
-    await expect.element(alert).not.toBeInTheDocument();
-    await expect.element(field).toHaveValue(saved);
-    await expect.element(field).not.toHaveAttribute('aria-invalid', 'true');
-    await expect
-      .element(
-        labels.getByRole('textbox', {
-          name: label === 'Prefix' ? 'Suffix' : 'Prefix',
-          exact: true,
-        }),
-      )
-      .toHaveValue(label === 'Prefix' ? 'bn' : '$');
-  });
+  test.each(['Prefix', 'Suffix'])(
+    'restoring the saved %s clears a refused affix',
+    async (label) => {
+      const studio = await renderStudio({ project: projectNearSizeLimit() });
+      const labels = studio.getByRole('group', { name: /^Labels/ });
+      const field = labels.getByRole('textbox', { name: label, exact: true });
+      const saved = label === 'Prefix' ? '$' : 'bn';
+      await expect.element(field).toHaveValue(saved);
+      await field.fill('x'.repeat(256));
+      await studio.userEvent.keyboard('{Enter}');
+      const alert = labels.getByRole('alert');
+      await expect
+        .element(alert)
+        .toHaveTextContent('This project exceeds 20 MB. Reduce the source data before saving.');
+      await expect.element(field).toHaveAttribute('aria-invalid', 'true');
+      await expect
+        .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+        .toBeDisabled();
+      await field.fill(saved);
+      await studio.userEvent.keyboard('{Enter}');
+      await expect.element(alert).not.toBeInTheDocument();
+      await expect.element(field).toHaveValue(saved);
+      await expect.element(field).not.toHaveAttribute('aria-invalid', 'true');
+      await expect
+        .element(
+          labels.getByRole('textbox', {
+            name: label === 'Prefix' ? 'Suffix' : 'Prefix',
+            exact: true,
+          }),
+        )
+        .toHaveValue(label === 'Prefix' ? 'bn' : '$');
+    },
+  );
 
-  test.each([
-    'Prefix',
-    'Suffix',
-  ])('an unchanged sibling cannot dismiss a refused %s', async (label) => {
-    const studio = await renderStudio({ project: projectNearSizeLimit() });
-    const labels = studio.getByRole('group', { name: /^Labels/ });
-    const field = labels.getByRole('textbox', { name: label, exact: true });
-    const sibling = labels.getByRole('textbox', {
-      name: label === 'Prefix' ? 'Suffix' : 'Prefix',
-      exact: true,
-    });
-    const rejected = 'x'.repeat(256);
-    await field.fill(rejected);
-    await studio.userEvent.keyboard('{Enter}');
-    const alert = labels.getByRole('alert');
-    await expect
-      .element(alert)
-      .toHaveTextContent('This project exceeds 20 MB. Reduce the source data before saving.');
-    await sibling.click();
-    await studio.userEvent.tab();
-    await expect
-      .element(alert)
-      .toHaveTextContent('This project exceeds 20 MB. Reduce the source data before saving.');
-    await expect.element(field).toHaveValue(rejected);
-    await expect.element(sibling).toHaveValue(label === 'Prefix' ? 'bn' : '$');
-    await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
-    await field.fill(label === 'Prefix' ? '$' : 'bn');
-    await studio.userEvent.keyboard('{Enter}');
-    await expect.element(alert).not.toBeInTheDocument();
-  });
+  test.each(['Prefix', 'Suffix'])(
+    'an unchanged sibling cannot dismiss a refused %s',
+    async (label) => {
+      const studio = await renderStudio({ project: projectNearSizeLimit() });
+      const labels = studio.getByRole('group', { name: /^Labels/ });
+      const field = labels.getByRole('textbox', { name: label, exact: true });
+      const sibling = labels.getByRole('textbox', {
+        name: label === 'Prefix' ? 'Suffix' : 'Prefix',
+        exact: true,
+      });
+      const rejected = 'x'.repeat(256);
+      await field.fill(rejected);
+      await studio.userEvent.keyboard('{Enter}');
+      const alert = labels.getByRole('alert');
+      await expect
+        .element(alert)
+        .toHaveTextContent('This project exceeds 20 MB. Reduce the source data before saving.');
+      await sibling.click();
+      await studio.userEvent.tab();
+      await expect
+        .element(alert)
+        .toHaveTextContent('This project exceeds 20 MB. Reduce the source data before saving.');
+      await expect.element(field).toHaveValue(rejected);
+      await expect.element(sibling).toHaveValue(label === 'Prefix' ? 'bn' : '$');
+      await expect
+        .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+        .toBeDisabled();
+      await field.fill(label === 'Prefix' ? '$' : 'bn');
+      await studio.userEvent.keyboard('{Enter}');
+      await expect.element(alert).not.toBeInTheDocument();
+    },
+  );
 });
 
 /** Label examples, keyboard commits and ungrouped area guidance. */

@@ -150,17 +150,16 @@ it.each([
 ] satisfies (NonNullable<StudioProject['spec']['chrome']> & {
   name: string;
   expected: string[];
-})[])('omits title and description once both are written: $name', ({
-  expected,
-  name: _name,
-  ...chrome
-}) => {
-  const project = chart();
-  // These authored ChromeText shapes (including blanks) are the input being classified.
-  expect(
-    nextStepExamples({ ...project, spec: { ...project.spec, chrome } }, { rows: false }),
-  ).toEqual(expected);
-});
+})[])(
+  'omits title and description once both are written: $name',
+  ({ expected, name: _name, ...chrome }) => {
+    const project = chart();
+    // These authored ChromeText shapes (including blanks) are the input being classified.
+    expect(
+      nextStepExamples({ ...project, spec: { ...project.spec, chrome } }, { rows: false }),
+    ).toEqual(expected);
+  },
+);
 
 it('names columns by their field label', () => {
   const project = chart('bar');

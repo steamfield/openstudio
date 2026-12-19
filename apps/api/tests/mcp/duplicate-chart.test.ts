@@ -49,75 +49,75 @@ test('the copy log starts a fresh revision history for its own ID', async () => 
   }
 });
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s copies the whole pinned chart under a new id and leaves the source as it was', async (era) => {
-  const { client, context, store } = await mcpClient({ era, newId: copyIds() });
-  try {
-    const project = branchAssignment();
-    await saveChart(context, 'source', project, { expectedRevision: null });
-    const before = await store.get('source');
-    if (!before) throw new Error('Missing source');
-    const result = await client.callTool({
-      name: 'duplicate_chart',
-      arguments: { id: 'source', revision: 1, image: false },
-    });
-    expect(clean(result)).toEqual(
-      await writeResult(context, {
-        id: 'copy-1',
-        revision: 1,
-        labels: sourceLines('source', 1),
-        project,
-      }),
-    );
-    expect(PRIVATE_TEXT.filter((text) => textOf(result).includes(text))).toEqual([]);
-    expect(await store.get('source')).toEqual(before);
-    expect(await store.get('copy-1')).toEqual({
-      meta: { ...before.meta, id: 'copy-1' },
-      body: before.body,
-    });
-    expect((await store.list()).map(({ id }) => id).sort()).toEqual(['copy-1', 'source']);
-  } finally {
-    await client.close();
-  }
-});
+test.each(['modern', 'legacy'] as const)(
+  '%s copies the whole pinned chart under a new id and leaves the source as it was',
+  async (era) => {
+    const { client, context, store } = await mcpClient({ era, newId: copyIds() });
+    try {
+      const project = branchAssignment();
+      await saveChart(context, 'source', project, { expectedRevision: null });
+      const before = await store.get('source');
+      if (!before) throw new Error('Missing source');
+      const result = await client.callTool({
+        name: 'duplicate_chart',
+        arguments: { id: 'source', revision: 1, image: false },
+      });
+      expect(clean(result)).toEqual(
+        await writeResult(context, {
+          id: 'copy-1',
+          revision: 1,
+          labels: sourceLines('source', 1),
+          project,
+        }),
+      );
+      expect(PRIVATE_TEXT.filter((text) => textOf(result).includes(text))).toEqual([]);
+      expect(await store.get('source')).toEqual(before);
+      expect(await store.get('copy-1')).toEqual({
+        meta: { ...before.meta, id: 'copy-1' },
+        body: before.body,
+      });
+      expect((await store.list()).map(({ id }) => id).sort()).toEqual(['copy-1', 'source']);
+    } finally {
+      await client.close();
+    }
+  },
+);
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s saves a headline alternate as a copy and names only the operations in its receipt', async (era) => {
-  const { client, context, store } = await mcpClient({ era, newId: copyIds() });
-  try {
-    const project = branchAssignment();
-    await saveChart(context, 'source', project, { expectedRevision: null });
-    const before = await store.get('source');
-    const rename = {
-      name: 'document.rename',
-      input: { title: 'Central draws the most visits' },
-    } as const;
-    const renamed = applyOperation(project, rename, context);
-    if (!renamed.ok) throw new Error(renamed.message);
-    const result = await client.callTool({
-      name: 'duplicate_chart',
-      arguments: { id: 'source', revision: 1, operations: [rename], image: false },
-    });
-    expect(clean(result)).toEqual(
-      await writeResult(context, {
-        id: 'copy-1',
-        revision: 1,
-        labels: sourceLines('source', 1, 'document.rename'),
-        project: renamed.project,
-      }),
-    );
-    expect(await store.get('source')).toEqual(before);
-    const copy = await store.get('copy-1');
-    expect(copy?.body).toBe(serializeProject(renamed.project));
-    expect(copy?.meta.title).toBe('Central draws the most visits');
-  } finally {
-    await client.close();
-  }
-});
+test.each(['modern', 'legacy'] as const)(
+  '%s saves a headline alternate as a copy and names only the operations in its receipt',
+  async (era) => {
+    const { client, context, store } = await mcpClient({ era, newId: copyIds() });
+    try {
+      const project = branchAssignment();
+      await saveChart(context, 'source', project, { expectedRevision: null });
+      const before = await store.get('source');
+      const rename = {
+        name: 'document.rename',
+        input: { title: 'Central draws the most visits' },
+      } as const;
+      const renamed = applyOperation(project, rename, context);
+      if (!renamed.ok) throw new Error(renamed.message);
+      const result = await client.callTool({
+        name: 'duplicate_chart',
+        arguments: { id: 'source', revision: 1, operations: [rename], image: false },
+      });
+      expect(clean(result)).toEqual(
+        await writeResult(context, {
+          id: 'copy-1',
+          revision: 1,
+          labels: sourceLines('source', 1, 'document.rename'),
+          project: renamed.project,
+        }),
+      );
+      expect(await store.get('source')).toEqual(before);
+      const copy = await store.get('copy-1');
+      expect(copy?.body).toBe(serializeProject(renamed.project));
+      expect(copy?.meta.title).toBe('Central draws the most visits');
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 /** A file store over a temporary folder, its chart events and an MCP client over it. */
 async function fileWorkspace() {

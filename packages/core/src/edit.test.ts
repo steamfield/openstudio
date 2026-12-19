@@ -16,18 +16,18 @@ test.each([
   );
   expect(edited).toEqual({ ...chart, annotations: [{ ...note, id: 'placed' }] });
 });
-test.each([
-  { type: 'range' },
-  { type: 'range', x1: '2008' },
-])('refuses incomplete range %j', (value) => {
-  expect(() =>
-    applyCanvasEdit(
-      structuredClone(rates),
-      { kind: 'annotation', id: 'placed' },
-      { ops: [{ op: 'add', path: ANNOTATION_APPEND_PATH, value }] },
-    ),
-  ).toThrow('A range needs a start and an end.');
-});
+test.each([{ type: 'range' }, { type: 'range', x1: '2008' }])(
+  'refuses incomplete range %j',
+  (value) => {
+    expect(() =>
+      applyCanvasEdit(
+        structuredClone(rates),
+        { kind: 'annotation', id: 'placed' },
+        { ops: [{ op: 'add', path: ANNOTATION_APPEND_PATH, value }] },
+      ),
+    ).toThrow('A range needs a start and an end.');
+  },
+);
 test('empty text remains refused', () => {
   expect(() =>
     applyCanvasEdit(

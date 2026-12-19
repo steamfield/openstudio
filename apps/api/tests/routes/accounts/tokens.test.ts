@@ -12,32 +12,35 @@ beforeEach(async () => {
 });
 afterEach(() => f.deps.db.close());
 
-it.each([
-  null,
-  60_000,
-])('creates, lists and revokes a token with expiry offset %j without leaking its secret', async (offset) => {
-  await success(await f.request('/me/tokens'), 200, []);
-  const expiresAt = offset === null ? null : f.deps.clock.now() + offset;
-  const response = await f.request('/me/tokens', 'POST', { name: ' Claude on laptop ', expiresAt });
-  const body: { token: string; info: AgentTokenInfo } = await response.clone().json();
-  expect(body.token).toMatch(/^os_[A-Za-z0-9_-]{43}$/);
-  expect(body.info.id).toMatch(/^[a-f0-9]{32}$/);
-  await success(response, 201, {
-    token: body.token,
-    info: {
-      id: body.info.id,
-      name: 'Claude on laptop',
-      createdAt: f.deps.clock.now(),
-      lastUsedAt: null,
+it.each([null, 60_000])(
+  'creates, lists and revokes a token with expiry offset %j without leaking its secret',
+  async (offset) => {
+    await success(await f.request('/me/tokens'), 200, []);
+    const expiresAt = offset === null ? null : f.deps.clock.now() + offset;
+    const response = await f.request('/me/tokens', 'POST', {
+      name: ' Claude on laptop ',
       expiresAt,
-    },
-  });
-  await success(await f.request('/me/tokens'), 200, [body.info]);
-  expect(resolveAgentToken(f.deps.db, body.token, f.deps.clock.now())).toEqual(f.admin);
-  await success(await f.request(`/me/tokens/${body.info.id}`, 'DELETE'), 204, '');
-  await success(await f.request('/me/tokens'), 200, []);
-  expect(resolveAgentToken(f.deps.db, body.token, f.deps.clock.now())).toBeNull();
-});
+    });
+    const body: { token: string; info: AgentTokenInfo } = await response.clone().json();
+    expect(body.token).toMatch(/^os_[A-Za-z0-9_-]{43}$/);
+    expect(body.info.id).toMatch(/^[a-f0-9]{32}$/);
+    await success(response, 201, {
+      token: body.token,
+      info: {
+        id: body.info.id,
+        name: 'Claude on laptop',
+        createdAt: f.deps.clock.now(),
+        lastUsedAt: null,
+        expiresAt,
+      },
+    });
+    await success(await f.request('/me/tokens'), 200, [body.info]);
+    expect(resolveAgentToken(f.deps.db, body.token, f.deps.clock.now())).toEqual(f.admin);
+    await success(await f.request(`/me/tokens/${body.info.id}`, 'DELETE'), 204, '');
+    await success(await f.request('/me/tokens'), 200, []);
+    expect(resolveAgentToken(f.deps.db, body.token, f.deps.clock.now())).toBeNull();
+  },
+);
 
 it('another member cannot list or delete the owner token', async () => {
   const created = await f.request('/me/tokens', 'POST', { name: 'Mine', expiresAt: null });

@@ -186,16 +186,16 @@ it('sorts by a field that two columns show, named by the first heading', () => {
   );
 });
 
-it.each([
-  [{ direction: 'asc' }],
-  [{ column: 5, direction: 'asc' }],
-])('says null means data order when the sort column is missing or not text (%o)', (input) => {
-  expect(run(newProject(twoPriceColumns), 'table.setSort', input)).toMatchObject({
-    ok: false,
-    reason: 'input',
-    message: '“column” must be a shown column’s field, or null for data order.',
-  });
-});
+it.each([[{ direction: 'asc' }], [{ column: 5, direction: 'asc' }]])(
+  'says null means data order when the sort column is missing or not text (%o)',
+  (input) => {
+    expect(run(newProject(twoPriceColumns), 'table.setSort', input)).toMatchObject({
+      ok: false,
+      reason: 'input',
+      message: '“column” must be a shown column’s field, or null for data order.',
+    });
+  },
+);
 
 describe('choosing totals by shown column', () => {
   it('uses the absolute index when a field appears twice', () => {

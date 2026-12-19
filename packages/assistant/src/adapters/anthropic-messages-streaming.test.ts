@@ -204,31 +204,31 @@ it('keeps the native call but emits no executable calls when a turn is refused',
   ]);
 });
 
-it.each([
-  '',
-  ' \n\t ',
-])('treats an empty argument delta %j as an empty object', async (partial_json) => {
-  const frames = turnFrames('tool_use', [{ ...call, input: {} }]);
-  frames.splice(
-    2,
-    0,
-    frame('content_block_delta', { index: 0, delta: { type: 'input_json_delta', partial_json } }),
-  );
-  answerAnthropic(() => sseResponse(frames));
-  const client = await createModelClient('anthropic', { key: 'test-key' });
-  expect(await collectFrames(client)).toEqual([
-    { type: 'toolCall', id: call.id, name: call.name, input: {} },
-    { type: 'usage', inputTokens: 10, outputTokens: 5 },
-    {
-      type: 'done',
-      stop: 'toolCalls',
-      native: {
-        provider: 'anthropic',
-        message: { role: 'assistant', content: [{ ...call, input: {} }] },
+it.each(['', ' \n\t '])(
+  'treats an empty argument delta %j as an empty object',
+  async (partial_json) => {
+    const frames = turnFrames('tool_use', [{ ...call, input: {} }]);
+    frames.splice(
+      2,
+      0,
+      frame('content_block_delta', { index: 0, delta: { type: 'input_json_delta', partial_json } }),
+    );
+    answerAnthropic(() => sseResponse(frames));
+    const client = await createModelClient('anthropic', { key: 'test-key' });
+    expect(await collectFrames(client)).toEqual([
+      { type: 'toolCall', id: call.id, name: call.name, input: {} },
+      { type: 'usage', inputTokens: 10, outputTokens: 5 },
+      {
+        type: 'done',
+        stop: 'toolCalls',
+        native: {
+          provider: 'anthropic',
+          message: { role: 'assistant', content: [{ ...call, input: {} }] },
+        },
       },
-    },
-  ]);
-});
+    ]);
+  },
+);
 
 it.each([
   {
@@ -289,35 +289,38 @@ it.each<[string, 'end' | 'toolCalls' | 'maxTokens' | 'refusal']>([
   ['max_tokens', 'maxTokens'],
   ['model_context_window_exceeded', 'maxTokens'],
   ['refusal', 'refusal'],
-])('maps documented stop %s to %s without executing calls from truncated turns', async (reason, stop) => {
-  answerAnthropic(() => sseResponse(turnFrames(reason)));
-  const client = await createModelClient('anthropic', { key: 'test-key' });
-  const expected: TurnEvent[] = [
-    { type: 'usage', inputTokens: 10, outputTokens: 5 },
-    {
-      type: 'done',
-      stop,
-      native: { provider: 'anthropic', message: { role: 'assistant', content: [call] } },
-    },
-  ];
-  if (stop === 'end' || stop === 'toolCalls')
-    expected.unshift({ type: 'toolCall', id: call.id, name: call.name, input: call.input });
-  expect(await collectFrames(client)).toEqual(expected);
-});
+])(
+  'maps documented stop %s to %s without executing calls from truncated turns',
+  async (reason, stop) => {
+    answerAnthropic(() => sseResponse(turnFrames(reason)));
+    const client = await createModelClient('anthropic', { key: 'test-key' });
+    const expected: TurnEvent[] = [
+      { type: 'usage', inputTokens: 10, outputTokens: 5 },
+      {
+        type: 'done',
+        stop,
+        native: { provider: 'anthropic', message: { role: 'assistant', content: [call] } },
+      },
+    ];
+    if (stop === 'end' || stop === 'toolCalls')
+      expected.unshift({ type: 'toolCall', id: call.id, name: call.name, input: call.input });
+    expect(await collectFrames(client)).toEqual(expected);
+  },
+);
 
-it.each([
-  'new_reason',
-  '__proto__',
-])('refuses the unknown stop reason %s as a network failure', async (stop) => {
-  answerAnthropic(() => sseResponse(turnFrames(stop)));
-  const client = await createModelClient('anthropic', { key: 'test-key' });
-  await expect(collectFrames(client)).rejects.toMatchObject({
-    name: 'ProviderError',
-    provider: 'anthropic',
-    kind: 'network',
-    message: 'Anthropic sent an unknown stop reason.',
-  });
-});
+it.each(['new_reason', '__proto__'])(
+  'refuses the unknown stop reason %s as a network failure',
+  async (stop) => {
+    answerAnthropic(() => sseResponse(turnFrames(stop)));
+    const client = await createModelClient('anthropic', { key: 'test-key' });
+    await expect(collectFrames(client)).rejects.toMatchObject({
+      name: 'ProviderError',
+      provider: 'anthropic',
+      kind: 'network',
+      message: 'Anthropic sent an unknown stop reason.',
+    });
+  },
+);
 
 it.each([
   new Error('Broken input getter'),

@@ -227,43 +227,45 @@ test('the Working specimen announces only its live form as a named status', asyn
   ).toEqual(['Searching public data']);
 });
 
-test.each([
-  'no results',
-  'results',
-  'search field',
-] as const)('a failed table paste stays at page level with %s', async (surface) => {
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-  onTestFinished(() => log.mockRestore());
-  stubOpenData({ [path]: () => discoverResponse([CONSUMER_PRICE_INDEX, MEDIAN_HOUSEHOLD_INCOME]) });
-  const studio = await renderStudio({
-    hash: surface === 'no results' ? '#/new/find' : '#/new/find?q=rent',
-  });
-  const detail = studio.getByRole('region', { name: 'Dataset detail' });
-  if (surface !== 'no results') await expect.element(detail).toBeVisible();
-  failChartWrites();
-  await paste(
-    surface === 'search field'
-      ? studio.getByRole('textbox', { name: 'Search public data' }).element()
-      : document.body,
-    'country\tvalue\nJapan\t84.7\nBrazil\t75.8',
-  );
-  const failure = studio.getByRole('region', { name: 'Chart creation failure' });
-  const notice = failure.getByRole('alert');
-  await expect
-    .poll(() => notice.element().textContent)
-    .toBe(
-      'Could not create the chartThis browser is out of space; download a project or delete charts.',
+test.each(['no results', 'results', 'search field'] as const)(
+  'a failed table paste stays at page level with %s',
+  async (surface) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => log.mockRestore());
+    stubOpenData({
+      [path]: () => discoverResponse([CONSUMER_PRICE_INDEX, MEDIAN_HOUSEHOLD_INCOME]),
+    });
+    const studio = await renderStudio({
+      hash: surface === 'no results' ? '#/new/find' : '#/new/find?q=rent',
+    });
+    const detail = studio.getByRole('region', { name: 'Dataset detail' });
+    if (surface !== 'no results') await expect.element(detail).toBeVisible();
+    failChartWrites();
+    await paste(
+      surface === 'search field'
+        ? studio.getByRole('textbox', { name: 'Search public data' }).element()
+        : document.body,
+      'country\tvalue\nJapan\t84.7\nBrazil\t75.8',
     );
-  await expect.element(notice).toBeVisible();
-  expectInViewport(notice.element());
-  if (surface !== 'no results') {
-    await expect.element(detail.getByRole('alert')).not.toBeInTheDocument();
-    expect(failure.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      studio.getByRole('listbox', { name: 'Search results' }).element().getBoundingClientRect().top,
-    );
-  }
-  expect(log.mock.calls.map(([message]) => message)).toEqual(['Could not create the chart.']);
-});
+    const failure = studio.getByRole('region', { name: 'Chart creation failure' });
+    const notice = failure.getByRole('alert');
+    await expect
+      .poll(() => notice.element().textContent)
+      .toBe(
+        'Could not create the chartThis browser is out of space; download a project or delete charts.',
+      );
+    await expect.element(notice).toBeVisible();
+    expectInViewport(notice.element());
+    if (surface !== 'no results') {
+      await expect.element(detail.getByRole('alert')).not.toBeInTheDocument();
+      expect(failure.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        studio.getByRole('listbox', { name: 'Search results' }).element().getBoundingClientRect()
+          .top,
+      );
+    }
+    expect(log.mock.calls.map(([message]) => message)).toEqual(['Could not create the chart.']);
+  },
+);
 
 test('a dataset failure follows its action when another dataset is selected', async () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});

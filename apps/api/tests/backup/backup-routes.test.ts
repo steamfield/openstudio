@@ -243,51 +243,51 @@ test('setup check precedes the backup key, and no configured key means signed ou
   await refusal(response, 401, 'signed_out', 'Signed out. Sign in again to save.');
 });
 
-test.each([
-  'ENOSPC',
-  'EACCES',
-])('route maps snapshot %s to its complete storage envelope', async (code) => {
-  const { request, deps, directory, records } = await server(true, {
-    ...fs,
-    writeFile: async () => {
-      throw Object.assign(new Error('private destination'), { code });
-    },
-  });
-  const response = await request(undefined, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${deps.backupKey}` },
-  });
-  if (code === 'ENOSPC')
-    await refusal(
-      response,
-      507,
-      'insufficient_storage',
-      `There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk.`,
+test.each(['ENOSPC', 'EACCES'])(
+  'route maps snapshot %s to its complete storage envelope',
+  async (code) => {
+    const { request, deps, directory, records } = await server(true, {
+      ...fs,
+      writeFile: async () => {
+        throw Object.assign(new Error('private destination'), { code });
+      },
+    });
+    const response = await request(undefined, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${deps.backupKey}` },
+    });
+    if (code === 'ENOSPC')
+      await refusal(
+        response,
+        507,
+        'insufficient_storage',
+        `There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk.`,
+      );
+    else
+      await refusal(
+        response,
+        500,
+        'backup_failed',
+        `Cannot write the backup to ${directory}. Check that the folder exists and OpenStudio can write to it.`,
+      );
+    expect(records).toEqual(
+      code === 'EACCES'
+        ? [
+            {
+              time: expect.any(String),
+              level: 'error',
+              msg: 'unhandled error',
+              requestId: 'backup-test',
+              errorClass: 'BackupFailedError',
+              causeClass: 'Error',
+              causeCode: code,
+              stack: expect.any(String),
+            },
+          ]
+        : [],
     );
-  else
-    await refusal(
-      response,
-      500,
-      'backup_failed',
-      `Cannot write the backup to ${directory}. Check that the folder exists and OpenStudio can write to it.`,
-    );
-  expect(records).toEqual(
-    code === 'EACCES'
-      ? [
-          {
-            time: expect.any(String),
-            level: 'error',
-            msg: 'unhandled error',
-            requestId: 'backup-test',
-            errorClass: 'BackupFailedError',
-            causeClass: 'Error',
-            causeCode: code,
-            stack: expect.any(String),
-          },
-        ]
-      : [],
-  );
-});
+  },
+);
 
 test('source read failures return the internal sentence and a diagnostic record', async () => {
   const { request, deps, directory, records, folder } = await server();

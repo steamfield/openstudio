@@ -65,29 +65,31 @@ test('removing a member cascades their limit override', async () => {
   await success(await f.request('/admin/assistant'), DEFAULTS);
 });
 
-test.each([
-  25.555, -1, 1_000_001,
-])('invalid member weekly limit %s leaves the override absent', async (weeklyUsd) => {
-  await invalid(
-    await f.request(`/admin/assistant/limits/${f.bea.member.id}`, 'PUT', { weeklyUsd }),
-    'weeklyUsd',
-    'Enter a weekly limit in dollars, such as 25.',
-  );
-  await success(await f.request('/admin/assistant'), DEFAULTS);
-});
+test.each([25.555, -1, 1_000_001])(
+  'invalid member weekly limit %s leaves the override absent',
+  async (weeklyUsd) => {
+    await invalid(
+      await f.request(`/admin/assistant/limits/${f.bea.member.id}`, 'PUT', { weeklyUsd }),
+      'weeklyUsd',
+      'Enter a weekly limit in dollars, such as 25.',
+    );
+    await success(await f.request('/admin/assistant'), DEFAULTS);
+  },
+);
 
-test.each([
-  0, 0.29, 1_000_000,
-])('member limit accepts whole cents at %s dollars', async (weeklyUsd) => {
-  const memberId = f.bea.member.id;
-  await success(await f.request(`/admin/assistant/limits/${memberId}`, 'PUT', { weeklyUsd }), {
-    memberId,
-    weeklyUsd,
-  });
-  await success(await f.request('/admin/assistant'), {
-    ...DEFAULTS,
-    limits: [{ memberId, weeklyUsd }],
-  });
-});
+test.each([0, 0.29, 1_000_000])(
+  'member limit accepts whole cents at %s dollars',
+  async (weeklyUsd) => {
+    const memberId = f.bea.member.id;
+    await success(await f.request(`/admin/assistant/limits/${memberId}`, 'PUT', { weeklyUsd }), {
+      memberId,
+      weeklyUsd,
+    });
+    await success(await f.request('/admin/assistant'), {
+      ...DEFAULTS,
+      limits: [{ memberId, weeklyUsd }],
+    });
+  },
+);
 
 wireUpstreams();

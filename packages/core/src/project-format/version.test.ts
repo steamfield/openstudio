@@ -104,16 +104,14 @@ describe('saved recipe kind refusals', () => {
     expect(error.message).toBe('The recipe has a step of unknown kind “future”.');
   });
 
-  it.each([
-    { step: null },
-    { step: 'sort' },
-    { step: 7 },
-    { step: [] },
-  ])('keeps the invalid recipe sentence for a non-object step $step', ({ step }) => {
-    const error = refusal(savedRecipe([step], '99.0.0'));
-    expect(error.constructor).toBe(ProjectFormatError);
-    expect(error.message).toBe(`The project's "recipe" field must be a list of recipe steps.`);
-  });
+  it.each([{ step: null }, { step: 'sort' }, { step: 7 }, { step: [] }])(
+    'keeps the invalid recipe sentence for a non-object step $step',
+    ({ step }) => {
+      const error = refusal(savedRecipe([step], '99.0.0'));
+      expect(error.constructor).toBe(ProjectFormatError);
+      expect(error.message).toBe(`The project's "recipe" field must be a list of recipe steps.`);
+    },
+  );
 
   it('refuses missing writer metadata before checking unknown kinds', () => {
     const error = refusal({

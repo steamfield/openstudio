@@ -14,9 +14,7 @@ export interface NamedRegion {
 
 /** What `lookupRegion` found: one region, several, or none. */
 export type RegionLookup =
-  | { kind: 'found'; id: string }
-  | { kind: 'several'; candidates: NamedRegion[] }
-  | { kind: 'none' };
+  { kind: 'found'; id: string } | { kind: 'several'; candidates: NamedRegion[] } | { kind: 'none' };
 
 /** The ids `text` names by the matcher's own lookup, trying "name, parent" when the whole fails. */
 function idsNamed(index: FeatureIndex, text: string): readonly string[] {

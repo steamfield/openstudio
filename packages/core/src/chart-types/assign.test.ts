@@ -315,7 +315,8 @@ describe('Bars', () => {
       { labels: ['region'], values: ['amount'] },
     ],
   ])('reads %s roles from the authored spec', (_, spec, expected) =>
-    expect(readAssignment(spec)).toEqual(expected));
+    expect(readAssignment(spec)).toEqual(expected),
+  );
 });
 
 describe('Columns', () => {
@@ -342,7 +343,8 @@ describe('Lines and areas', () => {
       labels: ['region'],
       values: ['amount'],
       groupBy: ['series'],
-    }));
+    }),
+  );
   it('reads stacked area roles', () =>
     expect(
       readAssignment(chart('area', { ...vertical, y: { ...values, stack: 'zero' }, color: group })),
@@ -350,14 +352,14 @@ describe('Lines and areas', () => {
 });
 
 describe('Parts of a whole', () => {
-  it.each([
-    'arc',
-    { type: 'arc', innerRadius: 0.6 },
-  ] as const)('reads labels from arc color', (mark) =>
-    expect(readAssignment(chart(mark, { color: labels, theta: values }))).toEqual({
-      labels: ['region'],
-      values: ['amount'],
-    }));
+  it.each(['arc', { type: 'arc', innerRadius: 0.6 }] as const)(
+    'reads labels from arc color',
+    (mark) =>
+      expect(readAssignment(chart(mark, { color: labels, theta: values }))).toEqual({
+        labels: ['region'],
+        values: ['amount'],
+      }),
+  );
 });
 
 describe('Distribution', () => {
@@ -412,15 +414,12 @@ describe('Assignment refusals', () => {
     ['pie', {}, 'labels', [], 'Pie charts need Labels.'],
     ['line', {}, 'groupBy', [], undefined],
     ['pie', { values: ['Sales'] }, 'values', ['Sales'], undefined],
-  ] satisfies [
-    GalleryTypeId,
-    object,
-    RoleId,
-    string[],
-    string | undefined,
-  ][])('checks %s %s %s %s', (id, current, role, columns, expected) => {
-    expect(checkAssignment(definition(id), current, role, columns, profile)).toBe(expected);
-  });
+  ] satisfies [GalleryTypeId, object, RoleId, string[], string | undefined][])(
+    'checks %s %s %s %s',
+    (id, current, role, columns, expected) => {
+      expect(checkAssignment(definition(id), current, role, columns, profile)).toBe(expected);
+    },
+  );
 });
 
 describe('Several Values', () => {

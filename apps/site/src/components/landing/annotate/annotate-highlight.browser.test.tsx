@@ -120,27 +120,28 @@ function highlightOptionBoxes(island: Locator) {
   });
 }
 
-it.each([
-  1280, 375,
-])('Highlight keeps its base row box and stable option positions at %ipx', async (width) => {
-  await page.viewport(width, 900);
-  onTestFinished(() => page.viewport(1280, 900));
-  preferReducedMotion();
-  await render(
-    <>
-      <Island label="Option dimensions" />
-      <BaseHighlightOptions />
-    </>,
-  );
-  const island = region('Option dimensions');
-  const base = region('Base options').getByRole('group', { name: 'Highlight', exact: true });
-  const group = highlightOptions(island);
-  expect(boxSize(group.element())).toEqual(boxSize(base.element()));
-  const before = highlightOptionBoxes(island);
-  expect(before.map(({ border }) => border)).toEqual(['0px', '0px', '0px', '0px', '0px']);
-  await group.getByText('Apple', { exact: true }).click();
-  expect(highlightOptionBoxes(island)).toEqual(before);
-});
+it.each([1280, 375])(
+  'Highlight keeps its base row box and stable option positions at %ipx',
+  async (width) => {
+    await page.viewport(width, 900);
+    onTestFinished(() => page.viewport(1280, 900));
+    preferReducedMotion();
+    await render(
+      <>
+        <Island label="Option dimensions" />
+        <BaseHighlightOptions />
+      </>,
+    );
+    const island = region('Option dimensions');
+    const base = region('Base options').getByRole('group', { name: 'Highlight', exact: true });
+    const group = highlightOptions(island);
+    expect(boxSize(group.element())).toEqual(boxSize(base.element()));
+    const before = highlightOptionBoxes(island);
+    expect(before.map(({ border }) => border)).toEqual(['0px', '0px', '0px', '0px', '0px']);
+    await group.getByText('Apple', { exact: true }).click();
+    expect(highlightOptionBoxes(island)).toEqual(before);
+  },
+);
 
 it('Annotate radios stay disabled before hydration', () => {
   const host = document.createElement('div');

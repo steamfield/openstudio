@@ -81,18 +81,21 @@ test.each([true, false])('labels highlighted bars only %s', (on) => {
 test.each([
   [false, true, 'Show value labels first.'],
   [true, false, 'Turn on highlight first.'],
-] as const)('highlight-only labels require shown %s and highlight %s', (shown, highlight, message) => {
-  const project = authored('bar', (chart) => {
-    chart.labels = shown;
-    if (highlight)
-      chart.encoding.color = { field: 'company', type: 'nominal', highlight: ['Acme'] };
-  });
-  expect(run(project, 'labels.setHighlightedOnly', { on: true })).toEqual({
-    ok: false,
-    reason: 'refused',
-    message,
-  });
-});
+] as const)(
+  'highlight-only labels require shown %s and highlight %s',
+  (shown, highlight, message) => {
+    const project = authored('bar', (chart) => {
+      chart.labels = shown;
+      if (highlight)
+        chart.encoding.color = { field: 'company', type: 'nominal', highlight: ['Acme'] };
+    });
+    expect(run(project, 'labels.setHighlightedOnly', { on: true })).toEqual({
+      ok: false,
+      reason: 'refused',
+      message,
+    });
+  },
+);
 
 test('endpoint affixes preserve the number format and clear independently', () => {
   const project = newProject(structuredClone(revenueSpec));

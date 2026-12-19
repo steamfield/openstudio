@@ -100,13 +100,14 @@ describe('the fit of the countries table columns', () => {
     ['Notes', ['plain']],
   ];
 
-  it.each(
-    countries,
-  )('%s fits exactly its options and refuses the rest with reasons', (heading, fitting) => {
-    const index = countriesTable.columns.findIndex((column) => column.label === heading);
-    expect(index).toBeGreaterThanOrEqual(0);
-    expect(cellVisualizationFit(countriesTable, index)).toEqual(record(fitting));
-  });
+  it.each(countries)(
+    '%s fits exactly its options and refuses the rest with reasons',
+    (heading, fitting) => {
+      const index = countriesTable.columns.findIndex((column) => column.label === heading);
+      expect(index).toBeGreaterThanOrEqual(0);
+      expect(cellVisualizationFit(countriesTable, index)).toEqual(record(fitting));
+    },
+  );
 
   it('refuses Colored category for the eight countries with the limit of six', () => {
     const fit = cellVisualizationFit(countriesTable, 0);

@@ -176,23 +176,23 @@ test('unexpected startup failures log the class and stack without their message'
   expect(running.output().stderr).not.toContain('continued-secret');
 });
 
-test.each([
-  false,
-  true,
-])('Docker startup prints the host label and mapping guidance (token=%s)', async (tokenFlag) => {
-  const folder = await temp();
-  const running = await launchAvailable(folder, await assetsIn(folder), {
-    token: tokenFlag,
-    env: { OPENSTUDIO_DOCKER: '1', OPENSTUDIO_FOLDER_LABEL: '/host/Charts' },
-  });
-  await running.ready;
-  const { port } = running;
-  const token = await readFile(join(folder, '.openstudio/token'), 'utf8');
-  expect(running.output()).toEqual({
-    stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   /host/Charts/charts (1 chart)\nEditor   http://127.0.0.1:${port}/${tokenFlag ? `?token=${token} (container port; use the host port you mapped)` : ''}\n${tokenFlag ? `MCP      http://127.0.0.1:${port}/mcp\nclaude mcp add --transport http openstudio http://127.0.0.1:${port}/mcp --header "Authorization: Bearer ${token}"` : 'MCP needs --token in Docker.'}\nLogs     /host/Charts/.openstudio/logs\nThe container listens on all its interfaces. A -p 127.0.0.1:<host-port>:${port} mapping keeps it on this computer. Press Ctrl+C to stop.\n`,
-    stderr: '',
-  });
-});
+test.each([false, true])(
+  'Docker startup prints the host label and mapping guidance (token=%s)',
+  async (tokenFlag) => {
+    const folder = await temp();
+    const running = await launchAvailable(folder, await assetsIn(folder), {
+      token: tokenFlag,
+      env: { OPENSTUDIO_DOCKER: '1', OPENSTUDIO_FOLDER_LABEL: '/host/Charts' },
+    });
+    await running.ready;
+    const { port } = running;
+    const token = await readFile(join(folder, '.openstudio/token'), 'utf8');
+    expect(running.output()).toEqual({
+      stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   /host/Charts/charts (1 chart)\nEditor   http://127.0.0.1:${port}/${tokenFlag ? `?token=${token} (container port; use the host port you mapped)` : ''}\n${tokenFlag ? `MCP      http://127.0.0.1:${port}/mcp\nclaude mcp add --transport http openstudio http://127.0.0.1:${port}/mcp --header "Authorization: Bearer ${token}"` : 'MCP needs --token in Docker.'}\nLogs     /host/Charts/.openstudio/logs\nThe container listens on all its interfaces. A -p 127.0.0.1:<host-port>:${port} mapping keeps it on this computer. Press Ctrl+C to stop.\n`,
+      stderr: '',
+    });
+  },
+);
 
 test.each([undefined, 'secret-token'])('startup advertises MCP and logs (token=%s)', (token) => {
   expect(

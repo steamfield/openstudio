@@ -88,71 +88,70 @@ it('clears a rejected pasted key before showing model setup', async () => {
   await expect.element(panel.getByRole('alert')).not.toBeInTheDocument();
 });
 
-it.each([
-  'plan',
-  'no-data',
-  'expired-revision',
-] as const)('setup owns the primary action: %s', async (kind) => {
-  const hasProposal = kind !== 'no-data';
-  await findDataKeys({ openData: hasProposal });
-  stubFindDataModel(hasProposal ? [...proposalAnswers(), proposalAnswers()[0]] : []);
-  let expired = false;
-  stubOpenData({
-    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
-    '/v1/query': () =>
-      expired
-        ? Response.json({ detail: 'Expired key' }, { status: 401 })
-        : Response.json({ ...RESULT, row_count: RESULT.rowCount }),
-  });
-  const studio = await buildFindDataChart();
-  if (hasProposal) await sendFindData(studio);
-  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
-  const action = panel.getByRole('button', {
-    name: hasProposal ? USE_DATA_COPY : 'Connect OpenData',
-    exact: true,
-  });
-  await expect.element(action).toBeEnabled();
-  await expect
-    .poll(() => getComputedStyle(action.element()).backgroundColor)
-    .toBe(tokenColor('accent'));
-  if (kind === 'expired-revision') {
-    expired = true;
-    await panel.getByRole('textbox', { name: 'Request' }).fill('Only show 2025');
-    await panel.getByRole('button', { name: 'Send', exact: true }).click();
-    await expect.element(panel.getByRole('alert')).toHaveTextContent(OPENDATA_EXPIRED_COPY);
-    const connect = panel.getByRole('button', { name: 'Connect OpenData', exact: true });
-    await expect.element(connect).toBeEnabled();
+it.each(['plan', 'no-data', 'expired-revision'] as const)(
+  'setup owns the primary action: %s',
+  async (kind) => {
+    const hasProposal = kind !== 'no-data';
+    await findDataKeys({ openData: hasProposal });
+    stubFindDataModel(hasProposal ? [...proposalAnswers(), proposalAnswers()[0]] : []);
+    let expired = false;
+    stubOpenData({
+      '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+      '/v1/query': () =>
+        expired
+          ? Response.json({ detail: 'Expired key' }, { status: 401 })
+          : Response.json({ ...RESULT, row_count: RESULT.rowCount }),
+    });
+    const studio = await buildFindDataChart();
+    if (hasProposal) await sendFindData(studio);
+    const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+    const action = panel.getByRole('button', {
+      name: hasProposal ? USE_DATA_COPY : 'Connect OpenData',
+      exact: true,
+    });
+    await expect.element(action).toBeEnabled();
     await expect
-      .poll(() => getComputedStyle(connect.element()).backgroundColor)
+      .poll(() => getComputedStyle(action.element()).backgroundColor)
       .toBe(tokenColor('accent'));
+    if (kind === 'expired-revision') {
+      expired = true;
+      await panel.getByRole('textbox', { name: 'Request' }).fill('Only show 2025');
+      await panel.getByRole('button', { name: 'Send', exact: true }).click();
+      await expect.element(panel.getByRole('alert')).toHaveTextContent(OPENDATA_EXPIRED_COPY);
+      const connect = panel.getByRole('button', { name: 'Connect OpenData', exact: true });
+      await expect.element(connect).toBeEnabled();
+      await expect
+        .poll(() => getComputedStyle(connect.element()).backgroundColor)
+        .toBe(tokenColor('accent'));
+      await expect
+        .poll(() => getComputedStyle(action.element()).backgroundColor)
+        .not.toBe(tokenColor('accent'));
+      await expect.element(action).toBeDisabled();
+      await expect.element(panel.getByRole('textbox', { name: 'Request' })).toBeDisabled();
+      return;
+    }
+    await changeProvider(studio);
+    await expect
+      .element(panel.getByRole('button', { name: 'Sign in with OpenRouter' }))
+      .toBeVisible();
+    expect(
+      getComputedStyle(panel.getByRole('button', { name: 'Sign in with OpenRouter' }).element())
+        .backgroundColor,
+    ).toBe(tokenColor('accent'));
     await expect
       .poll(() => getComputedStyle(action.element()).backgroundColor)
       .not.toBe(tokenColor('accent'));
-    await expect.element(action).toBeDisabled();
-    await expect.element(panel.getByRole('textbox', { name: 'Request' })).toBeDisabled();
-    return;
-  }
-  await changeProvider(studio);
-  await expect
-    .element(panel.getByRole('button', { name: 'Sign in with OpenRouter' }))
-    .toBeVisible();
-  expect(
-    getComputedStyle(panel.getByRole('button', { name: 'Sign in with OpenRouter' }).element())
-      .backgroundColor,
-  ).toBe(tokenColor('accent'));
-  await expect
-    .poll(() => getComputedStyle(action.element()).backgroundColor)
-    .not.toBe(tokenColor('accent'));
-  if (hasProposal) {
-    await expect.element(action).toBeDisabled();
-    await expect.element(panel.getByRole('textbox', { name: 'Request' })).not.toBeInTheDocument();
-  }
-  await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect.element(action).toBeEnabled();
-  await expect
-    .poll(() => getComputedStyle(action.element()).backgroundColor)
-    .toBe(tokenColor('accent'));
-});
+    if (hasProposal) {
+      await expect.element(action).toBeDisabled();
+      await expect.element(panel.getByRole('textbox', { name: 'Request' })).not.toBeInTheDocument();
+    }
+    await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect.element(action).toBeEnabled();
+    await expect
+      .poll(() => getComputedStyle(action.element()).backgroundColor)
+      .toBe(tokenColor('accent'));
+  },
+);
 
 it('forgetting the model reopens step two while keeping the data plan', async () => {
   await findDataKeys();
@@ -170,51 +169,53 @@ it('forgetting the model reopens step two while keeping the data plan', async ()
   await expect.element(panel.getByText('Connected', { exact: true })).toBeVisible();
 });
 
-it.each([
-  'use',
-  'paste',
-] as const)('retires the OpenData success message after %s ends find-data', async (ending) => {
-  await findDataKeys({ openData: false });
-  stubFindDataModel([...proposalAnswers(), () => modelText('Choose a chart.')]);
-  stubOpenData({
-    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
-    '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }),
-    '/v1/auth/app-keys': connectedResponse,
-  });
-  const popup = fakeOpenDataPopup();
-  const studio = await buildFindDataChart();
-  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
-  await expect.element(panel.getByRole('region', { name: 'Find data steps' })).toBeVisible();
-  await panel.getByRole('button', { name: 'Connect OpenData', exact: true }).click();
-  await popup.reply();
-  await sendFindData(studio);
-  const success = panel.getByText('OpenData and Custom endpoint connected', { exact: true });
-  await expect.element(success).toBeVisible();
-  await panel.getByRole('button', { name: 'Provider, key and cost', exact: true }).click();
-  await expect
-    .element(
-      studio
-        .getByRole('dialog', { name: 'Provider, key and cost' })
-        .getByText(`Connected as ${CONNECT_EMAIL}`, { exact: true }),
-    )
-    .toBeVisible();
-  await studio.userEvent.keyboard('{Escape}');
-  if (ending === 'use') await panel.getByRole('button', { name: USE_DATA_COPY }).click();
-  else {
-    await expect.element(panel.getByRole('button', { name: USE_DATA_COPY })).toBeEnabled();
-    await paste(document.body, 'City,Population\nChicago,2700000\nDes Moines,210000');
-    await studio
-      .getByRole('dialog', { name: 'Start with your data' })
-      .getByRole('button', { name: 'Replace data', exact: true })
-      .click();
-  }
-  await expect.element(panel.getByRole('region', { name: 'Data plan' })).not.toBeInTheDocument();
-  await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toBeVisible();
-  await expect
-    .element(panel.getByRole('region', { name: 'Find data steps' }))
-    .not.toBeInTheDocument();
-  await expect
-    .element(panel.getByRole('button', { name: 'Connect OpenData', exact: true }))
-    .not.toBeInTheDocument();
-  await expect.element(success).not.toBeInTheDocument();
-});
+it.each(['use', 'paste'] as const)(
+  'retires the OpenData success message after %s ends find-data',
+  async (ending) => {
+    await findDataKeys({ openData: false });
+    stubFindDataModel([...proposalAnswers(), () => modelText('Choose a chart.')]);
+    stubOpenData({
+      '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+      '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }),
+      '/v1/auth/app-keys': connectedResponse,
+    });
+    const popup = fakeOpenDataPopup();
+    const studio = await buildFindDataChart();
+    const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+    await expect.element(panel.getByRole('region', { name: 'Find data steps' })).toBeVisible();
+    await panel.getByRole('button', { name: 'Connect OpenData', exact: true }).click();
+    await popup.reply();
+    await sendFindData(studio);
+    const success = panel.getByText('OpenData and Custom endpoint connected', { exact: true });
+    await expect.element(success).toBeVisible();
+    await panel.getByRole('button', { name: 'Provider, key and cost', exact: true }).click();
+    await expect
+      .element(
+        studio
+          .getByRole('dialog', { name: 'Provider, key and cost' })
+          .getByText(`Connected as ${CONNECT_EMAIL}`, { exact: true }),
+      )
+      .toBeVisible();
+    await studio.userEvent.keyboard('{Escape}');
+    if (ending === 'use') await panel.getByRole('button', { name: USE_DATA_COPY }).click();
+    else {
+      await expect.element(panel.getByRole('button', { name: USE_DATA_COPY })).toBeEnabled();
+      await paste(document.body, 'City,Population\nChicago,2700000\nDes Moines,210000');
+      await studio
+        .getByRole('dialog', { name: 'Start with your data' })
+        .getByRole('button', { name: 'Replace data', exact: true })
+        .click();
+    }
+    await expect.element(panel.getByRole('region', { name: 'Data plan' })).not.toBeInTheDocument();
+    await expect
+      .element(panel.getByRole('textbox', { name: 'Request', exact: true }))
+      .toBeVisible();
+    await expect
+      .element(panel.getByRole('region', { name: 'Find data steps' }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(panel.getByRole('button', { name: 'Connect OpenData', exact: true }))
+      .not.toBeInTheDocument();
+    await expect.element(success).not.toBeInTheDocument();
+  },
+);

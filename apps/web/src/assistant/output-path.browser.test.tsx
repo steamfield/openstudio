@@ -226,27 +226,30 @@ test.each([
       'Custom endpoint is not answering right now. Try again in a minute, or choose another model.',
   },
   { failure: 'broken', message: 'Could not connect to Custom endpoint. Try again.' },
-] as const)('the key stays private after a $failure provider response', async ({
-  failure,
-  message,
-}) => {
-  const logs = captureConsole();
-  provider(failure);
-  const studio = await renderStudio({ viewport: { width: 1440, height: 900 } });
-  await connectEndpoint(studio, { key: KEY });
-  if (failure === 'failed') {
-    const request = studio.getByRole('textbox', { name: 'Request', exact: true });
-    await expect.element(request).toBeEnabled();
-    await request.fill('Set a title');
-    await studio.getByRole('button', { name: 'Send', exact: true }).click();
-  }
-  await expect.element(studio.getByText(message, { exact: true })).toBeVisible();
-  if (failure === 'broken')
-    await expect
-      .poll(() => logs.flatMap((log) => log.mock.calls))
-      .toEqual([
-        ['Assistant connect failed unexpectedly.', { provider: 'custom', errorClass: 'TypeError' }],
-      ]);
-  expect(await allStoredText()).not.toContain(KEY);
-  absent(logs.flatMap((log) => log.mock.calls));
-});
+] as const)(
+  'the key stays private after a $failure provider response',
+  async ({ failure, message }) => {
+    const logs = captureConsole();
+    provider(failure);
+    const studio = await renderStudio({ viewport: { width: 1440, height: 900 } });
+    await connectEndpoint(studio, { key: KEY });
+    if (failure === 'failed') {
+      const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+      await expect.element(request).toBeEnabled();
+      await request.fill('Set a title');
+      await studio.getByRole('button', { name: 'Send', exact: true }).click();
+    }
+    await expect.element(studio.getByText(message, { exact: true })).toBeVisible();
+    if (failure === 'broken')
+      await expect
+        .poll(() => logs.flatMap((log) => log.mock.calls))
+        .toEqual([
+          [
+            'Assistant connect failed unexpectedly.',
+            { provider: 'custom', errorClass: 'TypeError' },
+          ],
+        ]);
+    expect(await allStoredText()).not.toContain(KEY);
+    absent(logs.flatMap((log) => log.mock.calls));
+  },
+);

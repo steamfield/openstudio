@@ -126,16 +126,19 @@ test.each([
   [true, 'https', 'https://studio.example.org'],
   [true, 'ftp', 'http://studio.example.org'],
   [false, 'https', 'http://studio.example.org'],
-] as const)('current URL with trustProxy %s and forwarded %s', async (trustProxy, proto, current) => {
-  fixture = await systemFixture({ ...accounts, site: { ...accounts.site, trustProxy } });
-  const response = await fixture
-    .app()
-    .request('/_studio/v1/admin/system', { headers: { ...headers(), 'x-forwarded-proto': proto } });
-  expect([response.status, (await response.json()).url]).toEqual([
-    200,
-    { configured: accounts.site.origin, current },
-  ]);
-});
+] as const)(
+  'current URL with trustProxy %s and forwarded %s',
+  async (trustProxy, proto, current) => {
+    fixture = await systemFixture({ ...accounts, site: { ...accounts.site, trustProxy } });
+    const response = await fixture.app().request('/_studio/v1/admin/system', {
+      headers: { ...headers(), 'x-forwarded-proto': proto },
+    });
+    expect([response.status, (await response.json()).url]).toEqual([
+      200,
+      { configured: accounts.site.origin, current },
+    ]);
+  },
+);
 
 test('loopback URL without a proxy uses the request scheme and Host', async () => {
   const deps = accountsDeps({ secure: false });
@@ -249,22 +252,23 @@ test('a folder removed before accounting returns a logged internal failure', asy
   ]);
 });
 
-test.each([
-  'with spaces',
-  "with'quote",
-  'with;$HOME',
-])('backup command shell-quotes a folder %s', async (suffix) => {
-  fixture = await systemFixture(accounts, suffix);
-  const response = await fixture.app().request('/_studio/v1/admin/system', { headers: headers() });
-  const body = await response.json();
-  const shell = Bun.spawn(['sh', '-c', `set -- ${body.backups.command}; printf '%s\\0' "$@"`], {
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
-  expect([
-    response.status,
-    await shell.exited,
-    await new Response(shell.stdout).text(),
-    await new Response(shell.stderr).text(),
-  ]).toEqual([200, 0, ['openstudio', 'backup', fixture.folder, ''].join('\0'), '']);
-});
+test.each(['with spaces', "with'quote", 'with;$HOME'])(
+  'backup command shell-quotes a folder %s',
+  async (suffix) => {
+    fixture = await systemFixture(accounts, suffix);
+    const response = await fixture
+      .app()
+      .request('/_studio/v1/admin/system', { headers: headers() });
+    const body = await response.json();
+    const shell = Bun.spawn(['sh', '-c', `set -- ${body.backups.command}; printf '%s\\0' "$@"`], {
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+    expect([
+      response.status,
+      await shell.exited,
+      await new Response(shell.stdout).text(),
+      await new Response(shell.stderr).text(),
+    ]).toEqual([200, 0, ['openstudio', 'backup', fixture.folder, ''].join('\0'), '']);
+  },
+);

@@ -68,42 +68,42 @@ test('write feedback preserves labels and notes before the measured report and e
   }
 });
 
-test.each([
-  'change_chart',
-  'replace_data',
-] as const)('%s includes a PNG by default and image false keeps the measured text', async (name) => {
-  const fixture = await mcpClient({ era: 'legacy', render });
-  try {
-    await saveChart(fixture.context, 'chart-1', project, { expectedRevision: null });
-    for (const include of [true, false]) {
-      const args =
-        name === 'change_chart'
-          ? { operations: [{ name: 'document.rename', input: { title: 'Updated revenue' } }] }
-          : { csv: 'year,company,revenue\n2023,Amazon,30\n2024,Amazon,40' };
-      const result = await fixture.client.callTool({
-        name,
-        arguments: { id: 'chart-1', ...args, ...(!include ? { image: false } : {}) },
-      });
-      const record = await fixture.store.get('chart-1');
-      if (!record) throw new Error('Missing chart');
-      const saved = parseProject(record.body);
-      const label = name === 'change_chart' ? 'Rename to “Updated revenue”' : 'Replace data';
-      const report = revenueReport(saved, name === 'change_chart' ? shortTitle : wrappedTitle);
-      expect({ content: result.content, isError: result.isError }).toEqual({
-        content: [
-          {
-            type: 'text',
-            text: `${label}\n\nChart: chart-1\n\nRevision: ${record.meta.revision}\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${formatReport(report)}`,
-          },
-          ...(include ? [await image(saved)] : []),
-        ],
-        isError: undefined,
-      });
+test.each(['change_chart', 'replace_data'] as const)(
+  '%s includes a PNG by default and image false keeps the measured text',
+  async (name) => {
+    const fixture = await mcpClient({ era: 'legacy', render });
+    try {
+      await saveChart(fixture.context, 'chart-1', project, { expectedRevision: null });
+      for (const include of [true, false]) {
+        const args =
+          name === 'change_chart'
+            ? { operations: [{ name: 'document.rename', input: { title: 'Updated revenue' } }] }
+            : { csv: 'year,company,revenue\n2023,Amazon,30\n2024,Amazon,40' };
+        const result = await fixture.client.callTool({
+          name,
+          arguments: { id: 'chart-1', ...args, ...(!include ? { image: false } : {}) },
+        });
+        const record = await fixture.store.get('chart-1');
+        if (!record) throw new Error('Missing chart');
+        const saved = parseProject(record.body);
+        const label = name === 'change_chart' ? 'Rename to “Updated revenue”' : 'Replace data';
+        const report = revenueReport(saved, name === 'change_chart' ? shortTitle : wrappedTitle);
+        expect({ content: result.content, isError: result.isError }).toEqual({
+          content: [
+            {
+              type: 'text',
+              text: `${label}\n\nChart: chart-1\n\nRevision: ${record.meta.revision}\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${formatReport(report)}`,
+            },
+            ...(include ? [await image(saved)] : []),
+          ],
+          isError: undefined,
+        });
+      }
+    } finally {
+      await fixture.client.close();
     }
-  } finally {
-    await fixture.client.close();
-  }
-});
+  },
+);
 
 test('create_chart inherits the measured report and PNG from writeResult', async () => {
   const fixture = await mcpClient({ era: 'modern', render });
@@ -254,52 +254,52 @@ test('a viewport whose scaled side rounds to zero is a plain input refusal', asy
   }
 });
 
-test.each([
-  'png',
-  'svg',
-] as const)('invalid map geometry refuses %s with the compilation explanation', async (format) => {
-  const { referencePatterns } = await import('@openstudio/core/samples/patterns');
-  const pattern = referencePatterns.find(({ id }) => id === 'map');
-  if (!pattern || !('type' in pattern.spec) || pattern.spec.type !== 'map')
-    throw new Error('Missing map');
-  const invalid = newProject(structuredClone(pattern.spec));
-  if (!('type' in invalid.spec) || invalid.spec.type !== 'map') throw new Error('Expected map');
-  invalid.spec.geo.features = {
-    type: 'Topology',
-    objects: {
-      countries: {
-        type: 'GeometryCollection',
-        geometries: [{ type: 'Polygon', id: 'A', arcs: [[0]] }],
+test.each(['png', 'svg'] as const)(
+  'invalid map geometry refuses %s with the compilation explanation',
+  async (format) => {
+    const { referencePatterns } = await import('@openstudio/core/samples/patterns');
+    const pattern = referencePatterns.find(({ id }) => id === 'map');
+    if (!pattern || !('type' in pattern.spec) || pattern.spec.type !== 'map')
+      throw new Error('Missing map');
+    const invalid = newProject(structuredClone(pattern.spec));
+    if (!('type' in invalid.spec) || invalid.spec.type !== 'map') throw new Error('Expected map');
+    invalid.spec.geo.features = {
+      type: 'Topology',
+      objects: {
+        countries: {
+          type: 'GeometryCollection',
+          geometries: [{ type: 'Polygon', id: 'A', arcs: [[0]] }],
+        },
       },
-    },
-    arcs: [
-      [
-        [0, 0],
-        [1, 0],
-        [0, 1],
-        [0, 0],
+      arcs: [
+        [
+          [0, 0],
+          [1, 0],
+          [0, 1],
+          [0, 0],
+        ],
       ],
-    ],
-  };
-  invalid.spec.geo.objectKey = 'missing';
-  const fixture = await mcpClient({ era: 'modern', render });
-  try {
-    await saveChart(fixture.context, 'chart-1', invalid, { expectedRevision: null });
-    const report = renderReport(invalid, reportSizes(invalid), render.measure);
-    if (!report.failure) throw new Error('Expected compilation refusal');
-    const result = await fixture.client.callTool({
-      name: 'render_chart',
-      arguments: { id: 'chart-1', format },
-    });
-    expect({ content: result.content, isError: result.isError }).toEqual({
-      content: [{ type: 'text', text: report.failure.message }],
-      isError: true,
-    });
-    expect(fixture.records.filter(({ level }) => level === 'error')).toEqual([]);
-  } finally {
-    await fixture.client.close();
-  }
-});
+    };
+    invalid.spec.geo.objectKey = 'missing';
+    const fixture = await mcpClient({ era: 'modern', render });
+    try {
+      await saveChart(fixture.context, 'chart-1', invalid, { expectedRevision: null });
+      const report = renderReport(invalid, reportSizes(invalid), render.measure);
+      if (!report.failure) throw new Error('Expected compilation refusal');
+      const result = await fixture.client.callTool({
+        name: 'render_chart',
+        arguments: { id: 'chart-1', format },
+      });
+      expect({ content: result.content, isError: result.isError }).toEqual({
+        content: [{ type: 'text', text: report.failure.message }],
+        isError: true,
+      });
+      expect(fixture.records.filter(({ level }) => level === 'error')).toEqual([]);
+    } finally {
+      await fixture.client.close();
+    }
+  },
+);
 
 test('an unavailable title style font is reported once with a bundled body font', async () => {
   const fixture = await mcpClient({ era: 'modern', render });
@@ -471,12 +471,13 @@ test('a rasterizer font failure keeps the successful write and logs its cause on
   }
 });
 
-test.each(
-  BUILT_IN_THEMES.map((theme) => [theme.id, theme] as const),
-)('every font the built-in %s theme names is bundled, so nothing falls back', (_id, theme) => {
-  const spec = { ...structuredClone(revenueSpec), theme: structuredClone(theme.config) };
-  expect(render.fallbackFonts(spec)).toEqual([]);
-});
+test.each(BUILT_IN_THEMES.map((theme) => [theme.id, theme] as const))(
+  'every font the built-in %s theme names is bundled, so nothing falls back',
+  (_id, theme) => {
+    const spec = { ...structuredClone(revenueSpec), theme: structuredClone(theme.config) };
+    expect(render.fallbackFonts(spec)).toEqual([]);
+  },
+);
 
 test.each(['width', 'height'])('the SDK refuses a render %s above 16,384', async (side) => {
   const fixture = await mcpClient({ era: 'modern' });

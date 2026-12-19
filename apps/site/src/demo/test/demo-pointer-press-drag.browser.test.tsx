@@ -166,78 +166,78 @@ async function framesUntil(region: Locator, until: Locator): Promise<KnobFrame[]
 }
 
 describe('the pointer press and drag', () => {
-  test.each([
-    false,
-    true,
-  ])('a %s coarse pointer travels to the control before pressing and shrinks on press', async (coarse) => {
-    browserMatches(COARSE_POINTER_QUERY, coarse);
-    holdClock();
-    await render(
-      <Fixture
-        label="Arrow"
-        timing={{ moveMs: 600, pressMs: 300 }}
-        script={[click({ role: 'button', name: 'Grouped column' })]}
-      />,
-    );
-    const region = island('Arrow');
-    const target = region.getByRole('button', { name: 'Grouped column' });
-    const pointer = cursorIn(region);
-    await expect.element(pointer).toBeVisible();
-    const cursor = pointer.element().parentElement;
-    if (!cursor) throw new Error('The pointer has no positioned frame.');
-    const ring = pressRing(region).element();
-    expect(getComputedStyle(ring).pointerEvents).toBe('none');
-    const frames: {
-      x: number;
-      y: number;
-      scale: number;
-      pressed: boolean;
-      ring: ReturnType<typeof paintedRing>;
-    }[] = [];
-    let recording = true;
-    const read = () => {
-      if (!recording) return;
-      const box = cursor.getBoundingClientRect();
-      frames.push({
-        x: box.left,
-        y: box.top,
-        ring: paintedRing(ring),
-        scale: new DOMMatrix(getComputedStyle(cursor).transform).a,
-        pressed: target.element().hasAttribute(PRESSED_ATTRIBUTE),
-      });
-      requestAnimationFrame(read);
-    };
-    read();
-    try {
-      await playUntil(control(region, 'Replay demo'), { stepMs: 16 });
-    } finally {
-      recording = false;
-    }
-    const box = target.element().getBoundingClientRect();
-    const inTarget = (frame: { x: number; y: number }) => inside(frame, box);
-    const press = frames.findIndex((frame) => frame.pressed);
-    expect(press).toBeGreaterThan(0);
-    expect(frames.slice(0, press).some((frame) => !inTarget(frame))).toBe(true);
-    expect(frames.slice(0, press).some(inTarget)).toBe(true);
-    expect(frames.filter((frame) => frame.pressed).every(inTarget)).toBe(true);
-    expect(frames.some((frame) => frame.scale < 1)).toBe(true);
-    expect(frames.slice(0, press).every((frame) => frame.ring === null)).toBe(true);
-    const circles = frames.flatMap((frame) => (frame.ring ? [frame.ring] : []));
-    const first = circles[0];
-    const last = circles.at(-1);
-    if (!first || !last) throw new Error('The simulated click did not paint a ring.');
-    expect(circles.every(inTarget)).toBe(true);
-    for (const frame of frames) {
-      if (!frame.ring) continue;
-      // Allow for the one-pixel inset of the arrowhead inside the SVG.
-      expect(Math.abs(frame.ring.x - frame.x)).toBeLessThan(2);
-      expect(Math.abs(frame.ring.y - frame.y)).toBeLessThan(2);
-    }
-    expect(last.size).toBeGreaterThan(first.size);
-    expect(last.opacity).toBeLessThan(first.opacity);
-    expect(paintedRing(ring)).toBeNull();
-    expect(seen(region)).toEqual(view({ ...START, chartType: 'Grouped column' }));
-  });
+  test.each([false, true])(
+    'a %s coarse pointer travels to the control before pressing and shrinks on press',
+    async (coarse) => {
+      browserMatches(COARSE_POINTER_QUERY, coarse);
+      holdClock();
+      await render(
+        <Fixture
+          label="Arrow"
+          timing={{ moveMs: 600, pressMs: 300 }}
+          script={[click({ role: 'button', name: 'Grouped column' })]}
+        />,
+      );
+      const region = island('Arrow');
+      const target = region.getByRole('button', { name: 'Grouped column' });
+      const pointer = cursorIn(region);
+      await expect.element(pointer).toBeVisible();
+      const cursor = pointer.element().parentElement;
+      if (!cursor) throw new Error('The pointer has no positioned frame.');
+      const ring = pressRing(region).element();
+      expect(getComputedStyle(ring).pointerEvents).toBe('none');
+      const frames: {
+        x: number;
+        y: number;
+        scale: number;
+        pressed: boolean;
+        ring: ReturnType<typeof paintedRing>;
+      }[] = [];
+      let recording = true;
+      const read = () => {
+        if (!recording) return;
+        const box = cursor.getBoundingClientRect();
+        frames.push({
+          x: box.left,
+          y: box.top,
+          ring: paintedRing(ring),
+          scale: new DOMMatrix(getComputedStyle(cursor).transform).a,
+          pressed: target.element().hasAttribute(PRESSED_ATTRIBUTE),
+        });
+        requestAnimationFrame(read);
+      };
+      read();
+      try {
+        await playUntil(control(region, 'Replay demo'), { stepMs: 16 });
+      } finally {
+        recording = false;
+      }
+      const box = target.element().getBoundingClientRect();
+      const inTarget = (frame: { x: number; y: number }) => inside(frame, box);
+      const press = frames.findIndex((frame) => frame.pressed);
+      expect(press).toBeGreaterThan(0);
+      expect(frames.slice(0, press).some((frame) => !inTarget(frame))).toBe(true);
+      expect(frames.slice(0, press).some(inTarget)).toBe(true);
+      expect(frames.filter((frame) => frame.pressed).every(inTarget)).toBe(true);
+      expect(frames.some((frame) => frame.scale < 1)).toBe(true);
+      expect(frames.slice(0, press).every((frame) => frame.ring === null)).toBe(true);
+      const circles = frames.flatMap((frame) => (frame.ring ? [frame.ring] : []));
+      const first = circles[0];
+      const last = circles.at(-1);
+      if (!first || !last) throw new Error('The simulated click did not paint a ring.');
+      expect(circles.every(inTarget)).toBe(true);
+      for (const frame of frames) {
+        if (!frame.ring) continue;
+        // Allow for the one-pixel inset of the arrowhead inside the SVG.
+        expect(Math.abs(frame.ring.x - frame.x)).toBeLessThan(2);
+        expect(Math.abs(frame.ring.y - frame.y)).toBeLessThan(2);
+      }
+      expect(last.size).toBeGreaterThan(first.size);
+      expect(last.opacity).toBeLessThan(first.opacity);
+      expect(paintedRing(ring)).toBeNull();
+      expect(seen(region)).toEqual(view({ ...START, chartType: 'Grouped column' }));
+    },
+  );
 
   test('pausing holds the press ring and taking over clears it immediately', async () => {
     holdClock();

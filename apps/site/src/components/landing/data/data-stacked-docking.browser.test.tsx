@@ -114,57 +114,58 @@ describe('the stacked data demo', () => {
     expect(suggestionsHeight(demo)).toBe(height);
   });
 
-  test.each([
-    375, 1280,
-  ])('suggestions stay visible for the filled phone and enter with the empty desktop sample at %ipx', async (width) => {
-    document.documentElement.setAttribute('data-motion-ready', '');
-    onTestFinished(() => document.documentElement.removeAttribute('data-motion-ready'));
-    const demo = await dockedDemo(width);
-    const list = demo.getByRole('list', { name: 'Suggested for your data', includeHidden: true });
-    if (width === 375) {
-      await expect
-        .poll(() =>
-          list
+  test.each([375, 1280])(
+    'suggestions stay visible for the filled phone and enter with the empty desktop sample at %ipx',
+    async (width) => {
+      document.documentElement.setAttribute('data-motion-ready', '');
+      onTestFinished(() => document.documentElement.removeAttribute('data-motion-ready'));
+      const demo = await dockedDemo(width);
+      const list = demo.getByRole('list', { name: 'Suggested for your data', includeHidden: true });
+      if (width === 375) {
+        await expect
+          .poll(() =>
+            list
+              .getByRole('listitem', { includeHidden: true })
+              .elements()
+              .map((row) => getComputedStyle(row).opacity),
+          )
+          .toEqual(['1', '1', '1']);
+      }
+      let arrival: { names: (string | null)[]; opacities: string[] } | null = null;
+      const observer = new MutationObserver(() => {
+        if (arrival || seen(demo).text !== DATA_SAMPLE_CSV) return;
+        arrival = {
+          names: list
+            .getByRole('button', { includeHidden: true })
+            .elements()
+            .map((button) => button.textContent),
+          opacities: list
             .getByRole('listitem', { includeHidden: true })
             .elements()
             .map((row) => getComputedStyle(row).opacity),
-        )
-        .toEqual(['1', '1', '1']);
-    }
-    let arrival: { names: (string | null)[]; opacities: string[] } | null = null;
-    const observer = new MutationObserver(() => {
-      if (arrival || seen(demo).text !== DATA_SAMPLE_CSV) return;
-      arrival = {
-        names: list
-          .getByRole('button', { includeHidden: true })
-          .elements()
-          .map((button) => button.textContent),
-        opacities: list
-          .getByRole('listitem', { includeHidden: true })
-          .elements()
-          .map((row) => getComputedStyle(row).opacity),
-      };
-    });
-    observer.observe(demo.getByRole('tabpanel', { name: 'Paste a table' }).element(), {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      characterData: true,
-    });
-    onTestFinished(() => observer.disconnect());
-    if (width === 375) viewStage(demo);
-    else demo.element().scrollIntoView({ block: 'start', behavior: 'instant' });
-    await expect
-      .poll(async () => {
-        await vi.advanceTimersByTimeAsync(100);
-        return arrival;
-      })
-      .not.toBeNull();
-    expect(arrival).toEqual({
-      names: ['Bar', 'Column', 'Donut'],
-      opacities: width === 375 ? ['1', '1', '1'] : ['0', '0', '0'],
-    });
-  });
+        };
+      });
+      observer.observe(demo.getByRole('tabpanel', { name: 'Paste a table' }).element(), {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        characterData: true,
+      });
+      onTestFinished(() => observer.disconnect());
+      if (width === 375) viewStage(demo);
+      else demo.element().scrollIntoView({ block: 'start', behavior: 'instant' });
+      await expect
+        .poll(async () => {
+          await vi.advanceTimersByTimeAsync(100);
+          return arrival;
+        })
+        .not.toBeNull();
+      expect(arrival).toEqual({
+        names: ['Bar', 'Column', 'Donut'],
+        opacities: width === 375 ? ['1', '1', '1'] : ['0', '0', '0'],
+      });
+    },
+  );
 
   test('docks its only control inside the chart block and reserves the sample suggestions at the start', async () => {
     const demo = await dockedDemo();

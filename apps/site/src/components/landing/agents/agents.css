@@ -136,7 +136,8 @@
     }
 
     /* Messages enter by 12px, less than tool cards. Keep their clearance tight. */
-    .agents-demo [data-part="agent-demo"]:not([data-static])
+    .agents-demo
+      [data-part="agent-demo"]:not([data-static])
       [data-part="turns"]:has(> :is([data-part="message"], [data-part="thinking"]):last-child) {
       @apply pb-3;
     }

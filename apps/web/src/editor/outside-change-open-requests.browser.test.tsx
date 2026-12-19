@@ -236,68 +236,72 @@ test('Back leaves during a held save and the unmount save still lands', async ()
     .toEqual(expected.project);
 });
 
-test.each([
-  'manual navigation',
-  'a folder change',
-])('%s cancels an agent open waiting on a save', async (cause) => {
-  const started = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  onTestFinished(() => release.resolve());
-  let leavingId: string | null = null;
-  network.use(
-    localRoute(
-      'PUT',
-      (path) => leavingId !== null && path.includes(`${STUDIO_V1}/charts/${leavingId}`),
-      async ({ request }) => {
-        const response = await forwardToServer(request);
-        started.resolve();
-        await release.promise;
-        return response;
-      },
-    ),
-  );
-  const studio = await renderStudio({ store: 'local' });
-  if (!studio.local) throw new Error('Expected local server');
-  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
-  const id = chartId();
-  leavingId = id;
-  holdAutosave();
-  const field = studio.getByRole('textbox', { name: 'X axis title', exact: true });
-  await field.fill('Saved after manual navigation');
-  field.element().blur();
-  expect(
-    await studio.local.mcp('create_chart', {
-      csv: 'year,value\n2022,10\n2023,20',
-      title: 'Cancelled agent open',
-      image: false,
-    }),
-  ).toMatchObject({ result: { resultType: 'complete' } });
-  await started.promise;
-  if (cause === 'a folder change') {
-    announceFolderChanged();
-    await expect.element(studio.getByText(FOLDER_CHANGED_MESSAGE, { exact: true })).toBeVisible();
-    await expect.element(saveStatus(studio)).toHaveTextContent('Saving');
-    release.resolve();
+test.each(['manual navigation', 'a folder change'])(
+  '%s cancels an agent open waiting on a save',
+  async (cause) => {
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    onTestFinished(() => release.resolve());
+    let leavingId: string | null = null;
+    network.use(
+      localRoute(
+        'PUT',
+        (path) => leavingId !== null && path.includes(`${STUDIO_V1}/charts/${leavingId}`),
+        async ({ request }) => {
+          const response = await forwardToServer(request);
+          started.resolve();
+          await release.promise;
+          return response;
+        },
+      ),
+    );
+    const studio = await renderStudio({ store: 'local' });
+    if (!studio.local) throw new Error('Expected local server');
     await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+    const id = chartId();
+    leavingId = id;
+    holdAutosave();
+    const field = studio.getByRole('textbox', { name: 'X axis title', exact: true });
+    await field.fill('Saved after manual navigation');
+    field.element().blur();
+    expect(
+      await studio.local.mcp('create_chart', {
+        csv: 'year,value\n2022,10\n2023,20',
+        title: 'Cancelled agent open',
+        image: false,
+      }),
+    ).toMatchObject({ result: { resultType: 'complete' } });
+    await started.promise;
+    if (cause === 'a folder change') {
+      announceFolderChanged();
+      await expect.element(studio.getByText(FOLDER_CHANGED_MESSAGE, { exact: true })).toBeVisible();
+      await expect.element(saveStatus(studio)).toHaveTextContent('Saving');
+      release.resolve();
+      await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+      await expect
+        .element(title(studio, chartTitle(newProject(structuredClone(revenueSpec)).spec)))
+        .toBeVisible();
+      expect(chartId()).toBe(id);
+      return;
+    }
+    await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
     await expect
-      .element(title(studio, chartTitle(newProject(structuredClone(revenueSpec)).spec)))
+      .element(studio.getByRole('heading', { name: 'Charts', exact: true }))
       .toBeVisible();
-    expect(chartId()).toBe(id);
-    return;
-  }
-  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
-  // Lock handoff follows the pending save's completion, so it bounds the delayed callback.
-  const claim = await claimChart(id);
-  onTestFinished(() => claim.release());
-  expect(claim.role).toBe('viewer');
-  const gained = Promise.withResolvers<void>();
-  claim.onGained(() => gained.resolve());
-  release.resolve();
-  await gained.promise;
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
-  expect(parseAppRoute(location.hash)).toEqual({ name: 'library' });
-});
+    // Lock handoff follows the pending save's completion, so it bounds the delayed callback.
+    const claim = await claimChart(id);
+    onTestFinished(() => claim.release());
+    expect(claim.role).toBe('viewer');
+    const gained = Promise.withResolvers<void>();
+    claim.onGained(() => gained.resolve());
+    release.resolve();
+    await gained.promise;
+    await expect
+      .element(studio.getByRole('heading', { name: 'Charts', exact: true }))
+      .toBeVisible();
+    expect(parseAppRoute(location.hash)).toEqual({ name: 'library' });
+  },
+);
 
 test('pageshow waits for the pagehide withdrawal before restoring the selected chart', async () => {
   const started = Promise.withResolvers<void>();
@@ -385,72 +389,72 @@ test('an open request commits a focused grid draft before leaving the chart', as
   );
 });
 
-test.each([
-  'library',
-  'specimen',
-])('a delayed presence refusal cannot restore the old chart after leaving for %s', async (target) => {
-  const entered = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  onTestFinished(() => release.resolve());
-  let rejected = false;
-  let tokenPage: string | undefined;
-  let status: number | undefined;
-  const successful: { tab: string; chart: string | null; visible: boolean }[] = [];
-  network.use(
-    localRoute(
-      '*',
-      (path) => path === './' && tokenPage !== undefined,
-      () => new Response(tokenPage),
-    ),
-    localRoute(
-      'PUT',
-      (path) => path === PRESENCE_PATH,
-      async ({ request }) => {
-        const body = await jsonBody<PresenceReport>(request);
-        if (!rejected) {
-          rejected = true;
-          const response = new Response(null, { status: 403 });
-          status = response.status;
-          entered.resolve();
-          await release.promise;
+test.each(['library', 'specimen'])(
+  'a delayed presence refusal cannot restore the old chart after leaving for %s',
+  async (target) => {
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    onTestFinished(() => release.resolve());
+    let rejected = false;
+    let tokenPage: string | undefined;
+    let status: number | undefined;
+    const successful: { tab: string; chart: string | null; visible: boolean }[] = [];
+    network.use(
+      localRoute(
+        '*',
+        (path) => path === './' && tokenPage !== undefined,
+        () => new Response(tokenPage),
+      ),
+      localRoute(
+        'PUT',
+        (path) => path === PRESENCE_PATH,
+        async ({ request }) => {
+          const body = await jsonBody<PresenceReport>(request);
+          if (!rejected) {
+            rejected = true;
+            const response = new Response(null, { status: 403 });
+            status = response.status;
+            entered.resolve();
+            await release.promise;
+            return response;
+          }
+          const response = await forwardToServer(request);
+          if (response.ok) successful.push(body);
           return response;
-        }
-        const response = await forwardToServer(request);
-        if (response.ok) successful.push(body);
-        return response;
-      },
-    ),
-  );
-  const studio = await renderStudio({ store: 'local' });
-  if (!studio.local) throw new Error('Expected local mode');
-  tokenPage = `<meta name="openstudio-server" content='${JSON.stringify({ token: studio.local.token, folder: studio.local.folder, version: studio.local.version })}'>`;
-  await entered.promise;
-  expect(status).toBe(403);
-  location.hash = target === 'library' ? '#/' : '#/specimen';
-  await expect
-    .element(
-      studio.getByRole('heading', {
-        name: target === 'library' ? 'Charts' : 'Primitives',
-        exact: true,
-      }),
-    )
-    .toBeVisible();
-  release.resolve();
-  await expect
-    .poll(() => successful)
-    .toEqual([{ tab: expect.any(String), chart: null, visible: target === 'library' }]);
-  expect(await studio.local.mcp('read_chart', {})).toMatchObject({
-    result: {
-      isError: true,
-      content: [
-        {
-          type: 'text',
-          text: 'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
         },
-      ],
-    },
-  });
-});
+      ),
+    );
+    const studio = await renderStudio({ store: 'local' });
+    if (!studio.local) throw new Error('Expected local mode');
+    tokenPage = `<meta name="openstudio-server" content='${JSON.stringify({ token: studio.local.token, folder: studio.local.folder, version: studio.local.version })}'>`;
+    await entered.promise;
+    expect(status).toBe(403);
+    location.hash = target === 'library' ? '#/' : '#/specimen';
+    await expect
+      .element(
+        studio.getByRole('heading', {
+          name: target === 'library' ? 'Charts' : 'Primitives',
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+    release.resolve();
+    await expect
+      .poll(() => successful)
+      .toEqual([{ tab: expect.any(String), chart: null, visible: target === 'library' }]);
+    expect(await studio.local.mcp('read_chart', {})).toMatchObject({
+      result: {
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text: 'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
+          },
+        ],
+      },
+    });
+  },
+);
 
 async function openFromAgent(studio: Studio, csv: string, name: string) {
   if (!studio.local) throw new Error('Expected local server');

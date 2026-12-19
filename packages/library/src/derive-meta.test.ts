@@ -100,31 +100,30 @@ describe('derived metadata', () => {
     });
   });
 
-  it.each([
-    null,
-    '2',
-    {},
-  ])('has no readable version for an invalid envelope version %j', (version) => {
-    const text = JSON.stringify({ format: 'openchart-studio', version });
-    const rendered =
-      typeof version === 'string'
-        ? JSON.stringify(version)
-        : version === null
-          ? 'null'
-          : 'an object';
-    expect(deriveMeta('broken', text, null, 200)).toEqual({
-      id: 'broken',
-      title: 'Untitled chart',
-      typeLabel: 'Custom chart',
-      createdAt: 200,
-      updatedAt: 200,
-      revision: 0,
-      bytes: new TextEncoder().encode(text).length,
-      formatVersion: null,
-      status: 'damaged',
-      statusReason: `This Studio project version is not supported: ${rendered}.`,
-    });
-  });
+  it.each([null, '2', {}])(
+    'has no readable version for an invalid envelope version %j',
+    (version) => {
+      const text = JSON.stringify({ format: 'openchart-studio', version });
+      const rendered =
+        typeof version === 'string'
+          ? JSON.stringify(version)
+          : version === null
+            ? 'null'
+            : 'an object';
+      expect(deriveMeta('broken', text, null, 200)).toEqual({
+        id: 'broken',
+        title: 'Untitled chart',
+        typeLabel: 'Custom chart',
+        createdAt: 200,
+        updatedAt: 200,
+        revision: 0,
+        bytes: new TextEncoder().encode(text).length,
+        formatVersion: null,
+        status: 'damaged',
+        statusReason: `This Studio project version is not supported: ${rendered}.`,
+      });
+    },
+  );
 
   it.each([
     [undefined, 'Saved by a newer OpenStudio. Update this install to open it.'],

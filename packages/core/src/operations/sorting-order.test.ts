@@ -35,20 +35,19 @@ test.each([true, false])('column value sort descending %s uses y', (descending) 
     `Sort the columns by value, ${descending ? 'largest' : 'smallest'} first`,
   );
 });
-test.each([
-  'dot',
-  'lollipop',
-  'range',
-] as const)('%s sorting calls its items categories', (type) => {
-  expectRefineEdit(
-    refineProject(type),
-    { name: 'sorting.setOrder', input: { axis: 'y', by: 'data', descending: false } },
-    (chart) => {
-      if (chart.encoding.y) chart.encoding.y.sort = null;
-    },
-    'Use data order for the categories',
-  );
-});
+test.each(['dot', 'lollipop', 'range'] as const)(
+  '%s sorting calls its items categories',
+  (type) => {
+    expectRefineEdit(
+      refineProject(type),
+      { name: 'sorting.setOrder', input: { axis: 'y', by: 'data', descending: false } },
+      (chart) => {
+        if (chart.encoding.y) chart.encoding.y.sort = null;
+      },
+      'Use data order for the categories',
+    );
+  },
+);
 test.each(['data', 'manual'] as const)('%s order cannot descend', (by) => {
   expect(
     run(refineProject('bar'), 'sorting.setOrder', {
@@ -59,22 +58,23 @@ test.each(['data', 'manual'] as const)('%s order cannot descend', (by) => {
     }),
   ).toEqual({ ok: false, reason: 'input', message: `“descending” must be false for ${by} order.` });
 });
-test.each(
-  [undefined, ['Acme', 'Beta'], ['Acme', 'Acme', 'Core']].map((order) => ({ order })),
-)('manual order $order must name every category once', ({ order }) => {
-  expect(
-    run(refineProject('bar'), 'sorting.setOrder', {
-      axis: 'y',
-      by: 'manual',
-      descending: false,
-      order,
-    }),
-  ).toEqual({
-    ok: false,
-    reason: 'input',
-    message: '“order” must name every category exactly once.',
-  });
-});
+test.each([undefined, ['Acme', 'Beta'], ['Acme', 'Acme', 'Core']].map((order) => ({ order })))(
+  'manual order $order must name every category once',
+  ({ order }) => {
+    expect(
+      run(refineProject('bar'), 'sorting.setOrder', {
+        axis: 'y',
+        by: 'manual',
+        descending: false,
+        order,
+      }),
+    ).toEqual({
+      ok: false,
+      reason: 'input',
+      message: '“order” must name every category exactly once.',
+    });
+  },
+);
 test('a quantitative axis refuses category sorting', () => {
   expect(
     run(refineProject('column'), 'sorting.setOrder', { axis: 'y', by: 'value', descending: true }),

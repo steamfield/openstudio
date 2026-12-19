@@ -74,7 +74,7 @@ function derivedRecipe(
 ): RecipeStep[] {
   if (id !== undefined) {
     const current = recipe.find((step) => step.id === id);
-    if (!current || current.kind !== 'derive')
+    if (current?.kind !== 'derive')
       throw new OperationRefusedError(`There is no derived step “${id}” in the recipe.`);
     return recipe.map((step) => (step === current ? { ...current, transform } : step));
   }

@@ -354,34 +354,34 @@ describe('a chart’s theme', () => {
     ).toBe(false);
   });
 
-  it.each([
-    true,
-    false,
-  ])('replaces the whole snapshot and attribution (%s), retaining dark mode and Refine colors', (attribution) => {
-    const spec = {
-      ...revenueSpec,
-      watermark: !attribution,
-      theme: { borderRadius: 20 },
-      mark: 'line' as const,
-      encoding: {
-        x: { field: 'year', type: 'temporal' as const },
-        y: { field: 'revenue', type: 'quantitative' as const },
-        color: {
-          field: 'company',
-          type: 'nominal' as const,
-          scale: { range: ['#111111', '#eeeeee'] },
+  it.each([true, false])(
+    'replaces the whole snapshot and attribution (%s), retaining dark mode and Refine colors',
+    (attribution) => {
+      const spec = {
+        ...revenueSpec,
+        watermark: !attribution,
+        theme: { borderRadius: 20 },
+        mark: 'line' as const,
+        encoding: {
+          x: { field: 'year', type: 'temporal' as const },
+          y: { field: 'revenue', type: 'quantitative' as const },
+          color: {
+            field: 'company',
+            type: 'nominal' as const,
+            scale: { range: ['#111111', '#eeeeee'] },
+          },
         },
-      },
-    };
-    const project = { ...newProject(spec), theme: { darkMode: 'force', future: { kept: true } } };
-    const before = structuredClone(project);
-    expect(withTheme(project, { ...herald, footer: { attribution } })).toEqual({
-      ...project,
-      spec: { ...project.spec, theme: herald.config, watermark: attribution },
-      theme: { ...project.theme, ref: { id: 'herald', name: 'Herald' } },
-    });
-    expect(project).toEqual(before);
-  });
+      };
+      const project = { ...newProject(spec), theme: { darkMode: 'force', future: { kept: true } } };
+      const before = structuredClone(project);
+      expect(withTheme(project, { ...herald, footer: { attribution } })).toEqual({
+        ...project,
+        spec: { ...project.spec, theme: herald.config, watermark: attribution },
+        theme: { ...project.theme, ref: { id: 'herald', name: 'Herald' } },
+      });
+      expect(project).toEqual(before);
+    },
+  );
 });
 
 it('compares JSON objects by content and preserves array order', () => {

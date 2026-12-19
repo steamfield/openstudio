@@ -325,47 +325,46 @@ test('offers apply-all for an outdated built-in snapshot while a current theme h
   }
 });
 
-test.each([
-  'content',
-  'revision',
-  'deletion',
-] as const)('stops when the confirmed theme changes by %s', async (change) => {
-  const studio = await renderStudio({
-    project: named('First chart'),
-    charts: [named('Second chart')],
-    themes: { stored: [changed] },
-    hash: '#/themes/herald',
-  });
-  const { store } = await openStore();
-  const before = await records(store);
-  const dialog = await confirm(studio, 'Herald', 2);
-  const themes = await themeStore();
-  const current = await themes.get('herald');
-  if (!current) throw new Error('The confirmed theme is missing');
-  if (change === 'deletion')
-    await themes.delete('herald', { expectedRevision: current.meta.revision });
-  else
-    await themes.put(
-      {
-        ...current,
-        body: JSON.stringify(
-          change === 'content'
-            ? {
-                ...changed,
-                config: {
-                  ...changed.config,
-                  colors: { ...changed.config.colors, background: '#aabbcc' },
-                },
-              }
-            : changed,
-        ),
-      },
-      { expectedRevision: current.meta.revision },
-    );
-  await dialog.getByRole('button', { name: 'Apply to charts', exact: true }).click();
-  await result(studio, 'Herald changed since you opened this. Review it and apply again.');
-  expect(await records(store)).toEqual(before);
-});
+test.each(['content', 'revision', 'deletion'] as const)(
+  'stops when the confirmed theme changes by %s',
+  async (change) => {
+    const studio = await renderStudio({
+      project: named('First chart'),
+      charts: [named('Second chart')],
+      themes: { stored: [changed] },
+      hash: '#/themes/herald',
+    });
+    const { store } = await openStore();
+    const before = await records(store);
+    const dialog = await confirm(studio, 'Herald', 2);
+    const themes = await themeStore();
+    const current = await themes.get('herald');
+    if (!current) throw new Error('The confirmed theme is missing');
+    if (change === 'deletion')
+      await themes.delete('herald', { expectedRevision: current.meta.revision });
+    else
+      await themes.put(
+        {
+          ...current,
+          body: JSON.stringify(
+            change === 'content'
+              ? {
+                  ...changed,
+                  config: {
+                    ...changed.config,
+                    colors: { ...changed.config.colors, background: '#aabbcc' },
+                  },
+                }
+              : changed,
+          ),
+        },
+        { expectedRevision: current.meta.revision },
+      );
+    await dialog.getByRole('button', { name: 'Apply to charts', exact: true }).click();
+    await result(studio, 'Herald changed since you opened this. Review it and apply again.');
+    expect(await records(store)).toEqual(before);
+  },
+);
 
 test('keeps a chart snapshot changed since confirmation and names it for review', async () => {
   const studio = await renderStudio({

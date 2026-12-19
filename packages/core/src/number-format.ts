@@ -6,8 +6,7 @@ const REPEATED_PERCENT = /^(?:.[<>=^]|[<>=^])?[+\-( ]?[$#]?0?\d*,?(?:\.\d+)?~?%%
 
 /** Fields the number format builder can express, or an authored custom format. @throws Never. */
 export type NumberFormatFields =
-  | { decimals: number; thousands: boolean; percent: boolean }
-  | { custom: string };
+  { decimals: number; thousands: boolean; percent: boolean } | { custom: string };
 
 /** Reads a d3 format as builder fields, or `{ custom }` when the builder cannot express it. @throws Never. */
 export function parseNumberFormat(format: string): NumberFormatFields {

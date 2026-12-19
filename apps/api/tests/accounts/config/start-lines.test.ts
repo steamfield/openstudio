@@ -36,30 +36,35 @@ test('accounts needing setup print the grouped code and HTTPS instructions', () 
   ]);
 });
 
-test.each([
-  false,
-  true,
-])('set-up accounts in Docker print members and MCP with proxy trust %s', (trustProxy) => {
-  expect(
-    startLines({
-      ...base,
-      charts: 1,
-      docker: true,
-      folderLabel: '/data',
-      site: { origin: 'http://localhost:6170', host: 'localhost:6170', secure: false, trustProxy },
-      accounts: { setupCode: null, members: 3, admins: 2 },
-    }),
-  ).toEqual([
-    'OpenStudio 1.2.3, accounts mode',
-    'Charts   /data/charts (1 chart)',
-    'Editor   http://localhost:6170/',
-    'Members  3 (2 admins)',
-    'MCP      http://localhost:6170/mcp',
-    'Each member creates an agent token from the account menu.',
-    'Logs     /data/.openstudio/logs',
-    'Press Ctrl+C to stop.',
-  ]);
-});
+test.each([false, true])(
+  'set-up accounts in Docker print members and MCP with proxy trust %s',
+  (trustProxy) => {
+    expect(
+      startLines({
+        ...base,
+        charts: 1,
+        docker: true,
+        folderLabel: '/data',
+        site: {
+          origin: 'http://localhost:6170',
+          host: 'localhost:6170',
+          secure: false,
+          trustProxy,
+        },
+        accounts: { setupCode: null, members: 3, admins: 2 },
+      }),
+    ).toEqual([
+      'OpenStudio 1.2.3, accounts mode',
+      'Charts   /data/charts (1 chart)',
+      'Editor   http://localhost:6170/',
+      'Members  3 (2 admins)',
+      'MCP      http://localhost:6170/mcp',
+      'Each member creates an agent token from the account menu.',
+      'Logs     /data/.openstudio/logs',
+      'Press Ctrl+C to stop.',
+    ]);
+  },
+);
 
 test('accounts behind a trusted HTTPS proxy need no HTTPS reminder', () => {
   expect(

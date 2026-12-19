@@ -309,26 +309,29 @@ test('A place left off the map is under a collapsed Left off the map, with Put b
 test.each([
   ['Sum', 'Summarize: sum of Rate by State', 'Texas: 8.40', 'Texas 8.4'],
   ['Average', 'Summarize: mean of Rate by State', 'Texas: 4.20', 'Texas 4.2'],
-])('%s combines the rows of a duplicate place and the duplicates list goes', async (button, label, texas, value) => {
-  const studio = await renderStudio({ project: await statesMap(TABLES.partly) });
-  const refine = inspector(studio);
-  await expect.element(group(refine, 'Several rows', '1')).toBeVisible();
-  await expect.element(region(studio, 'Texas: no data')).toBeVisible();
+])(
+  '%s combines the rows of a duplicate place and the duplicates list goes',
+  async (button, label, texas, value) => {
+    const studio = await renderStudio({ project: await statesMap(TABLES.partly) });
+    const refine = inspector(studio);
+    await expect.element(group(refine, 'Several rows', '1')).toBeVisible();
+    await expect.element(region(studio, 'Texas: no data')).toBeVisible();
 
-  await refine.getByRole('button', { name: button, exact: true }).click();
-  await expect.element(refine.getByText(value, { exact: true })).toBeVisible();
-  await expect.element(region(studio, 'Texas: no data')).toBeVisible();
-  await refine.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expectUndo(studio, label);
-  await expect.element(region(studio, texas)).toBeVisible();
-  await expect
-    .element(refine.getByRole('heading', { name: /^Several rows/ }))
-    .not.toBeInTheDocument();
-  await expect
-    .element(refine.getByText('2 rows for Texas', { exact: true }))
-    .not.toBeInTheDocument();
-  await expect.element(group(refine, 'Not matched', '3')).toBeVisible();
-});
+    await refine.getByRole('button', { name: button, exact: true }).click();
+    await expect.element(refine.getByText(value, { exact: true })).toBeVisible();
+    await expect.element(region(studio, 'Texas: no data')).toBeVisible();
+    await refine.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expectUndo(studio, label);
+    await expect.element(region(studio, texas)).toBeVisible();
+    await expect
+      .element(refine.getByRole('heading', { name: /^Several rows/ }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(refine.getByText('2 rows for Texas', { exact: true }))
+      .not.toBeInTheDocument();
+    await expect.element(group(refine, 'Not matched', '3')).toBeVisible();
+  },
+);
 
 test('A table with several rows per place shows its sentence with Keep only, then the same two previews for a rate', async () => {
   const studio = await renderStudio({ project: await statesMap(TABLES.yearly) });

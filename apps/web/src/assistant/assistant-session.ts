@@ -121,11 +121,7 @@ export interface AssistantView {
 
 /** The running reply's status line. */
 export type ReplyProgress =
-  | 'Thinking'
-  | 'Checking the data'
-  | 'Working on the chart'
-  | 'Retrying'
-  | 'Writing a reply';
+  'Thinking' | 'Checking the data' | 'Working on the chart' | 'Retrying' | 'Writing a reply';
 
 /** What the setup card submits. */
 export interface ConnectInput {

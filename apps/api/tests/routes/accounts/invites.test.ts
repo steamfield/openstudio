@@ -10,38 +10,41 @@ beforeEach(async () => {
 });
 afterEach(() => f.deps.db.close());
 
-it.each([
-  'admin',
-  'member',
-])('creates a working invite carrying the email and %s role', async (role) => {
-  await success(await f.request('/admin/invites'), 200, []);
-  const response = await f.request('/admin/invites', 'POST', { email: ' NEW@Example.org ', role });
-  const body: { url: string; expiresAt: number; invite: Link } = await response.clone().json();
-  const code = body.url.split('/').at(-1) ?? '';
-  expect(code).toMatch(/^[A-Za-z0-9_-]{22}$/);
-  const invite: Link = {
-    id: body.invite.id,
-    kind: 'invite',
-    email: 'new@example.org',
-    role,
-    userId: null,
-    createdBy: f.admin.id,
-    createdAt: f.deps.clock.now(),
-    expiresAt: f.deps.clock.now() + INVITE_MS,
-    usedAt: null,
-  };
-  expect(invite.id).toMatch(/^[a-f0-9]{32}$/);
-  await success(response, 201, {
-    url: `${f.deps.site.origin}/invite/${code}`,
-    expiresAt: invite.expiresAt,
-    invite,
-  });
-  expect(readLink(f.deps.db, 'invite', code, f.deps.clock.now())).toEqual(invite);
-  await success(await f.request('/admin/invites'), 200, [invite]);
-  await success(await f.request(`/admin/invites/${invite.id}`, 'DELETE'), 204, '');
-  await success(await f.request('/admin/invites'), 200, []);
-  expect(readLink(f.deps.db, 'invite', code, f.deps.clock.now())).toBeNull();
-});
+it.each(['admin', 'member'])(
+  'creates a working invite carrying the email and %s role',
+  async (role) => {
+    await success(await f.request('/admin/invites'), 200, []);
+    const response = await f.request('/admin/invites', 'POST', {
+      email: ' NEW@Example.org ',
+      role,
+    });
+    const body: { url: string; expiresAt: number; invite: Link } = await response.clone().json();
+    const code = body.url.split('/').at(-1) ?? '';
+    expect(code).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    const invite: Link = {
+      id: body.invite.id,
+      kind: 'invite',
+      email: 'new@example.org',
+      role,
+      userId: null,
+      createdBy: f.admin.id,
+      createdAt: f.deps.clock.now(),
+      expiresAt: f.deps.clock.now() + INVITE_MS,
+      usedAt: null,
+    };
+    expect(invite.id).toMatch(/^[a-f0-9]{32}$/);
+    await success(response, 201, {
+      url: `${f.deps.site.origin}/invite/${code}`,
+      expiresAt: invite.expiresAt,
+      invite,
+    });
+    expect(readLink(f.deps.db, 'invite', code, f.deps.clock.now())).toEqual(invite);
+    await success(await f.request('/admin/invites'), 200, [invite]);
+    await success(await f.request(`/admin/invites/${invite.id}`, 'DELETE'), 204, '');
+    await success(await f.request('/admin/invites'), 200, []);
+    expect(readLink(f.deps.db, 'invite', code, f.deps.clock.now())).toBeNull();
+  },
+);
 
 it('lists only live unused invites, newest first', async () => {
   const create = async (email: string) => {

@@ -51,7 +51,7 @@ export function noteMoveTransaction(
   const notes = chartOf(project.spec)?.annotations ?? [];
   const index = notes.findIndex((note) => note.id === id);
   const note = notes[index];
-  if (!note || note.type !== 'text') {
+  if (note?.type !== 'text') {
     throw new MissingNoteError(`The chart has no text note with the id "${id}" to move.`);
   }
   return {

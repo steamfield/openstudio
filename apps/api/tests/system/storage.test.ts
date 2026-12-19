@@ -73,29 +73,29 @@ test('a child permission failure still rejects with its original error', async (
   ).rejects.toEqual(denied);
 });
 
-test.each([
-  'removed',
-  'replaced',
-] as const)('a child directory %s before reading contributes zero bytes', async (change) => {
-  const folder = await temp();
-  await writeFile(join(folder, 'keep'), '12345');
-  const child = join(folder, 'changing');
-  await mkdir(child);
-  await writeFile(join(child, 'old'), '123456789');
-  expect(
-    await folderBytes(folder, [], {
-      ...fs,
-      lstat: stats(
-        async () => {},
-        async (path) => {
-          if (path !== child) return;
-          await rm(child, { recursive: true });
-          if (change === 'replaced') await writeFile(child, '123');
-        },
-      ),
-    }),
-  ).toBe(5);
-});
+test.each(['removed', 'replaced'] as const)(
+  'a child directory %s before reading contributes zero bytes',
+  async (change) => {
+    const folder = await temp();
+    await writeFile(join(folder, 'keep'), '12345');
+    const child = join(folder, 'changing');
+    await mkdir(child);
+    await writeFile(join(child, 'old'), '123456789');
+    expect(
+      await folderBytes(folder, [], {
+        ...fs,
+        lstat: stats(
+          async () => {},
+          async (path) => {
+            if (path !== child) return;
+            await rm(child, { recursive: true });
+            if (change === 'replaced') await writeFile(child, '123');
+          },
+        ),
+      }),
+    ).toBe(5);
+  },
+);
 
 test('a root removed during child inspection still rejects', async () => {
   const folder = await temp();

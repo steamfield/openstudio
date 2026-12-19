@@ -141,64 +141,66 @@ it('removes the entry after importing a points-only map with no rows', async () 
     .not.toBeInTheDocument();
 });
 
-it.each([
-  'chart',
-  'table',
-])('draws each candidate from a %s, picks into Visualize and restores the whole chart with one named Undo', async (kind) => {
-  provider();
-  const project = kind === 'chart' ? assistantChart() : pastedProject(assistantTable);
-  const studio = await renderStudio({ hash: '#/data', project });
-  const before = await readDocument(studio);
-  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
-  await connect(studio);
-  await suggest(studio);
-  const group = studio.getByRole('group', { name: 'Suggested charts' });
-  await expect.element(group.getByRole('button', { name: TITLES[2], exact: true })).toBeEnabled();
-  expect(
-    group
-      .getByRole('button')
-      .elements()
-      .map((button) => button.textContent),
-  ).toEqual(TITLES.map((title, index) => `${title}${CAPTIONS[index]}`));
-  const changed = applyOperations(project, FIRST_CALLS, { now: Date.now, newId: () => 'id' });
-  if (!changed.ok) throw new Error(changed.message);
-  const renamed = applyOperations(
-    project,
-    [{ name: 'data.renameColumn', input: { column: 'company', name: 'Firm' } }],
-    { now: Date.now, newId: () => 'id' },
-  );
-  if (!renamed.ok) throw new Error(renamed.message);
-  const specs = [changed.project.spec, project.spec, renamed.project.spec];
-  for (const [index, title] of TITLES.entries()) {
-    const button = group.getByRole('button', { name: title, exact: true });
-    await expect.element(button).toHaveAccessibleDescription(CAPTIONS[index]);
-    if (kind === 'table' && index > 0) {
-      await expect
-        .element(button.getByLabelText('table chart type sketch', { exact: true }))
-        .toBeInTheDocument();
-    } else {
-      const svg = thumbnailFor(specs[index], { width: 280, height: 160 });
-      if (!svg) throw new Error(`Expected an SVG thumbnail for ${title}.`);
-      await expect
-        .element(button.getByAltText('', { exact: true }))
-        .toHaveAttribute('src', svgDataUrl(svg));
+it.each(['chart', 'table'])(
+  'draws each candidate from a %s, picks into Visualize and restores the whole chart with one named Undo',
+  async (kind) => {
+    provider();
+    const project = kind === 'chart' ? assistantChart() : pastedProject(assistantTable);
+    const studio = await renderStudio({ hash: '#/data', project });
+    const before = await readDocument(studio);
+    await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+    await connect(studio);
+    await suggest(studio);
+    const group = studio.getByRole('group', { name: 'Suggested charts' });
+    await expect.element(group.getByRole('button', { name: TITLES[2], exact: true })).toBeEnabled();
+    expect(
+      group
+        .getByRole('button')
+        .elements()
+        .map((button) => button.textContent),
+    ).toEqual(TITLES.map((title, index) => `${title}${CAPTIONS[index]}`));
+    const changed = applyOperations(project, FIRST_CALLS, { now: Date.now, newId: () => 'id' });
+    if (!changed.ok) throw new Error(changed.message);
+    const renamed = applyOperations(
+      project,
+      [{ name: 'data.renameColumn', input: { column: 'company', name: 'Firm' } }],
+      { now: Date.now, newId: () => 'id' },
+    );
+    if (!renamed.ok) throw new Error(renamed.message);
+    const specs = [changed.project.spec, project.spec, renamed.project.spec];
+    for (const [index, title] of TITLES.entries()) {
+      const button = group.getByRole('button', { name: title, exact: true });
+      await expect.element(button).toHaveAccessibleDescription(CAPTIONS[index]);
+      if (kind === 'table' && index > 0) {
+        await expect
+          .element(button.getByLabelText('table chart type sketch', { exact: true }))
+          .toBeInTheDocument();
+      } else {
+        const svg = thumbnailFor(specs[index], { width: 280, height: 160 });
+        if (!svg) throw new Error(`Expected an SVG thumbnail for ${title}.`);
+        await expect
+          .element(button.getByAltText('', { exact: true }))
+          .toHaveAttribute('src', svgDataUrl(svg));
+      }
     }
-  }
-  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
-  await expect.element(undo).toBeDisabled();
-  await group.getByRole('button', { name: TITLES[0], exact: true }).click();
-  await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toHaveFocus();
-  await expect
-    .element(studio.getByRole('link', { name: 'Visualize', exact: true }))
-    .toHaveAttribute('aria-current', 'step');
-  await expect.element(undo).toHaveAccessibleDescription('Assistant: Revenue by company');
-  expect(await readDocument(studio)).toEqual(changed.project.spec);
-  await undo.click();
-  expect(await readDocument(studio)).toEqual(before);
-  await expect.element(undo).toBeDisabled();
-  await studio.getByRole('link', { name: 'Data', exact: true }).click();
-  await expect.element(group).not.toBeInTheDocument();
-});
+    const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+    await expect.element(undo).toBeDisabled();
+    await group.getByRole('button', { name: TITLES[0], exact: true }).click();
+    await expect
+      .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
+      .toHaveFocus();
+    await expect
+      .element(studio.getByRole('link', { name: 'Visualize', exact: true }))
+      .toHaveAttribute('aria-current', 'step');
+    await expect.element(undo).toHaveAccessibleDescription('Assistant: Revenue by company');
+    expect(await readDocument(studio)).toEqual(changed.project.spec);
+    await undo.click();
+    expect(await readDocument(studio)).toEqual(before);
+    await expect.element(undo).toBeDisabled();
+    await studio.getByRole('link', { name: 'Data', exact: true }).click();
+    await expect.element(group).not.toBeInTheDocument();
+  },
+);
 
 it('Picks a finished suggestion while the next is still building', async () => {
   const network = provider(candidates.exchanges, 1);

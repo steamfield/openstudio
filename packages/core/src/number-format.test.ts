@@ -17,18 +17,12 @@ const builderRows: [string, NumberFormatFields][] = [
 test.each(builderRows)('reads builder format %s', (format, fields) => {
   expect(parseNumberFormat(format)).toEqual(fields);
 });
-test.each([
-  '',
-  '~s',
-  '.3~s',
-  '$,.0f',
-  ',d',
-  'e',
-  '0.0%',
-  '.1%%',
-])('keeps %s as custom', (format) => {
-  expect(parseNumberFormat(format)).toEqual({ custom: format });
-});
+test.each(['', '~s', '.3~s', '$,.0f', ',d', 'e', '0.0%', '.1%%'])(
+  'keeps %s as custom',
+  (format) => {
+    expect(parseNumberFormat(format)).toEqual({ custom: format });
+  },
+);
 test.each<[NumberFormatFields, string]>([
   [{ decimals: 1, thousands: true, percent: false }, ',.1f'],
   [{ decimals: 0, thousands: false, percent: true }, '.0%'],
@@ -39,16 +33,12 @@ test.each<[NumberFormatFields, string]>([
 test.each(builderRows)('round trips builder format %s', (_, fields) => {
   expect(parseNumberFormat(numberFormatOf(fields))).toEqual(fields);
 });
-test.each([
-  ',.1f',
-  '~s',
-  '$,.0f',
-  '0.0%',
-  'percent',
-  'currency',
-])('accepts number format %s', (format) => {
-  expect(isNumberFormat(format)).toBe(true);
-});
+test.each([',.1f', '~s', '$,.0f', '0.0%', 'percent', 'currency'])(
+  'accepts number format %s',
+  (format) => {
+    expect(isNumberFormat(format)).toBe(true);
+  },
+);
 test.each(['abc', '.1%%', ',.1f bn', ''])('rejects number format %s', (format) => {
   expect(isNumberFormat(format)).toBe(false);
 });

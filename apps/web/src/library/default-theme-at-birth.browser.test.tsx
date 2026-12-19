@@ -66,65 +66,63 @@ async function expectTheme(
     });
 }
 
-test.each([
-  'sample',
-  'paste field',
-  'CSV file',
-  'workbook',
-] as const)('a library %s starts in the browser default', async (source) => {
-  const studio = await renderStudio({ hash: '#/new', themes: { defaultId: 'broadsheet' } });
-  if (source === 'sample')
-    await studio.getByRole('button', { name: 'Change over time', exact: true }).click();
-  else if (source === 'paste field') {
-    await studio.getByRole('textbox', { name: 'Your data' }).fill(csv);
-    await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
-  } else if (source === 'CSV file')
-    await dropImport(studio, new File([csv], 'data.csv', { type: 'text/csv' }));
-  else {
-    await dropImport(
-      studio,
-      workbookFile([
-        {
-          name: 'Old',
-          rows: [
-            ['name', 'value'],
-            ['Discard', 1],
-          ],
-        },
-        {
-          name: 'Current',
-          rows: [
-            ['name', 'value'],
-            ['Alpha', 10],
-            ['Beta', 20],
-          ],
-        },
-      ]),
-    );
-    const picker = studio.getByRole('dialog', { name: 'Which sheet?' });
-    await picker.getByText('Current', { exact: true }).click();
-    await picker.getByRole('button', { name: /^Import/ }).click();
-  }
-  await expectTheme(studio, broadsheet, source === 'sample' ? SAMPLE_TITLE : undefined);
-});
+test.each(['sample', 'paste field', 'CSV file', 'workbook'] as const)(
+  'a library %s starts in the browser default',
+  async (source) => {
+    const studio = await renderStudio({ hash: '#/new', themes: { defaultId: 'broadsheet' } });
+    if (source === 'sample')
+      await studio.getByRole('button', { name: 'Change over time', exact: true }).click();
+    else if (source === 'paste field') {
+      await studio.getByRole('textbox', { name: 'Your data' }).fill(csv);
+      await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
+    } else if (source === 'CSV file')
+      await dropImport(studio, new File([csv], 'data.csv', { type: 'text/csv' }));
+    else {
+      await dropImport(
+        studio,
+        workbookFile([
+          {
+            name: 'Old',
+            rows: [
+              ['name', 'value'],
+              ['Discard', 1],
+            ],
+          },
+          {
+            name: 'Current',
+            rows: [
+              ['name', 'value'],
+              ['Alpha', 10],
+              ['Beta', 20],
+            ],
+          },
+        ]),
+      );
+      const picker = studio.getByRole('dialog', { name: 'Which sheet?' });
+      await picker.getByText('Current', { exact: true }).click();
+      await picker.getByRole('button', { name: /^Import/ }).click();
+    }
+    await expectTheme(studio, broadsheet, source === 'sample' ? SAMPLE_TITLE : undefined);
+  },
+);
 
-test.each([
-  'sample tile',
-  'paste field',
-])('a default changed after opening New chart applies to the %s at birth', async (source) => {
-  const studio = await renderStudio({ hash: '#/new' });
-  const field = studio.getByRole('textbox', { name: 'Your data' });
-  await expect.element(field).toBeVisible();
-  const { themes } = await openThemeStore();
-  await themes.setDefaultId('broadsheet');
-  if (source === 'sample tile')
-    await studio.getByRole('button', { name: 'Change over time', exact: true }).click();
-  else {
-    await field.fill(csv);
-    await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
-  }
-  await expectTheme(studio, broadsheet, source === 'sample tile' ? SAMPLE_TITLE : undefined);
-});
+test.each(['sample tile', 'paste field'])(
+  'a default changed after opening New chart applies to the %s at birth',
+  async (source) => {
+    const studio = await renderStudio({ hash: '#/new' });
+    const field = studio.getByRole('textbox', { name: 'Your data' });
+    await expect.element(field).toBeVisible();
+    const { themes } = await openThemeStore();
+    await themes.setDefaultId('broadsheet');
+    if (source === 'sample tile')
+      await studio.getByRole('button', { name: 'Change over time', exact: true }).click();
+    else {
+      await field.fill(csv);
+      await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
+    }
+    await expectTheme(studio, broadsheet, source === 'sample tile' ? SAMPLE_TITLE : undefined);
+  },
+);
 
 test('a stored default supplies its whole config and first series color', async () => {
   const stored: StudioTheme = {
@@ -153,27 +151,27 @@ test('a stored default supplies its whole config and first series color', async 
     .toHaveAttribute('fill', resolveTheme(stored.config).colors.categorical[0]);
 });
 
-test.each([
-  'paste field',
-  'project file',
-] as const)('a library %s keeps its own Clarity theme', async (source) => {
-  const project = chartProject('column', {
-    title: SAMPLE_TITLE,
-    refine: 0,
-    edits: [{ name: 'layout.setWatermark', input: { watermark: false } }],
-  });
-  const studio = await renderStudio({ hash: '#/new', themes: { defaultId: 'broadsheet' } });
-  if (source === 'project file')
-    await dropImport(
-      studio,
-      new File([serializeProject(project)], 'chart.studio.json', { type: 'application/json' }),
-    );
-  else {
-    await studio.getByRole('textbox', { name: 'Your data' }).fill(JSON.stringify(project.spec));
-    await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
-  }
-  await expectTheme(studio, undefined, SAMPLE_TITLE, false);
-});
+test.each(['paste field', 'project file'] as const)(
+  'a library %s keeps its own Clarity theme',
+  async (source) => {
+    const project = chartProject('column', {
+      title: SAMPLE_TITLE,
+      refine: 0,
+      edits: [{ name: 'layout.setWatermark', input: { watermark: false } }],
+    });
+    const studio = await renderStudio({ hash: '#/new', themes: { defaultId: 'broadsheet' } });
+    if (source === 'project file')
+      await dropImport(
+        studio,
+        new File([serializeProject(project)], 'chart.studio.json', { type: 'application/json' }),
+      );
+    else {
+      await studio.getByRole('textbox', { name: 'Your data' }).fill(JSON.stringify(project.spec));
+      await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
+    }
+    await expectTheme(studio, undefined, SAMPLE_TITLE, false);
+  },
+);
 
 test('without a default pasted CSV starts in Clarity with the OpenChart attribution on', async () => {
   const studio = await renderStudio({ hash: '#/new' });

@@ -116,30 +116,33 @@ describe('the stacked data demo', () => {
       .not.toBe(DATA_SAMPLE_CSV);
   });
 
-  test.each([
-    false,
-    true,
-  ])('keeps a full press target joined to the short chart or stuck at the viewport bottom without sideways scroll (coarse: %s)', async (coarse) => {
-    const input = cdp();
-    await input.send('Emulation.setTouchEmulationEnabled', { enabled: coarse, maxTouchPoints: 2 });
-    onTestFinished(async () => {
-      await input.send('Emulation.setTouchEmulationEnabled', { enabled: false });
-    });
-    const demo = await dockedDemo(360, 640, coarse);
-    viewStage(demo);
-    await playUntil(chart(demo));
-    const drawing = chartSvg(chart(demo).element());
-    const bar = demo.getByRole('group', { name: 'Demo controls' });
-    await expect
-      .poll(() => bar.element().getBoundingClientRect().bottom)
-      .toBe(Math.min(window.innerHeight, stageOf(bar).getBoundingClientRect().bottom));
-    expect(drawing.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
-    expect(drawing.getBoundingClientRect().top).toBeLessThan(window.innerHeight);
-    expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
-    expect(
-      bar.getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height,
-    ).toBe(coarse ? 44 : 32);
-  });
+  test.each([false, true])(
+    'keeps a full press target joined to the short chart or stuck at the viewport bottom without sideways scroll (coarse: %s)',
+    async (coarse) => {
+      const input = cdp();
+      await input.send('Emulation.setTouchEmulationEnabled', {
+        enabled: coarse,
+        maxTouchPoints: 2,
+      });
+      onTestFinished(async () => {
+        await input.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+      });
+      const demo = await dockedDemo(360, 640, coarse);
+      viewStage(demo);
+      await playUntil(chart(demo));
+      const drawing = chartSvg(chart(demo).element());
+      const bar = demo.getByRole('group', { name: 'Demo controls' });
+      await expect
+        .poll(() => bar.element().getBoundingClientRect().bottom)
+        .toBe(Math.min(window.innerHeight, stageOf(bar).getBoundingClientRect().bottom));
+      expect(drawing.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+      expect(drawing.getBoundingClientRect().top).toBeLessThan(window.innerHeight);
+      expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
+      expect(
+        bar.getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height,
+      ).toBe(coarse ? 44 : 32);
+    },
+  );
 
   test.each([
     { kind: 'empty', text: '', message: 'Paste a table to see how each column reads.' },
@@ -148,33 +151,33 @@ describe('the stacked data demo', () => {
       text: 'party,seats\nGreens,41,extra',
       message: 'Row 2 has 3 values and the header has 2 columns.',
     },
-  ])('releases the reserved space and chart after the reader takes over with an $kind paste', async ({
-    text,
-    message,
-  }) => {
-    const demo = await dockedDemo();
-    viewStage(demo);
-    await playUntil(chart(demo));
-    const reserved = suggestionsHeight(demo);
-    const box = demo.getByRole('textbox', { name: 'Paste a table', exact: true });
-    box.element().focus();
-    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}');
-    await userEvent.keyboard(text || '{Backspace}');
-    await expect.element(demo.getByText(message, { exact: true })).toBeVisible();
-    await expect.element(demo.getByRole('button', { name: 'Replay demo' })).toBeInTheDocument();
-    expect(suggestionsHeight(demo)).toBeLessThan(reserved);
-    expect(seen(demo)).toEqual({
-      tab: 'Paste a table',
-      text,
-      columns: null,
-      suggestions: [],
-      title: null,
-      subtitle: null,
-      source: null,
-      chart: null,
-    });
-    await expect.element(chart(demo)).not.toBeInTheDocument();
-  });
+  ])(
+    'releases the reserved space and chart after the reader takes over with an $kind paste',
+    async ({ text, message }) => {
+      const demo = await dockedDemo();
+      viewStage(demo);
+      await playUntil(chart(demo));
+      const reserved = suggestionsHeight(demo);
+      const box = demo.getByRole('textbox', { name: 'Paste a table', exact: true });
+      box.element().focus();
+      await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}');
+      await userEvent.keyboard(text || '{Backspace}');
+      await expect.element(demo.getByText(message, { exact: true })).toBeVisible();
+      await expect.element(demo.getByRole('button', { name: 'Replay demo' })).toBeInTheDocument();
+      expect(suggestionsHeight(demo)).toBeLessThan(reserved);
+      expect(seen(demo)).toEqual({
+        tab: 'Paste a table',
+        text,
+        columns: null,
+        suggestions: [],
+        title: null,
+        subtitle: null,
+        source: null,
+        chart: null,
+      });
+      await expect.element(chart(demo)).not.toBeInTheDocument();
+    },
+  );
 
   test('hides the bar on Search mid-run and offers Replay on returning to Paste', async () => {
     const demo = await dockedDemo();

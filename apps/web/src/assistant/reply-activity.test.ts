@@ -50,26 +50,24 @@ it('shows only known status labels and releases the label as each call finishes'
   ]);
 });
 
-it.each([
-  'disposed',
-  'replaced',
-  'aborted',
-  'reset',
-])('ignores delayed activity, usage and text after the run is %s', (reason) => {
-  const { observer, visible, state, controller } = listening();
-  observer.onTurnStart(1);
-  if (reason === 'disposed') state.disposed = true;
-  if (reason === 'replaced') state.activeAbort = new AbortController();
-  if (reason === 'aborted') controller.abort();
-  if (reason === 'reset') state.conversation++;
-  state.activity = undefined;
-  observer.onEvent({ type: 'usage', inputTokens: 150, outputTokens: 30, costUsd: 1 });
-  observer.onEvent({ type: 'text', delta: 'Late text' });
-  observer.onTurnStart(2);
-  observer.onToolStart('compute_rows');
-  expect({ activity: state.activity, usage: state.usage, visible }).toEqual({
-    activity: undefined,
-    usage: undefined,
-    visible: ['Waiting'],
-  });
-});
+it.each(['disposed', 'replaced', 'aborted', 'reset'])(
+  'ignores delayed activity, usage and text after the run is %s',
+  (reason) => {
+    const { observer, visible, state, controller } = listening();
+    observer.onTurnStart(1);
+    if (reason === 'disposed') state.disposed = true;
+    if (reason === 'replaced') state.activeAbort = new AbortController();
+    if (reason === 'aborted') controller.abort();
+    if (reason === 'reset') state.conversation++;
+    state.activity = undefined;
+    observer.onEvent({ type: 'usage', inputTokens: 150, outputTokens: 30, costUsd: 1 });
+    observer.onEvent({ type: 'text', delta: 'Late text' });
+    observer.onTurnStart(2);
+    observer.onToolStart('compute_rows');
+    expect({ activity: state.activity, usage: state.usage, visible }).toEqual({
+      activity: undefined,
+      usage: undefined,
+      visible: ['Waiting'],
+    });
+  },
+);

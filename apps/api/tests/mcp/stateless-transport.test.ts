@@ -10,26 +10,26 @@ import {
   TOOL_NAMES,
 } from '../helpers/mcp-client';
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s SDK client lists every tool and schema without a session', async (era) => {
-  const { client, transport } = await mcpClient({ era });
-  try {
-    const result = await client.listTools();
-    expect(result.tools.map(({ name }) => name)).toEqual(TOOL_NAMES);
-    expect<unknown>(result.tools).toEqual(
-      MCP_TOOLS.map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        inputSchema: z.toJSONSchema(tool.inputSchema),
-      })),
-    );
-    expect(transport.sessionId).toBeUndefined();
-  } finally {
-    await client.close();
-  }
-});
+test.each(['modern', 'legacy'] as const)(
+  '%s SDK client lists every tool and schema without a session',
+  async (era) => {
+    const { client, transport } = await mcpClient({ era });
+    try {
+      const result = await client.listTools();
+      expect(result.tools.map(({ name }) => name)).toEqual(TOOL_NAMES);
+      expect<unknown>(result.tools).toEqual(
+        MCP_TOOLS.map((tool) => ({
+          name: tool.name,
+          description: tool.description,
+          inputSchema: z.toJSONSchema(tool.inputSchema),
+        })),
+      );
+      expect(transport.sessionId).toBeUndefined();
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 test('modern tools/list stands alone without initialize', async () => {
   const { post } = mcpTestApp();
@@ -88,30 +88,28 @@ test('successive requests and a fresh app return the same inventory', async () =
   expect(rest).toEqual([first, first, first]);
 });
 
-test.each([
-  'GET',
-  'DELETE',
-  'PUT',
-  'PATCH',
-])('%s is 405 without an event stream or session close', async (method) => {
-  const { app } = mcpTestApp();
-  const res = await app.request('/mcp', {
-    method,
-    headers: { ...MCP_HEADERS, 'Mcp-Session-Id': 'expired' },
-  });
-  expect(res.status).toBe(405);
-  expect(res.headers.get('content-type')).toContain('application/json');
-  expect(res.headers.get('allow')).toBe('POST, OPTIONS');
-  expect(await res.json()).toEqual({
-    jsonrpc: '2.0',
-    id: null,
-    error: {
-      code: -32000,
-      message:
-        'Method not allowed. This server is stateless: send requests as HTTP POST. There is no session to resume or terminate, and no server-initiated stream.',
-    },
-  });
-});
+test.each(['GET', 'DELETE', 'PUT', 'PATCH'])(
+  '%s is 405 without an event stream or session close',
+  async (method) => {
+    const { app } = mcpTestApp();
+    const res = await app.request('/mcp', {
+      method,
+      headers: { ...MCP_HEADERS, 'Mcp-Session-Id': 'expired' },
+    });
+    expect(res.status).toBe(405);
+    expect(res.headers.get('content-type')).toContain('application/json');
+    expect(res.headers.get('allow')).toBe('POST, OPTIONS');
+    expect(await res.json()).toEqual({
+      jsonrpc: '2.0',
+      id: null,
+      error: {
+        code: -32000,
+        message:
+          'Method not allowed. This server is stateless: send requests as HTTP POST. There is no session to resume or terminate, and no server-initiated stream.',
+      },
+    });
+  },
+);
 
 test('legacy requires both Accept types independently of statelessness', async () => {
   const res = await mcpTestApp().post(
@@ -129,64 +127,67 @@ test('legacy requires both Accept types independently of statelessness', async (
   });
 });
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s thrown handler is a tool error, never a protocol error', async (era) => {
-  const { client, records } = await mcpClient({ era, store: failingReadStore() });
-  try {
-    expect(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } })).toEqual({
-      ...(era === 'modern'
-        ? {
-            _meta: {
-              'io.modelcontextprotocol/serverInfo': { name: 'openstudio', version: '0.1.0' },
-            },
-          }
-        : {}),
-      content: [
-        { type: 'text', text: 'OpenStudio could not finish that. The server log has the details.' },
-      ],
-      isError: true,
-    });
-    const calls = records.filter((record) => record.event === 'mcp.tool');
-    expect(calls).toEqual([
-      {
-        level: 'info',
-        time: expect.any(String),
-        msg: 'mcp.tool',
-        event: 'mcp.tool',
-        requestId: expect.any(String),
-        tool: 'read_chart',
-        client: era === 'modern' ? 'test' : 'An agent',
-        era,
-        chartId: null,
-        revisionBefore: null,
-        revisionAfter: null,
-        outcome: 'error',
-        error: 'OpenStudio could not finish that. The server log has the details.',
-        durationMs: expect.any(Number),
-        resultChars: 65,
-        imageBytes: 0,
-      },
-    ]);
-    expect(records.filter((record) => record.level === 'error')).toEqual([
-      {
-        level: 'error',
-        time: expect.any(String),
-        requestId: expect.any(String),
-        msg: 'MCP tool failed',
-        cause: {
-          type: 'Error',
-          message: 'Injected store read failure',
-          stack: expect.any(String),
+test.each(['modern', 'legacy'] as const)(
+  '%s thrown handler is a tool error, never a protocol error',
+  async (era) => {
+    const { client, records } = await mcpClient({ era, store: failingReadStore() });
+    try {
+      expect(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } })).toEqual({
+        ...(era === 'modern'
+          ? {
+              _meta: {
+                'io.modelcontextprotocol/serverInfo': { name: 'openstudio', version: '0.1.0' },
+              },
+            }
+          : {}),
+        content: [
+          {
+            type: 'text',
+            text: 'OpenStudio could not finish that. The server log has the details.',
+          },
+        ],
+        isError: true,
+      });
+      const calls = records.filter((record) => record.event === 'mcp.tool');
+      expect(calls).toEqual([
+        {
+          level: 'info',
+          time: expect.any(String),
+          msg: 'mcp.tool',
+          event: 'mcp.tool',
+          requestId: expect.any(String),
+          tool: 'read_chart',
+          client: era === 'modern' ? 'test' : 'An agent',
+          era,
+          chartId: null,
+          revisionBefore: null,
+          revisionAfter: null,
+          outcome: 'error',
+          error: 'OpenStudio could not finish that. The server log has the details.',
+          durationMs: expect.any(Number),
+          resultChars: 65,
+          imageBytes: 0,
         },
-      },
-    ]);
-    expect(records.filter((record) => record.msg === 'MCP protocol error')).toEqual([]);
-  } finally {
-    await client.close();
-  }
-});
+      ]);
+      expect(records.filter((record) => record.level === 'error')).toEqual([
+        {
+          level: 'error',
+          time: expect.any(String),
+          requestId: expect.any(String),
+          msg: 'MCP tool failed',
+          cause: {
+            type: 'Error',
+            message: 'Injected store read failure',
+            stack: expect.any(String),
+          },
+        },
+      ]);
+      expect(records.filter((record) => record.msg === 'MCP protocol error')).toEqual([]);
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 test('unknown tools remain protocol errors and invalid schemas are refused by the SDK', async () => {
   const { post } = mcpTestApp();

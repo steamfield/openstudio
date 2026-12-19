@@ -79,34 +79,34 @@ test('Switching from edit to read keeps the same SVG node and observation pins w
     .toHaveTextContent('[{"name":"A","value":10}]');
 });
 
-test.each([
-  'select',
-  'read',
-] as const)('%s mode reports only selectable axis clicks', async (interaction) => {
-  onTestFinished(cleanup);
-  const onSelect = vi.fn();
-  const view = await render(
-    <Preview
-      darkMode="off"
-      spec={bars}
-      replay={0}
-      interaction={interaction}
-      onSelect={onSelect}
-      onInspect={() => {}}
-    />,
-  );
-  await view.getByText('10', { exact: true }).first().click();
-  if (interaction === 'select')
-    expect(onSelect).toHaveBeenLastCalledWith(
-      {
-        type: 'axis',
-        axis: 'x',
-        path: '/encoding/x/axis',
-      },
-      true,
+test.each(['select', 'read'] as const)(
+  '%s mode reports only selectable axis clicks',
+  async (interaction) => {
+    onTestFinished(cleanup);
+    const onSelect = vi.fn();
+    const view = await render(
+      <Preview
+        darkMode="off"
+        spec={bars}
+        replay={0}
+        interaction={interaction}
+        onSelect={onSelect}
+        onInspect={() => {}}
+      />,
     );
-  else expect(onSelect).not.toHaveBeenCalled();
-});
+    await view.getByText('10', { exact: true }).first().click();
+    if (interaction === 'select')
+      expect(onSelect).toHaveBeenLastCalledWith(
+        {
+          type: 'axis',
+          axis: 'x',
+          path: '/encoding/x/axis',
+        },
+        true,
+      );
+    else expect(onSelect).not.toHaveBeenCalled();
+  },
+);
 
 test('canvas selection uses the chrome accent instead of the chart palette', async () => {
   onTestFinished(cleanup);

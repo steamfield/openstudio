@@ -191,23 +191,25 @@ const importedRamps: { name: string; theme: StudioTheme }[] = [
     },
   },
 ];
-test.each(
-  importedRamps,
-)('derived colors remove a temporary default ramp from an imported theme with $name', async ({
-  theme,
-}) => {
-  holdThemeTime();
-  const studio = await renderStudio({ themes: { stored: [theme] }, hash: '#/themes/imported' });
-  const variant = studio.getByRole('radiogroup', { name: 'Sequential dark variant', exact: true });
-  await variant.getByText('Custom', { exact: true }).click();
-  await expect
-    .element(studio.getByRole('textbox', { name: 'Dark stop 1', exact: true }))
-    .toBeVisible();
-  await expectNotices(studio, ['Unsaved changes']);
-  await variant.getByText('Made from these colors', { exact: true }).click();
-  await expect
-    .element(studio.getByRole('textbox', { name: 'Dark stop 1', exact: true }))
-    .not.toBeInTheDocument();
-  await expectNotices(studio, []);
-  await expectStoredTheme(await store(), theme, 1);
-});
+test.each(importedRamps)(
+  'derived colors remove a temporary default ramp from an imported theme with $name',
+  async ({ theme }) => {
+    holdThemeTime();
+    const studio = await renderStudio({ themes: { stored: [theme] }, hash: '#/themes/imported' });
+    const variant = studio.getByRole('radiogroup', {
+      name: 'Sequential dark variant',
+      exact: true,
+    });
+    await variant.getByText('Custom', { exact: true }).click();
+    await expect
+      .element(studio.getByRole('textbox', { name: 'Dark stop 1', exact: true }))
+      .toBeVisible();
+    await expectNotices(studio, ['Unsaved changes']);
+    await variant.getByText('Made from these colors', { exact: true }).click();
+    await expect
+      .element(studio.getByRole('textbox', { name: 'Dark stop 1', exact: true }))
+      .not.toBeInTheDocument();
+    await expectNotices(studio, []);
+    await expectStoredTheme(await store(), theme, 1);
+  },
+);

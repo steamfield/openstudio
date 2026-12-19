@@ -243,64 +243,64 @@ it('Disconnect preserves the plan and does not restart a run when remembered del
   deletion.mockRestore();
 });
 
-it.each([
-  true,
-  false,
-])('restores a chart request after a same-tab return and clears its saved state (approved: %s)', async (approved) => {
-  await findDataKeys({ openData: false, model: false });
-  const network = stubOpenData({
-    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
-    '/v1/auth/app-keys': connectedResponse,
-  });
-  const studio = await buildFindDataChart();
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected chart');
-  await studio.rerender(<p>Chart closed for navigation</p>);
-  // The app unmounts only once this placeholder commits, so the next render mounts afresh.
-  await expect
-    .element(studio.getByText('Chart closed for navigation', { exact: true }))
-    .toBeVisible();
-  savedOpenDataReturn(
-    route.id,
-    approved
-      ? { code: 'returned-code', state: 'saved-state' }
-      : { error: 'access_denied', state: 'saved-state' },
-  );
-  await studio.rerender(<App />);
-  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
-  if (approved) {
+it.each([true, false])(
+  'restores a chart request after a same-tab return and clears its saved state (approved: %s)',
+  async (approved) => {
+    await findDataKeys({ openData: false, model: false });
+    const network = stubOpenData({
+      '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+      '/v1/auth/app-keys': connectedResponse,
+    });
+    const studio = await buildFindDataChart();
+    const route = parseAppRoute(location.hash);
+    if (route.name !== 'chart') throw new Error('Expected chart');
+    await studio.rerender(<p>Chart closed for navigation</p>);
+    // The app unmounts only once this placeholder commits, so the next render mounts afresh.
     await expect
-      .element(panel.getByText(`Connected as ${CONNECT_EMAIL}`, { exact: true }))
+      .element(studio.getByText('Chart closed for navigation', { exact: true }))
       .toBeVisible();
-    await expect
-      .element(panel.getByRole('button', { name: 'Use an endpoint', exact: true }))
-      .toBeVisible();
-  } else {
-    await expect
-      .element(panel.getByText('OpenData wasn’t connected.', { exact: true }))
-      .toBeVisible();
-    await expect.element(panel.getByRole('alert')).not.toBeInTheDocument();
-    await expect
-      .element(panel.getByRole('button', { name: 'Connect OpenData', exact: true }))
-      .toBeVisible();
-  }
-  expect(await tabStorageBesideKeptSearch(route.id)).toEqual({});
-  expect(
-    network.requests
-      .filter(({ path }) => path === '/v1/auth/app-keys')
-      .map(({ method, path, body }) => ({ method, path, body })),
-  ).toEqual(
-    approved
-      ? [
-          {
-            method: 'POST',
-            path: '/v1/auth/app-keys',
-            body: { code: 'returned-code', code_verifier: 'a'.repeat(43) },
-          },
-        ]
-      : [],
-  );
-});
+    savedOpenDataReturn(
+      route.id,
+      approved
+        ? { code: 'returned-code', state: 'saved-state' }
+        : { error: 'access_denied', state: 'saved-state' },
+    );
+    await studio.rerender(<App />);
+    const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+    if (approved) {
+      await expect
+        .element(panel.getByText(`Connected as ${CONNECT_EMAIL}`, { exact: true }))
+        .toBeVisible();
+      await expect
+        .element(panel.getByRole('button', { name: 'Use an endpoint', exact: true }))
+        .toBeVisible();
+    } else {
+      await expect
+        .element(panel.getByText('OpenData wasn’t connected.', { exact: true }))
+        .toBeVisible();
+      await expect.element(panel.getByRole('alert')).not.toBeInTheDocument();
+      await expect
+        .element(panel.getByRole('button', { name: 'Connect OpenData', exact: true }))
+        .toBeVisible();
+    }
+    expect(await tabStorageBesideKeptSearch(route.id)).toEqual({});
+    expect(
+      network.requests
+        .filter(({ path }) => path === '/v1/auth/app-keys')
+        .map(({ method, path, body }) => ({ method, path, body })),
+    ).toEqual(
+      approved
+        ? [
+            {
+              method: 'POST',
+              path: '/v1/auth/app-keys',
+              body: { code: 'returned-code', code_verifier: 'a'.repeat(43) },
+            },
+          ]
+        : [],
+    );
+  },
+);
 
 it('Disconnect aborts an active data request and returns to OpenData setup', async () => {
   await findDataKeys();
@@ -353,45 +353,45 @@ it('accepts the reply from a severed popup after focus returns to OpenStudio', a
     .toBeVisible();
 });
 
-it.each([
-  'unreadable',
-  'another chart',
-])('keeps the returned key and shows the outcome on this chart with %s resume state', async (kind) => {
-  await findDataKeys({ openData: false, model: false });
-  const network = stubOpenData({
-    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
-    '/v1/auth/app-keys': connectedResponse,
-  });
-  const studio = await buildFindDataChart();
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected chart');
-  await studio.rerender(<p>Chart closed for navigation</p>);
-  // The app unmounts only once this placeholder commits, so the next render mounts afresh.
-  await expect
-    .element(studio.getByText('Chart closed for navigation', { exact: true }))
-    .toBeVisible();
-  savedOpenDataReturn('another-chart');
-  if (kind === 'unreadable') sessionStorage.setItem(CONNECT_RESUME, '{');
-  await studio.rerender(<App />);
-  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
-  if (kind === 'unreadable')
+it.each(['unreadable', 'another chart'])(
+  'keeps the returned key and shows the outcome on this chart with %s resume state',
+  async (kind) => {
+    await findDataKeys({ openData: false, model: false });
+    const network = stubOpenData({
+      '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+      '/v1/auth/app-keys': connectedResponse,
+    });
+    const studio = await buildFindDataChart();
+    const route = parseAppRoute(location.hash);
+    if (route.name !== 'chart') throw new Error('Expected chart');
+    await studio.rerender(<p>Chart closed for navigation</p>);
+    // The app unmounts only once this placeholder commits, so the next render mounts afresh.
     await expect
-      .element(panel.getByRole('alert'))
-      .toHaveTextContent('The saved OpenData request could not be read. Start again.');
-  await expect
-    .element(panel.getByText(`Connected to OpenData as ${CONNECT_EMAIL}`, { exact: true }))
-    .toBeVisible();
-  expect(await getOpenDataKey()).toEqual({
-    key: OD_KEY,
-    label: `••••${OD_KEY.slice(-4)}`,
-    remembered: true,
-    email: CONNECT_EMAIL,
-  });
-  expect(
-    network.requests.filter(({ path }) => path === '/v1/auth/app-keys').map(({ body }) => body),
-  ).toEqual([{ code: 'returned-code', code_verifier: 'a'.repeat(43) }]);
-  expect(await tabStorageBesideKeptSearch(route.id)).toEqual({});
-});
+      .element(studio.getByText('Chart closed for navigation', { exact: true }))
+      .toBeVisible();
+    savedOpenDataReturn('another-chart');
+    if (kind === 'unreadable') sessionStorage.setItem(CONNECT_RESUME, '{');
+    await studio.rerender(<App />);
+    const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+    if (kind === 'unreadable')
+      await expect
+        .element(panel.getByRole('alert'))
+        .toHaveTextContent('The saved OpenData request could not be read. Start again.');
+    await expect
+      .element(panel.getByText(`Connected to OpenData as ${CONNECT_EMAIL}`, { exact: true }))
+      .toBeVisible();
+    expect(await getOpenDataKey()).toEqual({
+      key: OD_KEY,
+      label: `••••${OD_KEY.slice(-4)}`,
+      remembered: true,
+      email: CONNECT_EMAIL,
+    });
+    expect(
+      network.requests.filter(({ path }) => path === '/v1/auth/app-keys').map(({ body }) => body),
+    ).toEqual([{ code: 'returned-code', code_verifier: 'a'.repeat(43) }]);
+    expect(await tabStorageBesideKeptSearch(route.id)).toEqual({});
+  },
+);
 
 it('shows finishing instead of another handoff while a same-tab exchange is pending', async () => {
   await findDataKeys({ openData: false, model: false });

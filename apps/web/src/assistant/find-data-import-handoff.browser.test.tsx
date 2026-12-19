@@ -215,55 +215,54 @@ it('a revised plan uses the current OpenData key and retains its conversation an
   });
 });
 
-it.each([
-  'reply',
-  'suggestions',
-  'data',
-] as const)('a dataset request arriving during %s waits after that run stops', async (kind) => {
-  await findDataKeys();
-  let signal: AbortSignal | undefined;
-  const model = stubFindDataModel([
-    (_body, next) => {
-      signal = next;
-      return untilAborted(next);
-    },
-    () => modelText('Try a state-level question.'),
-  ]);
-  const studio = await renderFindDataSession({ flagged: false });
-  if (kind === 'reply') studio.read().session.send('Change the chart title');
-  else if (kind === 'suggestions') studio.read().session.suggestCharts('Compare rents');
-  else {
-    studio.read().session.findData({ ...FIND_REQUEST, question: 'Earlier question' });
+it.each(['reply', 'suggestions', 'data'] as const)(
+  'a dataset request arriving during %s waits after that run stops',
+  async (kind) => {
+    await findDataKeys();
+    let signal: AbortSignal | undefined;
+    const model = stubFindDataModel([
+      (_body, next) => {
+        signal = next;
+        return untilAborted(next);
+      },
+      () => modelText('Try a state-level question.'),
+    ]);
+    const studio = await renderFindDataSession({ flagged: false });
+    if (kind === 'reply') studio.read().session.send('Change the chart title');
+    else if (kind === 'suggestions') studio.read().session.suggestCharts('Compare rents');
+    else {
+      studio.read().session.findData({ ...FIND_REQUEST, question: 'Earlier question' });
+      await sendSessionFindData(studio);
+    }
+    await expect.poll(() => signal !== undefined).toBe(true);
+    const sent = structuredClone(model.bodies);
+    studio.read().editor.dispatch({ type: 'findDataRequested', request: FIND_REQUEST });
+    await expect
+      .poll(() => studio.read().view.findData)
+      .toEqual({
+        request: FIND_REQUEST,
+        steps: [],
+        running: false,
+        needs: 'send',
+      });
+    expect(signal?.aborted).toBe(true);
+    expect(model.bodies).toEqual(sent);
     await sendSessionFindData(studio);
-  }
-  await expect.poll(() => signal !== undefined).toBe(true);
-  const sent = structuredClone(model.bodies);
-  studio.read().editor.dispatch({ type: 'findDataRequested', request: FIND_REQUEST });
-  await expect
-    .poll(() => studio.read().view.findData)
-    .toEqual({
-      request: FIND_REQUEST,
-      steps: [],
-      running: false,
-      needs: 'send',
+    await expect.poll(() => studio.read().view.findData?.completed).toBe(true);
+    expect(model.bodies[1].messages).toEqual([
+      { role: 'system', content: FIND_DATA_PROMPT },
+      {
+        role: 'user',
+        content: `${QUESTION}\n\n${CHOSEN_RENTS}`,
+      },
+    ]);
+    expect(studio.read().editor.commandDeps.getState().history).toEqual({
+      past: [],
+      present: studio.project,
+      future: [],
     });
-  expect(signal?.aborted).toBe(true);
-  expect(model.bodies).toEqual(sent);
-  await sendSessionFindData(studio);
-  await expect.poll(() => studio.read().view.findData?.completed).toBe(true);
-  expect(model.bodies[1].messages).toEqual([
-    { role: 'system', content: FIND_DATA_PROMPT },
-    {
-      role: 'user',
-      content: `${QUESTION}\n\n${CHOSEN_RENTS}`,
-    },
-  ]);
-  expect(studio.read().editor.commandDeps.getState().history).toEqual({
-    past: [],
-    present: studio.project,
-    future: [],
-  });
-});
+  },
+);
 
 it('shows an explanatory revision reply while preserving the earlier usable plan', async () => {
   await findDataKeys();

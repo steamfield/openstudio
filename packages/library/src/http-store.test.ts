@@ -100,26 +100,27 @@ it('preserves the folder-change refusal from the holder instead of wrapping it a
   expect(error).toHaveProperty('message', FOLDER_CHANGED_MESSAGE);
 });
 
-it.each([
-  200, 502,
-])('keeps the unreadable response body and status %s in the diagnostic cause', async (status) => {
-  const body = '<html>Private proxy details</html>';
-  network.use(
-    studioRoute('http://127.0.0.1', () => {
-      return new Response(body, { status });
-    }),
-  );
-  const store = createHttpStore('http://127.0.0.1', {
-    token: { currentToken: () => 'token', refreshToken: async () => null },
-    fetch: globalThis.fetch,
-  });
-  const error = await store.list().catch((error: unknown) => error);
-  expect(error).toBeInstanceOf(StoreUnavailableError);
-  expect(error).toMatchObject({
-    message: 'OpenStudio could not read the response. Try again, or reload the page.',
-    cause: { status, body, cause: expect.any(SyntaxError) },
-  });
-});
+it.each([200, 502])(
+  'keeps the unreadable response body and status %s in the diagnostic cause',
+  async (status) => {
+    const body = '<html>Private proxy details</html>';
+    network.use(
+      studioRoute('http://127.0.0.1', () => {
+        return new Response(body, { status });
+      }),
+    );
+    const store = createHttpStore('http://127.0.0.1', {
+      token: { currentToken: () => 'token', refreshToken: async () => null },
+      fetch: globalThis.fetch,
+    });
+    const error = await store.list().catch((error: unknown) => error);
+    expect(error).toBeInstanceOf(StoreUnavailableError);
+    expect(error).toMatchObject({
+      message: 'OpenStudio could not read the response. Try again, or reload the page.',
+      cause: { status, body, cause: expect.any(SyntaxError) },
+    });
+  },
+);
 
 it('refuses to open the chart when its assistant GET fails, so a later save cannot clear the record', async () => {
   const record = chartFixture();
@@ -147,26 +148,29 @@ it.each([
     'ChartNotFoundError',
   ],
   [200, { sendRows: 'Private malformed content' }, 'AssistantRecordError'],
-])('opens the chart without assistant state when its GET returns %s and %j', async (status, body, errorClass) => {
-  const record = chartFixture();
-  const warnings = vi.spyOn(console, 'warn').mockImplementation(() => {});
-  onTestFinished(() => warnings.mockRestore());
-  network.use(
-    studioRoute('http://127.0.0.1', ({ request }) => {
-      return request.url.endsWith('/assistant')
-        ? Response.json(body, { status })
-        : Response.json(record);
-    }),
-  );
-  const store = createHttpStore('http://127.0.0.1', {
-    fetch: globalThis.fetch,
-    token: { currentToken: () => 'token', refreshToken: async () => null },
-  });
-  expect(await store.get(record.meta.id)).toEqual(record);
-  expect(warnings.mock.calls).toEqual([
-    ['Could not read the chart assistant record.', { errorClass }],
-  ]);
-});
+])(
+  'opens the chart without assistant state when its GET returns %s and %j',
+  async (status, body, errorClass) => {
+    const record = chartFixture();
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    onTestFinished(() => warnings.mockRestore());
+    network.use(
+      studioRoute('http://127.0.0.1', ({ request }) => {
+        return request.url.endsWith('/assistant')
+          ? Response.json(body, { status })
+          : Response.json(record);
+      }),
+    );
+    const store = createHttpStore('http://127.0.0.1', {
+      fetch: globalThis.fetch,
+      token: { currentToken: () => 'token', refreshToken: async () => null },
+    });
+    expect(await store.get(record.meta.id)).toEqual(record);
+    expect(warnings.mock.calls).toEqual([
+      ['Could not read the chart assistant record.', { errorClass }],
+    ]);
+  },
+);
 
 it('a 401 with any body signs out every store call without refreshing the page tag', async () => {
   const record = chartFixture();

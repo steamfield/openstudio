@@ -119,21 +119,21 @@ it('overwrites a live chart using its latest revision', async () => {
   expect((await store.get(id))?.body).toBe(serializeProject(kept));
 });
 
-it.each([
-  'deleted',
-  'purged',
-] as const)('cannot overwrite a chart that was %s in another tab', async (state) => {
-  const { store, opened } = await readyChart();
-  const session = createChartSession(store, opened, undefined, { kind: 'browser' });
-  await store.delete(id, 200);
-  if (state === 'purged') await store.purge(201);
-  const before = await store.get(id);
-  expect(await session.overwrite(titledChart('My edit'))).toEqual({
-    status: 'failed',
-    message: deletedMessage,
-  });
-  expect(await store.get(id)).toEqual(before);
-});
+it.each(['deleted', 'purged'] as const)(
+  'cannot overwrite a chart that was %s in another tab',
+  async (state) => {
+    const { store, opened } = await readyChart();
+    const session = createChartSession(store, opened, undefined, { kind: 'browser' });
+    await store.delete(id, 200);
+    if (state === 'purged') await store.purge(201);
+    const before = await store.get(id);
+    expect(await session.overwrite(titledChart('My edit'))).toEqual({
+      status: 'failed',
+      message: deletedMessage,
+    });
+    expect(await store.get(id)).toEqual(before);
+  },
+);
 
 it('checks the live revision again when a deletion races the overwrite', async () => {
   const { store, opened } = await readyChart();

@@ -49,21 +49,22 @@ function withField(key: string, value: unknown): unknown {
 }
 
 describe('project format: version 1 files', () => {
-  it.each(
-    v1Fixtures.map((fixture) => [fixture.name, fixture] as const),
-  )('reads the %s fixture as version 2', (_name, fixture) => {
-    const project = parseEnvelope(fixture.value);
-    expect(project).toMatchObject({
-      format: 'openchart-studio',
-      version: 2,
-      writtenBy: APP_VERSION,
-      source: fixture.value.source,
-    });
-    expect(project.spec).toEqual(fixture.value.spec);
-    expect(project.recipe).toEqual(stepsFromPreparation(fixture.value.preparation));
-    expect(project.chartType).toBe(deriveChartType(fixture.value.spec));
-    expect(project).not.toHaveProperty('preparation');
-  });
+  it.each(v1Fixtures.map((fixture) => [fixture.name, fixture] as const))(
+    'reads the %s fixture as version 2',
+    (_name, fixture) => {
+      const project = parseEnvelope(fixture.value);
+      expect(project).toMatchObject({
+        format: 'openchart-studio',
+        version: 2,
+        writtenBy: APP_VERSION,
+        source: fixture.value.source,
+      });
+      expect(project.spec).toEqual(fixture.value.spec);
+      expect(project.recipe).toEqual(stepsFromPreparation(fixture.value.preparation));
+      expect(project.chartType).toBe(deriveChartType(fixture.value.spec));
+      expect(project).not.toHaveProperty('preparation');
+    },
+  );
 
   it.each([
     [

@@ -25,15 +25,13 @@ test('resolves an explicit id and reads its project, revision and record', async
   });
 });
 
-test.each([
-  undefined,
-  '',
-  '../chart',
-  'x'.repeat(65),
-])('invalid or absent id is ChartNotFoundError: %s', (id) => {
-  const { context } = mcpTestApp();
-  expect(() => resolveChartId({ id }, context)).toThrow(ChartNotFoundError);
-});
+test.each([undefined, '', '../chart', 'x'.repeat(65)])(
+  'invalid or absent id is ChartNotFoundError: %s',
+  (id) => {
+    const { context } = mcpTestApp();
+    expect(() => resolveChartId({ id }, context)).toThrow(ChartNotFoundError);
+  },
+);
 
 test('missing and trashed charts are ChartNotFoundError, including deletion at zero', async () => {
   const { context, store } = mcpTestApp();
@@ -100,77 +98,79 @@ test('folder store derives its own metadata through the same save helper', async
   }
 });
 
-test.each([
-  'memory',
-  'folder',
-] as const)('%s tool records capture read and saved revisions and reset between calls', async (kind) => {
-  const folder = kind === 'folder' ? tempFolder('openstudio-mcp-record-') : null;
-  const fileStore = folder ? await createFileStore(folder, { now: () => 100 }) : undefined;
-  try {
-    const { context, records } = mcpTestApp({ store: fileStore });
-    await saveChart(context, 'chart-1', titledChart('First'), { expectedRevision: null });
-    const tool: McpTool = {
-      name: 'edit',
-      description: 'Edit a chart.',
-      inputSchema: z.strictObject({}),
-      async handler(_input, context) {
-        const { revision } = await readLiveChart(context, 'chart-1');
-        await saveChart(context, 'chart-1', titledChart('Second'), { expectedRevision: revision });
-        return textResult('Saved');
-      },
-    };
-    expect(await runTool(tool, {}, context)).toEqual(textResult('Saved'));
-    expect(
-      await runTool(
-        { ...tool, handler: async () => textResult('Unrelated') },
-        { id: 'not-read' },
-        context,
-      ),
-    ).toEqual(textResult('Unrelated'));
-    const common = {
-      level: 'info',
-      time: expect.any(String),
-      msg: 'mcp.tool',
-      event: 'mcp.tool',
-      tool: 'edit',
-      client: 'An agent',
-      outcome: 'ok',
-      durationMs: expect.any(Number),
-      imageBytes: 0,
-    };
-    expect(records).toEqual([
-      { ...common, chartId: 'chart-1', revisionBefore: 1, revisionAfter: 2, resultChars: 5 },
-      { ...common, chartId: null, revisionBefore: null, revisionAfter: null, resultChars: 9 },
-    ]);
-  } finally {
-    await fileStore?.close();
-  }
-});
-
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s client defaults create distinct chart ids', async (era) => {
-  const { client, context, store } = await mcpClient({ era });
-  try {
-    const projects = [titledChart('First'), titledChart('Second')];
-    const saved: ChartMeta[] = [];
-    for (const project of projects) {
-      saved.push(await saveChart(context, context.newId(), project, { expectedRevision: null }));
+test.each(['memory', 'folder'] as const)(
+  '%s tool records capture read and saved revisions and reset between calls',
+  async (kind) => {
+    const folder = kind === 'folder' ? tempFolder('openstudio-mcp-record-') : null;
+    const fileStore = folder ? await createFileStore(folder, { now: () => 100 }) : undefined;
+    try {
+      const { context, records } = mcpTestApp({ store: fileStore });
+      await saveChart(context, 'chart-1', titledChart('First'), { expectedRevision: null });
+      const tool: McpTool = {
+        name: 'edit',
+        description: 'Edit a chart.',
+        inputSchema: z.strictObject({}),
+        async handler(_input, context) {
+          const { revision } = await readLiveChart(context, 'chart-1');
+          await saveChart(context, 'chart-1', titledChart('Second'), {
+            expectedRevision: revision,
+          });
+          return textResult('Saved');
+        },
+      };
+      expect(await runTool(tool, {}, context)).toEqual(textResult('Saved'));
+      expect(
+        await runTool(
+          { ...tool, handler: async () => textResult('Unrelated') },
+          { id: 'not-read' },
+          context,
+        ),
+      ).toEqual(textResult('Unrelated'));
+      const common = {
+        level: 'info',
+        time: expect.any(String),
+        msg: 'mcp.tool',
+        event: 'mcp.tool',
+        tool: 'edit',
+        client: 'An agent',
+        outcome: 'ok',
+        durationMs: expect.any(Number),
+        imageBytes: 0,
+      };
+      expect(records).toEqual([
+        { ...common, chartId: 'chart-1', revisionBefore: 1, revisionAfter: 2, resultChars: 5 },
+        { ...common, chartId: null, revisionBefore: null, revisionAfter: null, resultChars: 9 },
+      ]);
+    } finally {
+      await fileStore?.close();
     }
-    expect(saved).toEqual(
-      projects.map((project, index) => ({
-        ...deriveMeta(`chart-${index + 1}`, serializeProject(project), null, 100),
-        revision: 1,
-      })),
-    );
-    expect(await Promise.all(['chart-1', 'chart-2'].map((id) => store.get(id)))).toEqual(
-      projects.map((project, index) => ({ meta: saved[index], body: serializeProject(project) })),
-    );
-  } finally {
-    await client.close();
-  }
-});
+  },
+);
+
+test.each(['modern', 'legacy'] as const)(
+  '%s client defaults create distinct chart ids',
+  async (era) => {
+    const { client, context, store } = await mcpClient({ era });
+    try {
+      const projects = [titledChart('First'), titledChart('Second')];
+      const saved: ChartMeta[] = [];
+      for (const project of projects) {
+        saved.push(await saveChart(context, context.newId(), project, { expectedRevision: null }));
+      }
+      expect(saved).toEqual(
+        projects.map((project, index) => ({
+          ...deriveMeta(`chart-${index + 1}`, serializeProject(project), null, 100),
+          revision: 1,
+        })),
+      );
+      expect(await Promise.all(['chart-1', 'chart-2'].map((id) => store.get(id)))).toEqual(
+        projects.map((project, index) => ({ meta: saved[index], body: serializeProject(project) })),
+      );
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 test('client forwards an injected store, clock and id factory', async () => {
   const store = createMemoryStore();

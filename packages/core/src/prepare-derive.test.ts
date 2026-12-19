@@ -411,20 +411,20 @@ it('prepares all 250 selected monthly rows from 945 rows and ships exactly their
   );
 });
 
-it.each([
-  'edit',
-  'remove',
-])('refuses a derive collision introduced by an earlier summary %s', (change) => {
-  const cost: RecipeStep = {
-    ...double,
-    transform: { calculate: { op: '*', field: 'Revenue', value: 2 }, as: 'Cost' },
-  };
-  const good = prepareProject(table, [summary, cost]);
-  const recipe = change === 'edit' ? [{ ...summary, groupby: ['Region', 'Cost'] }, cost] : [cost];
-  const run = () => prepareProject(good, recipe);
-  expect(run).toThrow(ProjectFormatError);
-  expect(run).toThrow(new ProjectFormatError('Cost is already a column. Choose another name.'));
-});
+it.each(['edit', 'remove'])(
+  'refuses a derive collision introduced by an earlier summary %s',
+  (change) => {
+    const cost: RecipeStep = {
+      ...double,
+      transform: { calculate: { op: '*', field: 'Revenue', value: 2 }, as: 'Cost' },
+    };
+    const good = prepareProject(table, [summary, cost]);
+    const recipe = change === 'edit' ? [{ ...summary, groupby: ['Region', 'Cost'] }, cost] : [cost];
+    const run = () => prepareProject(good, recipe);
+    expect(run).toThrow(ProjectFormatError);
+    expect(run).toThrow(new ProjectFormatError('Cost is already a column. Choose another name.'));
+  },
+);
 
 it('keeps text lag output metadata and values through preparation', () => {
   const step: RecipeStep = {

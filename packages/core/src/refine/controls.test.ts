@@ -47,12 +47,13 @@ describe('Refine declarations', () => {
       expect(refineOf(refineProject(type).spec).map(({ section }) => section)).toEqual(sections);
     }
   });
-  it.each(
-    CHART_TYPE_METADATA.filter(({ id }) => id !== 'table'),
-  )('builds the $id fixture as its own derived type', ({ id }) => {
-    if (id === 'table') throw new Error('Expected a chart fixture.');
-    expect(deriveChartType(refineProject(id).spec)).toBe(id);
-  });
+  it.each(CHART_TYPE_METADATA.filter(({ id }) => id !== 'table'))(
+    'builds the $id fixture as its own derived type',
+    ({ id }) => {
+      if (id === 'table') throw new Error('Expected a chart fixture.');
+      expect(deriveChartType(refineProject(id).spec)).toBe(id);
+    },
+  );
   it('names every declared setting', () => {
     for (const { refine } of CHART_TYPE_METADATA)
       for (const { operations } of refine)

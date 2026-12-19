@@ -34,16 +34,14 @@ it.each<[EncodingChannel['scale'], { min?: number; max?: number } | undefined]>(
   expect(authoredDomainOf({ field: 'value', type: 'quantitative', scale })).toEqual(expected);
 });
 
-it.each([
-  undefined,
-  null,
-  false,
-  { title: 'Value', grid: true },
-] as const)('reads axis options %j', (axis) => {
-  expect(axisConfigOf({ field: 'value', type: 'quantitative', axis })).toEqual(
-    typeof axis === 'object' && axis ? axis : {},
-  );
-});
+it.each([undefined, null, false, { title: 'Value', grid: true }] as const)(
+  'reads axis options %j',
+  (axis) => {
+    expect(axisConfigOf({ field: 'value', type: 'quantitative', axis })).toEqual(
+      typeof axis === 'object' && axis ? axis : {},
+    );
+  },
+);
 
 function withLabels(endpointLabels: ChartSpec['endpointLabels']): ChartSpec {
   return { ...revenueSpec, endpointLabels };

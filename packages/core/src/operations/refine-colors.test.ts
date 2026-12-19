@@ -202,7 +202,8 @@ describe('highlight', () => {
       'colors.setHighlight',
       { values: ['Zeta'] },
       `There is no Zeta ${noun} in this chart.`,
-    ));
+    ),
+  );
   it('requires a series or categorical category field', () => {
     const start = refineProject('point');
     const spec = chart(start);
@@ -217,23 +218,23 @@ describe('highlight', () => {
 });
 
 describe('per-category colors and guards', () => {
-  it.each([
-    'bar',
-    'column',
-  ] as const)('colors a %s category using the compiled palette for others', (type) => {
-    const start = refineProject(type);
-    expectEdit(
-      start,
-      { name: 'colors.setSeriesColor', input: { ref: 'series:Acme', color: '#d9622b' } },
-      colored(start, {
-        field: 'company',
-        type: 'nominal',
-        legend: null,
-        scale: { domain: ['Acme', 'Beta', 'Core'], range: ['#d9622b', '#b08652', '#06593f'] },
-      }),
-      `Set the Acme ${type} color to #d9622b`,
-    );
-  });
+  it.each(['bar', 'column'] as const)(
+    'colors a %s category using the compiled palette for others',
+    (type) => {
+      const start = refineProject(type);
+      expectEdit(
+        start,
+        { name: 'colors.setSeriesColor', input: { ref: 'series:Acme', color: '#d9622b' } },
+        colored(start, {
+          field: 'company',
+          type: 'nominal',
+          legend: null,
+          scale: { domain: ['Acme', 'Beta', 'Core'], range: ['#d9622b', '#b08652', '#06593f'] },
+        }),
+        `Set the Acme ${type} color to #d9622b`,
+      );
+    },
+  );
   it('keeps series wording on a line', () => {
     expectEdit(
       line,
@@ -266,7 +267,8 @@ describe('per-category colors and guards', () => {
       'Highlight does not apply to a histogram.',
     ],
   ] as const)('guards %s / %s', (type, name, input, message) =>
-    refusal(refineProject(type), name, input, message));
+    refusal(refineProject(type), name, input, message),
+  );
 });
 
 describe('color readers', () => {

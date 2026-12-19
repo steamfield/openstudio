@@ -113,22 +113,21 @@ test.each([30, 90])('%i days persists its expiration and shows the calendar date
   ).toEqual([`Expiring tokenCreated just nowNever usedExpires ${date}Revoke`]);
 });
 
-test.each([
-  '',
-  'x'.repeat(61),
-  '   ',
-])('invalid token name %j shows the server refusal under Name without creating a token', async (value) => {
-  const server = await accountsServer();
-  const { dialog } = await openTokens();
-  const name = dialog.getByRole('textbox', { name: 'Name', exact: true });
-  await name.fill(value);
-  await dialog.getByRole('button', { name: 'Create token', exact: true }).click();
-  const message = 'Name the token with 1 to 60 characters, such as "Claude on my laptop".';
-  await expect.element(dialog.getByRole('alert')).toHaveTextContent(message);
-  await expect.element(name).toHaveAccessibleDescription(message);
-  await expect.element(name).toHaveValue(value);
-  expect(await (await server.request('/me/tokens')).json()).toEqual([]);
-});
+test.each(['', 'x'.repeat(61), '   '])(
+  'invalid token name %j shows the server refusal under Name without creating a token',
+  async (value) => {
+    const server = await accountsServer();
+    const { dialog } = await openTokens();
+    const name = dialog.getByRole('textbox', { name: 'Name', exact: true });
+    await name.fill(value);
+    await dialog.getByRole('button', { name: 'Create token', exact: true }).click();
+    const message = 'Name the token with 1 to 60 characters, such as "Claude on my laptop".';
+    await expect.element(dialog.getByRole('alert')).toHaveTextContent(message);
+    await expect.element(name).toHaveAccessibleDescription(message);
+    await expect.element(name).toHaveValue(value);
+    expect(await (await server.request('/me/tokens')).json()).toEqual([]);
+  },
+);
 
 test('Revoke removes the token from the list and the server', async () => {
   const server = await accountsServer();

@@ -105,7 +105,10 @@ describe('regions the projection leaves out', () => {
     // leaves out on purpose.
     const withTexas = warnings.map((warning) =>
       warning.code === 'NULL_PROJECTION'
-        ? { ...warning, context: { features: [...(warning.context?.features as []), 'Texas'] } }
+        ? {
+            ...warning,
+            context: { features: [...((warning.context?.features ?? []) as []), 'Texas'] },
+          }
         : warning,
     );
     expect(withTexas.find(({ code }) => code === 'NULL_PROJECTION')?.context?.features).toEqual([

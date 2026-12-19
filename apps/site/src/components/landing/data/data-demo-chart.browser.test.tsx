@@ -192,17 +192,17 @@ describe('the data demo', () => {
   test.each([
     { width: 375, chartWidth: 301 },
     { width: 360, chartWidth: 286 },
-  ])('fits the still inside the tight phone paper at $width pixels', async ({
-    width,
-    chartWidth,
-  }) => {
-    await page.viewport(width, 812);
-    const server = showServerRender('Tight phone paper');
-    expect(chartSize(server)).toEqual({
-      width: expect.closeTo(chartWidth, 1),
-      height: 400,
-    });
-  });
+  ])(
+    'fits the still inside the tight phone paper at $width pixels',
+    async ({ width, chartWidth }) => {
+      await page.viewport(width, 812);
+      const server = showServerRender('Tight phone paper');
+      expect(chartSize(server)).toEqual({
+        width: expect.closeTo(chartWidth, 1),
+        height: 400,
+      });
+    },
+  );
 
   test('keeps the phone still and live drawing in the same box across 40rem', async () => {
     await page.viewport(375, 667);

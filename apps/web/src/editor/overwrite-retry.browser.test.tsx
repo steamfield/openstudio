@@ -123,39 +123,39 @@ async function stoppedOverwrite(signedOut = true) {
   return { server, studio, id, initial, conflicting, notice, network };
 }
 
-test.each([
-  'autosave',
-  'reconnect',
-] as const)('a stopped overwrite retried by %s refuses a newer member revision', async (retry) => {
-  const { server, studio, id, initial, conflicting, notice, network } = await stoppedOverwrite();
-  const bea = await server.signIn(server.accounts.member.email);
-  const outside = retitled(initial, 'Bea saved a newer revision');
-  const written = await server.request(`/charts/${id}`, {
-    method: 'PUT',
-    headers: {
-      'X-OpenStudio-Token': bea.token,
-      'If-Match': `"${conflicting.revision}"`,
-      'Content-Type': 'text/plain',
-    },
-    body: serializeProject(outside),
-  });
-  expect(written.status).toBe(200);
-  const { updatedAt } = await written.json();
-  const conflictText = `Bea changed this chart at ${new Intl.DateTimeFormat(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(updatedAt)}.Load the newer versionKeep this tab's version`;
-  await server.signIn(server.accounts.admin.email);
-  if (retry === 'reconnect') network.reconnect.resolve();
-  else window.dispatchEvent(new PageTransitionEvent('pagehide'));
-  await expect.element(notice.getByRole('status')).not.toBeInTheDocument();
-  await expect.element(notice.getByRole('alert')).toHaveTextContent(conflictText);
-  expect((await notice.getByRole('alert').findElement()).textContent).toBe(conflictText);
-  await expect.element(saveStatus(studio)).toHaveTextContent('Not saved');
-  const stored = await server.request(`/charts/${id}`);
-  expect(stored.status).toBe(200);
-  expect(parseProject((await stored.json()).body)).toEqual(outside);
-});
+test.each(['autosave', 'reconnect'] as const)(
+  'a stopped overwrite retried by %s refuses a newer member revision',
+  async (retry) => {
+    const { server, studio, id, initial, conflicting, notice, network } = await stoppedOverwrite();
+    const bea = await server.signIn(server.accounts.member.email);
+    const outside = retitled(initial, 'Bea saved a newer revision');
+    const written = await server.request(`/charts/${id}`, {
+      method: 'PUT',
+      headers: {
+        'X-OpenStudio-Token': bea.token,
+        'If-Match': `"${conflicting.revision}"`,
+        'Content-Type': 'text/plain',
+      },
+      body: serializeProject(outside),
+    });
+    expect(written.status).toBe(200);
+    const { updatedAt } = await written.json();
+    const conflictText = `Bea changed this chart at ${new Intl.DateTimeFormat(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(updatedAt)}.Load the newer versionKeep this tab's version`;
+    await server.signIn(server.accounts.admin.email);
+    if (retry === 'reconnect') network.reconnect.resolve();
+    else window.dispatchEvent(new PageTransitionEvent('pagehide'));
+    await expect.element(notice.getByRole('status')).not.toBeInTheDocument();
+    await expect.element(notice.getByRole('alert')).toHaveTextContent(conflictText);
+    expect((await notice.getByRole('alert').findElement()).textContent).toBe(conflictText);
+    await expect.element(saveStatus(studio)).toHaveTextContent('Not saved');
+    const stored = await server.request(`/charts/${id}`);
+    expect(stored.status).toBe(200);
+    expect(parseProject((await stored.json()).body)).toEqual(outside);
+  },
+);
 
 test('pagehide and a hidden tab share one pending overwrite of an unchanged draft', async () => {
   const { server, studio, id, initial, conflicting, network } = await stoppedOverwrite(false);

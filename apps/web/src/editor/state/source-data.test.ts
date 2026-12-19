@@ -108,13 +108,13 @@ it('undo back to the waiting project never restores the retired data request', (
   });
 });
 
-it.each([
-  'waiting',
-  'populated',
-])('an unchanged consistent %s state keeps its reference', (kind) => {
-  const start = kind === 'waiting' ? waitingState() : initialEditorState();
-  expect(editorReducer(start, { type: 'editGroupClosed' })).toBe(start);
-});
+it.each(['waiting', 'populated'])(
+  'an unchanged consistent %s state keeps its reference',
+  (kind) => {
+    const start = kind === 'waiting' ? waitingState() : initialEditorState();
+    expect(editorReducer(start, { type: 'editGroupClosed' })).toBe(start);
+  },
+);
 
 it('a viewer reopening a populated chart retires its pending request', () => {
   const start = editorReducer(waitingState(), { type: 'chartLockLost' });
@@ -133,34 +133,37 @@ it('a viewer reopening a populated chart retires its pending request', () => {
 it.each<[EditorState['access'], FindDataRequest | null]>([
   ['owner', null],
   ['viewer', request],
-])('a chart still waiting for data, reopened as %s, keeps its request only for a viewer', (access, kept) => {
-  const start = { ...waitingState(), access };
-  const project = pendingTableProject(request.summary.name);
-  const next = editorReducer(start, { type: 'chartOpened', project, revision: 2 });
-  expect(next.history.present).toBe(project);
-  expect(next.findDataRequest).toEqual(kept);
-});
+])(
+  'a chart still waiting for data, reopened as %s, keeps its request only for a viewer',
+  (access, kept) => {
+    const start = { ...waitingState(), access };
+    const project = pendingTableProject(request.summary.name);
+    const next = editorReducer(start, { type: 'chartOpened', project, revision: 2 });
+    expect(next.history.present).toBe(project);
+    expect(next.findDataRequest).toEqual(kept);
+  },
+);
 
-it.each<EditorState['access']>([
-  'owner',
-  'viewer',
-])('an outside chart change supplying columns retires the request for an %s', (access) => {
-  const start = { ...waitingState(), access };
-  const project = pastedProject(
-    dataTable([
-      { State: 'Illinois', Rent: 1200 },
-      { State: 'Iowa', Rent: 900 },
-    ]),
-  );
-  const action: EditorAction = {
-    type: 'outsideChartChanged',
-    base: start.history.present,
-    project,
-  };
-  expect(editorReducer(start, action)).toEqual(
-    editorReducer({ ...start, findDataRequest: null }, action),
-  );
-});
+it.each<EditorState['access']>(['owner', 'viewer'])(
+  'an outside chart change supplying columns retires the request for an %s',
+  (access) => {
+    const start = { ...waitingState(), access };
+    const project = pastedProject(
+      dataTable([
+        { State: 'Illinois', Rent: 1200 },
+        { State: 'Iowa', Rent: 900 },
+      ]),
+    );
+    const action: EditorAction = {
+      type: 'outsideChartChanged',
+      base: start.history.present,
+      project,
+    };
+    expect(editorReducer(start, action)).toEqual(
+      editorReducer({ ...start, findDataRequest: null }, action),
+    );
+  },
+);
 
 it('redo supplying columns retires a request made on the empty project', () => {
   const start = waitingState();

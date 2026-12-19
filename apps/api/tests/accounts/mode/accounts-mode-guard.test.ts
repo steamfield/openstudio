@@ -161,29 +161,25 @@ test('a member passes the guard and the admin route refuses them with forbidden'
   ]);
 });
 
-test.each([
-  'missing',
-  'bad',
-  'expired',
-  'other scheme',
-  'session cookie',
-  'shared bearer',
-])('MCP refuses %s credentials', async (kind) => {
-  const headers = new Headers({ 'content-type': 'application/json' });
-  if (kind === 'bad') headers.set('authorization', 'Bearer wrong');
-  if (kind === 'other scheme') headers.set('authorization', 'Basic nonsense');
-  if (kind === 'session cookie') headers.set('cookie', browser.cookie);
-  if (kind === 'shared bearer') headers.set('authorization', 'Bearer old-shared-token');
-  if (kind === 'expired') {
-    const issued = createAgentToken(
-      deps.db,
-      { userId: browser.member.id, name: 'expired', expiresAt: 1 },
-      deps.clock,
-    );
-    headers.set('authorization', `Bearer ${issued.token}`);
-  }
-  await refusal(await request('/mcp', { method: 'POST', headers, body: '{}' }), 'signed_out');
-});
+test.each(['missing', 'bad', 'expired', 'other scheme', 'session cookie', 'shared bearer'])(
+  'MCP refuses %s credentials',
+  async (kind) => {
+    const headers = new Headers({ 'content-type': 'application/json' });
+    if (kind === 'bad') headers.set('authorization', 'Bearer wrong');
+    if (kind === 'other scheme') headers.set('authorization', 'Basic nonsense');
+    if (kind === 'session cookie') headers.set('cookie', browser.cookie);
+    if (kind === 'shared bearer') headers.set('authorization', 'Bearer old-shared-token');
+    if (kind === 'expired') {
+      const issued = createAgentToken(
+        deps.db,
+        { userId: browser.member.id, name: 'expired', expiresAt: 1 },
+        deps.clock,
+      );
+      headers.set('authorization', `Bearer ${issued.token}`);
+    }
+    await refusal(await request('/mcp', { method: 'POST', headers, body: '{}' }), 'signed_out');
+  },
+);
 
 test('MCP with a valid agent bearer runs tools/list', async () => {
   const issued = createAgentToken(
@@ -236,37 +232,37 @@ test('repeated bad API tokens never lock an address out', async () => {
   expect([response.status, await response.json()]).toEqual([200, { charts: [], misnamed: [] }]);
 });
 
-test.each([
-  'signed-in POST without Content-Length',
-  'agent GET on an MCP miss',
-])('%s returns the 404 envelope without an error log', async (kind) => {
-  const headers = new Headers();
-  let path = '/charts/x';
-  let method = 'POST';
-  if (kind === 'signed-in POST without Content-Length') headers.set('cookie', browser.cookie);
-  else {
-    const issued = createAgentToken(
-      deps.db,
-      { userId: browser.member.id, name: 'miss', expiresAt: null },
-      deps.clock,
-    );
-    headers.set('authorization', `Bearer ${issued.token}`);
-    path = '/mcp/x';
-    method = 'GET';
-  }
-  const start = records.length;
-  const response = await request(path, {
-    method,
-    headers,
-    ...(method === 'POST' ? { body: 'body with no length header' } : {}),
-  });
-  expect([
-    response.status,
-    ErrorEnvelope.parse(await response.json()),
-    records.slice(start).filter((record) => record.level === 'error'),
-  ]).toEqual([
-    404,
-    { error: { code: 'not_found', message: 'Resource not found.', requestId: 'guard-test' } },
-    [],
-  ]);
-});
+test.each(['signed-in POST without Content-Length', 'agent GET on an MCP miss'])(
+  '%s returns the 404 envelope without an error log',
+  async (kind) => {
+    const headers = new Headers();
+    let path = '/charts/x';
+    let method = 'POST';
+    if (kind === 'signed-in POST without Content-Length') headers.set('cookie', browser.cookie);
+    else {
+      const issued = createAgentToken(
+        deps.db,
+        { userId: browser.member.id, name: 'miss', expiresAt: null },
+        deps.clock,
+      );
+      headers.set('authorization', `Bearer ${issued.token}`);
+      path = '/mcp/x';
+      method = 'GET';
+    }
+    const start = records.length;
+    const response = await request(path, {
+      method,
+      headers,
+      ...(method === 'POST' ? { body: 'body with no length header' } : {}),
+    });
+    expect([
+      response.status,
+      ErrorEnvelope.parse(await response.json()),
+      records.slice(start).filter((record) => record.level === 'error'),
+    ]).toEqual([
+      404,
+      { error: { code: 'not_found', message: 'Resource not found.', requestId: 'guard-test' } },
+      [],
+    ]);
+  },
+);

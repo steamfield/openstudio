@@ -102,28 +102,27 @@ it('checks revisions and create-only preconditions, returning the complete curre
   });
 });
 
-it.each([
-  'missing',
-  'live',
-  'deleted',
-])('If-Match wildcard unconditionally writes a %s chart while retaining its deletion state', async (state) => {
-  const { app, store } = testApp({ now: () => 1000 });
-  if (state !== 'missing') await app.request(path, put({ 'If-None-Match': '*' }));
-  if (state === 'deleted') await store.delete('chart-1', 500);
-  const previous = await store.getMeta('chart-1');
-  const revised = chartFixture('chart-1', { title: 'Replacement' }).body;
-  const response = await app.request(path, put({ 'If-Match': '*' }, revised));
-  const meta = {
-    ...deriveMeta('chart-1', revised, previous, 1000),
-    revision: (previous?.revision ?? 0) + 1,
-    ...(state === 'deleted' ? { deletedAt: 500 } : {}),
-  };
-  expect([response.status, await response.json(), await store.get('chart-1')]).toEqual([
-    200,
-    meta,
-    { meta, body: revised },
-  ]);
-});
+it.each(['missing', 'live', 'deleted'])(
+  'If-Match wildcard unconditionally writes a %s chart while retaining its deletion state',
+  async (state) => {
+    const { app, store } = testApp({ now: () => 1000 });
+    if (state !== 'missing') await app.request(path, put({ 'If-None-Match': '*' }));
+    if (state === 'deleted') await store.delete('chart-1', 500);
+    const previous = await store.getMeta('chart-1');
+    const revised = chartFixture('chart-1', { title: 'Replacement' }).body;
+    const response = await app.request(path, put({ 'If-Match': '*' }, revised));
+    const meta = {
+      ...deriveMeta('chart-1', revised, previous, 1000),
+      revision: (previous?.revision ?? 0) + 1,
+      ...(state === 'deleted' ? { deletedAt: 500 } : {}),
+    };
+    expect([response.status, await response.json(), await store.get('chart-1')]).toEqual([
+      200,
+      meta,
+      { meta, body: revised },
+    ]);
+  },
+);
 
 it.each([
   ['', 'This is not a valid Studio project.'],
@@ -136,38 +135,41 @@ it.each([
     JSON.stringify({ format: 'openchart-studio', version: 6 }),
     'Saved by a newer OpenStudio. Update this install to open it.',
   ],
-])('invalid raw project %j is 422 before any store access and leaves the old record intact', async (invalid, expectedMessage) => {
-  const memory = createMemoryStore();
-  const meta = await memory.put(chartFixture());
-  const original = await memory.get(meta.id);
-  const forbidden = () => {
-    throw new Error('Parsing must precede store access');
-  };
-  const { app } = testApp({ store: { ...memory, getMeta: forbidden, put: forbidden } });
-  const response = await app.request(path, put({}, invalid));
-  expect(response.status).toBe(422);
-  const error = ErrorEnvelope.parse(await response.json());
-  expect(error).toEqual({
-    error: {
-      code: 'unprocessable',
-      message: expectedMessage,
-      requestId: response.headers.get('x-request-id') ?? '',
-    },
-  });
-  expect(await memory.get(meta.id)).toEqual(original);
-});
+])(
+  'invalid raw project %j is 422 before any store access and leaves the old record intact',
+  async (invalid, expectedMessage) => {
+    const memory = createMemoryStore();
+    const meta = await memory.put(chartFixture());
+    const original = await memory.get(meta.id);
+    const forbidden = () => {
+      throw new Error('Parsing must precede store access');
+    };
+    const { app } = testApp({ store: { ...memory, getMeta: forbidden, put: forbidden } });
+    const response = await app.request(path, put({}, invalid));
+    expect(response.status).toBe(422);
+    const error = ErrorEnvelope.parse(await response.json());
+    expect(error).toEqual({
+      error: {
+        code: 'unprocessable',
+        message: expectedMessage,
+        requestId: response.headers.get('x-request-id') ?? '',
+      },
+    });
+    expect(await memory.get(meta.id)).toEqual(original);
+  },
+);
 
-it.each([
-  MAX_PROJECT_BYTES + 1,
-  MAX_PROJECT_BYTES + 65_537,
-])('refuses %i bytes with the same 413 sentence and no stored chart', async (bytes) => {
-  const { app, store } = testApp();
-  await failure(await app.request(path, put({}, 'x'.repeat(bytes))), 413, {
-    code: 'payload_too_large',
-    message: 'Choose a Studio project smaller than 20 MB.',
-  });
-  expect(await store.list({ includeDeleted: true })).toEqual([]);
-});
+it.each([MAX_PROJECT_BYTES + 1, MAX_PROJECT_BYTES + 65_537])(
+  'refuses %i bytes with the same 413 sentence and no stored chart',
+  async (bytes) => {
+    const { app, store } = testApp();
+    await failure(await app.request(path, put({}, 'x'.repeat(bytes))), 413, {
+      code: 'payload_too_large',
+      message: 'Choose a Studio project smaller than 20 MB.',
+    });
+    expect(await store.list({ includeDeleted: true })).toEqual([]);
+  },
+);
 
 it('lists misnamed files separately and includes deleted charts only when requested', async () => {
   const store = {
@@ -299,44 +301,45 @@ it.each([
   { 'If-Match': '"9007199254740992"' },
   { 'If-None-Match': '"1"' },
   { 'If-Match': '"1"', 'If-None-Match': '*' },
-] satisfies HeadersInit[])('malformed preconditions %j are 400 without writing', async (headers) => {
-  const { app, store } = testApp();
-  await failure(await app.request(path, put(headers)), 400, {
-    code: 'bad_request',
-    message: 'Invalid request.',
-  });
-  expect(await store.list()).toEqual([]);
-});
+] satisfies HeadersInit[])(
+  'malformed preconditions %j are 400 without writing',
+  async (headers) => {
+    const { app, store } = testApp();
+    await failure(await app.request(path, put(headers)), 400, {
+      code: 'bad_request',
+      message: 'Invalid request.',
+    });
+    expect(await store.list()).toEqual([]);
+  },
+);
 
-it.each([
-  'put',
-  'delete',
-  'restore',
-  'purge',
-])('reports a full store during %s with the 507 envelope', async (operation) => {
-  const store = createMemoryStore();
-  await store.put(chartFixture());
-  await store.delete('chart-1', 1);
-  const full = () => {
-    throw new StoreFullError('Disk is full.');
-  };
-  const { app } = testApp({
-    store: { ...store, put: full, delete: full, restore: full, purge: full },
-  });
-  let response: Response;
-  if (operation === 'put') response = await app.request(path, put({ 'If-Match': '*' }));
-  else if (operation === 'purge')
-    response = await app.request('/_studio/v1/purge', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: '{"before":2}',
+it.each(['put', 'delete', 'restore', 'purge'])(
+  'reports a full store during %s with the 507 envelope',
+  async (operation) => {
+    const store = createMemoryStore();
+    await store.put(chartFixture());
+    await store.delete('chart-1', 1);
+    const full = () => {
+      throw new StoreFullError('Disk is full.');
+    };
+    const { app } = testApp({
+      store: { ...store, put: full, delete: full, restore: full, purge: full },
     });
-  else
-    response = await app.request(`${path}${operation === 'delete' ? '?at=2' : '/restore'}`, {
-      method: operation === 'delete' ? 'DELETE' : 'POST',
-    });
-  await failure(response, 507, { code: 'insufficient_storage', message: 'Disk is full.' });
-});
+    let response: Response;
+    if (operation === 'put') response = await app.request(path, put({ 'If-Match': '*' }));
+    else if (operation === 'purge')
+      response = await app.request('/_studio/v1/purge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{"before":2}',
+      });
+    else
+      response = await app.request(`${path}${operation === 'delete' ? '?at=2' : '/restore'}`, {
+        method: operation === 'delete' ? 'DELETE' : 'POST',
+      });
+    await failure(response, 507, { code: 'insufficient_storage', message: 'Disk is full.' });
+  },
+);
 
 it('carries a store size refusal through the same 413 envelope', async () => {
   const { app } = testApp({

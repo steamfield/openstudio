@@ -48,24 +48,24 @@ test('View JSON commits the typed name and opens the portable JSON document', as
     .toHaveAccessibleName('Revenue leaders, document menu');
 });
 
-test.each([
-  'from Name',
-  'after tabbing away from Name',
-])('Escape %s discards the name and returns focus to the document menu trigger', async (from) => {
-  const studio = await renderStudio();
-  const menu = await typeDocumentName(studio, 'Discarded title');
-  if (from.startsWith('after')) {
-    await studio.userEvent.tab();
-    await expect
-      .element(menu.getByRole('textbox', { name: 'Name', exact: true }))
-      .not.toHaveFocus();
-  }
-  await studio.userEvent.keyboard('{Escape}');
-  await expect.element(menu).not.toBeInTheDocument();
-  const trigger = documentTrigger(studio);
-  await expect.element(trigger).toHaveAccessibleName(`${SAMPLE_TITLE}, document menu`);
-  await expect.element(trigger).toHaveFocus();
-});
+test.each(['from Name', 'after tabbing away from Name'])(
+  'Escape %s discards the name and returns focus to the document menu trigger',
+  async (from) => {
+    const studio = await renderStudio();
+    const menu = await typeDocumentName(studio, 'Discarded title');
+    if (from.startsWith('after')) {
+      await studio.userEvent.tab();
+      await expect
+        .element(menu.getByRole('textbox', { name: 'Name', exact: true }))
+        .not.toHaveFocus();
+    }
+    await studio.userEvent.keyboard('{Escape}');
+    await expect.element(menu).not.toBeInTheDocument();
+    const trigger = documentTrigger(studio);
+    await expect.element(trigger).toHaveAccessibleName(`${SAMPLE_TITLE}, document menu`);
+    await expect.element(trigger).toHaveFocus();
+  },
+);
 
 test('Download project hands the named project to the browser', async () => {
   const studio = await renderStudio();

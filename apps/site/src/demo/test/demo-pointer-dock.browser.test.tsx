@@ -34,37 +34,37 @@ afterEach(() => {
 });
 
 describe('touch playback and captions', () => {
-  test.each([
-    true,
-    false,
-  ])('docked %s lets the stage decide when to play only while docked', async (docked) => {
-    browserMatches(COARSE_POINTER_QUERY, true);
-    holdClock();
-    await render(<Fixture label="Docked" docked={docked} />);
-    const region = island('Docked');
-    await expect.element(control(region, 'Pause demo')).toBeVisible();
-    await whenInViewport(region.element(), true);
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
-    await vi.advanceTimersByTimeAsync(2000);
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
-    if (docked) {
-      expect(seen(region)).toEqual(view(START));
-      expect(region.getByText('Player: waiting').query()).not.toBeNull();
-      const stage = region.getByRole('region', { name: 'Stage' }).element();
-      expect(stage.getBoundingClientRect().top).toBeGreaterThan(window.innerHeight);
-      stage.scrollIntoView({ block: 'center' });
-    }
-    await expect
-      .poll(async () => {
-        await vi.advanceTimersByTimeAsync(500);
-        return control(region, 'Replay demo').query() !== null;
-      })
-      .toBe(true);
-    await expect.element(control(region, 'Replay demo')).toBeVisible();
-    expect(seen(region)).toEqual(view(END));
-  });
+  test.each([true, false])(
+    'docked %s lets the stage decide when to play only while docked',
+    async (docked) => {
+      browserMatches(COARSE_POINTER_QUERY, true);
+      holdClock();
+      await render(<Fixture label="Docked" docked={docked} />);
+      const region = island('Docked');
+      await expect.element(control(region, 'Pause demo')).toBeVisible();
+      await whenInViewport(region.element(), true);
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      await vi.advanceTimersByTimeAsync(2000);
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      if (docked) {
+        expect(seen(region)).toEqual(view(START));
+        expect(region.getByText('Player: waiting').query()).not.toBeNull();
+        const stage = region.getByRole('region', { name: 'Stage' }).element();
+        expect(stage.getBoundingClientRect().top).toBeGreaterThan(window.innerHeight);
+        stage.scrollIntoView({ block: 'center' });
+      }
+      await expect
+        .poll(async () => {
+          await vi.advanceTimersByTimeAsync(500);
+          return control(region, 'Replay demo').query() !== null;
+        })
+        .toBe(true);
+      await expect.element(control(region, 'Replay demo')).toBeVisible();
+      expect(seen(region)).toEqual(view(END));
+    },
+  );
 
   test('an unmeasured dock with no stage holds its end state without controls or a warning', async () => {
     browserMatches(COARSE_POINTER_QUERY, true);

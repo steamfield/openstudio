@@ -49,24 +49,23 @@ test('mounts the responsive snippet with its title and resolves relative folder 
   expect(frames.map((frame) => frame.style.height)).toEqual(['430px', '']);
 });
 
-test.each([
-  '',
-  '   ',
-  '/chart#details',
-])('refuses folder value %j with one named error and leaves its host untouched', (value) => {
-  const host = document.createElement('div');
-  host.dataset.openstudio = value;
-  host.title = 'Unavailable chart';
-  document.body.append(host);
-  onTestFinished(() => host.remove());
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-  onTestFinished(() => log.mockRestore());
-  onTestFinished(loadEmbeds());
-  expect(host.outerHTML).toBe(`<div data-openstudio="${value}" title="Unavailable chart"></div>`);
-  expect(log.mock.calls).toEqual([
-    [`OpenStudio embed: invalid folder URL ${JSON.stringify(value)}.`, expect.any(Error)],
-  ]);
-});
+test.each(['', '   ', '/chart#details'])(
+  'refuses folder value %j with one named error and leaves its host untouched',
+  (value) => {
+    const host = document.createElement('div');
+    host.dataset.openstudio = value;
+    host.title = 'Unavailable chart';
+    document.body.append(host);
+    onTestFinished(() => host.remove());
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => log.mockRestore());
+    onTestFinished(loadEmbeds());
+    expect(host.outerHTML).toBe(`<div data-openstudio="${value}" title="Unavailable chart"></div>`);
+    expect(log.mock.calls).toEqual([
+      [`OpenStudio embed: invalid folder URL ${JSON.stringify(value)}.`, expect.any(Error)],
+    ]);
+  },
+);
 
 test('accepts only finite positive bounded heights from the matching frame and cleanup stops resizing', () => {
   const { frames, stop } = hosts();

@@ -271,51 +271,48 @@ test('empty and whitespace public-data searches stay on the page without a reque
   expect(api.requests).toEqual([]);
 });
 
-test.each(
-  referencePatterns,
-)('sample "$title" has a drawing and opens its themed project by keyboard', async ({
-  title,
-  description,
-  spec,
-}) => {
-  const index = referencePatterns.findIndex((sample) => sample.title === title);
-  const theme = builtInTheme('broadsheet');
-  if (!theme) throw new Error('Expected Broadsheet.');
-  const studio = await renderStudio({ hash: '#/new', themes: { defaultId: theme.id } });
-  const samples = studio.getByRole('list', { name: 'Try a sample' });
-  expect(
-    samples
-      .getByRole('listitem')
-      .elements()
-      .map((tile) => tile.textContent),
-  ).toEqual(referencePatterns.map((sample) => `${sample.title}${sample.description}`));
-  const tile = samples.getByRole('button', { name: title, exact: true });
-  await expect.element(tile.getByRole('img', { name: `${title} preview` })).toBeVisible();
-  await expect.element(tile.getByText(description, { exact: true })).toBeVisible();
-  const lastExample = studio.getByRole('button', { name: EXAMPLE_SEARCHES[2], exact: true });
-  (await lastExample.findElement()).focus();
-  for (let n = 0; n <= index; n++) await studio.userEvent.tab();
-  await expect.element(tile).toHaveFocus();
-  await studio.userEvent.keyboard('{Enter}');
-  await expect
-    .element(
-      studio.getByRole('button', { name: `${spec.chrome?.title}, document menu`, exact: true }),
-    )
-    .toBeVisible();
-  const route = parseAppRoute(location.hash);
-  if (route.name !== 'chart') throw new Error('Expected the sample chart route.');
-  expect(location.hash).toBe(`#/chart/${route.id}/data`);
-  const { store } = await openStore();
-  const saved = await store.get(route.id);
-  if (!saved) throw new Error('Expected the saved sample.');
-  const project = parseProject(saved.body);
-  // Compare the saved body with the exact sample the author selected.
-  const expected = withTheme(newProject(spec), theme);
-  expect({ spec: project.spec, theme: project.theme }).toEqual({
-    spec: expected.spec,
-    theme: expected.theme,
-  });
-});
+test.each(referencePatterns)(
+  'sample "$title" has a drawing and opens its themed project by keyboard',
+  async ({ title, description, spec }) => {
+    const index = referencePatterns.findIndex((sample) => sample.title === title);
+    const theme = builtInTheme('broadsheet');
+    if (!theme) throw new Error('Expected Broadsheet.');
+    const studio = await renderStudio({ hash: '#/new', themes: { defaultId: theme.id } });
+    const samples = studio.getByRole('list', { name: 'Try a sample' });
+    expect(
+      samples
+        .getByRole('listitem')
+        .elements()
+        .map((tile) => tile.textContent),
+    ).toEqual(referencePatterns.map((sample) => `${sample.title}${sample.description}`));
+    const tile = samples.getByRole('button', { name: title, exact: true });
+    await expect.element(tile.getByRole('img', { name: `${title} preview` })).toBeVisible();
+    await expect.element(tile.getByText(description, { exact: true })).toBeVisible();
+    const lastExample = studio.getByRole('button', { name: EXAMPLE_SEARCHES[2], exact: true });
+    (await lastExample.findElement()).focus();
+    for (let n = 0; n <= index; n++) await studio.userEvent.tab();
+    await expect.element(tile).toHaveFocus();
+    await studio.userEvent.keyboard('{Enter}');
+    await expect
+      .element(
+        studio.getByRole('button', { name: `${spec.chrome?.title}, document menu`, exact: true }),
+      )
+      .toBeVisible();
+    const route = parseAppRoute(location.hash);
+    if (route.name !== 'chart') throw new Error('Expected the sample chart route.');
+    expect(location.hash).toBe(`#/chart/${route.id}/data`);
+    const { store } = await openStore();
+    const saved = await store.get(route.id);
+    if (!saved) throw new Error('Expected the saved sample.');
+    const project = parseProject(saved.body);
+    // Compare the saved body with the exact sample the author selected.
+    const expected = withTheme(newProject(spec), theme);
+    expect({ spec: project.spec, theme: project.theme }).toEqual({
+      spec: expected.spec,
+      theme: expected.theme,
+    });
+  },
+);
 
 test('storage unavailable keeps its notice above the import box', async () => {
   const original = IDBFactory.prototype.open;

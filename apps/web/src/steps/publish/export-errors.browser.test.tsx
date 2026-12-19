@@ -255,19 +255,18 @@ test('A too-large refusal has no Try again and clears after choosing 2x', async 
   expect(log.mock.calls).toEqual([['Image measurement failed.', failure]]);
 });
 
-test.each([
-  'Scale',
-  'Format',
-  'Size',
-] as const)('Changing %s clears an image export failure', async (control) => {
-  const studio = await renderStudio({ hash: '#/publish' });
-  failDownload();
-  await studio.getByRole('button', { name: 'Export image', exact: true }).click();
-  const failure = image(studio).getByRole('alert');
-  await expect
-    .element(failure)
-    .toHaveTextContent("The image couldn't be made.Try again, or export SVG.Try again");
-  if (control === 'Size') await choose(studio, 'Size', 'Phone');
-  else await pressChoice(studio, control, control === 'Scale' ? '1x' : 'SVG');
-  await expect.element(failure).not.toBeInTheDocument();
-});
+test.each(['Scale', 'Format', 'Size'] as const)(
+  'Changing %s clears an image export failure',
+  async (control) => {
+    const studio = await renderStudio({ hash: '#/publish' });
+    failDownload();
+    await studio.getByRole('button', { name: 'Export image', exact: true }).click();
+    const failure = image(studio).getByRole('alert');
+    await expect
+      .element(failure)
+      .toHaveTextContent("The image couldn't be made.Try again, or export SVG.Try again");
+    if (control === 'Size') await choose(studio, 'Size', 'Phone');
+    else await pressChoice(studio, control, control === 'Scale' ? '1x' : 'SVG');
+    await expect.element(failure).not.toBeInTheDocument();
+  },
+);

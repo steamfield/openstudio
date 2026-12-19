@@ -27,25 +27,28 @@ describe('find-data reply loop', () => {
     expect(s.client.requests[0].maxTokens).toBe(65536);
   });
 
-  it.each([
-    'find_datasets',
-    'describe_dataset',
-    'preview_query',
-  ])('allows identical %s reads to execute twice', async (name) => {
-    const read = hostTool(name, async () => ({ ok: true, content: 'Fresh data' }));
-    const s = setup(
-      [[call('a', name), done(1, 'toolCalls')], [call('b', name), done(2, 'toolCalls')], [done(3)]],
-      [read.tool],
-    );
-    const result = await runReply(s.options);
-    expect(result.ending).toEqual({ kind: 'done' });
-    expect(result.changes).toEqual([]);
-    expect(read.runs.map(({ input }) => input)).toEqual([{ query: 'rent' }, { query: 'rent' }]);
-    expect([1, 2].flatMap((turn) => toolResultsAfter(s, turn))).toEqual([
-      { id: 'a', name, content: 'Fresh data', isError: false },
-      { id: 'b', name, content: 'Fresh data', isError: false },
-    ]);
-  });
+  it.each(['find_datasets', 'describe_dataset', 'preview_query'])(
+    'allows identical %s reads to execute twice',
+    async (name) => {
+      const read = hostTool(name, async () => ({ ok: true, content: 'Fresh data' }));
+      const s = setup(
+        [
+          [call('a', name), done(1, 'toolCalls')],
+          [call('b', name), done(2, 'toolCalls')],
+          [done(3)],
+        ],
+        [read.tool],
+      );
+      const result = await runReply(s.options);
+      expect(result.ending).toEqual({ kind: 'done' });
+      expect(result.changes).toEqual([]);
+      expect(read.runs.map(({ input }) => input)).toEqual([{ query: 'rent' }, { query: 'rent' }]);
+      expect([1, 2].flatMap((turn) => toolResultsAfter(s, turn))).toEqual([
+        { id: 'a', name, content: 'Fresh data', isError: false },
+        { id: 'b', name, content: 'Fresh data', isError: false },
+      ]);
+    },
+  );
 
   it('guards proposals by nested JSON values, ignoring object key order but preserving array order', async () => {
     const propose = hostTool('propose_data');
@@ -292,32 +295,32 @@ describe('find-data reply loop', () => {
 });
 
 describe('hostTools outside find-data mode', () => {
-  it.each([
-    'edit',
-    'candidates',
-  ] as const)('neither offers nor dispatches host tools in %s mode', async (mode) => {
-    const search = hostTool('find_datasets');
-    const withHost = setup(
-      [[call('c1', 'find_datasets'), done(1, 'toolCalls')], [done(2)]],
-      [search.tool],
-      mode,
-    );
-    const without = setup([[done(1)]], undefined, mode);
-    await runReply(without.options);
-    await runReply(withHost.options);
-    expect(withHost.client.requests[0].tools).toEqual(without.client.requests[0].tools);
-    expect(withHost.client.requests[0].tools.map((tool) => tool.name)).not.toContain(
-      'find_datasets',
-    );
-    expect(withHost.client.requests[0].system).not.toBe(FIND_DATA_PROMPT);
-    expect(search.runs).toEqual([]);
-    expect(toolResultsAfter(withHost, 1)).toEqual([
-      {
-        id: 'c1',
-        name: 'find_datasets',
-        content: `find_datasets failed: ${UNKNOWN_TOOL}${REFUSAL_WARNING}`,
-        isError: true,
-      },
-    ]);
-  });
+  it.each(['edit', 'candidates'] as const)(
+    'neither offers nor dispatches host tools in %s mode',
+    async (mode) => {
+      const search = hostTool('find_datasets');
+      const withHost = setup(
+        [[call('c1', 'find_datasets'), done(1, 'toolCalls')], [done(2)]],
+        [search.tool],
+        mode,
+      );
+      const without = setup([[done(1)]], undefined, mode);
+      await runReply(without.options);
+      await runReply(withHost.options);
+      expect(withHost.client.requests[0].tools).toEqual(without.client.requests[0].tools);
+      expect(withHost.client.requests[0].tools.map((tool) => tool.name)).not.toContain(
+        'find_datasets',
+      );
+      expect(withHost.client.requests[0].system).not.toBe(FIND_DATA_PROMPT);
+      expect(search.runs).toEqual([]);
+      expect(toolResultsAfter(withHost, 1)).toEqual([
+        {
+          id: 'c1',
+          name: 'find_datasets',
+          content: `find_datasets failed: ${UNKNOWN_TOOL}${REFUSAL_WARNING}`,
+          isError: true,
+        },
+      ]);
+    },
+  );
 });

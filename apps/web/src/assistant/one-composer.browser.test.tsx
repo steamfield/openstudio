@@ -34,93 +34,86 @@ const REQUEST = 'Compare revenue across companies';
 const TITLES = ['Comparison', 'Ranking', 'Table'];
 const CAPTIONS = ['Compares companies', 'Ranks companies', 'Lists companies'];
 
-it.each([
-  'setup',
-  'Visualize',
-  'Data',
-  'suggestions',
-  'viewer',
-] as const)('one request field ends the panel in %s', async (state) => {
-  await findDataKeys({ model: false });
-  stubFindDataModel(candidates());
-  const studio = await renderStudio({
-    hash: state === 'setup' || state === 'Visualize' ? '#/visualize/refine' : '#/data',
-  });
-  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
-  if (state === 'setup') {
-    await expect
-      .element(studio.getByRole('button', { name: 'Use an endpoint', exact: true }))
-      .toBeVisible();
-    await singleRequest(studio, false, false);
-    return;
-  }
-  await studio.getByRole('button', { name: 'Close the assistant', exact: true }).click();
-  await connectEndpoint(studio);
-  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
-  await expect.element(request).toBeEnabled();
-  if (state === 'suggestions') {
-    await request.fill(REQUEST);
-    await studio
-      .getByRole('region', { name: 'Assistant request', exact: true })
-      .getByRole('button', { name: 'Suggest charts', exact: true })
-      .click();
-    await readyCandidates(studio);
-  }
-  if (state === 'viewer') {
-    const route = parseAppRoute(location.hash);
-    if (route.name !== 'chart') throw new Error('Expected chart route.');
-    await holdChartLock(route.id, true);
-    await expect.element(request).toBeDisabled();
-  }
-  await singleRequest(studio, true, false);
-});
+it.each(['setup', 'Visualize', 'Data', 'suggestions', 'viewer'] as const)(
+  'one request field ends the panel in %s',
+  async (state) => {
+    await findDataKeys({ model: false });
+    stubFindDataModel(candidates());
+    const studio = await renderStudio({
+      hash: state === 'setup' || state === 'Visualize' ? '#/visualize/refine' : '#/data',
+    });
+    await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+    if (state === 'setup') {
+      await expect
+        .element(studio.getByRole('button', { name: 'Use an endpoint', exact: true }))
+        .toBeVisible();
+      await singleRequest(studio, false, false);
+      return;
+    }
+    await studio.getByRole('button', { name: 'Close the assistant', exact: true }).click();
+    await connectEndpoint(studio);
+    const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+    await expect.element(request).toBeEnabled();
+    if (state === 'suggestions') {
+      await request.fill(REQUEST);
+      await studio
+        .getByRole('region', { name: 'Assistant request', exact: true })
+        .getByRole('button', { name: 'Suggest charts', exact: true })
+        .click();
+      await readyCandidates(studio);
+    }
+    if (state === 'viewer') {
+      const route = parseAppRoute(location.hash);
+      if (route.name !== 'chart') throw new Error('Expected chart route.');
+      await holdChartLock(route.id, true);
+      await expect.element(request).toBeDisabled();
+    }
+    await singleRequest(studio, true, false);
+  },
+);
 
-it.each([
-  'OpenData setup',
-  'model setup',
-  'running',
-  'plan',
-  'reply',
-  'error',
-] as const)('one request field ends the panel during find data: %s', async (state) => {
-  const { studio, model } = await findDataScenario(state);
-  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
-  const request = panel.getByRole('textbox', { name: 'Request', exact: true });
-  if (state === 'plan')
-    await expect.element(panel.getByRole('region', { name: 'Data plan' })).toBeVisible();
-  if (state === 'reply')
+it.each(['OpenData setup', 'model setup', 'running', 'plan', 'reply', 'error'] as const)(
+  'one request field ends the panel during find data: %s',
+  async (state) => {
+    const { studio, model } = await findDataScenario(state);
+    const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+    const request = panel.getByRole('textbox', { name: 'Request', exact: true });
+    if (state === 'plan')
+      await expect.element(panel.getByRole('region', { name: 'Data plan' })).toBeVisible();
+    if (state === 'reply')
+      await expect
+        .element(panel.getByRole('article', { name: 'Assistant reply' }))
+        .toHaveTextContent('No matching data. Ask about states.');
+    if (state === 'error')
+      await expect
+        .element(panel.getByRole('alert'))
+        .toHaveTextContent(
+          'Custom endpoint declined the request: out of credit. Add credit or choose another model.Retry',
+        );
+    if (state.endsWith('setup')) {
+      await expect.element(request).toBeDisabled();
+      request
+        .element()
+        .dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+        );
+      await expect.element(panel.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+      expect(model.bodies).toEqual([]);
+    }
+    if (state === 'running') {
+      await expect.element(panel.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+      await request.fill('Later request');
+      await studio.userEvent.keyboard('{Enter}');
+      await expect.element(request).toHaveValue('Later request');
+      await expect.element(panel.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+    }
     await expect
-      .element(panel.getByRole('article', { name: 'Assistant reply' }))
-      .toHaveTextContent('No matching data. Ask about states.');
-  if (state === 'error')
-    await expect
-      .element(panel.getByRole('alert'))
-      .toHaveTextContent(
-        'Custom endpoint declined the request: out of credit. Add credit or choose another model.Retry',
-      );
-  if (state.endsWith('setup')) {
-    await expect.element(request).toBeDisabled();
-    request
-      .element()
-      .dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
-      );
-    await expect.element(panel.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
-    expect(model.bodies).toEqual([]);
-  }
-  if (state === 'running') {
-    await expect.element(panel.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
-    await request.fill('Later request');
-    await studio.userEvent.keyboard('{Enter}');
-    await expect.element(request).toHaveValue('Later request');
-    await expect.element(panel.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
-  }
-  await expect
-    .element(panel.getByRole('button', { name: 'Suggest charts', exact: true }))
-    .not.toBeInTheDocument();
-  await singleRequest(studio, true, state !== 'model setup');
-  if (state === 'running') await panel.getByRole('button', { name: 'Stop', exact: true }).click();
-});
+      .element(panel.getByRole('button', { name: 'Suggest charts', exact: true }))
+      .not.toBeInTheDocument();
+    await singleRequest(studio, true, state !== 'model setup');
+    if (state === 'running') await panel.getByRole('button', { name: 'Stop', exact: true }).click();
+  },
+);
 
 it('Suggest charts clears the shared draft and adds candidates above it without a transcript entry; Send adds a reply', async () => {
   await findDataKeys({ model: false });
@@ -250,70 +243,70 @@ it('Fix with assistant on Publish fills and focuses the foot composer', async ()
   expect(model.bodies).toEqual([]);
 });
 
-it.each([
-  'reply',
-  'plan',
-] as const)('find-data %s uses the composer for multiline revisions and ignores IME Enter', async (mode) => {
-  await findDataKeys();
-  const reply = 'No matching data. Ask about states.';
-  const model = stubFindDataModel([
-    ...(mode === 'plan' ? proposalAnswers() : [() => modelText(reply)]),
-    ...proposalAnswers(),
-  ]);
-  openData();
-  const studio = await buildFindDataChart();
-  await sendFindData(studio);
-  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
-  if (mode === 'plan')
+it.each(['reply', 'plan'] as const)(
+  'find-data %s uses the composer for multiline revisions and ignores IME Enter',
+  async (mode) => {
+    await findDataKeys();
+    const reply = 'No matching data. Ask about states.';
+    const model = stubFindDataModel([
+      ...(mode === 'plan' ? proposalAnswers() : [() => modelText(reply)]),
+      ...proposalAnswers(),
+    ]);
+    openData();
+    const studio = await buildFindDataChart();
+    await sendFindData(studio);
+    const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+    if (mode === 'plan')
+      await expect
+        .element(panel.getByRole('button', { name: 'Use this data', exact: true }))
+        .toBeEnabled();
+    else {
+      await expect
+        .element(panel.getByRole('article', { name: 'Assistant reply' }))
+        .toHaveTextContent(reply);
+      await expect
+        .element(panel.getByRole('button', { name: 'Ask differently', exact: true }))
+        .toBeEnabled();
+    }
+    const request = panel.getByRole('textbox', { name: 'Request', exact: true });
+    await expect
+      .element(request)
+      .toHaveAttribute(
+        'placeholder',
+        mode === 'plan' ? 'Change something' : 'Describe the data you need',
+      );
+    await request.fill('   ');
+    await studio.userEvent.keyboard('{Enter}');
+    await expect.element(panel.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+    await request.fill('Only 2025');
+    await studio.userEvent.keyboard('{Shift>}{Enter}{/Shift}');
+    await studio.userEvent.keyboard('Compare states');
+    for (const composition of [{ isComposing: true }, { keyCode: 229 }]) {
+      request.element().dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          cancelable: true,
+          ...composition,
+        }),
+      );
+    }
+    await expect.element(request).toHaveValue('Only 2025\nCompare states');
+    const previous = structuredClone(model.bodies.at(-1)?.messages);
+    await studio.userEvent.keyboard('{Enter}');
+    await expect.element(request).toHaveValue('');
     await expect
       .element(panel.getByRole('button', { name: 'Use this data', exact: true }))
       .toBeEnabled();
-  else {
-    await expect
-      .element(panel.getByRole('article', { name: 'Assistant reply' }))
-      .toHaveTextContent(reply);
-    await expect
-      .element(panel.getByRole('button', { name: 'Ask differently', exact: true }))
-      .toBeEnabled();
-  }
-  const request = panel.getByRole('textbox', { name: 'Request', exact: true });
-  await expect
-    .element(request)
-    .toHaveAttribute(
-      'placeholder',
-      mode === 'plan' ? 'Change something' : 'Describe the data you need',
-    );
-  await request.fill('   ');
-  await studio.userEvent.keyboard('{Enter}');
-  await expect.element(panel.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
-  await request.fill('Only 2025');
-  await studio.userEvent.keyboard('{Shift>}{Enter}{/Shift}');
-  await studio.userEvent.keyboard('Compare states');
-  for (const composition of [{ isComposing: true }, { keyCode: 229 }]) {
-    request.element().dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: 'Enter',
-        bubbles: true,
-        cancelable: true,
-        ...composition,
-      }),
-    );
-  }
-  await expect.element(request).toHaveValue('Only 2025\nCompare states');
-  const previous = structuredClone(model.bodies.at(-1)?.messages);
-  await studio.userEvent.keyboard('{Enter}');
-  await expect.element(request).toHaveValue('');
-  await expect
-    .element(panel.getByRole('button', { name: 'Use this data', exact: true }))
-    .toBeEnabled();
-  expect(model.bodies[mode === 'plan' ? 3 : 1].messages).toEqual([
-    ...(previous ?? []),
-    { role: 'assistant', content: mode === 'plan' ? 'The data plan is ready.' : reply },
-    { role: 'user', content: 'Only 2025\nCompare states' },
-  ]);
-  await expect.element(request).toHaveFocus();
-  await singleRequest(studio, true, true);
-});
+    expect(model.bodies[mode === 'plan' ? 3 : 1].messages).toEqual([
+      ...(previous ?? []),
+      { role: 'assistant', content: mode === 'plan' ? 'The data plan is ready.' : reply },
+      { role: 'user', content: 'Only 2025\nCompare states' },
+    ]);
+    await expect.element(request).toHaveFocus();
+    await singleRequest(studio, true, true);
+  },
+);
 
 it('one canvas frame holds a borderless field and a compact row of named icon actions with tooltips', async () => {
   await findDataKeys({ model: false });

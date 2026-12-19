@@ -44,16 +44,15 @@ it("The dev server's HTML has no script policy", async () => {
   ]);
 });
 
-it.each([
-  "'self'",
-  'https://example.test/studio/',
-  'http://localhost:6008/studio/',
-])('The build accepts the script source %s', async (source) => {
-  vi.stubEnv('STUDIO_CSP_SCRIPT_SRC', source);
-  expect(policies(await builtHTML())).toEqual([
-    `script-src ${source}; worker-src ${source} blob:; object-src 'none'; base-uri 'self'; form-action 'none'`,
-  ]);
-});
+it.each(["'self'", 'https://example.test/studio/', 'http://localhost:6008/studio/'])(
+  'The build accepts the script source %s',
+  async (source) => {
+    vi.stubEnv('STUDIO_CSP_SCRIPT_SRC', source);
+    expect(policies(await builtHTML())).toEqual([
+      `script-src ${source}; worker-src ${source} blob:; object-src 'none'; base-uri 'self'; form-action 'none'`,
+    ]);
+  },
+);
 
 it.each([
   '',

@@ -240,27 +240,30 @@ it.each([
       },
     ),
   ],
-] as const)('keeps %s with only an identity column in both replacement operations', (_name, before) => {
-  const snapshot = structuredClone(before);
-  const replaced = replacedSource(before, imported, mapping).project;
-  expectEdit(
-    before,
-    { name: 'data.replaceData', input: { imported, mapping } },
-    replaced,
-    'Replace data',
-  );
-  expectEdit(
-    before,
-    { name: 'data.importOpenData', input },
-    {
-      ...replaced,
-      dataOrigin: origin,
-      spec: { ...replaced.spec, chrome: { ...replaced.spec.chrome, source: credit } },
-    },
-    'Use OpenData data',
-  );
-  expect(before).toEqual(snapshot);
-});
+] as const)(
+  'keeps %s with only an identity column in both replacement operations',
+  (_name, before) => {
+    const snapshot = structuredClone(before);
+    const replaced = replacedSource(before, imported, mapping).project;
+    expectEdit(
+      before,
+      { name: 'data.replaceData', input: { imported, mapping } },
+      replaced,
+      'Replace data',
+    );
+    expectEdit(
+      before,
+      { name: 'data.importOpenData', input },
+      {
+        ...replaced,
+        dataOrigin: origin,
+        spec: { ...replaced.spec, chrome: { ...replaced.spec.chrome, source: credit } },
+      },
+      'Use OpenData data',
+    );
+    expect(before).toEqual(snapshot);
+  },
+);
 
 it.each([
   'javascript:alert(1)',

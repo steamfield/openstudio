@@ -276,6 +276,9 @@ it.each([
     derivedSort.by,
     ['derive', 'sort', 'derive2'],
   ],
-])('keeps an existing sort %s when its new keys stay on that side', (_name, recipe, by, expected) => {
-  expect(withSortStep(recipe, by, () => 'new').map((step) => step.id)).toEqual(expected);
-});
+])(
+  'keeps an existing sort %s when its new keys stay on that side',
+  (_name, recipe, by, expected) => {
+    expect(withSortStep(recipe, by, () => 'new').map((step) => step.id)).toEqual(expected);
+  },
+);

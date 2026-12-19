@@ -167,12 +167,12 @@ describe('names tables', () => {
     });
   });
 
-  it.each<BundledGeographyId>([
-    'us-states',
-    'world-countries',
-  ])('no name, code or alias in %s belongs to two different features', async (id) => {
-    expect(collisions(await loadGeography(id))).toEqual([]);
-  });
+  it.each<BundledGeographyId>(['us-states', 'world-countries'])(
+    'no name, code or alias in %s belongs to two different features',
+    async (id) => {
+      expect(collisions(await loadGeography(id))).toEqual([]);
+    },
+  );
 });
 
 describe('enrich edge cases', () => {

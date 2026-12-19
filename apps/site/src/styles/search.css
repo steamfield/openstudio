@@ -73,10 +73,10 @@
   }
 
   .search-body:has(
-      > [role="listbox"]:not([hidden]),
-      > [data-search-progress]:not([hidden]),
-      > .search-message:not(.sr-only, [hidden])
-    ) {
+    > [role="listbox"]:not([hidden]),
+    > [data-search-progress]:not([hidden]),
+    > .search-message:not(.sr-only, [hidden])
+  ) {
     @apply border-t;
   }
 

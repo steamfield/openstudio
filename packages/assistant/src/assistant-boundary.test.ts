@@ -74,31 +74,30 @@ describe('assistant boundary', () => {
     ).toEqual([]);
   });
 
-  it.each([
-    'src',
-    'eval',
-    'test',
-  ])('catches forbidden imports in %s, including subpaths and dynamic imports', (directory) => {
-    const file = path.join(PACKAGE, directory, 'example.ts');
-    const imports = [
-      "import 'react';",
-      "import { createRoot } from 'react-dom/client';",
-      "export { jsx } from 'react/jsx-runtime';",
-      `import('${WEB}');`,
-      `import '${WEB}/editor';`,
-      `import '${APP_MAIN}';`,
-      "import '../spike/main';",
-    ].join('\n');
-    expect(violations(file, imports)).toEqual([
-      `${directory}/example.ts: imports react`,
-      `${directory}/example.ts: imports react-dom/client`,
-      `${directory}/example.ts: imports react/jsx-runtime`,
-      `${directory}/example.ts: imports ${WEB}`,
-      `${directory}/example.ts: imports ${WEB}/editor`,
-      `${directory}/example.ts: imports ${APP_MAIN}`,
-      `${directory}/example.ts: imports ../spike/main`,
-    ]);
-  });
+  it.each(['src', 'eval', 'test'])(
+    'catches forbidden imports in %s, including subpaths and dynamic imports',
+    (directory) => {
+      const file = path.join(PACKAGE, directory, 'example.ts');
+      const imports = [
+        "import 'react';",
+        "import { createRoot } from 'react-dom/client';",
+        "export { jsx } from 'react/jsx-runtime';",
+        `import('${WEB}');`,
+        `import '${WEB}/editor';`,
+        `import '${APP_MAIN}';`,
+        "import '../spike/main';",
+      ].join('\n');
+      expect(violations(file, imports)).toEqual([
+        `${directory}/example.ts: imports react`,
+        `${directory}/example.ts: imports react-dom/client`,
+        `${directory}/example.ts: imports react/jsx-runtime`,
+        `${directory}/example.ts: imports ${WEB}`,
+        `${directory}/example.ts: imports ${WEB}/editor`,
+        `${directory}/example.ts: imports ${APP_MAIN}`,
+        `${directory}/example.ts: imports ../spike/main`,
+      ]);
+    },
+  );
 
   it('catches every forbidden global in source and test files', () => {
     for (const name of ['example.ts', 'example.test.ts']) {

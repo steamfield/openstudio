@@ -33,27 +33,26 @@ test('routes chrome to Annotate but refuses repeated annotation ids', () => {
   ).toBeNull();
 });
 
-test.each([
-  'chart-type',
-  'refine',
-  'layout',
-] as const)('opens Refine from %s for axis, series and legend', (tab) => {
-  for (const [element, part] of [
-    [
-      { type: 'axis', axis: 'x' },
-      { kind: 'axis', axis: 'x' },
-    ],
-    [
-      { type: 'series', series: 'Amazon' },
-      { kind: 'series', name: 'Amazon' },
-    ],
-    [{ type: 'legend' }, { kind: 'legend' }],
-  ] as const)
-    expect(routeSelection(element, spec, { name: 'visualize', tab })).toEqual({
-      part,
-      ...(tab === 'refine' ? {} : { tab: 'refine' }),
-    });
-});
+test.each(['chart-type', 'refine', 'layout'] as const)(
+  'opens Refine from %s for axis, series and legend',
+  (tab) => {
+    for (const [element, part] of [
+      [
+        { type: 'axis', axis: 'x' },
+        { kind: 'axis', axis: 'x' },
+      ],
+      [
+        { type: 'series', series: 'Amazon' },
+        { kind: 'series', name: 'Amazon' },
+      ],
+      [{ type: 'legend' }, { kind: 'legend' }],
+    ] as const)
+      expect(routeSelection(element, spec, { name: 'visualize', tab })).toEqual({
+        part,
+        ...(tab === 'refine' ? {} : { tab: 'refine' }),
+      });
+  },
+);
 test('axis clicks open Refine except during placement and y2 or Publish clicks route nowhere', () => {
   expect(
     routeSelection({ type: 'axis', axis: 'x' }, spec, { name: 'visualize', tab: 'annotate' }),

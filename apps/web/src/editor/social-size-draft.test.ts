@@ -21,20 +21,12 @@ describe('reading a typed side', () => {
     expect(draftPixels(text)).toBe(pixels);
   });
 
-  it.each([
-    '',
-    '319',
-    '2401',
-    '12.5',
-    '1e3',
-    '+500',
-    '-400',
-    '1 080',
-    '٤٠٠',
-    '10000',
-  ])('refuses %j', (text) => {
-    expect(draftPixels(text)).toBeUndefined();
-  });
+  it.each(['', '319', '2401', '12.5', '1e3', '+500', '-400', '1 080', '٤٠٠', '10000'])(
+    'refuses %j',
+    (text) => {
+      expect(draftPixels(text)).toBeUndefined();
+    },
+  );
 });
 
 describe('checking a draft', () => {

@@ -168,29 +168,29 @@ test.each([
     label,
   );
 });
-test.each([
-  'point',
-  'dot',
-] as const)('swapping %s moves the entire channels and keeps its type', (type) => {
-  const project = refineProject(type);
-  const before = chartOf(project.spec);
-  if (!before) throw new Error('Expected chart.');
-  const mark = markOf(before);
-  expectRefineEdit(
-    project,
-    { name: 'axis.swap', input: {} },
-    (chart) => {
-      [chart.encoding.x, chart.encoding.y] = [chart.encoding.y, chart.encoding.x];
-    },
-    'Swap the axes',
-  );
-  const changed = run(project, 'axis.swap', {});
-  if (!changed.ok) throw new Error(changed.message);
-  expect(deriveChartType(changed.project.spec)).toBe(type);
-  const chart = chartOf(changed.project.spec);
-  if (!chart) throw new Error('Expected chart.');
-  expect(markOf(chart)).toBe(mark);
-});
+test.each(['point', 'dot'] as const)(
+  'swapping %s moves the entire channels and keeps its type',
+  (type) => {
+    const project = refineProject(type);
+    const before = chartOf(project.spec);
+    if (!before) throw new Error('Expected chart.');
+    const mark = markOf(before);
+    expectRefineEdit(
+      project,
+      { name: 'axis.swap', input: {} },
+      (chart) => {
+        [chart.encoding.x, chart.encoding.y] = [chart.encoding.y, chart.encoding.x];
+      },
+      'Swap the axes',
+    );
+    const changed = run(project, 'axis.swap', {});
+    if (!changed.ok) throw new Error(changed.message);
+    expect(deriveChartType(changed.project.spec)).toBe(type);
+    const chart = chartOf(changed.project.spec);
+    if (!chart) throw new Error('Expected chart.');
+    expect(markOf(chart)).toBe(mark);
+  },
+);
 test('bars do not offer swapping axes', () => {
   expect(run(refineProject('bar'), 'axis.swap', {})).toEqual({
     ok: false,

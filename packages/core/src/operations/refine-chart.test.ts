@@ -188,25 +188,20 @@ const cases: RefineCase[] = [
 ];
 
 describe('chart Refine operations', () => {
-  it.each(cases)('$label and preserves the rest of the design', ({
-    name,
-    input,
-    start = line,
-    expected,
-    label,
-  }) => {
-    const project = newProject(start);
-    expectEdit(project, { name, input }, updateSpec(project, expected), label);
-  });
+  it.each(cases)(
+    '$label and preserves the rest of the design',
+    ({ name, input, start = line, expected, label }) => {
+      const project = newProject(start);
+      expectEdit(project, { name, input }, updateSpec(project, expected), label);
+    },
+  );
 
-  it.each(cases)('$name refuses malformed input', ({
-    name,
-    input,
-    start = line,
-    invalid: [field, value],
-  }) => {
-    expectBadInput(newProject(start), name, { ...input, [field]: value }, field);
-  });
+  it.each(cases)(
+    '$name refuses malformed input',
+    ({ name, input, start = line, invalid: [field, value] }) => {
+      expectBadInput(newProject(start), name, { ...input, [field]: value }, field);
+    },
+  );
 
   it('refuses a color for a series that no longer exists', () => {
     const project = newProject({

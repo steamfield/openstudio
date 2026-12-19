@@ -39,33 +39,34 @@ afterEach(() => {
 });
 
 describe('seek refusals and interrupted work', () => {
-  test.each([
-    -1, 3, 1.5,
-  ])('seek refuses index %s with the index and chapter count, leaving state and status unchanged', async (index) => {
-    const linked = connection();
-    const checkpoints: DemoCheckpoint[] = [];
-    const trace: string[] = [];
-    await render(
-      <Fixture
-        label="Invalid seek"
-        script={CHAPTERS}
-        autoplay={false}
-        connect={linked.connect}
-        checkpoints={checkpoints}
-        trace={trace}
-      />,
-    );
-    const region = island('Invalid seek');
-    await motionReady(region);
-    const attempt = () => linked.player.seek(index);
-    expect(attempt).toThrow(RangeError);
-    expect(attempt).toThrow(new RangeError(`Chapter index ${index} is outside 3 chapters.`));
-    expect(seen(region)).toEqual(view(END));
-    expect(linked.player.status).toBe('ready');
-    expect(linked.player.chapterIndex).toBe(0);
-    expect(checkpoints).toEqual([]);
-    expect(trace).toEqual([]);
-  });
+  test.each([-1, 3, 1.5])(
+    'seek refuses index %s with the index and chapter count, leaving state and status unchanged',
+    async (index) => {
+      const linked = connection();
+      const checkpoints: DemoCheckpoint[] = [];
+      const trace: string[] = [];
+      await render(
+        <Fixture
+          label="Invalid seek"
+          script={CHAPTERS}
+          autoplay={false}
+          connect={linked.connect}
+          checkpoints={checkpoints}
+          trace={trace}
+        />,
+      );
+      const region = island('Invalid seek');
+      await motionReady(region);
+      const attempt = () => linked.player.seek(index);
+      expect(attempt).toThrow(RangeError);
+      expect(attempt).toThrow(new RangeError(`Chapter index ${index} is outside 3 chapters.`));
+      expect(seen(region)).toEqual(view(END));
+      expect(linked.player.status).toBe('ready');
+      expect(linked.player.chapterIndex).toBe(0);
+      expect(checkpoints).toEqual([]);
+      expect(trace).toEqual([]);
+    },
+  );
 
   test('seek refuses a flat script as a script with zero chapters', async () => {
     const linked = connection();

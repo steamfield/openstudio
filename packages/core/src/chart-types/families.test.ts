@@ -67,13 +67,14 @@ const groups: GalleryGroup[] = [
 
 for (const group of groups) {
   describe(group, () => {
-    it.each(
-      builds.filter(([name]) => name === group),
-    )('%s build %s derives to its own id', (_group, id, assignment) => {
-      const built = chartTypeDef(id)?.build(input, assignment);
-      if (!built) throw new Error(`Missing build for ${id}`);
-      expect(deriveType(built)).toBe(id);
-    });
+    it.each(builds.filter(([name]) => name === group))(
+      '%s build %s derives to its own id',
+      (_group, id, assignment) => {
+        const built = chartTypeDef(id)?.build(input, assignment);
+        if (!built) throw new Error(`Missing build for ${id}`);
+        expect(deriveType(built)).toBe(id);
+      },
+    );
   });
 }
 
@@ -111,23 +112,21 @@ describe('Assignment fixtures', () => {
   const fixtures: readonly AssignmentFixture[] = ASSIGNMENT_FIXTURES.filter(
     (fixture) => fixture.first !== null,
   );
-  it.each(fixtures)('$name: the first suggestion builds and validates', ({
-    name,
-    spec,
-    first,
-    assignment,
-  }) => {
-    if (first === null) throw new Error(`${name} has no first suggestion`);
-    const build = () => {
-      const def = chartTypeDef(first);
-      if (!def) throw new Error(`Missing definition for ${first}`);
-      return def.build(spec, assignment);
-    };
-    if (name.includes('repeat')) {
-      expect(build).toThrow(CompositionError);
-      expect(build).toThrow(new RepeatedObservationsError(1, ['region'], 'sales'));
-    } else {
-      expect(validateSpec(build()).errors).toEqual([]);
-    }
-  });
+  it.each(fixtures)(
+    '$name: the first suggestion builds and validates',
+    ({ name, spec, first, assignment }) => {
+      if (first === null) throw new Error(`${name} has no first suggestion`);
+      const build = () => {
+        const def = chartTypeDef(first);
+        if (!def) throw new Error(`Missing definition for ${first}`);
+        return def.build(spec, assignment);
+      };
+      if (name.includes('repeat')) {
+        expect(build).toThrow(CompositionError);
+        expect(build).toThrow(new RepeatedObservationsError(1, ['region'], 'sales'));
+      } else {
+        expect(validateSpec(build()).errors).toEqual([]);
+      }
+    },
+  );
 });

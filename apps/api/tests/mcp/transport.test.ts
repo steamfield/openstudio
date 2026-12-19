@@ -151,95 +151,95 @@ test('an explicit endpoint does not receive the default dev token', async () => 
   }
 });
 
-test.each([
-  'write',
-  'rotation',
-])('a failed log %s preserves the tool result and reports each disabled file', async (failure) => {
-  const harness = processHarness();
-  const folder = await harness.temp();
-  const errors: [string, unknown][] = [];
-  const error = Object.assign(new Error('Injected disk failure'), { code: 'ENOSPC' });
-  const logs = await openLogFiles(folder, {
-    level: 'info',
-    now: () => 0,
-    maxBytes: failure === 'rotation' ? 1 : undefined,
-    fs: {
-      ...fs,
-      writeSync:
-        failure === 'write'
-          ? () => {
-              throw error;
-            }
-          : fs.writeSync,
-      renameSync:
-        failure === 'rotation'
-          ? () => {
-              throw error;
-            }
-          : fs.renameSync,
-    },
-    onError: (cause, name) => errors.push([name, cause]),
-  });
-  const fixture = mcpTestApp({ store: failingReadStore() });
-  const app = createApp({
-    mode: 'local',
-    folder,
-    token: 'token',
-    version: 'test',
-    assets: { dir: resolve(import.meta.dirname, '../fixtures/assets') },
-    store: fixture.store,
-    mcp: fixture.context,
-    logger: createLogger('info', multistream(logs.streams)),
-  });
-  try {
-    const results = [];
-    for (let id = 1; id <= 2; id++) {
-      const response = await app.request('/mcp', {
-        method: 'POST',
-        headers: {
-          host: '127.0.0.1',
-          'content-type': 'application/json',
-          accept: 'application/json, text/event-stream',
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id,
-          method: 'tools/call',
-          params: { name: 'list_charts', arguments: {} },
-        }),
-      });
-      results.push([response.status, await response.json()]);
-    }
-    expect(results).toEqual(
-      [1, 2].map((id) => [
-        200,
-        {
-          jsonrpc: '2.0',
-          id,
-          result: {
-            content: [
-              {
-                type: 'text',
-                text: 'OpenStudio could not finish that. The server log has the details.',
-              },
-            ],
-            isError: true,
+test.each(['write', 'rotation'])(
+  'a failed log %s preserves the tool result and reports each disabled file',
+  async (failure) => {
+    const harness = processHarness();
+    const folder = await harness.temp();
+    const errors: [string, unknown][] = [];
+    const error = Object.assign(new Error('Injected disk failure'), { code: 'ENOSPC' });
+    const logs = await openLogFiles(folder, {
+      level: 'info',
+      now: () => 0,
+      maxBytes: failure === 'rotation' ? 1 : undefined,
+      fs: {
+        ...fs,
+        writeSync:
+          failure === 'write'
+            ? () => {
+                throw error;
+              }
+            : fs.writeSync,
+        renameSync:
+          failure === 'rotation'
+            ? () => {
+                throw error;
+              }
+            : fs.renameSync,
+      },
+      onError: (cause, name) => errors.push([name, cause]),
+    });
+    const fixture = mcpTestApp({ store: failingReadStore() });
+    const app = createApp({
+      mode: 'local',
+      folder,
+      token: 'token',
+      version: 'test',
+      assets: { dir: resolve(import.meta.dirname, '../fixtures/assets') },
+      store: fixture.store,
+      mcp: fixture.context,
+      logger: createLogger('info', multistream(logs.streams)),
+    });
+    try {
+      const results = [];
+      for (let id = 1; id <= 2; id++) {
+        const response = await app.request('/mcp', {
+          method: 'POST',
+          headers: {
+            host: '127.0.0.1',
+            'content-type': 'application/json',
+            accept: 'application/json, text/event-stream',
           },
-        },
-      ]),
-    );
-    expect(
-      errors.map(([name, cause]) => [name, cause instanceof Error ? cause.message : cause]),
-    ).toEqual([
-      ['server.log', 'Injected disk failure'],
-      ['errors.log', 'Injected disk failure'],
-      ['mcp.log', 'Injected disk failure'],
-    ]);
-  } finally {
-    await logs.close();
-    await harness.cleanup();
-  }
-});
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id,
+            method: 'tools/call',
+            params: { name: 'list_charts', arguments: {} },
+          }),
+        });
+        results.push([response.status, await response.json()]);
+      }
+      expect(results).toEqual(
+        [1, 2].map((id) => [
+          200,
+          {
+            jsonrpc: '2.0',
+            id,
+            result: {
+              content: [
+                {
+                  type: 'text',
+                  text: 'OpenStudio could not finish that. The server log has the details.',
+                },
+              ],
+              isError: true,
+            },
+          },
+        ]),
+      );
+      expect(
+        errors.map(([name, cause]) => [name, cause instanceof Error ? cause.message : cause]),
+      ).toEqual([
+        ['server.log', 'Injected disk failure'],
+        ['errors.log', 'Injected disk failure'],
+        ['mcp.log', 'Injected disk failure'],
+      ]);
+    } finally {
+      await logs.close();
+      await harness.cleanup();
+    }
+  },
+);
 
 test('log flush failures exit through the stderr fallback without writing to closed logs', async () => {
   const harness = processHarness();
@@ -321,18 +321,18 @@ test('an unknown file log level is a corrective usage refusal', () => {
   );
 });
 
-test.each([
-  'null',
-  '[]',
-])('dev client refuses non-object arguments %s before connecting', async (raw) => {
-  const harness = processHarness();
-  const result = await harness.command(
-    [process.execPath, `${import.meta.dirname}/../../scripts/mcp.ts`, 'call', 'list_charts', raw],
-    process.cwd(),
-  );
-  expect(result).toEqual({
-    status: 2,
-    stdout: '',
-    stderr: "MCP client: Tool arguments must be a JSON object, such as '{}'.\n",
-  });
-});
+test.each(['null', '[]'])(
+  'dev client refuses non-object arguments %s before connecting',
+  async (raw) => {
+    const harness = processHarness();
+    const result = await harness.command(
+      [process.execPath, `${import.meta.dirname}/../../scripts/mcp.ts`, 'call', 'list_charts', raw],
+      process.cwd(),
+    );
+    expect(result).toEqual({
+      status: 2,
+      stdout: '',
+      stderr: "MCP client: Tool arguments must be a JSON object, such as '{}'.\n",
+    });
+  },
+);

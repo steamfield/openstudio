@@ -118,12 +118,12 @@ describe('focused controls beside a panned viewport', () => {
     { name: 'above', rect: { top: 120, bottom: 164 }, scroll: -175 },
     { name: 'straddling', rect: { top: 280.5, bottom: 324.5 }, scroll: -15 },
     { name: 'below', rect: { top: 295, bottom: 339 }, scroll: 0 },
-  ])('moves a focused rect $name the visible pin line only as far as needed', ({
-    rect,
-    scroll,
-  }) => {
-    expect(focusedScroll(layout, rect)).toBe(scroll);
-  });
+  ])(
+    'moves a focused rect $name the visible pin line only as far as needed',
+    ({ rect, scroll }) => {
+      expect(focusedScroll(layout, rect)).toBe(scroll);
+    },
+  );
   test('leaves focus alone when the pin is not shown', () => {
     expect(focusedScroll({ ...layout, shown: false }, { top: 120, bottom: 164 })).toBe(0);
   });

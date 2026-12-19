@@ -30,14 +30,15 @@ describe('every chart type', () => {
     expect(serializeProject(parseProject(text))).toBe(text);
   });
 
-  it.each(
-    TYPES,
-  )('%s: the same seed gives the same project and another seed gives other data', (type) => {
-    expect(chartProject(type, { seed: 21 })).toEqual(chartProject(type, { seed: 21 }));
-    expect(chartProject(type, { seed: 21 }).source).not.toEqual(
-      chartProject(type, { seed: 22 }).source,
-    );
-  });
+  it.each(TYPES)(
+    '%s: the same seed gives the same project and another seed gives other data',
+    (type) => {
+      expect(chartProject(type, { seed: 21 })).toEqual(chartProject(type, { seed: 21 }));
+      expect(chartProject(type, { seed: 21 }).source).not.toEqual(
+        chartProject(type, { seed: 22 }).source,
+      );
+    },
+  );
 
   it.each(TYPES)('%s: survives many seeds with every setting changed and a blank cell', (type) => {
     const missing = type === 'histogram' ? 0 : 1;
@@ -199,21 +200,20 @@ describe('maps', () => {
     expect(map?.data).toHaveLength(51);
   });
 
-  it.each([
-    'us-counties',
-    'world-countries',
-    'europe-countries',
-  ] as const)('draws a %s choropleth with every place matched', (geography) => {
-    const { project } = chartFixture('choropleth', { geography });
-    const set = GENERATED_SETS(geography);
-    const { keys } = matchRegions(
-      project.source,
-      project.geography?.match ?? { columns: [] },
-      featureIndex(set?.geo ?? { features: {} }),
-    );
-    expect(project.geography?.source).toEqual({ kind: 'bundled', id: geography });
-    expect(keys.every((key) => key !== null)).toBe(true);
-  });
+  it.each(['us-counties', 'world-countries', 'europe-countries'] as const)(
+    'draws a %s choropleth with every place matched',
+    (geography) => {
+      const { project } = chartFixture('choropleth', { geography });
+      const set = GENERATED_SETS(geography);
+      const { keys } = matchRegions(
+        project.source,
+        project.geography?.match ?? { columns: [] },
+        featureIndex(set?.geo ?? { features: {} }),
+      );
+      expect(project.geography?.source).toEqual({ kind: 'bundled', id: geography });
+      expect(keys.every((key) => key !== null)).toBe(true);
+    },
+  );
 
   it('places a symbol map by the cities latitude and longitude, sized by population', () => {
     const { project, table } = chartFixture('symbolMap', { rows: 6 });

@@ -60,9 +60,7 @@ export function widthAfterKey(
 
 /** How a fixed-height frame treats a chart of `natural` px in a frame of `fixed` px. */
 export type FrameFit =
-  | { kind: 'fits' }
-  | { kind: 'cropped'; px: number }
-  | { kind: 'gap'; px: number };
+  { kind: 'fits' } | { kind: 'cropped'; px: number } | { kind: 'gap'; px: number };
 
 /** Whether the chart fills, overflows or underfills the frame, to the nearest pixel. */
 export function frameFit(natural: number, fixed: number): FrameFit {

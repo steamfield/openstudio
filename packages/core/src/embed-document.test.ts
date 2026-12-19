@@ -194,66 +194,63 @@ it('uses a table title and subtitle when no authored alt exists', () => {
   });
 });
 
-it.each([
-  'off',
-  'auto',
-  'force',
-] as const)('carries authored chart alt and %s dark mode', (darkMode) => {
-  const project = {
-    ...newProject({ ...chart, a11y: { description: 'Authored chart alt' } }),
-    theme: { darkMode },
-  };
-  expect(embedDocument(project, input)).toEqual({
-    format: 'openstudio-embed',
-    version: 1,
-    ...input,
-    title: 'Rates',
-    alt: 'Authored chart alt',
-    spec: { ...projected, a11y: { description: 'Authored chart alt' } },
-    darkMode,
-    getTheData: false,
-  });
-});
+it.each(['off', 'auto', 'force'] as const)(
+  'carries authored chart alt and %s dark mode',
+  (darkMode) => {
+    const project = {
+      ...newProject({ ...chart, a11y: { description: 'Authored chart alt' } }),
+      theme: { darkMode },
+    };
+    expect(embedDocument(project, input)).toEqual({
+      format: 'openstudio-embed',
+      version: 1,
+      ...input,
+      title: 'Rates',
+      alt: 'Authored chart alt',
+      spec: { ...projected, a11y: { description: 'Authored chart alt' } },
+      darkMode,
+      getTheData: false,
+    });
+  },
+);
 
-it.each([
-  'text',
-  'time',
-  'callout',
-  'pointIds',
-] as const)('refuses a withheld point key needed by %s', (kind) => {
-  if (!pointMap.points) throw new Error('Expected points.');
-  const { text, textPriority, time, ...points } = pointMap.points;
-  const spec: GeoMapSpec = {
-    ...pointMap,
-    points: {
-      ...points,
-      ...(kind === 'text' ? { text, textPriority } : {}),
-      ...(kind === 'time' ? { time } : {}),
-    },
-    ...(kind === 'callout'
-      ? { callouts: [{ id: 'note', text: 'Place', anchor: { kind: 'point', id: 'private-id' } }] }
-      : {}),
-    ...(kind === 'pointIds'
-      ? {
-          geo: {
-            ...pointMap.geo,
-            insets: [
-              {
-                id: 'inset',
-                label: 'Place',
-                featureIds: [],
-                pointIds: ['private-id'],
-                placement: 'bottom-left',
-                width: 160,
-              },
-            ],
-          },
-        }
-      : {}),
-  };
-  const project = { ...newProject(spec), published: { columns: ['id', 'rate'] } };
-  expect(() => embedDocument(project, input)).toThrow(new EmbedRefusedError('secretId'));
-});
+it.each(['text', 'time', 'callout', 'pointIds'] as const)(
+  'refuses a withheld point key needed by %s',
+  (kind) => {
+    if (!pointMap.points) throw new Error('Expected points.');
+    const { text, textPriority, time, ...points } = pointMap.points;
+    const spec: GeoMapSpec = {
+      ...pointMap,
+      points: {
+        ...points,
+        ...(kind === 'text' ? { text, textPriority } : {}),
+        ...(kind === 'time' ? { time } : {}),
+      },
+      ...(kind === 'callout'
+        ? { callouts: [{ id: 'note', text: 'Place', anchor: { kind: 'point', id: 'private-id' } }] }
+        : {}),
+      ...(kind === 'pointIds'
+        ? {
+            geo: {
+              ...pointMap.geo,
+              insets: [
+                {
+                  id: 'inset',
+                  label: 'Place',
+                  featureIds: [],
+                  pointIds: ['private-id'],
+                  placement: 'bottom-left',
+                  width: 160,
+                },
+              ],
+            },
+          }
+        : {}),
+    };
+    const project = { ...newProject(spec), published: { columns: ['id', 'rate'] } };
+    expect(() => embedDocument(project, input)).toThrow(new EmbedRefusedError('secretId'));
+  },
+);
 
 it('drops an explicitly withheld point key when no point feature needs it', () => {
   if (!pointMap.points) throw new Error('Expected points.');

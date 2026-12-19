@@ -219,25 +219,24 @@ describe('failures', () => {
     });
   }
 
-  it.each([
-    'javascript:alert(1)',
-    '/sign-up',
-    'not a URL',
-  ])('uses the sign-up page instead of an unsafe URL: %s', async (signup_url) => {
-    answerOpenData(() => json({ reason: 'signup_required', signup_url }, { status: 429 }));
-    const client = createOpenDataClient({ baseUrl: BASE });
+  it.each(['javascript:alert(1)', '/sign-up', 'not a URL'])(
+    'uses the sign-up page instead of an unsafe URL: %s',
+    async (signup_url) => {
+      answerOpenData(() => json({ reason: 'signup_required', signup_url }, { status: 429 }));
+      const client = createOpenDataClient({ baseUrl: BASE });
 
-    const error = await rejection(client.discover(['x'], {}));
+      const error = await rejection(client.discover(['x'], {}));
 
-    expect(error).toBeInstanceOf(OpenDataError);
-    expect({ ...(error as OpenDataError), message: (error as Error).message }).toEqual({
-      name: 'OpenDataError',
-      kind: 'signupRequired',
-      status: 429,
-      message: 'OpenData asks for a free account to keep searching.',
-      signupUrl: 'https://tryopendata.ai/sign-up',
-    });
-  });
+      expect(error).toBeInstanceOf(OpenDataError);
+      expect({ ...(error as OpenDataError), message: (error as Error).message }).toEqual({
+        name: 'OpenDataError',
+        kind: 'signupRequired',
+        status: 429,
+        message: 'OpenData asks for a free account to keep searching.',
+        signupUrl: 'https://tryopendata.ai/sign-up',
+      });
+    },
+  );
 
   it('reports a broken response body as unreachable, keeping the cause', async () => {
     const cause = new TypeError('Connection closed while reading the body');

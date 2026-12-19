@@ -14,25 +14,25 @@ what an author sees is in [Working with an agent](../../../docs/agents.md).
 
 ## Modules and adding a tool
 
-| File | Responsibility |
-| --- | --- |
-| `src/mcp/server.ts` | HTTP classification, per-request server and registration |
-| `src/mcp/tools.ts` | `MCP_TOOLS`, zod schemas and model-facing descriptions |
-| `src/mcp/run.ts` | `ToolContext`, `RenderDeps`, `McpTool`, `runTool` and `MCP_TOOL_EVENT` |
-| `src/mcp/results.ts` | Text, failures, editor links and write feedback |
-| `src/mcp/chart-target.ts` | Chart resolution, live reads and conditional saves |
-| `src/mcp/client-name.ts` | Calling client's display name from the envelope or User-Agent |
-| `src/mcp/publication-summary.ts` | Read-only publication policy and projected row counts from the same revision as the prepared rows |
-| `src/mcp/operation-areas.ts` | Operation areas and filtering from the assistant allowlist |
-| `src/mcp/theme-summary.ts` | Saved theme reference and directions for switching themes in the editor |
-| `src/mcp/chart-tools.ts` | `list_chart_types`, `list_charts`, `read_chart`, `create_chart` |
-| `src/mcp/duplicate-chart.ts` | `duplicate_chart` takes a pinned snapshot and writes only the new ID |
-| `src/mcp/change-tools.ts` | `change_chart`, `replace_data`, and `applyAndSave` (apply, save, one retry) |
-| `src/mcp/inspect-tools.ts` | `list_operations`, `compute_rows`, `check_chart`, `render_chart` |
-| `src/mcp/render.ts` | Font measurement, fallback reporting, PNG and SVG rendering |
-| `src/mcp/rows-csv.ts` | Rows input to bounded CSV for the importer |
-| `src/mcp/columnar.ts` | The `columnar` input: checks an OpenData result whole, then imports it through core's typed converter |
-| `packages/core/src/render-report/` | Pure report types, the report, formatting and sizes |
+| File                               | Responsibility                                                                                        |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `src/mcp/server.ts`                | HTTP classification, per-request server and registration                                              |
+| `src/mcp/tools.ts`                 | `MCP_TOOLS`, zod schemas and model-facing descriptions                                                |
+| `src/mcp/run.ts`                   | `ToolContext`, `RenderDeps`, `McpTool`, `runTool` and `MCP_TOOL_EVENT`                                |
+| `src/mcp/results.ts`               | Text, failures, editor links and write feedback                                                       |
+| `src/mcp/chart-target.ts`          | Chart resolution, live reads and conditional saves                                                    |
+| `src/mcp/client-name.ts`           | Calling client's display name from the envelope or User-Agent                                         |
+| `src/mcp/publication-summary.ts`   | Read-only publication policy and projected row counts from the same revision as the prepared rows     |
+| `src/mcp/operation-areas.ts`       | Operation areas and filtering from the assistant allowlist                                            |
+| `src/mcp/theme-summary.ts`         | Saved theme reference and directions for switching themes in the editor                               |
+| `src/mcp/chart-tools.ts`           | `list_chart_types`, `list_charts`, `read_chart`, `create_chart`                                       |
+| `src/mcp/duplicate-chart.ts`       | `duplicate_chart` takes a pinned snapshot and writes only the new ID                                  |
+| `src/mcp/change-tools.ts`          | `change_chart`, `replace_data`, and `applyAndSave` (apply, save, one retry)                           |
+| `src/mcp/inspect-tools.ts`         | `list_operations`, `compute_rows`, `check_chart`, `render_chart`                                      |
+| `src/mcp/render.ts`                | Font measurement, fallback reporting, PNG and SVG rendering                                           |
+| `src/mcp/rows-csv.ts`              | Rows input to bounded CSV for the importer                                                            |
+| `src/mcp/columnar.ts`              | The `columnar` input: checks an OpenData result whole, then imports it through core's typed converter |
+| `packages/core/src/render-report/` | Pure report types, the report, formatting and sizes                                                   |
 
 Add a descriptor to `MCP_TOOLS` with `z` from `@hono/zod-openapi`. Use a strict
 object schema. In one to three sentences, tell the model what the tool does,

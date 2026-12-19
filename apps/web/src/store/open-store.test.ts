@@ -444,20 +444,20 @@ describe('library startup races and storage failure recovery', () => {
     ).toBe('deleted');
   });
 
-  it.each([
-    'SecurityError',
-    'UnknownError',
-  ])('logs the original %s when opening falls back', async (name) => {
-    const factory = new IDBFactory();
-    const failure = new DOMException('Storage refused the connection.', name);
-    vi.spyOn(factory, 'open').mockImplementation(() => {
-      throw failure;
-    });
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { store, unavailableReason } = await openStore(factory);
-    expect(store.kind).toBe('memory');
-    expect(unavailableReason).toBe(UNAVAILABLE);
-    expect(warn.mock.calls).toEqual([['IndexedDB could not open the chart library.', failure]]);
-    expect(warn.mock.calls[0]?.[1]).toBe(failure);
-  });
+  it.each(['SecurityError', 'UnknownError'])(
+    'logs the original %s when opening falls back',
+    async (name) => {
+      const factory = new IDBFactory();
+      const failure = new DOMException('Storage refused the connection.', name);
+      vi.spyOn(factory, 'open').mockImplementation(() => {
+        throw failure;
+      });
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const { store, unavailableReason } = await openStore(factory);
+      expect(store.kind).toBe('memory');
+      expect(unavailableReason).toBe(UNAVAILABLE);
+      expect(warn.mock.calls).toEqual([['IndexedDB could not open the chart library.', failure]]);
+      expect(warn.mock.calls[0]?.[1]).toBe(failure);
+    },
+  );
 });

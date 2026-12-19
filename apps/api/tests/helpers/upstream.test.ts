@@ -39,26 +39,25 @@ test('the upstream logs the complete sent request and serves only its declared r
   });
 });
 
-test.each([
-  'injected',
-  'socket',
-])('a cached upstream still fails swallowed unknown %s requests in a second file', async (transport) => {
-  const folder = tempFolder('upstream-files-');
-  const networkPath = join(import.meta.dirname, 'upstream.ts');
-  const wiringPath = join(import.meta.dirname, 'upstream.test-support.ts');
-  await writeFile(
-    join(folder, 'first.test.ts'),
-    `
+test.each(['injected', 'socket'])(
+  'a cached upstream still fails swallowed unknown %s requests in a second file',
+  async (transport) => {
+    const folder = tempFolder('upstream-files-');
+    const networkPath = join(import.meta.dirname, 'upstream.ts');
+    const wiringPath = join(import.meta.dirname, 'upstream.test-support.ts');
+    await writeFile(
+      join(folder, 'first.test.ts'),
+      `
     import { test } from 'bun:test';
     import { upstream } from ${JSON.stringify(networkPath)};
     import { wireUpstreams } from ${JSON.stringify(wiringPath)};
     wireUpstreams();
     test('first file caches the helper', () => { upstream(); });
   `,
-  );
-  await writeFile(
-    join(folder, 'second.test.ts'),
-    `
+    );
+    await writeFile(
+      join(folder, 'second.test.ts'),
+      `
     import { test } from 'bun:test';
     import { upstream } from ${JSON.stringify(networkPath)};
     import { wireUpstreams } from ${JSON.stringify(wiringPath)};
@@ -72,26 +71,27 @@ test.each([
       finally { await server?.stop(true); }
     });
   `,
-  );
-  const harness = processHarness();
-  try {
-    const result = await harness.command(
-      [process.execPath, 'test', './first.test.ts', './second.test.ts'],
-      folder,
     );
-    expect({
-      status: result.status,
-      failures: result.stderr.match(/^GET (?:https?:\/\/[^\s]+)$/gm),
-      summary: result.stderr.match(/\d+ (?:pass|fail)\b/g),
-    }).toEqual({
-      status: 1,
-      failures: [`GET ${result.stdout.trim().split('\n').at(-1)}`],
-      summary: ['1 pass', '1 fail'],
-    });
-  } finally {
-    await harness.cleanup();
-  }
-});
+    const harness = processHarness();
+    try {
+      const result = await harness.command(
+        [process.execPath, 'test', './first.test.ts', './second.test.ts'],
+        folder,
+      );
+      expect({
+        status: result.status,
+        failures: result.stderr.match(/^GET (?:https?:\/\/[^\s]+)$/gm),
+        summary: result.stderr.match(/\d+ (?:pass|fail)\b/g),
+      }).toEqual({
+        status: 1,
+        failures: [`GET ${result.stdout.trim().split('\n').at(-1)}`],
+        summary: ['1 pass', '1 fail'],
+      });
+    } finally {
+      await harness.cleanup();
+    }
+  },
+);
 
 test('resetting a shared provider discards queued replies and previous requests', async () => {
   const provider = fakeProvider();
@@ -139,23 +139,23 @@ test.each([
   { name: 'method', method: 'DELETE', url: 'https://provider.example/declared' },
   { name: 'origin', method: 'GET', url: 'https://other.example/declared' },
   { name: 'query', method: 'GET', url: 'https://provider.example/declared?extra=1' },
-])('a declared route refuses a different $name and retains its sent request', async ({
-  method,
-  url,
-}) => {
-  const network = upstream({
-    method: 'GET',
-    url: 'https://provider.example/declared',
-    respond: () => new Response('declared'),
-  });
-  await expect(network.fetch(url, { method })).rejects.toThrow(
-    `No upstream route answers ${method} ${url}`,
-  );
-  expect(() => network.assertAllHandled()).toThrow(
-    `The test sent requests no upstream route answers:\n${method} ${url}`,
-  );
-  expect(await network.sent()).toEqual([{ method, url, headers: {}, body: undefined }]);
-});
+])(
+  'a declared route refuses a different $name and retains its sent request',
+  async ({ method, url }) => {
+    const network = upstream({
+      method: 'GET',
+      url: 'https://provider.example/declared',
+      respond: () => new Response('declared'),
+    });
+    await expect(network.fetch(url, { method })).rejects.toThrow(
+      `No upstream route answers ${method} ${url}`,
+    );
+    expect(() => network.assertAllHandled()).toThrow(
+      `The test sent requests no upstream route answers:\n${method} ${url}`,
+    );
+    expect(await network.sent()).toEqual([{ method, url, headers: {}, body: undefined }]);
+  },
+);
 
 test('a queued response answers once and refuses an extra request', async () => {
   const network = upstream({

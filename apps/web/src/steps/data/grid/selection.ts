@@ -8,14 +8,7 @@ import type { CellAddress, CellRange, GridSize } from './types';
 
 /** The keys that move the active cell: arrows by one, Home and End to the row's ends, pages by `page` rows. */
 export type NavigationKey =
-  | 'ArrowUp'
-  | 'ArrowDown'
-  | 'ArrowLeft'
-  | 'ArrowRight'
-  | 'Home'
-  | 'End'
-  | 'PageUp'
-  | 'PageDown';
+  'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight' | 'Home' | 'End' | 'PageUp' | 'PageDown';
 
 /** The grid's size with how many rows one page moves. */
 type PagedSize = GridSize & { page: number };

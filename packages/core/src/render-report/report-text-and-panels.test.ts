@@ -98,32 +98,32 @@ Could not draw this map: Cannot compile map
 Missing geometry`);
 });
 
-it.each([
-  'text',
-  'tick',
-] as const)('recovers %s series from the color field when marks omit series keys', (mark) => {
-  const base = {
-    data: dataTable([
-      { x: 1, y: 1, group: 'North', text: 'A' },
-      { x: 2, y: 2, group: 'South', text: 'B' },
-    ]).rows,
-    encoding: {
-      x: { field: 'x', type: 'quantitative' },
-      y: { field: 'y', type: 'quantitative' },
-      text: { field: 'text', type: 'nominal' },
-      color: {
-        field: 'group',
-        type: 'nominal',
-        scale: { domain: ['North', 'South'], range: ['#123456', '#654321'] },
+it.each(['text', 'tick'] as const)(
+  'recovers %s series from the color field when marks omit series keys',
+  (mark) => {
+    const base = {
+      data: dataTable([
+        { x: 1, y: 1, group: 'North', text: 'A' },
+        { x: 2, y: 2, group: 'South', text: 'B' },
+      ]).rows,
+      encoding: {
+        x: { field: 'x', type: 'quantitative' },
+        y: { field: 'y', type: 'quantitative' },
+        text: { field: 'text', type: 'nominal' },
+        color: {
+          field: 'group',
+          type: 'nominal',
+          scale: { domain: ['North', 'South'], range: ['#123456', '#654321'] },
+        },
       },
-    },
-  } satisfies Pick<ChartSpec, 'data' | 'encoding'>;
-  const spec: ChartSpec = mark === 'text' ? { ...base, mark: 'text' } : { ...base, mark: 'tick' };
-  expect(renderReport(newProject(spec), [size]).sizes[0].series).toEqual([
-    { name: 'North', color: '#123456', marks: 1, labelsDrawn: 0, labelsHidden: 0 },
-    { name: 'South', color: '#654321', marks: 1, labelsDrawn: 0, labelsHidden: 0 },
-  ]);
-});
+    } satisfies Pick<ChartSpec, 'data' | 'encoding'>;
+    const spec: ChartSpec = mark === 'text' ? { ...base, mark: 'text' } : { ...base, mark: 'tick' };
+    expect(renderReport(newProject(spec), [size]).sizes[0].series).toEqual([
+      { name: 'North', color: '#123456', marks: 1, labelsDrawn: 0, labelsHidden: 0 },
+      { name: 'South', color: '#654321', marks: 1, labelsDrawn: 0, labelsHidden: 0 },
+    ]);
+  },
+);
 
 it('reports each facet panel axis and annotation with its panel context', () => {
   // Authored rendering settings/encodings pin the report input independently of gallery defaults.
@@ -210,65 +210,62 @@ it('reports phone notes demoted to footnotes without their stale callout boxes',
   ]);
 });
 
-it.each([
-  'line',
-  'area',
-  'line with points',
-  'area with points',
-] as const)('counts revenue %s data points and drawn endpoint labels without counting area outlines twice', (mark) => {
-  const spec = structuredClone(revenueSpec);
-  const type = mark.startsWith('line') ? 'line' : 'area';
-  spec.mark = mark.endsWith('points') ? { type, point: true } : type;
-  const chartSize: ReportSize = { id: 'chart', width: 768, height: 480 };
-  const report = renderReport(newProject(spec), [chartSize]);
-  const series = [
-    { name: 'Amazon', color: '#0f766e', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
-    { name: 'Apple', color: '#52525b', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
-    { name: 'Alphabet', color: '#78716c', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
-    { name: 'Microsoft', color: '#64748b', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
-    { name: 'Meta', color: '#71717a', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
-  ];
-  expect({ series: report.sizes[0].series, legend: report.sizes[0].legend }).toEqual({
-    series,
-    legend: { entries: [], directLabels: true },
-  });
-  expect(
-    formatReport(report)
-      .split('\n')
-      .filter((line) => /^(Series |Legend:)/.test(line)),
-  ).toEqual([
-    ...series.map(
-      (item) => `Series "${item.name}" ${item.color}: 6 marks; labels 1 drawn, 0 hidden`,
-    ),
-    'Legend: none (series labelled at line ends)',
-  ]);
-});
+it.each(['line', 'area', 'line with points', 'area with points'] as const)(
+  'counts revenue %s data points and drawn endpoint labels without counting area outlines twice',
+  (mark) => {
+    const spec = structuredClone(revenueSpec);
+    const type = mark.startsWith('line') ? 'line' : 'area';
+    spec.mark = mark.endsWith('points') ? { type, point: true } : type;
+    const chartSize: ReportSize = { id: 'chart', width: 768, height: 480 };
+    const report = renderReport(newProject(spec), [chartSize]);
+    const series = [
+      { name: 'Amazon', color: '#0f766e', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
+      { name: 'Apple', color: '#52525b', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
+      { name: 'Alphabet', color: '#78716c', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
+      { name: 'Microsoft', color: '#64748b', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
+      { name: 'Meta', color: '#71717a', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
+    ];
+    expect({ series: report.sizes[0].series, legend: report.sizes[0].legend }).toEqual({
+      series,
+      legend: { entries: [], directLabels: true },
+    });
+    expect(
+      formatReport(report)
+        .split('\n')
+        .filter((line) => /^(Series |Legend:)/.test(line)),
+    ).toEqual([
+      ...series.map(
+        (item) => `Series "${item.name}" ${item.color}: 6 marks; labels 1 drawn, 0 hidden`,
+      ),
+      'Legend: none (series labelled at line ends)',
+    ]);
+  },
+);
 
-it.each([
-  'legend',
-  'both',
-  'facet',
-] as const)('reports the actual revenue identification surfaces with %s', (variant) => {
-  const spec: ChartSpec = { ...structuredClone(revenueSpec) };
-  if (variant === 'legend') spec.endpointLabels = false;
-  if (variant === 'both') spec.legend = { show: true };
-  if (variant === 'facet') spec.encoding.facet = { field: 'company', type: 'nominal' };
-  const report = renderReport(newProject(spec), [size]);
-  const names = ['Amazon', 'Apple', 'Alphabet', 'Microsoft', 'Meta'];
-  const colors = ['#0f766e', '#52525b', '#78716c', '#64748b', '#71717a'];
-  expect({ series: report.sizes[0].series, legend: report.sizes[0].legend }).toEqual({
-    series: (variant === 'facet' ? [...names].sort() : names).map((name) => ({
-      name,
-      color: colors[names.indexOf(name)],
-      marks: 6,
-      labelsDrawn: variant === 'both' ? 1 : 0,
-      labelsHidden: 0,
-    })),
-    legend: { entries: names },
-  });
-  expect(
-    formatReport(report)
-      .split('\n')
-      .filter((line) => line.startsWith('Legend:')),
-  ).toEqual(['Legend: "Amazon", "Apple", "Alphabet", "Microsoft", "Meta"']);
-});
+it.each(['legend', 'both', 'facet'] as const)(
+  'reports the actual revenue identification surfaces with %s',
+  (variant) => {
+    const spec: ChartSpec = { ...structuredClone(revenueSpec) };
+    if (variant === 'legend') spec.endpointLabels = false;
+    if (variant === 'both') spec.legend = { show: true };
+    if (variant === 'facet') spec.encoding.facet = { field: 'company', type: 'nominal' };
+    const report = renderReport(newProject(spec), [size]);
+    const names = ['Amazon', 'Apple', 'Alphabet', 'Microsoft', 'Meta'];
+    const colors = ['#0f766e', '#52525b', '#78716c', '#64748b', '#71717a'];
+    expect({ series: report.sizes[0].series, legend: report.sizes[0].legend }).toEqual({
+      series: (variant === 'facet' ? [...names].sort() : names).map((name) => ({
+        name,
+        color: colors[names.indexOf(name)],
+        marks: 6,
+        labelsDrawn: variant === 'both' ? 1 : 0,
+        labelsHidden: 0,
+      })),
+      legend: { entries: names },
+    });
+    expect(
+      formatReport(report)
+        .split('\n')
+        .filter((line) => line.startsWith('Legend:')),
+    ).toEqual(['Legend: "Amazon", "Apple", "Alphabet", "Microsoft", "Meta"']);
+  },
+);

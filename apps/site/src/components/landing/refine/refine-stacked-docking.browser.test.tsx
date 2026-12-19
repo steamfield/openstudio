@@ -168,87 +168,88 @@ describe('the stacked refine desk', () => {
     });
   });
 
-  it.each([
-    375, 1280,
-  ])('moves its one control across 1024px mid-run from %ipx and finishes with Replay', async (width) => {
-    await page.viewport(width, 812);
-    browserMatches(COARSE_POINTER_QUERY, true);
-    holdClock();
-    await render(<Island label="Resize" />);
-    const island = region('Resize');
-    const bar = island.getByRole('group', { name: 'Demo controls' });
-    const panel = island.getByRole('region', { name: 'Fields for the selected part' });
-    await expect.element(island.getByRole('button', { name: 'Pause demo' })).toBeVisible();
-    await expect
-      .poll(async () => {
-        await vi.advanceTimersByTimeAsync(55);
-        const title = island.getByRole('textbox', { name: 'Title' }).query();
-        return (
-          title instanceof HTMLInputElement &&
-          title.value !== SAMPLE_TITLE &&
-          REFINE_TITLE.startsWith(title.value)
-        );
-      })
-      .toBe(true);
-    expect(
-      island
-        .getByRole('button', { name: /^(Pause|Play|Replay) demo$/ })
-        .elements()
-        .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Pause demo']);
-    if (width === 375) {
-      await expect.element(bar.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+  it.each([375, 1280])(
+    'moves its one control across 1024px mid-run from %ipx and finishes with Replay',
+    async (width) => {
+      await page.viewport(width, 812);
+      browserMatches(COARSE_POINTER_QUERY, true);
+      holdClock();
+      await render(<Island label="Resize" />);
+      const island = region('Resize');
+      const bar = island.getByRole('group', { name: 'Demo controls' });
+      const panel = island.getByRole('region', { name: 'Fields for the selected part' });
+      await expect.element(island.getByRole('button', { name: 'Pause demo' })).toBeVisible();
       await expect
-        .element(panel.getByRole('group', { name: 'Demo controls' }))
-        .not.toBeInTheDocument();
-      await expect
-        .poll(
-          () =>
-            Math.round(bar.element().getBoundingClientRect().top) -
-            Math.round(
-              chartSvg(
-                island.getByRole('img', { name: /^Line chart showing/ }).element(),
-              ).getBoundingClientRect().bottom,
-            ),
-        )
-        .toBe(0);
-      await expect
-        .element(panel.getByRole('button', { name: 'Pause demo' }))
-        .not.toBeInTheDocument();
-    } else {
-      await expect.element(bar).not.toBeInTheDocument();
-      await expect.element(panel.getByRole('button', { name: 'Pause demo' })).toBeVisible();
-    }
-    await page.viewport(width === 375 ? 1280 : 375, 812);
-    await expect.element(island.getByRole('button', { name: 'Replay demo' })).toBeVisible();
-    expect(
-      island
-        .getByRole('button', { name: /^(Pause|Play|Replay) demo$/ })
-        .elements()
-        .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Replay demo']);
-    expect(panelOf(island)).toEqual(END_PANEL);
-    if (width === 375) {
-      await expect.element(bar).not.toBeInTheDocument();
-      await expect.element(panel.getByRole('button', { name: 'Replay demo' })).toBeVisible();
-    } else {
-      await expect.element(bar.getByRole('button', { name: 'Replay demo' })).toBeVisible();
-      await expect
-        .element(panel.getByRole('group', { name: 'Demo controls' }))
-        .not.toBeInTheDocument();
-      await expect
-        .poll(
-          () =>
-            Math.round(bar.element().getBoundingClientRect().top) -
-            Math.round(
-              chartSvg(
-                island.getByRole('img', { name: /^Line chart showing/ }).element(),
-              ).getBoundingClientRect().bottom,
-            ),
-        )
-        .toBe(0);
-    }
-  });
+        .poll(async () => {
+          await vi.advanceTimersByTimeAsync(55);
+          const title = island.getByRole('textbox', { name: 'Title' }).query();
+          return (
+            title instanceof HTMLInputElement &&
+            title.value !== SAMPLE_TITLE &&
+            REFINE_TITLE.startsWith(title.value)
+          );
+        })
+        .toBe(true);
+      expect(
+        island
+          .getByRole('button', { name: /^(Pause|Play|Replay) demo$/ })
+          .elements()
+          .map((button) => button.getAttribute('aria-label')),
+      ).toEqual(['Pause demo']);
+      if (width === 375) {
+        await expect.element(bar.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+        await expect
+          .element(panel.getByRole('group', { name: 'Demo controls' }))
+          .not.toBeInTheDocument();
+        await expect
+          .poll(
+            () =>
+              Math.round(bar.element().getBoundingClientRect().top) -
+              Math.round(
+                chartSvg(
+                  island.getByRole('img', { name: /^Line chart showing/ }).element(),
+                ).getBoundingClientRect().bottom,
+              ),
+          )
+          .toBe(0);
+        await expect
+          .element(panel.getByRole('button', { name: 'Pause demo' }))
+          .not.toBeInTheDocument();
+      } else {
+        await expect.element(bar).not.toBeInTheDocument();
+        await expect.element(panel.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+      }
+      await page.viewport(width === 375 ? 1280 : 375, 812);
+      await expect.element(island.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+      expect(
+        island
+          .getByRole('button', { name: /^(Pause|Play|Replay) demo$/ })
+          .elements()
+          .map((button) => button.getAttribute('aria-label')),
+      ).toEqual(['Replay demo']);
+      expect(panelOf(island)).toEqual(END_PANEL);
+      if (width === 375) {
+        await expect.element(bar).not.toBeInTheDocument();
+        await expect.element(panel.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+      } else {
+        await expect.element(bar.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+        await expect
+          .element(panel.getByRole('group', { name: 'Demo controls' }))
+          .not.toBeInTheDocument();
+        await expect
+          .poll(
+            () =>
+              Math.round(bar.element().getBoundingClientRect().top) -
+              Math.round(
+                chartSvg(
+                  island.getByRole('img', { name: /^Line chart showing/ }).element(),
+                ).getBoundingClientRect().bottom,
+              ),
+          )
+          .toBe(0);
+      }
+    },
+  );
 
   it('joins the bar to the wide chart at 768px while docked', async () => {
     await page.viewport(768, 812);

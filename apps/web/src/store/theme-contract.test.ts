@@ -30,25 +30,25 @@ describe.each([
   ['memory', createMemoryThemeStore],
   ['IndexedDB', indexedThemes],
 ] as const)('%s upload timing', (_name, createStore) => {
-  it.each([
-    'save',
-    'delete',
-  ] as const)('keeps a deduplicated draft upload when another theme drops it by %s', async (action) => {
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(100);
-    onTestFinished(() => clock.mockRestore());
-    const store = await createStore();
-    const file = new Blob(['shared draft font']);
-    const asset = await store.putAsset(file);
-    await store.put(themeRecord('a', [asset]));
-    expect(await store.putAsset(file)).toBe(asset);
-    if (action === 'save') await store.put(themeRecord('a'));
-    else await store.delete('a');
-    expect(await (await store.getAsset(asset))?.text()).toBe('shared draft font');
-    await store.put(themeRecord('b', [asset]));
-    expect(await (await store.getAsset(asset))?.text()).toBe('shared draft font');
-    await store.put(themeRecord('b'));
-    expect(await store.getAsset(asset)).toBeNull();
-  });
+  it.each(['save', 'delete'] as const)(
+    'keeps a deduplicated draft upload when another theme drops it by %s',
+    async (action) => {
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(100);
+      onTestFinished(() => clock.mockRestore());
+      const store = await createStore();
+      const file = new Blob(['shared draft font']);
+      const asset = await store.putAsset(file);
+      await store.put(themeRecord('a', [asset]));
+      expect(await store.putAsset(file)).toBe(asset);
+      if (action === 'save') await store.put(themeRecord('a'));
+      else await store.delete('a');
+      expect(await (await store.getAsset(asset))?.text()).toBe('shared draft font');
+      await store.put(themeRecord('b', [asset]));
+      expect(await (await store.getAsset(asset))?.text()).toBe('shared draft font');
+      await store.put(themeRecord('b'));
+      expect(await store.getAsset(asset)).toBeNull();
+    },
+  );
 });
 
 it('lists already-stored invalid JSON and invalid themes as damaged and future versions as newer', async () => {
@@ -188,38 +188,38 @@ describe('indexeddb theme store startup and failure recovery', () => {
       expect(await (await reopened.themes.getAsset(id))?.text()).toBe(content);
   });
 
-  it.each([
-    'put',
-    'delete',
-  ] as const)('rolls back metadata, body, default and asset collection together when %s exhausts storage', async (method) => {
-    const factory = new IDBFactory();
-    const { themes } = await openThemeStore(factory);
-    const asset = await themes.putAsset(new Blob(['font']));
-    const input = savedTheme(asset);
-    const meta = await themes.put(input);
-    await themes.setDefaultId('saved');
-    const original = IDBObjectStore.prototype.delete;
-    const quota = new DOMException('Full', 'QuotaExceededError');
-    vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(function (
-      this: IDBObjectStore,
-      key,
-    ) {
-      if (this.name === 'themeAssets') throw quota;
-      return original.call(this, key);
-    });
-    const saving =
-      method === 'put'
-        ? themes.put(
-            { ...input, body: JSON.stringify({ ...JSON.parse(input.body), fonts: [] }) },
-            { expectedRevision: meta.revision },
-          )
-        : themes.delete('saved', { expectedRevision: meta.revision });
-    await expect(saving).rejects.toBeInstanceOf(StoreFullError);
-    await expect(saving).rejects.toHaveProperty('cause', quota);
-    expect(await themes.get('saved')).toEqual({ meta, body: input.body });
-    expect(await themes.getDefaultId()).toBe('saved');
-    expect(await (await themes.getAsset(asset))?.text()).toBe('font');
-  });
+  it.each(['put', 'delete'] as const)(
+    'rolls back metadata, body, default and asset collection together when %s exhausts storage',
+    async (method) => {
+      const factory = new IDBFactory();
+      const { themes } = await openThemeStore(factory);
+      const asset = await themes.putAsset(new Blob(['font']));
+      const input = savedTheme(asset);
+      const meta = await themes.put(input);
+      await themes.setDefaultId('saved');
+      const original = IDBObjectStore.prototype.delete;
+      const quota = new DOMException('Full', 'QuotaExceededError');
+      vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(function (
+        this: IDBObjectStore,
+        key,
+      ) {
+        if (this.name === 'themeAssets') throw quota;
+        return original.call(this, key);
+      });
+      const saving =
+        method === 'put'
+          ? themes.put(
+              { ...input, body: JSON.stringify({ ...JSON.parse(input.body), fonts: [] }) },
+              { expectedRevision: meta.revision },
+            )
+          : themes.delete('saved', { expectedRevision: meta.revision });
+      await expect(saving).rejects.toBeInstanceOf(StoreFullError);
+      await expect(saving).rejects.toHaveProperty('cause', quota);
+      expect(await themes.get('saved')).toEqual({ meta, body: input.body });
+      expect(await themes.getDefaultId()).toBe('saved');
+      expect(await (await themes.getAsset(asset))?.text()).toBe('font');
+    },
+  );
 
   it('opens both stores concurrently, falls back at five seconds and closes late theme connections', async () => {
     const factory = new IDBFactory();
@@ -382,74 +382,72 @@ describe('indexeddb theme store startup and failure recovery', () => {
     }
   });
 
-  it.each([
-    'closed',
-    'aborted',
-  ] as const)('maps %s database operations to StoreUnavailableError', async (failure) => {
-    const factory = new IDBFactory();
-    await openThemeStore(factory);
-    const db = await wrap(factory.open(THEMES_DB));
-    if (!db) throw new Error('The theme database did not open.');
-    onTestFinished(() => db.close());
-    const store = createIndexedDbThemeStore(unwrap(db));
-    const id = await store.putAsset(new Blob(['font']));
-    const input = savedTheme(id);
-    await store.put(input);
-    if (failure === 'closed') db.close();
-    else {
-      const transaction = IDBDatabase.prototype.transaction;
-      vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(function (
-        this: IDBDatabase,
-        names,
-        mode,
-        options,
-      ) {
-        const tx = transaction.call(this, names, mode, options);
-        queueMicrotask(() => tx.abort());
-        return tx;
-      });
-    }
-    for (const operation of [
-      () => store.list(),
-      () => store.get('saved'),
-      () => store.put(input),
-      () => store.delete('saved'),
-      () => store.getDefaultId(),
-      () => store.setDefaultId('saved'),
-      () => store.putAsset(new Blob(['next'])),
-      () => store.getAsset(id),
-    ])
-      await expect(operation()).rejects.toBeInstanceOf(StoreUnavailableError);
-  });
+  it.each(['closed', 'aborted'] as const)(
+    'maps %s database operations to StoreUnavailableError',
+    async (failure) => {
+      const factory = new IDBFactory();
+      await openThemeStore(factory);
+      const db = await wrap(factory.open(THEMES_DB));
+      if (!db) throw new Error('The theme database did not open.');
+      onTestFinished(() => db.close());
+      const store = createIndexedDbThemeStore(unwrap(db));
+      const id = await store.putAsset(new Blob(['font']));
+      const input = savedTheme(id);
+      await store.put(input);
+      if (failure === 'closed') db.close();
+      else {
+        const transaction = IDBDatabase.prototype.transaction;
+        vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(function (
+          this: IDBDatabase,
+          names,
+          mode,
+          options,
+        ) {
+          const tx = transaction.call(this, names, mode, options);
+          queueMicrotask(() => tx.abort());
+          return tx;
+        });
+      }
+      for (const operation of [
+        () => store.list(),
+        () => store.get('saved'),
+        () => store.put(input),
+        () => store.delete('saved'),
+        () => store.getDefaultId(),
+        () => store.setDefaultId('saved'),
+        () => store.putAsset(new Blob(['next'])),
+        () => store.getAsset(id),
+      ])
+        await expect(operation()).rejects.toBeInstanceOf(StoreUnavailableError);
+    },
+  );
 
-  it.each([
-    'put',
-    'delete',
-    'setDefaultId',
-    'putAsset',
-  ] as const)('maps quota failures in %s to StoreFullError without changing the default or theme', async (method) => {
-    const factory = new IDBFactory();
-    const { themes } = await openThemeStore(factory);
-    const id = await themes.putAsset(new Blob(['font']));
-    const input = savedTheme(id);
-    const meta = await themes.put(input);
-    await themes.setDefaultId('saved');
-    const quota = new DOMException('Full', 'QuotaExceededError');
-    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
-      throw quota;
-    });
-    const operations = {
-      put: () => themes.put(input),
-      delete: () => themes.delete('saved'),
-      setDefaultId: () => themes.setDefaultId(null),
-      putAsset: () => themes.putAsset(new Blob(['new font'])),
-    };
-    const writing = operations[method]();
-    await expect(writing).rejects.toBeInstanceOf(StoreFullError);
-    await expect(writing).rejects.toHaveProperty('cause', quota);
-    expect(await themes.get('saved')).toEqual({ meta, body: input.body });
-    expect(await themes.getDefaultId()).toBe('saved');
-  });
+  it.each(['put', 'delete', 'setDefaultId', 'putAsset'] as const)(
+    'maps quota failures in %s to StoreFullError without changing the default or theme',
+    async (method) => {
+      const factory = new IDBFactory();
+      const { themes } = await openThemeStore(factory);
+      const id = await themes.putAsset(new Blob(['font']));
+      const input = savedTheme(id);
+      const meta = await themes.put(input);
+      await themes.setDefaultId('saved');
+      const quota = new DOMException('Full', 'QuotaExceededError');
+      vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+        throw quota;
+      });
+      const operations = {
+        put: () => themes.put(input),
+        delete: () => themes.delete('saved'),
+        setDefaultId: () => themes.setDefaultId(null),
+        putAsset: () => themes.putAsset(new Blob(['new font'])),
+      };
+      const writing = operations[method]();
+      await expect(writing).rejects.toBeInstanceOf(StoreFullError);
+      await expect(writing).rejects.toHaveProperty('cause', quota);
+      expect(await themes.get('saved')).toEqual({ meta, body: input.body });
+      expect(await themes.getDefaultId()).toBe('saved');
+    },
+  );
 
   it('keeps metadata without a body readable as damaged and deletable', async () => {
     const factory = new IDBFactory();

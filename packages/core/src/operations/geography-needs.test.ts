@@ -144,29 +144,32 @@ describe('geographyNeededBy', () => {
       false,
     ],
     [toRegions, 'us-states', false, waitingSymbols],
-  ])('every call it names a set for applies with that set: %j', (call, needed, runsWithout, project = waitingMap) => {
-    expect(geographyNeededBy(project, call)).toBe(needed);
-    const context = { now: () => 0, newId: () => 'id' };
-    const without = applyOperation(project, call, context);
-    const attached = attachGeography(project, US_STATES);
-    const expected = applyOperation(attached, call, { ...context, geography: LOADED_SETS });
-    expect(expected.ok).toBe(true);
-    if (runsWithout)
-      expect(without).toEqual({
-        ok: true,
-        project: waitingMap,
-        label: 'Match map places by State',
-      });
-    else
-      expect(without).toEqual({
-        ok: false,
-        reason: 'refused',
-        message: `The ${needed === 'us-states' ? 'US states' : 'World countries'} boundaries are not loaded, so this change cannot run. Try again.`,
-      });
-    const loaded: GeographyLookup = (wanted) =>
-      wanted === needed ? LOADED_SETS(wanted) : undefined;
-    expect(applyOperation(attached, call, { ...context, geography: loaded })).toEqual(expected);
-  });
+  ])(
+    'every call it names a set for applies with that set: %j',
+    (call, needed, runsWithout, project = waitingMap) => {
+      expect(geographyNeededBy(project, call)).toBe(needed);
+      const context = { now: () => 0, newId: () => 'id' };
+      const without = applyOperation(project, call, context);
+      const attached = attachGeography(project, US_STATES);
+      const expected = applyOperation(attached, call, { ...context, geography: LOADED_SETS });
+      expect(expected.ok).toBe(true);
+      if (runsWithout)
+        expect(without).toEqual({
+          ok: true,
+          project: waitingMap,
+          label: 'Match map places by State',
+        });
+      else
+        expect(without).toEqual({
+          ok: false,
+          reason: 'refused',
+          message: `The ${needed === 'us-states' ? 'US states' : 'World countries'} boundaries are not loaded, so this change cannot run. Try again.`,
+        });
+      const loaded: GeographyLookup = (wanted) =>
+        wanted === needed ? LOADED_SETS(wanted) : undefined;
+      expect(applyOperation(attached, call, { ...context, geography: loaded })).toEqual(expected);
+    },
+  );
 });
 
 describe('geographyNeededBy on a symbol map', () => {

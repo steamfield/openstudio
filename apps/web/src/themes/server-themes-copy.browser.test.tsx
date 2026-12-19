@@ -258,36 +258,36 @@ it('reports a partial copy failure and still settles the host', async () => {
   await remount();
 });
 
-it.each([
-  'unavailable',
-  'newer',
-])('offers no copy and does not settle when browser IndexedDB is %s', async (problem) => {
-  const server = await emptyServer();
-  if (problem === 'unavailable') {
-    const original = IDBFactory.prototype.open;
-    const spy = vi.spyOn(IDBFactory.prototype, 'open').mockImplementation(function (
-      this: IDBFactory,
-      name,
-      version,
-    ) {
-      if (name === THEMES_DB) throw new DOMException('Denied', 'SecurityError');
-      return original.call(this, name, version);
-    });
-    onTestFinished(() => spy.mockRestore());
-  }
-  const studio = await renderStudio({ hash: '#/' });
-  if (problem === 'newer') {
-    const db = await openDB(THEMES_DB, 2);
-    db.close();
-  }
-  location.hash = '#/themes/clarity';
-  await ready(studio);
-  expect(await studio.getByRole('button', { name: 'Copy themes', exact: true }).elements()).toEqual(
-    [],
-  );
-  expect(themeCopySettled(server.folder)).toBe(false);
-  expect(await commands.accountsThemes(server.key)).toEqual({ themes: [], defaultId: null });
-});
+it.each(['unavailable', 'newer'])(
+  'offers no copy and does not settle when browser IndexedDB is %s',
+  async (problem) => {
+    const server = await emptyServer();
+    if (problem === 'unavailable') {
+      const original = IDBFactory.prototype.open;
+      const spy = vi.spyOn(IDBFactory.prototype, 'open').mockImplementation(function (
+        this: IDBFactory,
+        name,
+        version,
+      ) {
+        if (name === THEMES_DB) throw new DOMException('Denied', 'SecurityError');
+        return original.call(this, name, version);
+      });
+      onTestFinished(() => spy.mockRestore());
+    }
+    const studio = await renderStudio({ hash: '#/' });
+    if (problem === 'newer') {
+      const db = await openDB(THEMES_DB, 2);
+      db.close();
+    }
+    location.hash = '#/themes/clarity';
+    await ready(studio);
+    expect(
+      await studio.getByRole('button', { name: 'Copy themes', exact: true }).elements(),
+    ).toEqual([]);
+    expect(themeCopySettled(server.folder)).toBe(false);
+    expect(await commands.accountsThemes(server.key)).toEqual({ themes: [], defaultId: null });
+  },
+);
 
 it('keeps the browser offer after copying is refused by the signed-out server', async () => {
   const server = await accountsServer();
@@ -329,33 +329,33 @@ it('does not settle after a browser database upgrade prevents every theme from b
   expect(await commands.accountsThemes(server.key)).toEqual({ themes: [], defaultId: null });
 });
 
-it.each([
-  false,
-  true,
-])('offers and copies one browser theme with an identical server theme present: %s', async (identical) => {
-  const server = await accountsServer();
-  if (identical) await commands.accountsPutTheme(server.key, ledger);
-  const studio = await renderStudio({
-    hash: '#/themes/clarity',
-    themes: { stored: identical ? [herald, ledger] : [herald] },
-  });
-  const offer = studio.getByRole('region', { name: 'Browser theme copy', exact: true });
-  await expect
-    .element(offer)
-    .toHaveTextContent(
-      `Copy this browser's themes to ${server.folder}?This browser has 1 theme that is not on the server. Copying shares them with everyone who signs in to ${server.folder}.Copy themesDon't copy`,
-    );
-  await studio.getByRole('button', { name: 'Copy themes', exact: true }).click();
-  await expect
-    .element(offer)
-    .toHaveTextContent(
-      `Copied 1 theme to ${server.folder}.${identical ? `“Ledger” is already on ${server.folder}.` : ''}`,
-    );
-  expect(await commands.accountsThemes(server.key)).toEqual({
-    themes: identical ? [record(herald), record(ledger)] : [record(herald)],
-    defaultId: null,
-  });
-});
+it.each([false, true])(
+  'offers and copies one browser theme with an identical server theme present: %s',
+  async (identical) => {
+    const server = await accountsServer();
+    if (identical) await commands.accountsPutTheme(server.key, ledger);
+    const studio = await renderStudio({
+      hash: '#/themes/clarity',
+      themes: { stored: identical ? [herald, ledger] : [herald] },
+    });
+    const offer = studio.getByRole('region', { name: 'Browser theme copy', exact: true });
+    await expect
+      .element(offer)
+      .toHaveTextContent(
+        `Copy this browser's themes to ${server.folder}?This browser has 1 theme that is not on the server. Copying shares them with everyone who signs in to ${server.folder}.Copy themesDon't copy`,
+      );
+    await studio.getByRole('button', { name: 'Copy themes', exact: true }).click();
+    await expect
+      .element(offer)
+      .toHaveTextContent(
+        `Copied 1 theme to ${server.folder}.${identical ? `“Ledger” is already on ${server.folder}.` : ''}`,
+      );
+    expect(await commands.accountsThemes(server.key)).toEqual({
+      themes: identical ? [record(herald), record(ledger)] : [record(herald)],
+      defaultId: null,
+    });
+  },
+);
 
 it('settles without an offer when every browser theme is already on the server unchanged', async () => {
   const server = await heraldServer();

@@ -34,43 +34,46 @@ describe('Lines and areas', () => {
     ['line', 'line', undefined],
     ['area', 'area', null],
     ['stacked-area', 'area', 'zero'],
-  ] as const)('%s builds, validates, compiles and derives with its full assignment', (id, mark, stack) => {
-    const built = lineBehaviors[id].build(spec, {
-      labels: ['date'],
-      values: ['value'],
-      groupBy: ['series'],
-    });
-    const chart = chartOf(built);
-    expect(chart).toBeDefined();
-    if (!chart) throw new Error('Expected a chart');
-    expect(chart.mark).toEqual(mark);
-    expect(chart.encoding).toEqual({
-      x: spec.encoding.x,
-      y: { ...spec.encoding.y, ...(stack !== undefined ? { stack } : {}) },
-      color: { field: 'series', type: 'nominal' },
-      key: spec.encoding.key,
-    });
-    expect([
-      chart.data,
-      chart.fields,
-      chart.chrome,
-      chart.theme,
-      chart.watermark,
-      chart.animation,
-      chart.transform,
-    ]).toEqual([
-      spec.data,
-      spec.fields,
-      spec.chrome,
-      spec.theme,
-      spec.watermark,
-      spec.animation,
-      spec.transform,
-    ]);
-    expect(validateSpec(chart).errors).toEqual([]);
-    expect(compileChart(chart, viewport).marks.length).toBeGreaterThan(0);
-    expect(deriveType(chart)).toBe(id);
-  });
+  ] as const)(
+    '%s builds, validates, compiles and derives with its full assignment',
+    (id, mark, stack) => {
+      const built = lineBehaviors[id].build(spec, {
+        labels: ['date'],
+        values: ['value'],
+        groupBy: ['series'],
+      });
+      const chart = chartOf(built);
+      expect(chart).toBeDefined();
+      if (!chart) throw new Error('Expected a chart');
+      expect(chart.mark).toEqual(mark);
+      expect(chart.encoding).toEqual({
+        x: spec.encoding.x,
+        y: { ...spec.encoding.y, ...(stack !== undefined ? { stack } : {}) },
+        color: { field: 'series', type: 'nominal' },
+        key: spec.encoding.key,
+      });
+      expect([
+        chart.data,
+        chart.fields,
+        chart.chrome,
+        chart.theme,
+        chart.watermark,
+        chart.animation,
+        chart.transform,
+      ]).toEqual([
+        spec.data,
+        spec.fields,
+        spec.chrome,
+        spec.theme,
+        spec.watermark,
+        spec.animation,
+        spec.transform,
+      ]);
+      expect(validateSpec(chart).errors).toEqual([]);
+      expect(compileChart(chart, viewport).marks.length).toBeGreaterThan(0);
+      expect(deriveType(chart)).toBe(id);
+    },
+  );
   it('Line with a text Labels is ordinal; with a date Labels temporal', () => {
     const text = chartOf(
       lineBehaviors.line.build(spec, { labels: ['category'], values: ['value'] }),
@@ -104,28 +107,27 @@ describe('Lines and areas', () => {
       }),
     ).not.toThrow();
   });
-  it.each([
-    'line',
-    'area',
-    'stacked-area',
-  ] as const)('%s refuses duplicate label and series pairs, but accepts distinct pairs', (id) => {
-    const duplicate = {
-      ...spec,
-      data: [
-        spec.data[0],
-        { ...spec.data[1], date: spec.data[0].date, series: spec.data[0].series },
-      ],
-    };
-    const unique = {
-      ...duplicate,
-      data: [duplicate.data[0], { ...duplicate.data[1], series: 'B' }],
-    };
-    const assignment = { labels: ['date'], values: ['value'], groupBy: ['series'] };
-    expect(() => lineBehaviors[id].build(duplicate, assignment)).toThrow(
-      new RepeatedObservationsError(1, ['date', 'series'], 'value'),
-    );
-    expect(() => lineBehaviors[id].build(unique, assignment)).not.toThrow();
-  });
+  it.each(['line', 'area', 'stacked-area'] as const)(
+    '%s refuses duplicate label and series pairs, but accepts distinct pairs',
+    (id) => {
+      const duplicate = {
+        ...spec,
+        data: [
+          spec.data[0],
+          { ...spec.data[1], date: spec.data[0].date, series: spec.data[0].series },
+        ],
+      };
+      const unique = {
+        ...duplicate,
+        data: [duplicate.data[0], { ...duplicate.data[1], series: 'B' }],
+      };
+      const assignment = { labels: ['date'], values: ['value'], groupBy: ['series'] };
+      expect(() => lineBehaviors[id].build(duplicate, assignment)).toThrow(
+        new RepeatedObservationsError(1, ['date', 'series'], 'value'),
+      );
+      expect(() => lineBehaviors[id].build(unique, assignment)).not.toThrow();
+    },
+  );
   it('uses transformed observations when checking repeats', () => {
     const filtered = {
       ...spec,
@@ -135,56 +137,55 @@ describe('Lines and areas', () => {
       lineBehaviors.line.build(filtered, { labels: ['date'], values: ['value'] }),
     ).not.toThrow();
   });
-  it.each([
-    'line',
-    'area',
-  ] as const)('%s clears a previous Group by and uses the newly assigned Values', (id) => {
-    const previous: ChartSpec = {
-      ...spec,
-      encoding: { ...spec.encoding, color: { field: 'series', type: 'nominal' } },
-    };
-    const chart = chartOf(
-      lineBehaviors[id].build(previous, { labels: ['date'], values: ['other'] }),
-    );
-    expect(chart?.encoding).toEqual({
-      x: spec.encoding.x,
-      y: { field: 'other', type: 'quantitative' },
-      key: spec.encoding.key,
-    });
-  });
-  it.each([
-    'line',
-    'area',
-    'stacked-area',
-  ] as const)('%s uses ordinal Labels for both text and numbers', (id) => {
-    const assignment = { values: ['value'], groupBy: ['series'] };
-    const text = chartOf(lineBehaviors[id].build(spec, { ...assignment, labels: ['category'] }));
-    const numeric = chartOf(lineBehaviors[id].build(spec, { ...assignment, labels: ['other'] }));
-    expect([text?.encoding.x, numeric?.encoding.x]).toEqual([
-      { field: 'category', type: 'ordinal' },
-      { field: 'other', type: 'ordinal' },
-    ]);
-  });
+  it.each(['line', 'area'] as const)(
+    '%s clears a previous Group by and uses the newly assigned Values',
+    (id) => {
+      const previous: ChartSpec = {
+        ...spec,
+        encoding: { ...spec.encoding, color: { field: 'series', type: 'nominal' } },
+      };
+      const chart = chartOf(
+        lineBehaviors[id].build(previous, { labels: ['date'], values: ['other'] }),
+      );
+      expect(chart?.encoding).toEqual({
+        x: spec.encoding.x,
+        y: { field: 'other', type: 'quantitative' },
+        key: spec.encoding.key,
+      });
+    },
+  );
+  it.each(['line', 'area', 'stacked-area'] as const)(
+    '%s uses ordinal Labels for both text and numbers',
+    (id) => {
+      const assignment = { values: ['value'], groupBy: ['series'] };
+      const text = chartOf(lineBehaviors[id].build(spec, { ...assignment, labels: ['category'] }));
+      const numeric = chartOf(lineBehaviors[id].build(spec, { ...assignment, labels: ['other'] }));
+      expect([text?.encoding.x, numeric?.encoding.x]).toEqual([
+        { field: 'category', type: 'ordinal' },
+        { field: 'other', type: 'ordinal' },
+      ]);
+    },
+  );
 });
 
 describe('switching from stacked area', () => {
-  it.each([
-    'line',
-    'area',
-  ] as const)('%s clears stacking while keeping the measure format', (id) => {
-    // Inference needs the original channels before the gallery assigns fields.
-    const stacked: ChartSpec = {
-      mark: 'area',
-      data: dataTable([{ year: '2024', series: 'A', value: 12 }]).rows,
-      encoding: {
-        x: { field: 'year', type: 'ordinal' },
-        y: { field: 'value', type: 'quantitative', stack: 'zero', format: ',.0f' },
-        color: { field: 'series', type: 'nominal' },
-      },
-    };
-    const chart = chartOf(
-      lineBehaviors[id].build(stacked, { labels: ['year'], values: ['value'] }),
-    );
-    expect(chart?.encoding.y).toEqual({ field: 'value', type: 'quantitative', format: ',.0f' });
-  });
+  it.each(['line', 'area'] as const)(
+    '%s clears stacking while keeping the measure format',
+    (id) => {
+      // Inference needs the original channels before the gallery assigns fields.
+      const stacked: ChartSpec = {
+        mark: 'area',
+        data: dataTable([{ year: '2024', series: 'A', value: 12 }]).rows,
+        encoding: {
+          x: { field: 'year', type: 'ordinal' },
+          y: { field: 'value', type: 'quantitative', stack: 'zero', format: ',.0f' },
+          color: { field: 'series', type: 'nominal' },
+        },
+      };
+      const chart = chartOf(
+        lineBehaviors[id].build(stacked, { labels: ['year'], values: ['value'] }),
+      );
+      expect(chart?.encoding.y).toEqual({ field: 'value', type: 'quantitative', format: ',.0f' });
+    },
+  );
 });

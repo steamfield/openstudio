@@ -51,30 +51,30 @@ function schemaFor(name: string) {
   return tool.inputSchema;
 }
 
-test.each([
-  'create_chart',
-  'replace_data',
-])('%s accepts exactly one of csv, rows or columnar', (name) => {
-  const schema = schemaFor(name);
-  for (const input of [
-    { csv: 'region,value\nNorth,12' },
-    { rows: [{ region: 'North', value: 12 }] },
-    { columnar: { columns: ['region', 'value'], rows: [['North', 12]], rowCount: 1 } },
-  ])
-    expect<unknown>(schema.safeParse(input)).toEqual({ success: true, data: input });
-  for (const input of [
-    {},
-    { csv: 'region,value\nNorth,12', rows: [] },
-    { rows: [{ region: 'North' }], columnar: { columns: ['region'], rows: [['North']] } },
-  ]) {
-    const parsed = schema.safeParse(input);
-    expect(parsed.success).toBe(false);
-    if (!parsed.success)
-      expect(parsed.error.issues.map(({ message }) => message)).toEqual([
-        'Supply exactly one of csv, rows or columnar.',
-      ]);
-  }
-});
+test.each(['create_chart', 'replace_data'])(
+  '%s accepts exactly one of csv, rows or columnar',
+  (name) => {
+    const schema = schemaFor(name);
+    for (const input of [
+      { csv: 'region,value\nNorth,12' },
+      { rows: [{ region: 'North', value: 12 }] },
+      { columnar: { columns: ['region', 'value'], rows: [['North', 12]], rowCount: 1 } },
+    ])
+      expect<unknown>(schema.safeParse(input)).toEqual({ success: true, data: input });
+    for (const input of [
+      {},
+      { csv: 'region,value\nNorth,12', rows: [] },
+      { rows: [{ region: 'North' }], columnar: { columns: ['region'], rows: [['North']] } },
+    ]) {
+      const parsed = schema.safeParse(input);
+      expect(parsed.success).toBe(false);
+      if (!parsed.success)
+        expect(parsed.error.issues.map(({ message }) => message)).toEqual([
+          'Supply exactly one of csv, rows or columnar.',
+        ]);
+    }
+  },
+);
 
 test('list_charts accepts the planned title query', () => {
   expect<unknown>(schemaFor('list_charts').safeParse({ query: 'Revenue' })).toEqual({
@@ -91,22 +91,22 @@ test('change_chart accepts operation calls under operations', () => {
   });
 });
 
-test.each([
-  'change_chart',
-  'replace_data',
-])('%s requires a positive safe revision when supplied', (name) => {
-  const schema = schemaFor(name);
-  const valid =
-    name === 'change_chart'
-      ? { operations: [{ name: 'chrome.setTitle', input: { text: 'Revenue' } }] }
-      : { csv: 'value\n12' };
-  expect<unknown>(schema.safeParse({ ...valid, revision: 1 })).toEqual({
-    success: true,
-    data: { ...valid, revision: 1 },
-  });
-  for (const revision of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1])
-    expect(schema.safeParse({ ...valid, revision }).success).toBe(false);
-});
+test.each(['change_chart', 'replace_data'])(
+  '%s requires a positive safe revision when supplied',
+  (name) => {
+    const schema = schemaFor(name);
+    const valid =
+      name === 'change_chart'
+        ? { operations: [{ name: 'chrome.setTitle', input: { text: 'Revenue' } }] }
+        : { csv: 'value\n12' };
+    expect<unknown>(schema.safeParse({ ...valid, revision: 1 })).toEqual({
+      success: true,
+      data: { ...valid, revision: 1 },
+    });
+    for (const revision of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1])
+      expect(schema.safeParse({ ...valid, revision }).success).toBe(false);
+  },
+);
 
 test('successful tool calls log outcome and text/image sizes without arguments', async () => {
   const { context, records } = mcpTestApp();
@@ -198,53 +198,53 @@ test('app option enables argument logging on the registered tool path', async ()
   }
 });
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s schema rejection logs exactly one complete record without arguments', async (era) => {
-  const { client, records } = await mcpClient({ era });
-  try {
-    expect(
-      await client.callTool({ name: 'change_chart', arguments: { operations: 'nope' } }),
-    ).toEqual({
-      ...(era === 'modern'
-        ? {
-            _meta: {
-              'io.modelcontextprotocol/serverInfo': { name: 'openstudio', version: '0.1.0' },
-            },
-          }
-        : {}),
-      isError: true,
-      content: [
+test.each(['modern', 'legacy'] as const)(
+  '%s schema rejection logs exactly one complete record without arguments',
+  async (era) => {
+    const { client, records } = await mcpClient({ era });
+    try {
+      expect(
+        await client.callTool({ name: 'change_chart', arguments: { operations: 'nope' } }),
+      ).toEqual({
+        ...(era === 'modern'
+          ? {
+              _meta: {
+                'io.modelcontextprotocol/serverInfo': { name: 'openstudio', version: '0.1.0' },
+              },
+            }
+          : {}),
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text: 'Input validation error: Invalid arguments for tool change_chart: operations: Invalid input: expected array, received string',
+          },
+        ],
+      });
+      expect(records.filter((record) => record.event === 'mcp.tool')).toEqual([
         {
-          type: 'text',
-          text: 'Input validation error: Invalid arguments for tool change_chart: operations: Invalid input: expected array, received string',
+          time: expect.any(String),
+          level: 'info',
+          msg: 'mcp.tool',
+          event: 'mcp.tool',
+          requestId: expect.any(String),
+          tool: 'change_chart',
+          client: era === 'modern' ? 'test' : 'An agent',
+          era,
+          chartId: null,
+          revisionBefore: null,
+          revisionAfter: null,
+          outcome: 'rejected',
+          durationMs: expect.any(Number),
+          resultChars: 0,
+          imageBytes: 0,
         },
-      ],
-    });
-    expect(records.filter((record) => record.event === 'mcp.tool')).toEqual([
-      {
-        time: expect.any(String),
-        level: 'info',
-        msg: 'mcp.tool',
-        event: 'mcp.tool',
-        requestId: expect.any(String),
-        tool: 'change_chart',
-        client: era === 'modern' ? 'test' : 'An agent',
-        era,
-        chartId: null,
-        revisionBefore: null,
-        revisionAfter: null,
-        outcome: 'rejected',
-        durationMs: expect.any(Number),
-        resultChars: 0,
-        imageBytes: 0,
-      },
-    ]);
-  } finally {
-    await client.close();
-  }
-});
+      ]);
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 test('the replacement schema accepts named choices and typed preview and acceptance options', () => {
   const schema = schemaFor('replace_data');
@@ -310,50 +310,50 @@ test('the default tool error log excludes replacement review details and incomin
   }
 });
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s tools/list offers every exposed operation area and describes chart targeting', async (era) => {
-  const { client } = await mcpClient({ era });
-  try {
-    const { tools } = await client.listTools();
-    const areas = [
-      ...new Set(
-        assistantTools().map(({ operation }) => operation.slice(0, operation.indexOf('.'))),
-      ),
-    ];
-    expect(tools.find(({ name }) => name === 'list_operations')?.inputSchema).toEqual({
-      $schema: 'https://json-schema.org/draft/2020-12/schema',
-      type: 'object',
-      properties: {
-        area: {
-          type: 'string',
-          enum: areas,
-          description:
-            'One area, such as text for the title, subtitle, source credit, byline or notes, or axis for axes. Omit to list every operation.',
+test.each(['modern', 'legacy'] as const)(
+  '%s tools/list offers every exposed operation area and describes chart targeting',
+  async (era) => {
+    const { client } = await mcpClient({ era });
+    try {
+      const { tools } = await client.listTools();
+      const areas = [
+        ...new Set(
+          assistantTools().map(({ operation }) => operation.slice(0, operation.indexOf('.'))),
+        ),
+      ];
+      expect(tools.find(({ name }) => name === 'list_operations')?.inputSchema).toEqual({
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        type: 'object',
+        properties: {
+          area: {
+            type: 'string',
+            enum: areas,
+            description:
+              'One area, such as text for the title, subtitle, source credit, byline or notes, or axis for axes. Omit to list every operation.',
+          },
         },
-      },
-      additionalProperties: false,
-    });
-    expect(areas).toContain('text');
-    const targets = Object.fromEntries(
-      tools.flatMap(({ name, inputSchema }) => {
-        const id = inputSchema.properties?.id as { description?: string } | undefined;
-        return id ? [[name, id.description]] : [];
-      }),
-    );
-    const description =
-      'Use the ID from list_charts or read_chart, including for a background tab. Omit it only to target the most recently active visible editor tab. If unsure, ask before writing.';
-    expect(targets).toEqual({
-      read_chart: description,
-      change_chart: description,
-      duplicate_chart: 'The source chart ID from list_charts or read_chart.',
-      replace_data: description,
-      compute_rows: description,
-      check_chart: description,
-      render_chart: description,
-    });
-  } finally {
-    await client.close();
-  }
-});
+        additionalProperties: false,
+      });
+      expect(areas).toContain('text');
+      const targets = Object.fromEntries(
+        tools.flatMap(({ name, inputSchema }) => {
+          const id = inputSchema.properties?.id as { description?: string } | undefined;
+          return id ? [[name, id.description]] : [];
+        }),
+      );
+      const description =
+        'Use the ID from list_charts or read_chart, including for a background tab. Omit it only to target the most recently active visible editor tab. If unsure, ask before writing.';
+      expect(targets).toEqual({
+        read_chart: description,
+        change_chart: description,
+        duplicate_chart: 'The source chart ID from list_charts or read_chart.',
+        replace_data: description,
+        compute_rows: description,
+        check_chart: description,
+        render_chart: description,
+      });
+    } finally {
+      await client.close();
+    }
+  },
+);

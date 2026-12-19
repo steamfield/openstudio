@@ -123,52 +123,48 @@ it('Use this data clears and focuses the composer without running suggestions un
     ]);
 });
 
-it.each([
-  'OpenData setup',
-  'model setup',
-  'waiting',
-  'running',
-  'plan',
-  'reply',
-  'error',
-] as const)('the Data placeholder waits for its data during %s', async (state) => {
-  const { studio, model } = await findDataScenario(state);
-  const heading = studio
-    .getByRole('region', { name: 'Data', exact: true })
-    .getByRole('heading', { level: 2 });
-  await expect.element(heading).toBeVisible();
-  expect(heading.element().textContent).toBe(`Waiting for data from ${DATASET.name}`);
-  if (state === 'waiting') {
-    await expect
-      .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
-      .toHaveValue(QUESTION);
-    expect(model.bodies).toEqual([]);
-  }
-  if (state === 'running') await studio.getByRole('button', { name: 'Stop', exact: true }).click();
-});
+it.each(['OpenData setup', 'model setup', 'waiting', 'running', 'plan', 'reply', 'error'] as const)(
+  'the Data placeholder waits for its data during %s',
+  async (state) => {
+    const { studio, model } = await findDataScenario(state);
+    const heading = studio
+      .getByRole('region', { name: 'Data', exact: true })
+      .getByRole('heading', { level: 2 });
+    await expect.element(heading).toBeVisible();
+    expect(heading.element().textContent).toBe(`Waiting for data from ${DATASET.name}`);
+    if (state === 'waiting') {
+      await expect
+        .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
+        .toHaveValue(QUESTION);
+      expect(model.bodies).toEqual([]);
+    }
+    if (state === 'running')
+      await studio.getByRole('button', { name: 'Stop', exact: true }).click();
+  },
+);
 
-it.each([
-  'own',
-  'another provider',
-] as const)('restoring a kept key uses only its %s stored choice and waits', async (choice) => {
-  await findDataKeys({ model: false });
-  const model = listedNetwork();
-  await keepKey('openrouter', 'model-key', { remember: false });
-  localStorage.setItem(
-    CHOICE_KEY,
-    JSON.stringify({ [choice === 'own' ? 'openrouter' : 'anthropic']: CHOICE }),
-  );
-  const studio = await renderFindDataSession();
-  const composer = studio.getByRole('region', { name: 'Assistant request', exact: true });
-  await expect
-    .element(composer.getByRole('textbox', { name: 'Request', exact: true }))
-    .toHaveValue(QUESTION);
-  const picker = composer.getByRole('button', { name: /^Model:/ });
-  await expect.element(picker).toBeVisible();
-  expect(picker.element().textContent).toBe(choice === 'own' ? LABEL : 'Choose a model');
-  expect(model.bodies).toEqual([]);
-  await studio.read().session.forget();
-});
+it.each(['own', 'another provider'] as const)(
+  'restoring a kept key uses only its %s stored choice and waits',
+  async (choice) => {
+    await findDataKeys({ model: false });
+    const model = listedNetwork();
+    await keepKey('openrouter', 'model-key', { remember: false });
+    localStorage.setItem(
+      CHOICE_KEY,
+      JSON.stringify({ [choice === 'own' ? 'openrouter' : 'anthropic']: CHOICE }),
+    );
+    const studio = await renderFindDataSession();
+    const composer = studio.getByRole('region', { name: 'Assistant request', exact: true });
+    await expect
+      .element(composer.getByRole('textbox', { name: 'Request', exact: true }))
+      .toHaveValue(QUESTION);
+    const picker = composer.getByRole('button', { name: /^Model:/ });
+    await expect.element(picker).toBeVisible();
+    expect(picker.element().textContent).toBe(choice === 'own' ? LABEL : 'Choose a model');
+    expect(model.bodies).toEqual([]);
+    await studio.read().session.forget();
+  },
+);
 
 it('reconnect keeps the usable plan and unsent draft in the same data conversation', async () => {
   await findDataKeys();
@@ -266,23 +262,23 @@ it('a waiting request uses the default placeholder after its question is cleared
   expect(model.bodies).toEqual([]);
 });
 
-it.each([
-  'chosen',
-  'unchosen',
-] as const)('a waiting dataset describes the request with a %s model', async (choice) => {
-  await findDataKeys({ model: choice === 'chosen' });
-  const model = choice === 'chosen' ? stubFindDataModel([]) : listedNetwork();
-  network();
-  const studio = await buildFindDataChart();
-  if (choice === 'unchosen') await pasteProvider(studio);
-  const composer = await waiting(
-    studio,
-    model,
-    choice === 'chosen' ? 'test-model' : 'Choose a model',
-  );
-  await expect
-    .element(composer.getByRole('textbox', { name: 'Request', exact: true }))
-    .toHaveAccessibleDescription(choice === 'unchosen' ? 'Choose a model to send' : '');
-  expect(model.bodies).toEqual([]);
-  await forgetProvider(studio);
-});
+it.each(['chosen', 'unchosen'] as const)(
+  'a waiting dataset describes the request with a %s model',
+  async (choice) => {
+    await findDataKeys({ model: choice === 'chosen' });
+    const model = choice === 'chosen' ? stubFindDataModel([]) : listedNetwork();
+    network();
+    const studio = await buildFindDataChart();
+    if (choice === 'unchosen') await pasteProvider(studio);
+    const composer = await waiting(
+      studio,
+      model,
+      choice === 'chosen' ? 'test-model' : 'Choose a model',
+    );
+    await expect
+      .element(composer.getByRole('textbox', { name: 'Request', exact: true }))
+      .toHaveAccessibleDescription(choice === 'unchosen' ? 'Choose a model to send' : '');
+    expect(model.bodies).toEqual([]);
+    await forgetProvider(studio);
+  },
+);

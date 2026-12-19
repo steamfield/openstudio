@@ -117,22 +117,19 @@ describe('install.sh', () => {
     ]);
   });
 
-  it.each([
-    '$',
-    '`',
-    '"',
-    "'",
-    '\\',
-  ])('prints no shell command for an install directory containing %s', async (character) => {
-    installDir = join(home, `inst dir ${character} literal`);
-    const result = await install();
-    expect(result).toEqual({
-      status: 0,
-      stdout: `Installed openstudio to ${installDir}/openstudio\nAdd ${installDir} to your PATH.\n`,
-      stderr: '',
-    });
-    expect(await installed()).toBe(binary('v0.2.0'));
-  });
+  it.each(['$', '`', '"', "'", '\\'])(
+    'prints no shell command for an install directory containing %s',
+    async (character) => {
+      installDir = join(home, `inst dir ${character} literal`);
+      const result = await install();
+      expect(result).toEqual({
+        status: 0,
+        stdout: `Installed openstudio to ${installDir}/openstudio\nAdd ${installDir} to your PATH.\n`,
+        stderr: '',
+      });
+      expect(await installed()).toBe(binary('v0.2.0'));
+    },
+  );
 
   it('keeps the installed binary on a checksum mismatch', async () => {
     expect(await install({ [`${prefix}_VERSION`]: 'v0.1.0' })).toEqual(installedOutput(installDir));

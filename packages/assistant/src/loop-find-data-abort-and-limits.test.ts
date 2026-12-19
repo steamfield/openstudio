@@ -192,13 +192,16 @@ describe('find-data abort while a host tool is awaited', () => {
       { ok: false, message: 'Key rejected.', end: true, cause: new Error('401') },
     ],
     ['a successful outcome', { ok: true, content: 'hud/fair-market-rents' }],
-  ] as const)('ends stopped instead of acting on %s, and reports no settled call', async (_label, late) => {
-    const s = abortedWhileAwaiting(late);
-    expect(await runReply(s.options)).toEqual({
-      ending: { kind: 'stopped' },
-      messages: history,
-      changes: [],
-    });
-    expect(s.settled).toEqual([]);
-  });
+  ] as const)(
+    'ends stopped instead of acting on %s, and reports no settled call',
+    async (_label, late) => {
+      const s = abortedWhileAwaiting(late);
+      expect(await runReply(s.options)).toEqual({
+        ending: { kind: 'stopped' },
+        messages: history,
+        changes: [],
+      });
+      expect(s.settled).toEqual([]);
+    },
+  );
 });

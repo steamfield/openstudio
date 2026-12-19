@@ -335,16 +335,16 @@ test('reopening an uploaded face keeps its family label and stored size', async 
   await expectNotices(studio, []);
 });
 
-test.each([
-  'Remove',
-  'Discard changes',
-])('an uploaded font stays out of storage after %s', async (action) => {
-  const { studio, assetId } = await upload();
-  await studio.getByRole('button', { name: action, exact: true }).click();
-  await expect.element(studio.getByText('Uploaded fonts, 0 of 4', { exact: true })).toBeVisible();
-  expect(await (await store()).getAsset(assetId)).toBeNull();
-  await expectStoredTheme(await store(), herald, 1);
-});
+test.each(['Remove', 'Discard changes'])(
+  'an uploaded font stays out of storage after %s',
+  async (action) => {
+    const { studio, assetId } = await upload();
+    await studio.getByRole('button', { name: action, exact: true }).click();
+    await expect.element(studio.getByText('Uploaded fonts, 0 of 4', { exact: true })).toBeVisible();
+    expect(await (await store()).getAsset(assetId)).toBeNull();
+    await expectStoredTheme(await store(), herald, 1);
+  },
+);
 
 test('invalid uploaded family names never become selectable font options', async () => {
   const { studio } = await upload();

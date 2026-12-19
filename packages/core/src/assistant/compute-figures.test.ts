@@ -185,14 +185,12 @@ it.each([
     computed: [],
     figure: '2025',
   },
-])('[17] does not exempt aliases, numeric names or name substrings: $text', ({
-  text,
-  row,
-  computed,
-  figure,
-}) => {
-  expect(checkFigures(text, { project: withRows([row]), computed })).toEqual(refused(figure));
-});
+])(
+  '[17] does not exempt aliases, numeric names or name substrings: $text',
+  ({ text, row, computed, figure }) => {
+    expect(checkFigures(text, { project: withRows([row]), computed })).toEqual(refused(figure));
+  },
+);
 
 it('[18] exempts whole category values, but not substrings', () => {
   const project = withRows([{ Month: 'District 999', Visits: 2 }]);
@@ -231,14 +229,14 @@ it.each(['source', 'byline'])('[21] keeps %s citations out of figure checking', 
   ).toEqual({ ok: true });
 });
 
-it.each([
-  '2019-2023',
-  'COVID-2023',
-])('[12] reports an unsigned unsupported figure in %s', (text) => {
-  expect(
-    checkFigures(text, { project: withRows([{ Month: 'A', Visits: 2019 }]), computed: [] }),
-  ).toEqual(refused('2023'));
-});
+it.each(['2019-2023', 'COVID-2023'])(
+  '[12] reports an unsigned unsupported figure in %s',
+  (text) => {
+    expect(
+      checkFigures(text, { project: withRows([{ Month: 'A', Visits: 2019 }]), computed: [] }),
+    ).toEqual(refused('2023'));
+  },
+);
 
 it('[9,14] counts text without assigning fractional source precision', () => {
   const project = withRows([

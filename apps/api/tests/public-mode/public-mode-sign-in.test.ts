@@ -314,30 +314,34 @@ test('public preflights stay 405 while blocked APIs precede origin checks', asyn
   ]);
 });
 
-test.each([
-  '/a%0d%0aX:%20y',
-  '/caf%C3%A9',
-])('public token and proxy redirects preserve the encoded path %s', async (path) => {
-  const { send } = fixture();
-  const exchanged = await send(`${path}?token=${TOKEN}&extra=removed`);
-  const forwarded = await send(`${path}?x=1`, { 'x-forwarded-proto': 'http' });
-  expect([
-    [exchanged.status, exchanged.headers.get('location'), ...(await response(exchanged)).slice(1)],
-    [
-      forwarded.status,
-      forwarded.headers.get('location'),
-      forwarded.headers.get('set-cookie'),
-      await forwarded.text(),
-    ],
-  ]).toEqual([
-    [
-      303,
-      `${SITE.origin}${path}`,
-      `__Host-openstudio_token=${TOKEN}; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax`,
-      'no-referrer',
-      'no-store',
-      '',
-    ],
-    [308, `${SITE.origin}${path}?x=1`, null, ''],
-  ]);
-});
+test.each(['/a%0d%0aX:%20y', '/caf%C3%A9'])(
+  'public token and proxy redirects preserve the encoded path %s',
+  async (path) => {
+    const { send } = fixture();
+    const exchanged = await send(`${path}?token=${TOKEN}&extra=removed`);
+    const forwarded = await send(`${path}?x=1`, { 'x-forwarded-proto': 'http' });
+    expect([
+      [
+        exchanged.status,
+        exchanged.headers.get('location'),
+        ...(await response(exchanged)).slice(1),
+      ],
+      [
+        forwarded.status,
+        forwarded.headers.get('location'),
+        forwarded.headers.get('set-cookie'),
+        await forwarded.text(),
+      ],
+    ]).toEqual([
+      [
+        303,
+        `${SITE.origin}${path}`,
+        `__Host-openstudio_token=${TOKEN}; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax`,
+        'no-referrer',
+        'no-store',
+        '',
+      ],
+      [308, `${SITE.origin}${path}?x=1`, null, ''],
+    ]);
+  },
+);

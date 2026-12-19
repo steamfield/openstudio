@@ -17,9 +17,7 @@ import { demoContext, type StudioProject, sampleProject } from '../../../lib/stu
 
 /** A part of the chart the demo edits. */
 export type Part =
-  | { kind: 'title' }
-  | { kind: 'axis'; axis: 'x' | 'y' }
-  | { kind: 'series'; name: string };
+  { kind: 'title' } | { kind: 'axis'; axis: 'x' | 'y' } | { kind: 'series'; name: string };
 
 /** Text a reader is typing into a field, before it commits. */
 export type Draft = { field: string; text: string };

@@ -31,23 +31,24 @@ it('stores a version 5 body byte for byte and reads back its size layouts', asyn
   expect(parseProject(read.body).socialLayouts).toEqual(parseProject(body).socialLayouts);
 });
 
-it.each([
-  2, 4,
-])('refuses size layouts in a version %i body with 422 before any store access', async (version) => {
-  const forbidden = () => {
-    throw new Error('Parsing must precede store access');
-  };
-  const memory = createMemoryStore();
-  const { app } = testApp({ store: { ...memory, getMeta: forbidden, put: forbidden } });
-  const text = JSON.stringify({ ...JSON.parse(socialChartFixture().body), version });
-  const response = await app.request(path, put(text));
-  expect(response.status).toBe(422);
-  expect(ErrorEnvelope.parse(await response.json())).toEqual({
-    error: {
-      code: 'unprocessable',
-      message: `Size layouts need project format version 5, but this project is saved as version ${version}.`,
-      requestId: response.headers.get('x-request-id') ?? '',
-    },
-  });
-  expect(await memory.list({ includeDeleted: true })).toEqual([]);
-});
+it.each([2, 4])(
+  'refuses size layouts in a version %i body with 422 before any store access',
+  async (version) => {
+    const forbidden = () => {
+      throw new Error('Parsing must precede store access');
+    };
+    const memory = createMemoryStore();
+    const { app } = testApp({ store: { ...memory, getMeta: forbidden, put: forbidden } });
+    const text = JSON.stringify({ ...JSON.parse(socialChartFixture().body), version });
+    const response = await app.request(path, put(text));
+    expect(response.status).toBe(422);
+    expect(ErrorEnvelope.parse(await response.json())).toEqual({
+      error: {
+        code: 'unprocessable',
+        message: `Size layouts need project format version 5, but this project is saved as version ${version}.`,
+        requestId: response.headers.get('x-request-id') ?? '',
+      },
+    });
+    expect(await memory.list({ includeDeleted: true })).toEqual([]);
+  },
+);

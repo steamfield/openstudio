@@ -203,25 +203,25 @@ it.each([
   ['composition', ['table']],
   ['distribution', ['histogram']],
   ['relationships', []],
-] as const)('keeps %s suggestions readable over a large categorical table', (question, expected) => {
-  const data = Array.from({ length: 1200 }, (_, index) => ({
-    place: `District ${index}`,
-    value: index,
-  }));
-  const profile = profileColumns(tableSpec(data));
-  expect(suggestChartTypes(profile, question, data)).toEqual(expected);
-});
+] as const)(
+  'keeps %s suggestions readable over a large categorical table',
+  (question, expected) => {
+    const data = Array.from({ length: 1200 }, (_, index) => ({
+      place: `District ${index}`,
+      value: index,
+    }));
+    const profile = profileColumns(tableSpec(data));
+    expect(suggestChartTypes(profile, question, data)).toEqual(expected);
+  },
+);
 
-it.each([
-  'unknown',
-  'toString',
-  'constructor',
-  42,
-  {},
-])('an unknown question %j has no suggestions', (question) => {
-  const profile: ColumnProfile = { columns: [], texts: 0, dates: 0, numbers: 0 };
-  expect(Reflect.apply(suggestChartTypes, undefined, [profile, question, []])).toEqual([]);
-});
+it.each(['unknown', 'toString', 'constructor', 42, {}])(
+  'an unknown question %j has no suggestions',
+  (question) => {
+    const profile: ColumnProfile = { columns: [], texts: 0, dates: 0, numbers: 0 };
+    expect(Reflect.apply(suggestChartTypes, undefined, [profile, question, []])).toEqual([]);
+  },
+);
 
 it('counts text categories the same way as the drawn labels when numbers and strings mix', () => {
   const data = Array.from({ length: 50 }, (_, index) => [

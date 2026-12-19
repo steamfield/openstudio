@@ -81,38 +81,46 @@ test('a text note click opens Annotations and selects Text', async () => {
   await expect.element(sectionHead(studio, 'Annotations')).toHaveAttribute('aria-expanded', 'true');
 });
 
-test.each([
-  'Range',
-  'Line',
-] as const)('a %s note click reopens Annotations and selects Label', async (kind) => {
-  const studio = await renderStudio({ hash: '#/visualize/annotate', project: annotatedProject() });
-  const label = `${kind} label`;
-  await addTypedNote(studio, {
-    kind,
-    anchors: kind === 'Range' ? ['2020', '2021'] : ['250'],
-    text: label,
-  });
-  await sectionHead(studio, /^Annotations/).click();
-  await goToTab(studio, 'Refine');
-  await preview(studio).getByText(label, { exact: true }).click();
-  await selectedText(studio, 'Label', label);
-  await expect.element(sectionHead(studio, 'Annotations')).toHaveAttribute('aria-expanded', 'true');
-});
+test.each(['Range', 'Line'] as const)(
+  'a %s note click reopens Annotations and selects Label',
+  async (kind) => {
+    const studio = await renderStudio({
+      hash: '#/visualize/annotate',
+      project: annotatedProject(),
+    });
+    const label = `${kind} label`;
+    await addTypedNote(studio, {
+      kind,
+      anchors: kind === 'Range' ? ['2020', '2021'] : ['250'],
+      text: label,
+    });
+    await sectionHead(studio, /^Annotations/).click();
+    await goToTab(studio, 'Refine');
+    await preview(studio).getByText(label, { exact: true }).click();
+    await selectedText(studio, 'Label', label);
+    await expect
+      .element(sectionHead(studio, 'Annotations'))
+      .toHaveAttribute('aria-expanded', 'true');
+  },
+);
 
 test.each([
   ['X', 'Horizontal axis', '2020', ''],
   ['Y', 'Vertical axis', 'Revenue · $ billions', 'Revenue · $ billions'],
-])('an %s axis click from Layout reveals and selects its title', async (axis, section, label, value) => {
-  const studio = await renderStudio();
-  await sectionHead(studio, new RegExp(`^${section}`)).click();
-  await goToTab(studio, 'Layout');
-  await preview(studio).getByText(label, { exact: true }).first().click();
-  await selectedText(studio, `${axis} axis title`, value);
-  await expect
-    .element(studio.getByRole('tab', { name: 'Refine', exact: true }))
-    .toHaveAttribute('aria-selected', 'true');
-  await expect.element(sectionHead(studio, section)).toHaveAttribute('aria-expanded', 'true');
-});
+])(
+  'an %s axis click from Layout reveals and selects its title',
+  async (axis, section, label, value) => {
+    const studio = await renderStudio();
+    await sectionHead(studio, new RegExp(`^${section}`)).click();
+    await goToTab(studio, 'Layout');
+    await preview(studio).getByText(label, { exact: true }).first().click();
+    await selectedText(studio, `${axis} axis title`, value);
+    await expect
+      .element(studio.getByRole('tab', { name: 'Refine', exact: true }))
+      .toHaveAttribute('aria-selected', 'true');
+    await expect.element(sectionHead(studio, section)).toHaveAttribute('aria-expanded', 'true');
+  },
+);
 
 test('a named series click focuses its color without selecting the hex text', async () => {
   const studio = await renderStudio();

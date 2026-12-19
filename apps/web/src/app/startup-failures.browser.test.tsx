@@ -89,39 +89,41 @@ test('on the library the fallback offers Reload only, since Open library would g
 
 const UPDATED = 'OpenStudio was updated in another tab. Reload to keep saving.';
 
-test.each([
-  'openstudio',
-  'openstudio-themes',
-])('upgrading %s shows a standing notice in the editor and library', async (name) => {
-  const studio = await renderStudio();
-  await expect.element(studio.getByText(UPDATED, { exact: true })).not.toBeInTheDocument();
-  await new Promise<void>((resolve, reject) => {
-    const request = indexedDB.open(name, 2);
-    request.onsuccess = () => {
-      request.result.close();
-      resolve();
-    };
-    request.onerror = () => reject(request.error);
-  });
-  await expect.element(studio.getByText(UPDATED, { exact: true })).toBeVisible();
-  await expect
-    .element(studio.getByRole('status').filter({ hasText: UPDATED }))
-    .not.toBeInTheDocument();
-  const canvas = await studio.getByRole('main', { name: 'Canvas', exact: true }).findElement();
-  const inspector = await studio
-    .getByRole('complementary', { name: 'Inspector', exact: true })
-    .findElement();
-  expect(canvas.getBoundingClientRect().bottom).toBeLessThanOrEqual(900);
-  expect(inspector.getBoundingClientRect().bottom).toBeLessThanOrEqual(900);
-  expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(900);
-  expect(
-    (await studio.getByText(UPDATED, { exact: true }).findElement()).getBoundingClientRect().left,
-  ).toBeGreaterThanOrEqual(16);
-  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
-  await expect.element(studio.getByText(UPDATED, { exact: true })).toBeVisible();
-  expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(900);
-});
+test.each(['openstudio', 'openstudio-themes'])(
+  'upgrading %s shows a standing notice in the editor and library',
+  async (name) => {
+    const studio = await renderStudio();
+    await expect.element(studio.getByText(UPDATED, { exact: true })).not.toBeInTheDocument();
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open(name, 2);
+      request.onsuccess = () => {
+        request.result.close();
+        resolve();
+      };
+      request.onerror = () => reject(request.error);
+    });
+    await expect.element(studio.getByText(UPDATED, { exact: true })).toBeVisible();
+    await expect
+      .element(studio.getByRole('status').filter({ hasText: UPDATED }))
+      .not.toBeInTheDocument();
+    const canvas = await studio.getByRole('main', { name: 'Canvas', exact: true }).findElement();
+    const inspector = await studio
+      .getByRole('complementary', { name: 'Inspector', exact: true })
+      .findElement();
+    expect(canvas.getBoundingClientRect().bottom).toBeLessThanOrEqual(900);
+    expect(inspector.getBoundingClientRect().bottom).toBeLessThanOrEqual(900);
+    expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(900);
+    expect(
+      (await studio.getByText(UPDATED, { exact: true }).findElement()).getBoundingClientRect().left,
+    ).toBeGreaterThanOrEqual(16);
+    await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+    await expect
+      .element(studio.getByRole('heading', { name: 'Charts', exact: true }))
+      .toBeVisible();
+    await expect.element(studio.getByText(UPDATED, { exact: true })).toBeVisible();
+    expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(900);
+  },
+);
 
 test('a fresh app has no notice after a prior app was upgraded and its databases were deleted', async () => {
   const studio = await renderStudio({ hash: '#/' });
@@ -159,45 +161,45 @@ function ThemeStoreReader() {
   );
 }
 
-test.each([
-  false,
-  true,
-])('the theme hook exposes the active store and its fallback reason (unavailable: %s)', async (unavailable) => {
-  onTestFinished(async () => {
-    await cleanup();
-    vi.restoreAllMocks();
-    await Promise.all([deleteDB('openstudio'), deleteDB('openstudio-themes')]);
-    localStorage.clear();
-  });
-  await Promise.all([deleteDB('openstudio'), deleteDB('openstudio-themes')]);
-  if (unavailable) {
-    silence('warn');
-    const original = IDBFactory.prototype.open;
-    vi.spyOn(IDBFactory.prototype, 'open').mockImplementation(function (
-      this: IDBFactory,
-      name,
-      version,
-    ) {
-      if (name === 'openstudio-themes') throw new DOMException('Denied', 'SecurityError');
-      return original.call(this, name, version);
+test.each([false, true])(
+  'the theme hook exposes the active store and its fallback reason (unavailable: %s)',
+  async (unavailable) => {
+    onTestFinished(async () => {
+      await cleanup();
+      vi.restoreAllMocks();
+      await Promise.all([deleteDB('openstudio'), deleteDB('openstudio-themes')]);
+      localStorage.clear();
     });
-  }
-  const studio = await render(
-    <StoreProvider>
-      <ThemeStoreReader />
-    </StoreProvider>,
-  );
-  await expect
-    .element(
-      studio.getByText(
-        unavailable
-          ? 'memory: This browser is not keeping themes. Export themes to save them.'
-          : 'indexeddb: Themes are saved',
-        { exact: true },
-      ),
-    )
-    .toBeVisible();
-});
+    await Promise.all([deleteDB('openstudio'), deleteDB('openstudio-themes')]);
+    if (unavailable) {
+      silence('warn');
+      const original = IDBFactory.prototype.open;
+      vi.spyOn(IDBFactory.prototype, 'open').mockImplementation(function (
+        this: IDBFactory,
+        name,
+        version,
+      ) {
+        if (name === 'openstudio-themes') throw new DOMException('Denied', 'SecurityError');
+        return original.call(this, name, version);
+      });
+    }
+    const studio = await render(
+      <StoreProvider>
+        <ThemeStoreReader />
+      </StoreProvider>,
+    );
+    await expect
+      .element(
+        studio.getByText(
+          unavailable
+            ? 'memory: This browser is not keeping themes. Export themes to save them.'
+            : 'indexeddb: Themes are saved',
+          { exact: true },
+        ),
+      )
+      .toBeVisible();
+  },
+);
 
 test('seeding themes refuses temporary storage with the fallback reason', async () => {
   silence('warn');
@@ -218,48 +220,48 @@ test('seeding themes refuses temporary storage with the fallback reason', async 
   );
 });
 
-test.each([
-  'route',
-  'editor',
-] as const)('%s recovery fits below an updated-in-another-tab banner', async (screen) => {
-  onTestFinished(async () => {
-    await cleanup();
+test.each(['route', 'editor'] as const)(
+  '%s recovery fits below an updated-in-another-tab banner',
+  async (screen) => {
+    onTestFinished(async () => {
+      await cleanup();
+      await Promise.all([deleteDB('openstudio'), deleteDB('openstudio-themes')]);
+      localStorage.clear();
+    });
     await Promise.all([deleteDB('openstudio'), deleteDB('openstudio-themes')]);
-    localStorage.clear();
-  });
-  await Promise.all([deleteDB('openstudio'), deleteDB('openstudio-themes')]);
-  await browserPage.viewport(1280, 900);
-  const page = await render(
-    <StoreProvider>
-      {screen === 'route' ? (
-        <RouteFallback />
-      ) : (
-        <RecoveryScreen
-          location={{ kind: 'browser' }}
-          message=""
-          onDownloadDraft={() => {}}
-          onRestart={() => {}}
-        />
-      )}
-    </StoreProvider>,
-  );
-  const primary = page.getByRole('button', {
-    name: screen === 'route' ? 'Reload' : 'Download saved chart',
-    exact: true,
-  });
-  await expect.element(primary).toBeVisible();
-  await new Promise<void>((resolve, reject) => {
-    const request = indexedDB.open('openstudio-themes', 2);
-    request.onsuccess = () => {
-      request.result.close();
-      resolve();
-    };
-    request.onerror = () => reject(request.error);
-  });
-  await expect.element(page.getByText(UPDATED, { exact: true })).toBeVisible();
-  const action = await primary.findElement();
-  expect(action.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
-  const content = action.closest('main')?.parentElement;
-  if (!content) throw new Error('Recovery screen has no scroll container.');
-  expect(content.scrollHeight).toBeLessThanOrEqual(content.clientHeight);
-});
+    await browserPage.viewport(1280, 900);
+    const page = await render(
+      <StoreProvider>
+        {screen === 'route' ? (
+          <RouteFallback />
+        ) : (
+          <RecoveryScreen
+            location={{ kind: 'browser' }}
+            message=""
+            onDownloadDraft={() => {}}
+            onRestart={() => {}}
+          />
+        )}
+      </StoreProvider>,
+    );
+    const primary = page.getByRole('button', {
+      name: screen === 'route' ? 'Reload' : 'Download saved chart',
+      exact: true,
+    });
+    await expect.element(primary).toBeVisible();
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('openstudio-themes', 2);
+      request.onsuccess = () => {
+        request.result.close();
+        resolve();
+      };
+      request.onerror = () => reject(request.error);
+    });
+    await expect.element(page.getByText(UPDATED, { exact: true })).toBeVisible();
+    const action = await primary.findElement();
+    expect(action.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+    const content = action.closest('main')?.parentElement;
+    if (!content) throw new Error('Recovery screen has no scroll container.');
+    expect(content.scrollHeight).toBeLessThanOrEqual(content.clientHeight);
+  },
+);

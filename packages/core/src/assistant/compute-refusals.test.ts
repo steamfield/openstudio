@@ -300,19 +300,17 @@ it.each([
     keys: 'field, operator, comparison, value',
     example: '{"field":"year","gte":1990}',
   },
-])('teaches the comparison key for a filter with no test: $filter', ({
-  filter,
-  keys,
-  example,
-  ...rest
-}) => {
-  const path = 'path' in rest ? rest.path : 'transforms[0].filter';
-  expect(() => parseComputeInput({ transforms: [{ filter }] })).toThrowError(
-    new OperationInputError(
-      `“${path}” has no test: it has ${keys}. Put the comparison in the key, as in ${example}, using one of equal, lt, lte, gt, gte, range, oneOf or valid, or combine filters with and, or, not.`,
-    ),
-  );
-});
+])(
+  'teaches the comparison key for a filter with no test: $filter',
+  ({ filter, keys, example, ...rest }) => {
+    const path = 'path' in rest ? rest.path : 'transforms[0].filter';
+    expect(() => parseComputeInput({ transforms: [{ filter }] })).toThrowError(
+      new OperationInputError(
+        `“${path}” has no test: it has ${keys}. Put the comparison in the key, as in ${example}, using one of equal, lt, lte, gt, gte, range, oneOf or valid, or combine filters with and, or, not.`,
+      ),
+    );
+  },
+);
 
 it.each([
   { transform: null, field: 'transform' },

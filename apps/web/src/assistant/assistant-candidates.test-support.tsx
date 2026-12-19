@@ -28,9 +28,7 @@ export interface ChatBody {
 
 /** One chat request's answer: a recorded exchange, a stream held until abort, or one sent once a gate opens. */
 export type ChatStep =
-  | RecordedExchange
-  | 'hold'
-  | { after: Promise<void>; exchange: RecordedExchange };
+  RecordedExchange | 'hold' | { after: Promise<void>; exchange: RecordedExchange };
 
 export function replay(exchange: RecordedExchange, signal: AbortSignal): Response {
   const frames = exchange.events.map(({ frame }) => frame);

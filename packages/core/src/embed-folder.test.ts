@@ -63,49 +63,49 @@ ${data}</head>
 </html>`;
 }
 
-it.each([
-  false,
-  true,
-])('builds the exact folder contents with Get the data set to %s', (getTheData) => {
-  const input = folderInput();
-  input.document.getTheData = getTheData;
-  input.csv = 'Year,Rate\n2025,2';
-  const before = structuredClone(input);
-  expect(embedFolder(input)).toEqual({
-    files: [
-      {
-        path: 'rates/index.html',
-        contents: page(
-          JSON.stringify(input.document),
-          'runtime/',
-          'Rates',
-          'Yearly rates',
-          getTheData ? '<link rel="alternate" type="text/csv" href="data.csv">\n' : '',
-        ),
-      },
-      { path: 'rates/embed.js', contents: new Uint8Array([4]) },
-      { path: 'rates/runtime/runtime.js', contents: new Uint8Array([1]) },
-      { path: 'rates/runtime/chunks/table-abc.js', contents: new Uint8Array([2]) },
-      { path: 'rates/runtime/openchart.css', contents: new Uint8Array([3]) },
-      {
-        path: 'rates/fonts/fonts.css',
-        contents:
-          '@font-face { font-family: "Inter"; font-weight: 100 900; font-style: normal; src: url("font-1.woff2") format("woff2"); font-display: swap; }',
-      },
-      { path: 'rates/fonts/font-1.woff2', contents: new Uint8Array([5]) },
-      { path: 'rates/fallback.png', contents: new Uint8Array([6]) },
-      ...(getTheData ? [{ path: 'rates/data.csv', contents: 'Year,Rate\n2025,2' }] : []),
-    ],
-  });
-  expect(embedSnippets(input.slug, input.document.title, embedHeight(input.document, 397))).toEqual(
-    {
+it.each([false, true])(
+  'builds the exact folder contents with Get the data set to %s',
+  (getTheData) => {
+    const input = folderInput();
+    input.document.getTheData = getTheData;
+    input.csv = 'Year,Rate\n2025,2';
+    const before = structuredClone(input);
+    expect(embedFolder(input)).toEqual({
+      files: [
+        {
+          path: 'rates/index.html',
+          contents: page(
+            JSON.stringify(input.document),
+            'runtime/',
+            'Rates',
+            'Yearly rates',
+            getTheData ? '<link rel="alternate" type="text/csv" href="data.csv">\n' : '',
+          ),
+        },
+        { path: 'rates/embed.js', contents: new Uint8Array([4]) },
+        { path: 'rates/runtime/runtime.js', contents: new Uint8Array([1]) },
+        { path: 'rates/runtime/chunks/table-abc.js', contents: new Uint8Array([2]) },
+        { path: 'rates/runtime/openchart.css', contents: new Uint8Array([3]) },
+        {
+          path: 'rates/fonts/fonts.css',
+          contents:
+            '@font-face { font-family: "Inter"; font-weight: 100 900; font-style: normal; src: url("font-1.woff2") format("woff2"); font-display: swap; }',
+        },
+        { path: 'rates/fonts/font-1.woff2', contents: new Uint8Array([5]) },
+        { path: 'rates/fallback.png', contents: new Uint8Array([6]) },
+        ...(getTheData ? [{ path: 'rates/data.csv', contents: 'Year,Rate\n2025,2' }] : []),
+      ],
+    });
+    expect(
+      embedSnippets(input.slug, input.document.title, embedHeight(input.document, 397)),
+    ).toEqual({
       responsive:
         '<div data-openstudio="https://YOUR-SITE/rates/" title="Rates"></div>\n<script async src="https://YOUR-SITE/rates/embed.js"></script>',
       iframe: `<iframe src="https://YOUR-SITE/rates/index.html" title="Rates" width="100%" height="${getTheData ? 423 : 397}" style="border:0"></iframe>`,
-    },
-  );
-  expect(input).toEqual(before);
-});
+    });
+    expect(input).toEqual(before);
+  },
+);
 
 it('escapes inline JSON and HTML text without changing the document read back', () => {
   const input = folderInput();

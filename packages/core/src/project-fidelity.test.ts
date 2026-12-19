@@ -237,40 +237,39 @@ describe('project fidelity at authoring boundaries', () => {
     expect(prepared.spec.data).toHaveLength(20_000);
     expect(prepared.spec.data.at(-1)?.value).toBe(19_999);
   });
-  it.each([
-    'facet',
-    'row',
-    'column',
-  ] as const)('restores separate %s small multiples without accepting within-facet duplicates', (facet) => {
-    const filtered = prepareProject(
-      newProject(table),
-      stepsFromPreparation({
-        filter: { field: 'year', value: '2024' },
-      }),
-    );
-    const chart = chartTypeDef('bar')!.build(filtered.spec, {
-      labels: ['place'],
-      values: ['value'],
-    }) as ChartSpec;
-    const faceted = updateSpec(filtered, {
-      ...chart,
-      encoding: { ...chart.encoding, [facet]: { field: 'year', type: 'nominal' } },
-    } as ChartSpec);
-    expect(prepareProject(faceted, stepsFromPreparation({})).spec.data).toEqual(table.data);
-    const quantitative = updateSpec(filtered, {
-      ...chart,
-      encoding: { ...chart.encoding, color: { field: 'value', type: 'quantitative' } },
-    } as ChartSpec);
-    expect(() => prepareProject(quantitative, stepsFromPreparation({}))).toThrow(
-      '2 categories repeat. Sum them, average them, or show a table.',
-    );
-    expect(() =>
-      prepareProject(
-        { ...faceted, source: [...faceted.source, faceted.source[0]] },
-        stepsFromPreparation({}),
-      ),
-    ).toThrow('1 category repeats. Sum them, average them, or show a table.');
-  });
+  it.each(['facet', 'row', 'column'] as const)(
+    'restores separate %s small multiples without accepting within-facet duplicates',
+    (facet) => {
+      const filtered = prepareProject(
+        newProject(table),
+        stepsFromPreparation({
+          filter: { field: 'year', value: '2024' },
+        }),
+      );
+      const chart = chartTypeDef('bar')!.build(filtered.spec, {
+        labels: ['place'],
+        values: ['value'],
+      }) as ChartSpec;
+      const faceted = updateSpec(filtered, {
+        ...chart,
+        encoding: { ...chart.encoding, [facet]: { field: 'year', type: 'nominal' } },
+      } as ChartSpec);
+      expect(prepareProject(faceted, stepsFromPreparation({})).spec.data).toEqual(table.data);
+      const quantitative = updateSpec(filtered, {
+        ...chart,
+        encoding: { ...chart.encoding, color: { field: 'value', type: 'quantitative' } },
+      } as ChartSpec);
+      expect(() => prepareProject(quantitative, stepsFromPreparation({}))).toThrow(
+        '2 categories repeat. Sum them, average them, or show a table.',
+      );
+      expect(() =>
+        prepareProject(
+          { ...faceted, source: [...faceted.source, faceted.source[0]] },
+          stepsFromPreparation({}),
+        ),
+      ).toThrow('1 category repeats. Sum them, average them, or show a table.');
+    },
+  );
   it('does not turn a mean comparison into implicit sums when source rows are restored', () => {
     const prepared = prepareProject(
       newProject(table),

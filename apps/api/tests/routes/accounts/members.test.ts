@@ -73,32 +73,32 @@ it('an admin can demote themself when another admin exists', async () => {
   );
 });
 
-it.each([
-  'self',
-  'other',
-])('removal of %s ends cached sessions and agent tokens', async (target) => {
-  const bo = await addMember(f.deps, { name: 'Bo', email: 'bo@example.org', role: 'admin' });
-  const removed = target === 'self' ? f.admin : bo;
-  f.advance(6 * 60_000);
-  const browser = await signIn(f.deps, removed.email);
-  const token = createAgentToken(
-    f.deps.db,
-    { userId: removed.id, name: 'Agent', expiresAt: null },
-    f.deps.clock,
-  );
-  expect(resolveAgentToken(f.deps.db, token.token, f.deps.clock.now())).toEqual(removed);
-  await success(await f.request(`/admin/members/${removed.id}`, 'DELETE'), 204, '');
-  expect(await f.deps.sessions.resolve(new Headers({ cookie: browser.cookie }))).toBeNull();
-  expect(resolveAgentToken(f.deps.db, token.token, f.deps.clock.now())).toBeNull();
-  f.actAs(target === 'self' ? bo : f.admin);
-  await success(await f.request('/admin/members'), 200, [
-    {
-      ...(target === 'self' ? bo : f.admin),
-      createdAt: expect.any(Number),
-      lastActiveAt: null,
-    },
-  ]);
-});
+it.each(['self', 'other'])(
+  'removal of %s ends cached sessions and agent tokens',
+  async (target) => {
+    const bo = await addMember(f.deps, { name: 'Bo', email: 'bo@example.org', role: 'admin' });
+    const removed = target === 'self' ? f.admin : bo;
+    f.advance(6 * 60_000);
+    const browser = await signIn(f.deps, removed.email);
+    const token = createAgentToken(
+      f.deps.db,
+      { userId: removed.id, name: 'Agent', expiresAt: null },
+      f.deps.clock,
+    );
+    expect(resolveAgentToken(f.deps.db, token.token, f.deps.clock.now())).toEqual(removed);
+    await success(await f.request(`/admin/members/${removed.id}`, 'DELETE'), 204, '');
+    expect(await f.deps.sessions.resolve(new Headers({ cookie: browser.cookie }))).toBeNull();
+    expect(resolveAgentToken(f.deps.db, token.token, f.deps.clock.now())).toBeNull();
+    f.actAs(target === 'self' ? bo : f.admin);
+    await success(await f.request('/admin/members'), 200, [
+      {
+        ...(target === 'self' ? bo : f.admin),
+        createdAt: expect.any(Number),
+        lastActiveAt: null,
+      },
+    ]);
+  },
+);
 
 it('a reset returns a one-hour working URL and ends cached sessions and agent tokens at creation', async () => {
   const bo = await addMember(f.deps, { name: 'Bo', email: 'bo@example.org' });

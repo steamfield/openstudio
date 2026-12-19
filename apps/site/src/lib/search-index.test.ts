@@ -4,15 +4,16 @@ import { docsAreas } from '../config';
 import { SEARCH_AREAS, searchBodyAttrs } from './search-index';
 
 describe('searchBodyAttrs', () => {
-  it.each(
-    docsAreas.map((area) => [area.id, area.label] as const),
-  )('files the %s docs area under %s', (id, label) => {
-    expect(searchBodyAttrs(id)).toEqual({
-      'data-pagefind-body': '',
-      'data-pagefind-meta': `area:${label}`,
-      'data-pagefind-filter': `area:${label}`,
-    });
-  });
+  it.each(docsAreas.map((area) => [area.id, area.label] as const))(
+    'files the %s docs area under %s',
+    (id, label) => {
+      expect(searchBodyAttrs(id)).toEqual({
+        'data-pagefind-body': '',
+        'data-pagefind-meta': `area:${label}`,
+        'data-pagefind-filter': `area:${label}`,
+      });
+    },
+  );
 
   it('files the blog under Blog', () => {
     expect(searchBodyAttrs('blog')['data-pagefind-meta']).toBe('area:Blog');

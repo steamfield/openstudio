@@ -65,17 +65,17 @@ test.each([
   });
 });
 
-test.each([
-  SESSION,
-  CALLBACK,
-])('an incomplete handshake missing %s is cleared and refused', async (missing) => {
-  saveCallback();
-  sessionStorage.removeItem(missing);
-  await expect(finishSignInInThisTab()).rejects.toThrow(
-    new SignInError('OpenRouter sign-in was incomplete. Start sign-in again.'),
-  );
-  expect(storageContents()).toEqual({});
-});
+test.each([SESSION, CALLBACK])(
+  'an incomplete handshake missing %s is cleared and refused',
+  async (missing) => {
+    saveCallback();
+    sessionStorage.removeItem(missing);
+    await expect(finishSignInInThisTab()).rejects.toThrow(
+      new SignInError('OpenRouter sign-in was incomplete. Start sign-in again.'),
+    );
+    expect(storageContents()).toEqual({});
+  },
+);
 
 test.each([
   { verifier: '', state: pending.state, returnTo: location.href },
@@ -118,19 +118,17 @@ test('a network failure keeps its cause and clears sign-in storage', async () =>
   expect(storageContents()).toEqual({});
 });
 
-test.each([
-  {},
-  { key: '' },
-  { key: 5 },
-  null,
-])('a successful exchange without a usable key %j is refused', async (body) => {
-  saveCallback();
-  answerExchange(() => HttpResponse.json(body));
-  await expect(finishSignInInThisTab()).rejects.toThrow(
-    new SignInError('OpenRouter returned no key. Start sign-in again.'),
-  );
-  expect(storageContents()).toEqual({});
-});
+test.each([{}, { key: '' }, { key: 5 }, null])(
+  'a successful exchange without a usable key %j is refused',
+  async (body) => {
+    saveCallback();
+    answerExchange(() => HttpResponse.json(body));
+    await expect(finishSignInInThisTab()).rejects.toThrow(
+      new SignInError('OpenRouter returned no key. Start sign-in again.'),
+    );
+    expect(storageContents()).toEqual({});
+  },
+);
 
 test('malformed saved JSON is surfaced after clearing the handshake', async () => {
   saveCallback();
@@ -235,29 +233,29 @@ function callbackFrame(query: string) {
   return page.frameLocator(page.getByTitle('OpenRouter callback'));
 }
 
-test.each([
-  'state=missing-code',
-  'code=missing-state',
-])('callback %s offers the editor link and broadcasts nothing', async (query) => {
-  const state = new URLSearchParams(query).get('state') ?? 'null';
-  const messages: unknown[] = [];
-  const channel = new BroadcastChannel(`openstudio-openrouter-${state}`);
-  channel.onmessage = (event) => messages.push(event.data);
-  onTestFinished(() => channel.close());
-  const callback = callbackFrame(query);
-  await expect
-    .element(callback.getByRole('status'))
-    .toHaveTextContent(
-      'OpenRouter did not return a code and state. Return to OpenStudio to start sign-in again.',
-    );
-  await expect
-    .element(callback.getByRole('link', { name: 'Return to OpenStudio' }))
-    .toHaveAttribute('href', './');
-  const sentinel = new BroadcastChannel(`openstudio-openrouter-${state}`);
-  sentinel.postMessage('callback-finished');
-  sentinel.close();
-  await expect.poll(() => messages).toEqual(['callback-finished']);
-});
+test.each(['state=missing-code', 'code=missing-state'])(
+  'callback %s offers the editor link and broadcasts nothing',
+  async (query) => {
+    const state = new URLSearchParams(query).get('state') ?? 'null';
+    const messages: unknown[] = [];
+    const channel = new BroadcastChannel(`openstudio-openrouter-${state}`);
+    channel.onmessage = (event) => messages.push(event.data);
+    onTestFinished(() => channel.close());
+    const callback = callbackFrame(query);
+    await expect
+      .element(callback.getByRole('status'))
+      .toHaveTextContent(
+        'OpenRouter did not return a code and state. Return to OpenStudio to start sign-in again.',
+      );
+    await expect
+      .element(callback.getByRole('link', { name: 'Return to OpenStudio' }))
+      .toHaveAttribute('href', './');
+    const sentinel = new BroadcastChannel(`openstudio-openrouter-${state}`);
+    sentinel.postMessage('callback-finished');
+    sentinel.close();
+    await expect.poll(() => messages).toEqual(['callback-finished']);
+  },
+);
 
 test.each([
   [

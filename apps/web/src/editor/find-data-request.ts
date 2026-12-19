@@ -65,7 +65,7 @@ export function useFindDataRequest(
     () => (offerable && scope ? { discards, read: readPendingRequest(scope) } : null),
     [offerable, scope, discards],
   );
-  if (!saved || saved.read.kind !== 'found') return null;
+  if (saved?.read.kind !== 'found') return null;
   const found = saved.read.request;
   return {
     request: found,

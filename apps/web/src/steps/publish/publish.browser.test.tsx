@@ -154,40 +154,42 @@ test('table checks explain the review scope and count zero open checks', async (
   await expect.element(item.getByText(/^Needs context · default · At \d+ px$/)).toBeVisible();
 });
 
-test.each([
-  'JPG',
-  'WebP',
-])('charts offer every format, and a table falls back from %s to PNG with JPG and WebP disabled', async (format) => {
-  const studio = await renderStudio({ hash: '#/publish' });
-  const radios = formats(studio).getByRole('radio');
-  await expect.element(radios).toHaveLength(4);
-  for (const name of ['PNG', 'SVG', 'JPG', 'WebP'])
-    await expect.element(formats(studio).getByRole('radio', { name, exact: true })).toBeEnabled();
+test.each(['JPG', 'WebP'])(
+  'charts offer every format, and a table falls back from %s to PNG with JPG and WebP disabled',
+  async (format) => {
+    const studio = await renderStudio({ hash: '#/publish' });
+    const radios = formats(studio).getByRole('radio');
+    await expect.element(radios).toHaveLength(4);
+    for (const name of ['PNG', 'SVG', 'JPG', 'WebP'])
+      await expect.element(formats(studio).getByRole('radio', { name, exact: true })).toBeEnabled();
 
-  await formats(studio).getByText(format, { exact: true }).click();
-  await choose(studio, 'Size', 'Social card');
-  await expect
-    .element(formats(studio).getByRole('radio', { name: format, exact: true }))
-    .toBeChecked();
-  await expect.element(select(studio, 'Size')).toHaveTextContent('Social card');
-  await goToTab(studio, 'Chart type');
-  await studio
-    .getByRole('grid', { name: 'Tables and maps', exact: true })
-    .getByRole('row', { name: 'Table', exact: true })
-    .click();
-  await step(studio, /^Publish(, \d+ checks?)?$/).click();
-  await expect.element(select(studio, 'Size')).toHaveTextContent('Chart size');
-  await expect.element(radios).toHaveLength(4);
-  for (const [index, name] of ['PNG', 'SVG', 'JPG', 'WebP'].entries())
-    await expect.element(radios.nth(index)).toHaveAccessibleName(name);
-  for (const name of ['PNG', 'SVG'])
-    await expect.element(formats(studio).getByRole('radio', { name, exact: true })).toBeEnabled();
-  for (const name of ['JPG', 'WebP'])
-    await expect.element(formats(studio).getByRole('radio', { name, exact: true })).toBeDisabled();
-  await expect
-    .element(formats(studio).getByRole('radio', { name: 'PNG', exact: true }))
-    .toBeChecked();
-});
+    await formats(studio).getByText(format, { exact: true }).click();
+    await choose(studio, 'Size', 'Social card');
+    await expect
+      .element(formats(studio).getByRole('radio', { name: format, exact: true }))
+      .toBeChecked();
+    await expect.element(select(studio, 'Size')).toHaveTextContent('Social card');
+    await goToTab(studio, 'Chart type');
+    await studio
+      .getByRole('grid', { name: 'Tables and maps', exact: true })
+      .getByRole('row', { name: 'Table', exact: true })
+      .click();
+    await step(studio, /^Publish(, \d+ checks?)?$/).click();
+    await expect.element(select(studio, 'Size')).toHaveTextContent('Chart size');
+    await expect.element(radios).toHaveLength(4);
+    for (const [index, name] of ['PNG', 'SVG', 'JPG', 'WebP'].entries())
+      await expect.element(radios.nth(index)).toHaveAccessibleName(name);
+    for (const name of ['PNG', 'SVG'])
+      await expect.element(formats(studio).getByRole('radio', { name, exact: true })).toBeEnabled();
+    for (const name of ['JPG', 'WebP'])
+      await expect
+        .element(formats(studio).getByRole('radio', { name, exact: true }))
+        .toBeDisabled();
+    await expect
+      .element(formats(studio).getByRole('radio', { name: 'PNG', exact: true }))
+      .toBeChecked();
+  },
+);
 
 test('table CSV export hands every column and row to the browser', async () => {
   const studio = await renderStudio();
@@ -324,24 +326,27 @@ test.each([
   ['image retry', (deps: CommandDeps) => exportImage(deps, DEFAULT_IMAGE_OPTIONS, 640)],
   ['embed', downloadCurrentEmbed],
   ['local test', testCurrentEmbed],
-] as const)('%s refuses a stale snapshot even without the Publish controls', async (_name, command) => {
-  const files = captureProjectDownload();
-  const { deps, state } = editorOver(brokenFilterChart());
-  expect(await command(deps)).toEqual({ tone: 'warning', message: STALE_REFUSAL });
-  expect(files).toEqual([]);
-  expect(state().exporting).toBe(false);
-});
+] as const)(
+  '%s refuses a stale snapshot even without the Publish controls',
+  async (_name, command) => {
+    const files = captureProjectDownload();
+    const { deps, state } = editorOver(brokenFilterChart());
+    expect(await command(deps)).toEqual({ tone: 'warning', message: STALE_REFUSAL });
+    expect(files).toEqual([]);
+    expect(state().exporting).toBe(false);
+  },
+);
 
-test.each([
-  'csv',
-  'json',
-] as const)('prepared %s refuses a stale snapshot in the notice row without a file', (format) => {
-  const files = captureProjectDownload();
-  const { deps, state } = editorOver(brokenFilterChart());
-  downloadPrepared(deps, format);
-  expect(files).toEqual([]);
-  expect(state().notice).toEqual({ tone: 'warning', message: STALE_REFUSAL, source: 'command' });
-});
+test.each(['csv', 'json'] as const)(
+  'prepared %s refuses a stale snapshot in the notice row without a file',
+  (format) => {
+    const files = captureProjectDownload();
+    const { deps, state } = editorOver(brokenFilterChart());
+    downloadPrepared(deps, format);
+    expect(files).toEqual([]);
+    expect(state().notice).toEqual({ tone: 'warning', message: STALE_REFUSAL, source: 'command' });
+  },
+);
 
 test('a broken recipe pauses Publish checks and the reader row count', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: brokenFilterChart() });
@@ -360,22 +365,21 @@ test('a broken recipe pauses Publish checks and the reader row count', async () 
     .not.toBeInTheDocument();
 });
 
-test.each([
-  'Image',
-  'Embed',
-  'Checks',
-])('Go to %s reopens the collapsed export and focuses its heading', async (title) => {
-  const studio = await renderStudio({ hash: '#/publish' });
-  const navigation = studio.getByRole('navigation', { name: 'Publish options' });
-  const heading = studio.getByRole('button', {
-    name: title === 'Checks' ? /^Checks/ : title,
-    exact: true,
-  });
-  if (title === 'Image') await heading.click();
-  await expect.element(heading).toHaveAttribute('aria-expanded', 'false');
-  const jump = navigation.getByRole('button', { name: `Go to ${title}` });
-  (await jump.findElement()).focus();
-  await studio.userEvent.keyboard('{Enter}');
-  await expect.element(heading).toHaveFocus();
-  await expect.element(heading).toHaveAttribute('aria-expanded', 'true');
-});
+test.each(['Image', 'Embed', 'Checks'])(
+  'Go to %s reopens the collapsed export and focuses its heading',
+  async (title) => {
+    const studio = await renderStudio({ hash: '#/publish' });
+    const navigation = studio.getByRole('navigation', { name: 'Publish options' });
+    const heading = studio.getByRole('button', {
+      name: title === 'Checks' ? /^Checks/ : title,
+      exact: true,
+    });
+    if (title === 'Image') await heading.click();
+    await expect.element(heading).toHaveAttribute('aria-expanded', 'false');
+    const jump = navigation.getByRole('button', { name: `Go to ${title}` });
+    (await jump.findElement()).focus();
+    await studio.userEvent.keyboard('{Enter}');
+    await expect.element(heading).toHaveFocus();
+    await expect.element(heading).toHaveAttribute('aria-expanded', 'true');
+  },
+);

@@ -36,9 +36,7 @@ export type DatePattern =
 
 /** How one column's text is read and shown: as text, as numbers in a format, or as dates in a pattern. */
 export type ColumnFormat =
-  | { type: 'text' }
-  | { type: 'number'; number: NumberFormat }
-  | { type: 'date'; date: DatePattern };
+  { type: 'text' } | { type: 'number'; number: NumberFormat } | { type: 'date'; date: DatePattern };
 
 /** What reading one column found. Rows are 0-based indexes into the data rows. */
 export interface ColumnReading {

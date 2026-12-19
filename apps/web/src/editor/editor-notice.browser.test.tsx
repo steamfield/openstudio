@@ -89,35 +89,35 @@ test('the failed-save notice still offers Download project after a later save su
     .toBeVisible();
 });
 
-test.each([
-  'visibilitychange',
-  'pagehide',
-] as const)('%s retries an unsaved edit after storage recovers', async (event) => {
-  const studio = await renderStudio();
-  const visibility = holdAutosave();
-  failChartWrites();
-  await renameDocument(studio, 'Recovered while hidden');
-  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saving$/);
-  vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
-  await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);
+test.each(['visibilitychange', 'pagehide'] as const)(
+  '%s retries an unsaved edit after storage recovers',
+  async (event) => {
+    const studio = await renderStudio();
+    const visibility = holdAutosave();
+    failChartWrites();
+    await renameDocument(studio, 'Recovered while hidden');
+    await expect.element(saveStatus(studio)).toMatchTextContent(/^Saving$/);
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);
 
-  restoreChartWrites();
-  visibility.mockReturnValue('hidden');
-  if (event === 'visibilitychange') document.dispatchEvent(new Event(event));
-  else window.dispatchEvent(new PageTransitionEvent(event));
+    restoreChartWrites();
+    visibility.mockReturnValue('hidden');
+    if (event === 'visibilitychange') document.dispatchEvent(new Event(event));
+    else window.dispatchEvent(new PageTransitionEvent(event));
 
-  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
-  await studio.unmount();
-  const reopened = await render(<App />);
-  await expect
-    .element(
-      reopened.getByRole('button', {
-        name: 'Recovered while hidden, document menu',
-        exact: true,
-      }),
-    )
-    .toBeVisible();
-});
+    await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
+    await studio.unmount();
+    const reopened = await render(<App />);
+    await expect
+      .element(
+        reopened.getByRole('button', {
+          name: 'Recovered while hidden, document menu',
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+  },
+);
 
 test('a failed write is reported while a newer edit waits for its debounce', async () => {
   const studio = await renderStudio();
@@ -377,58 +377,57 @@ function advanceClock(milliseconds: number) {
   flushSync(() => vi.advanceTimersByTime(milliseconds));
 }
 
-test.each([
-  'PNG',
-  'SVG',
-  'embed',
-] as const)('A finished %s export notice closes after 3 seconds and empties the live region', async (format) => {
-  const studio = await renderStudio({ hash: '#/publish' });
-  captureProjectDownload();
-  if (format === 'embed')
-    await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
-  if (format === 'SVG') {
-    await studio
-      .getByRole('radiogroup', { name: 'Format', exact: true })
-      .getByText('SVG', { exact: true })
-      .click();
-  }
-  holdClock();
-  await finishExport(
-    studio,
-    format === 'embed' ? 'Download embed' : 'Export image',
-    format === 'embed' ? 'Your embed is ready.' : `Your ${format} export is ready.`,
-  );
-  advanceClock(2999);
-  expect(notice(studio).query()).not.toBeNull();
-  advanceClock(1);
-  expect(notice(studio).query()).toBeNull();
-  expect(notifications(studio).element().textContent).toBe('');
-});
+test.each(['PNG', 'SVG', 'embed'] as const)(
+  'A finished %s export notice closes after 3 seconds and empties the live region',
+  async (format) => {
+    const studio = await renderStudio({ hash: '#/publish' });
+    captureProjectDownload();
+    if (format === 'embed')
+      await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
+    if (format === 'SVG') {
+      await studio
+        .getByRole('radiogroup', { name: 'Format', exact: true })
+        .getByText('SVG', { exact: true })
+        .click();
+    }
+    holdClock();
+    await finishExport(
+      studio,
+      format === 'embed' ? 'Download embed' : 'Export image',
+      format === 'embed' ? 'Your embed is ready.' : `Your ${format} export is ready.`,
+    );
+    advanceClock(2999);
+    expect(notice(studio).query()).not.toBeNull();
+    advanceClock(1);
+    expect(notice(studio).query()).toBeNull();
+    expect(notifications(studio).element().textContent).toBe('');
+  },
+);
 
-test.each([
-  'hover',
-  'focus',
-] as const)('An export notice pauses while it has %s', async (interaction) => {
-  const studio = await renderStudio({ hash: '#/publish' });
-  captureProjectDownload();
-  holdClock();
-  await readyCsv(studio);
-  advanceClock(1000);
-  if (interaction === 'hover') await notice(studio).hover();
-  else
-    flushSync(() =>
-      notice(studio).getByRole('button', { name: 'Dismiss notification' }).element().focus(),
-    );
-  advanceClock(5000);
-  expect(notice(studio).query()).not.toBeNull();
-  if (interaction === 'hover') await studio.getByRole('banner').hover();
-  else
-    flushSync(() =>
-      studio.getByRole('button', { name: 'Download data', exact: true }).element().focus(),
-    );
-  advanceClock(2000);
-  expect(notice(studio).query()).toBeNull();
-});
+test.each(['hover', 'focus'] as const)(
+  'An export notice pauses while it has %s',
+  async (interaction) => {
+    const studio = await renderStudio({ hash: '#/publish' });
+    captureProjectDownload();
+    holdClock();
+    await readyCsv(studio);
+    advanceClock(1000);
+    if (interaction === 'hover') await notice(studio).hover();
+    else
+      flushSync(() =>
+        notice(studio).getByRole('button', { name: 'Dismiss notification' }).element().focus(),
+      );
+    advanceClock(5000);
+    expect(notice(studio).query()).not.toBeNull();
+    if (interaction === 'hover') await studio.getByRole('banner').hover();
+    else
+      flushSync(() =>
+        studio.getByRole('button', { name: 'Download data', exact: true }).element().focus(),
+      );
+    advanceClock(2000);
+    expect(notice(studio).query()).toBeNull();
+  },
+);
 
 test('A second export restarts the notice countdown', async () => {
   const studio = await renderStudio({ hash: '#/publish' });

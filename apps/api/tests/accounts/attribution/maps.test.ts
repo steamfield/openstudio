@@ -56,30 +56,33 @@ const chartFile = (folder: string, id: string) =>
 test.each([
   ['choropleth', attachedChoropleth],
   ['symbol map on regions', attachedSymbolMap],
-])('a member PUT of an attached %s stores its saved form at version 3 and records the member', async (_kind, build) => {
-  const f = await fixture();
-  const attached = await build();
-  const savedForm = JSON.parse(serializeProject(attached));
-  // What an earlier build would send: the attached spec, with keys and geometry, at version 2.
-  const sent = JSON.stringify({ ...savedForm, version: 2, spec: attached.spec });
-  expect(sent).toContain('"Region id":"');
+])(
+  'a member PUT of an attached %s stores its saved form at version 3 and records the member',
+  async (_kind, build) => {
+    const f = await fixture();
+    const attached = await build();
+    const savedForm = JSON.parse(serializeProject(attached));
+    // What an earlier build would send: the attached spec, with keys and geometry, at version 2.
+    const sent = JSON.stringify({ ...savedForm, version: 2, spec: attached.spec });
+    expect(sent).toContain('"Region id":"');
 
-  const put = await f.put(f.browsers.ada, sent);
-  expect(put.status).toBe(200);
+    const put = await f.put(f.browsers.ada, sent);
+    expect(put.status).toBe(200);
 
-  const file = JSON.parse(await chartFile(f.folder, 'chart-1'));
-  expect(file).toEqual(savedForm);
-  expect(file.version).toBe(3);
-  expect(file.spec.geo.features).toEqual(UNATTACHED_TOPOLOGY);
-  expect(rowKeys(file)).toEqual(['Rate', 'State', '_rowId']);
-  if (file.spec.points) expect(file.spec.points.data).toEqual([]);
-  const ada = { id: f.ada.id, name: f.ada.name };
-  expect(await f.attribution.storeFor(f.store, f.bea.id).getMeta('chart-1')).toEqual({
-    ...(await f.rawMeta('chart-1')),
-    createdBy: ada,
-    updatedBy: ada,
-  });
-});
+    const file = JSON.parse(await chartFile(f.folder, 'chart-1'));
+    expect(file).toEqual(savedForm);
+    expect(file.version).toBe(3);
+    expect(file.spec.geo.features).toEqual(UNATTACHED_TOPOLOGY);
+    expect(rowKeys(file)).toEqual(['Rate', 'State', '_rowId']);
+    if (file.spec.points) expect(file.spec.points.data).toEqual([]);
+    const ada = { id: f.ada.id, name: f.ada.name };
+    expect(await f.attribution.storeFor(f.store, f.bea.id).getMeta('chart-1')).toEqual({
+      ...(await f.rawMeta('chart-1')),
+      createdBy: ada,
+      updatedBy: ada,
+    });
+  },
+);
 
 test('an agent create_chart in accounts mode saves a choropleth stripped at version 3 and records the agent member', async () => {
   const f = await fixture();

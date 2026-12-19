@@ -36,43 +36,43 @@ it('filters, calculates and projects a previously created column without changin
   expect(project).toEqual(before);
 });
 
-it.each([
-  'ascending',
-  'descending',
-] as const)('sorts %s stably and projects in requested order', (order) => {
-  const project = withRows([
-    { Month: 'A', Visits: 2 },
-    { Month: 'B', Visits: 1 },
-    { Month: 'C', Visits: 2 },
-  ]);
-  expect(
-    computeRows(
-      project,
-      {
-        transforms: [],
-        sort: [{ field: 'Visits', order }],
-        columns: ['Visits', 'Month'],
-      },
-      { sendRows: true },
-    ),
-  ).toEqual({
-    columns: ['Visits', 'Month'],
-    rows:
-      order === 'ascending'
-        ? [
-            { Visits: 1, Month: 'B' },
-            { Visits: 2, Month: 'A' },
-            { Visits: 2, Month: 'C' },
-          ]
-        : [
-            { Visits: 2, Month: 'A' },
-            { Visits: 2, Month: 'C' },
-            { Visits: 1, Month: 'B' },
-          ],
-    totalRows: 3,
-    truncated: false,
-  });
-});
+it.each(['ascending', 'descending'] as const)(
+  'sorts %s stably and projects in requested order',
+  (order) => {
+    const project = withRows([
+      { Month: 'A', Visits: 2 },
+      { Month: 'B', Visits: 1 },
+      { Month: 'C', Visits: 2 },
+    ]);
+    expect(
+      computeRows(
+        project,
+        {
+          transforms: [],
+          sort: [{ field: 'Visits', order }],
+          columns: ['Visits', 'Month'],
+        },
+        { sendRows: true },
+      ),
+    ).toEqual({
+      columns: ['Visits', 'Month'],
+      rows:
+        order === 'ascending'
+          ? [
+              { Visits: 1, Month: 'B' },
+              { Visits: 2, Month: 'A' },
+              { Visits: 2, Month: 'C' },
+            ]
+          : [
+              { Visits: 2, Month: 'A' },
+              { Visits: 2, Month: 'C' },
+              { Visits: 1, Month: 'B' },
+            ],
+      totalRows: 3,
+      truncated: false,
+    });
+  },
+);
 
 it.each([50, 51])('bounds %i results after reporting their total', (total) => {
   const rows = Array.from({ length: total }, (_, i) => ({ Month: `M${i}`, Visits: i }));

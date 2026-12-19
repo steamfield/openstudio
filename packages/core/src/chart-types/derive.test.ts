@@ -39,12 +39,12 @@ describe('Bars', () => {
     ['bar', { ...horizontal, color: labels }],
     ['bar', { ...horizontal, color: { value: 'black' }, detail: color }],
     ['custom', { x: values, y: values }],
-  ] satisfies [
-    string,
-    Encoding,
-  ][])('reads %s from its axes and color, including one series', (type, encoding) => {
-    expect(deriveType(chart('bar', encoding))).toBe(type);
-  });
+  ] satisfies [string, Encoding][])(
+    'reads %s from its axes and color, including one series',
+    (type, encoding) => {
+      expect(deriveType(chart('bar', encoding))).toBe(type);
+    },
+  );
 
   it.each(stacks)('column facets take precedence over stack %s', (stack) => {
     expect(
@@ -122,12 +122,12 @@ describe('Parts of a whole', () => {
     ['pie', { type: 'arc', startAngle: -Math.PI, endAngle: Math.PI }],
     ['custom', { type: 'arc', startAngle: -Math.PI / 2, endAngle: Math.PI / 2 }],
     ['election-donut', { type: 'arc', innerRadius: 0.6, endAngle: Math.PI }],
-  ] satisfies [
-    string,
-    ChartSpec['mark'],
-  ][])('reads %s from the arc sweep and hole', (type, mark) => {
-    expect(deriveType(chart(mark, { theta: values, color: labels }))).toBe(type);
-  });
+  ] satisfies [string, ChartSpec['mark']][])(
+    'reads %s from the arc sweep and hole',
+    (type, mark) => {
+      expect(deriveType(chart(mark, { theta: values, color: labels }))).toBe(type);
+    },
+  );
 });
 
 it('distinguishes a half donut from a quarter sweep', () => {
@@ -158,19 +158,18 @@ describe('Distribution', () => {
 });
 
 describe('Correlation', () => {
-  it.each([
-    'point',
-    'circle',
-    'beeswarm',
-  ] as const)('%s uses dot only with a categorical axis', (mark) => {
-    expect(deriveType(chart(mark))).toBe('dot');
-    expect(deriveType(chart({ type: mark }, { x: labels, y: values }))).toBe('dot');
-    expect(deriveType(chart(mark, { x: values, y: { ...labels, type: 'ordinal' } }))).toBe('dot');
-    expect(deriveType(chart(mark, { x: values, y: values }))).toBe('point');
-    expect(deriveType(chart(mark, { x: { ...labels, type: 'temporal' }, y: values }))).toBe(
-      'point',
-    );
-  });
+  it.each(['point', 'circle', 'beeswarm'] as const)(
+    '%s uses dot only with a categorical axis',
+    (mark) => {
+      expect(deriveType(chart(mark))).toBe('dot');
+      expect(deriveType(chart({ type: mark }, { x: labels, y: values }))).toBe('dot');
+      expect(deriveType(chart(mark, { x: values, y: { ...labels, type: 'ordinal' } }))).toBe('dot');
+      expect(deriveType(chart(mark, { x: values, y: values }))).toBe('point');
+      expect(deriveType(chart(mark, { x: { ...labels, type: 'temporal' }, y: values }))).toBe(
+        'point',
+      );
+    },
+  );
 });
 
 describe('Tables and maps', () => {

@@ -467,7 +467,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     navigate('clarity', notice);
   }
   const theme = draft.draft;
-  const readonly = !meta || !meta.editable;
+  const readonly = !meta?.editable;
   const defaultName =
     listing.themes.find((item) => item.id === defaultId && item.selectable)?.name ?? 'Clarity';
   return (

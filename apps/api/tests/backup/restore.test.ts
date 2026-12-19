@@ -78,43 +78,40 @@ test('round trip restores revisions, deleted charts, members and Ada password wh
   }
 });
 
-test.each([
-  'missing',
-  'format',
-  'partial',
-  'extra',
-  'file',
-])('restore refuses %s snapshots before checking the target', async (kind) => {
-  const { backups } = await fixture();
-  const backup = await backups.take();
-  let snapshot = backup.path;
-  if (kind === 'missing') await fs.rm(join(snapshot, 'backup.json'));
-  if (kind === 'format' || kind === 'extra') {
-    const { name: _name, path: _path, ...manifest } = backup;
-    await fs.writeFile(
-      join(snapshot, 'backup.json'),
-      JSON.stringify(
-        kind === 'format' ? { ...manifest, format: 2 } : { ...manifest, unexpected: true },
+test.each(['missing', 'format', 'partial', 'extra', 'file'])(
+  'restore refuses %s snapshots before checking the target',
+  async (kind) => {
+    const { backups } = await fixture();
+    const backup = await backups.take();
+    let snapshot = backup.path;
+    if (kind === 'missing') await fs.rm(join(snapshot, 'backup.json'));
+    if (kind === 'format' || kind === 'extra') {
+      const { name: _name, path: _path, ...manifest } = backup;
+      await fs.writeFile(
+        join(snapshot, 'backup.json'),
+        JSON.stringify(
+          kind === 'format' ? { ...manifest, format: 2 } : { ...manifest, unexpected: true },
+        ),
+      );
+    }
+    if (kind === 'partial') {
+      const partial = join(snapshot, '..', '.snapshot.partial');
+      await fs.rename(snapshot, partial);
+      snapshot = partial;
+    }
+    if (kind === 'file') snapshot = join(snapshot, 'backup.json');
+    const target = await temp();
+    await fs.writeFile(join(target, 'existing'), 'keep');
+    await expect(
+      restoreSnapshot(snapshot, target, { knownSchema: MIGRATIONS.length }),
+    ).rejects.toEqual(
+      new RestoreRefusedError(
+        `${snapshot} is not an OpenStudio backup. Choose a folder inside backups/ that holds backup.json.`,
       ),
     );
-  }
-  if (kind === 'partial') {
-    const partial = join(snapshot, '..', '.snapshot.partial');
-    await fs.rename(snapshot, partial);
-    snapshot = partial;
-  }
-  if (kind === 'file') snapshot = join(snapshot, 'backup.json');
-  const target = await temp();
-  await fs.writeFile(join(target, 'existing'), 'keep');
-  await expect(
-    restoreSnapshot(snapshot, target, { knownSchema: MIGRATIONS.length }),
-  ).rejects.toEqual(
-    new RestoreRefusedError(
-      `${snapshot} is not an OpenStudio backup. Choose a folder inside backups/ that holds backup.json.`,
-    ),
-  );
-  expect(await files(target)).toEqual(['existing']);
-});
+    expect(await files(target)).toEqual(['existing']);
+  },
+);
 
 test('newer schema is refused before a nonempty target; nonempty restores never overwrite', async () => {
   const { backups } = await fixture();

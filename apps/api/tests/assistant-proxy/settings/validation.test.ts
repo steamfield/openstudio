@@ -51,19 +51,18 @@ const badModels = [
   },
 ];
 
-test.each(badModels)('$name is rejected by the allowed-model schema', async ({
-  model,
-  path,
-  message,
-}) => {
-  await refusal(
-    await f.request('/admin/assistant/models', 'PUT', { models: [model] }),
-    400,
-    'bad_request',
-    { message: 'Invalid request.', issues: [{ path, message }] },
-  );
-  await success(await f.request('/admin/assistant'), DEFAULTS);
-});
+test.each(badModels)(
+  '$name is rejected by the allowed-model schema',
+  async ({ model, path, message }) => {
+    await refusal(
+      await f.request('/admin/assistant/models', 'PUT', { models: [model] }),
+      400,
+      'bad_request',
+      { message: 'Invalid request.', issues: [{ path, message }] },
+    );
+    await success(await f.request('/admin/assistant'), DEFAULTS);
+  },
+);
 
 test('501 models are rejected by the schema', async () => {
   const models = Array.from({ length: 501 }, (_, i) => ({ ...MODELS[0], id: `model-${i}` }));
@@ -74,29 +73,29 @@ test('501 models are rejected by the schema', async () => {
   await success(await f.request('/admin/assistant'), DEFAULTS);
 });
 
-test.each([
-  'custom',
-  'x',
-])('unknown provider %s is rejected on every provider route', async (provider) => {
-  for (const [path, method, body] of [
-    [`/admin/assistant/keys/${provider}`, 'PUT', { key: 'key' }],
-    [`/admin/assistant/keys/${provider}`, 'DELETE', undefined],
-    [`/admin/assistant/catalog/${provider}`, 'GET', undefined],
-  ]) {
-    if (typeof path !== 'string' || typeof method !== 'string')
-      throw new Error('Invalid fixture route');
-    await refusal(await f.request(path, method, body), 400, 'bad_request', {
-      message: 'Invalid request.',
-      issues: [
-        {
-          path: 'param.provider',
-          message: 'Invalid option: expected one of "openrouter"|"openai"|"anthropic"|"gemini"',
-        },
-      ],
-    });
-  }
-  expect(f.fake.requests).toEqual([]);
-});
+test.each(['custom', 'x'])(
+  'unknown provider %s is rejected on every provider route',
+  async (provider) => {
+    for (const [path, method, body] of [
+      [`/admin/assistant/keys/${provider}`, 'PUT', { key: 'key' }],
+      [`/admin/assistant/keys/${provider}`, 'DELETE', undefined],
+      [`/admin/assistant/catalog/${provider}`, 'GET', undefined],
+    ]) {
+      if (typeof path !== 'string' || typeof method !== 'string')
+        throw new Error('Invalid fixture route');
+      await refusal(await f.request(path, method, body), 400, 'bad_request', {
+        message: 'Invalid request.',
+        issues: [
+          {
+            path: 'param.provider',
+            message: 'Invalid option: expected one of "openrouter"|"openai"|"anthropic"|"gemini"',
+          },
+        ],
+      });
+    }
+    expect(f.fake.requests).toEqual([]);
+  },
+);
 
 test('limits supplied as strings are rejected without coercion', async () => {
   await refusal(

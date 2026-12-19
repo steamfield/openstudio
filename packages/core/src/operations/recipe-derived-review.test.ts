@@ -121,21 +121,20 @@ it.each([
     'Filter rows: Region = West',
   ],
   ['data.setPreparation', { filter: { field: 'Region', value: 'West' } }, 'Filter to Region West'],
-] satisfies [
-  OperationName,
-  unknown,
-  string,
-][])('applies %s beside a held broken writer and its reader', (name, input, label) => {
-  const start = heldChain();
-  const step: RecipeStep = {
-    id: 'phase-3-id',
-    owner: 'data',
-    kind: 'filter',
-    match: 'all',
-    conditions: [{ column: 'Region', op: 'equals', value: 'West' }],
-  };
-  expectEdit(start, { name, input }, { ...start, recipe: [step, ...start.recipe] }, label);
-});
+] satisfies [OperationName, unknown, string][])(
+  'applies %s beside a held broken writer and its reader',
+  (name, input, label) => {
+    const start = heldChain();
+    const step: RecipeStep = {
+      id: 'phase-3-id',
+      owner: 'data',
+      kind: 'filter',
+      match: 'all',
+      conditions: [{ column: 'Region', op: 'equals', value: 'West' }],
+    };
+    expectEdit(start, { name, input }, { ...start, recipe: [step, ...start.recipe] }, label);
+  },
+);
 
 it('refuses a new derive with a missing read beside held broken steps', () => {
   const start = heldChain();

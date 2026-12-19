@@ -3,16 +3,13 @@ import { expect, test } from 'vitest';
 import { run } from '../../test/fixtures/operation-assertions';
 import { refineProject } from '../../test/fixtures/refine-projects';
 
-test.each([
-  '5',
-  false,
-  undefined,
-  Number.NaN,
-  Number.POSITIVE_INFINITY,
-])('invalid tick count %s explains the whole-number constraint', (count) => {
-  expect(run(refineProject('line'), 'axis.setTickCount', { axis: 'y', count })).toEqual({
-    ok: false,
-    reason: 'input',
-    message: 'Use 2 ticks or more.',
-  });
-});
+test.each(['5', false, undefined, Number.NaN, Number.POSITIVE_INFINITY])(
+  'invalid tick count %s explains the whole-number constraint',
+  (count) => {
+    expect(run(refineProject('line'), 'axis.setTickCount', { axis: 'y', count })).toEqual({
+      ok: false,
+      reason: 'input',
+      message: 'Use 2 ticks or more.',
+    });
+  },
+);

@@ -62,49 +62,46 @@ test('a boundary set that failed to load says so in the server words and logs on
   ]);
 });
 
-test.each([
-  new Error('private rows'),
-  'private rows',
-  null,
-])('unknown failure has fixed text and one error record: %s', (error) => {
-  const { context, records } = mcpTestApp();
-  expect(thrownFailure(error, context.logger)).toEqual({
-    content: [
-      { type: 'text', text: 'OpenStudio could not finish that. The server log has the details.' },
-    ],
-    isError: true,
-  });
-  expect(records).toEqual([
-    {
-      level: 'error',
-      time: expect.any(String),
-      msg: 'MCP tool failed',
-      cause:
-        error instanceof Error
-          ? { type: 'Error', message: 'private rows', stack: error.stack }
-          : error,
-    },
-  ]);
-});
+test.each([new Error('private rows'), 'private rows', null])(
+  'unknown failure has fixed text and one error record: %s',
+  (error) => {
+    const { context, records } = mcpTestApp();
+    expect(thrownFailure(error, context.logger)).toEqual({
+      content: [
+        { type: 'text', text: 'OpenStudio could not finish that. The server log has the details.' },
+      ],
+      isError: true,
+    });
+    expect(records).toEqual([
+      {
+        level: 'error',
+        time: expect.any(String),
+        msg: 'MCP tool failed',
+        cause:
+          error instanceof Error
+            ? { type: 'Error', message: 'private rows', stack: error.stack }
+            : error,
+      },
+    ]);
+  },
+);
 
-test.each([
-  'unknown',
-  'input',
-  'refused',
-  'invalid',
-] as const)('operation %s refusal keeps its message and batch position', (reason) => {
-  const { context, records } = mcpTestApp();
-  expect(
-    operationFailure({ ok: false, reason, message: 'Choose a column.' }, context.logger, {
-      index: 1,
-      name: 'axis.setTitle',
-    }),
-  ).toEqual({
-    content: [{ type: 'text', text: 'Call 2 (axis.setTitle): Choose a column.' }],
-    isError: true,
-  });
-  expect(records).toEqual([]);
-});
+test.each(['unknown', 'input', 'refused', 'invalid'] as const)(
+  'operation %s refusal keeps its message and batch position',
+  (reason) => {
+    const { context, records } = mcpTestApp();
+    expect(
+      operationFailure({ ok: false, reason, message: 'Choose a column.' }, context.logger, {
+        index: 1,
+        name: 'axis.setTitle',
+      }),
+    ).toEqual({
+      content: [{ type: 'text', text: 'Call 2 (axis.setTitle): Choose a column.' }],
+      isError: true,
+    });
+    expect(records).toEqual([]);
+  },
+);
 
 test('unexpected operation failure logs its cause once and hides the message', () => {
   const { context, records } = mcpTestApp();

@@ -8,9 +8,7 @@ const JSON_POINTER = /^(?:\/(?:[^~/]|~[01])*)*$/;
 const TAGS = ['type', 'settings', 'annotation', 'reshape', 'text', 'compute', 'cannot'] as const;
 type Tag = (typeof TAGS)[number];
 type Expectation =
-  | { pointers: Record<string, unknown> }
-  | { project: string }
-  | { unchanged: true };
+  { pointers: Record<string, unknown> } | { project: string } | { unchanged: true };
 
 /** An author request, its starting fixture, and the expected project outcome. */
 export interface ModelEvaluationCase {

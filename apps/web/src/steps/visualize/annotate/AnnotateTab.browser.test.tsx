@@ -52,33 +52,31 @@ async function editLive(studio: Studio, { label, text }: ChromeEdit) {
   await expect.element(rendered).toBeVisible();
 }
 
-test.each(
-  FOLLOWING_EDITS,
-)('$name updates live and commits one undoable edit on blur, preserving the $earlierName edit', async ({
-  earlier,
-  later,
-}) => {
-  const studio = await renderStudio({ hash: annotate });
-  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
-  const chart = preview(studio);
-  const drawn = (edit: ChromeEdit) => chart.getByText(edit.text, { exact: true });
+test.each(FOLLOWING_EDITS)(
+  '$name updates live and commits one undoable edit on blur, preserving the $earlierName edit',
+  async ({ earlier, later }) => {
+    const studio = await renderStudio({ hash: annotate });
+    const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+    const chart = preview(studio);
+    const drawn = (edit: ChromeEdit) => chart.getByText(edit.text, { exact: true });
 
-  await expect.element(undo).toBeDisabled();
-  await editLive(studio, earlier);
-  await editLive(studio, later);
-  await expect.element(drawn(earlier)).toBeVisible();
-  expect((await readDocument(studio)).chrome).toMatchObject({
-    [earlier.key]: earlier.text,
-    [later.key]: later.text,
-  });
+    await expect.element(undo).toBeDisabled();
+    await editLive(studio, earlier);
+    await editLive(studio, later);
+    await expect.element(drawn(earlier)).toBeVisible();
+    expect((await readDocument(studio)).chrome).toMatchObject({
+      [earlier.key]: earlier.text,
+      [later.key]: later.text,
+    });
 
-  await undo.click();
-  await expect.element(drawn(later)).not.toBeInTheDocument();
-  await expect.element(drawn(earlier)).toBeVisible();
-  await undo.click();
-  await expect.element(drawn(earlier)).not.toBeInTheDocument();
-  await expect.element(undo).toBeDisabled();
-});
+    await undo.click();
+    await expect.element(drawn(later)).not.toBeInTheDocument();
+    await expect.element(drawn(earlier)).toBeVisible();
+    await undo.click();
+    await expect.element(drawn(earlier)).not.toBeInTheDocument();
+    await expect.element(undo).toBeDisabled();
+  },
+);
 
 test('alt text commits one undoable edit on blur, preserving the Byline edit', async () => {
   const studio = await renderStudio({ hash: annotate });

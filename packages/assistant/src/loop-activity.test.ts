@@ -37,8 +37,11 @@ it.each([
   [-1, 65536],
   [0.25, 65536],
   [NaN, 65536],
-])('uses the shared output ceiling or a lower valid model maximum of %s', async (maxOutputTokens, expected) => {
-  const s = setup([[done(1)]]);
-  await runReply({ ...s.options, maxOutputTokens });
-  expect(s.client.requests.map((request) => request.maxTokens)).toEqual([expected]);
-});
+])(
+  'uses the shared output ceiling or a lower valid model maximum of %s',
+  async (maxOutputTokens, expected) => {
+    const s = setup([[done(1)]]);
+    await runReply({ ...s.options, maxOutputTokens });
+    expect(s.client.requests.map((request) => request.maxTokens)).toEqual([expected]);
+  },
+);

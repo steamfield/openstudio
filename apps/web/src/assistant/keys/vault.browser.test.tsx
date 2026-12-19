@@ -141,22 +141,22 @@ test('shares the first encryption key across concurrent fresh vaults and lists p
   );
 });
 
-test.each([
-  false,
-  true,
-])('forgets both session and persisted keys (remembered: %s)', async (remember) => {
-  const vault = await reloadVault();
-  await vault.keepKey('openrouter', openrouterKey, { remember });
-  expect(await vault.getKey('openrouter')).toEqual({
-    ...rememberedLine,
-    remembered: remember,
-    key: openrouterKey,
-  });
-  await vault.forgetKey('openrouter');
-  expect(await vault.getKey('openrouter')).toBeNull();
-  expect(await vault.keyLines()).toEqual([]);
-  expect(await (await reloadVault()).getKey('openrouter')).toBeNull();
-});
+test.each([false, true])(
+  'forgets both session and persisted keys (remembered: %s)',
+  async (remember) => {
+    const vault = await reloadVault();
+    await vault.keepKey('openrouter', openrouterKey, { remember });
+    expect(await vault.getKey('openrouter')).toEqual({
+      ...rememberedLine,
+      remembered: remember,
+      key: openrouterKey,
+    });
+    await vault.forgetKey('openrouter');
+    expect(await vault.getKey('openrouter')).toBeNull();
+    expect(await vault.keyLines()).toEqual([]);
+    expect(await (await reloadVault()).getKey('openrouter')).toBeNull();
+  },
+);
 
 test('replaces a remembered key with a tab-only key and can remember its next replacement', async () => {
   const vault = await reloadVault();
@@ -207,40 +207,38 @@ test('refuses unknown providers without storing their input', async () => {
   expect(await vault.keyLines()).toEqual([]);
 });
 
-test.each([
-  'ciphertext',
-  'crypto',
-  'missing IV',
-  'invalid IV',
-])('deletes an undecryptable record and logs once without its contents (damaged: %s)', async (damaged) => {
-  const vault = await reloadVault();
-  await vault.keepKey('openrouter', openrouterKey, { remember: true });
-  await inspectDatabase(async (db) => {
-    if (damaged === 'crypto') await db.clear('crypto');
-    else {
-      const record = await db.get('keys', 'openrouter');
-      await db.put(
-        'keys',
-        damaged === 'missing IV'
-          ? { ...record, iv: undefined }
-          : damaged === 'invalid IV'
-            ? { ...record, iv: 'invalid' }
-            : { ...record, ciphertext: new Uint8Array([1, 2, 3]).buffer },
-      );
-    }
-  });
-  const damagedRecords = await inspectDatabase((db) => db.getAll('keys'));
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-  expect(await vault.keyLines()).toEqual([rememberedLine]);
-  expect(await inspectDatabase((db) => db.getAll('keys'))).toEqual(damagedRecords);
-  expect(await vault.getKey('openrouter')).toBeNull();
-  expect(await vault.getKey('openrouter')).toBeNull();
-  expect(await vault.keyLines()).toEqual([]);
-  expect(await inspectDatabase((db) => db.getAll('keys'))).toEqual([]);
-  expect(log.mock.calls).toEqual([
-    ['A remembered assistant key could not be decrypted and was removed.', expect.any(Error)],
-  ]);
-});
+test.each(['ciphertext', 'crypto', 'missing IV', 'invalid IV'])(
+  'deletes an undecryptable record and logs once without its contents (damaged: %s)',
+  async (damaged) => {
+    const vault = await reloadVault();
+    await vault.keepKey('openrouter', openrouterKey, { remember: true });
+    await inspectDatabase(async (db) => {
+      if (damaged === 'crypto') await db.clear('crypto');
+      else {
+        const record = await db.get('keys', 'openrouter');
+        await db.put(
+          'keys',
+          damaged === 'missing IV'
+            ? { ...record, iv: undefined }
+            : damaged === 'invalid IV'
+              ? { ...record, iv: 'invalid' }
+              : { ...record, ciphertext: new Uint8Array([1, 2, 3]).buffer },
+        );
+      }
+    });
+    const damagedRecords = await inspectDatabase((db) => db.getAll('keys'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await vault.keyLines()).toEqual([rememberedLine]);
+    expect(await inspectDatabase((db) => db.getAll('keys'))).toEqual(damagedRecords);
+    expect(await vault.getKey('openrouter')).toBeNull();
+    expect(await vault.getKey('openrouter')).toBeNull();
+    expect(await vault.keyLines()).toEqual([]);
+    expect(await inspectDatabase((db) => db.getAll('keys'))).toEqual([]);
+    expect(log.mock.calls).toEqual([
+      ['A remembered assistant key could not be decrypted and was removed.', expect.any(Error)],
+    ]);
+  },
+);
 
 test('opens only the separate keys database through every entry point', async () => {
   const opened = vi.spyOn(indexedDB, 'open');
@@ -274,32 +272,35 @@ test('hides short keys completely in labels and persisted metadata', async () =>
   expect(await (await reloadVault()).getKey('openrouter')).toEqual({ ...line, key: 'tiny-key' });
 });
 
-test.each([
-  false,
-  true,
-])('trims keys before labeling and keeping them (remembered: %s)', async (remember) => {
-  const vault = await reloadVault();
-  const line = { ...rememberedLine, remembered: remember };
-  expect.soft(await vault.keepKey('openrouter', ` ${openrouterKey}\n`, { remember })).toEqual(line);
-  expect(await vault.getKey('openrouter')).toEqual({ ...line, key: openrouterKey });
-  if (remember)
-    expect(await (await reloadVault()).getKey('openrouter')).toEqual({
-      ...line,
-      key: openrouterKey,
-    });
-});
+test.each([false, true])(
+  'trims keys before labeling and keeping them (remembered: %s)',
+  async (remember) => {
+    const vault = await reloadVault();
+    const line = { ...rememberedLine, remembered: remember };
+    expect
+      .soft(await vault.keepKey('openrouter', ` ${openrouterKey}\n`, { remember }))
+      .toEqual(line);
+    expect(await vault.getKey('openrouter')).toEqual({ ...line, key: openrouterKey });
+    if (remember)
+      expect(await (await reloadVault()).getKey('openrouter')).toEqual({
+        ...line,
+        key: openrouterKey,
+      });
+  },
+);
 
-test.each([
-  false,
-  true,
-])('connects custom endpoints without a key (remembered: %s)', async (remember) => {
-  const vault = await reloadVault();
-  const line = { provider: 'custom', label: '', remembered: remember, baseUrl };
-  expect(await vault.keepKey('custom', ' \n', { remember, baseUrl })).toEqual(line);
-  expect(await vault.getKey('custom')).toEqual({ ...line, key: '' });
-  expect(await vault.keyLines()).toEqual([line]);
-  if (remember) expect(await (await reloadVault()).getKey('custom')).toEqual({ ...line, key: '' });
-});
+test.each([false, true])(
+  'connects custom endpoints without a key (remembered: %s)',
+  async (remember) => {
+    const vault = await reloadVault();
+    const line = { provider: 'custom', label: '', remembered: remember, baseUrl };
+    expect(await vault.keepKey('custom', ' \n', { remember, baseUrl })).toEqual(line);
+    expect(await vault.getKey('custom')).toEqual({ ...line, key: '' });
+    expect(await vault.keyLines()).toEqual([line]);
+    if (remember)
+      expect(await (await reloadVault()).getKey('custom')).toEqual({ ...line, key: '' });
+  },
+);
 
 test('requires a key except for custom endpoints with a nonempty base URL', async () => {
   const vault = await reloadVault();
@@ -318,36 +319,36 @@ test('requires a key except for custom endpoints with a nonempty base URL', asyn
   expect(await vault.keyLines()).toEqual([]);
 });
 
-test.each([
-  'open',
-  'transaction',
-])('keeps tab-only keys and refuses remembering when storage cannot %s', async (fault) => {
-  const vault = await reloadVault();
-  await vault.keepKey('openai', openrouterKey, { remember: true });
-  const cause = new DOMException('Storage is disabled.', 'SecurityError');
-  if (fault === 'open')
-    vi.spyOn(indexedDB, 'open').mockImplementation(() => {
-      throw cause;
+test.each(['open', 'transaction'])(
+  'keeps tab-only keys and refuses remembering when storage cannot %s',
+  async (fault) => {
+    const vault = await reloadVault();
+    await vault.keepKey('openai', openrouterKey, { remember: true });
+    const cause = new DOMException('Storage is disabled.', 'SecurityError');
+    if (fault === 'open')
+      vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+        throw cause;
+      });
+    else
+      vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(() => {
+        throw cause;
+      });
+    const line = { ...rememberedLine, remembered: false };
+    await expect
+      .soft(vault.keepKey('openrouter', openrouterKey, { remember: false }))
+      .resolves.toEqual(line);
+    await expect.soft(vault.getKey('openrouter')).resolves.toEqual({ ...line, key: openrouterKey });
+    await expect.soft(vault.getKey('openai')).resolves.toBeNull();
+    await expect.soft(vault.keyLines()).resolves.toEqual([line]);
+    await expect(
+      vault.keepKey('custom', customKey, { remember: true, baseUrl }),
+    ).rejects.toMatchObject({
+      name: 'KeyStorageError',
+      message: 'This browser can’t remember keys here. Keep the key for this tab only.',
+      cause,
     });
-  else
-    vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(() => {
-      throw cause;
-    });
-  const line = { ...rememberedLine, remembered: false };
-  await expect
-    .soft(vault.keepKey('openrouter', openrouterKey, { remember: false }))
-    .resolves.toEqual(line);
-  await expect.soft(vault.getKey('openrouter')).resolves.toEqual({ ...line, key: openrouterKey });
-  await expect.soft(vault.getKey('openai')).resolves.toBeNull();
-  await expect.soft(vault.keyLines()).resolves.toEqual([line]);
-  await expect(
-    vault.keepKey('custom', customKey, { remember: true, baseUrl }),
-  ).rejects.toMatchObject({
-    name: 'KeyStorageError',
-    message: 'This browser can’t remember keys here. Keep the key for this tab only.',
-    cause,
-  });
-});
+  },
+);
 
 test('forgets the session key before reporting a failed persisted deletion', async () => {
   const vault = await reloadVault();

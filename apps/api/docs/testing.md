@@ -18,7 +18,6 @@ name and closes servers and file stores and removes temporary folders in test
 finalizers. Its token-refresh callback fetches `./`,
 extracts the tag content and calls `readServerTag` before returning the new token.
 
-
 `tests/theme-store/` runs the shared theme contract and filesystem regression tests
 on temporary folders, including revision recovery, upload collection and shutdown.
 `tests/theme-routes/` checks accounts authentication, request validation and typed
@@ -27,7 +26,6 @@ refusals through `createApp`, including file-backed asset safety and crash recov
 over accounts-mode apps backed by memory and production file stores. The file-backed
 suite uses a server on port 0, closes the server and stores, and removes its temporary
 folders in test finalizers.
-
 
 `tests/events/` uses real temporary folders, `fs.watch`, and servers bound to port
 0. It compares complete event lists after a watched marker file has been handled,

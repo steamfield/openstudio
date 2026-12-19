@@ -95,23 +95,23 @@ describe('where render_chart is offered', () => {
     expect(names.includes(RENDER_DEFINITION.name)).toBe(offered);
   });
 
-  it.each([
-    'candidates',
-    'find-data',
-  ] as const)('refuses a render_chart call in %s mode without running it', async (mode) => {
-    const render = renderTool(() => ({ ok: true, content: fencedSvg('x') }));
-    const s = renderSetup(
-      [[call('r1', 'render_chart', { format: 'svg' }), done(1, 'toolCalls')], [done(2)]],
-      render,
-      { mode, hostTools: [] },
-    );
-    const result = await runReply(s.options);
-    expect(render.inputs).toEqual([]);
-    expect(s.client.requests[1].messages.at(-1)).toEqual(
-      tools([refusal('r1', 'render_chart', UNKNOWN)]),
-    );
-    expect(result.ending).toEqual({ kind: 'done' });
-  });
+  it.each(['candidates', 'find-data'] as const)(
+    'refuses a render_chart call in %s mode without running it',
+    async (mode) => {
+      const render = renderTool(() => ({ ok: true, content: fencedSvg('x') }));
+      const s = renderSetup(
+        [[call('r1', 'render_chart', { format: 'svg' }), done(1, 'toolCalls')], [done(2)]],
+        render,
+        { mode, hostTools: [] },
+      );
+      const result = await runReply(s.options);
+      expect(render.inputs).toEqual([]);
+      expect(s.client.requests[1].messages.at(-1)).toEqual(
+        tools([refusal('r1', 'render_chart', UNKNOWN)]),
+      );
+      expect(result.ending).toEqual({ kind: 'done' });
+    },
+  );
 });
 
 describe('what each turn sees', () => {

@@ -29,8 +29,7 @@ import { storeWords } from './store-words';
 
 /** The outcome of trying to open one chart from the library. */
 export type OpenedChart =
-  | (ReadChartResult & { assistant?: AssistantRecord })
-  | { status: 'missing'; id: string };
+  (ReadChartResult & { assistant?: AssistantRecord }) | { status: 'missing'; id: string };
 
 /**
  * Reads and migrates one chart without writing back to the library.

@@ -39,13 +39,16 @@ describe('repeat fixes', () => {
     ['no retry', undefined, [sum], [mean], [table]],
     ['data edit retry', edit, [sum, edit], [mean, edit], [table, edit]],
     ['choose retry', choose, [table, sum, choose], [table, mean, choose], [table]],
-  ] as const)('returns every call and undo label with %s', (_name, retry, sumCalls, meanCalls, tableCalls) => {
-    expect(repeatFixes(error, retry)).toEqual([
-      { label: 'Sum', calls: sumCalls, undoLabel: 'Sum repeated categories' },
-      { label: 'Average', calls: meanCalls, undoLabel: 'Average repeated categories' },
-      { label: 'Show a table', calls: tableCalls, undoLabel: 'Show a table' },
-    ]);
-  });
+  ] as const)(
+    'returns every call and undo label with %s',
+    (_name, retry, sumCalls, meanCalls, tableCalls) => {
+      expect(repeatFixes(error, retry)).toEqual([
+        { label: 'Sum', calls: sumCalls, undoLabel: 'Sum repeated categories' },
+        { label: 'Average', calls: meanCalls, undoLabel: 'Average repeated categories' },
+        { label: 'Show a table', calls: tableCalls, undoLabel: 'Show a table' },
+      ]);
+    },
+  );
 });
 
 it('shows a table after a refused Columns assignment without replaying it on the table', () => {

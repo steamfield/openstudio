@@ -17,10 +17,10 @@ describe('needsPoolingAdvice', () => {
     { measure: 'Generated', percent: false },
     { measure: 'Supervisors', percent: false },
     { measure: undefined, percent: false },
-  ])('omits pooling advice for $measure, with no rate word as a whole word', ({
-    measure,
-    percent,
-  }) => {
-    expect(needsPoolingAdvice(measure, percent)).toBe(false);
-  });
+  ])(
+    'omits pooling advice for $measure, with no rate word as a whole word',
+    ({ measure, percent }) => {
+      expect(needsPoolingAdvice(measure, percent)).toBe(false);
+    },
+  );
 });

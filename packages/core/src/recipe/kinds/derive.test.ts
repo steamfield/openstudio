@@ -260,19 +260,18 @@ it('asks for an update for an unknown derive step key from a newer writer', () =
   expect(() => parseProject(saved)).toThrow(new NewerProjectError('99.0.0'));
 });
 
-it.each([
-  APP_VERSION,
-  '0.0.1',
-  'dev',
-])('keeps unknown derive step keys from writer %s', (writtenBy) => {
-  const project = tableProject({
-    rows: context.source,
-    fields: { Revenue: 'number', Cost: 'number' },
-    key: '_rowId',
-  });
-  const recipe = [{ ...derive(calculation), extra: true }];
-  expect(parseProject(JSON.stringify({ ...project, writtenBy, recipe })).recipe).toEqual(recipe);
-});
+it.each([APP_VERSION, '0.0.1', 'dev'])(
+  'keeps unknown derive step keys from writer %s',
+  (writtenBy) => {
+    const project = tableProject({
+      rows: context.source,
+      fields: { Revenue: 'number', Cost: 'number' },
+      key: '_rowId',
+    });
+    const recipe = [{ ...derive(calculation), extra: true }];
+    expect(parseProject(JSON.stringify({ ...project, writtenBy, recipe })).recipe).toEqual(recipe);
+  },
+);
 
 it('refuses a saved derive step owned by Columns', () => {
   const project = tableProject({

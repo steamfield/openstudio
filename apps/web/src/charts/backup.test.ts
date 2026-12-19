@@ -53,44 +53,36 @@ function titlesOf(charts: { title: string }[]): string[] {
 
 describe('backup', () => {
   // Writing and restoring 501 charts runs past the 5 s default on a slow CI runner.
-  it(
-    'splits 501 charts at 500 entries, and importing both archives restores every chart',
-    {
-      timeout: 30_000,
-    },
-    async () => {
-      const records = Array.from({ length: 501 }, (_, index) =>
-        chartFixture(`chart-${index}`, { title: `Chart ${index}` }),
-      );
-      const { entryCounts, result, stored } = await restoreBackup(records);
-      expect(entryCounts).toEqual([500, 1]);
-      expect(result.failed).toEqual([]);
-      expect(titlesOf(result.created)).toEqual(titlesOf(records.map(({ meta }) => meta)));
-      expect(stored).toHaveLength(501);
-    },
-  );
+  it('splits 501 charts at 500 entries, and importing both archives restores every chart', {
+    timeout: 30_000,
+  }, async () => {
+    const records = Array.from({ length: 501 }, (_, index) =>
+      chartFixture(`chart-${index}`, { title: `Chart ${index}` }),
+    );
+    const { entryCounts, result, stored } = await restoreBackup(records);
+    expect(entryCounts).toEqual([500, 1]);
+    expect(result.failed).toEqual([]);
+    expect(titlesOf(result.created)).toEqual(titlesOf(records.map(({ meta }) => meta)));
+    expect(stored).toHaveLength(501);
+  });
 
   // Zipping and reading back 100 MB takes about 1.5 s alone and up to 6 s beside the rest of
   // the suite, so this case gets its own timeout.
-  it(
-    'fills an archive to exactly 100 MB, moves the next chart to a second one, and restores all',
-    {
-      timeout: 30_000,
-    },
-    async () => {
-      const largest = MAX_PROJECT_BYTES;
-      const records = [
-        ...Array.from({ length: 5 }, (_, index) => paddedChart(index, largest)),
-        paddedChart(5, 100 * MIB - 5 * largest),
-        chartFixture('after-limit', { title: 'After the limit' }),
-      ];
-      const { entryCounts, result, stored } = await restoreBackup(records);
-      expect(entryCounts).toEqual([6, 1]);
-      expect(result.failed).toEqual([]);
-      expect(titlesOf(result.created)).toEqual(titlesOf(records.map(({ meta }) => meta)));
-      expect(stored).toHaveLength(7);
-    },
-  );
+  it('fills an archive to exactly 100 MB, moves the next chart to a second one, and restores all', {
+    timeout: 30_000,
+  }, async () => {
+    const largest = MAX_PROJECT_BYTES;
+    const records = [
+      ...Array.from({ length: 5 }, (_, index) => paddedChart(index, largest)),
+      paddedChart(5, 100 * MIB - 5 * largest),
+      chartFixture('after-limit', { title: 'After the limit' }),
+    ];
+    const { entryCounts, result, stored } = await restoreBackup(records);
+    expect(entryCounts).toEqual([6, 1]);
+    expect(result.failed).toEqual([]);
+    expect(titlesOf(result.created)).toEqual(titlesOf(records.map(({ meta }) => meta)));
+    expect(stored).toHaveLength(7);
+  });
 
   it('writes .studio.json for ok charts, .raw.json for damaged and newer charts, and excludes deleted charts', () => {
     const ok = chartFixture('12345678-aaaa-bbbb-cccc-000000000001', {

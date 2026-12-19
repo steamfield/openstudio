@@ -89,12 +89,15 @@ it.each([
 it.each([
   [401, 'authentication_error', 'auth'],
   [500, 'api_error', 'overloaded'],
-])('does not classify a context-looking HTTP %i message as context length', async (status, type, kind) => {
-  const message = 'The context length limit was mentioned in this failure.';
-  answerAnthropic(() => Response.json({ type: 'error', error: { type, message } }, { status }));
-  const client = await createModelClient('anthropic', { key: 'test-key' });
-  await expect(collectFrames(client)).rejects.toMatchObject({ kind, status, message });
-});
+])(
+  'does not classify a context-looking HTTP %i message as context length',
+  async (status, type, kind) => {
+    const message = 'The context length limit was mentioned in this failure.';
+    answerAnthropic(() => Response.json({ type: 'error', error: { type, message } }, { status }));
+    const client = await createModelClient('anthropic', { key: 'test-key' });
+    await expect(collectFrames(client)).rejects.toMatchObject({ kind, status, message });
+  },
+);
 
 it('uses a fixed JSON-stream error message and keeps the parsing cause', async () => {
   answerAnthropic(() => sseResponse(['event: content_block_delta\ndata: {private payload\n\n']));

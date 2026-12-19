@@ -66,7 +66,8 @@ it.each([
     ok: false,
     reason: 'refused',
     message,
-  }));
+  }),
+);
 it('refuses tables', () =>
   expect(run(newProject(ratesTable), 'tooltip.set', { fields: [] })).toEqual({
     ok: false,

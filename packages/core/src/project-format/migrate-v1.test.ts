@@ -77,20 +77,21 @@ describe('migrating a version 1 file that hits a bug', () => {
 });
 
 describe('migrating version 1', () => {
-  it.each(
-    v1Fixtures.map((fixture) => [fixture.name, fixture] as const),
-  )('migrates the %s fixture', (name, fixture) => {
-    const project = migrateV1(deepFreeze(structuredClone(fixture.value)));
-    const { preparation: _preparation, version: _version, ...kept } = fixture.value;
-    // The chart type and recipe are literals: deriving them with the code under test would be circular.
-    expect(project).toEqual({
-      ...kept,
-      version: 2,
-      writtenBy: APP_VERSION,
-      chartType: CHART_TYPE_BY_FIXTURE[name],
-      recipe: RECIPE_BY_FIXTURE[name] ?? [],
-    });
-  });
+  it.each(v1Fixtures.map((fixture) => [fixture.name, fixture] as const))(
+    'migrates the %s fixture',
+    (name, fixture) => {
+      const project = migrateV1(deepFreeze(structuredClone(fixture.value)));
+      const { preparation: _preparation, version: _version, ...kept } = fixture.value;
+      // The chart type and recipe are literals: deriving them with the code under test would be circular.
+      expect(project).toEqual({
+        ...kept,
+        version: 2,
+        writtenBy: APP_VERSION,
+        chartType: CHART_TYPE_BY_FIXTURE[name],
+        recipe: RECIPE_BY_FIXTURE[name] ?? [],
+      });
+    },
+  );
 
   it.each(
     v1Fixtures

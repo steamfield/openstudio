@@ -155,16 +155,16 @@ test('a member sees the Members request refusal and no table', async () => {
     .not.toBeInTheDocument();
 });
 
-test.each([
-  '#/admin',
-  '#/admin/members',
-  '#/admin/assistant',
-  '#/admin/system',
-])('a browser workspace replaces %s with the library route', async (hash) => {
-  const studio = await renderStudio({ hash });
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
-  await expect.poll(() => location.hash).toBe('#/');
-});
+test.each(['#/admin', '#/admin/members', '#/admin/assistant', '#/admin/system'])(
+  'a browser workspace replaces %s with the library route',
+  async (hash) => {
+    const studio = await renderStudio({ hash });
+    await expect
+      .element(studio.getByRole('heading', { name: 'Charts', exact: true }))
+      .toBeVisible();
+    await expect.poll(() => location.hash).toBe('#/');
+  },
+);
 
 test('the admin root opens Members and reserved tabs can return to Members by changing the hash', async () => {
   await accountsServer();

@@ -102,78 +102,80 @@ test('chart record puts use the member row and ignore an existing shared sidecar
   expect(await adaStore.getAssistant('chart-1')).toBeNull();
 });
 
-test.each([
-  'missing',
-  'bad!id',
-])('unknown or invalid chart %s refuses assistant GET and PUT with a typed 404', async (id) => {
-  const f = await fixture();
-  for (const init of [{}, assistantPut(adaRecord)]) {
-    const response = await f.request(f.browsers.ada, `/charts/${id}/assistant`, init);
+test.each(['missing', 'bad!id'])(
+  'unknown or invalid chart %s refuses assistant GET and PUT with a typed 404',
+  async (id) => {
+    const f = await fixture();
+    for (const init of [{}, assistantPut(adaRecord)]) {
+      const response = await f.request(f.browsers.ada, `/charts/${id}/assistant`, init);
+      expect([response.status, ErrorEnvelope.parse(await response.json())]).toEqual([
+        404,
+        {
+          error: {
+            code: 'not_found',
+            message: `There is no chart ${id}.`,
+            id,
+            requestId: 'attribution-test',
+          },
+        },
+      ]);
+    }
+  },
+);
+
+test.each([{}, { sendRows: 'yes', transcript: { entries: [] } }])(
+  'malformed assistant %j is a typed 400 without a row',
+  async (record) => {
+    const f = await fixture();
+    await f.put(f.browsers.ada, chartFixture().body);
+    const response = await f.request(
+      f.browsers.ada,
+      '/charts/chart-1/assistant',
+      assistantPut(record),
+    );
     expect([response.status, ErrorEnvelope.parse(await response.json())]).toEqual([
-      404,
+      400,
       {
         error: {
-          code: 'not_found',
-          message: `There is no chart ${id}.`,
-          id,
+          code: 'invalid_assistant',
+          message: 'The assistant "sendRows" field must be true or false.',
           requestId: 'attribution-test',
         },
       },
     ]);
-  }
-});
+    expect(f.deps.db.query('SELECT * FROM chart_assistant').all()).toEqual([]);
+  },
+);
 
-test.each([
-  {},
-  { sendRows: 'yes', transcript: { entries: [] } },
-])('malformed assistant %j is a typed 400 without a row', async (record) => {
-  const f = await fixture();
-  await f.put(f.browsers.ada, chartFixture().body);
-  const response = await f.request(
-    f.browsers.ada,
-    '/charts/chart-1/assistant',
-    assistantPut(record),
-  );
-  expect([response.status, ErrorEnvelope.parse(await response.json())]).toEqual([
-    400,
-    {
-      error: {
-        code: 'invalid_assistant',
-        message: 'The assistant "sendRows" field must be true or false.',
-        requestId: 'attribution-test',
-      },
-    },
-  ]);
-  expect(f.deps.db.query('SELECT * FROM chart_assistant').all()).toEqual([]);
-});
-
-test.each([
-  '{"sendRows":"secret contents"}',
-  '{unparseable secret contents',
-])('unreadable stored assistant %s is omitted and logged without contents', async (record) => {
-  const f = await fixture();
-  await f.put(f.browsers.ada, chartFixture().body);
-  f.deps.db.query('INSERT INTO chart_assistant VALUES (?, ?, ?)').run('chart-1', f.ada.id, record);
-  const store = f.attribution.storeFor(f.store, f.ada.id);
-  const meta = await store.getMeta('chart-1');
-  if (!meta) throw new Error('Missing chart');
-  expect(await store.getAssistant('chart-1')).toBeNull();
-  const saved = await store.get('chart-1');
-  expect(saved).toEqual({
-    meta,
-    body: await readFile(join(f.folder, 'charts/chart-1.studio.json'), 'utf8'),
-  });
-  expect(f.logs).toEqual(
-    [0, 1].map(() => ({
-      level: 'warn',
-      time: expect.any(String),
-      msg: 'unreadable chart assistant record',
-      chartId: 'chart-1',
-      memberId: f.ada.id,
-      errorClass: record.startsWith('{unparseable') ? 'SyntaxError' : 'AssistantRecordError',
-    })),
-  );
-});
+test.each(['{"sendRows":"secret contents"}', '{unparseable secret contents'])(
+  'unreadable stored assistant %s is omitted and logged without contents',
+  async (record) => {
+    const f = await fixture();
+    await f.put(f.browsers.ada, chartFixture().body);
+    f.deps.db
+      .query('INSERT INTO chart_assistant VALUES (?, ?, ?)')
+      .run('chart-1', f.ada.id, record);
+    const store = f.attribution.storeFor(f.store, f.ada.id);
+    const meta = await store.getMeta('chart-1');
+    if (!meta) throw new Error('Missing chart');
+    expect(await store.getAssistant('chart-1')).toBeNull();
+    const saved = await store.get('chart-1');
+    expect(saved).toEqual({
+      meta,
+      body: await readFile(join(f.folder, 'charts/chart-1.studio.json'), 'utf8'),
+    });
+    expect(f.logs).toEqual(
+      [0, 1].map(() => ({
+        level: 'warn',
+        time: expect.any(String),
+        msg: 'unreadable chart assistant record',
+        chartId: 'chart-1',
+        memberId: f.ada.id,
+        errorClass: record.startsWith('{unparseable') ? 'SyntaxError' : 'AssistantRecordError',
+      })),
+    );
+  },
+);
 
 test('store assistant writes validate before changing any private record or chart', async () => {
   const f = await fixture();

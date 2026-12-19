@@ -85,27 +85,24 @@ describe('note edits', () => {
       'Move the note',
     );
   });
-  it.each([
-    undefined,
-    true,
-    false,
-  ] as const)('connector true restores the default from %s', (connector) => {
-    edit(
-      { ...peak, ...(connector !== undefined ? { connector } : {}) },
-      { connector: true },
-      peak,
-      'Draw a connector for the note “Peak”',
-    );
-  });
-  it.each([
-    'curve',
-    'straight',
-    'drop-line',
-    { type: 'curve' as const },
-  ] as const)('connector true keeps authored %j', (connector) => {
-    const note = { ...peak, connector };
-    edit(note, { connector: true }, note, 'Draw a connector for the note “Peak”');
-  });
+  it.each([undefined, true, false] as const)(
+    'connector true restores the default from %s',
+    (connector) => {
+      edit(
+        { ...peak, ...(connector !== undefined ? { connector } : {}) },
+        { connector: true },
+        peak,
+        'Draw a connector for the note “Peak”',
+      );
+    },
+  );
+  it.each(['curve', 'straight', 'drop-line', { type: 'curve' as const }] as const)(
+    'connector true keeps authored %j',
+    (connector) => {
+      const note = { ...peak, connector };
+      edit(note, { connector: true }, note, 'Draw a connector for the note “Peak”');
+    },
+  );
   it('writes connector false explicitly', () =>
     edit(
       peak,
@@ -221,14 +218,16 @@ describe('note refusals', () => {
     ['y1', '1', '“changes.y1” applies to ranges.'],
     ['y2', '1', '“changes.y2” applies to ranges.'],
   ])('refuses %s on a text note', (field, value, message) =>
-    refuse(peak, { [field]: value }, message));
+    refuse(peak, { [field]: value }, message),
+  );
   it.each([
     ['text', 'X', '“changes.text” applies to text notes.'],
     ['x', '2024-01-01', '“changes.x” applies to text notes and vertical lines.'],
     ['y', '0.3', '“changes.y” applies to text notes and horizontal lines.'],
     ['connector', false, '“changes.connector” applies to text notes.'],
   ])('refuses %s on a range', (field, value, message) =>
-    refuse({ id: 'peak', type: 'range', y1: 0.1, y2: 0.2 }, { [field]: value }, message));
+    refuse({ id: 'peak', type: 'range', y1: 0.1, y2: 0.2 }, { [field]: value }, message),
+  );
   it('refuses x on a horizontal line and y on a vertical line', () => {
     refuse(
       { id: 'peak', type: 'refline', y: 0.3 },
@@ -246,18 +245,19 @@ describe('note refusals', () => {
   it('refuses blank anchors', () => refuse(peak, { x: '' }, 'Enter an anchor value.', 'refused'));
   it('rejects empty changes at parse time', () =>
     refuse(peak, {}, '“changes” must name at least one field to change.'));
-  it.each([
-    [[], 'There is no note with id “peak” in this chart.'],
-  ] as const)('refuses missing or duplicate identity %j', (annotations, message) => {
-    const project = updateSpec(newProject(rates), { ...rates, annotations: [...annotations] });
-    expect(chartOf(project.spec)?.annotations).toEqual([...annotations]);
-    expect(
-      run(project, 'annotation.update', {
-        ref: 'annotation:peak',
-        changes: { text: 'X' },
-      }),
-    ).toEqual({ ok: false, reason: 'refused', message });
-  });
+  it.each([[[], 'There is no note with id “peak” in this chart.']] as const)(
+    'refuses missing or duplicate identity %j',
+    (annotations, message) => {
+      const project = updateSpec(newProject(rates), { ...rates, annotations: [...annotations] });
+      expect(chartOf(project.spec)?.annotations).toEqual([...annotations]);
+      expect(
+        run(project, 'annotation.update', {
+          ref: 'annotation:peak',
+          changes: { text: 'X' },
+        }),
+      ).toEqual({ ok: false, reason: 'refused', message });
+    },
+  );
   it('repairs duplicate ids before editing only the referenced note', () => {
     const project = updateSpec(newProject(rates), { ...rates, annotations: [peak, peak] });
     const annotations = [

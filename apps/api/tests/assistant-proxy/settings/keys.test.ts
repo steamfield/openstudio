@@ -107,21 +107,18 @@ test('Anthropic overload is a provider refusal and writes no key', async () => {
   expect(f.deps.db.query('SELECT * FROM provider_key').all()).toEqual([]);
 });
 
-test.each([
-  '',
-  '   ',
-  'k'.repeat(513),
-  `${KEY}\u200B`,
-  'key-with\nembedded-newline',
-])('invalid key length or whitespace (%s) is refused before contacting the provider', async (key) => {
-  await invalid(
-    await f.request('/admin/assistant/keys/openrouter', 'PUT', { key }),
-    'key',
-    'Paste the whole API key.',
-  );
-  expect(f.fake.requests).toEqual([]);
-  expect(f.deps.db.query('SELECT * FROM provider_key').all()).toEqual([]);
-});
+test.each(['', '   ', 'k'.repeat(513), `${KEY}\u200B`, 'key-with\nembedded-newline'])(
+  'invalid key length or whitespace (%s) is refused before contacting the provider',
+  async (key) => {
+    await invalid(
+      await f.request('/admin/assistant/keys/openrouter', 'PUT', { key }),
+      'key',
+      'Paste the whole API key.',
+    );
+    expect(f.fake.requests).toEqual([]);
+    expect(f.deps.db.query('SELECT * FROM provider_key').all()).toEqual([]);
+  },
+);
 
 test('unreadable keys are reported in settings, refused by catalog, and do not block member config', async () => {
   const sealed = await createKeyring('a-different-server-secret-at-least-32-characters').seal(

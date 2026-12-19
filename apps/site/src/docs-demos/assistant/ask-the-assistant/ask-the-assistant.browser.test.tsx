@@ -153,28 +153,28 @@ describe('W15 assistant transcript', () => {
 });
 
 // The final transcript leaves the first reply's sorted bars after Undo removes the highlight.
-it.each([
-  false,
-  true,
-])('mounts the final sorted bars before Play, including phone reduced motion: %s', async (phone) => {
-  if (phone) {
-    await page.viewport(390, 844);
-    preferReducedMotion();
-  }
-  const view = await mount();
-  const chart = view.root.getByRole('region', { name: 'Chart', exact: true });
-  const drawing = chart.getByRole('img');
-  for (const name of ['Amazon', 'Apple', 'Microsoft']) {
-    await expect.element(drawing.getByText(name, { exact: true })).toBeVisible();
-  }
-  const positions = ['Amazon', 'Apple', 'Microsoft'].map(
-    (name) => drawing.getByText(name, { exact: true }).element().getBoundingClientRect().top,
-  );
-  expect(positions).toEqual([...positions].sort((a, b) => a - b));
-  expect(view.read().chart).toBe(chartDescription(firstReply().project));
-  expect([...chart.element().querySelectorAll('img')]).toEqual([]);
-  if (phone)
-    expect(
-      view.root.getByRole('img', { name: 'Demo pointer', includeHidden: true }).query(),
-    ).toBeNull();
-});
+it.each([false, true])(
+  'mounts the final sorted bars before Play, including phone reduced motion: %s',
+  async (phone) => {
+    if (phone) {
+      await page.viewport(390, 844);
+      preferReducedMotion();
+    }
+    const view = await mount();
+    const chart = view.root.getByRole('region', { name: 'Chart', exact: true });
+    const drawing = chart.getByRole('img');
+    for (const name of ['Amazon', 'Apple', 'Microsoft']) {
+      await expect.element(drawing.getByText(name, { exact: true })).toBeVisible();
+    }
+    const positions = ['Amazon', 'Apple', 'Microsoft'].map(
+      (name) => drawing.getByText(name, { exact: true }).element().getBoundingClientRect().top,
+    );
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(view.read().chart).toBe(chartDescription(firstReply().project));
+    expect([...chart.element().querySelectorAll('img')]).toEqual([]);
+    if (phone)
+      expect(
+        view.root.getByRole('img', { name: 'Demo pointer', includeHidden: true }).query(),
+      ).toBeNull();
+  },
+);

@@ -72,20 +72,18 @@ it.each([
     message:
       'Invalid color: Expected refusal "“color” must be text.", got input "“color” must be text.".',
   },
-])('$name reports why the expected refusal did not match', ({
-  name,
-  operation,
-  refused,
-  message,
-}) => {
-  const testCase: EvaluationCase = {
-    name,
-    project: REVENUE,
-    operations: [operation],
-    expect: { refused },
-  };
-  expect(runEvaluationCase(testCase, loadFixture)).toStrictEqual({ pass: false, message });
-});
+])(
+  '$name reports why the expected refusal did not match',
+  ({ name, operation, refused, message }) => {
+    const testCase: EvaluationCase = {
+      name,
+      project: REVENUE,
+      operations: [operation],
+      expect: { refused },
+    };
+    expect(runEvaluationCase(testCase, loadFixture)).toStrictEqual({ pass: false, message });
+  },
+);
 
 it.each([
   {

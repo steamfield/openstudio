@@ -18,6 +18,7 @@ import type {
   ChartSequenceController,
   SequenceSnapshot,
 } from '@opendata-ai/openchart-vanilla/sequence';
+
 export type { ChartSequenceController, SequenceSnapshot };
 
 import type { ExportFont } from '@opendata-ai/openchart-vanilla';

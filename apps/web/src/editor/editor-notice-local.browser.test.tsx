@@ -66,34 +66,35 @@ function CrashedChart(): never {
   throw new Error('The chart could not render.');
 }
 
-test.each(
-  locations,
-)('crash recovery names the saved location and its missing chart (%s)', async (store) => {
-  const studio = await renderStudio({ store, hash: '#/' });
-  await studio.unmount();
-  const recovery = await render(
-    <StoreProvider>
-      <RecoveryBoundary>
-        <CrashedChart />
-      </RecoveryBoundary>
-    </StoreProvider>,
-  );
-  const main = recovery.getByRole('main');
-  await expect
-    .element(
-      main.getByText(
-        `Download the saved chart from ${store ? 'the folder' : 'this browser'}, or start a separate chart from an example.`,
-        { exact: true },
-      ),
-    )
-    .toBeVisible();
-  await main.getByRole('button', { name: 'Download saved chart', exact: true }).click();
-  await expect
-    .element(main.getByRole('status'))
-    .toMatchTextContent(
-      wholeText(`No saved chart is available in ${store ? 'the folder' : 'this browser'}.`),
+test.each(locations)(
+  'crash recovery names the saved location and its missing chart (%s)',
+  async (store) => {
+    const studio = await renderStudio({ store, hash: '#/' });
+    await studio.unmount();
+    const recovery = await render(
+      <StoreProvider>
+        <RecoveryBoundary>
+          <CrashedChart />
+        </RecoveryBoundary>
+      </StoreProvider>,
     );
-});
+    const main = recovery.getByRole('main');
+    await expect
+      .element(
+        main.getByText(
+          `Download the saved chart from ${store ? 'the folder' : 'this browser'}, or start a separate chart from an example.`,
+          { exact: true },
+        ),
+      )
+      .toBeVisible();
+    await main.getByRole('button', { name: 'Download saved chart', exact: true }).click();
+    await expect
+      .element(main.getByRole('status'))
+      .toMatchTextContent(
+        wholeText(`No saved chart is available in ${store ? 'the folder' : 'this browser'}.`),
+      );
+  },
+);
 
 test('a deleted chart file shows the complete folder failed-save notice', async () => {
   const studio = await renderStudio({ store: 'local' });

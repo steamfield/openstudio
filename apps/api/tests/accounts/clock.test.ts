@@ -171,78 +171,78 @@ test('refuses a second clock in accounts mode', () => {
   expect(() => createApp({ ...appOptions, now: () => FIXED })).toThrow(ClockConflictError);
 });
 
-test.each([
-  'create_chart',
-  'duplicate_chart',
-  'change_chart',
-  'replace_data',
-] as const)('%s writes with the accounts clock through the app MCP endpoint', async (name) => {
-  const generated = generatedChart('column', { title: 'Clock chart', rows: 3, refine: 0 });
-  const store = createMemoryStore();
-  if (name !== 'create_chart')
-    await store.put({
-      meta: { ...recordFor(generated.project, null, 100), id: 'chart-clock' },
-      body: serializeProject(generated.project),
+test.each(['create_chart', 'duplicate_chart', 'change_chart', 'replace_data'] as const)(
+  '%s writes with the accounts clock through the app MCP endpoint',
+  async (name) => {
+    const generated = generatedChart('column', { title: 'Clock chart', rows: 3, refine: 0 });
+    const store = createMemoryStore();
+    if (name !== 'create_chart')
+      await store.put({
+        meta: { ...recordFor(generated.project, null, 100), id: 'chart-clock' },
+        body: serializeProject(generated.project),
+      });
+    const target = createApp({
+      ...appOptions,
+      store,
+      mcp: {
+        origin: deps.site.origin,
+        newId: () => (name === 'duplicate_chart' ? 'chart-alternate' : 'chart-clock'),
+        render: null,
+      },
     });
-  const target = createApp({
-    ...appOptions,
-    store,
-    mcp: {
-      origin: deps.site.origin,
-      newId: () => (name === 'duplicate_chart' ? 'chart-alternate' : 'chart-clock'),
-      render: null,
-    },
-  });
-  const { token } = createAgentToken(
-    deps.db,
-    {
-      userId: ada.member.id,
-      name: 'Clock agent',
-      expiresAt: null,
-    },
-    deps.clock,
-  );
-  const args = {
-    create_chart: { csv: generated.table.csv, image: false },
-    duplicate_chart: { id: 'chart-clock', revision: 1, image: false },
-    replace_data: { id: 'chart-clock', csv: generated.table.csv, image: false },
-    change_chart: {
-      id: 'chart-clock',
-      operations: [{ name: 'document.rename', input: { title: 'Clock edited' } }],
-      image: false,
-    },
-  }[name];
-  const response = await target.request(`${deps.site.origin}/mcp`, {
-    method: 'POST',
-    headers: {
-      host: deps.site.host,
-      authorization: `Bearer ${token}`,
-      'content-type': 'application/json',
-      accept: 'application/json, text/event-stream',
-      'Mcp-Method': 'tools/call',
-      'Mcp-Name': name,
-      'Mcp-Protocol-Version': '2026-07-28',
-    },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/call',
-      params: { name, arguments: args, _meta: ENVELOPE },
-    }),
-  });
-  const created = name === 'create_chart' || name === 'duplicate_chart';
-  const saved = await store.getMeta(name === 'duplicate_chart' ? 'chart-alternate' : 'chart-clock');
-  expect({
-    status: response.status,
-    result: (await response.json()).result.isError,
-    createdAt: saved?.createdAt,
-    updatedAt: saved?.updatedAt,
-    revision: saved?.revision,
-  }).toEqual({
-    status: 200,
-    result: undefined,
-    createdAt: created ? FIXED : 100,
-    updatedAt: FIXED,
-    revision: created ? 1 : 2,
-  });
-});
+    const { token } = createAgentToken(
+      deps.db,
+      {
+        userId: ada.member.id,
+        name: 'Clock agent',
+        expiresAt: null,
+      },
+      deps.clock,
+    );
+    const args = {
+      create_chart: { csv: generated.table.csv, image: false },
+      duplicate_chart: { id: 'chart-clock', revision: 1, image: false },
+      replace_data: { id: 'chart-clock', csv: generated.table.csv, image: false },
+      change_chart: {
+        id: 'chart-clock',
+        operations: [{ name: 'document.rename', input: { title: 'Clock edited' } }],
+        image: false,
+      },
+    }[name];
+    const response = await target.request(`${deps.site.origin}/mcp`, {
+      method: 'POST',
+      headers: {
+        host: deps.site.host,
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        'Mcp-Method': 'tools/call',
+        'Mcp-Name': name,
+        'Mcp-Protocol-Version': '2026-07-28',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name, arguments: args, _meta: ENVELOPE },
+      }),
+    });
+    const created = name === 'create_chart' || name === 'duplicate_chart';
+    const saved = await store.getMeta(
+      name === 'duplicate_chart' ? 'chart-alternate' : 'chart-clock',
+    );
+    expect({
+      status: response.status,
+      result: (await response.json()).result.isError,
+      createdAt: saved?.createdAt,
+      updatedAt: saved?.updatedAt,
+      revision: saved?.revision,
+    }).toEqual({
+      status: 200,
+      result: undefined,
+      createdAt: created ? FIXED : 100,
+      updatedAt: FIXED,
+      revision: created ? 1 : 2,
+    });
+  },
+);

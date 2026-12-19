@@ -84,19 +84,20 @@ function atlasEntries(atlas: Topology, objectKey: string): { id?: string; name: 
 }
 
 describe('loadNamesIndex', () => {
-  it.each(
-    BUNDLED_GEOGRAPHY_IDS,
-  )('answers every name, code and alias of %s as the loaded set does', async (id) => {
-    const loaded = await loadGeography(id);
-    const features = featuresOf(loaded);
-    const loadedIndex = featureIndex(loaded.geo);
+  it.each(BUNDLED_GEOGRAPHY_IDS)(
+    'answers every name, code and alias of %s as the loaded set does',
+    async (id) => {
+      const loaded = await loadGeography(id);
+      const features = featuresOf(loaded);
+      const loadedIndex = featureIndex(loaded.geo);
 
-    const namesIndex = await loadNamesIndex(id);
+      const namesIndex = await loadNamesIndex(id);
 
-    expect(features.length).toBeGreaterThan(50);
-    expect(namesIndex.features).toEqual(loadedIndex.features);
-    expect(disagreements(namesIndex, loadedIndex, features)).toEqual([]);
-  });
+      expect(features.length).toBeGreaterThan(50);
+      expect(namesIndex.features).toEqual(loadedIndex.features);
+      expect(disagreements(namesIndex, loadedIndex, features)).toEqual([]);
+    },
+  );
 
   it('finds a place of each set by name, code and alias', async () => {
     const [world, states, counties, europe] = await Promise.all([

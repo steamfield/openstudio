@@ -38,58 +38,59 @@ test.each(locations)('a missing routed chart names its storage location (%s)', a
     .toBeVisible();
 });
 
-test.each(
-  locations,
-)('a row action on a removed chart names its storage location (%s)', async (store) => {
-  const project = titledChart('Removed chart');
-  const requested = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  onTestFinished(() => release.resolve());
-  let heldPath: string | undefined;
-  if (store === 'local') {
-    network.use(
-      localRoute(
-        'GET',
-        (path) => path === heldPath,
-        async () => {
-          requested.resolve();
-          await release.promise;
-          return passthrough();
-        },
-      ),
-    );
-  }
-  const studio = await renderStudio({ store, project, hash: '#/' });
-  const library = studio.getByRole('main');
-  await expect
-    .element(library.getByRole('link', { name: 'Removed chart', exact: true }))
-    .toBeVisible();
-  const { store: charts } = await openStore();
-  const meta = (await charts.list()).find((meta) => meta.title === 'Removed chart');
-  if (!meta) throw new Error('Expected the seeded chart.');
-  if (store === 'local') {
-    heldPath = `/_studio/v1/charts/${meta.id}`;
-    await library.getByRole('button', { name: 'Actions for Removed chart', exact: true }).click();
-    await studio.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
-    await requested.promise;
-    await charts.delete(meta.id, Date.now());
+test.each(locations)(
+  'a row action on a removed chart names its storage location (%s)',
+  async (store) => {
+    const project = titledChart('Removed chart');
+    const requested = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    onTestFinished(() => release.resolve());
+    let heldPath: string | undefined;
+    if (store === 'local') {
+      network.use(
+        localRoute(
+          'GET',
+          (path) => path === heldPath,
+          async () => {
+            requested.resolve();
+            await release.promise;
+            return passthrough();
+          },
+        ),
+      );
+    }
+    const studio = await renderStudio({ store, project, hash: '#/' });
+    const library = studio.getByRole('main');
     await expect
       .element(library.getByRole('link', { name: 'Removed chart', exact: true }))
-      .not.toBeInTheDocument();
-    release.resolve();
-  } else {
-    await charts.delete(meta.id, Date.now());
-    await library.getByRole('button', { name: 'Actions for Removed chart', exact: true }).click();
-    await studio.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
-  }
-  await expect
-    .element(library.getByRole('alert'))
-    .toMatchTextContent(
-      wholeText(
-        `Could not duplicate the chart. This chart is no longer in ${store ? 'the folder' : 'this browser'}. Refresh the list.`,
-      ),
-    );
-});
+      .toBeVisible();
+    const { store: charts } = await openStore();
+    const meta = (await charts.list()).find((meta) => meta.title === 'Removed chart');
+    if (!meta) throw new Error('Expected the seeded chart.');
+    if (store === 'local') {
+      heldPath = `/_studio/v1/charts/${meta.id}`;
+      await library.getByRole('button', { name: 'Actions for Removed chart', exact: true }).click();
+      await studio.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+      await requested.promise;
+      await charts.delete(meta.id, Date.now());
+      await expect
+        .element(library.getByRole('link', { name: 'Removed chart', exact: true }))
+        .not.toBeInTheDocument();
+      release.resolve();
+    } else {
+      await charts.delete(meta.id, Date.now());
+      await library.getByRole('button', { name: 'Actions for Removed chart', exact: true }).click();
+      await studio.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+    }
+    await expect
+      .element(library.getByRole('alert'))
+      .toMatchTextContent(
+        wholeText(
+          `Could not duplicate the chart. This chart is no longer in ${store ? 'the folder' : 'this browser'}. Refresh the list.`,
+        ),
+      );
+  },
+);
 
 test.each([
   { names: ['Jobs Report.studio.json'] },

@@ -186,14 +186,14 @@ describe('calendar summaries', () => {
     });
   });
 
-  it.each([
-    'text',
-    'number',
-  ] as const)('refuses declared %s even when source values look like dates', (type) => {
-    expect(() =>
-      prepareProject({ ...project, sourceFields: { Date: { type } } }, [summary]),
-    ).toThrow(new ProjectFormatError('Group by a period only on a date column.'));
-  });
+  it.each(['text', 'number'] as const)(
+    'refuses declared %s even when source values look like dates',
+    (type) => {
+      expect(() =>
+        prepareProject({ ...project, sourceFields: { Date: { type } } }, [summary]),
+      ).toThrow(new ProjectFormatError('Group by a period only on a date column.'));
+    },
+  );
 
   it('refuses an inferred non-date period field', () => {
     expect(() =>
@@ -227,19 +227,16 @@ describe('calendar summaries', () => {
     );
   });
 
-  it.each([
-    'year',
-    'quarter',
-    'month',
-    'week',
-    'day',
-  ] as const)('accepts and reopens a saved %s period', (unit) => {
-    const step = { ...summary, period: { field: 'Date', unit } };
-    expect(summarizeKind.isFields(step)).toBe(true);
-    expect(
-      parseEnvelope({ ...JSON.parse(serializeProject(project)), recipe: [step] }).recipe,
-    ).toEqual([step]);
-  });
+  it.each(['year', 'quarter', 'month', 'week', 'day'] as const)(
+    'accepts and reopens a saved %s period',
+    (unit) => {
+      const step = { ...summary, period: { field: 'Date', unit } };
+      expect(summarizeKind.isFields(step)).toBe(true);
+      expect(
+        parseEnvelope({ ...JSON.parse(serializeProject(project)), recipe: [step] }).recipe,
+      ).toEqual([step]);
+    },
+  );
 
   it('accepts a summary without a period', () => {
     const { period: _period, ...step } = summary;

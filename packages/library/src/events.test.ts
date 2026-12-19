@@ -188,17 +188,13 @@ it('keeps named and removed editors alongside agent changes and legacy writes', 
   expect(await events([encode(expected.map(formatChartEvent).join(''))])).toEqual(expected);
 });
 
-it.each([
-  null,
-  [],
-  {},
-  { id: 1, name: 'Ada' },
-  { id: 'ada' },
-  { id: 'ada', name: 1 },
-])('drops a frame with malformed editor %j and keeps the following write', async (editor) => {
-  const invalid = { id: 'chart-1', revision: 2, editor };
-  const next = { id: 'next', revision: 4 };
-  expect(
-    await events([encode(`data: ${JSON.stringify(invalid)}\n\n${formatChartEvent(next)}`)]),
-  ).toEqual([next]);
-});
+it.each([null, [], {}, { id: 1, name: 'Ada' }, { id: 'ada' }, { id: 'ada', name: 1 }])(
+  'drops a frame with malformed editor %j and keeps the following write',
+  async (editor) => {
+    const invalid = { id: 'chart-1', revision: 2, editor };
+    const next = { id: 'next', revision: 4 };
+    expect(
+      await events([encode(`data: ${JSON.stringify(invalid)}\n\n${formatChartEvent(next)}`)]),
+    ).toEqual([next]);
+  },
+);

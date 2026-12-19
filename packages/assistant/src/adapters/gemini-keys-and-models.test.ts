@@ -43,33 +43,33 @@ describe('gemini model discovery', () => {
   });
 });
 
-it.each([
-  'checkKey',
-  'listModels',
-] as const)('%s preserves network causes and preflight abort reasons', async (method) => {
-  // Allowed exception to faking the network with MSW: this proves the adapter passes on the very
-  // TypeError the transport threw, and MSW's `HttpResponse.error()` builds its own error instead.
-  const cause = new TypeError('Connection lost');
-  vi.stubGlobal('fetch', async () => {
-    throw cause;
-  });
-  onTestFinished(() => {
-    vi.unstubAllGlobals();
-  });
-  const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
-  const failed = client[method](signal());
-  await expect(failed).rejects.toBeInstanceOf(ProviderError);
-  await expect(failed).rejects.toMatchObject({
-    provider: 'gemini',
-    kind: 'network',
-    cause,
-    message: 'The Gemini request or response stream failed. Please try again.',
-  });
-  const controller = new AbortController();
-  const reason = new Error('Stopped discovery');
-  controller.abort(reason);
-  await expect(client[method](controller.signal)).rejects.toBe(reason);
-});
+it.each(['checkKey', 'listModels'] as const)(
+  '%s preserves network causes and preflight abort reasons',
+  async (method) => {
+    // Allowed exception to faking the network with MSW: this proves the adapter passes on the very
+    // TypeError the transport threw, and MSW's `HttpResponse.error()` builds its own error instead.
+    const cause = new TypeError('Connection lost');
+    vi.stubGlobal('fetch', async () => {
+      throw cause;
+    });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
+    const failed = client[method](signal());
+    await expect(failed).rejects.toBeInstanceOf(ProviderError);
+    await expect(failed).rejects.toMatchObject({
+      provider: 'gemini',
+      kind: 'network',
+      cause,
+      message: 'The Gemini request or response stream failed. Please try again.',
+    });
+    const controller = new AbortController();
+    const reason = new Error('Stopped discovery');
+    controller.abort(reason);
+    await expect(client[method](controller.signal)).rejects.toBe(reason);
+  },
+);
 
 it('lists Gemini advertised output ceilings and ignores malformed or missing ones', async () => {
   const origin = 'https://gemini.example';

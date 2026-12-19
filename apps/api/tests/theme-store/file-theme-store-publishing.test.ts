@@ -75,53 +75,56 @@ test('a read spanning publication returns the new body with its matching revisio
   expect(await reading).toEqual({ meta, body: replacement.body });
 });
 
-test.each([
-  'index',
-  'body',
-])('a failed %s publication keeps readable metadata and the revision floor', async (stage) => {
-  const folder = await fixture.temp();
-  let fail = false;
-  const failure = new Error('Publication failed.');
-  const store = await fixture.open(folder, {
-    fs: {
-      ...fs,
-      rename: async (source, target) => {
-        if (
-          fail &&
-          String(target) ===
-            join(folder, stage === 'index' ? '.openstudio/themes.json' : 'themes/herald.theme.json')
-        )
-          throw failure;
-        return fs.rename(source, target);
+test.each(['index', 'body'])(
+  'a failed %s publication keeps readable metadata and the revision floor',
+  async (stage) => {
+    const folder = await fixture.temp();
+    let fail = false;
+    const failure = new Error('Publication failed.');
+    const store = await fixture.open(folder, {
+      fs: {
+        ...fs,
+        rename: async (source, target) => {
+          if (
+            fail &&
+            String(target) ===
+              join(
+                folder,
+                stage === 'index' ? '.openstudio/themes.json' : 'themes/herald.theme.json',
+              )
+          )
+            throw failure;
+          return fs.rename(source, target);
+        },
       },
-    },
-  });
-  const input = record();
-  const old = { meta: await store.put(input), body: input.body };
-  fail = true;
-  await expect(
-    store.put(record('herald', [], 'Replacement'), { expectedRevision: 1 }),
-  ).rejects.toEqual(failure);
-  expect([await store.get('herald'), await store.list()]).toEqual([old, [old]]);
-  fail = false;
-  const meta = { ...input.meta, revision: 3 };
-  expect([await store.put(input, { expectedRevision: 1 }), await store.list()]).toEqual([
-    meta,
-    [{ meta, body: input.body }],
-  ]);
-  expect(
-    JSON.parse(await fs.readFile(join(folder, '.openstudio/themes.json'), 'utf8')).themes,
-  ).toEqual({ herald: { revision: 3, updatedAt: 100, storedAt: expect.any(Number) } });
-  fail = true;
-  await expect(store.put(record('herald', [], 'Another'), { expectedRevision: 3 })).rejects.toEqual(
-    failure,
-  );
-  fail = false;
-  await store.delete('herald', { expectedRevision: 3 });
-  expect([await store.get('herald'), await store.list()]).toEqual([null, []]);
-  const recreated = { ...input.meta, revision: 5 };
-  expect([await store.put(input, { expectedRevision: null }), await store.list()]).toEqual([
-    recreated,
-    [{ meta: recreated, body: input.body }],
-  ]);
-});
+    });
+    const input = record();
+    const old = { meta: await store.put(input), body: input.body };
+    fail = true;
+    await expect(
+      store.put(record('herald', [], 'Replacement'), { expectedRevision: 1 }),
+    ).rejects.toEqual(failure);
+    expect([await store.get('herald'), await store.list()]).toEqual([old, [old]]);
+    fail = false;
+    const meta = { ...input.meta, revision: 3 };
+    expect([await store.put(input, { expectedRevision: 1 }), await store.list()]).toEqual([
+      meta,
+      [{ meta, body: input.body }],
+    ]);
+    expect(
+      JSON.parse(await fs.readFile(join(folder, '.openstudio/themes.json'), 'utf8')).themes,
+    ).toEqual({ herald: { revision: 3, updatedAt: 100, storedAt: expect.any(Number) } });
+    fail = true;
+    await expect(
+      store.put(record('herald', [], 'Another'), { expectedRevision: 3 }),
+    ).rejects.toEqual(failure);
+    fail = false;
+    await store.delete('herald', { expectedRevision: 3 });
+    expect([await store.get('herald'), await store.list()]).toEqual([null, []]);
+    const recreated = { ...input.meta, revision: 5 };
+    expect([await store.put(input, { expectedRevision: null }), await store.list()]).toEqual([
+      recreated,
+      [{ meta: recreated, body: input.body }],
+    ]);
+  },
+);

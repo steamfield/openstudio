@@ -50,17 +50,17 @@ Tokens are 64 lowercase hex characters. Valid files are trimmed on read, and per
 All paths below start with `/_studio/v1`. The health probe is public; other
 operations require `X-OpenStudio-Token`. Mutations also require the matching Origin.
 
-| Method and path | Success | Body |
-| --- | --- | --- |
-| `GET /events` | 200 | Server-sent chart events (file stores only) |
-| `GET /charts[?includeDeleted=1]` | 200 | `{ charts, misnamed }` |
-| `GET /charts/:id` | 200 | `{ meta, body }`, with quoted revision in `ETag` |
-| `GET /charts/:id/last-agent-edit` | 200 | `{ edit: null }` or `{ edit: { revision, client, changes } }`, with `Cache-Control: no-store` |
-| `GET /charts/:id/meta` | 200 | Chart metadata |
-| `PUT /charts/:id` | 200 | Stored metadata |
-| `DELETE /charts/:id?at=<timestamp>` | 204 | Empty |
-| `POST /charts/:id/restore` | 204 | Empty |
-| `POST /purge` | 200 | `{ purged }`; accepts `{ before, keep? }` |
+| Method and path                     | Success | Body                                                                                          |
+| ----------------------------------- | ------- | --------------------------------------------------------------------------------------------- |
+| `GET /events`                       | 200     | Server-sent chart events (file stores only)                                                   |
+| `GET /charts[?includeDeleted=1]`    | 200     | `{ charts, misnamed }`                                                                        |
+| `GET /charts/:id`                   | 200     | `{ meta, body }`, with quoted revision in `ETag`                                              |
+| `GET /charts/:id/last-agent-edit`   | 200     | `{ edit: null }` or `{ edit: { revision, client, changes } }`, with `Cache-Control: no-store` |
+| `GET /charts/:id/meta`              | 200     | Chart metadata                                                                                |
+| `PUT /charts/:id`                   | 200     | Stored metadata                                                                               |
+| `DELETE /charts/:id?at=<timestamp>` | 204     | Empty                                                                                         |
+| `POST /charts/:id/restore`          | 204     | Empty                                                                                         |
+| `POST /purge`                       | 200     | `{ purged }`; accepts `{ before, keep? }`                                                     |
 
 The last agent edit is available to anyone authorized to read the live chart. The running file store keeps the latest committed agent batch for up to 200 charts. It lists up to 50 fixed descriptions in order, followed by “Made more changes” for longer batches. The client supplies its own name. The revision belongs to the batch, even after a personal save. Restart, eviction, deletion or external file replacement clears the summary. The store never adds it to a project, assistant transcript or backup.
 
@@ -84,23 +84,22 @@ Routes throw store failures. `app.onError` uses `statusFor` to write the shared
 sentence. Full stores return 507; project limits return 413 with the core sentence.
 Unexpected failures return the fixed 500 sentence and log their class and stack once.
 
-
 ## Theme operations
 
 These accounts-mode paths start with `/_studio/v1` and require a signed-in browser.
 Every member may edit themes and the workspace default. Mutations require the
 session's `X-OpenStudio-Token` CSRF value and matching Origin.
 
-| Method and path | Success | Body |
-| --- | --- | --- |
-| `GET /themes` | 200 | `{ themes: [{ meta, body }] }` |
-| `GET /themes/:id` | 200 | `{ meta, body }` |
-| `PUT /themes/:id` | 200 | Stored theme metadata; accepts `{ body, updatedAt }` |
-| `DELETE /themes/:id` | 204 | Empty |
-| `GET /theme-default` | 200 | `{ id }`, with null when unset |
-| `PUT /theme-default` | 204 | Empty; accepts `{ id }`, including null |
-| `POST /theme-assets` | 200 | `{ id }`, the bytes' SHA-256 hash |
-| `GET /theme-assets/:id` | 200 | `application/octet-stream` bytes |
+| Method and path         | Success | Body                                                 |
+| ----------------------- | ------- | ---------------------------------------------------- |
+| `GET /themes`           | 200     | `{ themes: [{ meta, body }] }`                       |
+| `GET /themes/:id`       | 200     | `{ meta, body }`                                     |
+| `PUT /themes/:id`       | 200     | Stored theme metadata; accepts `{ body, updatedAt }` |
+| `DELETE /themes/:id`    | 204     | Empty                                                |
+| `GET /theme-default`    | 200     | `{ id }`, with null when unset                       |
+| `PUT /theme-default`    | 204     | Empty; accepts `{ id }`, including null              |
+| `POST /theme-assets`    | 200     | `{ id }`, the bytes' SHA-256 hash                    |
+| `GET /theme-assets/:id` | 200     | `application/octet-stream` bytes                     |
 
 Theme PUT accepts `If-None-Match: *` for creation or `If-Match: "<revision>"`
 for an existing revision. Omitting both permits an unconditional overwrite.
@@ -178,20 +177,20 @@ Accounts mode serves these routes under `/_studio/v1`. Every route requires a
 signed-in member. Routes under `/admin` require an administrator; mutations also
 require the page's CSRF value.
 
-| Method and path | Success | Body |
-| --- | --- | --- |
-| `GET /assistant` | 200 | `AssistantConfig` |
-| `POST /assistant/turn` | 200 | SSE `TurnFrame` data and heartbeat comments |
-| `GET /me/assistant-usage` | 200 | `AssistantUsage` |
-| `GET /admin/assistant` | 200 | `AssistantSettings` |
-| `PUT /admin/assistant` | 200 | `AssistantSettings` |
-| `PUT /admin/assistant/keys/{provider}` | 200 | `ProviderKeyInfo` |
-| `DELETE /admin/assistant/keys/{provider}` | 204 | Empty |
-| `GET /admin/assistant/catalog/{provider}` | 200 | `CatalogModel[]` |
-| `PUT /admin/assistant/models` | 200 | `AllowedModel[]` |
-| `PUT /admin/assistant/limits/{memberId}` | 200 | `{ memberId, weeklyUsd }` |
-| `DELETE /admin/assistant/limits/{memberId}` | 204 | Empty |
-| `GET /admin/assistant/usage[?week=<ms>]` | 200 | `WorkspaceAssistantUsage` |
+| Method and path                             | Success | Body                                        |
+| ------------------------------------------- | ------- | ------------------------------------------- |
+| `GET /assistant`                            | 200     | `AssistantConfig`                           |
+| `POST /assistant/turn`                      | 200     | SSE `TurnFrame` data and heartbeat comments |
+| `GET /me/assistant-usage`                   | 200     | `AssistantUsage`                            |
+| `GET /admin/assistant`                      | 200     | `AssistantSettings`                         |
+| `PUT /admin/assistant`                      | 200     | `AssistantSettings`                         |
+| `PUT /admin/assistant/keys/{provider}`      | 200     | `ProviderKeyInfo`                           |
+| `DELETE /admin/assistant/keys/{provider}`   | 204     | Empty                                       |
+| `GET /admin/assistant/catalog/{provider}`   | 200     | `CatalogModel[]`                            |
+| `PUT /admin/assistant/models`               | 200     | `AllowedModel[]`                            |
+| `PUT /admin/assistant/limits/{memberId}`    | 200     | `{ memberId, weeklyUsd }`                   |
+| `DELETE /admin/assistant/limits/{memberId}` | 204     | Empty                                       |
+| `GET /admin/assistant/usage[?week=<ms>]`    | 200     | `WorkspaceAssistantUsage`                   |
 
 The turn route validates JSON inputs and caps the body at 4 MiB and `maxTokens` at
 65536 (`MAX_OUTPUT_TOKENS`). A `CatalogModel` carries `maxOutputTokens` only when the

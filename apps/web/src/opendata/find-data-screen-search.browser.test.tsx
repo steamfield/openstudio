@@ -216,16 +216,17 @@ test('search history restores each query and Back reaches New chart', async () =
   await expectResults(CONSUMER_PRICE_INDEX, cpi);
 });
 
-test.each([
-  '',
-  '   ',
-  'x'.repeat(2000),
-])('invalid route query %s sends no search', async (query) => {
-  const { requests } = stubOpenData({ [path]: () => discoverResponse([]) });
-  const studio = await renderStudio({ hash: `#/new/find?q=${encodeURIComponent(query)}` });
-  await expect.element(studio.getByRole('textbox', { name: 'Search public data' })).toHaveValue('');
-  expect(requests).toEqual([]);
-});
+test.each(['', '   ', 'x'.repeat(2000)])(
+  'invalid route query %s sends no search',
+  async (query) => {
+    const { requests } = stubOpenData({ [path]: () => discoverResponse([]) });
+    const studio = await renderStudio({ hash: `#/new/find?q=${encodeURIComponent(query)}` });
+    await expect
+      .element(studio.getByRole('textbox', { name: 'Search public data' }))
+      .toHaveValue('');
+    expect(requests).toEqual([]);
+  },
+);
 
 test('malformed percent escapes open the page without crashing', async () => {
   const { requests } = stubOpenData({ [path]: () => discoverResponse([]) });
@@ -241,25 +242,25 @@ test('malformed percent escapes open the page without crashing', async () => {
   ]);
 });
 
-test.each([
-  '#/new',
-  '#/new/find',
-])('search fields limit typing to 500 characters on %s', async (hash) => {
-  const { requests } = stubOpenData({ [path]: () => discoverResponse([]) });
-  const studio = await renderStudio({ hash });
-  const field = studio.getByRole('textbox', { name: 'Search public data' });
-  await field.click();
-  await studio.userEvent.type(field, 'x'.repeat(501));
-  await expect.element(field).toHaveValue('x'.repeat(500));
-  await studio.getByRole('button', { name: 'Search', exact: true }).click();
-  await expect.poll(() => location.hash).toBe(`#/new/find?q=${'x'.repeat(500)}`);
-  await expect
-    .element(studio.getByRole('status', { name: 'Search status' }))
-    .toHaveTextContent('OpenData has nothing on this yet.Request this dataset');
-  expect(requests.map((request) => request.body)).toEqual([
-    { queries: ['x'.repeat(500)], limit_per_query: 10 },
-  ]);
-});
+test.each(['#/new', '#/new/find'])(
+  'search fields limit typing to 500 characters on %s',
+  async (hash) => {
+    const { requests } = stubOpenData({ [path]: () => discoverResponse([]) });
+    const studio = await renderStudio({ hash });
+    const field = studio.getByRole('textbox', { name: 'Search public data' });
+    await field.click();
+    await studio.userEvent.type(field, 'x'.repeat(501));
+    await expect.element(field).toHaveValue('x'.repeat(500));
+    await studio.getByRole('button', { name: 'Search', exact: true }).click();
+    await expect.poll(() => location.hash).toBe(`#/new/find?q=${'x'.repeat(500)}`);
+    await expect
+      .element(studio.getByRole('status', { name: 'Search status' }))
+      .toHaveTextContent('OpenData has nothing on this yet.Request this dataset');
+    expect(requests.map((request) => request.body)).toEqual([
+      { queries: ['x'.repeat(500)], limit_per_query: 10 },
+    ]);
+  },
+);
 
 test('each result is named only by its dataset name', async () => {
   stubOpenData({ [path]: () => discoverResponse([FAIR_MARKET_RENTS, CONSUMER_PRICE_INDEX]) });

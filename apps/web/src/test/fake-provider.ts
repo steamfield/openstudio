@@ -12,8 +12,7 @@ export interface ProviderRequest {
 }
 /** A queued provider answer, optionally held open until cancellation. */
 export type ProviderResponse =
-  | { status: number; json: unknown }
-  | { frames: string[]; status?: number; hold?: boolean };
+  { status: number; json: unknown } | { frames: string[]; status?: number; hold?: boolean };
 /** The provider socket and its ordered request history. */
 export interface FakeProvider {
   url: string;

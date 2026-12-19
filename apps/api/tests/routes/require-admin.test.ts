@@ -21,43 +21,41 @@ function protectedRoute(message?: string) {
   return app;
 }
 
-it.each([
-  'admin',
-  'member',
-  'editor',
-  null,
-])('allows only an administrator with role %j', async (role) => {
-  const app = protectedRoute();
-  const response = await app.request('/admin', {
-    headers: {
-      'x-request-id': 'admin-test',
-      ...(role === null
-        ? {}
-        : {
-            'x-test-member': JSON.stringify({
-              id: 'lin',
-              name: 'Lin',
-              email: 'lin@example.org',
-              role,
+it.each(['admin', 'member', 'editor', null])(
+  'allows only an administrator with role %j',
+  async (role) => {
+    const app = protectedRoute();
+    const response = await app.request('/admin', {
+      headers: {
+        'x-request-id': 'admin-test',
+        ...(role === null
+          ? {}
+          : {
+              'x-test-member': JSON.stringify({
+                id: 'lin',
+                name: 'Lin',
+                email: 'lin@example.org',
+                role,
+              }),
             }),
-          }),
-    },
-  });
-  expect([response.status, await response.json()]).toEqual(
-    role === 'admin'
-      ? [200, { allowed: true }]
-      : [
-          403,
-          {
-            error: {
-              code: 'forbidden',
-              message: 'Your role does not allow this.',
-              requestId: 'admin-test',
+      },
+    });
+    expect([response.status, await response.json()]).toEqual(
+      role === 'admin'
+        ? [200, { allowed: true }]
+        : [
+            403,
+            {
+              error: {
+                code: 'forbidden',
+                message: 'Your role does not allow this.',
+                requestId: 'admin-test',
+              },
             },
-          },
-        ],
-  );
-});
+          ],
+    );
+  },
+);
 
 it('uses the route refusal message when no member is present', async () => {
   const app = protectedRoute('Only admins can read this report.');

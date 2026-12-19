@@ -53,112 +53,112 @@ async function fixture() {
   return { folder, assets };
 }
 
-test.each([
-  'false',
-  'true',
-])('accounts startup and shutdown preserve token files in Docker=%s', async (mode) => {
-  const docker = mode === 'true';
-  const network = upstream();
-  const telemetry = network.listen();
-  listeners.push(telemetry);
-  const { folder, assets } = await fixture();
-  const privateDir = join(folder, '.openstudio');
-  // A directory cannot be read as a token; any token-file access would refuse startup.
-  if (docker) await mkdir(join(privateDir, 'token'), { recursive: true });
-  const running = await harness.startLocal(
-    (port) => [
-      process.execPath,
-      'src/main.ts',
-      'local',
-      folder,
-      '--port',
-      String(port),
-      '--public-url',
-      `http://127.0.0.1:${port}`,
-      '--no-open',
-      '--log-level',
-      'trace',
-      ...(docker ? ['--host', '0.0.0.0'] : []),
-    ],
-    API,
-    environment(assets, docker, telemetry.url.origin),
-  );
-  const origin = `http://127.0.0.1:${running.port}`;
-  const printed = running.output().stdout.match(/with code ([a-f0-9]{8}(?:-[a-f0-9]{8}){3})\n/);
-  if (!printed) throw new Error(`No setup code in startup output: ${running.output().stdout}`);
-  const grouped = printed[1];
-  const code = grouped.replaceAll('-', '');
-  expect({
-    code: await readFile(join(privateDir, 'setup-code'), 'utf8'),
-    mode: (await stat(join(privateDir, 'setup-code'))).mode & 0o777,
-    database: (await stat(join(privateDir, 'server.db'))).isFile(),
-    token: docker
-      ? (await stat(join(privateDir, 'token'))).isDirectory()
-      : existsSync(join(privateDir, 'token')),
-    themeAssets: (await stat(join(folder, 'themes/assets'))).isDirectory(),
-  }).toEqual({ code, mode: 0o600, database: true, token: docker, themeAssets: true });
-  const response = await fetch(`${origin}/_studio/v1/charts`, {
-    headers: { 'X-Request-Id': 'accounts-startup' },
-  });
-  const body: unknown = await response.json();
-  for (const requestId of [SECRET, code, grouped]) {
-    const health = await fetch(`${origin}/_studio/v1/health`, {
-      headers: { 'X-Request-Id': requestId },
+test.each(['false', 'true'])(
+  'accounts startup and shutdown preserve token files in Docker=%s',
+  async (mode) => {
+    const docker = mode === 'true';
+    const network = upstream();
+    const telemetry = network.listen();
+    listeners.push(telemetry);
+    const { folder, assets } = await fixture();
+    const privateDir = join(folder, '.openstudio');
+    // A directory cannot be read as a token; any token-file access would refuse startup.
+    if (docker) await mkdir(join(privateDir, 'token'), { recursive: true });
+    const running = await harness.startLocal(
+      (port) => [
+        process.execPath,
+        'src/main.ts',
+        'local',
+        folder,
+        '--port',
+        String(port),
+        '--public-url',
+        `http://127.0.0.1:${port}`,
+        '--no-open',
+        '--log-level',
+        'trace',
+        ...(docker ? ['--host', '0.0.0.0'] : []),
+      ],
+      API,
+      environment(assets, docker, telemetry.url.origin),
+    );
+    const origin = `http://127.0.0.1:${running.port}`;
+    const printed = running.output().stdout.match(/with code ([a-f0-9]{8}(?:-[a-f0-9]{8}){3})\n/);
+    if (!printed) throw new Error(`No setup code in startup output: ${running.output().stdout}`);
+    const grouped = printed[1];
+    const code = grouped.replaceAll('-', '');
+    expect({
+      code: await readFile(join(privateDir, 'setup-code'), 'utf8'),
+      mode: (await stat(join(privateDir, 'setup-code'))).mode & 0o777,
+      database: (await stat(join(privateDir, 'server.db'))).isFile(),
+      token: docker
+        ? (await stat(join(privateDir, 'token'))).isDirectory()
+        : existsSync(join(privateDir, 'token')),
+      themeAssets: (await stat(join(folder, 'themes/assets'))).isDirectory(),
+    }).toEqual({ code, mode: 0o600, database: true, token: docker, themeAssets: true });
+    const response = await fetch(`${origin}/_studio/v1/charts`, {
+      headers: { 'X-Request-Id': 'accounts-startup' },
     });
-    expect({ status: health.status, body: await health.json() }).toEqual({
+    const body: unknown = await response.json();
+    for (const requestId of [SECRET, code, grouped]) {
+      const health = await fetch(`${origin}/_studio/v1/health`, {
+        headers: { 'X-Request-Id': requestId },
+      });
+      expect({ status: health.status, body: await health.json() }).toEqual({
+        status: 200,
+        body: { version: APP_VERSION },
+      });
+    }
+    const session = await connectAgent(origin, code);
+    const themes = await fetch(`${origin}/_studio/v1/themes`, {
+      headers: { origin, cookie: session.cookie, 'x-openstudio-token': session.tag.token },
+    });
+    expect({ status: themes.status, body: await themes.json() }).toEqual({
       status: 200,
-      body: { version: APP_VERSION },
+      body: { themes: [] },
     });
-  }
-  const session = await connectAgent(origin, code);
-  const themes = await fetch(`${origin}/_studio/v1/themes`, {
-    headers: { origin, cookie: session.cookie, 'x-openstudio-token': session.tag.token },
-  });
-  expect({ status: themes.status, body: await themes.json() }).toEqual({
-    status: 200,
-    body: { themes: [] },
-  });
-  running.child.kill('SIGTERM');
-  expect(await running.exited).toBe(0);
-  expect(await network.sent()).toEqual([]);
-  expect(existsSync(join(privateDir, 'lock'))).toBe(false);
-  const records: { route?: string; requestId?: string }[] = (
-    await readFile(join(privateDir, 'logs/server.log'), 'utf8')
-  )
-    .trim()
-    .split('\n')
-    .map((line) => JSON.parse(line));
-  expect(
-    records
-      .filter((record) => record.route === '/_studio/v1/health')
-      .map((record) => record.requestId),
-  ).toEqual(['[redacted]', '[redacted]', '[redacted]']);
-  expect({ status: response.status, body }).toEqual({
-    status: 503,
-    body: {
-      error: {
-        code: 'setup_required',
-        message: 'This server needs setting up. Open it in a browser.',
-        requestId: 'accounts-startup',
+    running.child.kill('SIGTERM');
+    expect(await running.exited).toBe(0);
+    expect(await network.sent()).toEqual([]);
+    expect(existsSync(join(privateDir, 'lock'))).toBe(false);
+    const records: { route?: string; requestId?: string }[] = (
+      await readFile(join(privateDir, 'logs/server.log'), 'utf8')
+    )
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    expect(
+      records
+        .filter((record) => record.route === '/_studio/v1/health')
+        .map((record) => record.requestId),
+    ).toEqual(['[redacted]', '[redacted]', '[redacted]']);
+    expect({ status: response.status, body }).toEqual({
+      status: 503,
+      body: {
+        error: {
+          code: 'setup_required',
+          message: 'This server needs setting up. Open it in a browser.',
+          requestId: 'accounts-startup',
+        },
       },
-    },
-  });
-  expect(running.output()).toEqual({
-    stdout: [
-      `OpenStudio ${APP_VERSION}, accounts mode`,
-      `Charts   ${folder}/charts (1 chart)`,
-      `Editor   ${origin}/`,
-      `Set up   ${origin}/setup with code ${grouped}`,
-      'The code is also in .openstudio/setup-code.',
-      `MCP      ${origin}/mcp`,
-      'Each member creates an agent token from the account menu.',
-      `Logs     ${folder}/.openstudio/logs`,
-      'Press Ctrl+C to stop.',
-      '',
-    ].join('\n'),
-    stderr: '',
-  });
-});
+    });
+    expect(running.output()).toEqual({
+      stdout: [
+        `OpenStudio ${APP_VERSION}, accounts mode`,
+        `Charts   ${folder}/charts (1 chart)`,
+        `Editor   ${origin}/`,
+        `Set up   ${origin}/setup with code ${grouped}`,
+        'The code is also in .openstudio/setup-code.',
+        `MCP      ${origin}/mcp`,
+        'Each member creates an agent token from the account menu.',
+        `Logs     ${folder}/.openstudio/logs`,
+        'Press Ctrl+C to stop.',
+        '',
+      ].join('\n'),
+      stderr: '',
+    });
+  },
+);
 
 test('a newer accounts database exits 1 with its corrective sentence', async () => {
   const { folder, assets } = await fixture();

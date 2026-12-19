@@ -23,9 +23,7 @@ export const ADMIN_TAB_LABELS = {
 
 /** The step and optional tab within a chart. */
 export type EditorRoute =
-  | { name: 'data' }
-  | { name: 'visualize'; tab: VisualizeTab }
-  | { name: 'publish' };
+  { name: 'data' } | { name: 'visualize'; tab: VisualizeTab } | { name: 'publish' };
 
 /** The library, an app screen, or a chart at a particular editor step. */
 export type AppRoute =

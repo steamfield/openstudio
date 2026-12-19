@@ -13,15 +13,18 @@ test.each([
   [{}, { first: 0, last: 700, count: 8 }, false, '0 to 700, automatic'],
   [{}, undefined, false, 'Automatic'],
   [{}, ticks, true, 'Not applied'],
-] as const)('summarizes range %j with ticks %j and invalid %s as %s', (scale, drawn, invalid, expected) => {
-  const chart = chartOf(
-    authored('line', (chart) => {
-      if (chart.encoding.y) chart.encoding.y.scale = { ...scale };
-    }).spec,
-  );
-  if (!chart) throw new Error('Expected chart');
-  expect(axisSummary(chart, 'y', drawn, invalid)).toBe(expected);
-});
+] as const)(
+  'summarizes range %j with ticks %j and invalid %s as %s',
+  (scale, drawn, invalid, expected) => {
+    const chart = chartOf(
+      authored('line', (chart) => {
+        if (chart.encoding.y) chart.encoding.y.scale = { ...scale };
+      }).spec,
+    );
+    if (!chart) throw new Error('Expected chart');
+    expect(axisSummary(chart, 'y', drawn, invalid)).toBe(expected);
+  },
+);
 test('names temporal axes', () => {
   const chart = chartOf(refineProject('line').spec);
   if (!chart) throw new Error('Expected chart');

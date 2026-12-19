@@ -296,34 +296,39 @@ describe('loadGeography us-states on short charts', () => {
     { width: 320, height: 260 },
     { width: 375, height: 300 },
     { width: 640, height: 360 },
-  ])('compiles a three-row choropleth at $width x $height and matches the Puerto Rico row', async (size) => {
-    const loaded = await loadGeography('us-states');
-    // Authored map encoding checks the loaded topology against the actual compiler.
-    const spec: GeoMapSpec = {
-      type: 'map',
-      data: [
-        { fips: '06', rate: 5.4 },
-        { fips: '48', rate: 4.2 },
-        { fips: '72', rate: 6.1 },
-      ],
-      geo: loaded.geo,
-      encoding: {
-        key: { field: 'fips', type: 'nominal' },
-        color: { field: 'rate', type: 'quantitative' },
-      },
-    };
+  ])(
+    'compiles a three-row choropleth at $width x $height and matches the Puerto Rico row',
+    async (size) => {
+      const loaded = await loadGeography('us-states');
+      // Authored map encoding checks the loaded topology against the actual compiler.
+      const spec: GeoMapSpec = {
+        type: 'map',
+        data: [
+          { fips: '06', rate: 5.4 },
+          { fips: '48', rate: 4.2 },
+          { fips: '72', rate: 6.1 },
+        ],
+        geo: loaded.geo,
+        encoding: {
+          key: { field: 'fips', type: 'nominal' },
+          color: { field: 'rate', type: 'quantitative' },
+        },
+      };
 
-    const layout = compileGeoMap(spec, size);
+      const layout = compileGeoMap(spec, size);
 
-    // Puerto Rico is not drawn by albersUsa, but its row still matches a region, so it is not reported.
-    expect(layout.warnings.filter((warning) => warning.code === 'UNMATCHED_DATA_KEYS')).toEqual([]);
-    expect(
-      layout.features
-        .filter((feature) => !feature.noData)
-        .map((feature) => String(feature.id))
-        .sort(),
-    ).toEqual(['06', '48']);
-  });
+      // Puerto Rico is not drawn by albersUsa, but its row still matches a region, so it is not reported.
+      expect(layout.warnings.filter((warning) => warning.code === 'UNMATCHED_DATA_KEYS')).toEqual(
+        [],
+      );
+      expect(
+        layout.features
+          .filter((feature) => !feature.noData)
+          .map((feature) => String(feature.id))
+          .sort(),
+      ).toEqual(['06', '48']);
+    },
+  );
 });
 
 describe('the ids given to idless world countries', () => {

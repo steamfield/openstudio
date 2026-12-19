@@ -183,63 +183,63 @@ describe('the stacked refine desk', () => {
   it.each([
     { width: 375, horizontalTicks: ['2015', '2018', '2022'] },
     { width: 768, horizontalTicks: ['2015', '2017', '2019', '2021', '2022'] },
-  ])('keeps the targets over the drawn parts after a docked run and a title redraw at $width px', async ({
-    width,
-    horizontalTicks,
-  }) => {
-    await page.viewport(width, 812);
-    browserMatches(COARSE_POINTER_QUERY, true);
-    holdClock();
-    await render(<Island label="Targets" />);
-    const island = region('Targets');
-    await finishDockedRun(island);
-    const target = island.getByRole('button', { name: 'Select the title', exact: true });
-    const expectedTargets = [
-      'Select the title',
-      'Select the vertical axis',
-      'Select the horizontal axis',
-      'Select Oil',
-      'Select Natural Gas',
-      'Select Coal',
-      'Select Renewables',
-      'Select Nuclear',
-    ].map((name) => ({ name, covers: true }));
-    const expected = {
-      horizontalTicks,
-      targets: expectedTargets,
-    };
-    await expect.poll(() => targetsCoverParts(island, REFINE_TITLE)).toEqual(expected);
-    const chart = chartTitled(island, REFINE_TITLE);
-    const chartBox = chartSvg(chart.element()).getBoundingClientRect();
-    const barBox = island
-      .getByRole('group', { name: 'Demo controls' })
-      .element()
-      .getBoundingClientRect();
-    expect(barBox.top).toBeGreaterThanOrEqual(chartBox.bottom);
-    (target.element() as HTMLElement).focus();
-    await userEvent.keyboard('{Enter}');
-    await expect
-      .element(island.getByRole('textbox', { name: 'Title', exact: true }))
-      .toHaveValue(REFINE_TITLE);
-    await userEvent.fill(
-      island.getByRole('textbox', { name: 'Title', exact: true }),
-      'Renewables are growing across the entire world primary energy mix',
-    );
-    await userEvent.keyboard('{Enter}');
-    await expect
-      .element(
-        chartTitled(island, 'Renewables are growing across the entire world primary energy mix'),
-      )
-      .toBeVisible();
-    await expect
-      .poll(() =>
-        targetsCoverParts(
-          island,
-          'Renewables are growing across the entire world primary energy mix',
-        ),
-      )
-      .toEqual(expected);
-  });
+  ])(
+    'keeps the targets over the drawn parts after a docked run and a title redraw at $width px',
+    async ({ width, horizontalTicks }) => {
+      await page.viewport(width, 812);
+      browserMatches(COARSE_POINTER_QUERY, true);
+      holdClock();
+      await render(<Island label="Targets" />);
+      const island = region('Targets');
+      await finishDockedRun(island);
+      const target = island.getByRole('button', { name: 'Select the title', exact: true });
+      const expectedTargets = [
+        'Select the title',
+        'Select the vertical axis',
+        'Select the horizontal axis',
+        'Select Oil',
+        'Select Natural Gas',
+        'Select Coal',
+        'Select Renewables',
+        'Select Nuclear',
+      ].map((name) => ({ name, covers: true }));
+      const expected = {
+        horizontalTicks,
+        targets: expectedTargets,
+      };
+      await expect.poll(() => targetsCoverParts(island, REFINE_TITLE)).toEqual(expected);
+      const chart = chartTitled(island, REFINE_TITLE);
+      const chartBox = chartSvg(chart.element()).getBoundingClientRect();
+      const barBox = island
+        .getByRole('group', { name: 'Demo controls' })
+        .element()
+        .getBoundingClientRect();
+      expect(barBox.top).toBeGreaterThanOrEqual(chartBox.bottom);
+      (target.element() as HTMLElement).focus();
+      await userEvent.keyboard('{Enter}');
+      await expect
+        .element(island.getByRole('textbox', { name: 'Title', exact: true }))
+        .toHaveValue(REFINE_TITLE);
+      await userEvent.fill(
+        island.getByRole('textbox', { name: 'Title', exact: true }),
+        'Renewables are growing across the entire world primary energy mix',
+      );
+      await userEvent.keyboard('{Enter}');
+      await expect
+        .element(
+          chartTitled(island, 'Renewables are growing across the entire world primary energy mix'),
+        )
+        .toBeVisible();
+      await expect
+        .poll(() =>
+          targetsCoverParts(
+            island,
+            'Renewables are growing across the entire world primary energy mix',
+          ),
+        )
+        .toEqual(expected);
+    },
+  );
 
   it('keeps the failed chart still and its error above the docked bar', async () => {
     await page.viewport(375, 812);

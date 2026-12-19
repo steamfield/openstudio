@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { EmbedPanel } from './EmbedPanel';
 import '../../styles/global.css';
+
 function Example() {
   const [address, onAddress] = useState('');
   const [code, onCode] = useState<'responsive' | 'iframe'>('responsive');

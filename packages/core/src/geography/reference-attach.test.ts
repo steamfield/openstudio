@@ -124,12 +124,15 @@ describe('attachGeography programming errors', () => {
       { source: { kind: 'bundled', id: 'world-countries' } } as const,
       'world-countries',
     ],
-  ])('throws a plain Error for US states boundaries on a map that %s', (_name, geography, named) => {
-    expect(thrownBy(() => attachGeography(mapProject(geography), LOADED_SAVED))).toEqual({
-      plainError: true,
-      message: `attachGeography was given the us-states set for a map that names ${named}.`,
-    });
-  });
+  ])(
+    'throws a plain Error for US states boundaries on a map that %s',
+    (_name, geography, named) => {
+      expect(thrownBy(() => attachGeography(mapProject(geography), LOADED_SAVED))).toEqual({
+        plainError: true,
+        message: `attachGeography was given the us-states set for a map that names ${named}.`,
+      });
+    },
+  );
 
   it('throws a plain Error for boundaries with no bundled id, even for a bundled map', () => {
     const { id: _id, ...upload } = LOADED_SAVED;

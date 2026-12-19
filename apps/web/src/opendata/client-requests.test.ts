@@ -261,33 +261,32 @@ describe('query and metadata', () => {
     });
   });
 
-  it.each([
-    '-1',
-    '1.5',
-    '1e999',
-  ])('uses the returned rows when row_count is not a non-negative integer: %s', async (rowCount) => {
-    answerOpenData(
-      () =>
-        new Response(
-          `{"columns":["value"],"types":["INT"],"rows":[[1],[2]],"row_count":${rowCount}}`,
-        ),
-    );
-    const client = createOpenDataClient({ baseUrl: BASE });
+  it.each(['-1', '1.5', '1e999'])(
+    'uses the returned rows when row_count is not a non-negative integer: %s',
+    async (rowCount) => {
+      answerOpenData(
+        () =>
+          new Response(
+            `{"columns":["value"],"types":["INT"],"rows":[[1],[2]],"row_count":${rowCount}}`,
+          ),
+      );
+      const client = createOpenDataClient({ baseUrl: BASE });
 
-    expect(
-      await client.query('SELECT value FROM fred/gdp', [], {
-        key: 'od_live_abc',
-        rowLimit: 50,
-      }),
-    ).toEqual({
-      columns: ['value'],
-      types: ['INT'],
-      rows: [[1], [2]],
-      rowCount: 2,
-      truncated: undefined,
-      warnings: [],
-    });
-  });
+      expect(
+        await client.query('SELECT value FROM fred/gdp', [], {
+          key: 'od_live_abc',
+          rowLimit: 50,
+        }),
+      ).toEqual({
+        columns: ['value'],
+        types: ['INT'],
+        rows: [[1], [2]],
+        rowCount: 2,
+        truncated: undefined,
+        warnings: [],
+      });
+    },
+  );
 
   it('reads a dataset’s metadata with the key', async () => {
     const meta = { name: 'Fair Market Rents', columns: [{ name: 'state' }] };

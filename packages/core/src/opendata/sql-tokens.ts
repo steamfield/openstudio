@@ -6,14 +6,7 @@
 
 /** What a token is: a word or number, a string literal, a quoted name, punctuation or an operator. */
 export type TokenKind =
-  | 'word'
-  | 'string'
-  | 'quoted'
-  | 'open'
-  | 'close'
-  | 'comma'
-  | 'semicolon'
-  | 'operator';
+  'word' | 'string' | 'quoted' | 'open' | 'close' | 'comma' | 'semicolon' | 'operator';
 
 /** One piece of the SQL as written. */
 export interface Token {

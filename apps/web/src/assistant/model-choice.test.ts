@@ -33,18 +33,15 @@ function memoryStorage(): Storage {
 beforeEach(() => vi.stubGlobal('localStorage', memoryStorage()));
 afterEach(() => vi.unstubAllGlobals());
 
-it.each([
-  '{',
-  'null',
-  '[]',
-  '42',
-  '{"openrouter":42}',
-])('reads the unreadable stored choice %s as no choice until a model is chosen', (stored) => {
-  localStorage.setItem(CHOICE_KEY, stored);
-  expect(readModelChoice('openrouter')).toBeUndefined();
-  writeModelChoice('openrouter', CHOICE);
-  expect(readModelChoice('openrouter')).toBe(CHOICE);
-});
+it.each(['{', 'null', '[]', '42', '{"openrouter":42}'])(
+  'reads the unreadable stored choice %s as no choice until a model is chosen',
+  (stored) => {
+    localStorage.setItem(CHOICE_KEY, stored);
+    expect(readModelChoice('openrouter')).toBeUndefined();
+    writeModelChoice('openrouter', CHOICE);
+    expect(readModelChoice('openrouter')).toBe(CHOICE);
+  },
+);
 
 it("never reads another provider's stored choice", () => {
   localStorage.setItem(CHOICE_KEY, JSON.stringify({ anthropic: CHOICE }));

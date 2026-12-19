@@ -72,66 +72,59 @@ const numericCases = [
   },
 ];
 
-test.each(
-  numericCases,
-)('$name refusal stays under the control and clears on a valid value', async ({
-  name,
-  label,
-  invalid,
-  valid,
-  message,
-  undo,
-  change,
-}) => {
-  const studio = await renderStudio();
-  if (name === 'Line width') {
-    await importData(studio, 'Year,Value\n2023-01-01,10\n2024-01-01,20');
-    await goToTab(studio, 'Refine');
-  }
-  if (name === 'Bar spacing') await chooseSample(studio, 'A clear comparison');
-  const before = await readChartDocument(studio);
-  const panel = studio.getByRole('tabpanel', { name: 'Refine', exact: true });
-  const section = panel.getByRole('group', {
-    name:
-      name === 'Bar spacing' ? /^Bars / : name.includes('width') ? /^Lines / : /^Vertical axis /,
-  });
-  const field = section.getByRole('textbox', { name: label, exact: true });
-  const error = section.getByRole('alert');
-  await typeNumber(studio, label, invalid);
-  await expect.element(error).toHaveTextContent(message);
-  await expect.element(field).toHaveValue(invalid);
-  await expect.element(field).toHaveAttribute('aria-invalid', 'true');
-  await expect.element(field).toHaveAccessibleDescription(message);
-  if (name === 'Series width') {
+test.each(numericCases)(
+  '$name refusal stays under the control and clears on a valid value',
+  async ({ name, label, invalid, valid, message, undo, change }) => {
+    const studio = await renderStudio();
+    if (name === 'Line width') {
+      await importData(studio, 'Year,Value\n2023-01-01,10\n2024-01-01,20');
+      await goToTab(studio, 'Refine');
+    }
+    if (name === 'Bar spacing') await chooseSample(studio, 'A clear comparison');
+    const before = await readChartDocument(studio);
+    const panel = studio.getByRole('tabpanel', { name: 'Refine', exact: true });
+    const section = panel.getByRole('group', {
+      name:
+        name === 'Bar spacing' ? /^Bars / : name.includes('width') ? /^Lines / : /^Vertical axis /,
+    });
+    const field = section.getByRole('textbox', { name: label, exact: true });
+    const error = section.getByRole('alert');
+    await typeNumber(studio, label, invalid);
+    await expect.element(error).toHaveTextContent(message);
+    await expect.element(field).toHaveValue(invalid);
+    await expect.element(field).toHaveAttribute('aria-invalid', 'true');
+    await expect.element(field).toHaveAccessibleDescription(message);
+    if (name === 'Series width') {
+      await expect
+        .element(section.getByRole('button', { name: /Microsoft line style$/ }))
+        .not.toHaveAccessibleDescription(message);
+    }
     await expect
-      .element(section.getByRole('button', { name: /Microsoft line style$/ }))
-      .not.toHaveAccessibleDescription(message);
-  }
-  await expect
-    .element(studio.getByRole('region', { name: 'Notification', exact: true }))
-    .not.toBeInTheDocument();
-  expect(await readChartDocument(studio)).toEqual(before);
-  if (name === 'Bar spacing') {
-    await typeNumber(studio, label, '35.5');
-    await expect
-      .element(error)
-      .toHaveTextContent('Use a whole percentage for spacing, from 0% to 90%.');
-    await expect.element(field).toHaveValue('35.5');
-    await expect
-      .element(field)
-      .toHaveAccessibleDescription('Use a whole percentage for spacing, from 0% to 90%.');
+      .element(studio.getByRole('region', { name: 'Notification', exact: true }))
+      .not.toBeInTheDocument();
     expect(await readChartDocument(studio)).toEqual(before);
-  }
-  await typeNumber(studio, label, valid);
-  await expect.element(error).not.toBeInTheDocument();
-  await expect.element(field).toHaveValue(valid);
-  await expect.element(field).not.toHaveAttribute('aria-invalid', 'true');
-  await expect.element(field).not.toHaveAccessibleDescription(message);
-  const expected = structuredClone(before);
-  change(expected);
-  expect(await readChartDocument(studio)).toEqual(expected);
-  await expectUndo(studio, undo);
-});
+    if (name === 'Bar spacing') {
+      await typeNumber(studio, label, '35.5');
+      await expect
+        .element(error)
+        .toHaveTextContent('Use a whole percentage for spacing, from 0% to 90%.');
+      await expect.element(field).toHaveValue('35.5');
+      await expect
+        .element(field)
+        .toHaveAccessibleDescription('Use a whole percentage for spacing, from 0% to 90%.');
+      expect(await readChartDocument(studio)).toEqual(before);
+    }
+    await typeNumber(studio, label, valid);
+    await expect.element(error).not.toBeInTheDocument();
+    await expect.element(field).toHaveValue(valid);
+    await expect.element(field).not.toHaveAttribute('aria-invalid', 'true');
+    await expect.element(field).not.toHaveAccessibleDescription(message);
+    const expected = structuredClone(before);
+    change(expected);
+    expect(await readChartDocument(studio)).toEqual(expected);
+    await expectUndo(studio, undo);
+  },
+);
 
 test('Small multiples refusal stays under its toggle and clears after choosing a group', async () => {
   const studio = await renderStudio();

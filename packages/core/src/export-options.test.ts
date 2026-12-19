@@ -63,18 +63,17 @@ it('removes editorial chrome and title sugar while keeping all other chart conte
 it.each([
   { preset: 'social', width: 1200, height: 630 },
   { preset: 'square', width: 1080, height: 1080 },
-] as const)('keeps the complete $preset figure within its fixed dimensions', ({
-  preset,
-  width,
-  height,
-}) => {
-  expect(imageSpec(rates, { ...DEFAULT_IMAGE_OPTIONS, size: { preset } })).toEqual({
-    ...rates,
-    width,
-    height,
-    chromeLayout: 'subtract',
-  });
-});
+] as const)(
+  'keeps the complete $preset figure within its fixed dimensions',
+  ({ preset, width, height }) => {
+    expect(imageSpec(rates, { ...DEFAULT_IMAGE_OPTIONS, size: { preset } })).toEqual({
+      ...rates,
+      width,
+      height,
+      chromeLayout: 'subtract',
+    });
+  },
+);
 
 it.each([
   { size: { preset: 'phone' }, width: 320 },

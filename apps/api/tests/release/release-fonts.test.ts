@@ -60,99 +60,99 @@ async function sourceEntry(folder: string): Promise<string> {
   return join(source, 'src/bin.ts');
 }
 
-test.each([
-  'source',
-  'binary',
-  'npm',
-] as const)('%s renders with embedded fonts and PNG peers outside the checkout', async (kind) => {
-  const folder = await harness.temp();
-  const command: string[] = [];
-  if (kind === 'source') {
-    command.push(process.execPath, await sourceEntry(folder));
-  } else if (kind === 'binary') {
-    const binary = join(folder, 'openstudio');
-    await copyFile(
-      process.env.OPENSTUDIO_BINARY ??
-        join(api, 'dist', `openstudio-${process.platform}-${process.arch}`),
-      binary,
+test.each(['source', 'binary', 'npm'] as const)(
+  '%s renders with embedded fonts and PNG peers outside the checkout',
+  async (kind) => {
+    const folder = await harness.temp();
+    const command: string[] = [];
+    if (kind === 'source') {
+      command.push(process.execPath, await sourceEntry(folder));
+    } else if (kind === 'binary') {
+      const binary = join(folder, 'openstudio');
+      await copyFile(
+        process.env.OPENSTUDIO_BINARY ??
+          join(api, 'dist', `openstudio-${process.platform}-${process.arch}`),
+        binary,
+      );
+      await chmod(binary, 0o755);
+      command.push(binary);
+    } else {
+      await cp(join(api, 'dist/npm'), join(folder, 'package'), { recursive: true });
+      command.push(process.execPath, join(folder, 'package/main.js'));
+    }
+    const env = { ...process.env };
+    delete env.OPENSTUDIO_ASSETS;
+    delete env.OPENSTUDIO_DOCKER;
+    if (kind === 'source') env.OPENSTUDIO_ASSETS = join(api, 'dist/web');
+    const server = await harness.startLocal(
+      (port) => [...command, 'local', join(folder, 'charts'), '--port', String(port), '--no-open'],
+      folder,
+      env,
     );
-    await chmod(binary, 0o755);
-    command.push(binary);
-  } else {
-    await cp(join(api, 'dist/npm'), join(folder, 'package'), { recursive: true });
-    command.push(process.execPath, join(folder, 'package/main.js'));
-  }
-  const env = { ...process.env };
-  delete env.OPENSTUDIO_ASSETS;
-  delete env.OPENSTUDIO_DOCKER;
-  if (kind === 'source') env.OPENSTUDIO_ASSETS = join(api, 'dist/web');
-  const server = await harness.startLocal(
-    (port) => [...command, 'local', join(folder, 'charts'), '--port', String(port), '--no-open'],
-    folder,
-    env,
-  );
-  const origin = `http://127.0.0.1:${server.port}`;
-  const client = new Client(
-    { name: 'release-fonts', version: '1' },
-    { versionNegotiation: { mode: { pin: '2026-07-28' } } },
-  );
-  await client.connect(new StreamableHTTPClientTransport(new URL(`${origin}/mcp`)));
-  try {
-    const created = await client.callTool({
-      name: 'create_chart',
-      arguments: { csv: serializeProject(project), image: false },
-    });
-    expect(created.isError).not.toBe(true);
-    const text = created.content.find((block) => block.type === 'text');
-    if (!text || text.type !== 'text') throw new Error('Missing create report');
-    const id = /^Chart: (.+)$/m.exec(text.text)?.[1];
-    if (!id) throw new Error('Missing created id');
-    // Supply the omitted body family independently of the packaged renderer.
-    const family = resolveTheme(project.spec.theme).fonts.family;
-    const measure: typeof fontMeasure = (...args) => {
-      args[3] ??= family;
-      return fontMeasure(...args);
-    };
-    const measured = renderReport(project, reportSizes(project), measure);
-    // Pin both file sizes independently of the packaged renderer, alongside the font metrics.
-    const report = formatReport({
-      ...measured,
-      sizes: measured.sizes.map((size) => ({
-        ...size,
-        image:
-          size.size.id === 'chart'
-            ? 'chart · Layout input 400 x 280 px (fixed). SVG 400 x 308.45 px. Browser PNG at 1x 400 x 308 px. MCP PNG 800 x 617 px.'
-            : 'phone · Layout input 320 x 280 px (fixed). SVG 320 x 330.3 px. Browser PNG at 1x 320 x 330 px. MCP PNG 640 x 661 px.',
-      })),
-    });
-    expect(report).not.toMatch(/Drawn with|Text widths are estimated/);
-    const checked = await client.callTool({ name: 'check_chart', arguments: { id } });
-    expect({ content: checked.content, isError: checked.isError }).toEqual({
-      content: [{ type: 'text', text: `Chart: ${id}\n\nRevision: 1\n\n${report}` }],
-      isError: undefined,
-    });
-    const result = await client.callTool({ name: 'render_chart', arguments: { id } });
-    const svg = renderStaticSVG(project.spec, {
-      width: 400,
-      height: 280,
-      measureText: measure,
-    });
-    const height = Number(/viewBox="0 0 [^ ]+ ([^"]+)"/.exec(svg)?.[1]);
-    const bytes = await renderStaticPNG(imageSpec(project.spec, DEFAULT_IMAGE_OPTIONS), {
-      width: 400,
-      height,
-      scale: Math.min(2, 1568 / Math.max(400, height)),
-      darkMode: 'off',
-      fonts,
-    });
-    expect({ content: result.content, isError: result.isError }).toEqual({
-      content: [
-        { type: 'image', mimeType: 'image/png', data: Buffer.from(bytes).toString('base64') },
-      ],
-      isError: undefined,
-    });
-    expect(server.output().stderr).toBe('');
-  } finally {
-    await client.close();
-  }
-}, 30_000);
+    const origin = `http://127.0.0.1:${server.port}`;
+    const client = new Client(
+      { name: 'release-fonts', version: '1' },
+      { versionNegotiation: { mode: { pin: '2026-07-28' } } },
+    );
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${origin}/mcp`)));
+    try {
+      const created = await client.callTool({
+        name: 'create_chart',
+        arguments: { csv: serializeProject(project), image: false },
+      });
+      expect(created.isError).not.toBe(true);
+      const text = created.content.find((block) => block.type === 'text');
+      if (text?.type !== 'text') throw new Error('Missing create report');
+      const id = /^Chart: (.+)$/m.exec(text.text)?.[1];
+      if (!id) throw new Error('Missing created id');
+      // Supply the omitted body family independently of the packaged renderer.
+      const family = resolveTheme(project.spec.theme).fonts.family;
+      const measure: typeof fontMeasure = (...args) => {
+        args[3] ??= family;
+        return fontMeasure(...args);
+      };
+      const measured = renderReport(project, reportSizes(project), measure);
+      // Pin both file sizes independently of the packaged renderer, alongside the font metrics.
+      const report = formatReport({
+        ...measured,
+        sizes: measured.sizes.map((size) => ({
+          ...size,
+          image:
+            size.size.id === 'chart'
+              ? 'chart · Layout input 400 x 280 px (fixed). SVG 400 x 308.45 px. Browser PNG at 1x 400 x 308 px. MCP PNG 800 x 617 px.'
+              : 'phone · Layout input 320 x 280 px (fixed). SVG 320 x 330.3 px. Browser PNG at 1x 320 x 330 px. MCP PNG 640 x 661 px.',
+        })),
+      });
+      expect(report).not.toMatch(/Drawn with|Text widths are estimated/);
+      const checked = await client.callTool({ name: 'check_chart', arguments: { id } });
+      expect({ content: checked.content, isError: checked.isError }).toEqual({
+        content: [{ type: 'text', text: `Chart: ${id}\n\nRevision: 1\n\n${report}` }],
+        isError: undefined,
+      });
+      const result = await client.callTool({ name: 'render_chart', arguments: { id } });
+      const svg = renderStaticSVG(project.spec, {
+        width: 400,
+        height: 280,
+        measureText: measure,
+      });
+      const height = Number(/viewBox="0 0 [^ ]+ ([^"]+)"/.exec(svg)?.[1]);
+      const bytes = await renderStaticPNG(imageSpec(project.spec, DEFAULT_IMAGE_OPTIONS), {
+        width: 400,
+        height,
+        scale: Math.min(2, 1568 / Math.max(400, height)),
+        darkMode: 'off',
+        fonts,
+      });
+      expect({ content: result.content, isError: result.isError }).toEqual({
+        content: [
+          { type: 'image', mimeType: 'image/png', data: Buffer.from(bytes).toString('base64') },
+        ],
+        isError: undefined,
+      });
+      expect(server.output().stderr).toBe('');
+    } finally {
+      await client.close();
+    }
+  },
+  30_000,
+);

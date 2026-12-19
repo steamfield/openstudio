@@ -46,41 +46,40 @@ it.each([
     reconnect: true,
     expected: undefined,
   },
-])('reloads with the shared editor only for $scenario', async ({
-  editors,
-  reconnect,
-  expected,
-}) => {
-  const { store, opened } = await readyChart();
-  const project = titledChart('Latest outside edit');
-  const first = await store.put(
-    chartFixture(id, {}, serializeProject(titledChart('Earlier outside edit'))),
-  );
-  const latest = await store.put(chartFixture(id, {}, serializeProject(project)));
-  const session = createChartSession(
-    store,
-    opened,
-    { now: () => 300, thumbnail: () => null },
-    { kind: 'server', host: 'studio.example.org' },
-  );
-  const reloaded: unknown[] = [];
-  onTestFinished(
-    session.followChanges({
-      hasUnsavedEdits: () => false,
-      reload(project, change, editor) {
-        reloaded.push({ project, change, editor });
-        return true;
-      },
-    }),
-  );
-  // The subscription's initial read is pending while both revision events arrive.
-  if (editors[0]) announceLibraryChange(id, first.revision, undefined, editors[0]);
-  announceLibraryChange(id, latest.revision, undefined, editors[1]);
-  if (reconnect) announceStoreReconnect();
-  await vi.waitFor(() =>
-    expect(reloaded).toEqual([{ project, change: undefined, editor: expected }]),
-  );
-});
+])(
+  'reloads with the shared editor only for $scenario',
+  async ({ editors, reconnect, expected }) => {
+    const { store, opened } = await readyChart();
+    const project = titledChart('Latest outside edit');
+    const first = await store.put(
+      chartFixture(id, {}, serializeProject(titledChart('Earlier outside edit'))),
+    );
+    const latest = await store.put(chartFixture(id, {}, serializeProject(project)));
+    const session = createChartSession(
+      store,
+      opened,
+      { now: () => 300, thumbnail: () => null },
+      { kind: 'server', host: 'studio.example.org' },
+    );
+    const reloaded: unknown[] = [];
+    onTestFinished(
+      session.followChanges({
+        hasUnsavedEdits: () => false,
+        reload(project, change, editor) {
+          reloaded.push({ project, change, editor });
+          return true;
+        },
+      }),
+    );
+    // The subscription's initial read is pending while both revision events arrive.
+    if (editors[0]) announceLibraryChange(id, first.revision, undefined, editors[0]);
+    announceLibraryChange(id, latest.revision, undefined, editors[1]);
+    if (reconnect) announceStoreReconnect();
+    await vi.waitFor(() =>
+      expect(reloaded).toEqual([{ project, change: undefined, editor: expected }]),
+    );
+  },
+);
 
 it.each([
   { scenario: 'different members', editors: [bea, luis], attributed: false },

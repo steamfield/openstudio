@@ -385,73 +385,71 @@ test('session expiry ends its events stream without a sign-out request', async (
   expect([stream.ended(), stream.events]).toEqual([true, []]);
 });
 
-test.each([
-  'reset link',
-  'reset password',
-  'change password',
-  'role change',
-] as const)('%s ends all member streams and keeps another member stream open', async (path) => {
-  const f = await fixture();
-  const reset =
-    path === 'reset password'
-      ? createReset(
-          f.deps.db,
-          { userId: f.bea.member.id, createdBy: f.ada.member.id },
-          f.deps.clock,
-        )
-      : null;
-  const first = await signIn(f.deps, f.bea.member.email);
-  const second = await signIn(f.deps, f.bea.member.email);
-  const closed = await f.connect(first);
-  const alsoClosed = await f.connect(second);
-  const other = await f.connect(f.ada);
-  cleanup.push(() => f.shutdown.abort());
-  const member = `/_studio/v1/admin/members/${f.bea.member.id}`;
-  let response: Response;
-  if (reset)
-    response = await f.request(`/reset/${reset.code}`, first, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ password: 'a replacement password' }),
-    });
-  else if (path === 'reset link')
-    response = await f.request(`${member}/reset`, f.ada, { method: 'POST' });
-  else
-    response = await f.request(
-      path === 'role change' ? `${member}/role` : '/_studio/v1/me/password',
-      path === 'role change' ? f.ada : first,
+test.each(['reset link', 'reset password', 'change password', 'role change'] as const)(
+  '%s ends all member streams and keeps another member stream open',
+  async (path) => {
+    const f = await fixture();
+    const reset =
+      path === 'reset password'
+        ? createReset(
+            f.deps.db,
+            { userId: f.bea.member.id, createdBy: f.ada.member.id },
+            f.deps.clock,
+          )
+        : null;
+    const first = await signIn(f.deps, f.bea.member.email);
+    const second = await signIn(f.deps, f.bea.member.email);
+    const closed = await f.connect(first);
+    const alsoClosed = await f.connect(second);
+    const other = await f.connect(f.ada);
+    cleanup.push(() => f.shutdown.abort());
+    const member = `/_studio/v1/admin/members/${f.bea.member.id}`;
+    let response: Response;
+    if (reset)
+      response = await f.request(`/reset/${reset.code}`, first, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ password: 'a replacement password' }),
+      });
+    else if (path === 'reset link')
+      response = await f.request(`${member}/reset`, f.ada, { method: 'POST' });
+    else
+      response = await f.request(
+        path === 'role change' ? `${member}/role` : '/_studio/v1/me/password',
+        path === 'role change' ? f.ada : first,
+        {
+          method: path === 'role change' ? 'PUT' : 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(
+            path === 'role change'
+              ? { role: 'admin' }
+              : { current: PASSWORD, next: 'a replacement password' },
+          ),
+        },
+      );
+    expect(response.status).toBe(
       {
-        method: path === 'role change' ? 'PUT' : 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(
-          path === 'role change'
-            ? { role: 'admin' }
-            : { current: PASSWORD, next: 'a replacement password' },
-        ),
-      },
+        'reset password': 303,
+        'reset link': 201,
+        'role change': 200,
+        'change password': 204,
+      }[path],
     );
-  expect(response.status).toBe(
-    {
-      'reset password': 303,
-      'reset link': 201,
-      'role change': 200,
-      'change password': 204,
-    }[path],
-  );
-  await f.store.put(chartFixture('after-revocation'));
-  await until(
-    'revoked member streams to end and survivor to receive a marker',
-    () =>
-      (closed.ended() || closed.events.length > 0) &&
-      (alsoClosed.ended() || alsoClosed.events.length > 0) &&
-      other.events.length > 0,
-  );
-  expect([
-    closed.ended(),
-    closed.events,
-    alsoClosed.ended(),
-    alsoClosed.events,
-    other.ended(),
-    other.events,
-  ]).toEqual([true, [], true, [], false, [{ id: 'after-revocation', revision: 1 }]]);
-});
+    await f.store.put(chartFixture('after-revocation'));
+    await until(
+      'revoked member streams to end and survivor to receive a marker',
+      () =>
+        (closed.ended() || closed.events.length > 0) &&
+        (alsoClosed.ended() || alsoClosed.events.length > 0) &&
+        other.events.length > 0,
+    );
+    expect([
+      closed.ended(),
+      closed.events,
+      alsoClosed.ended(),
+      alsoClosed.events,
+      other.ended(),
+      other.events,
+    ]).toEqual([true, [], true, [], false, [{ id: 'after-revocation', revision: 1 }]]);
+  },
+);

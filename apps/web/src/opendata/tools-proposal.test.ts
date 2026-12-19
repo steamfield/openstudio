@@ -224,20 +224,17 @@ describe('failures', () => {
       message: 'Free searches are used up.',
       kind: 'signupRequired',
     },
-  ])('ends the reply on $name, carrying the OpenData error as the cause', async ({
-    tool,
-    input,
-    response,
-    message,
-    kind,
-  }) => {
-    const { tools } = setup(response);
+  ])(
+    'ends the reply on $name, carrying the OpenData error as the cause',
+    async ({ tool, input, response, message, kind }) => {
+      const { tools } = setup(response);
 
-    const outcome = await toolNamed(tools, tool).run(input, live);
+      const outcome = await toolNamed(tools, tool).run(input, live);
 
-    expect(outcome).toEqual({ ok: false, message, end: true, cause: expect.any(OpenDataError) });
-    expect(((outcome as { cause: OpenDataError }).cause as OpenDataError).kind).toBe(kind);
-  });
+      expect(outcome).toEqual({ ok: false, message, end: true, cause: expect.any(OpenDataError) });
+      expect(((outcome as { cause: OpenDataError }).cause as OpenDataError).kind).toBe(kind);
+    },
+  );
 
   it('lets the model carry on after a rate limit', async () => {
     const { tools } = setup(() => json({ detail: 'Slow down.' }, { status: 429 }));
@@ -294,22 +291,25 @@ it.each([
   ['possible truncation', true, 2024, SQL],
   ['different parameters', false, 2025, SQL],
   ['different SQL', false, 2024, `${SQL} ORDER BY state`],
-] as const)('refetches for %s and imports only the final result', async (_, truncated, year, sql) => {
-  const { tools, log, proposals } = setup(async (request) =>
-    json(
-      (await request.json()).row_limit === 50
-        ? queryBody({ truncated, rows: [['Old', 10]], row_count: 1 })
-        : queryBody(),
-    ),
-  );
-  await toolNamed(tools, 'preview_query').run(PREVIEW, live);
-  await toolNamed(tools, 'propose_data').run({ ...PROPOSAL, sql, params: [year] }, live);
-  expect((await log.sent()).map(({ body }) => body)).toEqual([
-    { sql: SQL, params: [2024], row_limit: 50, response_format: 'columnar' },
-    { sql, params: [year], row_limit: 10000, response_format: 'columnar' },
-  ]);
-  expect(proposals.map((plan) => plan.imported)).toEqual([IMPORTED_RENTS]);
-});
+] as const)(
+  'refetches for %s and imports only the final result',
+  async (_, truncated, year, sql) => {
+    const { tools, log, proposals } = setup(async (request) =>
+      json(
+        (await request.json()).row_limit === 50
+          ? queryBody({ truncated, rows: [['Old', 10]], row_count: 1 })
+          : queryBody(),
+      ),
+    );
+    await toolNamed(tools, 'preview_query').run(PREVIEW, live);
+    await toolNamed(tools, 'propose_data').run({ ...PROPOSAL, sql, params: [year] }, live);
+    expect((await log.sent()).map(({ body }) => body)).toEqual([
+      { sql: SQL, params: [2024], row_limit: 50, response_format: 'columnar' },
+      { sql, params: [year], row_limit: 10000, response_format: 'columnar' },
+    ]);
+    expect(proposals.map((plan) => plan.imported)).toEqual([IMPORTED_RENTS]);
+  },
+);
 
 it('bounds wide previews at complete rows and keeps the full typed result for review', async () => {
   const rows = [

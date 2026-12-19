@@ -116,61 +116,61 @@ describe('the agents demo', () => {
   it.each([
     { width: 375, height: 812 },
     { width: 360, height: 640 },
-  ])('keeps the chart and newest wrapped entry together at $width by $height', async ({
-    width,
-    height,
-  }) => {
-    holdClock({ frames: true });
-    const screen = await renderDemo((demo) => (
-      <section aria-label="Agents" style={{ paddingBlock: 1000 }}>
-        <div className="landing-container">{demo}</div>
-      </section>
-    ));
-    await page.viewport(width, height);
-    const first = screen.jumps.getByRole('button', { name: '1', exact: true });
-    first.element().scrollIntoView({ block: 'start', behavior: 'instant' });
-    await expect
-      .element(screen.chart.getByRole('img', { name: /^Line chart showing/ }))
-      .toBeVisible();
-    const sizes = [chartCard(screen).height];
-    const offsets = [];
-    const island = screen.screen.getByRole('region', { name: 'Agents', exact: true });
-    for (let turn = 1; turn <= 5; turn += 1) {
-      await press(screen.jumps.getByRole('button', { name: String(turn), exact: true }));
-      if (turn === 1) {
-        // The waiting transcript already contains every change. Wait for the live turn
-        // to replace it before looking for the first entry, without stepping past the entry.
-        const last = newestChange(screen, TURNS.length);
-        await stepUntil(50, () => !last.query(), 'the live transcript');
-      }
-      const entry = newestChange(screen, turn);
-      // The last change stays through the turn's pause. Limit real frame waits across five turns.
-      await playToChange(entry, 125);
-      await press(screen.screen.getByRole('button', { name: 'Pause', exact: true }));
-      await expect.element(entry).toBeVisible();
-      await expectTurn(screen, turn);
-      // On the shorter phone the controls can leave the screen, but the cause stays above the plot.
+  ])(
+    'keeps the chart and newest wrapped entry together at $width by $height',
+    async ({ width, height }) => {
+      holdClock({ frames: true });
+      const screen = await renderDemo((demo) => (
+        <section aria-label="Agents" style={{ paddingBlock: 1000 }}>
+          <div className="landing-container">{demo}</div>
+        </section>
+      ));
+      await page.viewport(width, height);
+      const first = screen.jumps.getByRole('button', { name: '1', exact: true });
       first.element().scrollIntoView({ block: 'start', behavior: 'instant' });
-      if (height === 640) window.scrollBy({ top: 100, behavior: 'instant' });
       await expect
-        .poll(() => ({
-          chart: fitsViewport(
-            height === 640 ? screen.chart.element().getBoundingClientRect() : chartCard(screen),
-          ),
-          newest: fitsViewport(entry.element().getBoundingClientRect()),
-          uncut:
-            entry.element().getBoundingClientRect().top >=
-              screen.transcript.element().getBoundingClientRect().top &&
-            entry.element().getBoundingClientRect().bottom <=
-              screen.transcript.element().getBoundingClientRect().bottom,
-        }))
-        .toEqual({ chart: true, newest: true, uncut: true });
-      sizes.push(chartCard(screen).height);
-      offsets.push(chartCard(screen).top - island.element().getBoundingClientRect().top);
-    }
-    expect(sizes).toEqual(Array(6).fill(sizes[0]));
-    expect(offsets).toEqual(Array(5).fill(offsets[0]));
-  });
+        .element(screen.chart.getByRole('img', { name: /^Line chart showing/ }))
+        .toBeVisible();
+      const sizes = [chartCard(screen).height];
+      const offsets = [];
+      const island = screen.screen.getByRole('region', { name: 'Agents', exact: true });
+      for (let turn = 1; turn <= 5; turn += 1) {
+        await press(screen.jumps.getByRole('button', { name: String(turn), exact: true }));
+        if (turn === 1) {
+          // The waiting transcript already contains every change. Wait for the live turn
+          // to replace it before looking for the first entry, without stepping past the entry.
+          const last = newestChange(screen, TURNS.length);
+          await stepUntil(50, () => !last.query(), 'the live transcript');
+        }
+        const entry = newestChange(screen, turn);
+        // The last change stays through the turn's pause. Limit real frame waits across five turns.
+        await playToChange(entry, 125);
+        await press(screen.screen.getByRole('button', { name: 'Pause', exact: true }));
+        await expect.element(entry).toBeVisible();
+        await expectTurn(screen, turn);
+        // On the shorter phone the controls can leave the screen, but the cause stays above the plot.
+        first.element().scrollIntoView({ block: 'start', behavior: 'instant' });
+        if (height === 640) window.scrollBy({ top: 100, behavior: 'instant' });
+        await expect
+          .poll(() => ({
+            chart: fitsViewport(
+              height === 640 ? screen.chart.element().getBoundingClientRect() : chartCard(screen),
+            ),
+            newest: fitsViewport(entry.element().getBoundingClientRect()),
+            uncut:
+              entry.element().getBoundingClientRect().top >=
+                screen.transcript.element().getBoundingClientRect().top &&
+              entry.element().getBoundingClientRect().bottom <=
+                screen.transcript.element().getBoundingClientRect().bottom,
+          }))
+          .toEqual({ chart: true, newest: true, uncut: true });
+        sizes.push(chartCard(screen).height);
+        offsets.push(chartCard(screen).top - island.element().getBoundingClientRect().top);
+      }
+      expect(sizes).toEqual(Array(6).fill(sizes[0]));
+      expect(offsets).toEqual(Array(5).fill(offsets[0]));
+    },
+  );
 
   it('keeps the full highlighted plot height while the title request is paused', async () => {
     holdClock({ frames: true });

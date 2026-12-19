@@ -55,16 +55,21 @@ test('policy stores all settings, whole cents and null, and allows enabling with
   ).toEqual([]);
 });
 
-test.each([
-  25.555, -1, 1_000_001,
-])('invalid default weekly limit %s leaves every setting untouched', async (defaultWeeklyLimitUsd) => {
-  await invalid(
-    await f.request('/admin/assistant', 'PUT', { ...POLICY, enabled: true, defaultWeeklyLimitUsd }),
-    'defaultWeeklyLimitUsd',
-    'Enter a weekly limit in dollars, such as 25.',
-  );
-  await success(await f.request('/admin/assistant'), DEFAULTS);
-});
+test.each([25.555, -1, 1_000_001])(
+  'invalid default weekly limit %s leaves every setting untouched',
+  async (defaultWeeklyLimitUsd) => {
+    await invalid(
+      await f.request('/admin/assistant', 'PUT', {
+        ...POLICY,
+        enabled: true,
+        defaultWeeklyLimitUsd,
+      }),
+      'defaultWeeklyLimitUsd',
+      'Enter a weekly limit in dollars, such as 25.',
+    );
+    await success(await f.request('/admin/assistant'), DEFAULTS);
+  },
+);
 
 test('default model must be in the allowed list', async () => {
   await invalid(

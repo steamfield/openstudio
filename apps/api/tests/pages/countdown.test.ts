@@ -8,39 +8,42 @@ test.each([
   ['0', false, ''],
   ['901', true, 'Try again in 15:00'],
   ['not a number', false, ''],
-] as const)('countdown handles Retry-After %s without an unbounded disabled button', async (seconds, disabled, text) => {
-  const f = await pages();
-  for (let i = 0; i < 4; i++) f.deps.backoff.failed('ada@example.org');
-  const response = await f.post('/sign-in', { email: 'ada@example.org', password: PASSWORD });
-  const html = await response.text();
-  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-    .map((match) => match[1])
-    .join('\n');
-  const button = { disabled: false };
-  const countdown = { dataset: { retryAfter: seconds }, textContent: '' };
-  const timers: (() => void)[] = [];
-  runInNewContext(script, {
-    location: { hash: '' },
-    document: {
-      getElementById: (id: string) => (id === 'countdown' ? countdown : null),
-      querySelector: () => button,
-    },
-    setInterval: (callback: () => void) => {
-      timers.push(callback);
-      return 1;
-    },
-    clearInterval: () => {},
-  });
-  expect({ button, countdown }).toEqual({
-    button: { disabled },
-    countdown: { dataset: { retryAfter: seconds }, textContent: text },
-  });
-  for (let tick = 0; tick < 900; tick++) timers[0]?.();
-  expect({ button, countdown }).toEqual({
-    button: { disabled: false },
-    countdown: { dataset: { retryAfter: seconds }, textContent: '' },
-  });
-});
+] as const)(
+  'countdown handles Retry-After %s without an unbounded disabled button',
+  async (seconds, disabled, text) => {
+    const f = await pages();
+    for (let i = 0; i < 4; i++) f.deps.backoff.failed('ada@example.org');
+    const response = await f.post('/sign-in', { email: 'ada@example.org', password: PASSWORD });
+    const html = await response.text();
+    const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+      .map((match) => match[1])
+      .join('\n');
+    const button = { disabled: false };
+    const countdown = { dataset: { retryAfter: seconds }, textContent: '' };
+    const timers: (() => void)[] = [];
+    runInNewContext(script, {
+      location: { hash: '' },
+      document: {
+        getElementById: (id: string) => (id === 'countdown' ? countdown : null),
+        querySelector: () => button,
+      },
+      setInterval: (callback: () => void) => {
+        timers.push(callback);
+        return 1;
+      },
+      clearInterval: () => {},
+    });
+    expect({ button, countdown }).toEqual({
+      button: { disabled },
+      countdown: { dataset: { retryAfter: seconds }, textContent: text },
+    });
+    for (let tick = 0; tick < 900; tick++) timers[0]?.();
+    expect({ button, countdown }).toEqual({
+      button: { disabled: false },
+      countdown: { dataset: { retryAfter: seconds }, textContent: '' },
+    });
+  },
+);
 
 test('a clock moving backwards caps the page Retry-After at 900 seconds', async () => {
   const f = await pages();

@@ -24,22 +24,22 @@ function guarded() {
   return { ...fixture, app };
 }
 
-test.each([
-  'null',
-  'http://evil.example',
-])('foreign origin %s is refused before a tool runs', async (origin) => {
-  const { app, records } = guarded();
-  const response = await app.request('/mcp', {
-    method: 'POST',
-    headers: { ...MCP_HEADERS, origin, authorization: 'Bearer test-token' },
-    body,
-  });
-  expect([response.status, await response.text()]).toEqual([403, '']);
-  expect(records.filter((record) => record.event === 'mcp.tool')).toEqual([]);
-  expect([...response.headers.keys()].filter((name) => name.startsWith('access-control-'))).toEqual(
-    [],
-  );
-});
+test.each(['null', 'http://evil.example'])(
+  'foreign origin %s is refused before a tool runs',
+  async (origin) => {
+    const { app, records } = guarded();
+    const response = await app.request('/mcp', {
+      method: 'POST',
+      headers: { ...MCP_HEADERS, origin, authorization: 'Bearer test-token' },
+      body,
+    });
+    expect([response.status, await response.text()]).toEqual([403, '']);
+    expect(records.filter((record) => record.event === 'mcp.tool')).toEqual([]);
+    expect(
+      [...response.headers.keys()].filter((name) => name.startsWith('access-control-')),
+    ).toEqual([]);
+  },
+);
 
 test.each([
   ['missing', {}, '/mcp'],

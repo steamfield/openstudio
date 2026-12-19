@@ -80,20 +80,20 @@ test('draws the complete first table page from the inline document', async () =>
     .toEqual({ type: 'openstudio:height', height: Math.ceil(host.getBoundingClientRect().height) });
 });
 
-test.each([
-  '{',
-  '{"format":"other"}',
-])('keeps the fallback and logs once for broken inline JSON: %s', async (json) => {
-  const { host, script, fallback } = inline();
-  script.textContent = json;
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-  onTestFinished(() => log.mockRestore());
-  const messages = heights();
-  await boot();
-  expect([...host.childNodes]).toEqual([fallback]);
-  expect(log.mock.calls).toEqual([['OpenStudio embed:', expect.any(Error)]]);
-  await expect.poll(() => messages).toEqual([{ type: 'openstudio:height', height: 397 }]);
-});
+test.each(['{', '{"format":"other"}'])(
+  'keeps the fallback and logs once for broken inline JSON: %s',
+  async (json) => {
+    const { host, script, fallback } = inline();
+    script.textContent = json;
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => log.mockRestore());
+    const messages = heights();
+    await boot();
+    expect([...host.childNodes]).toEqual([fallback]);
+    expect(log.mock.calls).toEqual([['OpenStudio embed:', expect.any(Error)]]);
+    await expect.poll(() => messages).toEqual([{ type: 'openstudio:height', height: 397 }]);
+  },
+);
 
 test('posts the fallback height again after its image loads even when the document is broken', async () => {
   const { host, script, fallback } = inline();

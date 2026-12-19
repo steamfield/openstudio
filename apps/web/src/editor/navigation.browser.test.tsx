@@ -24,16 +24,16 @@ function chartPrefix() {
   return location.hash.split('/').slice(0, 3).join('/');
 }
 
-test.each([
-  '',
-  '#/',
-  '#/nope',
-  '#/visualize/nope',
-])('the hash "%s" opens the library', async (hash) => {
-  const studio = await renderStudio({ hash });
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
-  await expect.element(studio.getByRole('navigation', { name: 'Steps' })).not.toBeInTheDocument();
-});
+test.each(['', '#/', '#/nope', '#/visualize/nope'])(
+  'the hash "%s" opens the library',
+  async (hash) => {
+    const studio = await renderStudio({ hash });
+    await expect
+      .element(studio.getByRole('heading', { name: 'Charts', exact: true }))
+      .toBeVisible();
+    await expect.element(studio.getByRole('navigation', { name: 'Steps' })).not.toBeInTheDocument();
+  },
+);
 
 test('the Data deep link opens Data without an inspector', async () => {
   const studio = await renderStudio({ hash: '#/data' });

@@ -53,25 +53,25 @@ function stackedTable(owner: StepOwner): StudioProject {
 }
 
 describe('renameColumn', () => {
-  it.each<StepOwner>([
-    'data',
-    'columns',
-  ])('renames a stacked column inside a stack owned by %s', (owner) => {
-    const renamed = renameColumn(stackedTable(owner), 'Apple', 'Apple Inc.');
-    expect(renamed.recipe).toEqual([{ ...companies(owner), columns: ['Apple Inc.', 'Meta'] }]);
-    expect(renamed.source).toEqual([
-      { _rowId: 'r1', year: 2024, 'Apple Inc.': 10, Meta: 5 },
-      { _rowId: 'r2', year: 2025, 'Apple Inc.': 12, Meta: 6 },
-    ]);
-    expect(renamed.spec.data.map(({ year, company, revenue }) => [year, company, revenue])).toEqual(
-      [
+  it.each<StepOwner>(['data', 'columns'])(
+    'renames a stacked column inside a stack owned by %s',
+    (owner) => {
+      const renamed = renameColumn(stackedTable(owner), 'Apple', 'Apple Inc.');
+      expect(renamed.recipe).toEqual([{ ...companies(owner), columns: ['Apple Inc.', 'Meta'] }]);
+      expect(renamed.source).toEqual([
+        { _rowId: 'r1', year: 2024, 'Apple Inc.': 10, Meta: 5 },
+        { _rowId: 'r2', year: 2025, 'Apple Inc.': 12, Meta: 6 },
+      ]);
+      expect(
+        renamed.spec.data.map(({ year, company, revenue }) => [year, company, revenue]),
+      ).toEqual([
         [2024, 'Apple Inc.', 10],
         [2024, 'Meta', 5],
         [2025, 'Apple Inc.', 12],
         [2025, 'Meta', 6],
-      ],
-    );
-  });
+      ]);
+    },
+  );
 });
 
 describe('renameColumn with a filter on the stack’s key', () => {

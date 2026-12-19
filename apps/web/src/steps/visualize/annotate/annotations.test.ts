@@ -14,17 +14,16 @@ import {
 const blank: AnnotationDraft = { kind: 'refline', axis: 'y', x: '', y: '', text: 'Target' };
 
 describe('annotations', () => {
-  it.each([
-    'line',
-    'bar',
-    'donut',
-  ] as const)('chooses a placement axis and hint word for %s', (type) => {
-    const chart = chartOf(chartProject(type, { refine: 0 }).spec);
-    if (!chart) throw new Error('Expected chart');
-    expect(placementAxis(chart)).toBe(type === 'donut' ? null : 'x');
-    expect(placementAxis(chart)).toBe(type === 'donut' ? null : 'x');
-    expect(placementWords(chart)).toBe(type === 'line' ? 'years' : 'chart');
-  });
+  it.each(['line', 'bar', 'donut'] as const)(
+    'chooses a placement axis and hint word for %s',
+    (type) => {
+      const chart = chartOf(chartProject(type, { refine: 0 }).spec);
+      if (!chart) throw new Error('Expected chart');
+      expect(placementAxis(chart)).toBe(type === 'donut' ? null : 'x');
+      expect(placementAxis(chart)).toBe(type === 'donut' ? null : 'x');
+      expect(placementWords(chart)).toBe(type === 'line' ? 'years' : 'chart');
+    },
+  );
   it('offers Text, Range and Line', () => {
     expect(ANNOTATION_KIND_OPTIONS.map((option) => [option.value, option.label])).toEqual([
       ['text', 'Text'],

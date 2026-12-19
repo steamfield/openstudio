@@ -37,36 +37,36 @@ function io(network: typeof fetch = fetch) {
   };
 }
 
-test.each([
-  false,
-  true,
-])('offline backup and restore report exact output, database present=%s', async (accounts) => {
-  const { folder, store } = await fixture();
-  if (accounts) await diskAccounts(folder);
-  await store.put({ meta: { id: 'one' }, body: chart() });
-  const output = io();
-  expect(await runBackupCommand(['backup', folder], {}, output)).toBe(0);
-  const path = join(folder, 'backups', STAMP);
-  expect(output.output()).toEqual({
-    stdout: [
-      `Backed up 1 chart to ${path}`,
-      `Restore it with: openstudio restore ${path} <empty folder>`,
-    ],
-    stderr: [],
-  });
-  expect((await readManifest(path))?.schema).toBe(accounts ? MIGRATIONS.length : null);
-  expect((await files(path)).filter((name) => name.includes('server.db'))).toEqual(
-    accounts ? ['.openstudio/server.db'] : [],
-  );
-  const target = join(await temp(), 'restored');
-  const restored = io();
-  expect(await runBackupCommand(['restore', path, target], {}, restored)).toBe(0);
-  expect(restored.output()).toEqual({
-    stdout: [`Restored 1 chart to ${target}`, `Start it with: openstudio local ${target}`],
-    stderr: [],
-  });
-  expect((await files(folder)).filter((name) => name === '.openstudio/lock')).toEqual([]);
-});
+test.each([false, true])(
+  'offline backup and restore report exact output, database present=%s',
+  async (accounts) => {
+    const { folder, store } = await fixture();
+    if (accounts) await diskAccounts(folder);
+    await store.put({ meta: { id: 'one' }, body: chart() });
+    const output = io();
+    expect(await runBackupCommand(['backup', folder], {}, output)).toBe(0);
+    const path = join(folder, 'backups', STAMP);
+    expect(output.output()).toEqual({
+      stdout: [
+        `Backed up 1 chart to ${path}`,
+        `Restore it with: openstudio restore ${path} <empty folder>`,
+      ],
+      stderr: [],
+    });
+    expect((await readManifest(path))?.schema).toBe(accounts ? MIGRATIONS.length : null);
+    expect((await files(path)).filter((name) => name.includes('server.db'))).toEqual(
+      accounts ? ['.openstudio/server.db'] : [],
+    );
+    const target = join(await temp(), 'restored');
+    const restored = io();
+    expect(await runBackupCommand(['restore', path, target], {}, restored)).toBe(0);
+    expect(restored.output()).toEqual({
+      stdout: [`Restored 1 chart to ${target}`, `Start it with: openstudio local ${target}`],
+      stderr: [],
+    });
+    expect((await files(folder)).filter((name) => name === '.openstudio/lock')).toEqual([]);
+  },
+);
 
 test.each([
   { args: ['backup', 'a', 'b'], message: 'Use openstudio backup [folder].' },
@@ -112,85 +112,84 @@ test('offline backup validates relative and charts destinations and releases its
   }
 });
 
-test.each([
-  'missing',
-  'malformed',
-  'wrong-shape',
-])('locked folder with %s backup credentials reports unsupported server', async (kind) => {
-  const folder = await temp();
-  const lock = await takeFolderLock(folder, {
-    pid: process.pid + 1,
-    hostname: hostname(),
-    isRunning: () => true,
-  });
-  try {
-    if (kind !== 'missing')
+test.each(['missing', 'malformed', 'wrong-shape'])(
+  'locked folder with %s backup credentials reports unsupported server',
+  async (kind) => {
+    const folder = await temp();
+    const lock = await takeFolderLock(folder, {
+      pid: process.pid + 1,
+      hostname: hostname(),
+      isRunning: () => true,
+    });
+    try {
+      if (kind !== 'missing')
+        await fs.writeFile(
+          join(folder, '.openstudio/backup-key'),
+          kind === 'malformed' ? '{' : '{"key":3}',
+        );
+      const output = io();
+      expect(await runBackupCommand(['backup', folder], {}, output)).toBe(1);
+      expect(output.output()).toEqual({
+        stdout: [],
+        stderr: [
+          `The server using ${folder} doesn't take backups while it runs. Stop it, then run openstudio backup again.`,
+        ],
+      });
+    } finally {
+      await lock.release();
+    }
+  },
+);
+
+test.each(['network', 'envelope'])(
+  'locked server %s failure prints its corrective sentence',
+  async (kind) => {
+    const folder = await temp();
+    const lock = await takeFolderLock(folder, {
+      pid: process.pid + 1,
+      hostname: hostname(),
+      isRunning: () => true,
+    });
+    const listener = upstream({
+      method: 'POST',
+      url: '/_studio/v1/backups',
+      respond: () =>
+        Response.json(
+          {
+            error: {
+              code: 'backup_running',
+              message: 'A backup is already running. Wait for it to finish.',
+              requestId: 'test',
+            },
+          },
+          { status: 409 },
+        ),
+    }).listen();
+    const url = listener.url.origin;
+    try {
       await fs.writeFile(
         join(folder, '.openstudio/backup-key'),
-        kind === 'malformed' ? '{' : '{"key":3}',
+        JSON.stringify({ url, origin: url, key: 'private' }),
       );
-    const output = io();
-    expect(await runBackupCommand(['backup', folder], {}, output)).toBe(1);
-    expect(output.output()).toEqual({
-      stdout: [],
-      stderr: [
-        `The server using ${folder} doesn't take backups while it runs. Stop it, then run openstudio backup again.`,
-      ],
-    });
-  } finally {
-    await lock.release();
-  }
-});
-
-test.each([
-  'network',
-  'envelope',
-])('locked server %s failure prints its corrective sentence', async (kind) => {
-  const folder = await temp();
-  const lock = await takeFolderLock(folder, {
-    pid: process.pid + 1,
-    hostname: hostname(),
-    isRunning: () => true,
-  });
-  const listener = upstream({
-    method: 'POST',
-    url: '/_studio/v1/backups',
-    respond: () =>
-      Response.json(
-        {
-          error: {
-            code: 'backup_running',
-            message: 'A backup is already running. Wait for it to finish.',
-            requestId: 'test',
-          },
-        },
-        { status: 409 },
-      ),
-  }).listen();
-  const url = listener.url.origin;
-  try {
-    await fs.writeFile(
-      join(folder, '.openstudio/backup-key'),
-      JSON.stringify({ url, origin: url, key: 'private' }),
-    );
-    if (kind === 'network') await listener.stop(true);
-    const output = io();
-    expect(
-      await runBackupCommand(['backup', folder], { OPENSTUDIO_BACKUP_DIR: 'relative' }, output),
-    ).toBe(1);
-    expect(output.output()).toEqual({
-      stdout: [],
-      stderr: [
-        kind === 'network'
-          ? `Could not reach the server using ${folder} at ${url}. Check that it is running, or stop it and run openstudio backup again.`
-          : 'A backup is already running. Wait for it to finish.',
-      ],
-    });
-  } finally {
-    await listener.stop(true);
-    await lock.release();
-  }
-});
+      if (kind === 'network') await listener.stop(true);
+      const output = io();
+      expect(
+        await runBackupCommand(['backup', folder], { OPENSTUDIO_BACKUP_DIR: 'relative' }, output),
+      ).toBe(1);
+      expect(output.output()).toEqual({
+        stdout: [],
+        stderr: [
+          kind === 'network'
+            ? `Could not reach the server using ${folder} at ${url}. Check that it is running, or stop it and run openstudio backup again.`
+            : 'A backup is already running. Wait for it to finish.',
+        ],
+      });
+    } finally {
+      await listener.stop(true);
+      await lock.release();
+    }
+  },
+);
 
 test('backup refuses a missing chart folder without creating it', async () => {
   const parent = await temp();
@@ -204,54 +203,54 @@ test('backup refuses a missing chart folder without creating it', async () => {
   expect(await fs.readdir(parent)).toEqual([]);
 });
 
-test.each([
-  'backup',
-  'restore',
-])('%s refuses flags with its own usage sentence', async (command) => {
-  const output = io();
-  const args =
-    command === 'backup' ? ['backup', '--no-open'] : ['restore', 'snapshot', '--no-open'];
-  expect(await runBackupCommand(args, { HOME: await temp() }, output)).toBe(1);
-  expect(output.output()).toEqual({
-    stdout: [],
-    stderr: [
-      command === 'backup'
-        ? 'Use openstudio backup [folder].'
-        : 'Use openstudio restore <backup folder> <new folder>.',
-    ],
-  });
-});
-
-test.each([
-  'backup',
-  'restore',
-])('%s refuses a lock from another host without replacing it', async (command) => {
-  const { backups } = await fixture();
-  const snapshot = await backups.take();
-  const folder = await temp();
-  const lock = await takeFolderLock(folder, {
-    pid: 101,
-    hostname: 'container-host',
-    isRunning: () => false,
-  });
-  const lockPath = join(folder, '.openstudio/lock');
-  const previous = await fs.readFile(lockPath, 'utf8');
-  try {
+test.each(['backup', 'restore'])(
+  '%s refuses flags with its own usage sentence',
+  async (command) => {
     const output = io();
-    const args = command === 'backup' ? ['backup', folder] : ['restore', snapshot.path, folder];
-    expect(await runBackupCommand(args, {}, output)).toBe(1);
+    const args =
+      command === 'backup' ? ['backup', '--no-open'] : ['restore', 'snapshot', '--no-open'];
+    expect(await runBackupCommand(args, { HOME: await temp() }, output)).toBe(1);
     expect(output.output()).toEqual({
       stdout: [],
       stderr: [
-        `The server using ${folder} runs on another host (container-host). Run this command where the server runs. For Docker, run: docker compose exec openstudio bun /app/main.js backup /data`,
+        command === 'backup'
+          ? 'Use openstudio backup [folder].'
+          : 'Use openstudio restore <backup folder> <new folder>.',
       ],
     });
-    expect(await fs.readFile(lockPath, 'utf8')).toBe(previous);
-    expect(await files(folder)).toEqual(['.openstudio/lock']);
-  } finally {
-    await lock.release();
-  }
-});
+  },
+);
+
+test.each(['backup', 'restore'])(
+  '%s refuses a lock from another host without replacing it',
+  async (command) => {
+    const { backups } = await fixture();
+    const snapshot = await backups.take();
+    const folder = await temp();
+    const lock = await takeFolderLock(folder, {
+      pid: 101,
+      hostname: 'container-host',
+      isRunning: () => false,
+    });
+    const lockPath = join(folder, '.openstudio/lock');
+    const previous = await fs.readFile(lockPath, 'utf8');
+    try {
+      const output = io();
+      const args = command === 'backup' ? ['backup', folder] : ['restore', snapshot.path, folder];
+      expect(await runBackupCommand(args, {}, output)).toBe(1);
+      expect(output.output()).toEqual({
+        stdout: [],
+        stderr: [
+          `The server using ${folder} runs on another host (container-host). Run this command where the server runs. For Docker, run: docker compose exec openstudio bun /app/main.js backup /data`,
+        ],
+      });
+      expect(await fs.readFile(lockPath, 'utf8')).toBe(previous);
+      expect(await files(folder)).toEqual(['.openstudio/lock']);
+    } finally {
+      await lock.release();
+    }
+  },
+);
 
 test('server lock policy still reclaims another hostname when no command policy is requested', async () => {
   const folder = await temp();

@@ -88,32 +88,31 @@ test.each([
   });
 });
 
-test.each([
-  'open',
-  'read',
-  'write',
-])('unavailable session storage (%s) leaves the import failure for local recovery', (failure) => {
-  prepare();
-  let page = 'current editor';
-  const denied = () => {
-    throw new DOMException('Storage is disabled', 'SecurityError');
-  };
-  reloadAfterPreloadError(
-    () => {
-      if (failure === 'open') return denied();
-      return {
-        getItem: failure === 'read' ? denied : sessionStorage.getItem.bind(sessionStorage),
-        setItem: failure === 'write' ? denied : sessionStorage.setItem.bind(sessionStorage),
-      };
-    },
-    () => {
-      page = 'reloaded editor';
-    },
-    () => true,
-    () => NOW,
-  );
-  expect({ page, guard: sessionStorage.getItem(FLAG) }).toEqual({
-    page: 'current editor',
-    guard: null,
-  });
-});
+test.each(['open', 'read', 'write'])(
+  'unavailable session storage (%s) leaves the import failure for local recovery',
+  (failure) => {
+    prepare();
+    let page = 'current editor';
+    const denied = () => {
+      throw new DOMException('Storage is disabled', 'SecurityError');
+    };
+    reloadAfterPreloadError(
+      () => {
+        if (failure === 'open') return denied();
+        return {
+          getItem: failure === 'read' ? denied : sessionStorage.getItem.bind(sessionStorage),
+          setItem: failure === 'write' ? denied : sessionStorage.setItem.bind(sessionStorage),
+        };
+      },
+      () => {
+        page = 'reloaded editor';
+      },
+      () => true,
+      () => NOW,
+    );
+    expect({ page, guard: sessionStorage.getItem(FLAG) }).toEqual({
+      page: 'current editor',
+      guard: null,
+    });
+  },
+);

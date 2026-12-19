@@ -2,6 +2,7 @@
 import { createElement, useId } from 'react';
 import type { GalleryTypeId } from '../../lib/studio-data';
 import './editor-look.css';
+
 type ThumbnailKind = GalleryTypeId | 'map' | 'arc';
 interface Shape {
   d: string;

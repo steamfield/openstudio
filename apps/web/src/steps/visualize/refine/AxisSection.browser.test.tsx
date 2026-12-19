@@ -118,31 +118,31 @@ test.each([
   await expect.element(max).not.toHaveAttribute('aria-invalid', 'true');
   await expect.element(min).not.toHaveAttribute('aria-invalid', 'true');
 });
-test.each([
-  'minimum',
-  'maximum',
-] as const)('clearing a log range sibling keeps the invalid %s marked', async (end) => {
-  const project = authored('line', (chart) => {
-    if (chart.encoding.y) chart.encoding.y.scale = { type: 'log', domainMin: 20, domainMax: 700 };
-  });
-  const studio = await renderStudio({ project });
-  const before = await readChartDocument(studio);
-  const other = end === 'minimum' ? 'maximum' : 'minimum';
-  const invalid = studio.getByRole('textbox', { name: `Range ${end}`, exact: true });
-  const valid = studio.getByRole('textbox', { name: `Range ${other}`, exact: true });
-  await typeNumber(studio, `Range ${end}`, '0');
-  await expect.element(invalid).toHaveAttribute('aria-invalid', 'true');
-  await typeNumber(studio, `Range ${other}`, '');
-  await expect.element(invalid).toHaveAttribute('aria-invalid', 'true');
-  await expect.element(valid).not.toHaveAttribute('aria-invalid', 'true');
-  await expect.element(invalid).toHaveValue('0');
-  await expect.element(valid).toHaveValue('');
-  expect(await readChartDocument(studio)).toEqual(before);
-  await typeNumber(studio, `Range ${end}`, end === 'minimum' ? '20' : '700');
-  await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
-  await expect.element(invalid).not.toHaveAttribute('aria-invalid', 'true');
-  await expect.element(valid).not.toHaveAttribute('aria-invalid', 'true');
-});
+test.each(['minimum', 'maximum'] as const)(
+  'clearing a log range sibling keeps the invalid %s marked',
+  async (end) => {
+    const project = authored('line', (chart) => {
+      if (chart.encoding.y) chart.encoding.y.scale = { type: 'log', domainMin: 20, domainMax: 700 };
+    });
+    const studio = await renderStudio({ project });
+    const before = await readChartDocument(studio);
+    const other = end === 'minimum' ? 'maximum' : 'minimum';
+    const invalid = studio.getByRole('textbox', { name: `Range ${end}`, exact: true });
+    const valid = studio.getByRole('textbox', { name: `Range ${other}`, exact: true });
+    await typeNumber(studio, `Range ${end}`, '0');
+    await expect.element(invalid).toHaveAttribute('aria-invalid', 'true');
+    await typeNumber(studio, `Range ${other}`, '');
+    await expect.element(invalid).toHaveAttribute('aria-invalid', 'true');
+    await expect.element(valid).not.toHaveAttribute('aria-invalid', 'true');
+    await expect.element(invalid).toHaveValue('0');
+    await expect.element(valid).toHaveValue('');
+    expect(await readChartDocument(studio)).toEqual(before);
+    await typeNumber(studio, `Range ${end}`, end === 'minimum' ? '20' : '700');
+    await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
+    await expect.element(invalid).not.toHaveAttribute('aria-invalid', 'true');
+    await expect.element(valid).not.toHaveAttribute('aria-invalid', 'true');
+  },
+);
 test('ticks and grid choices apply exact labels and automatic clears the authored grid', async () => {
   const studio = await renderStudio();
   await expect
@@ -287,23 +287,26 @@ describe('axis drafts recover from invalid input', () => {
   test.each([
     ['Number format', ',.0f', '.1%%'],
     ['Date format', '%Y', '%K%%'],
-  ])('restoring the saved %s clears its refusal without adding history', async (label, saved, invalid) => {
-    const studio = await renderStudio();
-    const before = await readChartDocument(studio);
-    if (label === 'Number format')
-      await studio.getByRole('button', { name: 'Write a custom format', exact: true }).click();
-    else await select(studio, /Date labels/, 'Custom format');
-    const format = studio.getByRole('textbox', { name: label, exact: true });
-    await format.fill(invalid);
-    await studio.userEvent.keyboard('{Enter}');
-    await expect.element(studio.getByRole('alert')).toBeVisible();
-    await format.fill(saved);
-    await studio.userEvent.keyboard('{Enter}');
-    await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
-    await expect.element(format).toHaveValue(saved);
-    await expectUndo(studio, 'Nothing to undo');
-    expect(await readChartDocument(studio)).toEqual(before);
-  });
+  ])(
+    'restoring the saved %s clears its refusal without adding history',
+    async (label, saved, invalid) => {
+      const studio = await renderStudio();
+      const before = await readChartDocument(studio);
+      if (label === 'Number format')
+        await studio.getByRole('button', { name: 'Write a custom format', exact: true }).click();
+      else await select(studio, /Date labels/, 'Custom format');
+      const format = studio.getByRole('textbox', { name: label, exact: true });
+      await format.fill(invalid);
+      await studio.userEvent.keyboard('{Enter}');
+      await expect.element(studio.getByRole('alert')).toBeVisible();
+      await format.fill(saved);
+      await studio.userEvent.keyboard('{Enter}');
+      await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
+      await expect.element(format).toHaveValue(saved);
+      await expectUndo(studio, 'Nothing to undo');
+      expect(await readChartDocument(studio)).toEqual(before);
+    },
+  );
 
   test('an empty custom number format returns to the automatic builder on Enter', async () => {
     const studio = await renderStudio();

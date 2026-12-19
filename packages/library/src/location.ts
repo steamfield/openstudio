@@ -14,9 +14,7 @@ export interface ServerTag {
 
 /** The location where the chart library persists its projects. */
 export type StoreLocation =
-  | { kind: 'browser' }
-  | { kind: 'folder'; path: string }
-  | { kind: 'server'; host: string };
+  { kind: 'browser' } | { kind: 'folder'; path: string } | { kind: 'server'; host: string };
 
 /** Whether charts live behind a server (a local folder or an accounts-mode server). */
 export function served(location: StoreLocation): boolean {

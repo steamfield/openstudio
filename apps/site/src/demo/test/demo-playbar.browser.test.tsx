@@ -308,22 +308,22 @@ test('keeps short text and its caret visible when its label is long', async () =
   expect(caretAfter(text).right).toBeLessThanOrEqual(bar().element().getBoundingClientRect().right);
 });
 
-test.each([
-  false,
-  true,
-])('keeps its height and pointer-sized control as captions change (coarse: %s)', async (coarse) => {
-  await setup(coarse);
-  const screen = await render(<Fixture />);
-  screen.container.style.width = '320px';
-  await expect.element(bar()).toBeVisible();
-  const height = bar().element().getBoundingClientRect().height;
-  expect(
-    bar().getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height,
-  ).toBe(coarse ? 44 : 32);
-  await reach('Revenue');
-  expect(bar().element().getBoundingClientRect().height).toBe(height);
-  expect(bar().element().scrollWidth).toBeLessThanOrEqual(bar().element().clientWidth);
-});
+test.each([false, true])(
+  'keeps its height and pointer-sized control as captions change (coarse: %s)',
+  async (coarse) => {
+    await setup(coarse);
+    const screen = await render(<Fixture />);
+    screen.container.style.width = '320px';
+    await expect.element(bar()).toBeVisible();
+    const height = bar().element().getBoundingClientRect().height;
+    expect(
+      bar().getByRole('button', { name: 'Pause demo' }).element().getBoundingClientRect().height,
+    ).toBe(coarse ? 44 : 32);
+    await reach('Revenue');
+    expect(bar().element().getBoundingClientRect().height).toBe(height);
+    expect(bar().element().scrollWidth).toBeLessThanOrEqual(bar().element().clientWidth);
+  },
+);
 
 test.each([false, true])('sticks within its chart block (grid: %s)', async (grid) => {
   await setup();

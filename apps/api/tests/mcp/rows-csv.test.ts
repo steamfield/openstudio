@@ -18,26 +18,24 @@ test('rows CSV quotes every heading, escapes delimiters and preserves sparse sca
   );
 });
 
-test.each([
-  [{}],
-  [[]],
-  [new Date(0)],
-])('rows CSV refuses a non-scalar cell %j with one typed message', (cell) => {
-  expect(() => rowsText([{ value: cell }])).toThrow(ImportRefusedError);
-  expect(() => rowsText([{ value: cell }])).toThrow(
-    new ImportRefusedError('Row values must be text, finite numbers, booleans or null.'),
-  );
-});
+test.each([[{}], [[]], [new Date(0)]])(
+  'rows CSV refuses a non-scalar cell %j with one typed message',
+  (cell) => {
+    expect(() => rowsText([{ value: cell }])).toThrow(ImportRefusedError);
+    expect(() => rowsText([{ value: cell }])).toThrow(
+      new ImportRefusedError('Row values must be text, finite numbers, booleans or null.'),
+    );
+  },
+);
 
-test.each([
-  Number.NaN,
-  Number.POSITIVE_INFINITY,
-  Number.NEGATIVE_INFINITY,
-])('rows CSV refuses the non-finite number %p with one typed message', (value) => {
-  expect(() => rowsText([{ value }])).toThrow(
-    new ImportRefusedError('Row values must be text, finite numbers, booleans or null.'),
-  );
-});
+test.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+  'rows CSV refuses the non-finite number %p with one typed message',
+  (value) => {
+    expect(() => rowsText([{ value }])).toThrow(
+      new ImportRefusedError('Row values must be text, finite numbers, booleans or null.'),
+    );
+  },
+);
 
 test.each([
   [[], 'array rows'],

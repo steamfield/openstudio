@@ -20,12 +20,7 @@ export function openDataApiUrl(): string {
 
 /** Why an OpenData request failed. */
 export type OpenDataErrorKind =
-  | 'signupRequired'
-  | 'rateLimit'
-  | 'auth'
-  | 'refused'
-  | 'unavailable'
-  | 'network';
+  'signupRequired' | 'rateLimit' | 'auth' | 'refused' | 'unavailable' | 'network';
 
 /** An expected OpenData failure, with a message written to be shown or handed to the model. */
 export class OpenDataError extends Error {

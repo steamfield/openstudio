@@ -31,33 +31,33 @@ test('two numeric axes keep the horizontal values used by the existing label exa
   expect(labelValues(sample('point'))).toEqual([20, 30, 40]);
 });
 
-test.each([
-  'bar',
-  'donut',
-])('%s examples skip blank and non-finite cells from the first row onward', (type) => {
-  const data = [null, '', '12', Number.NaN, Number.POSITIVE_INFINITY, 20, null, 30].map(
-    (value, index) => ({ value, category: String(index) }),
-  );
-  const chart: ChartSpec =
-    type === 'donut'
-      ? /* Inference needs the original channels before the gallery assigns fields. */ {
-          mark: 'arc',
-          encoding: {
-            theta: { field: 'value', type: 'quantitative' },
-            color: { field: 'category', type: 'nominal' },
-          },
-          data,
-        }
-      : /* Inference needs the original channels before the gallery assigns fields. */ {
-          mark: 'bar',
-          encoding: {
-            x: { field: 'value', type: 'quantitative' },
-            y: { field: 'category', type: 'nominal' },
-          },
-          data,
-        };
-  expect(labelValues(chart)).toEqual(type === 'donut' ? [0.4, 0.6] : [20, 30]);
-});
+test.each(['bar', 'donut'])(
+  '%s examples skip blank and non-finite cells from the first row onward',
+  (type) => {
+    const data = [null, '', '12', Number.NaN, Number.POSITIVE_INFINITY, 20, null, 30].map(
+      (value, index) => ({ value, category: String(index) }),
+    );
+    const chart: ChartSpec =
+      type === 'donut'
+        ? /* Inference needs the original channels before the gallery assigns fields. */ {
+            mark: 'arc',
+            encoding: {
+              theta: { field: 'value', type: 'quantitative' },
+              color: { field: 'category', type: 'nominal' },
+            },
+            data,
+          }
+        : /* Inference needs the original channels before the gallery assigns fields. */ {
+            mark: 'bar',
+            encoding: {
+              x: { field: 'value', type: 'quantitative' },
+              y: { field: 'category', type: 'nominal' },
+            },
+            data,
+          };
+    expect(labelValues(chart)).toEqual(type === 'donut' ? [0.4, 0.6] : [20, 30]);
+  },
+);
 
 test('percent stacks keep each finite value aligned with its category after gaps', () => {
   // Inference needs the original channels before the gallery assigns fields.
@@ -80,32 +80,31 @@ test('percent stacks keep each finite value aligned with its category after gaps
   expect(labelValues(chart)).toEqual([0.4, 0.3, 0.6, 0.7]);
 });
 
-test.each([
-  'column',
-  'row',
-  'facet',
-] as const)('percent bars normalize each category and %s group', (facet) => {
-  // Inference needs the original channels before the gallery assigns fields.
-  const chart: ChartSpec = {
-    ...sample('bar'),
-    mark: 'bar',
-    encoding: {
-      x: { field: 'value', type: 'quantitative', stack: 'normalize' },
-      y: { field: 'category', type: 'nominal' },
-      color: { field: 'series', type: 'nominal' },
-      [facet]: { field: 'panel', type: 'nominal' },
-    },
-    data: dataTable([
-      { category: 'A', panel: 'North', series: 'One', value: 20 },
-      { category: 'A', panel: 'North', series: 'Two', value: 30 },
-      { category: 'A', panel: 'South', series: 'One', value: 30 },
-      { category: 'A', panel: 'South', series: 'Two', value: 70 },
-      { category: 'B', panel: 'North', series: 'One', value: 10 },
-      { category: 'B', panel: 'North', series: 'Two', value: 30 },
-    ]).rows,
-  };
-  expect(labelValues(chart)).toEqual([0.4, 0.6, 0.3, 0.7, 0.25, 0.75]);
-});
+test.each(['column', 'row', 'facet'] as const)(
+  'percent bars normalize each category and %s group',
+  (facet) => {
+    // Inference needs the original channels before the gallery assigns fields.
+    const chart: ChartSpec = {
+      ...sample('bar'),
+      mark: 'bar',
+      encoding: {
+        x: { field: 'value', type: 'quantitative', stack: 'normalize' },
+        y: { field: 'category', type: 'nominal' },
+        color: { field: 'series', type: 'nominal' },
+        [facet]: { field: 'panel', type: 'nominal' },
+      },
+      data: dataTable([
+        { category: 'A', panel: 'North', series: 'One', value: 20 },
+        { category: 'A', panel: 'North', series: 'Two', value: 30 },
+        { category: 'A', panel: 'South', series: 'One', value: 30 },
+        { category: 'A', panel: 'South', series: 'Two', value: 70 },
+        { category: 'B', panel: 'North', series: 'One', value: 10 },
+        { category: 'B', panel: 'North', series: 'Two', value: 30 },
+      ]).rows,
+    };
+    expect(labelValues(chart)).toEqual([0.4, 0.6, 0.3, 0.7, 0.25, 0.75]);
+  },
+);
 
 test('donuts use shares by default and raw values for an authored number format', () => {
   const chart = sample('donut');

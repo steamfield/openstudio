@@ -45,18 +45,18 @@ describe('Anthropic streamed messages', () => {
     input: { field: 'title', value: 'Quarterly Revenue' },
   };
   const usage = { type: 'usage', inputTokens: 120, outputTokens: 48 };
-  it.each([
-    'tool-call-thinking.json',
-    'acceptance-malformed-line.json',
-  ])('assembles split arguments and retains the signed thinking block: %s', async (name) => {
-    fixture(`anthropic/${name}`);
-    const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
-    expectTurn(await collect(client, signal())).toEqual([
-      tool,
-      usage,
-      { type: 'done', stop: 'toolCalls', native: { provider: 'anthropic', message: signed } },
-    ]);
-  });
+  it.each(['tool-call-thinking.json', 'acceptance-malformed-line.json'])(
+    'assembles split arguments and retains the signed thinking block: %s',
+    async (name) => {
+      fixture(`anthropic/${name}`);
+      const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
+      expectTurn(await collect(client, signal())).toEqual([
+        tool,
+        usage,
+        { type: 'done', stop: 'toolCalls', native: { provider: 'anthropic', message: signed } },
+      ]);
+    },
+  );
 
   it('assembles the signed turn from a stream cut every 7 characters, mid-line and mid-frame', async () => {
     const size = 7;
@@ -233,7 +233,7 @@ it('answers both Anthropic parallel calls in one user message in order, marking 
   const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
   const first = await collect(client, signal());
   const done = first.at(-1);
-  if (!done || done.type !== 'done') throw new Error('Expected completed turn');
+  if (done?.type !== 'done') throw new Error('Expected completed turn');
   expectTurn(first).toEqual([
     {
       type: 'toolCall',

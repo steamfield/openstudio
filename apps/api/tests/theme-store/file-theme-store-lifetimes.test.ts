@@ -7,43 +7,43 @@ import { folders, record } from './fixtures';
 
 const fixture = folders();
 
-test.each([
-  'ENOSPC',
-  'EDQUOT',
-])('keeps the body, index and font intact on %s during a body write', async (code) => {
-  const folder = await fixture.temp();
-  let fail = false;
-  const failure = Object.assign(new Error('disk quota reached'), { code });
-  const store = await fixture.open(folder, {
-    fs: {
-      ...fs,
-      writeFile: async (path, data, options) => {
-        if (fail && String(path).includes('herald.theme.json-')) {
-          await fs.writeFile(path, 'partial', options);
-          throw failure;
-        }
-        return fs.writeFile(path, data, options);
+test.each(['ENOSPC', 'EDQUOT'])(
+  'keeps the body, index and font intact on %s during a body write',
+  async (code) => {
+    const folder = await fixture.temp();
+    let fail = false;
+    const failure = Object.assign(new Error('disk quota reached'), { code });
+    const store = await fixture.open(folder, {
+      fs: {
+        ...fs,
+        writeFile: async (path, data, options) => {
+          if (fail && String(path).includes('herald.theme.json-')) {
+            await fs.writeFile(path, 'partial', options);
+            throw failure;
+          }
+          return fs.writeFile(path, data, options);
+        },
       },
-    },
-  });
-  const id = await store.putAsset(new Blob(['abc']));
-  const input = record('herald', [id]);
-  const meta = await store.put(input);
-  const index = await fs.readFile(join(folder, '.openstudio/themes.json'), 'utf8');
-  fail = true;
-  const saving = store.put(record('herald', [], 'Replacement'), { expectedRevision: 1 });
-  await expect(saving).rejects.toEqual(
-    new StoreFullError('The chart folder is full. Free some space and try again.', {
-      cause: failure,
-    }),
-  );
-  expect(await store.get('herald')).toEqual({ meta, body: input.body });
-  expect(await fs.readFile(join(folder, '.openstudio/themes.json'), 'utf8')).toBe(index);
-  expect(await (await store.getAsset(id))?.text()).toBe('abc');
-  expect(await fs.readdir(join(folder, '.openstudio/tmp'))).toEqual([]);
-  fail = false;
-  expect(await store.put(input, { expectedRevision: 1 })).toEqual({ ...meta, revision: 2 });
-});
+    });
+    const id = await store.putAsset(new Blob(['abc']));
+    const input = record('herald', [id]);
+    const meta = await store.put(input);
+    const index = await fs.readFile(join(folder, '.openstudio/themes.json'), 'utf8');
+    fail = true;
+    const saving = store.put(record('herald', [], 'Replacement'), { expectedRevision: 1 });
+    await expect(saving).rejects.toEqual(
+      new StoreFullError('The chart folder is full. Free some space and try again.', {
+        cause: failure,
+      }),
+    );
+    expect(await store.get('herald')).toEqual({ meta, body: input.body });
+    expect(await fs.readFile(join(folder, '.openstudio/themes.json'), 'utf8')).toBe(index);
+    expect(await (await store.getAsset(id))?.text()).toBe('abc');
+    expect(await fs.readdir(join(folder, '.openstudio/tmp'))).toEqual([]);
+    fail = false;
+    expect(await store.put(input, { expectedRevision: 1 })).toEqual({ ...meta, revision: 2 });
+  },
+);
 
 test('propagates unexpected filesystem errors without changing the earlier body', async () => {
   const folder = await fixture.temp();

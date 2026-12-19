@@ -12,47 +12,47 @@ import { textOf } from '../helpers/mcp-results';
 import { tempFolder } from '../helpers/temp-folder';
 import { clean, createdResult, csv, normalizeIdentities } from './chart-tools.test-support';
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s creates a suggested chart and applies its title', async (era) => {
-  const { client, context, store } = await mcpClient({ era, newId: () => 'chart-1' });
-  try {
-    let project = newChartFromText(csv);
-    for (const call of [
-      { name: 'chartType.applyFirstSuggestion', input: {} },
-      { name: 'document.rename', input: { title: 'Annual value' } },
-    ] as const) {
-      const result = applyOperation(project, call, context);
-      if (!result.ok) throw new Error(result.message);
-      project = result.project;
+test.each(['modern', 'legacy'] as const)(
+  '%s creates a suggested chart and applies its title',
+  async (era) => {
+    const { client, context, store } = await mcpClient({ era, newId: () => 'chart-1' });
+    try {
+      let project = newChartFromText(csv);
+      for (const call of [
+        { name: 'chartType.applyFirstSuggestion', input: {} },
+        { name: 'document.rename', input: { title: 'Annual value' } },
+      ] as const) {
+        const result = applyOperation(project, call, context);
+        if (!result.ok) throw new Error(result.message);
+        project = result.project;
+      }
+      const result = await client.callTool({
+        name: 'create_chart',
+        arguments: { csv, title: 'Annual value', image: false },
+      });
+      const meta = deriveMeta('chart-1', serializeProject(project), null, 100);
+      expect(clean(result)).toEqual(
+        await writeResult(context, {
+          id: 'chart-1',
+          revision: 1,
+          labels: [`Created ${meta.typeLabel} "${meta.title}"`],
+          notes: [
+            'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
+            'Showing value by year.',
+            'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
+          ],
+          project,
+        }),
+      );
+      const saved = await store.get('chart-1');
+      expect(saved).not.toBeNull();
+      if (!saved) throw new Error('Chart not saved');
+      expect(normalizeIdentities(parseProject(saved.body))).toEqual(normalizeIdentities(project));
+    } finally {
+      await client.close();
     }
-    const result = await client.callTool({
-      name: 'create_chart',
-      arguments: { csv, title: 'Annual value', image: false },
-    });
-    const meta = deriveMeta('chart-1', serializeProject(project), null, 100);
-    expect(clean(result)).toEqual(
-      await writeResult(context, {
-        id: 'chart-1',
-        revision: 1,
-        labels: [`Created ${meta.typeLabel} "${meta.title}"`],
-        notes: [
-          'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
-          'Showing value by year.',
-          'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
-        ],
-        project,
-      }),
-    );
-    const saved = await store.get('chart-1');
-    expect(saved).not.toBeNull();
-    if (!saved) throw new Error('Chart not saved');
-    expect(normalizeIdentities(parseProject(saved.body))).toEqual(normalizeIdentities(project));
-  } finally {
-    await client.close();
-  }
-});
+  },
+);
 
 test('invalid JSON is refused without writing a chart', async () => {
   const { client, store } = await mcpClient({ era: 'modern' });
@@ -343,55 +343,55 @@ test('new charts request an editor open only when enabled and report the result'
   }
 });
 
-test.each([
-  { type: undefined },
-  { type: 'bar' },
-])('JSON projects keep their theme and apply only an explicit type: $type', async ({ type }) => {
-  const { client, context, store } = await mcpClient({ era: 'modern' });
-  try {
-    const project = newChartFromText('name,value\nAlice,10\nBob,20');
-    const csv = serializeProject({
-      ...project,
-      spec: {
-        ...project.spec,
-        theme: { colors: { background: { light: '#fafafa', dark: '#111111' } } },
-      },
-    });
-    let expected = parseProject(csv);
-    if (type !== undefined) {
-      const chosen = applyOperation(
-        expected,
-        { name: 'chartType.choose', input: { type } },
-        context,
+test.each([{ type: undefined }, { type: 'bar' }])(
+  'JSON projects keep their theme and apply only an explicit type: $type',
+  async ({ type }) => {
+    const { client, context, store } = await mcpClient({ era: 'modern' });
+    try {
+      const project = newChartFromText('name,value\nAlice,10\nBob,20');
+      const csv = serializeProject({
+        ...project,
+        spec: {
+          ...project.spec,
+          theme: { colors: { background: { light: '#fafafa', dark: '#111111' } } },
+        },
+      });
+      let expected = parseProject(csv);
+      if (type !== undefined) {
+        const chosen = applyOperation(
+          expected,
+          { name: 'chartType.choose', input: { type } },
+          context,
+        );
+        if (!chosen.ok) throw new Error(chosen.message);
+        expected = chosen.project;
+      }
+      const meta = deriveMeta('chart-1', serializeProject(expected), null, context.now());
+      expect(
+        clean(
+          await client.callTool({ name: 'create_chart', arguments: { csv, type, image: false } }),
+        ),
+      ).toEqual(
+        await writeResult(context, {
+          id: 'chart-1',
+          revision: 1,
+          labels: [`Created ${meta.typeLabel} "${meta.title}"`],
+          notes: [
+            'Theme: saved snapshot with no known reference. Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
+            ...(type ? ['Showing value by name.'] : []),
+            'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
+          ],
+          project: expected,
+        }),
       );
-      if (!chosen.ok) throw new Error(chosen.message);
-      expected = chosen.project;
+      const saved = await store.get('chart-1');
+      if (!saved) throw new Error('Missing created chart');
+      expect(parseProject(saved.body)).toEqual(parseProject(serializeProject(expected)));
+    } finally {
+      await client.close();
     }
-    const meta = deriveMeta('chart-1', serializeProject(expected), null, context.now());
-    expect(
-      clean(
-        await client.callTool({ name: 'create_chart', arguments: { csv, type, image: false } }),
-      ),
-    ).toEqual(
-      await writeResult(context, {
-        id: 'chart-1',
-        revision: 1,
-        labels: [`Created ${meta.typeLabel} "${meta.title}"`],
-        notes: [
-          'Theme: saved snapshot with no known reference. Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
-          ...(type ? ['Showing value by name.'] : []),
-          'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
-        ],
-        project: expected,
-      }),
-    );
-    const saved = await store.get('chart-1');
-    if (!saved) throw new Error('Missing created chart');
-    expect(parseProject(saved.body)).toEqual(parseProject(serializeProject(expected)));
-  } finally {
-    await client.close();
-  }
-});
+  },
+);
 
 test('the creation receipt distinguishes the plotted year from the other available year', async () => {
   const { client } = await mcpClient({ era: 'modern' });

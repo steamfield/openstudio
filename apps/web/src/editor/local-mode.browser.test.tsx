@@ -34,53 +34,51 @@ test('the server tag opens the HTTP library at the folder location', async () =>
   expect(records.map(({ id }) => `${id}.studio.json`).sort()).toEqual(files);
 });
 
-test.each([
-  '',
-  '{broken',
-  '{"token":false,"folder":"/charts","version":"1"}',
-])('an unreadable server tag %j refuses a silent browser library fallback', async (content) => {
-  const meta = document.createElement('meta');
-  meta.name = 'openstudio-server';
-  meta.content = content;
-  document.head.append(meta);
-  onTestFinished(() => meta.remove());
-  const opened = await openStore();
-  expect({ ...opened, store: opened.store.kind }).toEqual({
-    store: 'memory',
-    unavailableReason: 'OpenStudio sent a page it could not read. Reload the page.',
-    location: { kind: 'browser' },
-  });
-  expect(await opened.store.list()).toEqual([]);
-  expect(await indexedDB.databases()).not.toContainEqual(
-    expect.objectContaining({ name: 'openstudio' }),
-  );
-});
+test.each(['', '{broken', '{"token":false,"folder":"/charts","version":"1"}'])(
+  'an unreadable server tag %j refuses a silent browser library fallback',
+  async (content) => {
+    const meta = document.createElement('meta');
+    meta.name = 'openstudio-server';
+    meta.content = content;
+    document.head.append(meta);
+    onTestFinished(() => meta.remove());
+    const opened = await openStore();
+    expect({ ...opened, store: opened.store.kind }).toEqual({
+      store: 'memory',
+      unavailableReason: 'OpenStudio sent a page it could not read. Reload the page.',
+      location: { kind: 'browser' },
+    });
+    expect(await opened.store.list()).toEqual([]);
+    expect(await indexedDB.databases()).not.toContainEqual(
+      expect.objectContaining({ name: 'openstudio' }),
+    );
+  },
+);
 
-test.each([
-  'empty',
-  'legacy',
-  'deleted',
-] as const)('folder bootstrap leaves %s startup to the server', async (state) => {
-  const local = await localServer();
-  const legacy = serializeProject(project());
-  localStorage.clear();
-  onTestFinished(() => localStorage.clear());
-  if (state === 'legacy') localStorage.setItem(DRAFT_KEY, legacy);
-  const { store } = await openStore();
-  for (const meta of await store.list()) {
-    await store.delete(meta.id, 0);
-  }
-  if (state !== 'deleted') await store.purge(1);
-  const before = await store.list({ includeDeleted: true });
-  const files = await local.listCharts();
-  const library = await bootstrapLibrary();
-  expect(library.location).toEqual({ kind: 'folder', path: local.folder });
-  expect(library.migrationProblem).toBeNull();
-  expect(await library.store.list({ includeDeleted: true })).toEqual(before);
-  expect(await local.listCharts()).toEqual(files);
-  expect(localStorage.getItem(DRAFT_KEY)).toBe(state === 'legacy' ? legacy : null);
-  expect(localStorage.getItem(LIBRARY_MARKER_KEY)).toBeNull();
-});
+test.each(['empty', 'legacy', 'deleted'] as const)(
+  'folder bootstrap leaves %s startup to the server',
+  async (state) => {
+    const local = await localServer();
+    const legacy = serializeProject(project());
+    localStorage.clear();
+    onTestFinished(() => localStorage.clear());
+    if (state === 'legacy') localStorage.setItem(DRAFT_KEY, legacy);
+    const { store } = await openStore();
+    for (const meta of await store.list()) {
+      await store.delete(meta.id, 0);
+    }
+    if (state !== 'deleted') await store.purge(1);
+    const before = await store.list({ includeDeleted: true });
+    const files = await local.listCharts();
+    const library = await bootstrapLibrary();
+    expect(library.location).toEqual({ kind: 'folder', path: local.folder });
+    expect(library.migrationProblem).toBeNull();
+    expect(await library.store.list({ includeDeleted: true })).toEqual(before);
+    expect(await local.listCharts()).toEqual(files);
+    expect(localStorage.getItem(DRAFT_KEY)).toBe(state === 'legacy' ? legacy : null);
+    expect(localStorage.getItem(LIBRARY_MARKER_KEY)).toBeNull();
+  },
+);
 
 test('pagehide saves the edited project as the complete pretty-printed chart file', async () => {
   const initial = project();
@@ -103,64 +101,64 @@ test('pagehide saves the edited project as the complete pretty-printed chart fil
   );
 });
 
-test.each([
-  'keep',
-  'reload',
-] as const)('an outside file edit conflicts and %s resolves it through the editor', async (choice) => {
-  const initial = project();
-  const studio = await renderStudio({ store: 'local', project: initial });
-  if (!studio.local) throw new Error('Expected a local server.');
-  const path = `charts/${openedChartId()}.studio.json`;
-  const outside = {
-    ...initial,
-    spec: { ...initial.spec, chrome: { ...initial.spec.chrome, title: 'Changed in the file' } },
-  };
-  holdAutosave();
-  await renameDocument(studio, 'Changed in this tab');
-  await studio.local.writeFile(path, pretty(outside));
-  window.dispatchEvent(new PageTransitionEvent('pagehide'));
-  // Drop the held debounce: only the pagehide request can complete this save.
-  vi.useRealTimers();
-  const notice = studio.getByRole('region', { name: 'Notification' });
-  await expect
-    .element(notice.getByRole('alert'))
-    .toHaveTextContent(
+test.each(['keep', 'reload'] as const)(
+  'an outside file edit conflicts and %s resolves it through the editor',
+  async (choice) => {
+    const initial = project();
+    const studio = await renderStudio({ store: 'local', project: initial });
+    if (!studio.local) throw new Error('Expected a local server.');
+    const path = `charts/${openedChartId()}.studio.json`;
+    const outside = {
+      ...initial,
+      spec: { ...initial.spec, chrome: { ...initial.spec.chrome, title: 'Changed in the file' } },
+    };
+    holdAutosave();
+    await renameDocument(studio, 'Changed in this tab');
+    await studio.local.writeFile(path, pretty(outside));
+    window.dispatchEvent(new PageTransitionEvent('pagehide'));
+    // Drop the held debounce: only the pagehide request can complete this save.
+    vi.useRealTimers();
+    const notice = studio.getByRole('region', { name: 'Notification' });
+    await expect
+      .element(notice.getByRole('alert'))
+      .toHaveTextContent(
+        "This chart's file was changed outside this tab.Load the newer versionKeep this tab's version",
+      );
+    await expect.element(saveStatus(studio)).toHaveTextContent('Not saved');
+    const conflictText = (await notice.findElement()).textContent;
+    expect(
+      notice
+        .getByRole('button')
+        .elements()
+        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+    ).toEqual(['Load the newer version', "Keep this tab's version"]);
+    expect(await studio.local.readFile(path)).toBe(pretty(outside));
+    await notice
+      .getByRole('button', {
+        name: choice === 'keep' ? "Keep this tab's version" : 'Load the newer version',
+        exact: true,
+      })
+      .click();
+    const title = choice === 'keep' ? 'Changed in this tab' : 'Changed in the file';
+    await expect
+      .element(studio.getByRole('button', { name: `${title}, document menu`, exact: true }))
+      .toBeVisible();
+    await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+    expect(await studio.local.readFile(path)).toBe(
+      pretty(
+        choice === 'keep'
+          ? {
+              ...initial,
+              spec: { ...initial.spec, chrome: { ...initial.spec.chrome, title } },
+            }
+          : outside,
+      ),
+    );
+    expect(conflictText).toBe(
       "This chart's file was changed outside this tab.Load the newer versionKeep this tab's version",
     );
-  await expect.element(saveStatus(studio)).toHaveTextContent('Not saved');
-  const conflictText = (await notice.findElement()).textContent;
-  expect(
-    notice
-      .getByRole('button')
-      .elements()
-      .map((button) => button.getAttribute('aria-label') ?? button.textContent),
-  ).toEqual(['Load the newer version', "Keep this tab's version"]);
-  expect(await studio.local.readFile(path)).toBe(pretty(outside));
-  await notice
-    .getByRole('button', {
-      name: choice === 'keep' ? "Keep this tab's version" : 'Load the newer version',
-      exact: true,
-    })
-    .click();
-  const title = choice === 'keep' ? 'Changed in this tab' : 'Changed in the file';
-  await expect
-    .element(studio.getByRole('button', { name: `${title}, document menu`, exact: true }))
-    .toBeVisible();
-  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
-  expect(await studio.local.readFile(path)).toBe(
-    pretty(
-      choice === 'keep'
-        ? {
-            ...initial,
-            spec: { ...initial.spec, chrome: { ...initial.spec.chrome, title } },
-          }
-        : outside,
-    ),
-  );
-  expect(conflictText).toBe(
-    "This chart's file was changed outside this tab.Load the newer versionKeep this tab's version",
-  );
-});
+  },
+);
 
 test('a stopped server keeps the canvas edit and the next edit saves both after restart', async () => {
   const initial = project();

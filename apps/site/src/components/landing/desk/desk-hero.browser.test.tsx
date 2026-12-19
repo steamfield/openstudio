@@ -236,35 +236,35 @@ describe('the hero desk', () => {
     }
   });
 
-  test.each([
-    'Enter',
-    'blur',
-  ])('reader typing redraws each partial title and %s commits one Undo step', async (commit) => {
-    const desk = await playedDesk();
-    const field = desk.getByRole('textbox', { name: 'Title' });
-    await userEvent.fill(field, '');
-    await expect.element(field).toHaveValue('');
-    await expect
-      .element(chart(desk))
-      .toHaveAccessibleName(
-        'Line chart showing from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)',
-      );
-    await userEvent.fill(field, 'A');
-    await expect.element(chart(desk).getByText('A', { exact: true })).toBeVisible();
-    await userEvent.keyboard(' new title');
-    await expect.element(field).toHaveValue('A new title');
-    await expect.element(chart(desk).getByText('A new title', { exact: true })).toBeVisible();
-    if (commit === 'Enter') await userEvent.keyboard('{Enter}');
-    else await userEvent.click(desk.getByRole('tab', { name: 'Refine' }));
-    const undo = desk.getByRole('button', { name: 'Undo: Set the title to “A new title”' });
-    await expect.element(undo).toBeVisible();
-    await userEvent.click(undo);
-    await expect.element(field).toHaveValue(DESK_TITLE);
-    await expect.element(drawnTitle(desk, DESK_TITLE)).toBeVisible();
-    await expect
-      .element(desk.getByRole('button', { name: 'Undo: Highlight Amazon' }))
-      .toBeVisible();
-  });
+  test.each(['Enter', 'blur'])(
+    'reader typing redraws each partial title and %s commits one Undo step',
+    async (commit) => {
+      const desk = await playedDesk();
+      const field = desk.getByRole('textbox', { name: 'Title' });
+      await userEvent.fill(field, '');
+      await expect.element(field).toHaveValue('');
+      await expect
+        .element(chart(desk))
+        .toHaveAccessibleName(
+          'Line chart showing from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)',
+        );
+      await userEvent.fill(field, 'A');
+      await expect.element(chart(desk).getByText('A', { exact: true })).toBeVisible();
+      await userEvent.keyboard(' new title');
+      await expect.element(field).toHaveValue('A new title');
+      await expect.element(chart(desk).getByText('A new title', { exact: true })).toBeVisible();
+      if (commit === 'Enter') await userEvent.keyboard('{Enter}');
+      else await userEvent.click(desk.getByRole('tab', { name: 'Refine' }));
+      const undo = desk.getByRole('button', { name: 'Undo: Set the title to “A new title”' });
+      await expect.element(undo).toBeVisible();
+      await userEvent.click(undo);
+      await expect.element(field).toHaveValue(DESK_TITLE);
+      await expect.element(drawnTitle(desk, DESK_TITLE)).toBeVisible();
+      await expect
+        .element(desk.getByRole('button', { name: 'Undo: Highlight Amazon' }))
+        .toBeVisible();
+    },
+  );
 
   test('a failed chart under reduced motion keeps the completed inspector and still', async () => {
     preferReducedMotion();
@@ -326,77 +326,80 @@ describe('the hero desk', () => {
   test.each([
     { id: 'wide', frameWidth: 900, width: 600, height: DESK_STILLS[0].height },
     { id: 'phone', frameWidth: 500, width: 448, height: DESK_PHONE_HEIGHT },
-  ])('the $id paper keeps its chart height across reset and draws before the entrance ends', async (size) => {
-    await page.viewport(size.id === 'wide' ? 1280 : 390, 900);
-    holdClock();
-    document.documentElement.setAttribute('data-motion-ready', '');
-    onTestFinished(() => document.documentElement.removeAttribute('data-motion-ready'));
-    const { frameWidth } = size;
-    const server = showServerRender('Server desk', frameWidth);
-    expect(chartSize(server)).toEqual({ width: size.width, height: size.height });
-    server.element().remove();
-    browserMatches(COARSE_POINTER_QUERY, true);
-    const stills = stillsHtml();
-    const measurement = failChartMeasurement();
-    const frames: { chart: boolean; height: number }[] = [];
-    const sample = () => {
+  ])(
+    'the $id paper keeps its chart height across reset and draws before the entrance ends',
+    async (size) => {
+      await page.viewport(size.id === 'wide' ? 1280 : 390, 900);
+      holdClock();
+      document.documentElement.setAttribute('data-motion-ready', '');
+      onTestFinished(() => document.documentElement.removeAttribute('data-motion-ready'));
+      const { frameWidth } = size;
+      const server = showServerRender('Server desk', frameWidth);
+      expect(chartSize(server)).toEqual({ width: size.width, height: size.height });
+      server.element().remove();
+      browserMatches(COARSE_POINTER_QUERY, true);
+      const stills = stillsHtml();
+      const measurement = failChartMeasurement();
+      const frames: { chart: boolean; height: number }[] = [];
+      const sample = () => {
+        const desk = region('Entering desk');
+        if (!desk.query()) return;
+        const visible = chart(desk).query();
+        frames.push({
+          chart: visible !== null,
+          height: visible ? chartSize(desk).height : 0,
+        });
+      };
+      const observer = new MutationObserver(sample);
+      observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+      onTestFinished(() => observer.disconnect());
+      await render(
+        <section
+          aria-label="Entering desk"
+          className="desk-frame"
+          style={{ width: frameWidth }}
+          data-reveal
+        >
+          <HeroDesk timing={FAST_TIMING}>
+            <div dangerouslySetInnerHTML={{ __html: stills }} />
+          </HeroDesk>
+        </section>,
+      );
       const desk = region('Entering desk');
-      if (!desk.query()) return;
-      const visible = chart(desk).query();
-      frames.push({
-        chart: visible !== null,
-        height: visible ? chartSize(desk).height : 0,
-      });
-    };
-    const observer = new MutationObserver(sample);
-    observer.observe(document.body, { subtree: true, childList: true, attributes: true });
-    onTestFinished(() => observer.disconnect());
-    await render(
-      <section
-        aria-label="Entering desk"
-        className="desk-frame"
-        style={{ width: frameWidth }}
-        data-reveal
-      >
-        <HeroDesk timing={FAST_TIMING}>
-          <div dangerouslySetInnerHTML={{ __html: stills }} />
-        </HeroDesk>
-      </section>,
-    );
-    const desk = region('Entering desk');
-    const invitation = desk.getByText('Edit the title in Refine.', { exact: true });
-    await expect.element(desk.getByText('Revenue, 2019–2024', { exact: true })).toBeVisible();
-    await expect.element(invitation).not.toBeVisible();
-    await expect.element(desk.getByText(LIVE_UNAVAILABLE_TEXT)).toBeVisible();
-    await expect.element(desk.getByRole('button', { name: NOTHING_TO_UNDO })).toBeDisabled();
-    await expect.element(drawnTitle(desk, SAMPLE_TITLE)).toBeVisible();
-    // The player reset the desk while the browser dependency still prevents any live draw.
-    expect(chartSize(desk)).toEqual({ width: size.width, height: size.height });
-    measurement.mockRestore();
-    await userEvent.click(desk.getByRole('button', { name: 'Grouped column' }));
-    await expect
-      .element(
-        desk.getByRole('table', {
-          name: `Data table: Bar chart showing ${SAMPLE_TITLE} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
-        }),
-      )
-      .toBeInTheDocument();
-    await expect.element(invitation).toBeVisible();
-    await expect.element(desk.getByText(LIVE_UNAVAILABLE_TEXT)).not.toBeInTheDocument();
-    expect(desk.element().hasAttribute('data-revealed')).toBe(false);
-    expect(chartSize(desk)).toEqual({ width: size.width, height: size.height });
-    expect(frames.length).toBeGreaterThan(0);
-    expect([...new Map(frames.map((frame) => [JSON.stringify(frame), frame])).values()]).toEqual([
-      { chart: true, height: size.height },
-    ]);
-    desk.element().setAttribute('data-revealed', 'true');
-    await userEvent.click(desk.getByRole('button', { name: 'Replay demo' }));
-    if (size.id === 'phone') {
-      await page.viewport(600, 900);
-      desk.element().scrollIntoView({ block: 'start' });
-    }
-    await playUntil(desk.getByRole('button', { name: 'Replay demo' }));
-    await expect.element(desk.getByRole('button', { name: 'Replay demo' })).toBeVisible();
-    await expect.element(drawnTitle(desk, DESK_TITLE)).toBeVisible();
-  });
+      const invitation = desk.getByText('Edit the title in Refine.', { exact: true });
+      await expect.element(desk.getByText('Revenue, 2019–2024', { exact: true })).toBeVisible();
+      await expect.element(invitation).not.toBeVisible();
+      await expect.element(desk.getByText(LIVE_UNAVAILABLE_TEXT)).toBeVisible();
+      await expect.element(desk.getByRole('button', { name: NOTHING_TO_UNDO })).toBeDisabled();
+      await expect.element(drawnTitle(desk, SAMPLE_TITLE)).toBeVisible();
+      // The player reset the desk while the browser dependency still prevents any live draw.
+      expect(chartSize(desk)).toEqual({ width: size.width, height: size.height });
+      measurement.mockRestore();
+      await userEvent.click(desk.getByRole('button', { name: 'Grouped column' }));
+      await expect
+        .element(
+          desk.getByRole('table', {
+            name: `Data table: Bar chart showing ${SAMPLE_TITLE} from 2019 to 2024 with 5 series (Amazon, Apple, Alphabet, Microsoft, Meta) (30 data points)`,
+          }),
+        )
+        .toBeInTheDocument();
+      await expect.element(invitation).toBeVisible();
+      await expect.element(desk.getByText(LIVE_UNAVAILABLE_TEXT)).not.toBeInTheDocument();
+      expect(desk.element().hasAttribute('data-revealed')).toBe(false);
+      expect(chartSize(desk)).toEqual({ width: size.width, height: size.height });
+      expect(frames.length).toBeGreaterThan(0);
+      expect([...new Map(frames.map((frame) => [JSON.stringify(frame), frame])).values()]).toEqual([
+        { chart: true, height: size.height },
+      ]);
+      desk.element().setAttribute('data-revealed', 'true');
+      await userEvent.click(desk.getByRole('button', { name: 'Replay demo' }));
+      if (size.id === 'phone') {
+        await page.viewport(600, 900);
+        desk.element().scrollIntoView({ block: 'start' });
+      }
+      await playUntil(desk.getByRole('button', { name: 'Replay demo' }));
+      await expect.element(desk.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+      await expect.element(drawnTitle(desk, DESK_TITLE)).toBeVisible();
+    },
+  );
 });

@@ -330,15 +330,18 @@ describe('candidates-mode reply loop', () => {
       { title: 'Revenue was 9999', caption: 'Compares' },
       expect.stringMatching(/^start_candidate failed: .*9999/),
     ],
-  ])('answers start_candidate %j with the refusal and opens no candidate', async (input, content) => {
-    const s = setup(
-      [[call('c1', 'start_candidate', input), done(1, 'toolCalls')], [done(2)]],
-      'candidates',
-    );
-    expect((await runReply(s.options)).ending).toEqual({ kind: 'done' });
-    expect(s.events).toEqual([]);
-    expect(toolResultsAfter(s, 1)).toEqual([
-      { id: 'c1', name: 'start_candidate', content, isError: true },
-    ]);
-  });
+  ])(
+    'answers start_candidate %j with the refusal and opens no candidate',
+    async (input, content) => {
+      const s = setup(
+        [[call('c1', 'start_candidate', input), done(1, 'toolCalls')], [done(2)]],
+        'candidates',
+      );
+      expect((await runReply(s.options)).ending).toEqual({ kind: 'done' });
+      expect(s.events).toEqual([]);
+      expect(toolResultsAfter(s, 1)).toEqual([
+        { id: 'c1', name: 'start_candidate', content, isError: true },
+      ]);
+    },
+  );
 });

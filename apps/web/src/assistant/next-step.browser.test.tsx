@@ -428,67 +428,67 @@ it.each([
     tab: 'Refine',
     section: 'Columns',
   },
-])('a removing change row still opens its section: $operation', async ({
-  tool,
-  project,
-  input,
-  label,
-  tab,
-  section,
-}) => {
-  await findDataKeys();
-  stubFindDataModel([
-    () => modelTools([{ name: tool, input }]),
-    () => modelText('Removed the part.'),
-  ]);
-  const studio = await renderStudio({ project: project(), viewport: { width: 1440, height: 900 } });
-  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
-  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
-  await panel.getByRole('textbox', { name: 'Request', exact: true }).fill('Remove this part');
-  await panel.getByRole('button', { name: 'Send', exact: true }).click();
-  const row = panel
-    .getByRole('list', { name: 'What changed', exact: true })
-    .getByRole('group', { name: label, exact: true });
-  // A missing row is normal while the reply runs. Avoid building a full page error
-  // snapshot on every poll, which competes with the streamed reply on a busy host.
-  await expect.poll(() => row.query()?.textContent).toBe(label);
-  await expect
-    .element(panel.getByRole('log', { name: 'Conversation', exact: true }))
-    .toHaveAttribute('aria-busy', 'false');
-  await studio.getByRole('tab', { name: tab, exact: true }).click();
-  const head = sectionHead(studio, new RegExp(`^${section}(?: |$)`));
-  await expect.element(head).toHaveAttribute('aria-expanded', 'true');
-  if (section === 'Annotations') {
+])(
+  'a removing change row still opens its section: $operation',
+  async ({ tool, project, input, label, tab, section }) => {
+    await findDataKeys();
+    stubFindDataModel([
+      () => modelTools([{ name: tool, input }]),
+      () => modelText('Removed the part.'),
+    ]);
+    const studio = await renderStudio({
+      project: project(),
+      viewport: { width: 1440, height: 900 },
+    });
+    await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+    const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+    await panel.getByRole('textbox', { name: 'Request', exact: true }).fill('Remove this part');
+    await panel.getByRole('button', { name: 'Send', exact: true }).click();
+    const row = panel
+      .getByRole('list', { name: 'What changed', exact: true })
+      .getByRole('group', { name: label, exact: true });
+    // A missing row is normal while the reply runs. Avoid building a full page error
+    // snapshot on every poll, which competes with the streamed reply on a busy host.
+    await expect.poll(() => row.query()?.textContent).toBe(label);
     await expect
-      .poll(
-        () => studio.getByRole('grid', { name: 'Annotations', exact: true }).element().textContent,
+      .element(panel.getByRole('log', { name: 'Conversation', exact: true }))
+      .toHaveAttribute('aria-busy', 'false');
+    await studio.getByRole('tab', { name: tab, exact: true }).click();
+    const head = sectionHead(studio, new RegExp(`^${section}(?: |$)`));
+    await expect.element(head).toHaveAttribute('aria-expanded', 'true');
+    if (section === 'Annotations') {
+      await expect
+        .poll(
+          () =>
+            studio.getByRole('grid', { name: 'Annotations', exact: true }).element().textContent,
+        )
+        .toBe('PeakTextRemove');
+    } else {
+      await expect
+        .element(studio.getByRole('checkbox', { name: 'Show Rate', exact: true }))
+        .not.toBeChecked();
+    }
+    await head.click();
+    await expect.element(head).toHaveAttribute('aria-expanded', 'false');
+    await studio.getByRole('tab', { name: 'Layout', exact: true }).click();
+    await row.getByRole('button', { name: label, exact: true }).click();
+    await expect
+      .element(studio.getByRole('tab', { name: tab, exact: true }))
+      .toHaveAttribute('aria-selected', 'true');
+    await expect.element(head).toHaveAttribute('aria-expanded', 'true');
+    await expect
+      .element(
+        studio
+          .getByRole('heading', { name: `${section} Clear the mark`, exact: true })
+          .getByRole('button', { name: 'Clear the mark', exact: true }),
       )
-      .toBe('PeakTextRemove');
-  } else {
+      .toBeVisible();
+    await expect.poll(() => row.query()?.textContent).toBe(label);
     await expect
-      .element(studio.getByRole('checkbox', { name: 'Show Rate', exact: true }))
-      .not.toBeChecked();
-  }
-  await head.click();
-  await expect.element(head).toHaveAttribute('aria-expanded', 'false');
-  await studio.getByRole('tab', { name: 'Layout', exact: true }).click();
-  await row.getByRole('button', { name: label, exact: true }).click();
-  await expect
-    .element(studio.getByRole('tab', { name: tab, exact: true }))
-    .toHaveAttribute('aria-selected', 'true');
-  await expect.element(head).toHaveAttribute('aria-expanded', 'true');
-  await expect
-    .element(
-      studio
-        .getByRole('heading', { name: `${section} Clear the mark`, exact: true })
-        .getByRole('button', { name: 'Clear the mark', exact: true }),
-    )
-    .toBeVisible();
-  await expect.poll(() => row.query()?.textContent).toBe(label);
-  await expect
-    .element(studio.getByRole('region', { name: 'Notification', exact: true }))
-    .not.toBeInTheDocument();
-});
+      .element(studio.getByRole('region', { name: 'Notification', exact: true }))
+      .not.toBeInTheDocument();
+  },
+);
 
 it('a truncated default suggestion still offers a local chart without changing the table', async () => {
   await findDataKeys();

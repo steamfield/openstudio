@@ -206,25 +206,20 @@ describe('table and map Refine operations', () => {
     });
   });
 
-  it.each(cases)('$label and preserves the rest of the design', ({
-    name,
-    input,
-    start,
-    expected,
-    label,
-  }) => {
-    const project = newProject(start);
-    expectEdit(project, { name, input }, updateSpec(project, expected()), label);
-  });
+  it.each(cases)(
+    '$label and preserves the rest of the design',
+    ({ name, input, start, expected, label }) => {
+      const project = newProject(start);
+      expectEdit(project, { name, input }, updateSpec(project, expected()), label);
+    },
+  );
 
-  it.each(cases)('$name refuses malformed input', ({
-    name,
-    input,
-    start,
-    invalid: [field, value],
-  }) => {
-    expectBadInput(newProject(start), name, { ...input, [field]: value }, field);
-  });
+  it.each(cases)(
+    '$name refuses malformed input',
+    ({ name, input, start, invalid: [field, value] }) => {
+      expectBadInput(newProject(start), name, { ...input, [field]: value }, field);
+    },
+  );
 
   it('leaves the first column in place when asked to move it earlier', () => {
     const project = newProject(table);

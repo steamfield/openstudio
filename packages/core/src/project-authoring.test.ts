@@ -54,34 +54,32 @@ describe('authoring with public package artifacts', () => {
     expect(replaced.spec.data[0]).toMatchObject({ place: 'C', value: 70 });
     expect(replaced.spec).toMatchObject({ type: 'table', columns: table.columns });
   });
-  it.each([
-    'bar',
-    'line',
-    'area',
-    'point',
-    'lollipop',
-    'range',
-    'histogram',
-  ] as const)('compiles a %s composition without losing source rows or editorial chrome', (kind) => {
-    const input = ['bar', 'lollipop', 'range'].includes(kind)
-      ? { ...table, data: table.data.map((row) => ({ ...row, place: `${row.place} ${row.year}` })) }
-      : table;
-    const assignment =
-      kind === 'point'
-        ? { x: ['value'], y: ['value'] }
-        : kind === 'histogram'
-          ? { values: ['value'] }
-          : kind === 'line' || kind === 'area'
-            ? { labels: ['year'], values: ['value'], groupBy: ['place'] }
-            : { labels: ['place'], values: ['value'], end: ['upper'] };
-    const spec = chartTypeDef(kind === 'area' ? 'stacked-area' : kind)!.build(input, assignment);
-    if (kind === 'area') expect(deriveChartType(spec)).toBe('stacked-area');
-    expect(spec.chrome).toEqual(table.chrome);
-    expect(spec.data).toBe(input.data);
-    const layout = compileChart(spec, viewport);
-    expect(layout.marks.length).toBeGreaterThan(0);
-    expect(JSON.stringify(layout.marks)).not.toContain('NaN');
-  });
+  it.each(['bar', 'line', 'area', 'point', 'lollipop', 'range', 'histogram'] as const)(
+    'compiles a %s composition without losing source rows or editorial chrome',
+    (kind) => {
+      const input = ['bar', 'lollipop', 'range'].includes(kind)
+        ? {
+            ...table,
+            data: table.data.map((row) => ({ ...row, place: `${row.place} ${row.year}` })),
+          }
+        : table;
+      const assignment =
+        kind === 'point'
+          ? { x: ['value'], y: ['value'] }
+          : kind === 'histogram'
+            ? { values: ['value'] }
+            : kind === 'line' || kind === 'area'
+              ? { labels: ['year'], values: ['value'], groupBy: ['place'] }
+              : { labels: ['place'], values: ['value'], end: ['upper'] };
+      const spec = chartTypeDef(kind === 'area' ? 'stacked-area' : kind)!.build(input, assignment);
+      if (kind === 'area') expect(deriveChartType(spec)).toBe('stacked-area');
+      expect(spec.chrome).toEqual(table.chrome);
+      expect(spec.data).toBe(input.data);
+      const layout = compileChart(spec, viewport);
+      expect(layout.marks.length).toBeGreaterThan(0);
+      expect(JSON.stringify(layout.marks)).not.toContain('NaN');
+    },
+  );
   it('compiles data format, refline and table visualization settings', () => {
     const chart = chartTypeDef('bar')!.build(
       { ...table, data: table.data.filter((row) => row.year === '2024') },

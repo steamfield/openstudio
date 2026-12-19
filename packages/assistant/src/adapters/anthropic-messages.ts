@@ -110,16 +110,23 @@ async function* parsedEvents(
     yield* stream;
   } catch (cause) {
     signal.throwIfAborted();
-    // Only the body reader runs here, so a TypeError is the connection dropping mid-stream.
+    // Only the body reader runs here, so a TypeError is the connection dropping mid-stream. The
+    // SDK wraps that TypeError in an APIConnectionError, so the original is the cause to keep.
+    const dropped =
+      cause instanceof TypeError
+        ? cause
+        : cause instanceof Anthropic.APIConnectionError && cause.cause instanceof TypeError
+          ? cause.cause
+          : undefined;
     const message =
       cause instanceof SyntaxError
         ? "Anthropic sent a stream event that isn't valid JSON."
-        : cause instanceof TypeError
+        : dropped
           ? 'The provider response stream dropped.'
           : undefined;
     if (message === undefined) throw cause;
     const failure = networkFailure(message);
-    failure.cause = cause;
+    failure.cause = dropped ?? cause;
     throw failure;
   }
 }

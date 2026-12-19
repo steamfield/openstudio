@@ -124,17 +124,17 @@ test.each([-1, 0, 1])('invite expiry boundary at expiresAt %d ms', (offset) => {
   }
 });
 
-test.each([
-  'invite',
-  'reset',
-] satisfies Link['kind'][])('a %s code cannot act as the other kind', (kind) => {
-  const { code, link } =
-    kind === 'invite' ? createInvite(db, invite, clock) : createReset(db, reset, clock);
-  const other = kind === 'invite' ? 'reset' : 'invite';
-  expect(readLink(db, other, code, now)).toBeNull();
-  expect(() => consumeLink(db, other, code, now)).toThrow(new LinkUnusableError(other));
-  expect(readLink(db, kind, code, now)).toEqual(link);
-});
+test.each(['invite', 'reset'] satisfies Link['kind'][])(
+  'a %s code cannot act as the other kind',
+  (kind) => {
+    const { code, link } =
+      kind === 'invite' ? createInvite(db, invite, clock) : createReset(db, reset, clock);
+    const other = kind === 'invite' ? 'reset' : 'invite';
+    expect(readLink(db, other, code, now)).toBeNull();
+    expect(() => consumeLink(db, other, code, now)).toThrow(new LinkUnusableError(other));
+    expect(readLink(db, kind, code, now)).toEqual(link);
+  },
+);
 
 test.each([
   '',

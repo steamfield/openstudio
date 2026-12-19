@@ -21,8 +21,8 @@ export {
   type MountOptions,
   mountVisualization,
 } from '@openstudio/mount';
-export type { OperationCall, StudioProject, SupportedSpec };
 export { type DemoResult, demoContext, runOperation } from './studio-demo-operations';
+export type { OperationCall, StudioProject, SupportedSpec };
 
 /** The ids of core's reference samples: line, ranking, composition, distribution, change, map, table, narrative. */
 export type SampleId = (typeof referencePatterns)[number]['id'];

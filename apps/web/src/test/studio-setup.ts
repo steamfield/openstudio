@@ -19,9 +19,7 @@ import type { renderStudio } from './studio';
 
 /** The editor step to open, and for Visualize the tab. */
 export type StudioStep =
-  | { name: 'data' }
-  | { name: 'publish' }
-  | { name: 'visualize'; tab: VisualizeTab };
+  { name: 'data' } | { name: 'publish' } | { name: 'visualize'; tab: VisualizeTab };
 
 /** What a test can pin about the editor's starting state. Anything left out is generated. */
 export interface StudioSetupOptions {

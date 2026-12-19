@@ -15,18 +15,21 @@ it.each([
   ['instagram-story', 432, 540, 2.5, 0, 285],
   ['reddit-landscape', 480, 360, 3, 0, 0],
   ['tiktok-vertical', 432, 534, 1.5, 0, 192],
-])('frames %s at its measured layout, density and offset', (id, width, height, density, left, top) => {
-  const frame = socialFrame(line, byId(id));
-  expect({ ...frame, spec: undefined }).toEqual({
-    spec: undefined,
-    width,
-    height,
-    density,
-    left,
-    top,
-  });
-  expect(frame.spec).toMatchObject({ width, height, chromeLayout: 'subtract' });
-});
+])(
+  'frames %s at its measured layout, density and offset',
+  (id, width, height, density, left, top) => {
+    const frame = socialFrame(line, byId(id));
+    expect({ ...frame, spec: undefined }).toEqual({
+      spec: undefined,
+      width,
+      height,
+      density,
+      left,
+      top,
+    });
+    expect(frame.spec).toMatchObject({ width, height, chromeLayout: 'subtract' });
+  },
+);
 
 it('lays LinkedIn out at a fractional height that still fills all 628 pixel rows', () => {
   const frame = socialFrame(line, byId('linkedin-landscape'));

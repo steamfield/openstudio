@@ -202,22 +202,23 @@ test('Couldn’t reach OpenData offers Search again, which searches again', asyn
   expect(requests.map(searchedQuery)).toEqual(['rent', 'rent']);
 });
 
-test.each([
-  400, 429,
-])('A refused search shows OpenData’s detail under Details, not in the title (%s)', async (code) => {
-  const detail = 'Search service diagnostic: reduce query terms.';
-  answerSearches(() => Response.json({ detail }, { status: code }));
-  const studio = await renderStudio({ hash: '#/new/find?q=rent' });
-  const notice = studio.getByRole('status', { name: 'Search status' }).getByRole('status');
-  await expect
-    .element(notice)
-    .toHaveTextContent(
-      `OpenData couldn’t run this search${code === 429 ? 'Wait a minute, then search again.' : 'Try shorter or different words.'}Details${detail}Search againUse your own data`,
-    );
-  await expect.element(notice.getByText(detail, { exact: true })).not.toBeVisible();
-  await notice.getByRole('button', { name: 'Details', exact: true }).click();
-  await expect.element(notice.getByText(detail, { exact: true })).toBeVisible();
-});
+test.each([400, 429])(
+  'A refused search shows OpenData’s detail under Details, not in the title (%s)',
+  async (code) => {
+    const detail = 'Search service diagnostic: reduce query terms.';
+    answerSearches(() => Response.json({ detail }, { status: code }));
+    const studio = await renderStudio({ hash: '#/new/find?q=rent' });
+    const notice = studio.getByRole('status', { name: 'Search status' }).getByRole('status');
+    await expect
+      .element(notice)
+      .toHaveTextContent(
+        `OpenData couldn’t run this search${code === 429 ? 'Wait a minute, then search again.' : 'Try shorter or different words.'}Details${detail}Search againUse your own data`,
+      );
+    await expect.element(notice.getByText(detail, { exact: true })).not.toBeVisible();
+    await notice.getByRole('button', { name: 'Details', exact: true }).click();
+    await expect.element(notice.getByText(detail, { exact: true })).toBeVisible();
+  },
+);
 
 test('A failed connect offers Connect again', async () => {
   await forgetOpenDataKey();

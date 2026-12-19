@@ -43,50 +43,50 @@ async function expectSignedOut(studio: Awaited<ReturnType<typeof renderStudio>>)
   return notice;
 }
 
-test.each([
-  'autosave',
-  'leave request',
-] as const)('a signed-out edit from %s stays in the tab and saves on reconnect with its Undo step', async (path) => {
-  const server = await accountsServer();
-  const studio = await renderStudio();
-  const id = openedChartId();
-  const initial = await diskProject(server.key, id);
-  await renameDocument(studio, 'Saved before sign-out');
-  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
-  const before = retitled(initial, 'Saved before sign-out');
-  expect(await diskProject(server.key, id)).toEqual(before);
+test.each(['autosave', 'leave request'] as const)(
+  'a signed-out edit from %s stays in the tab and saves on reconnect with its Undo step',
+  async (path) => {
+    const server = await accountsServer();
+    const studio = await renderStudio();
+    const id = openedChartId();
+    const initial = await diskProject(server.key, id);
+    await renameDocument(studio, 'Saved before sign-out');
+    await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+    const before = retitled(initial, 'Saved before sign-out');
+    expect(await diskProject(server.key, id)).toEqual(before);
 
-  await server.signOut(server.accounts.admin.email);
-  if (path === 'leave request') holdAutosave();
-  await renameDocument(studio, 'Pending after sign-out');
-  if (path === 'leave request') {
-    await new Promise<void>((resolve) => requestLeave(resolve));
-  }
-  const notice = await expectSignedOut(studio);
-  expect(await diskProject(server.key, id)).toEqual(before);
-  await expect
-    .element(
-      studio.getByRole('button', {
-        name: 'Pending after sign-out, document menu',
-        exact: true,
-      }),
-    )
-    .toBeVisible();
+    await server.signOut(server.accounts.admin.email);
+    if (path === 'leave request') holdAutosave();
+    await renameDocument(studio, 'Pending after sign-out');
+    if (path === 'leave request') {
+      await new Promise<void>((resolve) => requestLeave(resolve));
+    }
+    const notice = await expectSignedOut(studio);
+    expect(await diskProject(server.key, id)).toEqual(before);
+    await expect
+      .element(
+        studio.getByRole('button', {
+          name: 'Pending after sign-out, document menu',
+          exact: true,
+        }),
+      )
+      .toBeVisible();
 
-  await server.signIn(server.accounts.admin.email);
-  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
-  await expect.element(notice).not.toBeInTheDocument();
-  const response = await server.request(`/charts/${id}`);
-  expect(response.status).toBe(200);
-  expect(parseProject((await response.json()).body)).toEqual(
-    retitled(initial, 'Pending after sign-out'),
-  );
-  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
-  await expect.element(undo).toHaveAccessibleDescription('Rename to “Pending after sign-out”');
-  await undo.click();
-  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
-  expect(await diskProject(server.key, id)).toEqual(before);
-});
+    await server.signIn(server.accounts.admin.email);
+    await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+    await expect.element(notice).not.toBeInTheDocument();
+    const response = await server.request(`/charts/${id}`);
+    expect(response.status).toBe(200);
+    expect(parseProject((await response.json()).body)).toEqual(
+      retitled(initial, 'Pending after sign-out'),
+    );
+    const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+    await expect.element(undo).toHaveAccessibleDescription('Rename to “Pending after sign-out”');
+    await undo.click();
+    await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+    expect(await diskProject(server.key, id)).toEqual(before);
+  },
+);
 
 test('a signed-out overwrite retries as an overwrite after sign-in and reconnect', async () => {
   const server = await accountsServer();

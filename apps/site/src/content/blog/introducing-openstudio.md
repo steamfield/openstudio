@@ -1,4 +1,5 @@
 ---
+
 title: Introducing OpenStudio
 description: A free, open-source chart and table editor for newsroom graphics desks. It runs in your browser, with no account.
 published: 2026-12-03

@@ -244,27 +244,30 @@ describe('assistant candidates', () => {
       ],
       FAILED_COPY,
     ],
-  ] as const)('ends a suggestion on %s with its own copy and no candidates', async (_name, steps, error) => {
-    stubProvider(steps);
-    const session = await connectedSession(editorHarness(assistantChart()));
-    await suggested(session);
-    expect(session.view().candidates).toEqual({
-      request: REQUEST,
-      items: [],
-      running: false,
-      error,
-      ...(error === FAILED_COPY
-        ? {
-            body: 'Your chart is unchanged.',
-            detail: _name.startsWith('a start_candidate')
-              ? '“title” must be 1 to 80 characters; it has 0.'
-              : _name.startsWith('operations')
-                ? 'No candidate is open. Call start_candidate before any chart operation.'
-                : '“nope” is not in the table. Choose a column in the table to edit.',
-            tone: 'danger',
-            retry: 'tryAgain',
-          }
-        : { tone: 'warning' }),
-    });
-  });
+  ] as const)(
+    'ends a suggestion on %s with its own copy and no candidates',
+    async (_name, steps, error) => {
+      stubProvider(steps);
+      const session = await connectedSession(editorHarness(assistantChart()));
+      await suggested(session);
+      expect(session.view().candidates).toEqual({
+        request: REQUEST,
+        items: [],
+        running: false,
+        error,
+        ...(error === FAILED_COPY
+          ? {
+              body: 'Your chart is unchanged.',
+              detail: _name.startsWith('a start_candidate')
+                ? '“title” must be 1 to 80 characters; it has 0.'
+                : _name.startsWith('operations')
+                  ? 'No candidate is open. Call start_candidate before any chart operation.'
+                  : '“nope” is not in the table. Choose a column in the table to edit.',
+              tone: 'danger',
+              retry: 'tryAgain',
+            }
+          : { tone: 'warning' }),
+      });
+    },
+  );
 });

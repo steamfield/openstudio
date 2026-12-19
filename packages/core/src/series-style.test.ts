@@ -79,14 +79,14 @@ describe('color sources', () => {
     expect(singleColorOf(chart)).toBe(color);
   });
 
-  it.each([
-    'lollipop',
-    'dot',
-  ] as const)('reads the editable %s dots before decorative marks', (type) => {
-    const chart = chartOf(refineProject(type).spec);
-    if (!chart) throw new Error('Expected a chart');
-    expect(singleColorOf(chart)).toBe('#0066a7');
-    chart.mark = { type: type === 'dot' ? 'point' : 'lollipop', fill: '#ABCDEF' };
-    expect(singleColorOf(chart)).toBe('#abcdef');
-  });
+  it.each(['lollipop', 'dot'] as const)(
+    'reads the editable %s dots before decorative marks',
+    (type) => {
+      const chart = chartOf(refineProject(type).spec);
+      if (!chart) throw new Error('Expected a chart');
+      expect(singleColorOf(chart)).toBe('#0066a7');
+      chart.mark = { type: type === 'dot' ? 'point' : 'lollipop', fill: '#ABCDEF' };
+      expect(singleColorOf(chart)).toBe('#abcdef');
+    },
+  );
 });

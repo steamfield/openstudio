@@ -64,23 +64,26 @@ describe('Gemini streamed messages', () => {
     ]);
   });
 
-  it.each([
-    'acceptance-parallel.json',
-    'acceptance-split-arguments.json',
-  ])('returns parallel function calls and preserves the first thought signature: %s', async (name) => {
-    fixture(`gemini/${name}`);
-    expectTurn(
-      await collect(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' }), signal()),
-    ).toEqual([
-      ...calls,
-      usage,
-      {
-        type: 'done',
-        stop: 'toolCalls',
-        native: { provider: 'gemini', message: { role: 'model', parts: [firstPart, secondPart] } },
-      },
-    ]);
-  });
+  it.each(['acceptance-parallel.json', 'acceptance-split-arguments.json'])(
+    'returns parallel function calls and preserves the first thought signature: %s',
+    async (name) => {
+      fixture(`gemini/${name}`);
+      expectTurn(
+        await collect(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' }), signal()),
+      ).toEqual([
+        ...calls,
+        usage,
+        {
+          type: 'done',
+          stop: 'toolCalls',
+          native: {
+            provider: 'gemini',
+            message: { role: 'model', parts: [firstPart, secondPart] },
+          },
+        },
+      ]);
+    },
+  );
 
   it('assembles parallel function calls from a stream cut every 7 characters, mid-line and mid-frame', async () => {
     const chunks =
@@ -414,23 +417,26 @@ it.each([
   ['', '\n\n', true],
   [': keepalive\nevent: message\n', '\n\n', false],
   [': keepalive\r\nevent: message\r\n', '', false],
-])('retains finish diagnostics with SSE prefix %j and terminator %j', async (prefix, suffix, multiline) => {
-  const payload = JSON.stringify({
-    candidates: [
-      { finishReason: 'MALFORMED_FUNCTION_CALL', finishMessage: 'Invalid function arguments.' },
-    ],
-  });
-  answerFrames([
-    `${prefix}data: ${multiline ? payload.replace(',"finishMessage"', ',\ndata: "finishMessage"') : payload}${suffix}`,
-  ]);
-  await expect(
-    collectFrames(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' })),
-  ).rejects.toMatchObject({
-    kind: 'overloaded',
-    provider: 'gemini',
-    message: 'Gemini stopped with MALFORMED_FUNCTION_CALL. Invalid function arguments.',
-  });
-});
+])(
+  'retains finish diagnostics with SSE prefix %j and terminator %j',
+  async (prefix, suffix, multiline) => {
+    const payload = JSON.stringify({
+      candidates: [
+        { finishReason: 'MALFORMED_FUNCTION_CALL', finishMessage: 'Invalid function arguments.' },
+      ],
+    });
+    answerFrames([
+      `${prefix}data: ${multiline ? payload.replace(',"finishMessage"', ',\ndata: "finishMessage"') : payload}${suffix}`,
+    ]);
+    await expect(
+      collectFrames(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' })),
+    ).rejects.toMatchObject({
+      kind: 'overloaded',
+      provider: 'gemini',
+      message: 'Gemini stopped with MALFORMED_FUNCTION_CALL. Invalid function arguments.',
+    });
+  },
+);
 
 it('ignores comment-only and event-only frames between valid Gemini events', async () => {
   answerFrames([

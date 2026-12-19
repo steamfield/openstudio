@@ -117,17 +117,16 @@ test('token lists are private and newest first; only its member can revoke a tok
   expect(listAgentTokens(db, 'luis')).toEqual([other.info]);
 });
 
-test.each([
-  '',
-  '   ',
-  'x'.repeat(61),
-])('token name %j is refused with the fixed name error', (name) => {
-  expect(() => createAgentToken(db, { ...input, name }, clock)).toThrow(AgentTokenNameError);
-  expect(() => createAgentToken(db, { ...input, name }, clock)).toThrow(
-    'Name the token with 1 to 60 characters, such as "Claude on my laptop".',
-  );
-  expect(db.prepare('SELECT * FROM "agent_token"').all()).toEqual([]);
-});
+test.each(['', '   ', 'x'.repeat(61)])(
+  'token name %j is refused with the fixed name error',
+  (name) => {
+    expect(() => createAgentToken(db, { ...input, name }, clock)).toThrow(AgentTokenNameError);
+    expect(() => createAgentToken(db, { ...input, name }, clock)).toThrow(
+      'Name the token with 1 to 60 characters, such as "Claude on my laptop".',
+    );
+    expect(db.prepare('SELECT * FROM "agent_token"').all()).toEqual([]);
+  },
+);
 
 test('a trimmed 60-character token name is retained', () => {
   const { info } = createAgentToken(db, { ...input, name: `  ${'x'.repeat(60)}  ` }, clock);

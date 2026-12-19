@@ -100,35 +100,35 @@ it('lists built-ins in their fixed order then stored themes by name with light s
   expect(warn.mock.calls).toEqual([]);
 });
 
-it.each([
-  'damaged',
-  'newer',
-] as const)('lists a %s theme with its unreadable status', async (status) => {
-  const { store, factory, warn, error } = await setup();
-  const theme = custom(`${status}-list`, status);
-  await seed(factory, theme, status === 'damaged' ? '{invalid' : '{"version":2}');
-  const first = await listThemes(store);
-  expect(await listThemes(store)).toEqual(first);
-  expect(first.themes.slice(4)).toEqual([
-    {
-      id: theme.id,
-      name: theme.name,
-      builtIn: false,
-      selectable: false,
-      unreadable: status,
-      swatches: [],
-      theme: null,
-    },
-  ]);
-  expect(warn.mock.calls).toEqual([
-    [
-      status === 'damaged'
-        ? `The theme “${theme.id}” is damaged.`
-        : `The theme “${theme.id}” was saved by a newer version of OpenStudio.`,
-    ],
-  ]);
-  expect(error.mock.calls).toEqual([]);
-});
+it.each(['damaged', 'newer'] as const)(
+  'lists a %s theme with its unreadable status',
+  async (status) => {
+    const { store, factory, warn, error } = await setup();
+    const theme = custom(`${status}-list`, status);
+    await seed(factory, theme, status === 'damaged' ? '{invalid' : '{"version":2}');
+    const first = await listThemes(store);
+    expect(await listThemes(store)).toEqual(first);
+    expect(first.themes.slice(4)).toEqual([
+      {
+        id: theme.id,
+        name: theme.name,
+        builtIn: false,
+        selectable: false,
+        unreadable: status,
+        swatches: [],
+        theme: null,
+      },
+    ]);
+    expect(warn.mock.calls).toEqual([
+      [
+        status === 'damaged'
+          ? `The theme “${theme.id}” is damaged.`
+          : `The theme “${theme.id}” was saved by a newer version of OpenStudio.`,
+      ],
+    ]);
+    expect(error.mock.calls).toEqual([]);
+  },
+);
 
 it('keeps built-ins and reports one error when storage cannot list themes', async () => {
   const { store, factory, error } = await setup();
@@ -163,23 +163,22 @@ it('resolves an unset default, stored default, built-in default and cleared defa
   expect(warn.mock.calls).toEqual([]);
 });
 
-it.each([
-  'missing',
-  'damaged',
-  'newer',
-] as const)('returns null and warns only once for a %s default', async (kind) => {
-  const { store, factory, error, warn } = await setup();
-  const id = `${kind}-default`;
-  if (kind !== 'missing')
-    await seed(factory, custom(id, kind), kind === 'damaged' ? '{}' : '{"version":2}');
-  await setDefaultTheme(store, id);
-  expect(await defaultTheme(store)).toBeNull();
-  expect(await defaultTheme(store)).toBeNull();
-  expect(warn.mock.calls).toEqual([
-    [`The default theme “${id}” is missing or cannot be read. Using no default theme.`],
-  ]);
-  expect(error.mock.calls).toEqual([]);
-});
+it.each(['missing', 'damaged', 'newer'] as const)(
+  'returns null and warns only once for a %s default',
+  async (kind) => {
+    const { store, factory, error, warn } = await setup();
+    const id = `${kind}-default`;
+    if (kind !== 'missing')
+      await seed(factory, custom(id, kind), kind === 'damaged' ? '{}' : '{"version":2}');
+    await setDefaultTheme(store, id);
+    expect(await defaultTheme(store)).toBeNull();
+    expect(await defaultTheme(store)).toBeNull();
+    expect(warn.mock.calls).toEqual([
+      [`The default theme “${id}” is missing or cannot be read. Using no default theme.`],
+    ]);
+    expect(error.mock.calls).toEqual([]);
+  },
+);
 
 it('returns null and reports one error when the default setting cannot be read', async () => {
   const { store, factory, error, warn } = await setup();

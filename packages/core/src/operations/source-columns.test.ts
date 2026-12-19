@@ -386,30 +386,29 @@ it('refuses deleting a visible key used by the chart with the chart reason', () 
   });
 });
 
-it.each([
-  'data.addColumn',
-  'data.renameColumn',
-] as const)('%s refuses a reserved heading by name', (operation) => {
-  expect(run(namedEverywhere(), operation, { column: 'Rate', name: '__proto__' })).toEqual({
-    ok: false,
-    reason: 'refused',
-    message: '“__proto__” is reserved. Choose another heading.',
-  });
-});
+it.each(['data.addColumn', 'data.renameColumn'] as const)(
+  '%s refuses a reserved heading by name',
+  (operation) => {
+    expect(run(namedEverywhere(), operation, { column: 'Rate', name: '__proto__' })).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: '“__proto__” is reserved. Choose another heading.',
+    });
+  },
+);
 
-it.each([
-  'data.deleteColumn',
-  'data.renameColumn',
-  'data.setColumnHidden',
-] as const)('%s explains why an imported column cannot be edited', (operation) => {
-  expect(
-    run(namedEverywhere(), operation, { column: '_rowId', name: 'Row', hidden: true }),
-  ).toEqual({
-    ok: false,
-    reason: 'refused',
-    message: 'This column is set by the import and can’t be edited. Edit another column instead.',
-  });
-});
+it.each(['data.deleteColumn', 'data.renameColumn', 'data.setColumnHidden'] as const)(
+  '%s explains why an imported column cannot be edited',
+  (operation) => {
+    expect(
+      run(namedEverywhere(), operation, { column: '_rowId', name: 'Row', hidden: true }),
+    ).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: 'This column is set by the import and can’t be edited. Edit another column instead.',
+    });
+  },
+);
 
 it('refuses deleting the last column and offers clearing its cells', () => {
   const project = tableProject(

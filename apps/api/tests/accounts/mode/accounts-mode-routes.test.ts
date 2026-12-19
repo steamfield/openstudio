@@ -75,32 +75,27 @@ const refusals: RefusalCase[] = [
   },
 ];
 
-test.each(refusals)('$name returns its complete envelope', async ({
-  method,
-  path,
-  body,
-  cookie,
-  csrf,
-  status,
-  error,
-}) => {
-  const response = await app.request(
-    `${deps.site.origin}/_studio/v1${path.replace('self', browser.member.id)}`,
-    {
-      method,
-      headers: {
-        host: deps.site.host,
-        origin: deps.site.origin,
-        'x-request-id': 'account-wiring',
-        ...(cookie ? { cookie: browser.cookie } : {}),
-        ...(csrf ? { 'x-openstudio-token': browser.csrf } : {}),
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+test.each(refusals)(
+  '$name returns its complete envelope',
+  async ({ method, path, body, cookie, csrf, status, error }) => {
+    const response = await app.request(
+      `${deps.site.origin}/_studio/v1${path.replace('self', browser.member.id)}`,
+      {
+        method,
+        headers: {
+          host: deps.site.host,
+          origin: deps.site.origin,
+          'x-request-id': 'account-wiring',
+          ...(cookie ? { cookie: browser.cookie } : {}),
+          ...(csrf ? { 'x-openstudio-token': browser.csrf } : {}),
+          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    },
-  );
-  expect([response.status, ErrorEnvelope.parse(await response.json())]).toEqual([
-    status,
-    { error: { ...error, requestId: 'account-wiring' } },
-  ]);
-});
+    );
+    expect([response.status, ErrorEnvelope.parse(await response.json())]).toEqual([
+      status,
+      { error: { ...error, requestId: 'account-wiring' } },
+    ]);
+  },
+);

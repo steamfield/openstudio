@@ -59,50 +59,49 @@ const endTurn: TurnEvent = {
 
 afterEach(() => vi.useRealTimers());
 
-it.each([
-  'named',
-  'area',
-  'patch',
-] as const)('changes the complete project through the %s tool shape', async (shape) => {
-  vi.useFakeTimers({ toFake: ['performance'] });
-  const client = scriptedClient([
-    [{ type: 'toolCall', id: 'call-1', ...calls[shape] }, usage, done],
-    [usage, done],
-  ]);
-  const before = parseProject(load(evaluation.project));
-  const project = { ...before, spec: { ...before.spec, chrome: { title: 'Library traffic' } } };
-  expect(await runModelCase(evaluation, { client, model: 'eval-model' }, shape, load)).toEqual({
-    name: evaluation.name,
-    pass: true,
-    broken: false,
-    firstChangeMs: 0,
-    costUsd: 0.02,
-    failures: [],
-    project,
-  });
-  const names = client.requests[0].tools.map((tool) => tool.name);
-  const expectedNames =
-    shape === 'named'
-      ? assistantTools().map((tool) => tool.name)
-      : shape === 'patch'
-        ? ['patch_spec']
-        : [...new Set(assistantTools().map((tool) => tool.operation.split('.')[0]))];
-  expect(names).toEqual([...expectedNames, 'compute_rows', 'suggest_text']);
-  expect(client.requests[1].messages.at(-1)).toEqual({
-    provider: 'openai',
-    message: {
-      role: 'tool',
-      results: [
-        {
-          id: 'call-1',
-          name: calls[shape].name,
-          content: shape === 'patch' ? 'Edit the JSON' : 'Set the title to “Library traffic”',
-          isError: false,
-        },
-      ],
-    },
-  });
-});
+it.each(['named', 'area', 'patch'] as const)(
+  'changes the complete project through the %s tool shape',
+  async (shape) => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    const client = scriptedClient([
+      [{ type: 'toolCall', id: 'call-1', ...calls[shape] }, usage, done],
+      [usage, done],
+    ]);
+    const before = parseProject(load(evaluation.project));
+    const project = { ...before, spec: { ...before.spec, chrome: { title: 'Library traffic' } } };
+    expect(await runModelCase(evaluation, { client, model: 'eval-model' }, shape, load)).toEqual({
+      name: evaluation.name,
+      pass: true,
+      broken: false,
+      firstChangeMs: 0,
+      costUsd: 0.02,
+      failures: [],
+      project,
+    });
+    const names = client.requests[0].tools.map((tool) => tool.name);
+    const expectedNames =
+      shape === 'named'
+        ? assistantTools().map((tool) => tool.name)
+        : shape === 'patch'
+          ? ['patch_spec']
+          : [...new Set(assistantTools().map((tool) => tool.operation.split('.')[0]))];
+    expect(names).toEqual([...expectedNames, 'compute_rows', 'suggest_text']);
+    expect(client.requests[1].messages.at(-1)).toEqual({
+      provider: 'openai',
+      message: {
+        role: 'tool',
+        results: [
+          {
+            id: 'call-1',
+            name: calls[shape].name,
+            content: shape === 'patch' ? 'Edit the JSON' : 'Set the title to “Library traffic”',
+            isError: false,
+          },
+        ],
+      },
+    });
+  },
+);
 
 it('keeps deterministic ids across calls and supplies the current project to the next operation', async () => {
   vi.useFakeTimers({ toFake: ['performance'] });
@@ -343,28 +342,28 @@ it('returns patch validation refusals through runReply without changing the proj
 it.each([
   { stop: 'refusal', failure: 'The model refused the request.' },
   { stop: 'maxTokens', failure: 'Reply reached the maxTokens limit.' },
-] as const)('reports $stop endings even with an unchanged expectation', async ({
-  stop,
-  failure,
-}) => {
-  const client = scriptedClient([[{ ...endTurn, stop }]]);
-  expect(
-    await runModelCase(
-      keepChartEvaluation,
-      { client, model: 'eval-model' },
-      'named',
-      () => fixture,
-    ),
-  ).toEqual({
-    name: keepChartEvaluation.name,
-    pass: false,
-    broken: false,
-    firstChangeMs: null,
-    costUsd: null,
-    failures: [failure],
-    project: parseProject(fixture),
-  });
-});
+] as const)(
+  'reports $stop endings even with an unchanged expectation',
+  async ({ stop, failure }) => {
+    const client = scriptedClient([[{ ...endTurn, stop }]]);
+    expect(
+      await runModelCase(
+        keepChartEvaluation,
+        { client, model: 'eval-model' },
+        'named',
+        () => fixture,
+      ),
+    ).toEqual({
+      name: keepChartEvaluation.name,
+      pass: false,
+      broken: false,
+      firstChangeMs: null,
+      costUsd: null,
+      failures: [failure],
+      project: parseProject(fixture),
+    });
+  },
+);
 
 it('compiles a table using the table compiler', async () => {
   vi.useFakeTimers({ toFake: ['performance'] });

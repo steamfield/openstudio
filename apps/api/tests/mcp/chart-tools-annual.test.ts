@@ -11,29 +11,32 @@ const rows =
   'year,company,revenue\n2019,Maryland,3\n2021,Maryland,6\n2019,Utah,4\n2020,Utah,2\n2021,Utah,9';
 const spacing = 'Horizontal spacing follows elapsed time.';
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s checks only the missing years requested for a line', async (era) => {
-  const { client, context } = await mcpClient({ era });
-  try {
-    const id = 'annual';
-    await saveChart(context, id, refineProject('line', rows), { expectedRevision: null });
-    const plain = textOf(await client.callTool({ name: 'read_chart', arguments: { id } }));
-    expect(plain.split('\n\n')).toContain(spacing);
-    expect(plain).not.toContain('missing 2020');
-    const checked = await client.callTool({ name: 'read_chart', arguments: { id, annual: true } });
-    expect(clean(checked)).toEqual(
-      textResult(
-        plain
-          .replace('}\n</data>', ',"annualGaps":["Maryland is missing 2020."]}\n</data>')
-          .replace(spacing, `${spacing}\n1 of 2 series is missing years.`),
-      ),
-    );
-  } finally {
-    await client.close();
-  }
-});
+test.each(['modern', 'legacy'] as const)(
+  '%s checks only the missing years requested for a line',
+  async (era) => {
+    const { client, context } = await mcpClient({ era });
+    try {
+      const id = 'annual';
+      await saveChart(context, id, refineProject('line', rows), { expectedRevision: null });
+      const plain = textOf(await client.callTool({ name: 'read_chart', arguments: { id } }));
+      expect(plain.split('\n\n')).toContain(spacing);
+      expect(plain).not.toContain('missing 2020');
+      const checked = await client.callTool({
+        name: 'read_chart',
+        arguments: { id, annual: true },
+      });
+      expect(clean(checked)).toEqual(
+        textResult(
+          plain
+            .replace('}\n</data>', ',"annualGaps":["Maryland is missing 2020."]}\n</data>')
+            .replace(spacing, `${spacing}\n1 of 2 series is missing years.`),
+        ),
+      );
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 test('an annual check cannot describe stale observations', async () => {
   const { client, context } = await mcpClient({ era: 'modern' });

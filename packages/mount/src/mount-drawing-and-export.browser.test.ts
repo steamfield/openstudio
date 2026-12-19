@@ -273,34 +273,34 @@ test.each([
   ['chart', bars],
   ['table', table],
   ['map', map],
-] satisfies [
-  string,
-  SupportedSpec,
-][])('whenDrawn waits for fonts and a %s draw, including an updated draw', async (_kind, spec) => {
-  const draws: { width: number; height: number }[] = [];
-  const { container, mounted } = mount(spec, {
-    onDrawn: (drawn) => draws.push({ width: drawn.width, height: drawn.height }),
-  });
-  await mounted.whenDrawn();
-  expect(document.fonts.status).toBe('loaded');
-  expect(draws.at(-1)).toEqual(mounted.size());
-  expect(mounted.size().width).toBeGreaterThan(0);
-  expect(mounted.size().height).toBeGreaterThan(0);
-  const before = draws.length;
-  await mounted.whenDrawn();
-  expect(draws.length).toBeGreaterThan(before);
-  container.style.width = '480px';
-  container.style.height = '360px';
-  // Table dimensions belong to the host. Charts and maps may also author a fixed size.
-  const size = _kind === 'table' ? {} : { width: 480, height: 360 };
-  mounted.update({ ...spec, ...size, chrome: { title: 'A later draw' } });
-  const afterUpdate = draws.length;
-  await mounted.whenDrawn();
-  expect(draws.length).toBeGreaterThan(afterUpdate);
-  expect(draws.at(-1)).toEqual(mounted.size());
-  expect(draws.at(-1)?.width).toBe(480);
-  await expect.element(page.getByText('A later draw', { exact: true })).toBeVisible();
-});
+] satisfies [string, SupportedSpec][])(
+  'whenDrawn waits for fonts and a %s draw, including an updated draw',
+  async (_kind, spec) => {
+    const draws: { width: number; height: number }[] = [];
+    const { container, mounted } = mount(spec, {
+      onDrawn: (drawn) => draws.push({ width: drawn.width, height: drawn.height }),
+    });
+    await mounted.whenDrawn();
+    expect(document.fonts.status).toBe('loaded');
+    expect(draws.at(-1)).toEqual(mounted.size());
+    expect(mounted.size().width).toBeGreaterThan(0);
+    expect(mounted.size().height).toBeGreaterThan(0);
+    const before = draws.length;
+    await mounted.whenDrawn();
+    expect(draws.length).toBeGreaterThan(before);
+    container.style.width = '480px';
+    container.style.height = '360px';
+    // Table dimensions belong to the host. Charts and maps may also author a fixed size.
+    const size = _kind === 'table' ? {} : { width: 480, height: 360 };
+    mounted.update({ ...spec, ...size, chrome: { title: 'A later draw' } });
+    const afterUpdate = draws.length;
+    await mounted.whenDrawn();
+    expect(draws.length).toBeGreaterThan(afterUpdate);
+    expect(draws.at(-1)).toEqual(mounted.size());
+    expect(draws.at(-1)?.width).toBe(480);
+    await expect.element(page.getByText('A later draw', { exact: true })).toBeVisible();
+  },
+);
 
 test('PNG export scales the drawn chart dimensions by the requested multiplier', async () => {
   const { mounted } = mount(bars);

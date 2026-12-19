@@ -26,22 +26,22 @@ const samples = referencePatterns.map((sample) => {
   return { name: `${sample.id} sample`, value };
 });
 
-it.each([
-  ...v1Fixtures.map(({ name, value }) => ({ name: `${name} fixture`, value })),
-  ...samples,
-])('preserves the $name through migration', ({ value }) => {
-  const migrated = migrateV1(structuredClone(value)).spec;
-  const before = chartOf(value.spec);
-  if (!before) {
-    // Only charts receive annotation ids during migration.
-    expect(migrated).toStrictEqual(value.spec);
-    return;
-  }
+it.each([...v1Fixtures.map(({ name, value }) => ({ name: `${name} fixture`, value })), ...samples])(
+  'preserves the $name through migration',
+  ({ value }) => {
+    const migrated = migrateV1(structuredClone(value)).spec;
+    const before = chartOf(value.spec);
+    if (!before) {
+      // Only charts receive annotation ids during migration.
+      expect(migrated).toStrictEqual(value.spec);
+      return;
+    }
 
-  const after = chartOf(migrated);
-  if (!after) throw new Error('Migration did not return a chart');
-  // Annotation ids are SVG attributes that do not change the drawing.
-  expect(renderStaticSVG(after, RENDER).replace(ANNOTATION_ID_ATTRIBUTE, '')).toBe(
-    renderStaticSVG(before, RENDER).replace(ANNOTATION_ID_ATTRIBUTE, ''),
-  );
-});
+    const after = chartOf(migrated);
+    if (!after) throw new Error('Migration did not return a chart');
+    // Annotation ids are SVG attributes that do not change the drawing.
+    expect(renderStaticSVG(after, RENDER).replace(ANNOTATION_ID_ATTRIBUTE, '')).toBe(
+      renderStaticSVG(before, RENDER).replace(ANNOTATION_ID_ATTRIBUTE, ''),
+    );
+  },
+);

@@ -60,7 +60,7 @@ it('reports every drawn legend entry at chart and phone sizes', () => {
   const entries = ['Amazon', 'Apple', 'Alphabet', 'Microsoft', 'Meta'];
   for (const size of sizes) {
     const legend = compileChart(structuredClone(spec), size).legend;
-    if (!legend || legend.type !== 'categorical') throw new Error('Expected a categorical legend');
+    if (legend?.type !== 'categorical') throw new Error('Expected a categorical legend');
     expect(legend.entries.map(({ label }) => label)).toEqual(entries);
   }
   expect(renderReport(newProject(spec), sizes).sizes.map(({ legend }) => legend)).toEqual([

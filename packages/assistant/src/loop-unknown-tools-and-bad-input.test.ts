@@ -169,48 +169,48 @@ describe('assistant reply loop', () => {
     ]);
   });
 
-  it.each([
-    'compute_rows',
-    'suggest_text',
-  ] as const)('ends on the second malformed JSON refusal for %s under its tool name', async (name) => {
-    const s = setupCheck([
-      [call('a', name, '{'), done(1, 'toolCalls')],
-      [call('b', name, '{'), done(2, 'toolCalls')],
-      [call('c', name, '{'), done(3, 'toolCalls')],
-    ]);
+  it.each(['compute_rows', 'suggest_text'] as const)(
+    'ends on the second malformed JSON refusal for %s under its tool name',
+    async (name) => {
+      const s = setupCheck([
+        [call('a', name, '{'), done(1, 'toolCalls')],
+        [call('b', name, '{'), done(2, 'toolCalls')],
+        [call('c', name, '{'), done(3, 'toolCalls')],
+      ]);
 
-    const result = await runReply(s.options);
-    const firstResult = s.client.requests[1].messages[3];
+      const result = await runReply(s.options);
+      const firstResult = s.client.requests[1].messages[3];
 
-    expect(firstResult).toEqual({
-      provider: 'openai',
-      message: {
-        role: 'tool',
-        results: [
-          {
-            id: 'a',
-            name,
-            content:
-              `${name} failed: Invalid JSON arguments. Send one JSON object that matches the tool's input schema.` +
-              REFUSAL_WARNING,
-            isError: true,
-          },
-        ],
-      },
-    });
-    expect(result).toEqual({
-      ending: {
-        kind: 'failed',
-        operation: name,
-        message:
-          "Invalid JSON arguments. Send one JSON object that matches the tool's input schema.",
-      },
-      messages: history,
-      changes: [],
-    });
-    expect(s.events).toEqual([]);
-    expect(s.client.requests).toHaveLength(2);
-  });
+      expect(firstResult).toEqual({
+        provider: 'openai',
+        message: {
+          role: 'tool',
+          results: [
+            {
+              id: 'a',
+              name,
+              content:
+                `${name} failed: Invalid JSON arguments. Send one JSON object that matches the tool's input schema.` +
+                REFUSAL_WARNING,
+              isError: true,
+            },
+          ],
+        },
+      });
+      expect(result).toEqual({
+        ending: {
+          kind: 'failed',
+          operation: name,
+          message:
+            "Invalid JSON arguments. Send one JSON object that matches the tool's input schema.",
+        },
+        messages: history,
+        changes: [],
+      });
+      expect(s.events).toEqual([]);
+      expect(s.client.requests).toHaveLength(2);
+    },
+  );
 
   it('prefixes unknown tool errors with the tool name and recovery guidance', async () => {
     const s = setupCheck([

@@ -49,119 +49,125 @@ it.each([
   ['deleted', "This chart's file was deleted or moved."],
   ['full', 'This computer is out of disk space'],
   ['failed', "OpenStudio could not write the chart's file. Try again, or download the project."],
-] as const)('uses folder copy for a %s save even over a memory adapter', async (failure, message) => {
-  const { store, opened } = await readyChart();
-  const before = await store.get(id);
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-  onTestFinished(() => log.mockRestore());
-  if (failure === 'deleted') await store.delete(id, 300);
-  const session = createChartSession(
-    {
-      ...store,
-      async put() {
-        if (failure === 'full') throw new StoreFullError('Private disk details');
-        throw new Error('Private write details');
+] as const)(
+  'uses folder copy for a %s save even over a memory adapter',
+  async (failure, message) => {
+    const { store, opened } = await readyChart();
+    const before = await store.get(id);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => log.mockRestore());
+    if (failure === 'deleted') await store.delete(id, 300);
+    const session = createChartSession(
+      {
+        ...store,
+        async put() {
+          if (failure === 'full') throw new StoreFullError('Private disk details');
+          throw new Error('Private write details');
+        },
       },
-    },
-    opened,
-    undefined,
-    { kind: 'folder', path: '/charts' },
-  );
-  expect(await session.save(titledChart('Unsaved'))).toEqual({
-    status: failure === 'full' ? 'full' : 'failed',
-    message,
-  });
-  expect(await store.get(id)).toEqual(
-    failure === 'deleted'
-      ? {
-          ...before,
-          meta: { ...before?.meta, revision: opened.revision + 1, deletedAt: 300 },
-        }
-      : before,
-  );
-});
+      opened,
+      undefined,
+      { kind: 'folder', path: '/charts' },
+    );
+    expect(await session.save(titledChart('Unsaved'))).toEqual({
+      status: failure === 'full' ? 'full' : 'failed',
+      message,
+    });
+    expect(await store.get(id)).toEqual(
+      failure === 'deleted'
+        ? {
+            ...before,
+            meta: { ...before?.meta, revision: opened.revision + 1, deletedAt: 300 },
+          }
+        : before,
+    );
+  },
+);
 
-it.each([
-  'damaged',
-  'newer',
-] as const)('keeping the tab may replace a %s folder file only when readable by this version', async (status) => {
-  const { store, opened } = await readyChart();
-  const raw =
-    status === 'damaged'
-      ? '{broken'
-      : JSON.stringify({ ...titledChart('Future chart'), version: 6, writtenBy: '3.0.0' });
-  const meta = await store.put(
-    chartFixture(id, { status, formatVersion: status === 'damaged' ? null : 3 }, raw),
-  );
-  const session = createChartSession(
-    store,
-    opened,
-    { now: () => 200, thumbnail: () => null },
-    { kind: 'folder', path: '/charts' },
-  );
-  const project = titledChart('Kept in this tab');
-  if (status === 'damaged') {
-    const result = await session.overwrite(project);
-    expect(result).toMatchObject({
-      status: 'saved',
-      meta: { revision: meta.revision + 1, title: 'Kept in this tab', status: 'ok' },
-    });
-    expect(await store.get(id)).toEqual({
-      meta: result.status === 'saved' && result.meta,
-      body: serializeProject(project),
-    });
-  } else {
-    expect(await session.overwrite(project)).toEqual({
-      status: 'failed',
-      message: 'Saved by OpenStudio 3.0.0. Update this install to open it.',
-    });
-    expect(await store.get(id)).toEqual({ meta, body: raw });
-  }
-});
+it.each(['damaged', 'newer'] as const)(
+  'keeping the tab may replace a %s folder file only when readable by this version',
+  async (status) => {
+    const { store, opened } = await readyChart();
+    const raw =
+      status === 'damaged'
+        ? '{broken'
+        : JSON.stringify({ ...titledChart('Future chart'), version: 6, writtenBy: '3.0.0' });
+    const meta = await store.put(
+      chartFixture(id, { status, formatVersion: status === 'damaged' ? null : 3 }, raw),
+    );
+    const session = createChartSession(
+      store,
+      opened,
+      { now: () => 200, thumbnail: () => null },
+      { kind: 'folder', path: '/charts' },
+    );
+    const project = titledChart('Kept in this tab');
+    if (status === 'damaged') {
+      const result = await session.overwrite(project);
+      expect(result).toMatchObject({
+        status: 'saved',
+        meta: { revision: meta.revision + 1, title: 'Kept in this tab', status: 'ok' },
+      });
+      expect(await store.get(id)).toEqual({
+        meta: result.status === 'saved' && result.meta,
+        body: serializeProject(project),
+      });
+    } else {
+      expect(await session.overwrite(project)).toEqual({
+        status: 'failed',
+        message: 'Saved by OpenStudio 3.0.0. Update this install to open it.',
+      });
+      expect(await store.get(id)).toEqual({ meta, body: raw });
+    }
+  },
+);
 
 it.each([
   ['browser', 'unavailable', 'failed'],
   ['folder', 'unavailable', 'failed'],
   ['folder', 'stopped', 'stopped'],
-] as const)('distinguishes a %s %s store and saves the next complete edit when requests resume', async (location, failure, status) => {
-  const ErrorType = failure === 'stopped' ? StoreStoppedError : StoreUnavailableError;
-  const { store, opened } = await readyChart();
-  const before = await store.get(id);
-  let stopped = true;
-  const session = createChartSession(
-    {
-      ...store,
-      async getMeta(id) {
-        if (stopped) throw new ErrorType('Store request failed.');
-        return store.getMeta(id);
+] as const)(
+  'distinguishes a %s %s store and saves the next complete edit when requests resume',
+  async (location, failure, status) => {
+    const ErrorType = failure === 'stopped' ? StoreStoppedError : StoreUnavailableError;
+    const { store, opened } = await readyChart();
+    const before = await store.get(id);
+    let stopped = true;
+    const session = createChartSession(
+      {
+        ...store,
+        async getMeta(id) {
+          if (stopped) throw new ErrorType('Store request failed.');
+          return store.getMeta(id);
+        },
       },
-    },
-    opened,
-    { now: () => 200, thumbnail: () => null },
-    location === 'folder' ? { kind: 'folder', path: '/charts' } : { kind: 'browser' },
-  );
-  expect(await session.save(titledChart('First unsaved edit'))).toEqual({
-    status,
-    message:
-      failure === 'stopped'
-        ? 'Store request failed.'
-        : location === 'folder'
-          ? "OpenStudio could not write the chart's file. Try again, or download the project."
-          : 'This browser could not save the chart. Try again, or download the project.',
-  });
-  expect(await store.get(id)).toEqual(before);
-  stopped = false;
-  const project = titledChart('Next edit');
-  const result = await session.save(project);
-  expect(result).toMatchObject({
-    status: 'saved',
-    meta: { title: 'Next edit', revision: opened.revision + 1 },
-  });
-  expect(await store.get(id)).toEqual({
-    meta: result.status === 'saved' && result.meta,
-    body: serializeProject(project),
-  });
-});
+      opened,
+      { now: () => 200, thumbnail: () => null },
+      location === 'folder' ? { kind: 'folder', path: '/charts' } : { kind: 'browser' },
+    );
+    expect(await session.save(titledChart('First unsaved edit'))).toEqual({
+      status,
+      message:
+        failure === 'stopped'
+          ? 'Store request failed.'
+          : location === 'folder'
+            ? "OpenStudio could not write the chart's file. Try again, or download the project."
+            : 'This browser could not save the chart. Try again, or download the project.',
+    });
+    expect(await store.get(id)).toEqual(before);
+    stopped = false;
+    const project = titledChart('Next edit');
+    const result = await session.save(project);
+    expect(result).toMatchObject({
+      status: 'saved',
+      meta: { title: 'Next edit', revision: opened.revision + 1 },
+    });
+    expect(await store.get(id)).toEqual({
+      meta: result.status === 'saved' && result.meta,
+      body: serializeProject(project),
+    });
+  },
+);
 
 it('a signed-out server save keeps the edit in the stopped path', async () => {
   const { opened } = await readyChart();

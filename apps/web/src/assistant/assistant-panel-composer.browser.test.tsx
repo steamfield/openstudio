@@ -277,30 +277,32 @@ it('restoring shows Connecting until the saved connection is ready, without firs
   await expect.element(studio.getByText('Connecting', { exact: true })).not.toBeInTheDocument();
 });
 
-it.each([
-  false,
-  true,
-])('disconnects and shows setup when storage denies forgetting (remembered: %s)', async (remember) => {
-  const studio = await panel([], undefined, remember);
-  const denied = vi.spyOn(indexedDB, 'open').mockImplementation(() => {
-    throw new DOMException('Storage denied', 'SecurityError');
-  });
-  onTestFinished(() => denied.mockRestore());
-  await forgetProvider(studio);
-  await expect
-    .element(studio.getByRole('heading', { name: 'Connect again', exact: true }))
-    .toBeVisible();
-  await expect
-    .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
-    .not.toBeInTheDocument();
-  const error = studio.getByRole('alert');
-  if (remember)
+it.each([false, true])(
+  'disconnects and shows setup when storage denies forgetting (remembered: %s)',
+  async (remember) => {
+    const studio = await panel([], undefined, remember);
+    const denied = vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+      throw new DOMException('Storage denied', 'SecurityError');
+    });
+    onTestFinished(() => denied.mockRestore());
+    await forgetProvider(studio);
     await expect
-      .element(error)
-      .toHaveTextContent('This browser can’t remember keys here. Keep the key for this tab only.');
-  else await expect.element(error).not.toBeInTheDocument();
-  denied.mockRestore();
-});
+      .element(studio.getByRole('heading', { name: 'Connect again', exact: true }))
+      .toBeVisible();
+    await expect
+      .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
+      .not.toBeInTheDocument();
+    const error = studio.getByRole('alert');
+    if (remember)
+      await expect
+        .element(error)
+        .toHaveTextContent(
+          'This browser can’t remember keys here. Keep the key for this tab only.',
+        );
+    else await expect.element(error).not.toBeInTheDocument();
+    denied.mockRestore();
+  },
+);
 
 it('renders duplicate text suggestions as separate usable rows without React key errors', async () => {
   const errors = vi.spyOn(console, 'error');

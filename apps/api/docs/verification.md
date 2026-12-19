@@ -13,7 +13,6 @@ From the workspace root, run `bun run lint`, `bun run typecheck`,
 - Keep `Bun.*` in `src/main.ts` and `src/server.ts`, and `process` in `src/main.ts`. Node built-ins are allowed only in `main.ts`, `server.ts`, `token.ts`, `assets.ts`, `guards.ts` and `file-store/**` under `src/`.
 - Don't report a cause you didn't observe. Quote the output you're basing it on.
 
-
 For events, use `curl -N -H "X-OpenStudio-Token: <token>"` against
 `/_studio/v1/events`, with the token read from the temporary folder. Edit a chart
 with another program, then PUT through the API with its matching Origin and

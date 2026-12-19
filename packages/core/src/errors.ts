@@ -53,5 +53,4 @@ export class GeographyLoadError extends Error {
 
 /** A failure a caller branches on: the message is safe to show, `cause` is for developers. */
 export type Result<T = void> =
-  | { ok: true; value: T }
-  | { ok: false; message: string; cause?: unknown };
+  { ok: true; value: T } | { ok: false; message: string; cause?: unknown };

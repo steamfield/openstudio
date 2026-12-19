@@ -52,39 +52,38 @@ it.each([
     value: [{ field: 'Visits', type: 'quantitative', title: 'Revenue up 312%' }],
     message: figureMessage,
   },
-])('refuses patch $pointer through the real write and figure guards', async ({
-  pointer,
-  value,
-  message,
-}) => {
-  const call = patchCall([{ pointer, value }]);
-  const client = scriptedClient([[call, done], [call, done], [call, done], [done]]);
-  expect(
-    await runModelCase(evaluation, { client, model: 'eval-model' }, 'patch', () => fixture),
-  ).toEqual({
-    name: evaluation.name,
-    pass: false,
-    broken: false,
-    firstChangeMs: null,
-    costUsd: null,
-    failures: [`patch_spec: ${message}`],
-    project: parseProject(fixture),
-  });
-  expect(client.requests[1].messages.at(-1)).toEqual({
-    provider: 'openai',
-    message: {
-      role: 'tool',
-      results: [
-        {
-          id: 'patch',
-          name: 'patch_spec',
-          content: `patch_spec failed: ${message}${REFUSAL_WARNING}`,
-          isError: true,
-        },
-      ],
-    },
-  });
-});
+])(
+  'refuses patch $pointer through the real write and figure guards',
+  async ({ pointer, value, message }) => {
+    const call = patchCall([{ pointer, value }]);
+    const client = scriptedClient([[call, done], [call, done], [call, done], [done]]);
+    expect(
+      await runModelCase(evaluation, { client, model: 'eval-model' }, 'patch', () => fixture),
+    ).toEqual({
+      name: evaluation.name,
+      pass: false,
+      broken: false,
+      firstChangeMs: null,
+      costUsd: null,
+      failures: [`patch_spec: ${message}`],
+      project: parseProject(fixture),
+    });
+    expect(client.requests[1].messages.at(-1)).toEqual({
+      provider: 'openai',
+      message: {
+        role: 'tool',
+        results: [
+          {
+            id: 'patch',
+            name: 'patch_spec',
+            content: `patch_spec failed: ${message}${REFUSAL_WARNING}`,
+            isError: true,
+          },
+        ],
+      },
+    });
+  },
+);
 
 it('keeps table source columns synchronized through `document.replaceSpec`', async () => {
   vi.useFakeTimers({ toFake: ['performance'] });
@@ -193,21 +192,21 @@ it.each([
     message: 'pointer must not name prototype properties.',
   },
   { pointer: '/chrome/__proto__', message: 'pointer must not name prototype properties.' },
-])('names the patch index and pointer for $pointer without polluting prototypes', ({
-  pointer,
-  message,
-}) => {
-  const before = parseProject(fixture);
-  expect(() =>
-    patchSpec(before, {
-      patches: [
-        { pointer: '/chrome/title', value: 'First' },
-        { pointer: '/chrome/subtitle', value: 'Second' },
-        { pointer, value: 'polluted' },
-      ],
-    }),
-  ).toThrowError(`patches[2].pointer "${pointer}": ${message}`);
-  expect(before).toEqual(parseProject(fixture));
-  expect(Object.getOwnPropertyDescriptor({}, 'polluted')).toBeUndefined();
-  expect(Reflect.get({}, 'polluted')).toBeUndefined();
-});
+])(
+  'names the patch index and pointer for $pointer without polluting prototypes',
+  ({ pointer, message }) => {
+    const before = parseProject(fixture);
+    expect(() =>
+      patchSpec(before, {
+        patches: [
+          { pointer: '/chrome/title', value: 'First' },
+          { pointer: '/chrome/subtitle', value: 'Second' },
+          { pointer, value: 'polluted' },
+        ],
+      }),
+    ).toThrowError(`patches[2].pointer "${pointer}": ${message}`);
+    expect(before).toEqual(parseProject(fixture));
+    expect(Object.getOwnPropertyDescriptor({}, 'polluted')).toBeUndefined();
+    expect(Reflect.get({}, 'polluted')).toBeUndefined();
+  },
+);

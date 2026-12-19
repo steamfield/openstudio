@@ -52,36 +52,39 @@ it.each([
     'Free searches used. Create an account to continue.',
     true,
   ],
-])('ends a reply on OpenData %s and preserves exactly the appropriate key state', async (_name, response, error, keepsKey) => {
-  await findDataKeys();
-  const model = stubFindDataModel(proposalAnswers());
-  stubOpenData({ '/v1/query': response });
-  const studio = await renderFindDataSession();
-  await sendSessionFindData(studio);
-  await expect
-    .poll(() => studio.read().session.view().findData)
-    .toEqual({
-      request: FIND_REQUEST,
-      steps: [PREVIEW_STEP],
-      running: false,
-      needs: 'opendata',
-      error,
+])(
+  'ends a reply on OpenData %s and preserves exactly the appropriate key state',
+  async (_name, response, error, keepsKey) => {
+    await findDataKeys();
+    const model = stubFindDataModel(proposalAnswers());
+    stubOpenData({ '/v1/query': response });
+    const studio = await renderFindDataSession();
+    await sendSessionFindData(studio);
+    await expect
+      .poll(() => studio.read().session.view().findData)
+      .toEqual({
+        request: FIND_REQUEST,
+        steps: [PREVIEW_STEP],
+        running: false,
+        needs: 'opendata',
+        error,
+      });
+    expect(await getOpenDataKey()).toEqual(
+      keepsKey ? { key: OD_KEY, label: expect.any(String), remembered: false } : null,
+    );
+    expect(model.bodies.map(({ messages }) => messages)).toEqual([
+      [
+        { role: 'system', content: FIND_DATA_PROMPT },
+        { role: 'user', content: expect.stringContaining(QUESTION) },
+      ],
+    ]);
+    expect(studio.read().editor.state.history).toEqual({
+      past: [],
+      present: studio.project,
+      future: [],
     });
-  expect(await getOpenDataKey()).toEqual(
-    keepsKey ? { key: OD_KEY, label: expect.any(String), remembered: false } : null,
-  );
-  expect(model.bodies.map(({ messages }) => messages)).toEqual([
-    [
-      { role: 'system', content: FIND_DATA_PROMPT },
-      { role: 'user', content: expect.stringContaining(QUESTION) },
-    ],
-  ]);
-  expect(studio.read().editor.state.history).toEqual({
-    past: [],
-    present: studio.project,
-    future: [],
-  });
-});
+  },
+);
 
 it('Stop aborts an in-flight tool request and leaves the pending chart untouched', async () => {
   await findDataKeys();

@@ -126,23 +126,23 @@ it('renames through document.rename and preserves the other title properties and
   expect(result.project.spec.chrome?.title).toEqual({ text: 'Updated', offset: { dx: 4 } });
 });
 
-it.each([
-  'rename',
-  'duplicate',
-] as const)('refuses to %s a damaged chart and keeps its bytes intact', async (action) => {
-  const store = createMemoryStore();
-  const raw = '  { broken original text\n';
-  const meta = await store.put(
-    chartFixture('broken', { status: 'damaged', formatVersion: null }, raw),
-  );
-  const attempted =
-    action === 'rename'
-      ? renameChart(store, meta.id, 'New name', 200, { kind: 'browser' })
-      : duplicateChart(store, meta.id, 200, { kind: 'browser' });
-  await expect(attempted).rejects.toThrow(/damaged|cannot be opened/i);
-  expect(await store.list()).toEqual([meta]);
-  expect(await store.get(meta.id)).toEqual({ meta, body: raw });
-});
+it.each(['rename', 'duplicate'] as const)(
+  'refuses to %s a damaged chart and keeps its bytes intact',
+  async (action) => {
+    const store = createMemoryStore();
+    const raw = '  { broken original text\n';
+    const meta = await store.put(
+      chartFixture('broken', { status: 'damaged', formatVersion: null }, raw),
+    );
+    const attempted =
+      action === 'rename'
+        ? renameChart(store, meta.id, 'New name', 200, { kind: 'browser' })
+        : duplicateChart(store, meta.id, 200, { kind: 'browser' });
+    await expect(attempted).rejects.toThrow(/damaged|cannot be opened/i);
+    expect(await store.list()).toEqual([meta]);
+    expect(await store.get(meta.id)).toEqual({ meta, body: raw });
+  },
+);
 
 it('hides a deleted chart and brings it back intact when restored', async () => {
   const store = createMemoryStore();

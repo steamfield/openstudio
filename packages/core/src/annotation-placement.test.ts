@@ -55,18 +55,18 @@ it('reads engine unplaced indexes in spec order and skips empty ids', () => {
   expect(unplacedAnnotationIds(spec, layout)).toEqual(['n1', 'n3']);
 });
 
-it.each([
-  'hide',
-  true,
-] as const)('does not report a phone note with responsive %s as unplaced', (responsive) => {
-  const spec: ChartSpec = {
-    ...structuredClone(revenueSpec),
-    annotations: [
-      { id: 'phone', type: 'text', x: '2020-01-01', y: 300, text: 'Phone', responsive },
-    ],
-  };
-  const layout = compileChart(spec, { width: 330, height: 500 });
-  expect(layout.unplacedAnnotations ?? []).toEqual([]);
-  expect(unplacedAnnotationIds(spec, layout)).toEqual([]);
-  expect(layout.annotations.some(({ specIndex }) => specIndex === 0)).toBe(responsive === true);
-});
+it.each(['hide', true] as const)(
+  'does not report a phone note with responsive %s as unplaced',
+  (responsive) => {
+    const spec: ChartSpec = {
+      ...structuredClone(revenueSpec),
+      annotations: [
+        { id: 'phone', type: 'text', x: '2020-01-01', y: 300, text: 'Phone', responsive },
+      ],
+    };
+    const layout = compileChart(spec, { width: 330, height: 500 });
+    expect(layout.unplacedAnnotations ?? []).toEqual([]);
+    expect(unplacedAnnotationIds(spec, layout)).toEqual([]);
+    expect(layout.annotations.some(({ specIndex }) => specIndex === 0)).toBe(responsive === true);
+  },
+);

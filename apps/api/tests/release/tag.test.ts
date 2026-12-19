@@ -25,18 +25,16 @@ test('the release tag agrees with every workspace version', async () => {
   expect(await check('v0.1.0')).toEqual({ status: 0, stdout: '', stderr: '' });
 });
 
-test.each([
-  'v0.1.1',
-  '0.1.0',
-  '',
-  undefined,
-])('refuses tag %j with the expected workspace version', async (tag) => {
-  expect(await check(tag)).toEqual({
-    status: 1,
-    stdout: '',
-    stderr: `Tag ${tag ?? '(missing)'} must equal v0.1.0 (workspace).\n`,
-  });
-});
+test.each(['v0.1.1', '0.1.0', '', undefined])(
+  'refuses tag %j with the expected workspace version',
+  async (tag) => {
+    expect(await check(tag)).toEqual({
+      status: 1,
+      stdout: '',
+      stderr: `Tag ${tag ?? '(missing)'} must equal v0.1.0 (workspace).\n`,
+    });
+  },
+);
 
 test('unknown build options print only corrective usage and exit 1', async () => {
   expect(

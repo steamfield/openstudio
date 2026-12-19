@@ -203,57 +203,57 @@ describe('the pinned hero chart', () => {
     await expect.element(pinnedChart()).not.toBeVisible();
   });
 
-  test.each([
-    'touchEnd',
-    'touchCancel',
-  ] as const)('viewport resizing stays reader-owned until %s releases the touch', async (end) => {
-    const session = await touchPointer();
-    const desk = await phoneDesk(375, 812);
-    const field = desk.getByRole('textbox', { name: 'Title' });
-    await userEvent.click(field);
-    await userEvent.keyboard('{Tab}');
-    await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toHaveFocus();
-    window.scrollBy({
-      top: field.element().getBoundingClientRect().top - 400,
-      behavior: 'instant',
-    });
-    await expect.element(pinnedChart()).not.toBeVisible();
-    const viewport = window.visualViewport;
-    if (!viewport) throw new Error('Chromium did not expose its visual viewport.');
-    const resize = async (height: number) => {
-      const resized = new Promise<void>((resolve) =>
-        viewport.addEventListener('resize', () => resolve(), { once: true }),
-      );
-      await page.viewport(375, height);
-      await resized;
-    };
-    holdClock();
-    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
-    const rect = field.element().getBoundingClientRect();
-    await session.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [{ x: rect.left + 10, y: rect.top + 10 }],
-    });
-    const before = { scrollY, title: field.element().getBoundingClientRect().top };
-    await resize(480);
-    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS + 1);
-    expect({ scrollY, title: field.element().getBoundingClientRect().top }).toEqual(before);
-    await session.send('Input.dispatchTouchEvent', { type: end, touchPoints: [] });
-    viewport.dispatchEvent(new Event('scroll'));
-    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS + 1);
-    expect({ scrollY, title: field.element().getBoundingClientRect().top }).toEqual(before);
-    await resize(460);
-    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS);
-    expect(scrollY).toBeGreaterThan(before.scrollY);
-    await expect.element(pinnedChart()).toBeVisible();
-    await expect.element(field).toHaveFocus();
-    expect(
-      Math.round(
-        field.element().getBoundingClientRect().top -
-          pinnedChart().element().getBoundingClientRect().bottom,
-      ),
-    ).toBe(8);
-  });
+  test.each(['touchEnd', 'touchCancel'] as const)(
+    'viewport resizing stays reader-owned until %s releases the touch',
+    async (end) => {
+      const session = await touchPointer();
+      const desk = await phoneDesk(375, 812);
+      const field = desk.getByRole('textbox', { name: 'Title' });
+      await userEvent.click(field);
+      await userEvent.keyboard('{Tab}');
+      await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toHaveFocus();
+      window.scrollBy({
+        top: field.element().getBoundingClientRect().top - 400,
+        behavior: 'instant',
+      });
+      await expect.element(pinnedChart()).not.toBeVisible();
+      const viewport = window.visualViewport;
+      if (!viewport) throw new Error('Chromium did not expose its visual viewport.');
+      const resize = async (height: number) => {
+        const resized = new Promise<void>((resolve) =>
+          viewport.addEventListener('resize', () => resolve(), { once: true }),
+        );
+        await page.viewport(375, height);
+        await resized;
+      };
+      holdClock();
+      await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+      const rect = field.element().getBoundingClientRect();
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: rect.left + 10, y: rect.top + 10 }],
+      });
+      const before = { scrollY, title: field.element().getBoundingClientRect().top };
+      await resize(480);
+      await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS + 1);
+      expect({ scrollY, title: field.element().getBoundingClientRect().top }).toEqual(before);
+      await session.send('Input.dispatchTouchEvent', { type: end, touchPoints: [] });
+      viewport.dispatchEvent(new Event('scroll'));
+      await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS + 1);
+      expect({ scrollY, title: field.element().getBoundingClientRect().top }).toEqual(before);
+      await resize(460);
+      await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS);
+      expect(scrollY).toBeGreaterThan(before.scrollY);
+      await expect.element(pinnedChart()).toBeVisible();
+      await expect.element(field).toHaveFocus();
+      expect(
+        Math.round(
+          field.element().getBoundingClientRect().top -
+            pinnedChart().element().getBoundingClientRect().bottom,
+        ),
+      ).toBe(8);
+    },
+  );
 
   test('text focus opens a keyboard window even without a viewport resize', async () => {
     await touchPointer();

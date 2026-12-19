@@ -64,35 +64,36 @@ describeAdapterErrors({
   contextMessage: 'The input exceeds the model context length.',
 });
 
-it.each([
-  401, 403,
-])('OpenRouter key check uses its key endpoint and maps HTTP %i to auth', async (status) => {
-  const replay = fixture(`openrouter/acceptance-http-${status}.json`);
-  const client = createOpenAIChatClient(PROVIDERS.openrouter, { key: 'test-key' });
-  const check = client.checkKey(signal());
-  await expect(check).rejects.toBeInstanceOf(ProviderError);
-  await expect(check).rejects.toMatchObject({
-    kind: 'auth',
-    provider: 'openrouter',
-    message: 'Provider refused this request',
-    status,
-  });
-  expect(
-    (await replay.sent()).map(({ url, method, headers, body }) => ({
-      url,
-      method,
-      authorization: headers.authorization,
-      body,
-    })),
-  ).toEqual([
-    {
-      url: 'https://openrouter.ai/api/v1/key',
-      method: 'GET',
-      authorization: 'Bearer test-key',
-      body: undefined,
-    },
-  ]);
-});
+it.each([401, 403])(
+  'OpenRouter key check uses its key endpoint and maps HTTP %i to auth',
+  async (status) => {
+    const replay = fixture(`openrouter/acceptance-http-${status}.json`);
+    const client = createOpenAIChatClient(PROVIDERS.openrouter, { key: 'test-key' });
+    const check = client.checkKey(signal());
+    await expect(check).rejects.toBeInstanceOf(ProviderError);
+    await expect(check).rejects.toMatchObject({
+      kind: 'auth',
+      provider: 'openrouter',
+      message: 'Provider refused this request',
+      status,
+    });
+    expect(
+      (await replay.sent()).map(({ url, method, headers, body }) => ({
+        url,
+        method,
+        authorization: headers.authorization,
+        body,
+      })),
+    ).toEqual([
+      {
+        url: 'https://openrouter.ai/api/v1/key',
+        method: 'GET',
+        authorization: 'Bearer test-key',
+        body: undefined,
+      },
+    ]);
+  },
+);
 
 it('maps the live OpenRouter 402 credit error', async () => {
   fixture('openrouter/error-402.json');
@@ -107,19 +108,23 @@ it('maps the live OpenRouter 402 credit error', async () => {
   });
 });
 
-it.each([
-  502, 503,
-])('maps OpenRouter HTTP %i no available providers to overloaded', async (status) => {
-  fixture(`openrouter/acceptance-http-${status}.json`);
-  const turn = collect(createOpenAIChatClient(PROVIDERS.openrouter, { key: 'test-key' }), signal());
-  await expect(turn).rejects.toBeInstanceOf(ProviderError);
-  await expect(turn).rejects.toMatchObject({
-    kind: 'overloaded',
-    provider: 'openrouter',
-    status,
-    message: 'No available providers',
-  });
-});
+it.each([502, 503])(
+  'maps OpenRouter HTTP %i no available providers to overloaded',
+  async (status) => {
+    fixture(`openrouter/acceptance-http-${status}.json`);
+    const turn = collect(
+      createOpenAIChatClient(PROVIDERS.openrouter, { key: 'test-key' }),
+      signal(),
+    );
+    await expect(turn).rejects.toBeInstanceOf(ProviderError);
+    await expect(turn).rejects.toMatchObject({
+      kind: 'overloaded',
+      provider: 'openrouter',
+      status,
+      message: 'No available providers',
+    });
+  },
+);
 
 it('maps an OpenRouter 200 stream error chunk to overloaded', async () => {
   fixture('openrouter/acceptance-stream-error.json');

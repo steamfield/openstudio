@@ -162,34 +162,37 @@ it.each([
   ],
   [422, { code: 'invalid_theme', message: 'Theme cannot be read.' }, ThemeFormatError],
   [507, { code: 'insufficient_storage', message: 'No room for themes.' }, StoreFullError],
-])('rebuilds typed theme write refusal %s %j without credential refresh', async (status, error, ErrorClass) => {
-  const requests: string[] = [];
-  network.use(
-    studioRoute(base, async ({ request }) => {
-      requests.push(request.url);
-      return Response.json({ error }, { status });
-    }),
-  );
-  const store = createHttpThemeStore(base, {
-    token: {
-      ...token,
-      refreshToken: async () => {
-        requests.push('refresh');
-        return 'fresh';
+])(
+  'rebuilds typed theme write refusal %s %j without credential refresh',
+  async (status, error, ErrorClass) => {
+    const requests: string[] = [];
+    network.use(
+      studioRoute(base, async ({ request }) => {
+        requests.push(request.url);
+        return Response.json({ error }, { status });
+      }),
+    );
+    const store = createHttpThemeStore(base, {
+      token: {
+        ...token,
+        refreshToken: async () => {
+          requests.push('refresh');
+          return 'fresh';
+        },
       },
-    },
-    fetch: globalThis.fetch,
-  });
-  const result = await store.put(record).catch((error: unknown) => error);
-  expect(result).toBeInstanceOf(ErrorClass);
-  expect(result).toMatchObject({
-    message: error.message,
-    ...('current' in error ? { current: error.current } : {}),
-    ...('assetIds' in error ? { assetIds: error.assetIds } : {}),
-    ...('id' in error ? { id: error.id } : {}),
-  });
-  expect(requests).toEqual([`${base}/_studio/v1/themes/herald`]);
-});
+      fetch: globalThis.fetch,
+    });
+    const result = await store.put(record).catch((error: unknown) => error);
+    expect(result).toBeInstanceOf(ErrorClass);
+    expect(result).toMatchObject({
+      message: error.message,
+      ...('current' in error ? { current: error.current } : {}),
+      ...('assetIds' in error ? { assetIds: error.assetIds } : {}),
+      ...('id' in error ? { id: error.id } : {}),
+    });
+    expect(requests).toEqual([`${base}/_studio/v1/themes/herald`]);
+  },
+);
 
 it('preserves unexpected get and asset errors instead of returning missing', async () => {
   const requests: string[] = [];
@@ -220,55 +223,54 @@ it('preserves unexpected get and asset errors instead of returning missing', asy
   ]);
 });
 
-it.each([
-  '.',
-  '..',
-  '%2e%2e',
-])('handles invalid id %s locally with typed read and write refusals', async (id) => {
-  const requests: string[] = [];
-  const memory = createMemoryThemeStore();
-  network.use(
-    studioRoute(base, async ({ request }) => {
-      requests.push(request.url);
-      return Response.json({ unexpected: 'network request' });
-    }),
-  );
-  const store = createHttpThemeStore(base, {
-    token,
-    fetch: globalThis.fetch,
-  });
-  expect(await store.get(id)).toEqual(await memory.get(id));
-  expect(await store.getAsset(id)).toEqual(await memory.getAsset(id));
-  const deleting = await store.delete(id).catch((error: unknown) => error);
-  expect(deleting).toBeInstanceOf(ThemeNotFoundError);
-  expect(deleting).toEqual(await memory.delete(id).catch((error: unknown) => error));
-  expect(deleting).toHaveProperty('id', id);
-  const input = {
-    ...record,
-    meta: { ...record.meta, id },
-    body: JSON.stringify({
-      format: 'openstudio-theme',
-      version: 1,
-      id,
-      name: 'Herald',
-      config: {},
-      fonts: [],
-      footer: { attribution: true },
-    }),
-  };
-  const writing = await store.put(input).catch((error: unknown) => error);
-  expect(writing).toBeInstanceOf(ThemeFormatError);
-  expect(writing).toEqual(
-    new ThemeFormatError(
+it.each(['.', '..', '%2e%2e'])(
+  'handles invalid id %s locally with typed read and write refusals',
+  async (id) => {
+    const requests: string[] = [];
+    const memory = createMemoryThemeStore();
+    network.use(
+      studioRoute(base, async ({ request }) => {
+        requests.push(request.url);
+        return Response.json({ unexpected: 'network request' });
+      }),
+    );
+    const store = createHttpThemeStore(base, {
+      token,
+      fetch: globalThis.fetch,
+    });
+    expect(await store.get(id)).toEqual(await memory.get(id));
+    expect(await store.getAsset(id)).toEqual(await memory.getAsset(id));
+    const deleting = await store.delete(id).catch((error: unknown) => error);
+    expect(deleting).toBeInstanceOf(ThemeNotFoundError);
+    expect(deleting).toEqual(await memory.delete(id).catch((error: unknown) => error));
+    expect(deleting).toHaveProperty('id', id);
+    const input = {
+      ...record,
+      meta: { ...record.meta, id },
+      body: JSON.stringify({
+        format: 'openstudio-theme',
+        version: 1,
+        id,
+        name: 'Herald',
+        config: {},
+        fonts: [],
+        footer: { attribution: true },
+      }),
+    };
+    const writing = await store.put(input).catch((error: unknown) => error);
+    expect(writing).toBeInstanceOf(ThemeFormatError);
+    expect(writing).toEqual(
+      new ThemeFormatError(
+        'Theme ids can be at most 100 characters: lowercase letters, digits and hyphens.',
+      ),
+    );
+    expect(writing).toHaveProperty(
+      'message',
       'Theme ids can be at most 100 characters: lowercase letters, digits and hyphens.',
-    ),
-  );
-  expect(writing).toHaveProperty(
-    'message',
-    'Theme ids can be at most 100 characters: lowercase letters, digits and hyphens.',
-  );
-  expect(requests).toEqual([]);
-});
+    );
+    expect(requests).toEqual([]);
+  },
+);
 
 const malformedResponses: {
   method: 'get' | 'put' | 'getDefaultId' | 'putAsset';
@@ -285,45 +287,44 @@ const malformedResponses: {
   { method: 'putAsset', body: { id: null }, resource: 'font asset id' },
   { method: 'putAsset', body: { id: 'not-a-sha256' }, resource: 'font asset id' },
 ];
-it.each(malformedResponses)('refuses malformed $method responses with a storage refusal', async ({
-  method,
-  body,
-  resource,
-}) => {
-  const requests: string[] = [];
-  network.use(
-    studioRoute(base, async ({ request }) => {
-      requests.push(request.url);
-      return Response.json(body);
-    }),
-  );
-  const store = createHttpThemeStore(base, {
-    token,
-    fetch: globalThis.fetch,
-  });
-  const action = () => {
-    switch (method) {
-      case 'get':
-        return store.get('herald');
-      case 'put':
-        return store.put(record);
-      case 'getDefaultId':
-        return store.getDefaultId();
-      case 'putAsset':
-        return store.putAsset(new Blob(['font']));
-    }
-  };
-  const error: unknown = await action().catch((error: unknown) => error);
-  expect(error).toBeInstanceOf(StoreUnavailableError);
-  if (!(error instanceof StoreUnavailableError)) throw error;
-  expect({ message: error.message, cause: error.cause }).toEqual({
-    message: `OpenStudio could not read the ${resource}. Reload the page and try again.`,
-    cause: { status: 200, body },
-  });
-  expect(requests).toEqual([
-    `${base}/_studio/v1${method === 'getDefaultId' ? '/theme-default' : method === 'putAsset' ? '/theme-assets' : '/themes/herald'}`,
-  ]);
-});
+it.each(malformedResponses)(
+  'refuses malformed $method responses with a storage refusal',
+  async ({ method, body, resource }) => {
+    const requests: string[] = [];
+    network.use(
+      studioRoute(base, async ({ request }) => {
+        requests.push(request.url);
+        return Response.json(body);
+      }),
+    );
+    const store = createHttpThemeStore(base, {
+      token,
+      fetch: globalThis.fetch,
+    });
+    const action = () => {
+      switch (method) {
+        case 'get':
+          return store.get('herald');
+        case 'put':
+          return store.put(record);
+        case 'getDefaultId':
+          return store.getDefaultId();
+        case 'putAsset':
+          return store.putAsset(new Blob(['font']));
+      }
+    };
+    const error: unknown = await action().catch((error: unknown) => error);
+    expect(error).toBeInstanceOf(StoreUnavailableError);
+    if (!(error instanceof StoreUnavailableError)) throw error;
+    expect({ message: error.message, cause: error.cause }).toEqual({
+      message: `OpenStudio could not read the ${resource}. Reload the page and try again.`,
+      cause: { status: 200, body },
+    });
+    expect(requests).toEqual([
+      `${base}/_studio/v1${method === 'getDefaultId' ? '/theme-default' : method === 'putAsset' ? '/theme-assets' : '/themes/herald'}`,
+    ]);
+  },
+);
 
 it('refuses a 150-character theme id before sending a request', async () => {
   const requests: string[] = [];

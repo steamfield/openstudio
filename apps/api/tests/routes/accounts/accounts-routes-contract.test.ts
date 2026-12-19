@@ -54,73 +54,76 @@ it.each(routes)('$method $path refuses unknown query keys', async ({ path, metho
   });
 });
 
-it.each(
-  routes.filter((route) => route.body !== undefined),
-)('$method $path refuses unknown body keys', async ({ path, method, body }) => {
-  await refusal(await f.request(path, method, { ...body, extra: true }), 400, {
-    code: 'bad_request',
-    message: 'Invalid request.',
-    issues: [{ path: 'json', message: 'Unrecognized key: "extra"' }],
-  });
-});
+it.each(routes.filter((route) => route.body !== undefined))(
+  '$method $path refuses unknown body keys',
+  async ({ path, method, body }) => {
+    await refusal(await f.request(path, method, { ...body, extra: true }), 400, {
+      code: 'bad_request',
+      message: 'Invalid request.',
+      issues: [{ path: 'json', message: 'Unrecognized key: "extra"' }],
+    });
+  },
+);
 
-it.each(routes.filter((route) => route.body !== undefined))('$method $path requires JSON', async ({
-  path,
-  method,
-}) => {
-  const response = await f.app.request(`/_studio/v1${path}`, {
-    method,
-    headers: { 'content-type': 'text/plain', 'x-request-id': 'account-test' },
-    body: 'not JSON',
-  });
-  await refusal(response, 415, {
-    code: 'unsupported_media_type',
-    message: 'Expected a JSON body.',
-  });
-});
+it.each(routes.filter((route) => route.body !== undefined))(
+  '$method $path requires JSON',
+  async ({ path, method }) => {
+    const response = await f.app.request(`/_studio/v1${path}`, {
+      method,
+      headers: { 'content-type': 'text/plain', 'x-request-id': 'account-test' },
+      body: 'not JSON',
+    });
+    await refusal(response, 415, {
+      code: 'unsupported_media_type',
+      message: 'Expected a JSON body.',
+    });
+  },
+);
 
-it.each(
-  routes.filter((route) => route.body !== undefined),
-)('$method $path refuses malformed JSON', async ({ path, method }) => {
-  const response = await f.app.request(`/_studio/v1${path}`, {
-    method,
-    headers: { 'content-type': 'application/json', 'x-request-id': 'account-test' },
-    body: '{bad',
-  });
-  await refusal(response, 400, { code: 'bad_request', message: 'Invalid request.' });
-});
+it.each(routes.filter((route) => route.body !== undefined))(
+  '$method $path refuses malformed JSON',
+  async ({ path, method }) => {
+    const response = await f.app.request(`/_studio/v1${path}`, {
+      method,
+      headers: { 'content-type': 'application/json', 'x-request-id': 'account-test' },
+      body: '{bad',
+    });
+    await refusal(response, 400, { code: 'bad_request', message: 'Invalid request.' });
+  },
+);
 
-it.each(
-  routes.filter((route) => route.path.includes(missingId)),
-)('$method $path refuses malformed path ids', async ({ path, method, body }) => {
-  await refusal(await f.request(path.replace(missingId, 'bad!'), method, body), 400, {
-    code: 'bad_request',
-    message: 'Invalid request.',
-    issues: [{ path: 'param.id', message: expect.any(String) }],
-  });
-});
+it.each(routes.filter((route) => route.path.includes(missingId)))(
+  '$method $path refuses malformed path ids',
+  async ({ path, method, body }) => {
+    await refusal(await f.request(path.replace(missingId, 'bad!'), method, body), 400, {
+      code: 'bad_request',
+      message: 'Invalid request.',
+      issues: [{ path: 'param.id', message: expect.any(String) }],
+    });
+  },
+);
 
-it.each(
-  routes.filter((route) => route.path.startsWith('/admin/')),
-)('$method $path refuses a non-admin', async ({ path, method, body }) => {
-  f.actAs(await addMember(f.deps, { name: 'Bo', email: 'bo@example.org' }));
-  await refusal(await f.request(path, method, body), 403, {
-    code: 'forbidden',
-    message: 'Your role does not allow this.',
-  });
-});
+it.each(routes.filter((route) => route.path.startsWith('/admin/')))(
+  '$method $path refuses a non-admin',
+  async ({ path, method, body }) => {
+    f.actAs(await addMember(f.deps, { name: 'Bo', email: 'bo@example.org' }));
+    await refusal(await f.request(path, method, body), 403, {
+      code: 'forbidden',
+      message: 'Your role does not allow this.',
+    });
+  },
+);
 
-it.each(routes)('$method $path maps unexpected storage failures to 500', async ({
-  path,
-  method,
-  body,
-}) => {
-  f.deps.db.close();
-  await refusal(await f.request(path, method, body), 500, {
-    code: 'internal',
-    message: 'Internal server error.',
-  });
-});
+it.each(routes)(
+  '$method $path maps unexpected storage failures to 500',
+  async ({ path, method, body }) => {
+    f.deps.db.close();
+    await refusal(await f.request(path, method, body), 500, {
+      code: 'internal',
+      message: 'Internal server error.',
+    });
+  },
+);
 
 it.each([
   ['/me', 'PUT', { name: 42 }, 'name'],

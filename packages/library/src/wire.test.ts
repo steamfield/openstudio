@@ -127,14 +127,12 @@ describe('store failures on the wire', () => {
     if (error instanceof ChartNotFoundError) expect(rebuilt).toMatchObject({ id: error.id });
   });
 
-  it.each([
-    new Error('Unexpected'),
-    null,
-    'not_found',
-    { code: 'conflict' },
-  ])('leaves unknown failure %j to the app', (error) => {
-    expect(statusFor(error, { conditional: false })).toBeNull();
-  });
+  it.each([new Error('Unexpected'), null, 'not_found', { code: 'conflict' }])(
+    'leaves unknown failure %j to the app',
+    (error) => {
+      expect(statusFor(error, { conditional: false })).toBeNull();
+    },
+  );
 });
 
 it('rebuilds a stale write whose current chart is waiting for data, keeping the flag', () => {

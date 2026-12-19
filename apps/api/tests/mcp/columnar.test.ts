@@ -134,30 +134,34 @@ test.each(
   ERAS.flatMap((era) =>
     REFUSED.map(([name, columnar, message]) => [era, name, columnar, message] as const),
   ),
-)('%s create_chart refuses %s with one correction and writes nothing', async (era, _name, columnar, message) => {
-  const { client, store } = await mcpClient({ era });
-  onTestFinished(() => client.close());
-  const result = await client.callTool({ name: 'create_chart', arguments: { columnar } });
-  expect(clean(result)).toEqual({
-    ...textResult(
-      `Input validation error: Invalid arguments for tool create_chart: columnar: ${message}`,
-    ),
-    isError: true,
-  });
-  expect(await store.list({ includeDeleted: true })).toEqual([]);
-});
+)(
+  '%s create_chart refuses %s with one correction and writes nothing',
+  async (era, _name, columnar, message) => {
+    const { client, store } = await mcpClient({ era });
+    onTestFinished(() => client.close());
+    const result = await client.callTool({ name: 'create_chart', arguments: { columnar } });
+    expect(clean(result)).toEqual({
+      ...textResult(
+        `Input validation error: Invalid arguments for tool create_chart: columnar: ${message}`,
+      ),
+      isError: true,
+    });
+    expect(await store.list({ includeDeleted: true })).toEqual([]);
+  },
+);
 
-test.each(
-  REFUSED,
-)('the create_chart handler refuses %s before any write', async (_name, columnar, message) => {
-  const { client, context, store } = await mcpClient({ era: 'modern' });
-  onTestFinished(() => client.close());
-  expect(await createChart({ columnar }, context)).toEqual({
-    ...textResult(message),
-    isError: true,
-  });
-  expect(await store.list({ includeDeleted: true })).toEqual([]);
-});
+test.each(REFUSED)(
+  'the create_chart handler refuses %s before any write',
+  async (_name, columnar, message) => {
+    const { client, context, store } = await mcpClient({ era: 'modern' });
+    onTestFinished(() => client.close());
+    expect(await createChart({ columnar }, context)).toEqual({
+      ...textResult(message),
+      isError: true,
+    });
+    expect(await store.list({ includeDeleted: true })).toEqual([]);
+  },
+);
 
 test('a reserved heading passes the schema and is refused by the importer without a write', async () => {
   const { client, store } = await mcpClient({ era: 'modern' });
@@ -213,27 +217,28 @@ async function savedReadings(era: (typeof ERAS)[number]) {
   return harness;
 }
 
-test.each(
-  ERAS,
-)('%s replace_data previews a columnar result without saving, then replaces with it', async (era) => {
-  const { client, store } = await savedReadings(era);
-  const before = await store.get('chart-1');
-  const preview = await client.callTool({
-    name: 'replace_data',
-    arguments: { id: 'chart-1', revision: 1, columnar: readings, preview: true },
-  });
-  expect(preview.isError).toBeUndefined();
-  expect(await store.get('chart-1')).toEqual(before);
-  const saved = await client.callTool({
-    name: 'replace_data',
-    arguments: { id: 'chart-1', revision: 1, columnar: readings, image: false },
-  });
-  expect(saved.isError).not.toBe(true);
-  const after = await store.get('chart-1');
-  if (!after) throw new Error('Missing chart');
-  expect(after.meta.revision).toBe(2);
-  expect(parseProject(after.body).source.map(({ _rowId, ...row }) => row)).toEqual(READ_ROWS);
-});
+test.each(ERAS)(
+  '%s replace_data previews a columnar result without saving, then replaces with it',
+  async (era) => {
+    const { client, store } = await savedReadings(era);
+    const before = await store.get('chart-1');
+    const preview = await client.callTool({
+      name: 'replace_data',
+      arguments: { id: 'chart-1', revision: 1, columnar: readings, preview: true },
+    });
+    expect(preview.isError).toBeUndefined();
+    expect(await store.get('chart-1')).toEqual(before);
+    const saved = await client.callTool({
+      name: 'replace_data',
+      arguments: { id: 'chart-1', revision: 1, columnar: readings, image: false },
+    });
+    expect(saved.isError).not.toBe(true);
+    const after = await store.get('chart-1');
+    if (!after) throw new Error('Missing chart');
+    expect(after.meta.revision).toBe(2);
+    expect(parseProject(after.body).source.map(({ _rowId, ...row }) => row)).toEqual(READ_ROWS);
+  },
+);
 
 test.each(
   ERAS.flatMap((era) =>
@@ -256,16 +261,17 @@ test.each(
 });
 
 // runTool turns the handler's typed import refusal into the tool error the agent reads.
-test.each(
-  REFUSED,
-)('the replace_data handler refuses %s and leaves the chart', async (_name, columnar, message) => {
-  const { context, store } = await savedReadings('modern');
-  const before = await store.get('chart-1');
-  await expect(replaceData({ id: 'chart-1', revision: 1, columnar }, context)).rejects.toThrow(
-    new ImportRefusedError(message),
-  );
-  expect(await store.get('chart-1')).toEqual(before);
-});
+test.each(REFUSED)(
+  'the replace_data handler refuses %s and leaves the chart',
+  async (_name, columnar, message) => {
+    const { context, store } = await savedReadings('modern');
+    const before = await store.get('chart-1');
+    await expect(replaceData({ id: 'chart-1', revision: 1, columnar }, context)).rejects.toThrow(
+      new ImportRefusedError(message),
+    );
+    expect(await store.get('chart-1')).toEqual(before);
+  },
+);
 
 test('replace_data refuses columnar beside csv and leaves the chart', async () => {
   const { client, context, store } = await savedReadings('modern');

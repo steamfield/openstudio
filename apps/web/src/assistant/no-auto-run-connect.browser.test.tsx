@@ -86,86 +86,84 @@ it('already connected services wait and Send carries the edited question with th
   ]);
 });
 
-it.each([
-  'popup',
-  'same-tab',
-  'disconnect',
-] as const)('OpenData %s returns to the waiting composer without spending', async (path) => {
-  await findDataKeys({ openData: path === 'disconnect' });
-  const model = stubFindDataModel([]);
-  network();
-  const popup = fakeOpenDataPopup();
-  const studio = await buildFindDataChart();
-  if (path === 'disconnect') {
+it.each(['popup', 'same-tab', 'disconnect'] as const)(
+  'OpenData %s returns to the waiting composer without spending',
+  async (path) => {
+    await findDataKeys({ openData: path === 'disconnect' });
+    const model = stubFindDataModel([]);
+    network();
+    const popup = fakeOpenDataPopup();
+    const studio = await buildFindDataChart();
+    if (path === 'disconnect') {
+      await waiting(studio, model);
+      await studio.getByRole('button', { name: 'Provider, key and cost', exact: true }).click();
+      await studio.getByRole('button', { name: 'Disconnect OpenData', exact: true }).click();
+      await expect
+        .element(studio.getByRole('button', { name: 'Connect OpenData', exact: true }))
+        .toBeVisible();
+    }
+    if (path === 'same-tab') {
+      const route = parseAppRoute(location.hash);
+      if (route.name !== 'chart') throw new Error('Expected chart');
+      await studio.rerender(<p>Left for OpenData</p>);
+      // The app unmounts only once this placeholder commits, so the next render mounts afresh.
+      await expect.element(studio.getByText('Left for OpenData', { exact: true })).toBeVisible();
+      savedOpenDataReturn(route.id);
+      await studio.rerender(<App />);
+    } else {
+      await studio.getByRole('button', { name: 'Connect OpenData', exact: true }).click();
+      await popup.reply();
+    }
     await waiting(studio, model);
-    await studio.getByRole('button', { name: 'Provider, key and cost', exact: true }).click();
-    await studio.getByRole('button', { name: 'Disconnect OpenData', exact: true }).click();
-    await expect
-      .element(studio.getByRole('button', { name: 'Connect OpenData', exact: true }))
-      .toBeVisible();
-  }
-  if (path === 'same-tab') {
-    const route = parseAppRoute(location.hash);
-    if (route.name !== 'chart') throw new Error('Expected chart');
-    await studio.rerender(<p>Left for OpenData</p>);
-    // The app unmounts only once this placeholder commits, so the next render mounts afresh.
-    await expect.element(studio.getByText('Left for OpenData', { exact: true })).toBeVisible();
-    savedOpenDataReturn(route.id);
-    await studio.rerender(<App />);
-  } else {
-    await studio.getByRole('button', { name: 'Connect OpenData', exact: true }).click();
-    await popup.reply();
-  }
-  await waiting(studio, model);
-});
+  },
+);
 
-it.each([
-  'OpenRouter',
-  'Google Gemini',
-  'sign-in',
-] as const)('first %s connection chooses no model and blocks both actions and Enter', async (provider) => {
-  await findDataKeys({ model: false });
-  const model = listedNetwork();
-  const studio = await renderStudio({ hash: '#/data' });
-  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
-  if (provider === 'sign-in') {
-    const address = Promise.withResolvers<string>();
-    vi.stubGlobal('open', () => ({
-      closed: false,
-      close() {},
-      location: {
-        set href(value: string) {
-          address.resolve(value);
+it.each(['OpenRouter', 'Google Gemini', 'sign-in'] as const)(
+  'first %s connection chooses no model and blocks both actions and Enter',
+  async (provider) => {
+    await findDataKeys({ model: false });
+    const model = listedNetwork();
+    const studio = await renderStudio({ hash: '#/data' });
+    await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+    if (provider === 'sign-in') {
+      const address = Promise.withResolvers<string>();
+      vi.stubGlobal('open', () => ({
+        closed: false,
+        close() {},
+        location: {
+          set href(value: string) {
+            address.resolve(value);
+          },
         },
-      },
-    }));
-    await studio.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }).click();
-    const state = new URL(await address.promise).searchParams.get('state');
-    const channel = new BroadcastChannel(`openstudio-openrouter-${state}`);
-    channel.postMessage({ code: 'returned-code', state });
-    channel.close();
-  } else await pasteProvider(studio, provider);
-  const composer = studio.getByRole('region', { name: 'Assistant request', exact: true });
-  await expect
-    .element(composer.getByRole('button', { name: 'Model: Choose a model', exact: true }))
-    .toHaveTextContent('Choose a model');
-  expect(
-    getComputedStyle(
-      composer.getByRole('button', { name: 'Model: Choose a model', exact: true }).element(),
-    ).color,
-  ).toBe(tokenColor('accent'));
-  const request = composer.getByRole('textbox', { name: 'Request', exact: true });
-  await request.fill(QUESTION);
-  await studio.userEvent.keyboard('{Enter}');
-  await expect.element(request).toHaveValue(QUESTION);
-  await expect.element(request).toHaveAccessibleDescription('Choose a model to send');
-  for (const action of ['Send', 'Suggest charts']) {
-    const button = composer.getByRole('button', { name: action, exact: true });
-    await expect.element(button).toBeDisabled();
-    await expect.element(button).toHaveAccessibleDescription('Choose a model to send');
-  }
-  expect(model.bodies).toEqual([]);
-});
+      }));
+      await studio.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }).click();
+      const state = new URL(await address.promise).searchParams.get('state');
+      const channel = new BroadcastChannel(`openstudio-openrouter-${state}`);
+      channel.postMessage({ code: 'returned-code', state });
+      channel.close();
+    } else await pasteProvider(studio, provider);
+    const composer = studio.getByRole('region', { name: 'Assistant request', exact: true });
+    await expect
+      .element(composer.getByRole('button', { name: 'Model: Choose a model', exact: true }))
+      .toHaveTextContent('Choose a model');
+    expect(
+      getComputedStyle(
+        composer.getByRole('button', { name: 'Model: Choose a model', exact: true }).element(),
+      ).color,
+    ).toBe(tokenColor('accent'));
+    const request = composer.getByRole('textbox', { name: 'Request', exact: true });
+    await request.fill(QUESTION);
+    await studio.userEvent.keyboard('{Enter}');
+    await expect.element(request).toHaveValue(QUESTION);
+    await expect.element(request).toHaveAccessibleDescription('Choose a model to send');
+    for (const action of ['Send', 'Suggest charts']) {
+      const button = composer.getByRole('button', { name: action, exact: true });
+      await expect.element(button).toBeDisabled();
+      await expect.element(button).toHaveAccessibleDescription('Choose a model to send');
+    }
+    expect(model.bodies).toEqual([]);
+  },
+);
 
 it('choosing a model preserves the question, waits, remembers it across forget and restores it', async () => {
   await findDataKeys({ model: false });
@@ -243,49 +241,49 @@ it('ignores a stored choice the provider no longer lists', async () => {
   expect(model.bodies).toEqual([]);
 });
 
-it.each([
-  'read',
-  'write',
-] as const)('refused localStorage %s leaves the composer usable without logging an error', async (failure) => {
-  await findDataKeys({ model: false });
-  const model = listedNetwork();
-  const studio = await renderStudio({ hash: '#/data' });
-  const log = vi.spyOn(console, 'error');
-  const getItem = Storage.prototype.getItem;
-  const setItem = Storage.prototype.setItem;
-  const storage =
-    failure === 'read'
-      ? vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (
-          this: Storage,
-          key: string,
-        ) {
-          if (this === localStorage && key === CHOICE_KEY)
-            throw new DOMException('Storage refused', 'SecurityError');
-          return getItem.call(this, key);
-        })
-      : vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
-          this: Storage,
-          key: string,
-          value: string,
-        ) {
-          if (this === localStorage && key === CHOICE_KEY)
-            throw new DOMException('Storage refused', 'SecurityError');
-          return setItem.call(this, key, value);
-        });
-  onTestFinished(() => storage.mockRestore());
-  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
-  await pasteProvider(studio);
-  const trigger = studio.getByRole('button', { name: 'Model: Choose a model', exact: true });
-  await expect.element(trigger).toHaveTextContent('Choose a model');
-  await trigger.click();
-  await studio.getByRole('listbox').getByRole('option', { name: LABEL, exact: true }).click();
-  await expect
-    .element(studio.getByRole('button', { name: `Model: ${LABEL}`, exact: true }))
-    .toHaveTextContent(LABEL);
-  expect(model.bodies).toEqual([]);
-  expect(log.mock.calls).toEqual([]);
-  await forgetProvider(studio);
-});
+it.each(['read', 'write'] as const)(
+  'refused localStorage %s leaves the composer usable without logging an error',
+  async (failure) => {
+    await findDataKeys({ model: false });
+    const model = listedNetwork();
+    const studio = await renderStudio({ hash: '#/data' });
+    const log = vi.spyOn(console, 'error');
+    const getItem = Storage.prototype.getItem;
+    const setItem = Storage.prototype.setItem;
+    const storage =
+      failure === 'read'
+        ? vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (
+            this: Storage,
+            key: string,
+          ) {
+            if (this === localStorage && key === CHOICE_KEY)
+              throw new DOMException('Storage refused', 'SecurityError');
+            return getItem.call(this, key);
+          })
+        : vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+            this: Storage,
+            key: string,
+            value: string,
+          ) {
+            if (this === localStorage && key === CHOICE_KEY)
+              throw new DOMException('Storage refused', 'SecurityError');
+            return setItem.call(this, key, value);
+          });
+    onTestFinished(() => storage.mockRestore());
+    await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+    await pasteProvider(studio);
+    const trigger = studio.getByRole('button', { name: 'Model: Choose a model', exact: true });
+    await expect.element(trigger).toHaveTextContent('Choose a model');
+    await trigger.click();
+    await studio.getByRole('listbox').getByRole('option', { name: LABEL, exact: true }).click();
+    await expect
+      .element(studio.getByRole('button', { name: `Model: ${LABEL}`, exact: true }))
+      .toHaveTextContent(LABEL);
+    expect(model.bodies).toEqual([]);
+    expect(log.mock.calls).toEqual([]);
+    await forgetProvider(studio);
+  },
+);
 
 it('same-tab OpenRouter return waits with the original question and no selected model', async () => {
   await findDataKeys({ model: false });

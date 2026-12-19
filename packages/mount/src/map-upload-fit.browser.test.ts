@@ -77,15 +77,14 @@ function coverage(container: HTMLElement) {
   };
 }
 
-test.each<BoundaryGridSize>([
-  'city',
-  'country',
-  'world',
-])('an uploaded %s-sized set fills the map with its own shapes', async (size) => {
-  const shown = coverage(await drawn(uploadedMap(size)));
-  expect(shown.names).toEqual(gridNames(size));
-  expect(shown.spans).toBeGreaterThan(0.85);
-});
+test.each<BoundaryGridSize>(['city', 'country', 'world'])(
+  'an uploaded %s-sized set fills the map with its own shapes',
+  async (size) => {
+    const shown = coverage(await drawn(uploadedMap(size)));
+    expect(shown.names).toEqual(gridNames(size));
+    expect(shown.spans).toBeGreaterThan(0.85);
+  },
+);
 
 test('an uploaded city’s square wards stand level', async () => {
   const shown = coverage(await drawn(uploadedMap('city')));

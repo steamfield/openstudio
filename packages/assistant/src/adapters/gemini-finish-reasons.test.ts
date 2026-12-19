@@ -149,17 +149,20 @@ it.each([
   'PUP_LIMITED_DISABLED',
   'ESCALATION',
   'OTHER',
-])('treats %s as a refusal and retains native calls without emitting them', async (finishReason) => {
-  const native = {
-    role: 'model',
-    parts: [{ functionCall: { id: 'call-1', name: 'text_set', args: { value: 'Title' } } }],
-  };
-  answerFrames([frame({ candidates: [{ content: native, finishReason }] })]);
-  expect(await collectFrames(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' }))).toEqual([
-    { type: 'usage', inputTokens: 0, outputTokens: 0 },
-    { type: 'done', stop: 'refusal', native: { provider: 'gemini', message: native } },
-  ]);
-});
+])(
+  'treats %s as a refusal and retains native calls without emitting them',
+  async (finishReason) => {
+    const native = {
+      role: 'model',
+      parts: [{ functionCall: { id: 'call-1', name: 'text_set', args: { value: 'Title' } } }],
+    };
+    answerFrames([frame({ candidates: [{ content: native, finishReason }] })]);
+    expect(await collectFrames(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' }))).toEqual([
+      { type: 'usage', inputTokens: 0, outputTokens: 0 },
+      { type: 'done', stop: 'refusal', native: { provider: 'gemini', message: native } },
+    ]);
+  },
+);
 
 it.each([
   ['MALFORMED_FUNCTION_CALL', 'overloaded'],
@@ -187,20 +190,20 @@ it.each([
   });
 });
 
-it.each([
-  'MAX_TOKENS',
-  'CONTINUATION',
-])('keeps native calls on %s but emits no calls from the incomplete turn', async (finishReason) => {
-  const native = {
-    role: 'model',
-    parts: [{ functionCall: { id: 'call-1', name: 'text_set', args: { value: 'Title' } } }],
-  };
-  answerFrames([frame({ candidates: [{ content: native, finishReason }] })]);
-  expect(await collectFrames(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' }))).toEqual([
-    { type: 'usage', inputTokens: 0, outputTokens: 0 },
-    { type: 'done', stop: 'maxTokens', native: { provider: 'gemini', message: native } },
-  ]);
-});
+it.each(['MAX_TOKENS', 'CONTINUATION'])(
+  'keeps native calls on %s but emits no calls from the incomplete turn',
+  async (finishReason) => {
+    const native = {
+      role: 'model',
+      parts: [{ functionCall: { id: 'call-1', name: 'text_set', args: { value: 'Title' } } }],
+    };
+    answerFrames([frame({ candidates: [{ content: native, finishReason }] })]);
+    expect(await collectFrames(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' }))).toEqual([
+      { type: 'usage', inputTokens: 0, outputTokens: 0 },
+      { type: 'done', stop: 'maxTokens', native: { provider: 'gemini', message: native } },
+    ]);
+  },
+);
 
 it('rejects an unknown finish reason as a network error', async () => {
   answerFrames([frame({ candidates: [{ finishReason: 'FUTURE_REASON' }] })]);

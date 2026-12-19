@@ -131,99 +131,105 @@ test('a canvas note on a temporal chart renders and saves its x anchor as an ISO
   await expect.element(chart.getByText('Revenue midpoint', { exact: true })).toBeVisible();
 });
 
-test.each([
-  'Import data',
-  'View JSON',
-])('%s assigns note ids before the inspector can remove a note', async (entry) => {
-  const studio = await renderStudio({
-    hash: entry === 'Import data' ? '#/data' : '#/visualize/annotate',
-  });
-  // Missing annotation ids are authored import input; the generator would assign valid ids.
-  const first = {
-    type: 'text',
-    x: '2021-01-01',
-    y: 300,
-    text: 'First imported note',
-    responsive: false,
-  };
-  const second = { ...first, id: '', x: '2023-01-01', y: 450, text: 'Second imported note' };
-  const json = JSON.stringify({ ...revenueSpec, annotations: [first, second] });
-  if (entry === 'Import data') {
-    await importData(studio, json);
-    await goToTab(studio, 'Annotate');
-  } else {
-    await documentAction(studio, 'View JSON');
-    const dialog = studio.getByRole('dialog', { name: 'Portable JSON document', exact: true });
-    await dialog.getByRole('textbox', { name: 'JSON spec', exact: true }).fill(json);
-    await dialog.getByRole('button', { name: 'Apply document', exact: true }).click();
-    await expect.element(dialog).not.toBeInTheDocument();
-  }
-  const chart = preview(studio);
-  const firstNote = chart.getByText(first.text, { exact: true });
-  const secondNote = chart.getByText(second.text, { exact: true });
-  await expect.element(firstNote).toBeVisible();
-  await expect.element(secondNote).toBeVisible();
-  expect(chartOf(await readDocument(studio))?.annotations).toEqual([
-    { ...first, id: 'annotation-1' },
-    { ...second, id: 'annotation-2' },
-  ]);
+test.each(['Import data', 'View JSON'])(
+  '%s assigns note ids before the inspector can remove a note',
+  async (entry) => {
+    const studio = await renderStudio({
+      hash: entry === 'Import data' ? '#/data' : '#/visualize/annotate',
+    });
+    // Missing annotation ids are authored import input; the generator would assign valid ids.
+    const first = {
+      type: 'text',
+      x: '2021-01-01',
+      y: 300,
+      text: 'First imported note',
+      responsive: false,
+    };
+    const second = { ...first, id: '', x: '2023-01-01', y: 450, text: 'Second imported note' };
+    const json = JSON.stringify({ ...revenueSpec, annotations: [first, second] });
+    if (entry === 'Import data') {
+      await importData(studio, json);
+      await goToTab(studio, 'Annotate');
+    } else {
+      await documentAction(studio, 'View JSON');
+      const dialog = studio.getByRole('dialog', { name: 'Portable JSON document', exact: true });
+      await dialog.getByRole('textbox', { name: 'JSON spec', exact: true }).fill(json);
+      await dialog.getByRole('button', { name: 'Apply document', exact: true }).click();
+      await expect.element(dialog).not.toBeInTheDocument();
+    }
+    const chart = preview(studio);
+    const firstNote = chart.getByText(first.text, { exact: true });
+    const secondNote = chart.getByText(second.text, { exact: true });
+    await expect.element(firstNote).toBeVisible();
+    await expect.element(secondNote).toBeVisible();
+    expect(chartOf(await readDocument(studio))?.annotations).toEqual([
+      { ...first, id: 'annotation-1' },
+      { ...second, id: 'annotation-2' },
+    ]);
 
-  await studio.getByRole('button', { name: 'Remove First imported note', exact: true }).click();
-  await expect.element(firstNote).not.toBeInTheDocument();
-  await expect.element(secondNote).toBeVisible();
-  expect(chartOf(await readDocument(studio))?.annotations).toEqual([
-    { ...second, id: 'annotation-2' },
-  ]);
-});
+    await studio.getByRole('button', { name: 'Remove First imported note', exact: true }).click();
+    await expect.element(firstNote).not.toBeInTheDocument();
+    await expect.element(secondNote).toBeVisible();
+    expect(chartOf(await readDocument(studio))?.annotations).toEqual([
+      { ...second, id: 'annotation-2' },
+    ]);
+  },
+);
 
-test.each([
-  undefined,
-  '',
-  'repeated',
-])('a saved note can be removed and edited even when its original id is %j', async (id) => {
-  // Duplicate or missing saved ids are the repair input under test.
-  const spec = {
-    ...revenueSpec,
-    annotations: [
-      { id, type: 'text' as const, x: '2021-01-01', y: 300, text: 'First note', responsive: false },
-      {
-        id,
-        type: 'text' as const,
-        x: '2023-01-01',
-        y: 450,
-        text: 'Second note',
-        responsive: false,
-      },
-    ],
-  };
-  const project = { ...newProject(revenueSpec), spec };
-  const studio = await renderStudio({ hash: '#/visualize/annotate', project });
-  const chart = preview(studio);
-  const first = chart.getByText('First note', { exact: true });
-  const second = chart.getByText('Second note', { exact: true });
-  const list = annotationList(studio);
-  await expect.element(first).toBeVisible();
-  await expect.element(second).toBeVisible();
-  expect(chartOf(await readDocument(studio))?.annotations).toEqual([
-    { ...spec.annotations[0], id: 'annotation-1' },
-    { ...spec.annotations[1], id: 'annotation-2' },
-  ]);
+test.each([undefined, '', 'repeated'])(
+  'a saved note can be removed and edited even when its original id is %j',
+  async (id) => {
+    // Duplicate or missing saved ids are the repair input under test.
+    const spec = {
+      ...revenueSpec,
+      annotations: [
+        {
+          id,
+          type: 'text' as const,
+          x: '2021-01-01',
+          y: 300,
+          text: 'First note',
+          responsive: false,
+        },
+        {
+          id,
+          type: 'text' as const,
+          x: '2023-01-01',
+          y: 450,
+          text: 'Second note',
+          responsive: false,
+        },
+      ],
+    };
+    const project = { ...newProject(revenueSpec), spec };
+    const studio = await renderStudio({ hash: '#/visualize/annotate', project });
+    const chart = preview(studio);
+    const first = chart.getByText('First note', { exact: true });
+    const second = chart.getByText('Second note', { exact: true });
+    const list = annotationList(studio);
+    await expect.element(first).toBeVisible();
+    await expect.element(second).toBeVisible();
+    expect(chartOf(await readDocument(studio))?.annotations).toEqual([
+      { ...spec.annotations[0], id: 'annotation-1' },
+      { ...spec.annotations[1], id: 'annotation-2' },
+    ]);
 
-  await list.getByRole('button', { name: 'Remove First note', exact: true }).click();
-  await expect.element(first).not.toBeInTheDocument();
-  await expect.element(second).toBeVisible();
-  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
-  await expect.element(undo).toHaveAccessibleDescription('Remove the note “First note”');
-  await undo.click();
-  await expect.element(first).toBeVisible();
+    await list.getByRole('button', { name: 'Remove First note', exact: true }).click();
+    await expect.element(first).not.toBeInTheDocument();
+    await expect.element(second).toBeVisible();
+    const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+    await expect.element(undo).toHaveAccessibleDescription('Remove the note “First note”');
+    await undo.click();
+    await expect.element(first).toBeVisible();
 
-  await first.dblClick();
-  const editor = chart.getByRole('textbox');
-  await expect.element(editor).toHaveFocus();
-  await editor.fill('Revised note');
-  await studio.userEvent.keyboard('{Enter}');
-  await expect.element(chart.getByText('Revised note', { exact: true })).toBeVisible();
-  await expect.element(first).not.toBeInTheDocument();
-  await expect.element(second).toBeVisible();
-  await expect.element(undo).toHaveAccessibleDescription('Edit the note “First note”');
-});
+    await first.dblClick();
+    const editor = chart.getByRole('textbox');
+    await expect.element(editor).toHaveFocus();
+    await editor.fill('Revised note');
+    await studio.userEvent.keyboard('{Enter}');
+    await expect.element(chart.getByText('Revised note', { exact: true })).toBeVisible();
+    await expect.element(first).not.toBeInTheDocument();
+    await expect.element(second).toBeVisible();
+    await expect.element(undo).toHaveAccessibleDescription('Edit the note “First note”');
+  },
+);

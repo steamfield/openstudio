@@ -10,8 +10,7 @@ import type { OperationCall } from '@openstudio/core/operations/types';
 
 /** A fix as a button: its words and what pressing it does. */
 export type FixAction =
-  | { label: string; kind: 'run'; call: OperationCall }
-  | { label: string; kind: 'open-data' };
+  { label: string; kind: 'run'; call: OperationCall } | { label: string; kind: 'open-data' };
 
 /** What the fixes read from the map. */
 export interface FixContext {

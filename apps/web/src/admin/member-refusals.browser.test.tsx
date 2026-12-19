@@ -45,91 +45,11 @@ test('a signed-out invite action preserves the form and shows the exact refusal 
     .toHaveValue('sam@example.org');
 });
 
-test.each([
-  'role',
-  'reset',
-  'remove',
-])('a missing member during %s shows the refusal and refreshes the member list', async (action) => {
-  const server = await accountsServer();
-  const studio = await renderStudio({ hash: '#/admin/members' });
-  await studio.getByRole('button', { name: 'More for Bea' }).click();
-  if (action !== 'role')
-    await studio
-      .getByRole('menuitem', {
-        name: action === 'reset' ? 'Create reset link' : 'Remove Bea',
-        exact: true,
-      })
-      .click();
-  const bea = (await members(server)).find((member) => member.name === 'Bea');
-  if (!bea) throw new Error('Bea is missing from the fixture.');
-  expect((await server.request(`/admin/members/${bea.id}`, { method: 'DELETE' })).status).toBe(204);
-  if (action === 'role')
-    await studio.getByRole('menuitem', { name: 'Make admin', exact: true }).click();
-  else
-    await studio
-      .getByRole('dialog')
-      .getByRole('button', {
-        name: action === 'reset' ? 'Create reset link' : 'Remove member',
-        exact: true,
-      })
-      .click();
-  const surface = action === 'role' ? studio.getByRole('main') : studio.getByRole('dialog');
-  await expect
-    .poll(() => surface.getByRole('alert').element().textContent)
-    .toBe('That member is no longer on this server.');
-  if (action !== 'role')
-    await studio.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect
-    .poll(() =>
-      studio
-        .getByRole('table', { name: 'Members', exact: true })
-        .getByRole('row')
-        .elements()
-        .slice(1)
-        .map((row) =>
-          page
-            .elementLocator(row)
-            .getByRole('cell')
-            .elements()
-            .map((cell) => cell.textContent),
-        ),
-    )
-    .toEqual([['Ada (you)', 'ada@example.org', 'Admin', 'Now', '']]);
-  await expect
-    .element(studio.getByText("1 member. Admins see this page; members don't.", { exact: true }))
-    .toBeVisible();
-});
-
-test.each([
-  'role',
-  'reset',
-  'remove',
-  'invite',
-  'revoke',
-])('a forbidden %s after demotion shows its message and removes the table', async (action) => {
-  const server = await accountsServer();
-  const studio = await renderStudio({ hash: '#/admin/members' });
-  await expect.element(studio.getByRole('table', { name: 'Members', exact: true })).toBeVisible();
-  if (action === 'revoke') {
-    expect(
-      (
-        await server.request('/admin/invites', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: 'sam@example.org', role: 'member' }),
-        })
-      ).status,
-    ).toBe(201);
-    location.hash = '#/';
-    await expect
-      .element(studio.getByRole('heading', { name: 'Charts', exact: true }))
-      .toBeVisible();
-    location.hash = '#/admin/members';
-    await expect.element(studio.getByRole('button', { name: 'Revoke invite' })).toBeVisible();
-  } else if (action === 'invite') {
-    await studio.getByRole('button', { name: 'Create invite link', exact: true }).click();
-    await studio.getByRole('textbox', { name: 'Email', exact: true }).fill('sam@example.org');
-  } else {
+test.each(['role', 'reset', 'remove'])(
+  'a missing member during %s shows the refusal and refreshes the member list',
+  async (action) => {
+    const server = await accountsServer();
+    const studio = await renderStudio({ hash: '#/admin/members' });
     await studio.getByRole('button', { name: 'More for Bea' }).click();
     if (action !== 'role')
       await studio
@@ -138,48 +58,126 @@ test.each([
           exact: true,
         })
         .click();
-  }
-  const list = await members(server);
-  const ada = list.find((member) => member.name === 'Ada');
-  const bea = list.find((member) => member.name === 'Bea');
-  if (!ada || !bea) throw new Error('The fixture members are missing.');
-  await changeRole(server, bea.id, 'admin');
-  await changeRole(server, ada.id, 'member');
-  if (action === 'role')
-    await studio.getByRole('menuitem', { name: 'Make admin', exact: true }).click();
-  else if (action === 'revoke')
-    await studio.getByRole('button', { name: 'Revoke invite', exact: true }).click();
-  else
-    await studio
-      .getByRole('dialog')
-      .getByRole('button', {
-        name:
-          action === 'invite'
-            ? 'Create link'
-            : action === 'reset'
-              ? 'Create reset link'
-              : 'Remove member',
-        exact: true,
-      })
-      .click();
-  const inDialog = action !== 'role' && action !== 'revoke';
-  await expect
-    .poll(
-      () =>
-        (inDialog ? studio.getByRole('dialog') : studio.getByRole('main'))
-          .getByRole('alert')
-          .element().textContent,
-    )
-    .toBe('Your role does not allow this.');
-  if (inDialog)
-    await studio.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect
-    .element(studio.getByRole('main').getByRole('alert'))
-    .toHaveTextContent('Your role does not allow this.');
-  await expect
-    .element(studio.getByRole('table', { name: 'Members', exact: true }))
-    .not.toBeInTheDocument();
-});
+    const bea = (await members(server)).find((member) => member.name === 'Bea');
+    if (!bea) throw new Error('Bea is missing from the fixture.');
+    expect((await server.request(`/admin/members/${bea.id}`, { method: 'DELETE' })).status).toBe(
+      204,
+    );
+    if (action === 'role')
+      await studio.getByRole('menuitem', { name: 'Make admin', exact: true }).click();
+    else
+      await studio
+        .getByRole('dialog')
+        .getByRole('button', {
+          name: action === 'reset' ? 'Create reset link' : 'Remove member',
+          exact: true,
+        })
+        .click();
+    const surface = action === 'role' ? studio.getByRole('main') : studio.getByRole('dialog');
+    await expect
+      .poll(() => surface.getByRole('alert').element().textContent)
+      .toBe('That member is no longer on this server.');
+    if (action !== 'role')
+      await studio.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect
+      .poll(() =>
+        studio
+          .getByRole('table', { name: 'Members', exact: true })
+          .getByRole('row')
+          .elements()
+          .slice(1)
+          .map((row) =>
+            page
+              .elementLocator(row)
+              .getByRole('cell')
+              .elements()
+              .map((cell) => cell.textContent),
+          ),
+      )
+      .toEqual([['Ada (you)', 'ada@example.org', 'Admin', 'Now', '']]);
+    await expect
+      .element(studio.getByText("1 member. Admins see this page; members don't.", { exact: true }))
+      .toBeVisible();
+  },
+);
+
+test.each(['role', 'reset', 'remove', 'invite', 'revoke'])(
+  'a forbidden %s after demotion shows its message and removes the table',
+  async (action) => {
+    const server = await accountsServer();
+    const studio = await renderStudio({ hash: '#/admin/members' });
+    await expect.element(studio.getByRole('table', { name: 'Members', exact: true })).toBeVisible();
+    if (action === 'revoke') {
+      expect(
+        (
+          await server.request('/admin/invites', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: 'sam@example.org', role: 'member' }),
+          })
+        ).status,
+      ).toBe(201);
+      location.hash = '#/';
+      await expect
+        .element(studio.getByRole('heading', { name: 'Charts', exact: true }))
+        .toBeVisible();
+      location.hash = '#/admin/members';
+      await expect.element(studio.getByRole('button', { name: 'Revoke invite' })).toBeVisible();
+    } else if (action === 'invite') {
+      await studio.getByRole('button', { name: 'Create invite link', exact: true }).click();
+      await studio.getByRole('textbox', { name: 'Email', exact: true }).fill('sam@example.org');
+    } else {
+      await studio.getByRole('button', { name: 'More for Bea' }).click();
+      if (action !== 'role')
+        await studio
+          .getByRole('menuitem', {
+            name: action === 'reset' ? 'Create reset link' : 'Remove Bea',
+            exact: true,
+          })
+          .click();
+    }
+    const list = await members(server);
+    const ada = list.find((member) => member.name === 'Ada');
+    const bea = list.find((member) => member.name === 'Bea');
+    if (!ada || !bea) throw new Error('The fixture members are missing.');
+    await changeRole(server, bea.id, 'admin');
+    await changeRole(server, ada.id, 'member');
+    if (action === 'role')
+      await studio.getByRole('menuitem', { name: 'Make admin', exact: true }).click();
+    else if (action === 'revoke')
+      await studio.getByRole('button', { name: 'Revoke invite', exact: true }).click();
+    else
+      await studio
+        .getByRole('dialog')
+        .getByRole('button', {
+          name:
+            action === 'invite'
+              ? 'Create link'
+              : action === 'reset'
+                ? 'Create reset link'
+                : 'Remove member',
+          exact: true,
+        })
+        .click();
+    const inDialog = action !== 'role' && action !== 'revoke';
+    await expect
+      .poll(
+        () =>
+          (inDialog ? studio.getByRole('dialog') : studio.getByRole('main'))
+            .getByRole('alert')
+            .element().textContent,
+      )
+      .toBe('Your role does not allow this.');
+    if (inDialog)
+      await studio.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect
+      .element(studio.getByRole('main').getByRole('alert'))
+      .toHaveTextContent('Your role does not allow this.');
+    await expect
+      .element(studio.getByRole('table', { name: 'Members', exact: true }))
+      .not.toBeInTheDocument();
+  },
+);
 
 test('an unexpected transport failure shows the fixed request message and logs the original error', async () => {
   const server = await accountsServer();

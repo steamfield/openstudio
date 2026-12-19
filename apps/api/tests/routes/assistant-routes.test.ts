@@ -144,26 +144,27 @@ const malformedRecords: [unknown, string][] = [
     `The assistant "transcript.entries.0.${field}" field ${requirement}`,
   ]),
 ];
-it.each(
-  malformedRecords,
-)('refuses a malformed assistant field %j with its field name', async (value, message) => {
-  const { app, store } = testApp();
-  await store.put({ ...chartFixture(), assistant });
-  const original = await store.get('chart-1');
-  const response = await app.request(path, put(value));
-  const envelope = ErrorEnvelope.parse(await response.json());
-  expect([response.status, envelope, await store.get('chart-1')]).toEqual([
-    400,
-    {
-      error: {
-        code: 'invalid_assistant',
-        message,
-        requestId: response.headers.get('x-request-id') ?? '',
+it.each(malformedRecords)(
+  'refuses a malformed assistant field %j with its field name',
+  async (value, message) => {
+    const { app, store } = testApp();
+    await store.put({ ...chartFixture(), assistant });
+    const original = await store.get('chart-1');
+    const response = await app.request(path, put(value));
+    const envelope = ErrorEnvelope.parse(await response.json());
+    expect([response.status, envelope, await store.get('chart-1')]).toEqual([
+      400,
+      {
+        error: {
+          code: 'invalid_assistant',
+          message,
+          requestId: response.headers.get('x-request-id') ?? '',
+        },
       },
-    },
-    original,
-  ]);
-});
+      original,
+    ]);
+  },
+);
 
 it('rebuilds malformed wire refusals as typed format errors in the HTTP adapter', async () => {
   const { app, store } = testApp();
@@ -204,26 +205,27 @@ const unreadableBodies: [string, string, number, ErrorCode][] = [
   ['application/json', '{', 400, 'bad_request'],
   ['text/plain', '{}', 415, 'unsupported_media_type'],
 ];
-it.each(
-  unreadableBodies,
-)('refuses an unreadable %s body', async (contentType, body, status, code) => {
-  const { app } = testApp();
-  const response = await app.request(path, {
-    method: 'PUT',
-    headers: { 'content-type': contentType },
-    body,
-  });
-  expect([response.status, ErrorEnvelope.parse(await response.json())]).toEqual([
-    status,
-    {
-      error: {
-        code,
-        message: code === 'bad_request' ? 'Invalid request.' : 'Expected a JSON body.',
-        requestId: response.headers.get('x-request-id') ?? '',
+it.each(unreadableBodies)(
+  'refuses an unreadable %s body',
+  async (contentType, body, status, code) => {
+    const { app } = testApp();
+    const response = await app.request(path, {
+      method: 'PUT',
+      headers: { 'content-type': contentType },
+      body,
+    });
+    expect([response.status, ErrorEnvelope.parse(await response.json())]).toEqual([
+      status,
+      {
+        error: {
+          code,
+          message: code === 'bad_request' ? 'Invalid request.' : 'Expected a JSON body.',
+          requestId: response.headers.get('x-request-id') ?? '',
+        },
       },
-    },
-  ]);
-});
+    ]);
+  },
+);
 
 it.each([
   ...malformedRecords.map(([value]): [unknown, boolean] => [value, false]),

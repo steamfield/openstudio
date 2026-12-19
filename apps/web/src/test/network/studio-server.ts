@@ -100,8 +100,7 @@ export function routeServedPage(key: string, serving: () => boolean = () => true
  * server sends, so a faked refusal reads like a real one; without them the answer has no body.
  */
 export type Refusal =
-  | { status: number }
-  | { status: number; code: string; message: string; requestId?: string };
+  { status: number } | { status: number; code: string; message: string; requestId?: string };
 
 function refusalResponse(refusal: Refusal): Response {
   if (!('code' in refusal)) return new Response(null, { status: refusal.status });

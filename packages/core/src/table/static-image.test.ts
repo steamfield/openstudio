@@ -46,16 +46,16 @@ test('draws every sorted row and a labelled total without altering interactive c
   ]);
   expect([table.search, table.pagination, table.totalRow]).toEqual([true, { pageSize: 1 }, true]);
 });
-test.each([
-  'cards',
-  'priority',
-] as const)('names omitted totals in the Phone proof for %s', (mobileLayout) => {
-  const spec = { ...table, mobileLayout };
-  expect(tableImageScope(spec, 320)).toBe(
-    '2 rows in saved order, across all pages. Search is ignored. Omitted at 320 px: Trips (including total).',
-  );
-  expect(picture(spec, 320)).toEqual(['STOP', 'West', 'Central']);
-});
+test.each(['cards', 'priority'] as const)(
+  'names omitted totals in the Phone proof for %s',
+  (mobileLayout) => {
+    const spec = { ...table, mobileLayout };
+    expect(tableImageScope(spec, 320)).toBe(
+      '2 rows in saved order, across all pages. Search is ignored. Omitted at 320 px: Trips (including total).',
+    );
+    expect(picture(spec, 320)).toEqual(['STOP', 'West', 'Central']);
+  },
+);
 test('scroll keeps all columns in the Phone file', () => {
   const spec = { ...table, mobileLayout: 'scroll' as const };
   expect(tableImageScope(spec, 320)).toBe(

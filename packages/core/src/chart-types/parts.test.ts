@@ -30,59 +30,59 @@ import { dataTable } from '../../test/generate/tables-custom';
 import { partBehaviors } from './parts';
 
 describe('Parts of a whole', () => {
-  it.each([
-    'pie',
-    'donut',
-  ] as const)('%s builds, validates, compiles and derives with its full assignment', (id) => {
-    const chart = chartOf(
-      partBehaviors[id].build(spec, { labels: ['category'], values: ['value'] }),
-    );
-    expect(chart).toBeDefined();
-    if (!chart) throw new Error('Expected a chart');
-    expect(chart.mark).toEqual(id === 'pie' ? 'arc' : { type: 'arc', innerRadius: 0.6 });
-    expect(chart.encoding).toEqual({
-      color: { field: 'category', type: 'nominal' },
-      theta: spec.encoding.y,
-      key: spec.encoding.key,
-    });
-    expect([
-      chart.data,
-      chart.fields,
-      chart.chrome,
-      chart.theme,
-      chart.watermark,
-      chart.animation,
-      chart.transform,
-    ]).toEqual([
-      spec.data,
-      spec.fields,
-      spec.chrome,
-      spec.theme,
-      spec.watermark,
-      spec.animation,
-      spec.transform,
-    ]);
-    expect(validateSpec(chart).errors).toEqual([]);
-    expect(compileChart(chart, viewport).marks.length).toBeGreaterThan(0);
-    expect(deriveType(chart)).toBe(id);
-  });
+  it.each(['pie', 'donut'] as const)(
+    '%s builds, validates, compiles and derives with its full assignment',
+    (id) => {
+      const chart = chartOf(
+        partBehaviors[id].build(spec, { labels: ['category'], values: ['value'] }),
+      );
+      expect(chart).toBeDefined();
+      if (!chart) throw new Error('Expected a chart');
+      expect(chart.mark).toEqual(id === 'pie' ? 'arc' : { type: 'arc', innerRadius: 0.6 });
+      expect(chart.encoding).toEqual({
+        color: { field: 'category', type: 'nominal' },
+        theta: spec.encoding.y,
+        key: spec.encoding.key,
+      });
+      expect([
+        chart.data,
+        chart.fields,
+        chart.chrome,
+        chart.theme,
+        chart.watermark,
+        chart.animation,
+        chart.transform,
+      ]).toEqual([
+        spec.data,
+        spec.fields,
+        spec.chrome,
+        spec.theme,
+        spec.watermark,
+        spec.animation,
+        spec.transform,
+      ]);
+      expect(validateSpec(chart).errors).toEqual([]);
+      expect(compileChart(chart, viewport).marks.length).toBeGreaterThan(0);
+      expect(deriveType(chart)).toBe(id);
+    },
+  );
   it('Pie charts need Labels', () => {
     expect(() => partBehaviors.pie.build(spec, { values: ['value'] })).toThrow(
       new CompositionError('Pie charts need Labels.'),
     );
   });
-  it.each([
-    'pie',
-    'donut',
-  ] as const)('%s refuses repeated labels even when another field differs', (id) => {
-    const repeated = {
-      ...spec,
-      data: [spec.data[0], { ...spec.data[1], category: spec.data[0].category }],
-    };
-    expect(() =>
-      partBehaviors[id].build(repeated, { labels: ['category'], values: ['value'] }),
-    ).toThrow(new RepeatedObservationsError(1, ['category'], 'value'));
-  });
+  it.each(['pie', 'donut'] as const)(
+    '%s refuses repeated labels even when another field differs',
+    (id) => {
+      const repeated = {
+        ...spec,
+        data: [spec.data[0], { ...spec.data[1], category: spec.data[0].category }],
+      };
+      expect(() =>
+        partBehaviors[id].build(repeated, { labels: ['category'], values: ['value'] }),
+      ).toThrow(new RepeatedObservationsError(1, ['category'], 'value'));
+    },
+  );
   it('pie uses newly assigned Values without the previous measure settings', () => {
     const chart = chartOf(
       partBehaviors.pie.build(spec, { labels: ['category'], values: ['other'] }),

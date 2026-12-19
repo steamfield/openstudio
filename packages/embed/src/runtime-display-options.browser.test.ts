@@ -81,29 +81,31 @@ test('transparent clears the page and chart background', async () => {
   ]).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', 'transparent', 'rgba(0, 0, 0, 0)']);
 });
 
-test.each([
-  false,
-  true,
-])('uses the chart paper and secondary ink in dark mode: %s', async (dark) => {
-  await commands.setEmbedColorScheme('light');
-  if (dark) query('?dark');
-  const { host } = inline(revenueSpec, 'off', true);
-  await boot();
-  const link = page.getByRole('link', { name: 'Get the data' }).element();
-  const css = getComputedStyle(link);
-  expect([css.color, css.backgroundColor]).toEqual(
-    dark ? ['rgb(188, 188, 189)', 'rgb(9, 9, 11)'] : ['rgb(71, 71, 72)', 'rgb(255, 255, 255)'],
-  );
-  expect(host.querySelector('svg > rect')?.getAttribute('fill')).toBe(dark ? '#09090b' : '#ffffff');
-  expect(css.textDecorationLine).toBe('underline');
-  const source = page
-    .getByText('Source: Company annual reports (SEC 10-K filings)', { exact: true })
-    .element()
-    .getBoundingClientRect();
-  const bounds = link.getBoundingClientRect();
-  expect(Math.abs(source.top - bounds.top)).toBeLessThan(2);
-  expect(bounds.left).toBeGreaterThan(source.right);
-});
+test.each([false, true])(
+  'uses the chart paper and secondary ink in dark mode: %s',
+  async (dark) => {
+    await commands.setEmbedColorScheme('light');
+    if (dark) query('?dark');
+    const { host } = inline(revenueSpec, 'off', true);
+    await boot();
+    const link = page.getByRole('link', { name: 'Get the data' }).element();
+    const css = getComputedStyle(link);
+    expect([css.color, css.backgroundColor]).toEqual(
+      dark ? ['rgb(188, 188, 189)', 'rgb(9, 9, 11)'] : ['rgb(71, 71, 72)', 'rgb(255, 255, 255)'],
+    );
+    expect(host.querySelector('svg > rect')?.getAttribute('fill')).toBe(
+      dark ? '#09090b' : '#ffffff',
+    );
+    expect(css.textDecorationLine).toBe('underline');
+    const source = page
+      .getByText('Source: Company annual reports (SEC 10-K filings)', { exact: true })
+      .element()
+      .getBoundingClientRect();
+    const bounds = link.getBoundingClientRect();
+    expect(Math.abs(source.top - bounds.top)).toBeLessThan(2);
+    expect(bounds.left).toBeGreaterThan(source.right);
+  },
+);
 
 test('static keeps the chart and data link visible without a hover tooltip', async () => {
   query('?static');

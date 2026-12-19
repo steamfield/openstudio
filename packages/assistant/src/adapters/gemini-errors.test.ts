@@ -62,17 +62,22 @@ it.each([
   ['text/html', '<html>Bad gateway</html>'],
   ['application/json', JSON.stringify({ error: { message: 'x'.repeat(301) } })],
   ['application/json', JSON.stringify({ error: { status: 'UNAVAILABLE' } })],
-])('uses a status-specific fallback for unsafe or missing HTTP error messages: %s %s', async (contentType, body) => {
-  answerGemini(() => new Response(body, { status: 502, headers: { 'content-type': contentType } }));
-  await expect(
-    collectFrames(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' })),
-  ).rejects.toMatchObject({
-    kind: 'overloaded',
-    provider: 'gemini',
-    status: 502,
-    message: 'Gemini returned HTTP 502.',
-  });
-});
+])(
+  'uses a status-specific fallback for unsafe or missing HTTP error messages: %s %s',
+  async (contentType, body) => {
+    answerGemini(
+      () => new Response(body, { status: 502, headers: { 'content-type': contentType } }),
+    );
+    await expect(
+      collectFrames(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' })),
+    ).rejects.toMatchObject({
+      kind: 'overloaded',
+      provider: 'gemini',
+      status: 502,
+      message: 'Gemini returned HTTP 502.',
+    });
+  },
+);
 
 it('keeps emitted text before a mid-stream provider error and preserves the provider message', async () => {
   answerFrames([
@@ -134,21 +139,24 @@ it('keeps text before an invalid JSON frame in the same network chunk', async ()
 it.each([
   [429, 'RESOURCE_EXHAUSTED', 'rateLimit'],
   [503, 'UNAVAILABLE', 'overloaded'],
-])('preserves text and maps a bare HTTP-200 stream error %s (%s) to %s', async (code, status, kind) => {
-  answerFrames([
-    frame({ candidates: [{ content: { role: 'model', parts: [{ text: 'Partial answer' }] } }] }),
-    JSON.stringify({ error: { code, status, message: 'Stream refused.' } }),
-  ]);
-  const events: TurnEvent[] = [];
-  const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
-  const turn = (async () => {
-    for await (const event of client.streamTurn(streamRequest, signal())) events.push(event);
-  })();
-  await expect(turn).rejects.toMatchObject({
-    kind,
-    provider: 'gemini',
-    status: code,
-    message: 'Stream refused.',
-  });
-  expect(events).toEqual([{ type: 'text', delta: 'Partial answer' }]);
-});
+])(
+  'preserves text and maps a bare HTTP-200 stream error %s (%s) to %s',
+  async (code, status, kind) => {
+    answerFrames([
+      frame({ candidates: [{ content: { role: 'model', parts: [{ text: 'Partial answer' }] } }] }),
+      JSON.stringify({ error: { code, status, message: 'Stream refused.' } }),
+    ]);
+    const events: TurnEvent[] = [];
+    const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
+    const turn = (async () => {
+      for await (const event of client.streamTurn(streamRequest, signal())) events.push(event);
+    })();
+    await expect(turn).rejects.toMatchObject({
+      kind,
+      provider: 'gemini',
+      status: code,
+      message: 'Stream refused.',
+    });
+    expect(events).toEqual([{ type: 'text', delta: 'Partial answer' }]);
+  },
+);

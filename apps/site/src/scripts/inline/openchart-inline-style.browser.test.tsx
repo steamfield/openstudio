@@ -21,22 +21,22 @@ afterEach(() => {
 });
 
 describe('an editable OpenChart chart', () => {
-  it.each([
-    'select',
-    'edit',
-  ] as const)('writes no inline style element in %s mode', async (mode) => {
-    host = document.createElement('div');
-    host.style.width = '640px';
-    host.style.height = '400px';
-    document.body.append(host);
-    mounted = mountVisualization(host, specFor(chartProject('line')), {
-      darkMode: 'off',
-      interaction: mode,
-      reader: false,
-    });
-    await mounted.whenDrawn();
+  it.each(['select', 'edit'] as const)(
+    'writes no inline style element in %s mode',
+    async (mode) => {
+      host = document.createElement('div');
+      host.style.width = '640px';
+      host.style.height = '400px';
+      document.body.append(host);
+      mounted = mountVisualization(host, specFor(chartProject('line')), {
+        darkMode: 'off',
+        interaction: mode,
+        reader: false,
+      });
+      await mounted.whenDrawn();
 
-    await expect.element(page.getByRole('img', { name: /^Line chart showing/ })).toBeVisible();
-    expect([...host.querySelectorAll('style')].map((style) => style.textContent)).toEqual([]);
-  });
+      await expect.element(page.getByRole('img', { name: /^Line chart showing/ })).toBeVisible();
+      expect([...host.querySelectorAll('style')].map((style) => style.textContent)).toEqual([]);
+    },
+  );
 });

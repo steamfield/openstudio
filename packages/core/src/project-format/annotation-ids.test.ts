@@ -42,28 +42,30 @@ const SAVED_AS = {
 };
 
 describe('annotation ids on reading a project', () => {
-  it.each(
-    Object.entries(SAVED_AS),
-  )('gives a phone-override note without an id its own id in %s', (_name, save) => {
-    const spec = annotated([note('Peak')], [note('Peak on phones')]);
-    expect(noteIds(parseProject(save(spec)).spec)).toEqual({
-      base: ['annotation-1'],
-      compact: ['annotation-2'],
-    });
-  });
+  it.each(Object.entries(SAVED_AS))(
+    'gives a phone-override note without an id its own id in %s',
+    (_name, save) => {
+      const spec = annotated([note('Peak')], [note('Peak on phones')]);
+      expect(noteIds(parseProject(save(spec)).spec)).toEqual({
+        base: ['annotation-1'],
+        compact: ['annotation-2'],
+      });
+    },
+  );
 
-  it.each(
-    Object.entries(SAVED_AS),
-  )('repairs empty and repeated override ids in %s', (_name, save) => {
-    const spec = annotated(
-      [note('Peak', 'peak')],
-      [note('Blank', ''), note('Twin', 'twin'), note('Twin again', 'twin'), note('Peak', 'peak')],
-    );
-    expect(noteIds(parseProject(save(spec)).spec)).toEqual({
-      base: ['peak'],
-      compact: ['annotation-1', 'annotation-2', 'annotation-3', 'peak'],
-    });
-  });
+  it.each(Object.entries(SAVED_AS))(
+    'repairs empty and repeated override ids in %s',
+    (_name, save) => {
+      const spec = annotated(
+        [note('Peak', 'peak')],
+        [note('Blank', ''), note('Twin', 'twin'), note('Twin again', 'twin'), note('Peak', 'peak')],
+      );
+      expect(noteIds(parseProject(save(spec)).spec)).toEqual({
+        base: ['peak'],
+        compact: ['annotation-1', 'annotation-2', 'annotation-3', 'peak'],
+      });
+    },
+  );
 
   it('keeps a version 2 file whose notes all have usable ids as it was', () => {
     const spec = annotated([note('Peak', 'peak')], [note('Peak', 'peak'), note('Dip', 'dip')]);

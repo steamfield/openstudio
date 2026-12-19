@@ -46,45 +46,44 @@ function request(target: ReturnType<typeof createApp>, path: string, cookie?: st
   });
 }
 
-test.each([
-  'embedded',
-  'dir',
-  'devProxy',
-])('%s editor pages carry each member session CSRF and the public host', async (source) => {
-  const folder = tempFolder('accounts-assets-');
-  const proxy =
-    source === 'devProxy'
-      ? upstream({
-          method: 'GET',
-          url: '/',
-          respond: () => new Response(html, { headers: { 'content-type': 'text/html' } }),
-        }).listen()
-      : undefined;
-  try {
-    await writeFile(join(folder, 'index.html'), html);
-    let assets = options.assets;
-    if (source === 'dir') assets = { dir: folder };
-    if (proxy) assets = { devProxy: proxy.url.origin };
-    const target = createApp({ ...options, assets });
-    for (const browser of [ada, bea]) {
-      const response = await request(target, '/', browser.cookie);
-      const tag: ServerTag = {
-        token: browser.csrf,
-        folder: deps.site.host,
-        version: 'test-version',
-        mode: 'accounts',
-      };
-      expect([
-        response.status,
-        response.headers.get('cache-control'),
-        await response.text(),
-      ]).toEqual([200, 'no-store', html.replace('</head>', `${serverTagHtml(tag)}</head>`)]);
+test.each(['embedded', 'dir', 'devProxy'])(
+  '%s editor pages carry each member session CSRF and the public host',
+  async (source) => {
+    const folder = tempFolder('accounts-assets-');
+    const proxy =
+      source === 'devProxy'
+        ? upstream({
+            method: 'GET',
+            url: '/',
+            respond: () => new Response(html, { headers: { 'content-type': 'text/html' } }),
+          }).listen()
+        : undefined;
+    try {
+      await writeFile(join(folder, 'index.html'), html);
+      let assets = options.assets;
+      if (source === 'dir') assets = { dir: folder };
+      if (proxy) assets = { devProxy: proxy.url.origin };
+      const target = createApp({ ...options, assets });
+      for (const browser of [ada, bea]) {
+        const response = await request(target, '/', browser.cookie);
+        const tag: ServerTag = {
+          token: browser.csrf,
+          folder: deps.site.host,
+          version: 'test-version',
+          mode: 'accounts',
+        };
+        expect([
+          response.status,
+          response.headers.get('cache-control'),
+          await response.text(),
+        ]).toEqual([200, 'no-store', html.replace('</head>', `${serverTagHtml(tag)}</head>`)]);
+      }
+      expect(ada.csrf === bea.csrf).toBe(false);
+    } finally {
+      proxy?.stop(true);
     }
-    expect(ada.csrf === bea.csrf).toBe(false);
-  } finally {
-    proxy?.stop(true);
-  }
-});
+  },
+);
 
 test('unauthenticated editor redirects to sign-in', async () => {
   const response = await request(app, '/');
@@ -104,27 +103,26 @@ test('after setup the setup page redirects to sign-in', async () => {
   ]);
 });
 
-test.each([
-  '/sign-in',
-  '/invite/unknown',
-  '/reset/unknown',
-])('%s passes without a session and never serves editor metadata', async (path) => {
-  const response = await request(app, path);
-  const html = await response.text();
-  expect({
-    status: response.status,
-    type: response.headers.get('content-type'),
-    cache: response.headers.get('cache-control'),
-    page: /<form method="post"|This (invite|reset) link can(&#39;|')t be used/.test(html),
-    tagged: html.includes('openstudio-server'),
-  }).toEqual({
-    status: path === '/sign-in' ? 200 : 410,
-    type: 'text/html; charset=UTF-8',
-    cache: 'no-store',
-    page: true,
-    tagged: false,
-  });
-});
+test.each(['/sign-in', '/invite/unknown', '/reset/unknown'])(
+  '%s passes without a session and never serves editor metadata',
+  async (path) => {
+    const response = await request(app, path);
+    const html = await response.text();
+    expect({
+      status: response.status,
+      type: response.headers.get('content-type'),
+      cache: response.headers.get('cache-control'),
+      page: /<form method="post"|This (invite|reset) link can(&#39;|')t be used/.test(html),
+      tagged: html.includes('openstudio-server'),
+    }).toEqual({
+      status: path === '/sign-in' ? 200 : 410,
+      type: 'text/html; charset=UTF-8',
+      cache: 'no-store',
+      page: true,
+      tagged: false,
+    });
+  },
+);
 
 test('a sliding session returns both refreshed cookies to the browser', async () => {
   const browser = await signIn(deps, ada.member.email);

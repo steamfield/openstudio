@@ -171,23 +171,23 @@ test('Choose a file imports real data selected through the native chooser', asyn
   );
 });
 
-test.each([
-  'box',
-  'field',
-])('a file dropped on the %s imports only the first file', async (target) => {
-  const studio = await renderStudio({ hash: '#/new' });
-  const box = studio.getByRole('group', { name: TITLE, exact: true });
-  const destination = target === 'box' ? box : box.getByRole('textbox', { name: 'Your data' });
-  await drag(
-    destination,
-    'drop',
-    transfer(
-      new File(['region,value\nWest,2\nEast,3'], 'first.csv', { type: 'text/csv' }),
-      new File(['wrong\nDiscarded'], 'second.csv', { type: 'text/csv' }),
-    ),
-  );
-  await expectTable(studio, ['region', 'value'], ['West', '2', 'East', '3']);
-});
+test.each(['box', 'field'])(
+  'a file dropped on the %s imports only the first file',
+  async (target) => {
+    const studio = await renderStudio({ hash: '#/new' });
+    const box = studio.getByRole('group', { name: TITLE, exact: true });
+    const destination = target === 'box' ? box : box.getByRole('textbox', { name: 'Your data' });
+    await drag(
+      destination,
+      'drop',
+      transfer(
+        new File(['region,value\nWest,2\nEast,3'], 'first.csv', { type: 'text/csv' }),
+        new File(['wrong\nDiscarded'], 'second.csv', { type: 'text/csv' }),
+      ),
+    );
+    await expectTable(studio, ['region', 'value'], ['West', '2', 'East', '3']);
+  },
+);
 
 test('a workbook asks for its sheet and imports all of the chosen sheet', async () => {
   const studio = await renderStudio({ hash: '#/new' });

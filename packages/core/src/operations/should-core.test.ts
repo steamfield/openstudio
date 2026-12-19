@@ -243,21 +243,19 @@ test('the engine renders highlighted range colors and mutes the others', () => {
   });
 });
 
-test.each([
-  NaN,
-  Infinity,
-  -Infinity,
-  null,
-])('log refuses a value that is not finite and above zero: %s', (value) => {
-  const project = authored('line', (chart) => {
-    chart.data[0].revenue = value;
-  });
-  expect(run(project, 'axis.setScaleType', { axis: 'y', type: 'log' })).toEqual({
-    ok: false,
-    reason: 'refused',
-    message: 'Log scale needs values above zero. 1 value is zero or below.',
-  });
-});
+test.each([NaN, Infinity, -Infinity, null])(
+  'log refuses a value that is not finite and above zero: %s',
+  (value) => {
+    const project = authored('line', (chart) => {
+      chart.data[0].revenue = value;
+    });
+    expect(run(project, 'axis.setScaleType', { axis: 'y', type: 'log' })).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: 'Log scale needs values above zero. 1 value is zero or below.',
+    });
+  },
+);
 
 test('log checks plotted values after transforms', () => {
   const project = authored('line', (chart) => {
@@ -382,23 +380,23 @@ test('turning value coloring off leaves category colors alone', () => {
   expect(result.project.spec).toEqual(project.spec);
 });
 
-test.each([
-  'bar',
-  'column',
-] as const)('value coloring keeps the %s type and can be turned off', (type) => {
-  const project = authored(type, (chart) => {
-    chart.encoding.color = { field: 'revenue', type: 'quantitative', scale: { scheme: 'blue' } };
-  });
-  expect(deriveChartType(project.spec)).toBe(type);
-  expectRefineEdit(
-    project,
-    { name: 'colors.setByValue', input: { scheme: null } },
-    (chart) => {
-      delete chart.encoding.color;
-    },
-    'Stop coloring by value',
-  );
-});
+test.each(['bar', 'column'] as const)(
+  'value coloring keeps the %s type and can be turned off',
+  (type) => {
+    const project = authored(type, (chart) => {
+      chart.encoding.color = { field: 'revenue', type: 'quantitative', scale: { scheme: 'blue' } };
+    });
+    expect(deriveChartType(project.spec)).toBe(type);
+    expectRefineEdit(
+      project,
+      { name: 'colors.setByValue', input: { scheme: null } },
+      (chart) => {
+        delete chart.encoding.color;
+      },
+      'Stop coloring by value',
+    );
+  },
+);
 
 test.each([
   [{ domain: [0, 500] }, 'minimum'],
@@ -407,19 +405,19 @@ test.each([
   [{ domain: [1, -5] }, 'maximum'],
   [{ domainMax: 0 }, 'maximum'],
   [{ domainMax: -5 }, 'maximum'],
-] satisfies [
-  ScaleConfig,
-  string,
-][])('log refuses an authored non-positive bound %j', (scale, end) => {
-  const project = authored('line', (chart) => {
-    if (chart.encoding.y) chart.encoding.y.scale = scale;
-  });
-  expect(run(project, 'axis.setScaleType', { axis: 'y', type: 'log' })).toEqual({
-    ok: false,
-    reason: 'refused',
-    message: `Log scale needs a ${end} above zero. Clear the range ${end} first.`,
-  });
-});
+] satisfies [ScaleConfig, string][])(
+  'log refuses an authored non-positive bound %j',
+  (scale, end) => {
+    const project = authored('line', (chart) => {
+      if (chart.encoding.y) chart.encoding.y.scale = scale;
+    });
+    expect(run(project, 'axis.setScaleType', { axis: 'y', type: 'log' })).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: `Log scale needs a ${end} above zero. Clear the range ${end} first.`,
+    });
+  },
+);
 
 test.each([0, -5])('a log range refuses the non-positive maximum %s', (max) => {
   const project = authored('line', (chart) => {

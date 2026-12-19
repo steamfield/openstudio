@@ -68,7 +68,7 @@ function refuseMixedTypes(project: StudioProject, columns: readonly string[]): v
  */
 function editedDataStack(recipe: RecipeStep[], id: string, fields: StackFields): RecipeStep[] {
   const current = recipe.find((step) => step.id === id);
-  if (!current || current.kind !== 'stack')
+  if (current?.kind !== 'stack')
     throw new OperationRefusedError(`The recipe has no stack step “${id}”.`);
   if (current.owner === 'columns')
     throw new OperationRefusedError('This step is managed in Columns.');

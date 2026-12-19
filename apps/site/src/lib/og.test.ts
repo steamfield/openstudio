@@ -26,7 +26,7 @@ describe('social cards', () => {
       return shape.type === 'svg' ? shape : findSvg(shape.props?.children);
     };
     const mark = findSvg(ogCard({ title: 'T', description: 'D', siteName: 'OpenStudio' }));
-    const drawn = (mark?.props.children as Shape[]).map(({ type, props }) => ({
+    const drawn = ((mark?.props.children ?? []) as Shape[]).map(({ type, props }) => ({
       type,
       ...Object.fromEntries(Object.entries(props).map(([key, value]) => [key, String(value)])),
     }));

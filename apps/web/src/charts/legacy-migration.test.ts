@@ -31,19 +31,19 @@ it('upgrades a readable v1 draft into the deterministic chart and keeps its orig
   });
 });
 
-it.each([
-  raw,
-  '',
-])('preserves an unreadable draft exactly as a damaged chart (%j)', async (body) => {
-  const storage = legacyStorage({ [LEGACY_DRAFT_KEY]: body });
-  const store = createMemoryStore();
-  await migrateLegacyDraft(store, storage, now);
-  expect(await store.get('legacy-draft')).toMatchObject({
-    meta: { status: 'damaged', formatVersion: null },
-    body,
-  });
-  expect(storage.getItem(LEGACY_DRAFT_KEY)).toBe(body);
-});
+it.each([raw, ''])(
+  'preserves an unreadable draft exactly as a damaged chart (%j)',
+  async (body) => {
+    const storage = legacyStorage({ [LEGACY_DRAFT_KEY]: body });
+    const store = createMemoryStore();
+    await migrateLegacyDraft(store, storage, now);
+    expect(await store.get('legacy-draft')).toMatchObject({
+      meta: { status: 'damaged', formatVersion: null },
+      body,
+    });
+    expect(storage.getItem(LEGACY_DRAFT_KEY)).toBe(body);
+  },
+);
 
 it('keeps a recognized v1 file that cannot upgrade and records the upgrade error', async () => {
   const body = JSON.stringify({ ...v1Fixture('line').value, source: 'not rows' });

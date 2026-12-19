@@ -17,13 +17,7 @@ export interface ReplyChange {
 
 /** How an assistant reply ended, shared with the reply loop. */
 export type ReplyEndingKind =
-  | 'done'
-  | 'stopped'
-  | 'refused'
-  | 'failed'
-  | 'limit'
-  | 'providerError'
-  | 'hostEnded';
+  'done' | 'stopped' | 'refused' | 'failed' | 'limit' | 'providerError' | 'hostEnded';
 
 /** One entry in the provider-neutral conversation transcript. */
 export type TranscriptEntry =

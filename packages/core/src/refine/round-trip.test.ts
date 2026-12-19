@@ -86,17 +86,17 @@ for (const { id } of CHART_TYPE_METADATA) {
     }
   const color = chart.encoding.color;
   if (color && 'field' in color)
-    test.each([
-      true,
-      false,
-    ])(`${id}: palette/highlight sequence, palette first %s`, (paletteFirst) => {
-      const value = String(chart.data[0]?.[color.field]);
-      const palette = { name: 'colors.setPalette', input: { scheme: 'blue' } } as const;
-      const highlight = { name: 'colors.setHighlight', input: { values: [value] } } as const;
-      const calls = paletteFirst ? [palette, highlight] : [highlight, palette];
-      let next = project;
-      for (const call of calls) next = roundTrip(next, call);
-    });
+    test.each([true, false])(
+      `${id}: palette/highlight sequence, palette first %s`,
+      (paletteFirst) => {
+        const value = String(chart.data[0]?.[color.field]);
+        const palette = { name: 'colors.setPalette', input: { scheme: 'blue' } } as const;
+        const highlight = { name: 'colors.setHighlight', input: { values: [value] } } as const;
+        const calls = paletteFirst ? [palette, highlight] : [highlight, palette];
+        let next = project;
+        for (const call of calls) next = roundTrip(next, call);
+      },
+    );
 }
 
 test('percent stacking preserves a value axis format on read-back', () => {

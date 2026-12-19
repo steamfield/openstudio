@@ -5,8 +5,7 @@ import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 
 /** The drawn layout consumed by the editor's geometry review. */
 export type PreviewRenderer =
-  | { kind: 'chart'; instance: { layout: ChartLayout } }
-  | { kind: 'table' | 'map' };
+  { kind: 'chart'; instance: { layout: ChartLayout } } | { kind: 'table' | 'map' };
 
 /** Reports chart diagnostics or the review scope for tables and maps. @throws {Error} When chart diagnosis fails. */
 export function designReview(

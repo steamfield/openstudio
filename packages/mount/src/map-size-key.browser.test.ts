@@ -72,8 +72,9 @@ function keyCover(container: HTMLElement) {
   return { drawn: true, covered: Math.round(covered) };
 }
 
-test.each([
-  320, 480,
-])('at %i px the size key is drawn clear of the regions and symbols', async (width) => {
-  expect(keyCover(await drawnAt(symbolMap(), width))).toEqual({ drawn: true, covered: 0 });
-});
+test.each([320, 480])(
+  'at %i px the size key is drawn clear of the regions and symbols',
+  async (width) => {
+    expect(keyCover(await drawnAt(symbolMap(), width))).toEqual({ drawn: true, covered: 0 });
+  },
+);

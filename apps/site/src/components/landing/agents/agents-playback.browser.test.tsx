@@ -68,38 +68,38 @@ function seriesColors(chart: Locator): Record<(typeof SERIES)[number], string> {
 }
 
 describe('the agents demo', () => {
-  it.each([
-    'server',
-    'waiting',
-  ])('keeps the %s static transcript box at its phone height', async (mode) => {
-    holdClock({ frames: true });
-    const screen =
-      mode === 'server'
-        ? await render(
-            <section
-              aria-label="Server agents"
-              dangerouslySetInnerHTML={{ __html: renderToString(<AgentsDemo />) }}
-            />,
-          )
-        : (
-            await renderDemo((demo) => (
-              <section aria-label="Waiting agents" style={{ paddingBlock: 1000 }}>
-                {demo}
-              </section>
-            ))
-          ).screen;
-    await page.viewport(375, 812);
-    const transcript = screen.getByRole('group', { name: 'Assistant session' });
-    await expect.element(transcript).toBeVisible();
-    const box = transcript.element().closest('[data-static]');
-    if (!box) throw new Error('The waiting transcript must be static.');
-    const height = getComputedStyle(box).getPropertyValue('--sf-demo-height');
-    const expected =
-      Number.parseFloat(height) *
-      Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-    expect(height).toBe('8rem');
-    expect(box.getBoundingClientRect().height).toBe(expected);
-  });
+  it.each(['server', 'waiting'])(
+    'keeps the %s static transcript box at its phone height',
+    async (mode) => {
+      holdClock({ frames: true });
+      const screen =
+        mode === 'server'
+          ? await render(
+              <section
+                aria-label="Server agents"
+                dangerouslySetInnerHTML={{ __html: renderToString(<AgentsDemo />) }}
+              />,
+            )
+          : (
+              await renderDemo((demo) => (
+                <section aria-label="Waiting agents" style={{ paddingBlock: 1000 }}>
+                  {demo}
+                </section>
+              ))
+            ).screen;
+      await page.viewport(375, 812);
+      const transcript = screen.getByRole('group', { name: 'Assistant session' });
+      await expect.element(transcript).toBeVisible();
+      const box = transcript.element().closest('[data-static]');
+      if (!box) throw new Error('The waiting transcript must be static.');
+      const height = getComputedStyle(box).getPropertyValue('--sf-demo-height');
+      const expected =
+        Number.parseFloat(height) *
+        Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+      expect(height).toBe('8rem');
+      expect(box.getBoundingClientRect().height).toBe(expected);
+    },
+  );
 
   it('keeps the server chart drawing filling its frame beside the transcript still', async () => {
     await page.viewport(1280, 900);
@@ -205,17 +205,18 @@ describe('the agents demo', () => {
   });
 
   // Turn 5 is checked the same way in the jump-back case below.
-  it.each([
-    1, 2, 3, 4,
-  ])('jumping to turn %i shows its transcript, chart and Undo line', async (turn) => {
-    holdClock({ frames: true });
-    const screen = await renderDemo();
-    await jumpTo(screen, turn);
-    await expectTurn(screen, turn);
-    const pandemic = screen.chart.getByText(rangeTurn.range.text, { exact: true });
-    if (turn >= 3) await expect.element(pandemic).toBeVisible();
-    else await expect.element(pandemic).not.toBeInTheDocument();
-  });
+  it.each([1, 2, 3, 4])(
+    'jumping to turn %i shows its transcript, chart and Undo line',
+    async (turn) => {
+      holdClock({ frames: true });
+      const screen = await renderDemo();
+      await jumpTo(screen, turn);
+      await expectTurn(screen, turn);
+      const pandemic = screen.chart.getByText(rangeTurn.range.text, { exact: true });
+      if (turn >= 3) await expect.element(pandemic).toBeVisible();
+      else await expect.element(pandemic).not.toBeInTheDocument();
+    },
+  );
 
   it("turn 1's table, taller than the chart, stays above the Undo line", async () => {
     holdClock({ frames: true });

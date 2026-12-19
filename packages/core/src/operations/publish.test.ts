@@ -42,16 +42,19 @@ describe('Publish operations', () => {
     [['Year', 'Rate'], 'Publish the Year and Rate columns'],
     [['Rate'], 'Publish the Rate column'],
     [[], 'Publish no columns'],
-  ] as const)('sets the publication columns to %j and keeps the separate download policy', (choice, label) => {
-    const columns = choice === 'chart' ? choice : [...choice];
-    const start = { ...project, published: { columns: ['Rate'], getTheData: ['Region'] } };
-    expectEdit(
-      start,
-      { name: 'published.setColumns', input: { columns } },
-      { ...start, published: { ...start.published, columns } },
-      label,
-    );
-  });
+  ] as const)(
+    'sets the publication columns to %j and keeps the separate download policy',
+    (choice, label) => {
+      const columns = choice === 'chart' ? choice : [...choice];
+      const start = { ...project, published: { columns: ['Rate'], getTheData: ['Region'] } };
+      expectEdit(
+        start,
+        { name: 'published.setColumns', input: { columns } },
+        { ...start, published: { ...start.published, columns } },
+        label,
+      );
+    },
+  );
 
   it('sets the separate Get the data columns without editing the chart', () => {
     const start = { ...project, published: { columns: ['Rate'] } };

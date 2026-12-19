@@ -38,45 +38,42 @@ it.each([
   conflict: string;
   missing: string;
   stopped: string;
-}[])('library failures use location words and preserve other next steps ($location.kind)', ({
-  location,
-  full,
-  conflict,
-  missing,
-  stopped,
-}) => {
-  expect(
-    [
-      new StoreFullError('raw full'),
-      new StaleWriteError('raw stale', null),
-      new ChartNotFoundError('missing'),
-      new StoreStoppedError('raw stopped'),
-      new StoreUnavailableError('raw unavailable'),
-      new StoreFolderChangedError(),
-      new ChartLockedError('This chart is open in another tab. Close it there first.'),
-      new ProjectFormatError('Choose a supported project.'),
-      new ImportRefusedError('Choose a smaller project.'),
-      new Error('private error'),
-      null,
-      '',
-      42,
-      {},
-    ].map((cause) => libraryFailureDetail(cause, location)),
-  ).toEqual([
-    full,
-    conflict,
-    missing,
-    stopped,
-    location.kind === 'folder'
-      ? 'OpenStudio could not complete the request. Try again, or reload the page.'
-      : 'Chart storage is not working. Reload the page and try again.',
-    'OpenStudio is now serving another folder. Reload the page.',
-    'This chart is open in another tab. Close it there first.',
-    'Choose a supported project.',
-    'Choose a smaller project.',
-    ...Array(5).fill('Reload the page and try again.'),
-  ]);
-});
+}[])(
+  'library failures use location words and preserve other next steps ($location.kind)',
+  ({ location, full, conflict, missing, stopped }) => {
+    expect(
+      [
+        new StoreFullError('raw full'),
+        new StaleWriteError('raw stale', null),
+        new ChartNotFoundError('missing'),
+        new StoreStoppedError('raw stopped'),
+        new StoreUnavailableError('raw unavailable'),
+        new StoreFolderChangedError(),
+        new ChartLockedError('This chart is open in another tab. Close it there first.'),
+        new ProjectFormatError('Choose a supported project.'),
+        new ImportRefusedError('Choose a smaller project.'),
+        new Error('private error'),
+        null,
+        '',
+        42,
+        {},
+      ].map((cause) => libraryFailureDetail(cause, location)),
+    ).toEqual([
+      full,
+      conflict,
+      missing,
+      stopped,
+      location.kind === 'folder'
+        ? 'OpenStudio could not complete the request. Try again, or reload the page.'
+        : 'Chart storage is not working. Reload the page and try again.',
+      'OpenStudio is now serving another folder. Reload the page.',
+      'This chart is open in another tab. Close it there first.',
+      'Choose a supported project.',
+      'Choose a smaller project.',
+      ...Array(5).fill('Reload the page and try again.'),
+    ]);
+  },
+);
 
 it('server failures preserve signed-out and forbidden messages and name the stopped host', () => {
   const location = { kind: 'server', host: 'studio.example.org' } as const;

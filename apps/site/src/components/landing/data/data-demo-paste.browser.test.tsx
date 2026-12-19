@@ -96,43 +96,43 @@ describe('the data demo', () => {
   test.each([
     { kind: 'empty', text: '' },
     { kind: 'refused', text: 'party,seats\nGreens,41,extra' },
-  ])('an unrelated table replaces the old pick and chart text after the box is $kind', async ({
-    kind,
-    text,
-  }) => {
-    const demo = await playedDemo();
-    expect([seen(demo).title, seen(demo).subtitle, seen(demo).source]).toEqual([
-      DATA_TITLE,
-      DATA_SUBTITLE,
-      DATA_SOURCE,
-    ]);
-    // Column fits both tables, so a stale pick would stay pressed after the paste.
-    await userEvent.click(demo.getByRole('button', { name: 'Column', exact: true }));
-    await expect.poll(() => categoryDirection(demo)).toBe('horizontal');
-    const box = demo.getByRole('textbox', { name: 'Paste a table', exact: true });
-    await userEvent.fill(box, text);
-    await expect
-      .element(
-        demo.getByText(
-          kind === 'empty'
-            ? 'Paste a table to see how each column reads.'
-            : 'Row 2 has 3 values and the header has 2 columns.',
-        ),
-      )
-      .toBeVisible();
-    await userEvent.fill(box, 'month,visitors\n2024-01-01,120\n2024-02-01,180\n2024-03-01,150');
-    await expect.element(demo.getByText('month is a date, visitors is a number')).toBeVisible();
-    expect(seen(demo).suggestions).toEqual([
-      { name: 'Line', reason: 'Follows visitors over month', picked: false },
-      { name: 'Area', reason: 'Fills the area under visitors over month', picked: false },
-      { name: 'Column', reason: 'Compares visitors by month in upright columns', picked: false },
-    ]);
-    await userEvent.click(demo.getByRole('button', { name: 'Line', exact: true }));
-    await expect
-      .element(chart(demo))
-      .toHaveAccessibleName('Line chart showing What does your data show? (3 data points)');
-    expect([seen(demo).title, seen(demo).subtitle, seen(demo).source]).toEqual(['', '', '']);
-  });
+  ])(
+    'an unrelated table replaces the old pick and chart text after the box is $kind',
+    async ({ kind, text }) => {
+      const demo = await playedDemo();
+      expect([seen(demo).title, seen(demo).subtitle, seen(demo).source]).toEqual([
+        DATA_TITLE,
+        DATA_SUBTITLE,
+        DATA_SOURCE,
+      ]);
+      // Column fits both tables, so a stale pick would stay pressed after the paste.
+      await userEvent.click(demo.getByRole('button', { name: 'Column', exact: true }));
+      await expect.poll(() => categoryDirection(demo)).toBe('horizontal');
+      const box = demo.getByRole('textbox', { name: 'Paste a table', exact: true });
+      await userEvent.fill(box, text);
+      await expect
+        .element(
+          demo.getByText(
+            kind === 'empty'
+              ? 'Paste a table to see how each column reads.'
+              : 'Row 2 has 3 values and the header has 2 columns.',
+          ),
+        )
+        .toBeVisible();
+      await userEvent.fill(box, 'month,visitors\n2024-01-01,120\n2024-02-01,180\n2024-03-01,150');
+      await expect.element(demo.getByText('month is a date, visitors is a number')).toBeVisible();
+      expect(seen(demo).suggestions).toEqual([
+        { name: 'Line', reason: 'Follows visitors over month', picked: false },
+        { name: 'Area', reason: 'Fills the area under visitors over month', picked: false },
+        { name: 'Column', reason: 'Compares visitors by month in upright columns', picked: false },
+      ]);
+      await userEvent.click(demo.getByRole('button', { name: 'Line', exact: true }));
+      await expect
+        .element(chart(demo))
+        .toHaveAccessibleName('Line chart showing What does your data show? (3 data points)');
+      expect([seen(demo).title, seen(demo).subtitle, seen(demo).source]).toEqual(['', '', '']);
+    },
+  );
 
   test('a paste no chart fits says so and does not ask for a pick', async () => {
     const demo = await playedDemo();

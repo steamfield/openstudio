@@ -78,34 +78,35 @@ const inputFamily: ChartSpec = {
 };
 
 describe('Bars', () => {
-  it.each(
-    rows,
-  )('%s builds, validates, draws and derives to its own id', (id, assignment, mark, encoding) => {
-    const built = chartTypeDef(id)?.build(input, assignment);
-    if (!built || !isChartSpec(built)) throw new Error(`Expected a chart for ${id}`);
-    expect(markOf(built)).toBe(mark);
-    expect(built.encoding).toEqual(encoding);
-    expect({
-      data: built.data,
-      fields: built.fields,
-      chrome: built.chrome,
-      theme: built.theme,
-      watermark: built.watermark,
-      animation: built.animation,
-      transform: built.transform,
-    }).toEqual({
-      data: input.data,
-      fields: input.fields,
-      chrome: input.chrome,
-      theme: input.theme,
-      watermark: input.watermark,
-      animation: input.animation,
-      transform: input.transform,
-    });
-    expect(validateSpec(built).errors).toEqual([]);
-    expect(compileChart(built, { width: 640, height: 480 }).marks.length).toBeGreaterThan(0);
-    expect(deriveType(built)).toBe(id);
-  });
+  it.each(rows)(
+    '%s builds, validates, draws and derives to its own id',
+    (id, assignment, mark, encoding) => {
+      const built = chartTypeDef(id)?.build(input, assignment);
+      if (!built || !isChartSpec(built)) throw new Error(`Expected a chart for ${id}`);
+      expect(markOf(built)).toBe(mark);
+      expect(built.encoding).toEqual(encoding);
+      expect({
+        data: built.data,
+        fields: built.fields,
+        chrome: built.chrome,
+        theme: built.theme,
+        watermark: built.watermark,
+        animation: built.animation,
+        transform: built.transform,
+      }).toEqual({
+        data: input.data,
+        fields: input.fields,
+        chrome: input.chrome,
+        theme: input.theme,
+        watermark: input.watermark,
+        animation: input.animation,
+        transform: input.transform,
+      });
+      expect(validateSpec(built).errors).toEqual([]);
+      expect(compileChart(built, { width: 640, height: 480 }).marks.length).toBeGreaterThan(0);
+      expect(deriveType(built)).toBe(id);
+    },
+  );
 
   it('Stacked bar charts need Group by.', () => {
     expect(() => chartTypeDef('stacked-bar')?.build(input, basic)).toThrow(

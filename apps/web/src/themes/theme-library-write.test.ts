@@ -199,28 +199,28 @@ for (const kind of ['memory', 'indexeddb'] as const)
         { type: 'defaultChanged' },
       ]);
     });
-    it.each([
-      'duplicate',
-      'import copy',
-    ] as const)('retries a %s slug claimed after listing without changing the other theme', async (action) => {
-      const { store } = await setup();
-      const source = BUILT_IN_THEMES[0];
-      const copying =
-        action === 'duplicate'
-          ? duplicateTheme(store, source)
-          : importTheme(store, { kind: 'add', theme: source }, 'copy');
-      // Import first awaits its asset writes; let it reach duplicateTheme's list.
-      if (action === 'import copy') await Promise.resolve();
-      const rival = { ...source, id: 'copy-of-clarity', name: 'Created in another tab' };
-      const [copy, rivalMeta] = await Promise.all([copying, saveTheme(store, rival, null)]);
-      const expected = { ...source, id: 'copy-of-clarity-2', name: 'Copy of Clarity' };
-      expect(copy.theme).toEqual(expected);
-      expect(await store.get(rival.id)).toEqual({ meta: rivalMeta, body: JSON.stringify(rival) });
-      expect(await store.get(expected.id)).toEqual({
-        meta: copy.meta,
-        body: JSON.stringify(expected),
-      });
-    });
+    it.each(['duplicate', 'import copy'] as const)(
+      'retries a %s slug claimed after listing without changing the other theme',
+      async (action) => {
+        const { store } = await setup();
+        const source = BUILT_IN_THEMES[0];
+        const copying =
+          action === 'duplicate'
+            ? duplicateTheme(store, source)
+            : importTheme(store, { kind: 'add', theme: source }, 'copy');
+        // Import first awaits its asset writes; let it reach duplicateTheme's list.
+        if (action === 'import copy') await Promise.resolve();
+        const rival = { ...source, id: 'copy-of-clarity', name: 'Created in another tab' };
+        const [copy, rivalMeta] = await Promise.all([copying, saveTheme(store, rival, null)]);
+        const expected = { ...source, id: 'copy-of-clarity-2', name: 'Copy of Clarity' };
+        expect(copy.theme).toEqual(expected);
+        expect(await store.get(rival.id)).toEqual({ meta: rivalMeta, body: JSON.stringify(rival) });
+        expect(await store.get(expected.id)).toEqual({
+          meta: copy.meta,
+          body: JSON.stringify(expected),
+        });
+      },
+    );
     it('plans additions, identical content and each kind of collision including reserved ids', async () => {
       const { store } = await setup();
       const theme = await fontTheme(store);
@@ -362,23 +362,27 @@ for (const kind of ['memory', 'indexeddb'] as const)
       expect(await store.getAsset(theme.fonts[0].assetId)).toBeNull();
       expect(events).toEqual([]);
     });
-    it.each([
-      false,
-      true,
-    ])('importing over a built-in is refused (embedded fonts: %s)', async (embedded) => {
-      const { store } = await setup();
-      const { fonts } = await heraldFile();
-      const reserved = { ...BUILT_IN_THEMES[0], name: 'Modified', ...(embedded ? { fonts } : {}) };
-      await expect(
-        importTheme(
-          store,
-          { kind: 'collision', theme: reserved, existing: null, canReplace: false },
-          'replace',
-        ),
-      ).rejects.toBeInstanceOf(ThemeNotAllowedError);
-      expect(await store.getAsset(fonts[0].assetId)).toBeNull();
-      expect(await store.list()).toEqual([]);
-    });
+    it.each([false, true])(
+      'importing over a built-in is refused (embedded fonts: %s)',
+      async (embedded) => {
+        const { store } = await setup();
+        const { fonts } = await heraldFile();
+        const reserved = {
+          ...BUILT_IN_THEMES[0],
+          name: 'Modified',
+          ...(embedded ? { fonts } : {}),
+        };
+        await expect(
+          importTheme(
+            store,
+            { kind: 'collision', theme: reserved, existing: null, canReplace: false },
+            'replace',
+          ),
+        ).rejects.toBeInstanceOf(ThemeNotAllowedError);
+        expect(await store.getAsset(fonts[0].assetId)).toBeNull();
+        expect(await store.list()).toEqual([]);
+      },
+    );
   });
 
 it('refuses a reserved import without fonts before sending a theme write', async () => {
@@ -413,16 +417,16 @@ it('makes bounded slugs and resolves collisions including built-ins', () => {
     `${'a'.repeat(38)}-2`,
   ]);
 });
-it.each([
-  new Uint8Array([255]),
-  new TextEncoder().encode('{bad'),
-])('refuses malformed UTF-8 or JSON with the file sentence', async (data) => {
-  await expect(readThemeFile(data)).rejects.toThrowError(
-    new ThemeFormatError(
-      'This file is not a theme file. Choose a .theme.json file exported from OpenStudio.',
-    ),
-  );
-});
+it.each([new Uint8Array([255]), new TextEncoder().encode('{bad')])(
+  'refuses malformed UTF-8 or JSON with the file sentence',
+  async (data) => {
+    await expect(readThemeFile(data)).rejects.toThrowError(
+      new ThemeFormatError(
+        'This file is not a theme file. Choose a .theme.json file exported from OpenStudio.',
+      ),
+    );
+  },
+);
 it('refuses oversized theme files before parsing', async () => {
   await expect(readThemeFile(new Uint8Array(12 * 1024 * 1024 + 1))).rejects.toThrowError(
     new ThemeFormatError('This file is too large to be a theme file.'),

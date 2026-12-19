@@ -60,7 +60,9 @@ describe('reading an OpenData chart result', () => {
       title: 'Median household income by state',
       source: 'U.S. Census Bureau',
     });
-    expect((snapshot?.project.spec as { encoding: { x: unknown } }).encoding.x).toEqual({
+    expect(
+      (snapshot?.project.spec as { encoding: { x: unknown } } | undefined)?.encoding.x,
+    ).toEqual({
       field: 'year',
       type: 'ordinal',
     });

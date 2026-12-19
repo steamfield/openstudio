@@ -104,19 +104,19 @@ it.each([
   [new StaleThemeError('Changed.', theme), { status: 412, code: 'stale_theme', current: theme }],
   [new StaleThemeError('Removed.', null), { status: 412, code: 'stale_theme', current: null }],
   [new ThemeFormatError('Invalid theme.'), { status: 422, code: 'invalid_theme' }],
-] satisfies [
-  Error,
-  Omit<WireError, 'message'>,
-][])('declares and preserves the theme refusal %s', (error, expected) => {
-  const wire = statusFor(error, { conditional: false });
-  expect(wire).toEqual({ ...expected, message: error.message });
-  if (!wire) throw new Error('Expected a theme wire refusal.');
-  expect(errorTable[wire.code].status).toBe(wire.status);
-  const { status, ...failure } = wire;
-  expect(new AppError(wire.code).status).toBe(status);
-  const body = { error: { ...failure, requestId: 'theme-request' } };
-  expect(ErrorEnvelope.parse(body)).toEqual(body);
-});
+] satisfies [Error, Omit<WireError, 'message'>][])(
+  'declares and preserves the theme refusal %s',
+  (error, expected) => {
+    const wire = statusFor(error, { conditional: false });
+    expect(wire).toEqual({ ...expected, message: error.message });
+    if (!wire) throw new Error('Expected a theme wire refusal.');
+    expect(errorTable[wire.code].status).toBe(wire.status);
+    const { status, ...failure } = wire;
+    expect(new AppError(wire.code).status).toBe(status);
+    const body = { error: { ...failure, requestId: 'theme-request' } };
+    expect(ErrorEnvelope.parse(body)).toEqual(body);
+  },
+);
 
 it('preserves theme records and strict write and default inputs', () => {
   expect(ThemeMetaSchema.parse(theme)).toEqual(theme);
@@ -145,38 +145,27 @@ it.each([
   expect(ThemePutSchema.safeParse(input).success).toBe(false);
 });
 
-it.each([
-  '',
-  'CLARITY',
-  'a b',
-  '..',
-  'a'.repeat(101),
-  1,
-  null,
-])('refuses an invalid theme path and default id %j', (id) => {
-  expect(ThemeIdParam.safeParse({ id }).success).toBe(false);
-  if (id !== null) expect(ThemeDefaultSchema.safeParse({ id }).success).toBe(false);
-});
+it.each(['', 'CLARITY', 'a b', '..', 'a'.repeat(101), 1, null])(
+  'refuses an invalid theme path and default id %j',
+  (id) => {
+    expect(ThemeIdParam.safeParse({ id }).success).toBe(false);
+    if (id !== null) expect(ThemeDefaultSchema.safeParse({ id }).success).toBe(false);
+  },
+);
 
-it.each([
-  undefined,
-  {},
-  { id: 'herald', extra: true },
-])('refuses an invalid default body %j', (input) => {
-  expect(ThemeDefaultSchema.safeParse(input).success).toBe(false);
-});
+it.each([undefined, {}, { id: 'herald', extra: true }])(
+  'refuses an invalid default body %j',
+  (input) => {
+    expect(ThemeDefaultSchema.safeParse(input).success).toBe(false);
+  },
+);
 
-it.each([
-  'abc',
-  'g'.repeat(64),
-  'A'.repeat(64),
-  'a'.repeat(63),
-  'a'.repeat(65),
-  null,
-  1,
-])('refuses an invalid theme asset path id %j', (id) => {
-  expect(ThemeAssetIdParam.safeParse({ id }).success).toBe(false);
-});
+it.each(['abc', 'g'.repeat(64), 'A'.repeat(64), 'a'.repeat(63), 'a'.repeat(65), null, 1])(
+  'refuses an invalid theme asset path id %j',
+  (id) => {
+    expect(ThemeAssetIdParam.safeParse({ id }).success).toBe(false);
+  },
+);
 
 it.each([
   [
@@ -242,25 +231,25 @@ it.each([
       field: 'weeklyUsd',
     },
   ],
-] satisfies [
-  Error,
-  { code: ErrorCode; status: ErrorStatus; message: string; field?: string },
-][])('preserves the assistant refusal %s', (error, { code, status, message, field }) => {
-  const failure = assistantFailure(error);
-  expect(failure).toBeInstanceOf(AppError);
-  if (!failure) throw new Error('Expected an assistant refusal.');
-  expect(failure.status).toBe(status);
-  const body = {
-    error: {
-      code,
-      message,
-      requestId: 'assistant-request',
-      ...(field ? { issues: [{ path: field, message }] } : {}),
-    },
-  };
-  expect(envelope(failure, 'assistant-request')).toEqual(body);
-  expect(ErrorEnvelope.parse(body)).toEqual(body);
-});
+] satisfies [Error, { code: ErrorCode; status: ErrorStatus; message: string; field?: string }][])(
+  'preserves the assistant refusal %s',
+  (error, { code, status, message, field }) => {
+    const failure = assistantFailure(error);
+    expect(failure).toBeInstanceOf(AppError);
+    if (!failure) throw new Error('Expected an assistant refusal.');
+    expect(failure.status).toBe(status);
+    const body = {
+      error: {
+        code,
+        message,
+        requestId: 'assistant-request',
+        ...(field ? { issues: [{ path: field, message }] } : {}),
+      },
+    };
+    expect(envelope(failure, 'assistant-request')).toEqual(body);
+    expect(ErrorEnvelope.parse(body)).toEqual(body);
+  },
+);
 
 it('uses workspace off and weekly budget sentences in fallback envelopes', () => {
   expect([

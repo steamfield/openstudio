@@ -347,28 +347,28 @@ test('a folder switch discovered by a save stops the active stream and keeps the
   expect(await studio.local.readFile(`charts/${id}.studio.json`)).toBe(before);
 });
 
-test.each([
-  'failed',
-  'stopped',
-] as const)('a sample creation that is %s uses the shared library refusal and keeps the current chart', async (failure) => {
-  const studio = await renderStudio({
-    store: 'local',
-    hash: '#/data',
-    project: titledChart('Keep the current chart'),
-  });
-  if (!studio.local) throw new Error('Expected a local server.');
-  const hash = location.hash;
-  const before = await studio.local.readFile(`charts/${openedChartId()}.studio.json`);
-  if (failure === 'failed') await studio.local.blockWrites();
-  else await studio.local.stop();
-  await pressSample(studio, 'A clear comparison');
-  const detail =
-    failure === 'failed'
-      ? 'OpenStudio could not complete the request. Try again, or reload the page.'
-      : 'OpenStudio on this computer stopped. Start it again, then try again.';
-  await expect
-    .element(studio.getByRole('region', { name: 'Notification', exact: true }).getByRole('alert'))
-    .toMatchTextContent(wholeText(`The chart was not created. ${detail}`));
-  expect(location.hash).toBe(hash);
-  expect(await studio.local.readFile(`charts/${openedChartId()}.studio.json`)).toBe(before);
-});
+test.each(['failed', 'stopped'] as const)(
+  'a sample creation that is %s uses the shared library refusal and keeps the current chart',
+  async (failure) => {
+    const studio = await renderStudio({
+      store: 'local',
+      hash: '#/data',
+      project: titledChart('Keep the current chart'),
+    });
+    if (!studio.local) throw new Error('Expected a local server.');
+    const hash = location.hash;
+    const before = await studio.local.readFile(`charts/${openedChartId()}.studio.json`);
+    if (failure === 'failed') await studio.local.blockWrites();
+    else await studio.local.stop();
+    await pressSample(studio, 'A clear comparison');
+    const detail =
+      failure === 'failed'
+        ? 'OpenStudio could not complete the request. Try again, or reload the page.'
+        : 'OpenStudio on this computer stopped. Start it again, then try again.';
+    await expect
+      .element(studio.getByRole('region', { name: 'Notification', exact: true }).getByRole('alert'))
+      .toMatchTextContent(wholeText(`The chart was not created. ${detail}`));
+    expect(location.hash).toBe(hash);
+    expect(await studio.local.readFile(`charts/${openedChartId()}.studio.json`)).toBe(before);
+  },
+);

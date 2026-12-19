@@ -115,36 +115,35 @@ describe('calculated Values', () => {
     expect(readAssignment(imported)).toEqual({ labels: ['Region'], values: ['Sales', 'Margin'] });
   });
 
-  it.each([
-    'not last',
-    'different key',
-    'different value',
-  ])('reads an author fold plainly when %s', (kind) => {
-    const chart = chartOf(calculatedChart().spec)!;
-    const after: NonNullable<ChartSpec['transform']> =
-      kind === 'not last'
-        ? [{ calculate: { op: '*', field: 'Profit', value: 2 }, as: 'After' }]
-        : [];
-    const imported: ChartSpec = {
-      ...chart,
-      mark: 'line',
-      transform: [
-        ...(authored ?? []),
-        { fold: ['Sales', 'Margin'], as: ['Series 2', 'Value 2'] },
-        ...after,
-      ],
-      encoding: {
-        x: { field: 'Region', type: 'ordinal' },
-        y: { field: kind === 'different value' ? 'Profit' : 'Value 2', type: 'quantitative' },
-        color: { field: kind === 'different key' ? 'Region' : 'Series 2', type: 'nominal' },
-      },
-    };
-    expect(readAssignment(imported)).toEqual({
-      labels: ['Region'],
-      values: [kind === 'different value' ? 'Profit' : 'Value 2'],
-      ...(kind === 'different key' ? {} : { groupBy: ['Series 2'] }),
-    });
-  });
+  it.each(['not last', 'different key', 'different value'])(
+    'reads an author fold plainly when %s',
+    (kind) => {
+      const chart = chartOf(calculatedChart().spec)!;
+      const after: NonNullable<ChartSpec['transform']> =
+        kind === 'not last'
+          ? [{ calculate: { op: '*', field: 'Profit', value: 2 }, as: 'After' }]
+          : [];
+      const imported: ChartSpec = {
+        ...chart,
+        mark: 'line',
+        transform: [
+          ...(authored ?? []),
+          { fold: ['Sales', 'Margin'], as: ['Series 2', 'Value 2'] },
+          ...after,
+        ],
+        encoding: {
+          x: { field: 'Region', type: 'ordinal' },
+          y: { field: kind === 'different value' ? 'Profit' : 'Value 2', type: 'quantitative' },
+          color: { field: kind === 'different key' ? 'Region' : 'Series 2', type: 'nominal' },
+        },
+      };
+      expect(readAssignment(imported)).toEqual({
+        labels: ['Region'],
+        values: [kind === 'different value' ? 'Profit' : 'Value 2'],
+        ...(kind === 'different key' ? {} : { groupBy: ['Series 2'] }),
+      });
+    },
+  );
 
   it('replaces the fold in place, preserving headings and chosen order', () => {
     expectFold(values(values(), ['Margin', 'Profit', 'Sales']), ['Margin', 'Profit', 'Sales']);

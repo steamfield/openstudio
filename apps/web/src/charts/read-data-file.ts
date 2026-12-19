@@ -11,8 +11,7 @@ import { readSheets, readWorkbook, type WorkbookSheet } from './xlsx';
 
 /** A data file's contents: text to import as delimited data or JSON, or a workbook's sheets. */
 export type DataFile =
-  | { kind: 'text'; text: string }
-  | { kind: 'workbook'; sheets: WorkbookSheet[] };
+  { kind: 'text'; text: string } | { kind: 'workbook'; sheets: WorkbookSheet[] };
 
 /** The media type browsers give an .xlsx file. */
 export const XLSX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';

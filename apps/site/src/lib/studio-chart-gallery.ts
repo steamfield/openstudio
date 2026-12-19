@@ -9,6 +9,7 @@ import { columnInputSpec } from '@openstudio/core/operations/columns';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { chartOf } from '@openstudio/core/spec-kind';
+
 export type { DesignQuestion };
 
 export function galleryOf(project: StudioProject, question?: DesignQuestion) {

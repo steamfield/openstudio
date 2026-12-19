@@ -363,13 +363,13 @@ test.each([
     [{ name: 'map.setColorScale', input: { mode: 'stepped', method: 'quantile', classes: 5 } }],
   ],
   // Custom breaks are colored by the legend in the refused-entry case below, on the same project.
-] satisfies [
-  string,
-  Step[],
-][])('The canvas colors %s the way its legend says', async (_name, steps) => {
-  const studio = await renderStudio({ project: await colorMapProject(...steps) });
-  await expectColoredByLegend(studio);
-});
+] satisfies [string, Step[]][])(
+  'The canvas colors %s the way its legend says',
+  async (_name, steps) => {
+    const studio = await renderStudio({ project: await colorMapProject(...steps) });
+    await expectColoredByLegend(studio);
+  },
+);
 
 test('A refused break entry leaves every region in the color it had', async () => {
   const studio = await renderStudio({

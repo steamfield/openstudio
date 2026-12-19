@@ -72,79 +72,77 @@ afterEach(() => {
 });
 
 describe('the publish frame', () => {
-  it.each([
-    true,
-    false,
-  ])('on a phone autoplays the presets and ends in the reduced-motion resting state (coarse pointer: %s)', async (coarse) => {
-    await page.viewport(375, 812);
-    browserMatches(COARSE_POINTER_QUERY, coarse);
-    holdClock();
-    await render(<Frame />);
-    const { region } = frame();
-    await expect.element(frame().readout).toHaveTextContent('Phone, 320 px wide');
-    const shown = recordReadouts();
-    const error = vi.spyOn(console, 'error');
-    await playUntil(region.getByRole('button', { name: 'Replay demo' }));
-    expect(error).not.toHaveBeenCalled();
-    expect(shown).toEqual(['Phone, 320 px wide', 'Tablet, 768 px wide', 'Phone, 320 px wide']);
-    await expect.poll(() => widthState()).toEqual(PHONE_STATE);
-  });
+  it.each([true, false])(
+    'on a phone autoplays the presets and ends in the reduced-motion resting state (coarse pointer: %s)',
+    async (coarse) => {
+      await page.viewport(375, 812);
+      browserMatches(COARSE_POINTER_QUERY, coarse);
+      holdClock();
+      await render(<Frame />);
+      const { region } = frame();
+      await expect.element(frame().readout).toHaveTextContent('Phone, 320 px wide');
+      const shown = recordReadouts();
+      const error = vi.spyOn(console, 'error');
+      await playUntil(region.getByRole('button', { name: 'Replay demo' }));
+      expect(error).not.toHaveBeenCalled();
+      expect(shown).toEqual(['Phone, 320 px wide', 'Tablet, 768 px wide', 'Phone, 320 px wide']);
+      await expect.poll(() => widthState()).toEqual(PHONE_STATE);
+    },
+  );
 
   it.each([
     { from: 375, to: 1280, end: 'Desktop, 1280 px wide', width: 1280 },
     { from: 1280, to: 375, end: 'Phone, 320 px wide', width: 320 },
-  ])('crossing from $from to $to mid-run ends immediately in the new column’s state for its edge', async ({
-    from,
-    to,
-    end,
-    width,
-  }) => {
-    await page.viewport(from, 812);
-    browserMatches(COARSE_POINTER_QUERY, true);
-    holdClock();
-    await render(
-      <div className="page-container">
-        <Frame />
-      </div>,
-    );
-    const { region, readout, edge } = frame();
-    const error = vi.spyOn(console, 'error');
-    await playUntil(region.getByText('Tablet, 768 px wide', { exact: true }));
-    await expect.element(readout).toHaveTextContent('Tablet, 768 px wide');
-    if (from === 1280) await expect.element(edge).toBeVisible();
-    const pause = region.getByRole('button', { name: 'Pause demo' });
-    (pause.element() as HTMLElement).focus();
-    await userEvent.keyboard('{Enter}');
-    await expect.element(region.getByRole('button', { name: 'Play demo' })).toBeVisible();
-    await page.viewport(to, 812);
-    await expect.element(region.getByRole('button', { name: 'Replay demo' })).toBeVisible();
-    await expect.poll(() => chartWidth()).toBe(width);
-    await expect.element(readout).toHaveTextContent(end);
-    expect(error).not.toHaveBeenCalled();
-    const completed = await widthState();
+  ])(
+    'crossing from $from to $to mid-run ends immediately in the new column’s state for its edge',
+    async ({ from, to, end, width }) => {
+      await page.viewport(from, 812);
+      browserMatches(COARSE_POINTER_QUERY, true);
+      holdClock();
+      await render(
+        <div className="page-container">
+          <Frame />
+        </div>,
+      );
+      const { region, readout, edge } = frame();
+      const error = vi.spyOn(console, 'error');
+      await playUntil(region.getByText('Tablet, 768 px wide', { exact: true }));
+      await expect.element(readout).toHaveTextContent('Tablet, 768 px wide');
+      if (from === 1280) await expect.element(edge).toBeVisible();
+      const pause = region.getByRole('button', { name: 'Pause demo' });
+      (pause.element() as HTMLElement).focus();
+      await userEvent.keyboard('{Enter}');
+      await expect.element(region.getByRole('button', { name: 'Play demo' })).toBeVisible();
+      await page.viewport(to, 812);
+      await expect.element(region.getByRole('button', { name: 'Replay demo' })).toBeVisible();
+      await expect.poll(() => chartWidth()).toBe(width);
+      await expect.element(readout).toHaveTextContent(end);
+      expect(error).not.toHaveBeenCalled();
+      const completed = await widthState();
 
-    // A still island supplies the end state: Desktop with an edge, resting without one.
-    vi.mocked(window.matchMedia).mockRestore();
-    const original = window.matchMedia.bind(window);
-    const preference = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
-      if (query === COARSE_POINTER_QUERY) return original('all');
-      if (query === '(prefers-reduced-motion: no-preference)') return original('not all');
-      return original(query);
-    });
-    onTestFinished(() => preference.mockRestore());
-    await render(
-      <div className="page-container">
-        <Frame label="End preview" />
-      </div>,
-    );
-    if (to === 1280) {
-      await expect.element(frame('End preview').readout).toHaveTextContent('Tablet, 768 px wide');
-      await frame('End preview').pick('Desktop').click();
-    }
-    await expect.poll(() => chartWidth('End preview')).toBe(width);
-    await expect.poll(() => widthState('End preview')).toEqual(completed);
-    if (to === 375) expect(completed).toEqual(PHONE_STATE);
-  });
+      // A still island supplies the end state: Desktop with an edge, resting without one.
+      vi.mocked(window.matchMedia).mockRestore();
+      const original = window.matchMedia.bind(window);
+      const preference = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+        if (query === COARSE_POINTER_QUERY) return original('all');
+        if (query === '(prefers-reduced-motion: no-preference)') return original('not all');
+        return original(query);
+      });
+      onTestFinished(() => preference.mockRestore());
+      await render(
+        <div className="page-container">
+          <Frame label="End preview" />
+        </div>,
+      );
+      if (to === 1280) {
+        await expect.element(frame('End preview').readout).toHaveTextContent('Tablet, 768 px wide');
+        await frame('End preview').pick('Desktop').click();
+      }
+      await expect.poll(() => chartWidth('End preview')).toBe(width);
+      await expect.poll(() => widthState('End preview')).toEqual(completed);
+      if (to === 375) expect(completed).toEqual(PHONE_STATE);
+    },
+  );
 
   it('a touch drag after playback keeps its custom width across the edge threshold and back', async () => {
     await page.viewport(1280, 900);
@@ -337,72 +335,73 @@ describe('the publish frame', () => {
   });
 });
 
-it.each([
-  1440, 1280, 375, 360,
-])('the drawn widths, readout and slider agree and fit the stage at %i', async (viewport) => {
-  await page.viewport(viewport, 812);
-  preferReducedMotion();
-  await render(<Frame />);
-  const { chart, pick, edge, readout } = frame();
-  await expect.element(chart).toBeVisible();
-  const fit = (gapAt: 'stage' | 'device' = 'stage') => {
-    const svg = chartSvg(chart.element());
-    const device = svg.parentElement?.parentElement;
-    const sizer = device?.parentElement;
-    const stage = sizer?.parentElement;
-    if (!device || !sizer || !stage) throw new Error('Missing publish frame');
-    const drawn = svg.getBoundingClientRect();
-    const box = stage.getBoundingClientRect();
-    return {
-      // OpenChart draws at the advertised layout width. Zoom fits the whole frame, including borders.
-      width: svg.viewBox.baseVal.width,
-      hostWidth: device.clientWidth,
-      drawn: Math.round(drawn.width),
-      fitted: Math.round(sizer.getBoundingClientRect().right) <= Math.round(box.right),
-      bottomGap: Math.round(
-        (gapAt === 'device' ? device.getBoundingClientRect().bottom : box.bottom) - drawn.bottom,
-      ),
+it.each([1440, 1280, 375, 360])(
+  'the drawn widths, readout and slider agree and fit the stage at %i',
+  async (viewport) => {
+    await page.viewport(viewport, 812);
+    preferReducedMotion();
+    await render(<Frame />);
+    const { chart, pick, edge, readout } = frame();
+    await expect.element(chart).toBeVisible();
+    const fit = (gapAt: 'stage' | 'device' = 'stage') => {
+      const svg = chartSvg(chart.element());
+      const device = svg.parentElement?.parentElement;
+      const sizer = device?.parentElement;
+      const stage = sizer?.parentElement;
+      if (!device || !sizer || !stage) throw new Error('Missing publish frame');
+      const drawn = svg.getBoundingClientRect();
+      const box = stage.getBoundingClientRect();
+      return {
+        // OpenChart draws at the advertised layout width. Zoom fits the whole frame, including borders.
+        width: svg.viewBox.baseVal.width,
+        hostWidth: device.clientWidth,
+        drawn: Math.round(drawn.width),
+        fitted: Math.round(sizer.getBoundingClientRect().right) <= Math.round(box.right),
+        bottomGap: Math.round(
+          (gapAt === 'device' ? device.getBoundingClientRect().bottom : box.bottom) - drawn.bottom,
+        ),
+      };
     };
-  };
-  for (const preset of WIDTHS) {
-    await pick(preset.label).click();
-    await expect.element(readout).toHaveTextContent(`${preset.label}, ${preset.width} px wide`);
-    await expect.poll(() => fit().width).toBe(preset.width);
-    const state = fit();
-    const svg = chartSvg(chart.element());
-    const device = svg.parentElement?.parentElement;
-    const zoom = Number.parseFloat((device as HTMLElement).style.zoom);
-    expect({ width: state.hostWidth, drawn: state.drawn, fitted: state.fitted }).toEqual({
-      width: preset.width,
-      drawn: Math.round(preset.width * zoom),
-      fitted: true,
-    });
-    if (edge.query()) {
-      const values = edgeValues();
-      expect(values).toEqual({
-        min: 320,
-        max: Math.min(1280, viewport - 16 - 2),
-        now: Math.min(preset.width, values.max),
-      });
-    } else {
-      expect(state.bottomGap).toBeGreaterThanOrEqual(0);
-      expect(state.bottomGap).toBeLessThanOrEqual(2);
-    }
-  }
-  if (edge.query()) {
-    edge.element().focus();
-    await userEvent.keyboard('{Home}{ArrowRight}');
-    await expect.element(readout).toHaveTextContent('Custom, 330 px wide');
-    // The wide stage reserves space across presets; the custom frame itself fits its drawing.
-    await expect
-      .poll(() => fit('device'))
-      .toEqual({
-        width: 330,
-        hostWidth: 330,
-        drawn: 330,
+    for (const preset of WIDTHS) {
+      await pick(preset.label).click();
+      await expect.element(readout).toHaveTextContent(`${preset.label}, ${preset.width} px wide`);
+      await expect.poll(() => fit().width).toBe(preset.width);
+      const state = fit();
+      const svg = chartSvg(chart.element());
+      const device = svg.parentElement?.parentElement;
+      const zoom = Number.parseFloat((device as HTMLElement).style.zoom);
+      expect({ width: state.hostWidth, drawn: state.drawn, fitted: state.fitted }).toEqual({
+        width: preset.width,
+        drawn: Math.round(preset.width * zoom),
         fitted: true,
-        bottomGap: 1,
       });
-    expect(edgeValues().now).toBe(330);
-  }
-});
+      if (edge.query()) {
+        const values = edgeValues();
+        expect(values).toEqual({
+          min: 320,
+          max: Math.min(1280, viewport - 16 - 2),
+          now: Math.min(preset.width, values.max),
+        });
+      } else {
+        expect(state.bottomGap).toBeGreaterThanOrEqual(0);
+        expect(state.bottomGap).toBeLessThanOrEqual(2);
+      }
+    }
+    if (edge.query()) {
+      edge.element().focus();
+      await userEvent.keyboard('{Home}{ArrowRight}');
+      await expect.element(readout).toHaveTextContent('Custom, 330 px wide');
+      // The wide stage reserves space across presets; the custom frame itself fits its drawing.
+      await expect
+        .poll(() => fit('device'))
+        .toEqual({
+          width: 330,
+          hostWidth: 330,
+          drawn: 330,
+          fitted: true,
+          bottomGap: 1,
+        });
+      expect(edgeValues().now).toBe(330);
+    }
+  },
+);

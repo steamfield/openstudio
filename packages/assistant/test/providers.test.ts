@@ -95,12 +95,12 @@ describe('PROVIDERS and createModelClient', () => {
       },
     ];
 
-    it.each(cases)('routes $provider to a client for that provider', async ({
-      provider,
-      options,
-    }) => {
-      const client = await createModelClient(provider, options);
-      expect(client.provider).toBe(provider);
-    });
+    it.each(cases)(
+      'routes $provider to a client for that provider',
+      async ({ provider, options }) => {
+        const client = await createModelClient(provider, options);
+        expect(client.provider).toBe(provider);
+      },
+    );
   });
 });

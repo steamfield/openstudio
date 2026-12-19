@@ -21,8 +21,7 @@ type UploadProjectionName = Extract<
  * across the two edges of the map.
  */
 export type UploadProjection =
-  | UploadProjectionName
-  | { type: 'mercator' | 'conicEqualArea'; rotate: [number, number] };
+  UploadProjectionName | { type: 'mercator' | 'conicEqualArea'; rotate: [number, number] };
 
 /** A box around coordinates: west, south, east, north. */
 export type Extent = [number, number, number, number];

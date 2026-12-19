@@ -228,18 +228,24 @@ it('classifies the OpenRouter error finish without an error object as overloaded
   });
 });
 
-it.each([
-  undefined,
-  '   ',
-])('normalizes empty tool arguments %j to an empty object in events and native messages', async (argumentsText) => {
-  const nativeCall = { id: 'one', type: 'function', function: { name: 'first', arguments: '{}' } };
-  await expect(
-    collectFrames([
-      frame(
-        { tool_calls: [{ ...nativeCall, function: { name: 'first', arguments: argumentsText } }] },
-        'tool_calls',
-      ),
-      terminal,
-    ]),
-  ).resolves.toEqual(completedCalls([nativeCall], [{ id: 'one', name: 'first', input: {} }]));
-});
+it.each([undefined, '   '])(
+  'normalizes empty tool arguments %j to an empty object in events and native messages',
+  async (argumentsText) => {
+    const nativeCall = {
+      id: 'one',
+      type: 'function',
+      function: { name: 'first', arguments: '{}' },
+    };
+    await expect(
+      collectFrames([
+        frame(
+          {
+            tool_calls: [{ ...nativeCall, function: { name: 'first', arguments: argumentsText } }],
+          },
+          'tool_calls',
+        ),
+        terminal,
+      ]),
+    ).resolves.toEqual(completedCalls([nativeCall], [{ id: 'one', name: 'first', input: {} }]));
+  },
+);

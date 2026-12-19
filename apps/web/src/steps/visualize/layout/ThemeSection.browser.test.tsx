@@ -208,53 +208,53 @@ test('a missing saved default gives no row a default note', async () => {
     .toEqual(['ClarityIn use', 'Broadsheet', 'Wire', 'High contrast']);
 });
 
-test.each([
-  'QuotaExceededError',
-  'UnknownError',
-])('default write failure %s stays inline and can be retried', async (errorName) => {
-  const studio = await renderStudio({
-    hash: '#/visualize/layout',
-    themes: { defaultId: 'clarity' },
-  });
-  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-  const original = IDBObjectStore.prototype.put;
-  const failure = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
-    this: IDBObjectStore,
-    value,
-    key,
-  ) {
-    if (this.name === 'settings') throw new DOMException('Write rejected', errorName);
-    return original.call(this, value, key);
-  });
-  onTestFinished(() => {
-    vi.restoreAllMocks();
-  });
-  const list = studio.getByRole('grid', { name: 'Theme', exact: true });
-  await list.getByRole('button', { name: 'More for Wire' }).click();
-  await studio.getByRole('menuitem', { name: 'Use for new charts' }).click();
-  const message =
-    errorName === 'QuotaExceededError'
-      ? 'The theme was not saved. This browser is out of space; delete charts or themes.'
-      : 'The default theme could not be saved. Try again.';
-  await expect
-    .element(studio.getByRole('tabpanel').getByText(message, { exact: true }))
-    .toBeVisible();
-  expect(errors.mock.calls.map(([message]) => message)).toEqual(
-    errorName === 'QuotaExceededError' ? [] : ['The default theme could not be saved.'],
-  );
-  await expect
-    .element(
-      list.getByRole('row', { name: 'Clarity In use · Default for new charts', exact: true }),
-    )
-    .toHaveAttribute('aria-selected', 'true');
-  failure.mockRestore();
-  await list.getByRole('button', { name: 'More for Wire' }).click();
-  await studio.getByRole('menuitem', { name: 'Use for new charts' }).click();
-  await expect
-    .element(list.getByRole('row', { name: 'Wire Default for new charts', exact: true }))
-    .toBeVisible();
-  await expect.element(studio.getByText(message, { exact: true })).not.toBeInTheDocument();
-});
+test.each(['QuotaExceededError', 'UnknownError'])(
+  'default write failure %s stays inline and can be retried',
+  async (errorName) => {
+    const studio = await renderStudio({
+      hash: '#/visualize/layout',
+      themes: { defaultId: 'clarity' },
+    });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const original = IDBObjectStore.prototype.put;
+    const failure = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
+      this: IDBObjectStore,
+      value,
+      key,
+    ) {
+      if (this.name === 'settings') throw new DOMException('Write rejected', errorName);
+      return original.call(this, value, key);
+    });
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    const list = studio.getByRole('grid', { name: 'Theme', exact: true });
+    await list.getByRole('button', { name: 'More for Wire' }).click();
+    await studio.getByRole('menuitem', { name: 'Use for new charts' }).click();
+    const message =
+      errorName === 'QuotaExceededError'
+        ? 'The theme was not saved. This browser is out of space; delete charts or themes.'
+        : 'The default theme could not be saved. Try again.';
+    await expect
+      .element(studio.getByRole('tabpanel').getByText(message, { exact: true }))
+      .toBeVisible();
+    expect(errors.mock.calls.map(([message]) => message)).toEqual(
+      errorName === 'QuotaExceededError' ? [] : ['The default theme could not be saved.'],
+    );
+    await expect
+      .element(
+        list.getByRole('row', { name: 'Clarity In use · Default for new charts', exact: true }),
+      )
+      .toHaveAttribute('aria-selected', 'true');
+    failure.mockRestore();
+    await list.getByRole('button', { name: 'More for Wire' }).click();
+    await studio.getByRole('menuitem', { name: 'Use for new charts' }).click();
+    await expect
+      .element(list.getByRole('row', { name: 'Wire Default for new charts', exact: true }))
+      .toBeVisible();
+    await expect.element(studio.getByText(message, { exact: true })).not.toBeInTheDocument();
+  },
+);
 
 test('the Refine series color note appears only after a series color is set', async () => {
   const unpinned = structuredClone(revenueSpec);

@@ -74,29 +74,30 @@ describeDemo(demoEntry('landing/refine'), {
   },
 });
 
-it.each([
-  1280, 640,
-])('Highlight stays labelled at %ipx with its fine-pointer control height', async (width) => {
-  await page.viewport(width, 900);
-  onTestFinished(() => page.viewport(1280, 900));
-  preferReducedMotion();
-  await render(
-    <section aria-label="Highlight label">
-      <RefineDemo />
-    </section>,
-  );
-  const island = region('Highlight label');
-  const target = island.getByRole('button', { name: 'Select Renewables', exact: true });
-  await expect.element(target).toBeVisible();
-  target.element().focus();
-  await userEvent.keyboard('{Enter}');
-  const panel = island.getByRole('region', { name: 'Fields for the selected part' });
-  await expect.element(panel.getByText('Highlight', { exact: true })).toBeVisible();
-  const check = panel.getByRole('checkbox', { name: 'Highlight Renewables' }).element();
-  if (!(check instanceof HTMLInputElement) || !check.labels?.[0])
-    throw new Error('Missing Highlight label');
-  expect(check.labels[0].getBoundingClientRect().height).toBe(28);
-});
+it.each([1280, 640])(
+  'Highlight stays labelled at %ipx with its fine-pointer control height',
+  async (width) => {
+    await page.viewport(width, 900);
+    onTestFinished(() => page.viewport(1280, 900));
+    preferReducedMotion();
+    await render(
+      <section aria-label="Highlight label">
+        <RefineDemo />
+      </section>,
+    );
+    const island = region('Highlight label');
+    const target = island.getByRole('button', { name: 'Select Renewables', exact: true });
+    await expect.element(target).toBeVisible();
+    target.element().focus();
+    await userEvent.keyboard('{Enter}');
+    const panel = island.getByRole('region', { name: 'Fields for the selected part' });
+    await expect.element(panel.getByText('Highlight', { exact: true })).toBeVisible();
+    const check = panel.getByRole('checkbox', { name: 'Highlight Renewables' }).element();
+    if (!(check instanceof HTMLInputElement) || !check.labels?.[0])
+      throw new Error('Missing Highlight label');
+    expect(check.labels[0].getBoundingClientRect().height).toBe(28);
+  },
+);
 
 it('Refine Highlight stays disabled before hydration', () => {
   const host = document.createElement('div');

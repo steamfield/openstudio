@@ -57,28 +57,28 @@ it('keeps private state outside the chart and index and reads it after reopening
   expect(await reopened.get(meta.id)).toEqual(record);
 });
 
-it.each([
-  '{',
-  '{"sendRows":"yes","transcript":{"entries":[]}}',
-])('reads a malformed assistant sidecar as absent and lists metadata without reading it: %s', async (contents) => {
-  const { store, meta, path, warnings } = await fixture();
-  await fs.writeFile(path, contents);
-  const record = await store.get(meta.id);
-  if (!record) throw new Error('Expected a stored chart.');
-  const { body } = record;
-  expect(record).toEqual({ meta, body });
-  expect(warnings).toEqual([
-    {
-      level: 'warn',
-      time: expect.any(String),
-      msg: 'Could not read the chart assistant record.',
-      id: meta.id,
-      errorClass: contents === '{' ? 'SyntaxError' : 'AssistantRecordError',
-    },
-  ]);
-  expect(await store.list()).toEqual([meta]);
-  expect(await store.getMeta(meta.id)).toEqual(meta);
-});
+it.each(['{', '{"sendRows":"yes","transcript":{"entries":[]}}'])(
+  'reads a malformed assistant sidecar as absent and lists metadata without reading it: %s',
+  async (contents) => {
+    const { store, meta, path, warnings } = await fixture();
+    await fs.writeFile(path, contents);
+    const record = await store.get(meta.id);
+    if (!record) throw new Error('Expected a stored chart.');
+    const { body } = record;
+    expect(record).toEqual({ meta, body });
+    expect(warnings).toEqual([
+      {
+        level: 'warn',
+        time: expect.any(String),
+        msg: 'Could not read the chart assistant record.',
+        id: meta.id,
+        errorClass: contents === '{' ? 'SyntaxError' : 'AssistantRecordError',
+      },
+    ]);
+    expect(await store.list()).toEqual([meta]);
+    expect(await store.getMeta(meta.id)).toEqual(meta);
+  },
+);
 
 it('lists and reads metadata without opening an assistant sidecar', async () => {
   let refuseReads = false;
@@ -120,22 +120,22 @@ it('retains the previous assistant state if an atomic sidecar replacement fails'
   expect(await fs.readdir(join(folder, '.openstudio/tmp'))).toEqual([]);
 });
 
-it.each([
-  'purged',
-  'removed outside',
-])('removes the assistant sidecar when its chart is %s', async (ending) => {
-  const { store, meta, folder, path } = await fixture();
-  expect(JSON.parse(await fs.readFile(path, 'utf8'))).toEqual(assistant);
-  if (ending === 'purged') {
-    await store.delete(meta.id, 1);
-    await store.purge(2);
-  } else {
-    await fs.unlink(join(folder, 'charts/chart-1.studio.json'));
-    await store.changed('chart-1.studio.json');
-  }
-  expect(await store.get(meta.id)).toBeNull();
-  await expect(fs.readFile(path, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
-});
+it.each(['purged', 'removed outside'])(
+  'removes the assistant sidecar when its chart is %s',
+  async (ending) => {
+    const { store, meta, folder, path } = await fixture();
+    expect(JSON.parse(await fs.readFile(path, 'utf8'))).toEqual(assistant);
+    if (ending === 'purged') {
+      await store.delete(meta.id, 1);
+      await store.purge(2);
+    } else {
+      await fs.unlink(join(folder, 'charts/chart-1.studio.json'));
+      await store.changed('chart-1.studio.json');
+    }
+    expect(await store.get(meta.id)).toBeNull();
+    await expect(fs.readFile(path, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+  },
+);
 
 it('leaves the entire chart unchanged when its assistant sidecar fails during put', async () => {
   let failRename = false;
@@ -188,35 +188,34 @@ it('serves assistant GET without reading the chart file', async () => {
   expect([response.status, await response.json()]).toEqual([200, assistant]);
 });
 
-it.each([
-  'EACCES',
-  'EISDIR',
-  'EIO',
-])('omits an unreadable sidecar with %s and logs only its id and error class', async (code) => {
-  let refuseReads = false;
-  const io: FileStoreFs = {
-    ...fs,
-    readFile: reads(async (path) => {
-      if (refuseReads && path.includes('.openstudio/assistant/'))
-        throw Object.assign(new Error('Private contents'), { code });
-    }),
-  };
-  const { store, meta, warnings } = await fixture(io);
-  refuseReads = true;
-  expect(await store.get(meta.id)).toEqual({
-    meta,
-    body: JSON.stringify(JSON.parse(chartFixture().body), null, 2),
-  });
-  expect(warnings).toEqual([
-    {
-      level: 'warn',
-      time: expect.any(String),
-      msg: 'Could not read the chart assistant record.',
-      id: meta.id,
-      errorClass: 'Error',
-    },
-  ]);
-});
+it.each(['EACCES', 'EISDIR', 'EIO'])(
+  'omits an unreadable sidecar with %s and logs only its id and error class',
+  async (code) => {
+    let refuseReads = false;
+    const io: FileStoreFs = {
+      ...fs,
+      readFile: reads(async (path) => {
+        if (refuseReads && path.includes('.openstudio/assistant/'))
+          throw Object.assign(new Error('Private contents'), { code });
+      }),
+    };
+    const { store, meta, warnings } = await fixture(io);
+    refuseReads = true;
+    expect(await store.get(meta.id)).toEqual({
+      meta,
+      body: JSON.stringify(JSON.parse(chartFixture().body), null, 2),
+    });
+    expect(warnings).toEqual([
+      {
+        level: 'warn',
+        time: expect.any(String),
+        msg: 'Could not read the chart assistant record.',
+        id: meta.id,
+        errorClass: 'Error',
+      },
+    ]);
+  },
+);
 
 it('an editor on a chart put names its event and still replaces the assistant sidecar', async () => {
   const { store, meta, path } = await fixture();

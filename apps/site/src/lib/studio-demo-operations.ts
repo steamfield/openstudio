@@ -5,8 +5,7 @@ import type { StudioProject } from '@openstudio/core/project';
 
 /** What `runOperation` returns: the next project and its Undo label, or the refusal's own message. */
 export type DemoResult =
-  | { ok: true; project: StudioProject; label: string }
-  | { ok: false; message: string };
+  { ok: true; project: StudioProject; label: string } | { ok: false; message: string };
 
 /**
  * A fixed operation context for one island: `now` reads `clock` (the page

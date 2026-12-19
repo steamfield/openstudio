@@ -13,30 +13,30 @@ import { mcpClient } from '../helpers/mcp-client';
 import { textOf } from '../helpers/mcp-results';
 import { clean, csv } from './chart-tools.test-support';
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s reads the complete assistant context and revision', async (era) => {
-  const { client, context } = await mcpClient({ era });
-  try {
-    const project = newChartFromText(csv);
-    await saveChart(context, 'chart-1', project, { expectedRevision: null });
-    expect(
-      clean(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } })),
-    ).toEqual(
-      textResult(
-        'Chart: chart-1',
-        renderContext(buildAssistantContext(project, { sendRows: true }), 'mcp'),
-        'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
-        'Publication (inChart means present in prepared data).\nPublish CSV: 3 rows, "year", "value".\nEmbed: 3 rows, "year", "value".\nGet the data: off.\nStays in the project: none.',
-        'Revision: 1',
-        chartLinkLine(context.origin, 'chart-1'),
-      ),
-    );
-  } finally {
-    await client.close();
-  }
-});
+test.each(['modern', 'legacy'] as const)(
+  '%s reads the complete assistant context and revision',
+  async (era) => {
+    const { client, context } = await mcpClient({ era });
+    try {
+      const project = newChartFromText(csv);
+      await saveChart(context, 'chart-1', project, { expectedRevision: null });
+      expect(
+        clean(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } })),
+      ).toEqual(
+        textResult(
+          'Chart: chart-1',
+          renderContext(buildAssistantContext(project, { sendRows: true }), 'mcp'),
+          'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
+          'Publication (inChart means present in prepared data).\nPublish CSV: 3 rows, "year", "value".\nEmbed: 3 rows, "year", "value".\nGet the data: off.\nStays in the project: none.',
+          'Revision: 1',
+          chartLinkLine(context.origin, 'chart-1'),
+        ),
+      );
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 test.each(['missing', '../invalid'] as const)('read_chart refuses %s', async (id) => {
   const { client } = await mcpClient({ era: 'modern' });
@@ -96,109 +96,109 @@ test('read_chart withholds the invalid file text', async () => {
   }
 });
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s lists chart metadata, query matches and excludes trash', async (era) => {
-  let now = 100;
-  const { client, context, store } = await mcpClient({ era, now: () => now });
-  try {
-    const first = newChartFromText(csv);
-    await saveChart(context, 'first', first, { expectedRevision: null });
-    now = 200;
-    const second = applyOperation(
-      first,
-      { name: 'document.rename', input: { title: 'Revenue' } },
-      context,
-    );
-    if (!second.ok) throw new Error(second.message);
-    await saveChart(context, 'second', second.project, { expectedRevision: null });
-    await saveChart(context, 'second', second.project, { expectedRevision: 1 });
-    await saveChart(context, 'another', first, { expectedRevision: null });
-    now = 300;
-    const body = '{bad';
-    const meta = deriveMeta('damaged', body, null, now);
-    await store.put({ meta, body });
-    await saveChart(context, 'trashed', first, { expectedRevision: null });
-    await store.delete('trashed', now);
-    const metas = (await store.list()).sort(
-      (a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id),
-    );
-    const lines = metas.map(
-      (item) =>
-        `${item.id}  ${item.title}  ${item.typeLabel}  revision ${item.revision}${item.status === 'damaged' ? ' (damaged)' : ''}`,
-    );
-    expect(clean(await client.callTool({ name: 'list_charts', arguments: {} }))).toEqual(
-      textResult(['4 charts', ...lines].join('\n')),
-    );
-    expect(
-      clean(await client.callTool({ name: 'list_charts', arguments: { query: 'rEvEnUe' } })),
-    ).toEqual(textResult(`1 chart\n${lines.find((line) => line.startsWith('second  '))}`));
-    expect(
-      clean(await client.callTool({ name: 'list_charts', arguments: { query: 'absent' } })),
-    ).toEqual(textResult('No charts match "absent".'));
-    expect(
-      clean(
-        await client.callTool({
-          name: 'list_charts',
-          arguments: { query: `${'x'.repeat(200)}tail` },
-        }),
-      ),
-    ).toEqual(textResult(`No charts match "${'x'.repeat(200)}".`));
-  } finally {
-    await client.close();
-  }
-});
+test.each(['modern', 'legacy'] as const)(
+  '%s lists chart metadata, query matches and excludes trash',
+  async (era) => {
+    let now = 100;
+    const { client, context, store } = await mcpClient({ era, now: () => now });
+    try {
+      const first = newChartFromText(csv);
+      await saveChart(context, 'first', first, { expectedRevision: null });
+      now = 200;
+      const second = applyOperation(
+        first,
+        { name: 'document.rename', input: { title: 'Revenue' } },
+        context,
+      );
+      if (!second.ok) throw new Error(second.message);
+      await saveChart(context, 'second', second.project, { expectedRevision: null });
+      await saveChart(context, 'second', second.project, { expectedRevision: 1 });
+      await saveChart(context, 'another', first, { expectedRevision: null });
+      now = 300;
+      const body = '{bad';
+      const meta = deriveMeta('damaged', body, null, now);
+      await store.put({ meta, body });
+      await saveChart(context, 'trashed', first, { expectedRevision: null });
+      await store.delete('trashed', now);
+      const metas = (await store.list()).sort(
+        (a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id),
+      );
+      const lines = metas.map(
+        (item) =>
+          `${item.id}  ${item.title}  ${item.typeLabel}  revision ${item.revision}${item.status === 'damaged' ? ' (damaged)' : ''}`,
+      );
+      expect(clean(await client.callTool({ name: 'list_charts', arguments: {} }))).toEqual(
+        textResult(['4 charts', ...lines].join('\n')),
+      );
+      expect(
+        clean(await client.callTool({ name: 'list_charts', arguments: { query: 'rEvEnUe' } })),
+      ).toEqual(textResult(`1 chart\n${lines.find((line) => line.startsWith('second  '))}`));
+      expect(
+        clean(await client.callTool({ name: 'list_charts', arguments: { query: 'absent' } })),
+      ).toEqual(textResult('No charts match "absent".'));
+      expect(
+        clean(
+          await client.callTool({
+            name: 'list_charts',
+            arguments: { query: `${'x'.repeat(200)}tail` },
+          }),
+        ),
+      ).toEqual(textResult(`No charts match "${'x'.repeat(200)}".`));
+    } finally {
+      await client.close();
+    }
+  },
+);
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s lists every chart type and its roles in gallery order', async (era) => {
-  const { client } = await mcpClient({ era });
-  try {
-    const expected = [
-      'Bars',
-      '- bar: Bar. Roles: Labels (text or date); Values (number). Choose one value. To compare measures, choose grouped-bar.',
-      '- stacked-bar: Stacked bar. Roles: Labels (text or date); Values (number); Group by (text)',
-      '- grouped-bar: Grouped bar. Roles: Labels (text or date); Values (number); Group by (text). Use several values for wide data, or one value with groupBy for long data.',
-      '- split-bars: Split bars. Roles: Labels (text or date); Values (number); Group by (text)',
-      '- lollipop: Lollipop. Roles: Labels (text); Values (number); Group by (text)',
-      '- dot: Dot plot. Roles: Labels (text); Values (number); Group by (text)',
-      '- range: Range plot. Roles: Labels (text); Start (number); End (number)',
-      '',
-      'Columns',
-      '- column: Column. Roles: Labels (text or date); Values (number)',
-      '- stacked-column: Stacked column. Roles: Labels (date or text); Values (number); Group by (text)',
-      '- grouped-column: Grouped column. Roles: Labels (date or text); Values (number); Group by (text)',
-      '',
-      'Lines and areas',
-      '- line: Line. Roles: Labels (date or text or number); Values (number); Group by (text)',
-      '- area: Area. Roles: Labels (date or text or number); Values (number); Group by (text)',
-      '- stacked-area: Stacked area. Roles: Labels (date or text or number); Values (number); Group by (text)',
-      '',
-      'Parts of a whole',
-      '- pie: Pie. Roles: Labels (text); Values (number)',
-      '- donut: Donut. Roles: Labels (text); Values (number)',
-      '- election-donut: Election donut. Roles: Labels (text); Values (number)',
-      '',
-      'Distribution',
-      '- histogram: Histogram. Roles: Values (number)',
-      '',
-      'Correlation',
-      '- point: Scatter. Roles: X (number); Y (number); Size (number); Group by (text)',
-      '',
-      'Tables and maps',
-      '- table: Table. Roles: ',
-      '- choropleth: Choropleth map. Roles: none. Needs geography: world-countries, us-states, us-counties or europe-countries.',
-      '- symbolMap: Symbol map. Roles: none. Needs latitude and longitude columns, or a place column, and a geography to draw on (set it even with coordinates): world-countries, us-states, us-counties or europe-countries.',
-    ].join('\n');
-    expect(clean(await client.callTool({ name: 'list_chart_types', arguments: {} }))).toEqual(
-      textResult(expected),
-    );
-  } finally {
-    await client.close();
-  }
-});
+test.each(['modern', 'legacy'] as const)(
+  '%s lists every chart type and its roles in gallery order',
+  async (era) => {
+    const { client } = await mcpClient({ era });
+    try {
+      const expected = [
+        'Bars',
+        '- bar: Bar. Roles: Labels (text or date); Values (number). Choose one value. To compare measures, choose grouped-bar.',
+        '- stacked-bar: Stacked bar. Roles: Labels (text or date); Values (number); Group by (text)',
+        '- grouped-bar: Grouped bar. Roles: Labels (text or date); Values (number); Group by (text). Use several values for wide data, or one value with groupBy for long data.',
+        '- split-bars: Split bars. Roles: Labels (text or date); Values (number); Group by (text)',
+        '- lollipop: Lollipop. Roles: Labels (text); Values (number); Group by (text)',
+        '- dot: Dot plot. Roles: Labels (text); Values (number); Group by (text)',
+        '- range: Range plot. Roles: Labels (text); Start (number); End (number)',
+        '',
+        'Columns',
+        '- column: Column. Roles: Labels (text or date); Values (number)',
+        '- stacked-column: Stacked column. Roles: Labels (date or text); Values (number); Group by (text)',
+        '- grouped-column: Grouped column. Roles: Labels (date or text); Values (number); Group by (text)',
+        '',
+        'Lines and areas',
+        '- line: Line. Roles: Labels (date or text or number); Values (number); Group by (text)',
+        '- area: Area. Roles: Labels (date or text or number); Values (number); Group by (text)',
+        '- stacked-area: Stacked area. Roles: Labels (date or text or number); Values (number); Group by (text)',
+        '',
+        'Parts of a whole',
+        '- pie: Pie. Roles: Labels (text); Values (number)',
+        '- donut: Donut. Roles: Labels (text); Values (number)',
+        '- election-donut: Election donut. Roles: Labels (text); Values (number)',
+        '',
+        'Distribution',
+        '- histogram: Histogram. Roles: Values (number)',
+        '',
+        'Correlation',
+        '- point: Scatter. Roles: X (number); Y (number); Size (number); Group by (text)',
+        '',
+        'Tables and maps',
+        '- table: Table. Roles: ',
+        '- choropleth: Choropleth map. Roles: none. Needs geography: world-countries, us-states, us-counties or europe-countries.',
+        '- symbolMap: Symbol map. Roles: none. Needs latitude and longitude columns, or a place column, and a geography to draw on (set it even with coordinates): world-countries, us-states, us-counties or europe-countries.',
+      ].join('\n');
+      expect(clean(await client.callTool({ name: 'list_chart_types', arguments: {} }))).toEqual(
+        textResult(expected),
+      );
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 test('read_chart withholds identity values while exposing prepared rows', async () => {
   const { fixture } = await import('@openstudio/core/test/assistant-fixtures');

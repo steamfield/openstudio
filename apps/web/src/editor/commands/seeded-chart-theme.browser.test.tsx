@@ -77,75 +77,77 @@ async function expectTheme(studio: Pick<Studio, 'getByRole'>, themed: boolean, t
     });
 }
 
-test.each([
-  'CSV',
-  'workbook',
-  'sample',
-] as const)('an editor %s starts in Broadsheet', async (source) => {
-  const studio = await renderStudio({ themes: { defaultId: 'broadsheet' } });
-  const before = parseAppRoute(location.hash);
-  if (source === 'sample') await chooseSample(studio, 'Change over time');
-  else {
-    if (source === 'CSV') await importData(studio, csv);
+test.each(['CSV', 'workbook', 'sample'] as const)(
+  'an editor %s starts in Broadsheet',
+  async (source) => {
+    const studio = await renderStudio({ themes: { defaultId: 'broadsheet' } });
+    const before = parseAppRoute(location.hash);
+    if (source === 'sample') await chooseSample(studio, 'Change over time');
     else {
-      const dialog = await openImport(studio);
-      const transfer = new DataTransfer();
-      transfer.items.add(
-        workbookFile([
-          {
-            name: 'Current',
-            rows: [
-              ['name', 'value'],
-              ['Alpha', 10],
-              ['Beta', 20],
-            ],
-          },
-        ]),
-      );
-      const chooser = await dialog
-        .getByRole('button', { name: 'Choose a local file', exact: true })
-        .findElement();
-      chooser.dispatchEvent(
-        new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }),
-      );
+      if (source === 'CSV') await importData(studio, csv);
+      else {
+        const dialog = await openImport(studio);
+        const transfer = new DataTransfer();
+        transfer.items.add(
+          workbookFile([
+            {
+              name: 'Current',
+              rows: [
+                ['name', 'value'],
+                ['Alpha', 10],
+                ['Beta', 20],
+              ],
+            },
+          ]),
+        );
+        const chooser = await dialog
+          .getByRole('button', { name: 'Choose a local file', exact: true })
+          .findElement();
+        chooser.dispatchEvent(
+          new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }),
+        );
+        await expect.element(dialog).not.toBeInTheDocument();
+      }
+      await goToStep(studio, 'Visualize');
+    }
+    await expectTheme(
+      studio,
+      true,
+      source === 'sample' ? SAMPLE_TITLE : 'What does your data show?',
+    );
+    expect(parseAppRoute(location.hash)).not.toEqual(before);
+  },
+);
+
+test.each(['pasted JSON', 'edited JSON', 'duplicate'] as const)(
+  'an editor %s keeps Clarity with Broadsheet as default',
+  async (source) => {
+    const studio = await renderStudio({ themes: { defaultId: 'broadsheet' } });
+    const before = parseAppRoute(location.hash);
+    let title = SAMPLE_TITLE;
+    if (source === 'pasted JSON') await importData(studio, JSON.stringify(revenueSpec));
+    else if (source === 'edited JSON') {
+      await documentAction(studio, 'View JSON');
+      const dialog = studio.getByRole('dialog', { name: 'Portable JSON document' });
+      const spec = {
+        ...structuredClone(revenueSpec),
+        data: revenueSpec.data.slice(0, 5),
+        chrome: { title: 'Edited rows' },
+      };
+      title = 'Edited rows';
+      await dialog.getByRole('textbox', { name: 'JSON spec' }).fill(JSON.stringify(spec));
+      await dialog.getByRole('button', { name: 'Apply document', exact: true }).click();
       await expect.element(dialog).not.toBeInTheDocument();
+    } else {
+      await documentTrigger(studio).click();
+      await studio.getByRole('button', { name: 'Duplicate', exact: true }).click();
+      await expect.poll(() => parseAppRoute(location.hash)).not.toEqual(before);
     }
     await goToStep(studio, 'Visualize');
-  }
-  await expectTheme(studio, true, source === 'sample' ? SAMPLE_TITLE : 'What does your data show?');
-  expect(parseAppRoute(location.hash)).not.toEqual(before);
-});
-
-test.each([
-  'pasted JSON',
-  'edited JSON',
-  'duplicate',
-] as const)('an editor %s keeps Clarity with Broadsheet as default', async (source) => {
-  const studio = await renderStudio({ themes: { defaultId: 'broadsheet' } });
-  const before = parseAppRoute(location.hash);
-  let title = SAMPLE_TITLE;
-  if (source === 'pasted JSON') await importData(studio, JSON.stringify(revenueSpec));
-  else if (source === 'edited JSON') {
-    await documentAction(studio, 'View JSON');
-    const dialog = studio.getByRole('dialog', { name: 'Portable JSON document' });
-    const spec = {
-      ...structuredClone(revenueSpec),
-      data: revenueSpec.data.slice(0, 5),
-      chrome: { title: 'Edited rows' },
-    };
-    title = 'Edited rows';
-    await dialog.getByRole('textbox', { name: 'JSON spec' }).fill(JSON.stringify(spec));
-    await dialog.getByRole('button', { name: 'Apply document', exact: true }).click();
-    await expect.element(dialog).not.toBeInTheDocument();
-  } else {
-    await documentTrigger(studio).click();
-    await studio.getByRole('button', { name: 'Duplicate', exact: true }).click();
-    await expect.poll(() => parseAppRoute(location.hash)).not.toEqual(before);
-  }
-  await goToStep(studio, 'Visualize');
-  await expectTheme(studio, false, title);
-  expect(parseAppRoute(location.hash)).not.toEqual(before);
-});
+    await expectTheme(studio, false, title);
+    expect(parseAppRoute(location.hash)).not.toEqual(before);
+  },
+);
 
 /** An unrecoverable React render, after the real theme store has been made ready. */
 function CrashedChart({ memory }: { memory: boolean }) {
@@ -161,38 +163,38 @@ function CrashedChart({ memory }: { memory: boolean }) {
   return null;
 }
 
-test.each([
-  false,
-  true,
-])('restarting the recovery example applies the default (memory: %s)', async (memory) => {
-  const studio = await renderStudio({ themes: { defaultId: 'broadsheet' } });
-  await studio.unmount();
-  const original = IDBFactory.prototype.open;
-  const open = vi.spyOn(IDBFactory.prototype, 'open').mockImplementation(function (
-    this: IDBFactory,
-    name,
-    version,
-  ) {
-    if (memory && name === THEMES_DB)
-      throw new DOMException('Theme storage unavailable', 'SecurityError');
-    return original.call(this, name, version);
-  });
-  onTestFinished(() => open.mockRestore());
-  const recovery = await render(
-    <StoreProvider>
-      <RecoveryBoundary>
-        <CrashedChart memory={memory} />
-      </RecoveryBoundary>
-    </StoreProvider>,
-  );
-  const before = location.hash;
-  await recovery.getByRole('button', { name: 'Restart with an example', exact: true }).click();
-  await expect.poll(() => location.hash).not.toBe(before);
-  open.mockRestore();
-  await recovery.unmount();
-  const reopened = await render(<App />);
-  await expectTheme(reopened, true, SAMPLE_TITLE);
-});
+test.each([false, true])(
+  'restarting the recovery example applies the default (memory: %s)',
+  async (memory) => {
+    const studio = await renderStudio({ themes: { defaultId: 'broadsheet' } });
+    await studio.unmount();
+    const original = IDBFactory.prototype.open;
+    const open = vi.spyOn(IDBFactory.prototype, 'open').mockImplementation(function (
+      this: IDBFactory,
+      name,
+      version,
+    ) {
+      if (memory && name === THEMES_DB)
+        throw new DOMException('Theme storage unavailable', 'SecurityError');
+      return original.call(this, name, version);
+    });
+    onTestFinished(() => open.mockRestore());
+    const recovery = await render(
+      <StoreProvider>
+        <RecoveryBoundary>
+          <CrashedChart memory={memory} />
+        </RecoveryBoundary>
+      </StoreProvider>,
+    );
+    const before = location.hash;
+    await recovery.getByRole('button', { name: 'Restart with an example', exact: true }).click();
+    await expect.poll(() => location.hash).not.toBe(before);
+    open.mockRestore();
+    await recovery.unmount();
+    const reopened = await render(<App />);
+    await expectTheme(reopened, true, SAMPLE_TITLE);
+  },
+);
 
 test('the first-run seeded example stays Clarity even when a default exists', async () => {
   const studio = await renderStudio({ hash: '#/', themes: { defaultId: 'broadsheet' } });
@@ -231,51 +233,55 @@ async function holdThemeRead() {
   return release;
 }
 
-test.each([
-  'CSV import',
-  'sample',
-])('a pending %s still creates the chart without stealing later library navigation', async (source) => {
-  const studio = await renderStudio({ hash: '#/data', themes: { defaultId: 'broadsheet' } });
-  const { store } = await openStore();
-  const initial = await store.list();
-  const from = location.hash;
-  const release = await holdThemeRead();
-  if (source === 'sample') await pressSample(studio, 'Change over time');
-  else {
-    const dialog = await openImport(studio);
-    await dialog.getByRole('textbox', { name: 'Or paste data' }).fill(csv);
-    await dialog.getByRole('button', { name: 'Preview your data', exact: true }).click();
-  }
-  expect(location.hash).toBe(from);
-  // The import dialog is modal; changing the URL also covers leaving through browser history.
-  location.hash = '#/';
-  await expect.element(studio.getByRole('link', { name: 'New chart', exact: true })).toBeVisible();
-  await release();
-  await expect
-    .poll(async () => {
-      const charts = (await store.list()).filter(
-        ({ id }) => !initial.some((chart) => chart.id === id),
-      );
-      return Promise.all(
-        charts.map(async ({ id }) => {
-          const record = await store.get(id);
-          if (!record) throw new Error('Expected the new chart body.');
-          const project = parseProject(record.body);
-          return {
-            title: project.spec.chrome?.title,
-            theme: project.theme,
-            config: project.spec.theme,
-          };
-        }),
-      );
-    })
-    .toEqual([
-      {
-        title: source === 'sample' ? SAMPLE_TITLE : 'What does your data show?',
-        theme: { ref: { id: 'broadsheet', name: 'Broadsheet' } },
-        config: broadsheet.config,
-      },
-    ]);
-  expect(location.hash).toBe('#/');
-  await expect.element(studio.getByRole('link', { name: 'New chart', exact: true })).toBeVisible();
-});
+test.each(['CSV import', 'sample'])(
+  'a pending %s still creates the chart without stealing later library navigation',
+  async (source) => {
+    const studio = await renderStudio({ hash: '#/data', themes: { defaultId: 'broadsheet' } });
+    const { store } = await openStore();
+    const initial = await store.list();
+    const from = location.hash;
+    const release = await holdThemeRead();
+    if (source === 'sample') await pressSample(studio, 'Change over time');
+    else {
+      const dialog = await openImport(studio);
+      await dialog.getByRole('textbox', { name: 'Or paste data' }).fill(csv);
+      await dialog.getByRole('button', { name: 'Preview your data', exact: true }).click();
+    }
+    expect(location.hash).toBe(from);
+    // The import dialog is modal; changing the URL also covers leaving through browser history.
+    location.hash = '#/';
+    await expect
+      .element(studio.getByRole('link', { name: 'New chart', exact: true }))
+      .toBeVisible();
+    await release();
+    await expect
+      .poll(async () => {
+        const charts = (await store.list()).filter(
+          ({ id }) => !initial.some((chart) => chart.id === id),
+        );
+        return Promise.all(
+          charts.map(async ({ id }) => {
+            const record = await store.get(id);
+            if (!record) throw new Error('Expected the new chart body.');
+            const project = parseProject(record.body);
+            return {
+              title: project.spec.chrome?.title,
+              theme: project.theme,
+              config: project.spec.theme,
+            };
+          }),
+        );
+      })
+      .toEqual([
+        {
+          title: source === 'sample' ? SAMPLE_TITLE : 'What does your data show?',
+          theme: { ref: { id: 'broadsheet', name: 'Broadsheet' } },
+          config: broadsheet.config,
+        },
+      ]);
+    expect(location.hash).toBe('#/');
+    await expect
+      .element(studio.getByRole('link', { name: 'New chart', exact: true }))
+      .toBeVisible();
+  },
+);

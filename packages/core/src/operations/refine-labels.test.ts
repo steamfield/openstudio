@@ -96,14 +96,18 @@ test.each([
 ] as const)('rejects %s %s %j', (type, name, input, reason, message) => {
   expect(run(refineProject(type), name, input)).toEqual({ ok: false, reason, message });
 });
-test.each([
-  'labels.setFormat',
-  'labels.setPlacement',
-] as const)('%s requires visible labels', (name) => {
-  const project = authored('bar', (chart) => {
-    chart.labels = false;
-  });
-  expect(
-    run(project, name, name === 'labels.setFormat' ? { format: ',.0f' } : { placement: 'inside' }),
-  ).toEqual({ ok: false, reason: 'refused', message: 'Show value labels first.' });
-});
+test.each(['labels.setFormat', 'labels.setPlacement'] as const)(
+  '%s requires visible labels',
+  (name) => {
+    const project = authored('bar', (chart) => {
+      chart.labels = false;
+    });
+    expect(
+      run(
+        project,
+        name,
+        name === 'labels.setFormat' ? { format: ',.0f' } : { placement: 'inside' },
+      ),
+    ).toEqual({ ok: false, reason: 'refused', message: 'Show value labels first.' });
+  },
+);

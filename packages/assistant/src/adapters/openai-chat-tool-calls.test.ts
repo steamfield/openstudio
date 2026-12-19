@@ -50,26 +50,26 @@ describe('OpenAI-compatible streamed messages', () => {
     },
   ];
   const usage = { type: 'usage', inputTokens: 145, outputTokens: 42 };
-  it.each([
-    'two-parallel-calls.json',
-    'acceptance-malformed-line.json',
-  ])('assembles parallel calls despite split arguments or malformed lines: %s', async (name) => {
-    fixture(`openai/${name}`);
-    expectTurn(
-      await collect(createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' }), signal()),
-    ).toEqual([
-      ...calls,
-      usage,
-      {
-        type: 'done',
-        stop: 'toolCalls',
-        native: {
-          provider: 'openai',
-          message: { role: 'assistant', content: null, tool_calls: parallel },
+  it.each(['two-parallel-calls.json', 'acceptance-malformed-line.json'])(
+    'assembles parallel calls despite split arguments or malformed lines: %s',
+    async (name) => {
+      fixture(`openai/${name}`);
+      expectTurn(
+        await collect(createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' }), signal()),
+      ).toEqual([
+        ...calls,
+        usage,
+        {
+          type: 'done',
+          stop: 'toolCalls',
+          native: {
+            provider: 'openai',
+            message: { role: 'assistant', content: null, tool_calls: parallel },
+          },
         },
-      },
-    ]);
-  });
+      ]);
+    },
+  );
 
   it('returns unparsable streamed arguments as the raw string', async () => {
     fixture('openai/acceptance-invalid-arguments.json');
@@ -103,7 +103,7 @@ it('answers parallel OpenAI calls with ordered tool messages including an error 
   const client = createOpenAIChatClient(PROVIDERS.openai, { key: 'test-key' });
   const first = await collect(client, signal());
   const done = first.at(-1);
-  if (!done || done.type !== 'done') throw new Error('Expected completed turn');
+  if (done?.type !== 'done') throw new Error('Expected completed turn');
   const native = {
     role: 'assistant',
     content: null,
@@ -279,7 +279,7 @@ it('writes a missing call id into the native message and matching tool result', 
   const first = await consume(client);
   expect(first).toEqual(completedCalls([nativeCall], [{ id: 'call_7', name: 'first', input: {} }]));
   const done = first.at(-1);
-  if (!done || done.type !== 'done') throw new Error('Expected completed turn');
+  if (done?.type !== 'done') throw new Error('Expected completed turn');
   await expect(
     consume(client, {
       ...streamRequest,
@@ -354,63 +354,62 @@ it('keeps call identity when continuations send empty id, name, type and role', 
   );
 });
 
-it.each([
-  undefined,
-  '',
-  '   ',
-])('keeps idless parallel calls separate with unique fallback ids (%j)', async (id) => {
-  const first = {
-    ...(id === undefined ? {} : { id }),
-    type: 'function',
-    function: { name: 'first', arguments: '{}' },
-  };
-  const second = {
-    ...(id === undefined ? {} : { id }),
-    type: 'function',
-    function: { name: 'second', arguments: '{}' },
-  };
-  await expect(
-    collectFrames([frame({ tool_calls: [first, second] }, 'tool_calls'), terminal]),
-  ).resolves.toEqual(
-    completedCalls(
-      [
-        { ...first, id: 'call_0' },
-        { ...second, id: 'call_1' },
-      ],
-      [
-        { id: 'call_0', name: 'first', input: {} },
-        { id: 'call_1', name: 'second', input: {} },
-      ],
-    ),
-  );
-});
-
-it.each([
-  'x',
-  undefined,
-])('joins repeated-name continuations when the first fragment has id %j', async (id) => {
-  const resolved = id ?? 'call_0';
-  await expect(
-    collectFrames([
-      frame({
-        tool_calls: [
-          {
-            ...(id ? { id } : {}),
-            type: 'function',
-            function: { name: 'first', arguments: '{"a":' },
-          },
+it.each([undefined, '', '   '])(
+  'keeps idless parallel calls separate with unique fallback ids (%j)',
+  async (id) => {
+    const first = {
+      ...(id === undefined ? {} : { id }),
+      type: 'function',
+      function: { name: 'first', arguments: '{}' },
+    };
+    const second = {
+      ...(id === undefined ? {} : { id }),
+      type: 'function',
+      function: { name: 'second', arguments: '{}' },
+    };
+    await expect(
+      collectFrames([frame({ tool_calls: [first, second] }, 'tool_calls'), terminal]),
+    ).resolves.toEqual(
+      completedCalls(
+        [
+          { ...first, id: 'call_0' },
+          { ...second, id: 'call_1' },
         ],
-      }),
-      frame({ tool_calls: [{ function: { name: 'first', arguments: '1}' } }] }, 'tool_calls'),
-      terminal,
-    ]),
-  ).resolves.toEqual(
-    completedCalls(
-      [{ id: resolved, type: 'function', function: { name: 'first', arguments: '{"a":1}' } }],
-      [{ id: resolved, name: 'first', input: { a: 1 } }],
-    ),
-  );
-});
+        [
+          { id: 'call_0', name: 'first', input: {} },
+          { id: 'call_1', name: 'second', input: {} },
+        ],
+      ),
+    );
+  },
+);
+
+it.each(['x', undefined])(
+  'joins repeated-name continuations when the first fragment has id %j',
+  async (id) => {
+    const resolved = id ?? 'call_0';
+    await expect(
+      collectFrames([
+        frame({
+          tool_calls: [
+            {
+              ...(id ? { id } : {}),
+              type: 'function',
+              function: { name: 'first', arguments: '{"a":' },
+            },
+          ],
+        }),
+        frame({ tool_calls: [{ function: { name: 'first', arguments: '1}' } }] }, 'tool_calls'),
+        terminal,
+      ]),
+    ).resolves.toEqual(
+      completedCalls(
+        [{ id: resolved, type: 'function', function: { name: 'first', arguments: '{"a":1}' } }],
+        [{ id: resolved, name: 'first', input: { a: 1 } }],
+      ),
+    );
+  },
+);
 
 it('keeps complete idless calls to the same tool separate', async () => {
   await expect(
@@ -458,29 +457,32 @@ describe('render results with a PNG', () => {
     ['openai', undefined],
     ['openrouter', undefined],
     ['custom', 'https://models.assistant.test/v1'],
-  ] as const)('%s sends each tool message in order, then the PNG as a user image', async (provider, baseUrl) => {
-    const log = answerFrames(
-      [frame({ role: 'assistant', content: 'Looks clear' }), frame({}, 'stop'), terminal],
-      baseUrl ?? PROVIDERS[provider].baseUrl,
-    );
-    const client = await createModelClient(provider, { key: 'test-key', baseUrl });
-    await consume(client, { ...streamRequest, messages: [client.toolResults(results)] });
-    expect((await log.sent()).map(({ body }) => body)).toEqual([
-      expect.objectContaining({
-        messages: [
-          { role: 'system', content: 'System' },
-          { role: 'tool', tool_call_id: 'call-edit', content: 'Set the title' },
-          { role: 'tool', tool_call_id: 'call-render', content: '```svg\n<svg/>\n```' },
-          { role: 'tool', tool_call_id: 'call-axis', content: 'Axis failed' },
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: 'PNG from render_chart call call-render:' },
-              { type: 'image_url', image_url: { url: `data:image/png;base64,${png}` } },
-            ],
-          },
-        ],
-      }),
-    ]);
-  });
+  ] as const)(
+    '%s sends each tool message in order, then the PNG as a user image',
+    async (provider, baseUrl) => {
+      const log = answerFrames(
+        [frame({ role: 'assistant', content: 'Looks clear' }), frame({}, 'stop'), terminal],
+        baseUrl ?? PROVIDERS[provider].baseUrl,
+      );
+      const client = await createModelClient(provider, { key: 'test-key', baseUrl });
+      await consume(client, { ...streamRequest, messages: [client.toolResults(results)] });
+      expect((await log.sent()).map(({ body }) => body)).toEqual([
+        expect.objectContaining({
+          messages: [
+            { role: 'system', content: 'System' },
+            { role: 'tool', tool_call_id: 'call-edit', content: 'Set the title' },
+            { role: 'tool', tool_call_id: 'call-render', content: '```svg\n<svg/>\n```' },
+            { role: 'tool', tool_call_id: 'call-axis', content: 'Axis failed' },
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: 'PNG from render_chart call call-render:' },
+                { type: 'image_url', image_url: { url: `data:image/png;base64,${png}` } },
+              ],
+            },
+          ],
+        }),
+      ]);
+    },
+  );
 });

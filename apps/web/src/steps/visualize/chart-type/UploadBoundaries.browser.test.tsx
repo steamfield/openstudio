@@ -219,22 +219,25 @@ describe('the upload dialog', () => {
     'wards-web-mercator.geojson',
     'unnamed.geojson',
     'shapes-only.geojson',
-  ])('%s is refused with its sentence, announced, and the dialog stays open for another file', async (name) => {
-    const studio = await renderStudio({ hash: '#/data' });
-    await openUploadFor(studio, WARD_TABLE);
-    await chooseFile(studio, name);
-    const { title, detail } = refusalOf(name);
-    const dialog = uploadDialog(studio);
-    await expect.element(dialog.getByRole('alert')).toHaveTextContent(`${title}${detail}`);
-    // The refusal says what to do; the foot adds nothing beside the disabled button.
-    await expect
-      .element(dialog.getByText('Choose a file first.', { exact: true }))
-      .not.toBeInTheDocument();
-    await expect.element(useButton(studio)).toBeDisabled();
-    await chooseFile(studio, 'wards.geojson', 'Choose another file');
-    await expect.element(dialog.getByRole('alert')).not.toBeInTheDocument();
-    await expect.element(useButton(studio)).toBeEnabled();
-  });
+  ])(
+    '%s is refused with its sentence, announced, and the dialog stays open for another file',
+    async (name) => {
+      const studio = await renderStudio({ hash: '#/data' });
+      await openUploadFor(studio, WARD_TABLE);
+      await chooseFile(studio, name);
+      const { title, detail } = refusalOf(name);
+      const dialog = uploadDialog(studio);
+      await expect.element(dialog.getByRole('alert')).toHaveTextContent(`${title}${detail}`);
+      // The refusal says what to do; the foot adds nothing beside the disabled button.
+      await expect
+        .element(dialog.getByText('Choose a file first.', { exact: true }))
+        .not.toBeInTheDocument();
+      await expect.element(useButton(studio)).toBeDisabled();
+      await chooseFile(studio, 'wards.geojson', 'Choose another file');
+      await expect.element(dialog.getByRole('alert')).not.toBeInTheDocument();
+      await expect.element(useButton(studio)).toBeEnabled();
+    },
+  );
 });
 
 describe('the upload dialog with files that are hard to read', () => {

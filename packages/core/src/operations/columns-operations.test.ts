@@ -173,48 +173,47 @@ const roleCases = families.flatMap(([type, assignment, roles]) =>
 );
 
 describe('Columns operations', () => {
-  it.each(roleCases)('$type replaces $role and keeps the other roles', ({
-    type,
-    assignment,
-    role,
-    column,
-  }) => {
-    const project = choose(type, assignment);
-    const result = run(project, 'columns.set', { role, columns: [column] });
-    if (!result.ok) throw new Error(result.message);
-    const expected = { ...assignment, [role]: [column] };
-    expect(result.project.chartType).toBe(type);
-    expect(readAssignment(result.project.spec)).toEqual(expected);
-    const def = chartTypeDef(type);
-    if (!def) throw new Error(`Missing type ${type}`);
-    const roleName = role === 'values' && type === 'range' ? 'start' : role.toLowerCase();
-    const label =
-      role === 'groupBy'
-        ? `Group by ${column}`
-        : `${role === 'values' ? 'Show' : 'Use'} ${column} as ${roleName}`;
-    expect(result).toEqual({
-      ok: true,
-      project: updateSpec(project, def.build(project.spec, expected)),
-      label,
-    });
-  });
-  it.each(
-    cases,
-  )('%s changes %s through Columns and keeps the type', (type, assignment, role, columns, expected, label) => {
-    const project = choose(type, assignment);
-    const result = run(project, 'columns.set', { role, columns });
-    expect(result.ok).toBe(true);
-    if (!result.ok) throw new Error(result.message);
-    const def = chartTypeDef(type);
-    if (!def) throw new Error(`Missing type ${type}`);
-    expect(result).toEqual({
-      ok: true,
-      project: updateSpec(project, def.build(project.spec, expected)),
-      label,
-    });
-    expect(result.project.chartType).toBe(type);
-    expect(readAssignment(result.project.spec)).toEqual(expected);
-  });
+  it.each(roleCases)(
+    '$type replaces $role and keeps the other roles',
+    ({ type, assignment, role, column }) => {
+      const project = choose(type, assignment);
+      const result = run(project, 'columns.set', { role, columns: [column] });
+      if (!result.ok) throw new Error(result.message);
+      const expected = { ...assignment, [role]: [column] };
+      expect(result.project.chartType).toBe(type);
+      expect(readAssignment(result.project.spec)).toEqual(expected);
+      const def = chartTypeDef(type);
+      if (!def) throw new Error(`Missing type ${type}`);
+      const roleName = role === 'values' && type === 'range' ? 'start' : role.toLowerCase();
+      const label =
+        role === 'groupBy'
+          ? `Group by ${column}`
+          : `${role === 'values' ? 'Show' : 'Use'} ${column} as ${roleName}`;
+      expect(result).toEqual({
+        ok: true,
+        project: updateSpec(project, def.build(project.spec, expected)),
+        label,
+      });
+    },
+  );
+  it.each(cases)(
+    '%s changes %s through Columns and keeps the type',
+    (type, assignment, role, columns, expected, label) => {
+      const project = choose(type, assignment);
+      const result = run(project, 'columns.set', { role, columns });
+      expect(result.ok).toBe(true);
+      if (!result.ok) throw new Error(result.message);
+      const def = chartTypeDef(type);
+      if (!def) throw new Error(`Missing type ${type}`);
+      expect(result).toEqual({
+        ok: true,
+        project: updateSpec(project, def.build(project.spec, expected)),
+        label,
+      });
+      expect(result.project.chartType).toBe(type);
+      expect(readAssignment(result.project.spec)).toEqual(expected);
+    },
+  );
 
   it('refuses several Values on a type whose Values do not stack', () => {
     const project = choose('bar', base);
@@ -233,20 +232,19 @@ describe('Columns operations', () => {
     ['values', ['Region'], 'Region is already in Labels.'],
     ['values', ['Company'], 'Values takes numeric columns. Company is text.'],
     ['labels', [], 'Pie charts need Labels.'],
-  ] satisfies [
-    RoleId,
-    string[],
-    string,
-  ][])('refuses %s %s with its assignment sentence', (role, columns, message) => {
-    const project = choose('pie', base);
-    const before = structuredClone(project);
-    expect(run(project, 'columns.set', { role, columns })).toEqual({
-      ok: false,
-      reason: 'refused',
-      message,
-    });
-    expect(project).toEqual(before);
-  });
+  ] satisfies [RoleId, string[], string][])(
+    'refuses %s %s with its assignment sentence',
+    (role, columns, message) => {
+      const project = choose('pie', base);
+      const before = structuredClone(project);
+      expect(run(project, 'columns.set', { role, columns })).toEqual({
+        ok: false,
+        reason: 'refused',
+        message,
+      });
+      expect(project).toEqual(before);
+    },
+  );
 
   it('refuses more than one End column on a Range plot', () => {
     const project = choose('range', { ...base, end: ['Revenue'] });

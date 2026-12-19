@@ -132,21 +132,24 @@ describe('resolveSocialSpec', () => {
   it.each([
     ['top', true],
     ['bottom', false],
-  ] as const)('with a responsive legend position %s, refuses a different saved position: %s', (responsivePosition, refused) => {
-    const placed = applied(notedChart(), [placeLegend(PORTRAIT, 'bottom')]);
-    const responsive = editedGlobally(placed, (spec) => ({
-      ...spec,
-      overrides: { medium: { legend: { position: responsivePosition } } },
-    }));
-    const resolve = () => resolveSocialSpec(responsive.spec, layoutOf(responsive, PORTRAIT));
-    if (refused)
-      expect(resolve).toThrow(
-        new ProjectFormatError(
-          "The legend on “Instagram portrait” follows the chart's medium-width position, so this size can't place it. Reset its legend or change the position globally.",
-        ),
-      );
-    else expect(resolve()).toEqual({ ...chart(responsive), legend: { position: 'bottom' } });
-  });
+  ] as const)(
+    'with a responsive legend position %s, refuses a different saved position: %s',
+    (responsivePosition, refused) => {
+      const placed = applied(notedChart(), [placeLegend(PORTRAIT, 'bottom')]);
+      const responsive = editedGlobally(placed, (spec) => ({
+        ...spec,
+        overrides: { medium: { legend: { position: responsivePosition } } },
+      }));
+      const resolve = () => resolveSocialSpec(responsive.spec, layoutOf(responsive, PORTRAIT));
+      if (refused)
+        expect(resolve).toThrow(
+          new ProjectFormatError(
+            "The legend on “Instagram portrait” follows the chart's medium-width position, so this size can't place it. Reset its legend or change the position globally.",
+          ),
+        );
+      else expect(resolve()).toEqual({ ...chart(responsive), legend: { position: 'bottom' } });
+    },
+  );
 
   it('leaves a saved legend position dormant while the legend is hidden globally', () => {
     const placed = applied(notedChart(), [placeLegend(PORTRAIT, 'bottom')]);

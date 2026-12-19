@@ -14,4 +14,3 @@ envelopes; [logging.ts](logging.ts) owns pino and request records.
 [token.ts](token.ts) persists and repairs the folder token.
 
 Unit tests sit beside modules; `../tests/` checks the HTTP contract and real socket.
-

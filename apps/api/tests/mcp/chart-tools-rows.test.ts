@@ -50,26 +50,26 @@ test.each([
   }
 });
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('create_chart answers OpenData array rows with one columnar correction, not one error per row (%s)', async (era) => {
-  const { client, store } = await mcpClient({ era });
-  try {
-    // The shape an OpenData result carries: array rows, which belong in columnar rather than rows.
-    const rows = Array.from({ length: 12 }, (_, index) => [index, 'MD', 50000 + index]);
-    const result = await client.callTool({ name: 'create_chart', arguments: { rows } });
-    expect(clean(result)).toEqual({
-      ...textResult(
-        `Input validation error: Invalid arguments for tool create_chart: rows: ${KEYED_ROWS_MESSAGE}`,
-      ),
-      isError: true,
-    });
-    expect(await store.list({ includeDeleted: true })).toEqual([]);
-  } finally {
-    await client.close();
-  }
-});
+test.each(['modern', 'legacy'] as const)(
+  'create_chart answers OpenData array rows with one columnar correction, not one error per row (%s)',
+  async (era) => {
+    const { client, store } = await mcpClient({ era });
+    try {
+      // The shape an OpenData result carries: array rows, which belong in columnar rather than rows.
+      const rows = Array.from({ length: 12 }, (_, index) => [index, 'MD', 50000 + index]);
+      const result = await client.callTool({ name: 'create_chart', arguments: { rows } });
+      expect(clean(result)).toEqual({
+        ...textResult(
+          `Input validation error: Invalid arguments for tool create_chart: rows: ${KEYED_ROWS_MESSAGE}`,
+        ),
+        isError: true,
+      });
+      expect(await store.list({ includeDeleted: true })).toEqual([]);
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 test('create_chart converts the OpenData columns and rows into the same chart as the CSV', async () => {
   const { client, store } = await mcpClient({ era: 'modern' });
@@ -99,19 +99,19 @@ test('create_chart converts the OpenData columns and rows into the same chart as
   }
 });
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('create_chart refuses empty rows without writing a chart (%s)', async (era) => {
-  const { client, store } = await mcpClient({ era });
-  try {
-    const result = await client.callTool({ name: 'create_chart', arguments: { rows: [] } });
-    expect(clean(result)).toEqual({ ...textResult('Supply at least one row.'), isError: true });
-    expect(await store.list({ includeDeleted: true })).toEqual([]);
-  } finally {
-    await client.close();
-  }
-});
+test.each(['modern', 'legacy'] as const)(
+  'create_chart refuses empty rows without writing a chart (%s)',
+  async (era) => {
+    const { client, store } = await mcpClient({ era });
+    try {
+      const result = await client.callTool({ name: 'create_chart', arguments: { rows: [] } });
+      expect(clean(result)).toEqual({ ...textResult('Supply at least one row.'), isError: true });
+      expect(await store.list({ includeDeleted: true })).toEqual([]);
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 test('a CSV over the import byte limit is refused by the HTTP body limit', async () => {
   const { client, store, post } = await mcpClient({ era: 'modern' });
@@ -277,47 +277,47 @@ test('row serialization stops when UTF-8 values exceed its byte budget', async (
   }
 });
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s keeps the published row schema precise for both data tools', async (era) => {
-  const { client } = await mcpClient({ era });
-  try {
-    const { tools } = await client.listTools();
-    for (const name of ['create_chart', 'replace_data']) {
-      expect(tools.find((tool) => tool.name === name)?.inputSchema.properties?.rows).toEqual({
-        description: 'Rows keyed by column name. Supply exactly one of csv, rows or columnar.',
-        type: 'array',
-        items: {
-          type: 'object',
-          propertyNames: { type: 'string' },
-          additionalProperties: { type: ['string', 'number', 'boolean', 'null'] },
-        },
-      });
+test.each(['modern', 'legacy'] as const)(
+  '%s keeps the published row schema precise for both data tools',
+  async (era) => {
+    const { client } = await mcpClient({ era });
+    try {
+      const { tools } = await client.listTools();
+      for (const name of ['create_chart', 'replace_data']) {
+        expect(tools.find((tool) => tool.name === name)?.inputSchema.properties?.rows).toEqual({
+          description: 'Rows keyed by column name. Supply exactly one of csv, rows or columnar.',
+          type: 'array',
+          items: {
+            type: 'object',
+            propertyNames: { type: 'string' },
+            additionalProperties: { type: ['string', 'number', 'boolean', 'null'] },
+          },
+        });
+      }
+    } finally {
+      await client.close();
     }
-  } finally {
-    await client.close();
-  }
-});
+  },
+);
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s gives one correction for a column of nested values without echoing its name', async (era) => {
-  const { client, store } = await mcpClient({ era });
-  try {
-    const rows = Array.from({ length: 12 }, () => ({
-      'private column': { text: 'private value' },
-    }));
-    const result = await client.callTool({ name: 'create_chart', arguments: { rows } });
-    expect(clean(result)).toEqual({
-      ...textResult(
-        'Input validation error: Invalid arguments for tool create_chart: rows: Row values must be text, finite numbers, booleans or null.',
-      ),
-      isError: true,
-    });
-    expect(await store.list({ includeDeleted: true })).toEqual([]);
-  } finally {
-    await client.close();
-  }
-});
+test.each(['modern', 'legacy'] as const)(
+  '%s gives one correction for a column of nested values without echoing its name',
+  async (era) => {
+    const { client, store } = await mcpClient({ era });
+    try {
+      const rows = Array.from({ length: 12 }, () => ({
+        'private column': { text: 'private value' },
+      }));
+      const result = await client.callTool({ name: 'create_chart', arguments: { rows } });
+      expect(clean(result)).toEqual({
+        ...textResult(
+          'Input validation error: Invalid arguments for tool create_chart: rows: Row values must be text, finite numbers, booleans or null.',
+        ),
+        isError: true,
+      });
+      expect(await store.list({ includeDeleted: true })).toEqual([]);
+    } finally {
+      await client.close();
+    }
+  },
+);

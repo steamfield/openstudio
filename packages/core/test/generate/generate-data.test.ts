@@ -41,11 +41,12 @@ describe('seeds', () => {
     expect(build(11)).toEqual(build(11));
   });
 
-  it.each(
-    Object.entries(BUILDERS),
-  )('%s gives different data for a different seed', (_name, build) => {
-    expect(build(11).rows).not.toEqual(build(12).rows);
-  });
+  it.each(Object.entries(BUILDERS))(
+    '%s gives different data for a different seed',
+    (_name, build) => {
+      expect(build(11).rows).not.toEqual(build(12).rows);
+    },
+  );
 
   it("keeps one builder's data when another builder is called in between", () => {
     const before = timeSeriesTable({ seed: 5 });
@@ -56,24 +57,25 @@ describe('seeds', () => {
 });
 
 describe('the CSV a person would paste', () => {
-  it.each(
-    Object.entries(BUILDERS),
-  )('%s: the import reads every column as the kind it should', (_name, build) => {
-    const table = build(3, 2);
-    const { fields, rows, key } = importDelimited(table.csv);
-    expect(Object.keys(fields)).toEqual(table.columns);
-    expect(rows.map(({ [key]: _id, ...row }) => row)).toEqual(table.rows);
-    for (const column of table.columns) {
-      const cells = table.rows.map((row) => row[column]).filter((cell) => cell !== null);
-      expect(fields[column]).toBe(
-        cells.every((cell) => typeof cell === 'number')
-          ? 'number'
-          : column === 'Year'
-            ? 'date'
-            : 'text',
-      );
-    }
-  });
+  it.each(Object.entries(BUILDERS))(
+    '%s: the import reads every column as the kind it should',
+    (_name, build) => {
+      const table = build(3, 2);
+      const { fields, rows, key } = importDelimited(table.csv);
+      expect(Object.keys(fields)).toEqual(table.columns);
+      expect(rows.map(({ [key]: _id, ...row }) => row)).toEqual(table.rows);
+      for (const column of table.columns) {
+        const cells = table.rows.map((row) => row[column]).filter((cell) => cell !== null);
+        expect(fields[column]).toBe(
+          cells.every((cell) => typeof cell === 'number')
+            ? 'number'
+            : column === 'Year'
+              ? 'date'
+              : 'text',
+        );
+      }
+    },
+  );
 
   it('cannot blank a cell of a one-column table, since its CSV line would be empty', () => {
     expect(() => distributionTable({ missing: 1 })).toThrow(
@@ -170,20 +172,20 @@ describe('time series', () => {
     }
   });
 
-  it.each([
-    'income',
-    'housing',
-  ] as const)('trends %s upward over ten years in every place', (name) => {
-    for (let seed = 1; seed <= 10; seed++) {
-      const table = timeSeriesTable({ seed, measure: name, entityCount: 4, yearCount: 10 });
-      for (let place = 0; place < 4; place++) {
-        const series = table.rows
-          .slice(place * 10, place * 10 + 10)
-          .map((row) => row[MEASURES[name].name] as number);
-        expect(series[9]).toBeGreaterThan(series[0]);
+  it.each(['income', 'housing'] as const)(
+    'trends %s upward over ten years in every place',
+    (name) => {
+      for (let seed = 1; seed <= 10; seed++) {
+        const table = timeSeriesTable({ seed, measure: name, entityCount: 4, yearCount: 10 });
+        for (let place = 0; place < 4; place++) {
+          const series = table.rows
+            .slice(place * 10, place * 10 + 10)
+            .map((row) => row[MEASURES[name].name] as number);
+          expect(series[9]).toBeGreaterThan(series[0]);
+        }
       }
-    }
-  });
+    },
+  );
 
   it('refuses more places than exist', () => {
     expect(() => timeSeriesTable({ entityCount: 52 })).toThrow(
@@ -299,25 +301,26 @@ describe('places', () => {
     'europe-countries': ALL_EUROPE_COUNTRIES,
   } as const;
 
-  it.each(
-    Object.keys(sets) as (keyof typeof sets)[],
-  )('%s: every place in the table finds its region, written as a name, a code or an id', (geography) => {
-    for (const place of ['name', 'code', 'id'] as const) {
-      const table = placesTable({ geography, place });
-      const index = featureIndex(sets[geography].geo);
-      const { keys, report } = matchRegions(
-        table.rows,
-        { columns: table.place?.columns ?? [] },
-        index,
-      );
-      expect(
-        keys.every((key) => key !== null),
-        `${geography} written as ${place}`,
-      ).toBe(true);
-      expect(new Set(keys).size).toBe(table.rows.length);
-      expect(report.unmatched).toEqual([]);
-    }
-  });
+  it.each(Object.keys(sets) as (keyof typeof sets)[])(
+    '%s: every place in the table finds its region, written as a name, a code or an id',
+    (geography) => {
+      for (const place of ['name', 'code', 'id'] as const) {
+        const table = placesTable({ geography, place });
+        const index = featureIndex(sets[geography].geo);
+        const { keys, report } = matchRegions(
+          table.rows,
+          { columns: table.place?.columns ?? [] },
+          index,
+        );
+        expect(
+          keys.every((key) => key !== null),
+          `${geography} written as ${place}`,
+        ).toBe(true);
+        expect(new Set(keys).size).toBe(table.rows.length);
+        expect(report.unmatched).toEqual([]);
+      }
+    },
+  );
 
   it('covers every state and DC, every listed county and country', () => {
     expect(placesTable({ place: 'id' }).rows.map((row) => row.FIPS)).toEqual(

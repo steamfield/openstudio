@@ -36,28 +36,28 @@ async function savedSource(options: Parameters<typeof mcpClient>[0]) {
   return { ...fixture, duplicate, charts };
 }
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s refuses a stale revision and creates nothing', async (era) => {
-  const { client, context, duplicate, charts } = await savedSource({ era });
-  try {
-    const edited = applyOperation(
-      branchAssignment(),
-      { name: 'document.rename', input: { title: 'Edited' } },
-      context,
-    );
-    if (!edited.ok) throw new Error(edited.message);
-    await saveChart(context, 'source', edited.project, { expectedRevision: 1 });
-    const current = await charts();
-    expect(await duplicate({ id: 'source', revision: 1, image: false })).toEqual(
-      refusal('The chart has changed. Read it again with read_chart.'),
-    );
-    expect(await charts()).toEqual(current);
-  } finally {
-    await client.close();
-  }
-});
+test.each(['modern', 'legacy'] as const)(
+  '%s refuses a stale revision and creates nothing',
+  async (era) => {
+    const { client, context, duplicate, charts } = await savedSource({ era });
+    try {
+      const edited = applyOperation(
+        branchAssignment(),
+        { name: 'document.rename', input: { title: 'Edited' } },
+        context,
+      );
+      if (!edited.ok) throw new Error(edited.message);
+      await saveChart(context, 'source', edited.project, { expectedRevision: 1 });
+      const current = await charts();
+      expect(await duplicate({ id: 'source', revision: 1, image: false })).toEqual(
+        refusal('The chart has changed. Read it again with read_chart.'),
+      );
+      expect(await charts()).toEqual(current);
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 test.each([
   ['a missing chart', 'gone', 'There is no chart gone.'],
@@ -108,18 +108,23 @@ test.each([
     }),
     'Saved by a newer OpenStudio. Update this install to open it.',
   ],
-])('refuses a %s chart without quoting its file and creates nothing', async (_case, body, message) => {
-  const store = createMemoryStore();
-  await store.put({ meta: deriveMeta('broken', body, null, 100), body });
-  const { client, duplicate, charts } = await savedSource({ era: 'modern', store });
-  try {
-    const current = await charts();
-    expect(await duplicate({ id: 'broken', revision: 1, image: false })).toEqual(refusal(message));
-    expect(await charts()).toEqual(current);
-  } finally {
-    await client.close();
-  }
-});
+])(
+  'refuses a %s chart without quoting its file and creates nothing',
+  async (_case, body, message) => {
+    const store = createMemoryStore();
+    await store.put({ meta: deriveMeta('broken', body, null, 100), body });
+    const { client, duplicate, charts } = await savedSource({ era: 'modern', store });
+    try {
+      const current = await charts();
+      expect(await duplicate({ id: 'broken', revision: 1, image: false })).toEqual(
+        refusal(message),
+      );
+      expect(await charts()).toEqual(current);
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 // The protocol schema refuses these first; the handler checks them again for direct callers.
 test.each([
@@ -146,23 +151,23 @@ test.each([
   expect(await store.list()).toEqual(before);
 });
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s refuses a call with no revision before the handler runs', async (era) => {
-  const { client, duplicate, charts } = await savedSource({ era });
-  try {
-    const current = await charts();
-    expect(await duplicate({ id: 'source', image: false })).toEqual(
-      refusal(
-        'Input validation error: Invalid arguments for tool duplicate_chart: revision: Invalid input: expected number, received undefined',
-      ),
-    );
-    expect(await charts()).toEqual(current);
-  } finally {
-    await client.close();
-  }
-});
+test.each(['modern', 'legacy'] as const)(
+  '%s refuses a call with no revision before the handler runs',
+  async (era) => {
+    const { client, duplicate, charts } = await savedSource({ era });
+    try {
+      const current = await charts();
+      expect(await duplicate({ id: 'source', image: false })).toEqual(
+        refusal(
+          'Input validation error: Invalid arguments for tool duplicate_chart: revision: Invalid input: expected number, received undefined',
+        ),
+      );
+      expect(await charts()).toEqual(current);
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 test('a refused operation names its call and saves no copy', async () => {
   const { client, duplicate, charts } = await savedSource({ era: 'modern' });

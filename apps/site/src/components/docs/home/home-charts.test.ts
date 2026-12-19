@@ -27,15 +27,16 @@ describe('the chart types cells', () => {
     expect(Object.keys(CELL_DRAWS).sort()).toEqual(groups.map((group) => group.name).sort());
   });
 
-  it.each(
-    groups.map((group) => [group.name, group.types.map((type) => type.id)] as const),
-  )('%s draws one of its own types, with no title, notes or attribution', (name, types) => {
-    const project = cellProject(name);
-    expect(types).toContain(galleryOf(project).current);
-    const { light, dark } = cellChart(name, 'test');
-    expect(light).toContain('<svg');
-    expect(dark).toContain('<svg');
-    expect(light).not.toContain('oc-watermark');
-    expect(project.spec).not.toHaveProperty(['chrome', 'title'], expect.stringMatching(/\S/));
-  });
+  it.each(groups.map((group) => [group.name, group.types.map((type) => type.id)] as const))(
+    '%s draws one of its own types, with no title, notes or attribution',
+    (name, types) => {
+      const project = cellProject(name);
+      expect(types).toContain(galleryOf(project).current);
+      const { light, dark } = cellChart(name, 'test');
+      expect(light).toContain('<svg');
+      expect(dark).toContain('<svg');
+      expect(light).not.toContain('oc-watermark');
+      expect(project.spec).not.toHaveProperty(['chrome', 'title'], expect.stringMatching(/\S/));
+    },
+  );
 });

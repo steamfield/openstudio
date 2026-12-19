@@ -93,73 +93,76 @@ function inspectorPosition(desk: Locator) {
 }
 
 describe('the pinned hero chart', () => {
-  test.each([
-    'touch',
-    'pointer',
-  ] as const)('%s takeover cancels the keyboard window without losing Title focus', async (input) => {
-    const session = cdp();
-    onTestFinished(async () => {
-      await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
-    });
-    if (input === 'touch') {
-      await session.send('Emulation.setTouchEmulationEnabled', {
-        enabled: true,
-        maxTouchPoints: 1,
+  test.each(['touch', 'pointer'] as const)(
+    '%s takeover cancels the keyboard window without losing Title focus',
+    async (input) => {
+      const session = cdp();
+      onTestFinished(async () => {
+        await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
       });
-    }
-    const desk = await phoneDesk(375, 812);
-    const field = desk.getByRole('textbox', { name: 'Title' });
-    await userEvent.fill(field, 'Reader title');
-    await userEvent.keyboard('{Tab}');
-    await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toHaveFocus();
-    window.scrollBy({
-      top: field.element().getBoundingClientRect().top - 400,
-      behavior: 'instant',
-    });
-    await expect.element(pinnedChart()).not.toBeVisible();
-    const viewport = window.visualViewport;
-    if (!viewport) throw new Error('Chromium did not expose its visual viewport.');
-    holdClock();
-    await userEvent.keyboard('{Shift>}{Tab}{/Shift}{ArrowRight}');
-    const resized = new Promise<void>((resolve) =>
-      viewport.addEventListener('resize', () => resolve(), { once: true }),
-    );
-    await page.viewport(375, 500);
-    await resized;
-    await vi.advanceTimersByTimeAsync(250);
-    const rect = field.element().getBoundingClientRect();
-    const point = { x: rect.left + 10, y: rect.top + 10 };
-    if (input === 'touch') {
-      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
-      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    } else {
-      await session.send('Input.dispatchMouseEvent', {
-        type: 'mousePressed',
-        ...point,
-        button: 'left',
-        buttons: 1,
-        clickCount: 1,
+      if (input === 'touch') {
+        await session.send('Emulation.setTouchEmulationEnabled', {
+          enabled: true,
+          maxTouchPoints: 1,
+        });
+      }
+      const desk = await phoneDesk(375, 812);
+      const field = desk.getByRole('textbox', { name: 'Title' });
+      await userEvent.fill(field, 'Reader title');
+      await userEvent.keyboard('{Tab}');
+      await expect.element(desk.getByRole('checkbox', { name: 'Highlight Amazon' })).toHaveFocus();
+      window.scrollBy({
+        top: field.element().getBoundingClientRect().top - 400,
+        behavior: 'instant',
       });
-      await session.send('Input.dispatchMouseEvent', {
-        type: 'mouseReleased',
-        ...point,
-        button: 'left',
-        buttons: 0,
-        clickCount: 1,
+      await expect.element(pinnedChart()).not.toBeVisible();
+      const viewport = window.visualViewport;
+      if (!viewport) throw new Error('Chromium did not expose its visual viewport.');
+      holdClock();
+      await userEvent.keyboard('{Shift>}{Tab}{/Shift}{ArrowRight}');
+      const resized = new Promise<void>((resolve) =>
+        viewport.addEventListener('resize', () => resolve(), { once: true }),
+      );
+      await page.viewport(375, 500);
+      await resized;
+      await vi.advanceTimersByTimeAsync(250);
+      const rect = field.element().getBoundingClientRect();
+      const point = { x: rect.left + 10, y: rect.top + 10 };
+      if (input === 'touch') {
+        await session.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [point],
+        });
+        await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } else {
+        await session.send('Input.dispatchMouseEvent', {
+          type: 'mousePressed',
+          ...point,
+          button: 'left',
+          buttons: 1,
+          clickCount: 1,
+        });
+        await session.send('Input.dispatchMouseEvent', {
+          type: 'mouseReleased',
+          ...point,
+          button: 'left',
+          buttons: 0,
+          clickCount: 1,
+        });
+      }
+      window.scrollBy({
+        top: field.element().getBoundingClientRect().top - 430,
+        behavior: 'instant',
       });
-    }
-    window.scrollBy({
-      top: field.element().getBoundingClientRect().top - 430,
-      behavior: 'instant',
-    });
-    viewport.dispatchEvent(new Event('scroll'));
-    const before = { scrollY, title: field.element().getBoundingClientRect().top };
-    await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS + 1);
-    expect({ scrollY, title: field.element().getBoundingClientRect().top }).toEqual(before);
-    await expect.element(field).toHaveFocus();
-    await expect.element(field).toHaveValue('Reader title');
-    await expect.element(pinnedChart()).not.toBeVisible();
-  });
+      viewport.dispatchEvent(new Event('scroll'));
+      const before = { scrollY, title: field.element().getBoundingClientRect().top };
+      await vi.advanceTimersByTimeAsync(PINNED_KEYBOARD_SETTLE_MS + 1);
+      expect({ scrollY, title: field.element().getBoundingClientRect().top }).toEqual(before);
+      await expect.element(field).toHaveFocus();
+      await expect.element(field).toHaveValue('Reader title');
+      await expect.element(pinnedChart()).not.toBeVisible();
+    },
+  );
 
   test('at 375 by 812 Chart type keeps desktop option gaps and equal panel heights', async () => {
     const desk = await phoneDesk(375, 812);

@@ -206,7 +206,7 @@ describe('rows on uploaded boundaries', () => {
       })),
     };
     const project = upload(NAME_TABLE, file, 'code');
-    const keys = (mapOf(project.spec)?.data as DataRow[]).map((row) => row['Region id']);
+    const keys = ((mapOf(project.spec)?.data ?? []) as DataRow[]).map((row) => row['Region id']);
     expect(keys).toEqual([null, null, null]);
   });
 });

@@ -64,41 +64,41 @@ it.each([
 it.each([
   { before: [], change: title, after: [title] },
   { before: [title], change: source, after: [title, source] },
-])('appends an ordered change with operation and ref without mutation', ({
-  before,
-  change,
-  after,
-}) => {
-  const input: Transcript = freezeDeep({ entries: [request, { ...running, changes: before }] });
-  expect(addReplyChange(input, 'a', change)).toEqual({
-    entries: [request, { ...running, changes: after }],
-  });
-  expect(input).toEqual({ entries: [request, { ...running, changes: before }] });
-});
+])(
+  'appends an ordered change with operation and ref without mutation',
+  ({ before, change, after }) => {
+    const input: Transcript = freezeDeep({ entries: [request, { ...running, changes: before }] });
+    expect(addReplyChange(input, 'a', change)).toEqual({
+      entries: [request, { ...running, changes: after }],
+    });
+    expect(input).toEqual({ entries: [request, { ...running, changes: before }] });
+  },
+);
 
-it.each([
-  'done',
-  'stopped',
-  'failed',
-] as const)('ends a reply as %s without mutating its input', (status) => {
-  const input: Transcript = freezeDeep({
-    entries: [request, { ...running, text: 'partial', changes: [title] }],
-  });
-  const error = status === 'failed' ? 'Provider failed' : undefined;
-  expect(endReply(input, 'a', status, error)).toEqual({
-    entries: [
-      request,
-      {
-        ...running,
-        text: 'partial',
-        changes: [title],
-        status,
-        ...(error === undefined ? {} : { error }),
-      },
-    ],
-  });
-  expect(input).toEqual({ entries: [request, { ...running, text: 'partial', changes: [title] }] });
-});
+it.each(['done', 'stopped', 'failed'] as const)(
+  'ends a reply as %s without mutating its input',
+  (status) => {
+    const input: Transcript = freezeDeep({
+      entries: [request, { ...running, text: 'partial', changes: [title] }],
+    });
+    const error = status === 'failed' ? 'Provider failed' : undefined;
+    expect(endReply(input, 'a', status, error)).toEqual({
+      entries: [
+        request,
+        {
+          ...running,
+          text: 'partial',
+          changes: [title],
+          status,
+          ...(error === undefined ? {} : { error }),
+        },
+      ],
+    });
+    expect(input).toEqual({
+      entries: [request, { ...running, text: 'partial', changes: [title] }],
+    });
+  },
+);
 
 it("keeps a failed ending's detail and retry flag until a later ending replaces them", () => {
   const input: Transcript = { entries: [request, running] };

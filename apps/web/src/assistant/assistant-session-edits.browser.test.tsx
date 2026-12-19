@@ -337,7 +337,7 @@ describe('createAssistantSession', () => {
       await expect.poll(() => session.view().running).toBe(false);
       const chats = requests.filter((request) => request.method === 'POST');
       expect(chats).toHaveLength(3);
-      return (chats[2]?.body as { messages: unknown[] }).messages.slice(1);
+      return ((chats[2]?.body as { messages: unknown[] } | undefined)?.messages ?? []).slice(1);
     }
 
     /** The editor's Undo or Redo, followed by the change notice `useAssistant` sends the session. */

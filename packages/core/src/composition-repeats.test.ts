@@ -48,14 +48,14 @@ describe('Parts of a whole', () => {
 });
 
 describe('Bars', () => {
-  it.each([
-    'nominal',
-    'ordinal',
-  ] as const)('refuses repeated dot categories on a %s y axis', (type) => {
-    expect(() =>
-      assertCompositionObservations('point', { ...dot, y: { ...category, type } }, rows),
-    ).toThrow(new RepeatedObservationsError(1, ['region'], 'amount'));
-  });
+  it.each(['nominal', 'ordinal'] as const)(
+    'refuses repeated dot categories on a %s y axis',
+    (type) => {
+      expect(() =>
+        assertCompositionObservations('point', { ...dot, y: { ...category, type } }, rows),
+      ).toThrow(new RepeatedObservationsError(1, ['region'], 'amount'));
+    },
+  );
 
   it('refuses repeated dot categories on the x axis too', () => {
     expect(() => assertCompositionObservations('point', { x: category, y: value }, rows)).toThrow(
@@ -107,12 +107,13 @@ describe('Correlation', () => {
 });
 
 describe('existing documents', () => {
-  it.each(referencePatterns.filter(({ spec }) => 'mark' in spec))('keeps the $id sample valid', ({
-    spec,
-  }) => {
-    if (!isSupported(spec)) throw new Error('Unsupported reference pattern.');
-    expect(() => checkSpec(spec)).not.toThrow();
-  });
+  it.each(referencePatterns.filter(({ spec }) => 'mark' in spec))(
+    'keeps the $id sample valid',
+    ({ spec }) => {
+      if (!isSupported(spec)) throw new Error('Unsupported reference pattern.');
+      expect(() => checkSpec(spec)).not.toThrow();
+    },
+  );
 
   const fixtureRoot = path.join(import.meta.dirname, 'evaluation/fixtures');
   it('finds the project fixtures it checks', () => {
@@ -121,12 +122,13 @@ describe('existing documents', () => {
     ).toBeGreaterThanOrEqual(3);
   });
 
-  it.each(
-    readdirSync(fixtureRoot).filter((name) => name.endsWith('.studio.json')),
-  )('keeps %s valid', (name) => {
-    const project = parseProject(readFileSync(path.join(fixtureRoot, name), 'utf8'));
-    expect(() => checkSpec(project.spec)).not.toThrow();
-  });
+  it.each(readdirSync(fixtureRoot).filter((name) => name.endsWith('.studio.json')))(
+    'keeps %s valid',
+    (name) => {
+      const project = parseProject(readFileSync(path.join(fixtureRoot, name), 'utf8'));
+      expect(() => checkSpec(project.spec)).not.toThrow();
+    },
+  );
 });
 
 describe('repeat counts', () => {

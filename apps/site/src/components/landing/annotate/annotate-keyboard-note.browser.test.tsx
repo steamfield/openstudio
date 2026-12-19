@@ -32,83 +32,83 @@ beforeEach(async () => {
   await page.viewport(1280, 900);
 });
 
-it.each([
-  true,
-  false,
-])('the keyboard note move shares the scripted drop (motion: %s)', async (motion) => {
-  const originalMedia = window.matchMedia.bind(window);
-  const media = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
-    if (query === COARSE_POINTER_QUERY) return originalMedia('all');
-    if (query === '(prefers-reduced-motion: no-preference)')
-      return originalMedia(motion ? 'all' : 'not all');
-    return originalMedia(query);
-  });
-  onTestFinished(() => media.mockRestore());
-  holdClock();
-  await render(<Island label="Keyboard drop" />);
-  const island = region('Keyboard drop');
-  if (motion) await finishDockedRun(island);
-  await expect.element(liveChart(island)).toBeVisible();
-  let drawn = '';
-  await expect
-    .poll(() => {
-      const place = JSON.stringify(notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT));
-      const stable = place === drawn;
-      drawn = place;
-      return (
-        stable && !chartSvg(liveChart(island).element()).classList.contains('oc-transitioning')
+it.each([true, false])(
+  'the keyboard note move shares the scripted drop (motion: %s)',
+  async (motion) => {
+    const originalMedia = window.matchMedia.bind(window);
+    const media = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+      if (query === COARSE_POINTER_QUERY) return originalMedia('all');
+      if (query === '(prefers-reduced-motion: no-preference)')
+        return originalMedia(motion ? 'all' : 'not all');
+      return originalMedia(query);
+    });
+    onTestFinished(() => media.mockRestore());
+    holdClock();
+    await render(<Island label="Keyboard drop" />);
+    const island = region('Keyboard drop');
+    if (motion) await finishDockedRun(island);
+    await expect.element(liveChart(island)).toBeVisible();
+    let drawn = '';
+    await expect
+      .poll(() => {
+        const place = JSON.stringify(notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT));
+        const stable = place === drawn;
+        drawn = place;
+        return (
+          stable && !chartSvg(liveChart(island).element()).classList.contains('oc-transitioning')
+        );
+      })
+      .toBe(true);
+    const end = notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT);
+    await undoButton(island).click();
+    await expect
+      .element(undoButton(island))
+      .toHaveTextContent(`Undo: Edit the note “${NOTE_FIRST_TEXT}”`);
+    await expect
+      .poll(() => chartSvg(liveChart(island).element()).classList.contains('oc-transitioning'))
+      .toBe(false);
+    // A stable drawing lets the island measure travel before the keyboard press.
+    let last = '';
+    await expect
+      .poll(() => {
+        const place = JSON.stringify(notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT));
+        const stable = place === last;
+        last = place;
+        return stable;
+      })
+      .toBe(true);
+    const before = notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT);
+    expect(before).not.toEqual(end);
+    const target = island.getByRole('button', { name: annotateTargetName.note });
+    target.element().focus();
+    await userEvent.keyboard('{Enter}');
+    if (motion) {
+      await vi.advanceTimersByTimeAsync(700);
+      await new Promise(requestAnimationFrame);
+      const halfway = notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT);
+      expect({
+        atStart: JSON.stringify(halfway) === JSON.stringify(before),
+        atEnd: JSON.stringify(halfway) === JSON.stringify(end),
+      }).toEqual({ atStart: false, atEnd: false });
+      expect(undoButton(island).element().textContent).toBe(
+        `Undo: Edit the note “${NOTE_FIRST_TEXT}”`,
       );
-    })
-    .toBe(true);
-  const end = notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT);
-  await undoButton(island).click();
-  await expect
-    .element(undoButton(island))
-    .toHaveTextContent(`Undo: Edit the note “${NOTE_FIRST_TEXT}”`);
-  await expect
-    .poll(() => chartSvg(liveChart(island).element()).classList.contains('oc-transitioning'))
-    .toBe(false);
-  // A stable drawing lets the island measure travel before the keyboard press.
-  let last = '';
-  await expect
-    .poll(() => {
-      const place = JSON.stringify(notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT));
-      const stable = place === last;
-      last = place;
-      return stable;
-    })
-    .toBe(true);
-  const before = notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT);
-  expect(before).not.toEqual(end);
-  const target = island.getByRole('button', { name: annotateTargetName.note });
-  target.element().focus();
-  await userEvent.keyboard('{Enter}');
-  if (motion) {
-    await vi.advanceTimersByTimeAsync(700);
+      await vi.advanceTimersByTimeAsync(699);
+      expect(undoButton(island).element().textContent).toBe(
+        `Undo: Edit the note “${NOTE_FIRST_TEXT}”`,
+      );
+      await vi.advanceTimersByTimeAsync(1);
+    } else {
+      await vi.advanceTimersByTimeAsync(0);
+    }
     await new Promise(requestAnimationFrame);
-    const halfway = notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT);
     expect({
-      atStart: JSON.stringify(halfway) === JSON.stringify(before),
-      atEnd: JSON.stringify(halfway) === JSON.stringify(end),
-    }).toEqual({ atStart: false, atEnd: false });
-    expect(undoButton(island).element().textContent).toBe(
-      `Undo: Edit the note “${NOTE_FIRST_TEXT}”`,
-    );
-    await vi.advanceTimersByTimeAsync(699);
-    expect(undoButton(island).element().textContent).toBe(
-      `Undo: Edit the note “${NOTE_FIRST_TEXT}”`,
-    );
-    await vi.advanceTimersByTimeAsync(1);
-  } else {
-    await vi.advanceTimersByTimeAsync(0);
-  }
-  await new Promise(requestAnimationFrame);
-  expect({
-    place: notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT),
-    undo: undoButton(island).element().textContent,
-  }).toEqual({ place: end, undo: MOVE_LABEL });
-  expect(await undoAll(island)).toEqual(END_STEPS);
-});
+      place: notePlace(chartSvg(liveChart(island).element()), NOTE_TEXT),
+      undo: undoButton(island).element().textContent,
+    }).toEqual({ place: end, undo: MOVE_LABEL });
+    expect(await undoAll(island)).toEqual(END_STEPS);
+  },
+);
 
 /** Reach the script's pre-move state through Play and Undo, with a settled drawing. */
 async function keyboardNote() {
@@ -188,37 +188,41 @@ it('a failed keyboard note measurement still commits the drop once', async () =>
   ]);
 });
 
-it.each([
-  'drop commit',
-  'run end',
-])('every inline y label stays 6px above its gridline after %s', async (stage) => {
-  holdClock();
-  await render(<Island label="Inline ticks" />);
-  const island = region('Inline ticks');
-  await playUntil(
-    island.getByRole('button', { name: `Undo: Add the note “${NOTE_FIRST_TEXT}”`, exact: true }),
-    { stepMs: 50 },
-  );
-  await playUntil(island.getByRole('button', { name: MOVE_LABEL, exact: true }), { stepMs: 50 });
-  if (stage === 'run end') await playUntil(island.getByRole('button', { name: 'Replay demo' }));
-  const ticks = () => {
-    const svg = chartSvg(liveChart(island).element());
-    const lines = [...svg.querySelectorAll('.oc-gridline')].filter(
-      (line) => line.getAttribute('y1') === line.getAttribute('y2'),
+it.each(['drop commit', 'run end'])(
+  'every inline y label stays 6px above its gridline after %s',
+  async (stage) => {
+    holdClock();
+    await render(<Island label="Inline ticks" />);
+    const island = region('Inline ticks');
+    await playUntil(
+      island.getByRole('button', { name: `Undo: Add the note “${NOTE_FIRST_TEXT}”`, exact: true }),
+      { stepMs: 50 },
     );
-    return [...svg.querySelectorAll('text.oc-axis-tick-inline')].map((label) => {
-      const grid = lines.find(
-        (line) => line.getAttribute('data-tick-key') === label.getAttribute('data-tick-key'),
+    await playUntil(island.getByRole('button', { name: MOVE_LABEL, exact: true }), { stepMs: 50 });
+    if (stage === 'run end') await playUntil(island.getByRole('button', { name: 'Replay demo' }));
+    const ticks = () => {
+      const svg = chartSvg(liveChart(island).element());
+      const lines = [...svg.querySelectorAll('.oc-gridline')].filter(
+        (line) => line.getAttribute('y1') === line.getAttribute('y2'),
       );
-      return {
-        text: label.textContent,
-        offset: grid
-          ? Math.round((Number(label.getAttribute('y')) - Number(grid.getAttribute('y1'))) * 100) /
-            100
-          : null,
-      };
-    });
-  };
-  const expected = ['100', '200', '300', '400', '500', '600'].map((text) => ({ text, offset: -6 }));
-  await expect.poll(ticks).toEqual(expected);
-});
+      return [...svg.querySelectorAll('text.oc-axis-tick-inline')].map((label) => {
+        const grid = lines.find(
+          (line) => line.getAttribute('data-tick-key') === label.getAttribute('data-tick-key'),
+        );
+        return {
+          text: label.textContent,
+          offset: grid
+            ? Math.round(
+                (Number(label.getAttribute('y')) - Number(grid.getAttribute('y1'))) * 100,
+              ) / 100
+            : null,
+        };
+      });
+    };
+    const expected = ['100', '200', '300', '400', '500', '600'].map((text) => ({
+      text,
+      offset: -6,
+    }));
+    await expect.poll(ticks).toEqual(expected);
+  },
+);

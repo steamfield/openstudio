@@ -4,30 +4,30 @@ import { withRows } from '../../test/assistant-fixtures';
 import { OperationInputError } from '../operations/types';
 import { computeRows } from './compute';
 
-it.each([
-  { fold: ['Visits', 'Visits'] },
-  { fold: ['Visits', 'Other'] },
-])('refuses folding $fold before the first private aggregate', ({ fold }) => {
-  const project = withRows([
-    { Month: 'A', Visits: 7, Other: 9 },
-    { Month: 'B', Visits: 11, Other: 13 },
-  ]);
-  const compute = () =>
-    computeRows(
-      project,
-      {
-        transforms: [
-          { fold },
-          { aggregate: [{ op: 'mean', field: 'value', as: 'mean' }], groupby: ['Month'] },
-        ],
-      },
-      { sendRows: false },
+it.each([{ fold: ['Visits', 'Visits'] }, { fold: ['Visits', 'Other'] }])(
+  'refuses folding $fold before the first private aggregate',
+  ({ fold }) => {
+    const project = withRows([
+      { Month: 'A', Visits: 7, Other: 9 },
+      { Month: 'B', Visits: 11, Other: 13 },
+    ]);
+    const compute = () =>
+      computeRows(
+        project,
+        {
+          transforms: [
+            { fold },
+            { aggregate: [{ op: 'mean', field: 'value', as: 'mean' }], groupby: ['Month'] },
+          ],
+        },
+        { sendRows: false },
+      );
+    expect(compute).toThrow(OperationInputError);
+    expect(compute).toThrow(
+      'Rows are not sent for this chart, so fold must follow the first aggregate step.',
     );
-  expect(compute).toThrow(OperationInputError);
-  expect(compute).toThrow(
-    'Rows are not sent for this chart, so fold must follow the first aggregate step.',
-  );
-});
+  },
+);
 
 it('refuses singleton groups without overflowing the stack on large tables', () => {
   const project = withRows(

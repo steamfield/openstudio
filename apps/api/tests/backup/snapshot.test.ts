@@ -152,42 +152,43 @@ test('overlapping takes refuse and a later take in the same second uses suffix 2
   expect((await fs.readdir(directory)).sort()).toEqual([STAMP, `${STAMP}-2`]);
 });
 
-test.each([
-  'ENOSPC',
-  'EDQUOT',
-  'EACCES',
-])('third-copy %s cleans partial output and retains its cause', async (code) => {
-  const { folder, directory, store } = await fixture();
-  await store.put({ meta: { id: 'one' }, body: chart() });
-  let copies = 0;
-  const cause = Object.assign(new Error('copy failed'), { code });
-  const backups = createBackups({
-    folder,
-    directory,
-    store,
-    db: null,
-    now: () => NOW,
-    version: 'test',
-    fs: {
-      ...fs,
-      createWriteStream: (...args) => {
-        const stream = createWriteStream(...args);
-        if (++copies === 3) stream.destroy(cause);
-        return stream;
+test.each(['ENOSPC', 'EDQUOT', 'EACCES'])(
+  'third-copy %s cleans partial output and retains its cause',
+  async (code) => {
+    const { folder, directory, store } = await fixture();
+    await store.put({ meta: { id: 'one' }, body: chart() });
+    let copies = 0;
+    const cause = Object.assign(new Error('copy failed'), { code });
+    const backups = createBackups({
+      folder,
+      directory,
+      store,
+      db: null,
+      now: () => NOW,
+      version: 'test',
+      fs: {
+        ...fs,
+        createWriteStream: (...args) => {
+          const stream = createWriteStream(...args);
+          if (++copies === 3) stream.destroy(cause);
+          return stream;
+        },
       },
-    },
-  });
-  const expected =
-    code === 'EACCES'
-      ? new BackupFailedError(directory, { cause })
-      : new StoreFullError(
-          `There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk.`,
-          { cause },
-        );
-  await expect(backups.take()).rejects.toEqual(expected);
-  expect(await fs.readdir(directory)).toEqual([]);
-  expect((await store.put({ meta: { id: 'one' }, body: chart('After failure') })).revision).toBe(2);
-});
+    });
+    const expected =
+      code === 'EACCES'
+        ? new BackupFailedError(directory, { cause })
+        : new StoreFullError(
+            `There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk.`,
+            { cause },
+          );
+    await expect(backups.take()).rejects.toEqual(expected);
+    expect(await fs.readdir(directory)).toEqual([]);
+    expect((await store.put({ meta: { id: 'one' }, body: chart('After failure') })).revision).toBe(
+      2,
+    );
+  },
+);
 
 test('a backup directory that is a file gives the destination refusal', async () => {
   const { directory, backups } = await fixture();
@@ -196,42 +197,47 @@ test('a backup directory that is a file gives the destination refusal', async ()
   expect(await fs.readFile(directory, 'utf8')).toBe('file');
 });
 
-test.each([
-  'SQLITE_FULL',
-  'SQLITE_CORRUPT',
-  'SQLITE_BUSY',
-  'SQLITE_IOERR_WRITE',
-])('VACUUM %s distinguishes a full destination disk from unexpected database errors', async (code) => {
-  const { folder, directory, store } = await fixture();
-  const cause = Object.assign(new Error('vacuum failed'), { code });
-  const db: SqlDatabase = {
-    prepare() {
-      return {
-        get() {
-          throw new Error('Unexpected read after failed VACUUM.');
-        },
-        all() {
-          throw new Error('Unexpected read after failed VACUUM.');
-        },
-        run() {
-          throw cause;
-        },
-      };
-    },
-    run() {
-      throw new Error('Unexpected unprepared statement.');
-    },
-  };
-  const backups = createBackups({ folder, directory, db, store, now: () => NOW, version: 'test' });
-  if (code === 'SQLITE_FULL') {
-    const error = await backups.take().catch((error: unknown) => error);
-    expect(error).toEqual(
-      new StoreFullError(
-        `There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk.`,
-        { cause },
-      ),
-    );
-    expect(error).toHaveProperty('cause', cause);
-  } else await expect(backups.take()).rejects.toEqual(cause);
-  expect(await fs.readdir(directory)).toEqual([]);
-});
+test.each(['SQLITE_FULL', 'SQLITE_CORRUPT', 'SQLITE_BUSY', 'SQLITE_IOERR_WRITE'])(
+  'VACUUM %s distinguishes a full destination disk from unexpected database errors',
+  async (code) => {
+    const { folder, directory, store } = await fixture();
+    const cause = Object.assign(new Error('vacuum failed'), { code });
+    const db: SqlDatabase = {
+      prepare() {
+        return {
+          get() {
+            throw new Error('Unexpected read after failed VACUUM.');
+          },
+          all() {
+            throw new Error('Unexpected read after failed VACUUM.');
+          },
+          run() {
+            throw cause;
+          },
+        };
+      },
+      run() {
+        throw new Error('Unexpected unprepared statement.');
+      },
+    };
+    const backups = createBackups({
+      folder,
+      directory,
+      db,
+      store,
+      now: () => NOW,
+      version: 'test',
+    });
+    if (code === 'SQLITE_FULL') {
+      const error = await backups.take().catch((error: unknown) => error);
+      expect(error).toEqual(
+        new StoreFullError(
+          `There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk.`,
+          { cause },
+        ),
+      );
+      expect(error).toHaveProperty('cause', cause);
+    } else await expect(backups.take()).rejects.toEqual(cause);
+    expect(await fs.readdir(directory)).toEqual([]);
+  },
+);

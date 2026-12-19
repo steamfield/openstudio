@@ -51,68 +51,68 @@ function applied(project: StudioProject, calls: OperationCall[], context: ToolCo
   return current;
 }
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s lists the social calls with their schemas under the social area', async (era) => {
-  const { client } = await mcpClient({ era });
-  try {
-    const result = await client.callTool({
-      name: 'list_operations',
-      arguments: { area: 'social' },
-    });
-    expect(clean(result)).toEqual(
-      textResult(
-        JSON.stringify(
-          (['social.setNoteOffset', 'social.setLegendPosition', 'social.reset'] as const).map(
-            (name) => ({
-              name,
-              description: TOOL_SPECS[name]?.description,
-              inputSchema: TOOL_SPECS[name]?.input,
-            }),
+test.each(['modern', 'legacy'] as const)(
+  '%s lists the social calls with their schemas under the social area',
+  async (era) => {
+    const { client } = await mcpClient({ era });
+    try {
+      const result = await client.callTool({
+        name: 'list_operations',
+        arguments: { area: 'social' },
+      });
+      expect(clean(result)).toEqual(
+        textResult(
+          JSON.stringify(
+            (['social.setNoteOffset', 'social.setLegendPosition', 'social.reset'] as const).map(
+              (name) => ({
+                name,
+                description: TOOL_SPECS[name]?.description,
+                inputSchema: TOOL_SPECS[name]?.input,
+              }),
+            ),
           ),
         ),
-      ),
-    );
-  } finally {
-    await client.close();
-  }
-});
+      );
+    } finally {
+      await client.close();
+    }
+  },
+);
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s saves size-specific choices without touching the shared chart', async (era) => {
-  const { client, context, store } = await mcpClient({ era });
-  try {
-    const project = withLead();
-    await saveChart(context, id, project, { expectedRevision: null });
-    const expected = applied(project, [moveLead, legendBottom], context);
+test.each(['modern', 'legacy'] as const)(
+  '%s saves size-specific choices without touching the shared chart',
+  async (era) => {
+    const { client, context, store } = await mcpClient({ era });
+    try {
+      const project = withLead();
+      await saveChart(context, id, project, { expectedRevision: null });
+      const expected = applied(project, [moveLead, legendBottom], context);
 
-    const result = await client.callTool({
-      name: 'change_chart',
-      arguments: { id, revision: 1, operations: [moveLead, legendBottom], image: false },
-    });
+      const result = await client.callTool({
+        name: 'change_chart',
+        arguments: { id, revision: 1, operations: [moveLead, legendBottom], image: false },
+      });
 
-    expect(clean(result)).toEqual(
-      await writeResult(context, {
-        id,
-        revision: 2,
-        labels: ['Move note on Instagram portrait', 'Move legend on LinkedIn landscape'],
-        project: expected,
-      }),
-    );
-    const saved = parseProject((await store.get(id))?.body ?? '');
-    expect(saved).toEqual(expected);
-    expect(saved.spec).toEqual(project.spec);
-    expect(saved.socialLayouts).toEqual([
-      { target: portrait, noteOffsets: [{ annotationId: 'lead', dx: 8, dy: -16 }] },
-      { target: linkedin, legendPosition: 'bottom' },
-    ]);
-  } finally {
-    await client.close();
-  }
-});
+      expect(clean(result)).toEqual(
+        await writeResult(context, {
+          id,
+          revision: 2,
+          labels: ['Move note on Instagram portrait', 'Move legend on LinkedIn landscape'],
+          project: expected,
+        }),
+      );
+      const saved = parseProject((await store.get(id))?.body ?? '');
+      expect(saved).toEqual(expected);
+      expect(saved.spec).toEqual(project.spec);
+      expect(saved.socialLayouts).toEqual([
+        { target: portrait, noteOffsets: [{ annotationId: 'lead', dx: 8, dy: -16 }] },
+        { target: linkedin, legendPosition: 'bottom' },
+      ]);
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 test('read_chart lists the adjusted sizes, and nothing for a chart with none', async () => {
   const { client, context } = await mcpClient({ era: 'modern' });
@@ -252,29 +252,29 @@ test('a duplicate keeps the source sizes, and resetting the copy leaves the sour
   }
 });
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s refuses a social size picture instead of drawing the shared chart', async (era) => {
-  const { client, context, store, records } = await mcpClient({ era, render });
-  try {
-    await saveChart(context, id, applied(withLead(), [moveLead], context), {
-      expectedRevision: null,
-    });
-    const before = await store.get(id);
+test.each(['modern', 'legacy'] as const)(
+  '%s refuses a social size picture instead of drawing the shared chart',
+  async (era) => {
+    const { client, context, store, records } = await mcpClient({ era, render });
+    try {
+      await saveChart(context, id, applied(withLead(), [moveLead], context), {
+        expectedRevision: null,
+      });
+      const before = await store.get(id);
 
-    const result = await client.callTool({
-      name: 'render_chart',
-      arguments: { id, socialSize: portrait.id },
-    });
+      const result = await client.callTool({
+        name: 'render_chart',
+        arguments: { id, socialSize: portrait.id },
+      });
 
-    expect(clean(result)).toEqual({ ...textResult(SOCIAL_PICTURE_UNSUPPORTED), isError: true });
-    expect(await store.get(id)).toEqual(before);
-    expect(JSON.stringify(records)).not.toContain(portrait.id);
-  } finally {
-    await client.close();
-  }
-});
+      expect(clean(result)).toEqual({ ...textResult(SOCIAL_PICTURE_UNSUPPORTED), isError: true });
+      expect(await store.get(id)).toEqual(before);
+      expect(JSON.stringify(records)).not.toContain(portrait.id);
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 test('an ordinary picture of an adjusted chart is the shared chart', async () => {
   const { client, context } = await mcpClient({ era: 'modern', render });

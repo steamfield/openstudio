@@ -7,13 +7,7 @@ import type { OperationName } from '../operations/types';
 
 /** Primitive JSON Schema 2020-12 type names supported by assistant tools. */
 export type JsonSchemaType =
-  | 'object'
-  | 'array'
-  | 'string'
-  | 'number'
-  | 'integer'
-  | 'boolean'
-  | 'null';
+  'object' | 'array' | 'string' | 'number' | 'integer' | 'boolean' | 'null';
 
 /**
  * Recursive JSON Schema 2020-12 subset used to describe tool inputs.

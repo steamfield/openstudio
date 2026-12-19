@@ -202,36 +202,36 @@ it('words the whole Layout missing-theme notice for the server after its theme i
     );
 });
 
-it.each([
-  false,
-  true,
-])('words an imported server theme collision with changed settings: %s', async (changed) => {
-  const server = await heraldServer();
-  const studio = await renderStudio({ hash: '#/themes/herald' });
-  await studio.getByRole('button', { name: 'Import', exact: true }).click();
-  const dialog = studio.getByRole('dialog', { name: 'Import theme', exact: true });
-  const theme = changed
-    ? {
-        ...herald,
-        config: { ...herald.config, colors: { ...herald.config.colors, muted: '#123456' } },
-      }
-    : herald;
-  await studio.userEvent.upload(
-    await themeFileInput(dialog, 'Choose a file'),
-    new File([JSON.stringify(theme)], 'herald.theme.json', { type: 'application/json' }),
-  );
-  const sentence = `“Herald” is already on ${server.folder}${changed ? ' with different settings' : ''}.`;
-  await expect.element(dialog.getByText(sentence, { exact: true })).toBeVisible();
-  await expect
-    .element(dialog)
-    .toHaveTextContent(
-      `Import themeChoose a theme file exported from OpenStudio. Its fonts come with it.herald.theme.jsonChoose another file${sentence}${changed ? 'Replace changes it for the 0 charts that use it the next time they apply it.A copy is added beside it.CancelReplaceImport as a copy' : 'CancelImport theme'}`,
+it.each([false, true])(
+  'words an imported server theme collision with changed settings: %s',
+  async (changed) => {
+    const server = await heraldServer();
+    const studio = await renderStudio({ hash: '#/themes/herald' });
+    await studio.getByRole('button', { name: 'Import', exact: true }).click();
+    const dialog = studio.getByRole('dialog', { name: 'Import theme', exact: true });
+    const theme = changed
+      ? {
+          ...herald,
+          config: { ...herald.config, colors: { ...herald.config.colors, muted: '#123456' } },
+        }
+      : herald;
+    await studio.userEvent.upload(
+      await themeFileInput(dialog, 'Choose a file'),
+      new File([JSON.stringify(theme)], 'herald.theme.json', { type: 'application/json' }),
     );
-  expect(await commands.accountsThemes(server.key)).toEqual({
-    themes: [record(herald)],
-    defaultId: null,
-  });
-});
+    const sentence = `“Herald” is already on ${server.folder}${changed ? ' with different settings' : ''}.`;
+    await expect.element(dialog.getByText(sentence, { exact: true })).toBeVisible();
+    await expect
+      .element(dialog)
+      .toHaveTextContent(
+        `Import themeChoose a theme file exported from OpenStudio. Its fonts come with it.herald.theme.jsonChoose another file${sentence}${changed ? 'Replace changes it for the 0 charts that use it the next time they apply it.A copy is added beside it.CancelReplaceImport as a copy' : 'CancelImport theme'}`,
+      );
+    expect(await commands.accountsThemes(server.key)).toEqual({
+      themes: [record(herald)],
+      defaultId: null,
+    });
+  },
+);
 
 it('words a refused uploaded-font save and asset read for the server', async () => {
   const server = await accountsServer();

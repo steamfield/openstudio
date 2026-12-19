@@ -75,26 +75,26 @@ test('pie Range replaces anchors and Add with the reason and adds nothing', asyn
     .not.toBeInTheDocument();
   expect(chartOf(await readDocument(studio))?.annotations ?? []).toEqual([]);
 });
-test.each([
-  'press',
-  'Enter',
-] as const)('selecting a row by %s changes the settings and selection', async (action) => {
-  const studio = await renderStudio({ hash, project: annotatedProject() });
-  await expect.element(sectionHead(studio, 'Annotations 2')).toBeVisible();
-  await annotationRow(studio, 'Peak').click();
-  await expect.element(annotationRow(studio, 'Peak')).toHaveAttribute('aria-selected', 'true');
-  const later = annotationRow(studio, 'Later');
-  if (action === 'press') await later.click();
-  else {
-    (await later.findElement()).focus();
-    await studio.userEvent.keyboard('{Enter}');
-  }
-  await expect.element(later).toHaveAttribute('aria-selected', 'true');
-  await expect.element(annotationRow(studio, 'Peak')).toHaveAttribute('aria-selected', 'false');
-  await expect
-    .element(studio.getByRole('textbox', { name: 'Text', exact: true }))
-    .toHaveValue('Later');
-});
+test.each(['press', 'Enter'] as const)(
+  'selecting a row by %s changes the settings and selection',
+  async (action) => {
+    const studio = await renderStudio({ hash, project: annotatedProject() });
+    await expect.element(sectionHead(studio, 'Annotations 2')).toBeVisible();
+    await annotationRow(studio, 'Peak').click();
+    await expect.element(annotationRow(studio, 'Peak')).toHaveAttribute('aria-selected', 'true');
+    const later = annotationRow(studio, 'Later');
+    if (action === 'press') await later.click();
+    else {
+      (await later.findElement()).focus();
+      await studio.userEvent.keyboard('{Enter}');
+    }
+    await expect.element(later).toHaveAttribute('aria-selected', 'true');
+    await expect.element(annotationRow(studio, 'Peak')).toHaveAttribute('aria-selected', 'false');
+    await expect
+      .element(studio.getByRole('textbox', { name: 'Text', exact: true }))
+      .toHaveValue('Later');
+  },
+);
 test('editing Anchored at moves the full note and bad input keeps its anchor', async () => {
   const project = annotatedProject();
   const studio = await renderStudio({ hash, project });

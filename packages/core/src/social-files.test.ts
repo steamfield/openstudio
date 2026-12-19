@@ -29,8 +29,9 @@ it('limits multibyte stems without splitting characters in a direct download', (
 });
 
 const all = [...SOCIAL_TARGETS, newsletter(1, 'A'), newsletter(2, 'B'), newsletter(3, 'C')];
-it.each(
-  [[], ['missing'], [all[0].id, all[0].id], all.map((t) => t.id)].map((ids) => ({ ids })),
-)('refuses invalid file selections $ids', ({ ids }) => {
-  expect(() => socialFiles('Rates', all, ids)).toThrow(ProjectFormatError);
-});
+it.each([[], ['missing'], [all[0].id, all[0].id], all.map((t) => t.id)].map((ids) => ({ ids })))(
+  'refuses invalid file selections $ids',
+  ({ ids }) => {
+    expect(() => socialFiles('Rates', all, ids)).toThrow(ProjectFormatError);
+  },
+);

@@ -228,20 +228,15 @@ it('reports a bound zero limit as zero rows', () => {
   });
 });
 
-it.each([
-  -1,
-  1.5,
-  '10',
-  null,
-  true,
-  Number.POSITIVE_INFINITY,
-  Number.NaN,
-])('omits a bound limit that is not a finite non-negative integer: %s', (value) => {
-  expect(outlineQuery('SELECT * FROM fred/gdp LIMIT ?', [value])).toEqual({
-    ...EMPTY,
-    sources: ['fred/gdp'],
-  });
-});
+it.each([-1, 1.5, '10', null, true, Number.POSITIVE_INFINITY, Number.NaN])(
+  'omits a bound limit that is not a finite non-negative integer: %s',
+  (value) => {
+    expect(outlineQuery('SELECT * FROM fred/gdp LIMIT ?', [value])).toEqual({
+      ...EMPTY,
+      sources: ['fred/gdp'],
+    });
+  },
+);
 
 describe('outlining unusual queries', () => {
   it('keeps the AND of a BETWEEN inside its filter and splits the next one', () => {

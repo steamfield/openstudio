@@ -63,8 +63,7 @@ export interface HostTool {
 
 /** Outcome returned by the caller's operation runner for one chart edit tool call. */
 export type ApplyOutcome =
-  | { ok: true; label: string; notice?: string; ref?: string }
-  | { ok: false; message: string };
+  { ok: true; label: string; notice?: string; ref?: string } | { ok: false; message: string };
 
 /** Incremental event emitted to the UI or runner while a reply is in progress. */
 export type ReplyEvent =
@@ -230,8 +229,7 @@ type StreamTurnOutcome =
   | { status: 'ended'; ending: ReplyEnding; streamed?: boolean };
 
 type TurnToolsOutcome =
-  | { status: 'continue'; results: ToolResult[] }
-  | { status: 'ended'; ending: ReplyEnding };
+  { status: 'continue'; results: ToolResult[] } | { status: 'ended'; ending: ReplyEnding };
 
 /** The model's advertised ceiling when it is a usable lower bound, otherwise the shared one. */
 function outputTokenLimit(advertised: number | undefined): number {

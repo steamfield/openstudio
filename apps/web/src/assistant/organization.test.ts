@@ -100,83 +100,78 @@ it.each([
   });
 });
 
-it.each([
-  'null',
-  'throw',
-  'forbidden',
-  'twice',
-  'empty',
-  'non-JSON',
-  'abort',
-])('handles a %s token refresh without changing the original refusal', async (kind) => {
-  const calls: {
-    token: string | null;
-    method: string | undefined;
-    signal: AbortSignal | null | undefined;
-  }[] = [];
-  const controller = new AbortController();
-  const first =
-    kind === 'empty'
-      ? new Response(null, { status: 403 })
-      : kind === 'non-JSON'
-        ? new Response('no', { status: 403 })
-        : Response.json(
-            {
-              error: {
-                code: kind === 'forbidden' ? 'forbidden' : 'csrf',
-                message: 'This page is out of date. Reload it and try again.',
+it.each(['null', 'throw', 'forbidden', 'twice', 'empty', 'non-JSON', 'abort'])(
+  'handles a %s token refresh without changing the original refusal',
+  async (kind) => {
+    const calls: {
+      token: string | null;
+      method: string | undefined;
+      signal: AbortSignal | null | undefined;
+    }[] = [];
+    const controller = new AbortController();
+    const first =
+      kind === 'empty'
+        ? new Response(null, { status: 403 })
+        : kind === 'non-JSON'
+          ? new Response('no', { status: 403 })
+          : Response.json(
+              {
+                error: {
+                  code: kind === 'forbidden' ? 'forbidden' : 'csrf',
+                  message: 'This page is out of date. Reload it and try again.',
+                },
               },
-            },
-            { status: 403 },
-          );
-  let refreshes = 0;
-  const transport = createOrganizationTransport(
-    {
-      currentToken: () => 'old',
-      async refreshToken() {
-        refreshes += 1;
-        if (kind === 'throw') throw new Error('Refresh failed');
-        if (kind === 'abort') {
-          controller.abort();
-          controller.signal.throwIfAborted();
-        }
-        return kind === 'null' ? null : 'new';
+              { status: 403 },
+            );
+    let refreshes = 0;
+    const transport = createOrganizationTransport(
+      {
+        currentToken: () => 'old',
+        async refreshToken() {
+          refreshes += 1;
+          if (kind === 'throw') throw new Error('Refresh failed');
+          if (kind === 'abort') {
+            controller.abort();
+            controller.signal.throwIfAborted();
+          }
+          return kind === 'null' ? null : 'new';
+        },
       },
-    },
-    async (_input, init) => {
-      calls.push({
-        token: new Headers(init?.headers).get('X-OpenStudio-Token'),
-        method: init?.method,
-        signal: init?.signal,
-      });
-      return calls.length === 1
-        ? first
-        : new Response(null, { status: kind === 'twice' ? 403 : 200 });
-    },
-  );
-  if (kind === 'abort')
-    await expect(transport.get('/assistant', controller.signal)).rejects.toMatchObject({
-      name: 'AbortError',
-    });
-  else {
-    const originalBody = await first.clone().text();
-    const response = await transport.get('/assistant', controller.signal);
-    expect([response.status, await response.text()]).toEqual(
-      kind === 'null' || kind === 'throw' || kind === 'forbidden'
-        ? [403, originalBody]
-        : [kind === 'twice' ? 403 : 200, ''],
+      async (_input, init) => {
+        calls.push({
+          token: new Headers(init?.headers).get('X-OpenStudio-Token'),
+          method: init?.method,
+          signal: init?.signal,
+        });
+        return calls.length === 1
+          ? first
+          : new Response(null, { status: kind === 'twice' ? 403 : 200 });
+      },
     );
-  }
-  expect(refreshes).toBe(kind === 'forbidden' ? 0 : 1);
-  expect(
-    calls.map(({ token, method, signal }) => ({ token, method, aborted: signal?.aborted })),
-  ).toEqual([
-    { token: 'old', method: 'GET', aborted: kind === 'abort' },
-    ...(['twice', 'empty', 'non-JSON'].includes(kind)
-      ? [{ token: 'new', method: 'GET', aborted: false }]
-      : []),
-  ]);
-});
+    if (kind === 'abort')
+      await expect(transport.get('/assistant', controller.signal)).rejects.toMatchObject({
+        name: 'AbortError',
+      });
+    else {
+      const originalBody = await first.clone().text();
+      const response = await transport.get('/assistant', controller.signal);
+      expect([response.status, await response.text()]).toEqual(
+        kind === 'null' || kind === 'throw' || kind === 'forbidden'
+          ? [403, originalBody]
+          : [kind === 'twice' ? 403 : 200, ''],
+      );
+    }
+    expect(refreshes).toBe(kind === 'forbidden' ? 0 : 1);
+    expect(
+      calls.map(({ token, method, signal }) => ({ token, method, aborted: signal?.aborted })),
+    ).toEqual([
+      { token: 'old', method: 'GET', aborted: kind === 'abort' },
+      ...(['twice', 'empty', 'non-JSON'].includes(kind)
+        ? [{ token: 'new', method: 'GET', aborted: false }]
+        : []),
+    ]);
+  },
+);
 
 it('propagates transport network failures and aborts while reading settings and usage', async () => {
   const controller = new AbortController();

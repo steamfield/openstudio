@@ -28,40 +28,40 @@ test.each(['modern', 'legacy'] as const)('%s checks the complete revenue report'
   }
 });
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s computes prepared rows without changing the chart', async (era) => {
-  const { client, context, store } = await mcpClient({ era });
-  try {
-    const filtered = applyOperation(
-      fixture('revenue'),
-      {
-        name: 'recipe.setFilter',
-        input: { match: 'all', conditions: [{ column: 'revenue', op: 'gte', value: '300' }] },
-      },
-      context,
-    );
-    if (!filtered.ok) throw new Error(filtered.message);
-    const project = filtered.project;
-    await saveChart(context, 'revenue', project, { expectedRevision: null });
-    const before = await store.get('revenue');
-    const input = {
-      transforms: [{ filter: { field: 'company', equal: 'Amazon' } }],
-      columns: ['year', 'revenue'],
-    };
-    const expected = computeRows(project, input, { sendRows: true });
-    const result = await client.callTool({
-      name: 'compute_rows',
-      arguments: { id: 'revenue', ...input },
-    });
-    expect(result.isError).not.toBe(true);
-    expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(expected) }]);
-    expect(await store.get('revenue')).toEqual(before);
-  } finally {
-    await client.close();
-  }
-});
+test.each(['modern', 'legacy'] as const)(
+  '%s computes prepared rows without changing the chart',
+  async (era) => {
+    const { client, context, store } = await mcpClient({ era });
+    try {
+      const filtered = applyOperation(
+        fixture('revenue'),
+        {
+          name: 'recipe.setFilter',
+          input: { match: 'all', conditions: [{ column: 'revenue', op: 'gte', value: '300' }] },
+        },
+        context,
+      );
+      if (!filtered.ok) throw new Error(filtered.message);
+      const project = filtered.project;
+      await saveChart(context, 'revenue', project, { expectedRevision: null });
+      const before = await store.get('revenue');
+      const input = {
+        transforms: [{ filter: { field: 'company', equal: 'Amazon' } }],
+        columns: ['year', 'revenue'],
+      };
+      const expected = computeRows(project, input, { sendRows: true });
+      const result = await client.callTool({
+        name: 'compute_rows',
+        arguments: { id: 'revenue', ...input },
+      });
+      expect(result.isError).not.toBe(true);
+      expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(expected) }]);
+      expect(await store.get('revenue')).toEqual(before);
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 test('compute_rows refuses an invalid field', async () => {
   const { client, context } = await mcpClient({ era: 'modern' });
@@ -86,32 +86,32 @@ test('compute_rows refuses an invalid field', async () => {
   }
 });
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s lists the complete exposed operation set and filters by area', async (era) => {
-  const { assistantTools } = await import('@openstudio/core/assistant/tools');
-  const { client } = await mcpClient({ era });
-  try {
-    for (const area of [undefined, 'axis']) {
-      const expected = assistantTools()
-        .filter((item) => area === undefined || item.operation.startsWith(`${area}.`))
-        .map(({ operation, description, input }) => ({
-          name: operation,
-          description,
-          inputSchema: input,
-        }));
-      const result = await client.callTool({
-        name: 'list_operations',
-        arguments: area ? { area } : {},
-      });
-      expect(result.isError).not.toBe(true);
-      expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(expected) }]);
+test.each(['modern', 'legacy'] as const)(
+  '%s lists the complete exposed operation set and filters by area',
+  async (era) => {
+    const { assistantTools } = await import('@openstudio/core/assistant/tools');
+    const { client } = await mcpClient({ era });
+    try {
+      for (const area of [undefined, 'axis']) {
+        const expected = assistantTools()
+          .filter((item) => area === undefined || item.operation.startsWith(`${area}.`))
+          .map(({ operation, description, input }) => ({
+            name: operation,
+            description,
+            inputSchema: input,
+          }));
+        const result = await client.callTool({
+          name: 'list_operations',
+          arguments: area ? { area } : {},
+        });
+        expect(result.isError).not.toBe(true);
+        expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(expected) }]);
+      }
+    } finally {
+      await client.close();
     }
-  } finally {
-    await client.close();
-  }
-});
+  },
+);
 
 test('compute_rows names the invalid transform operand', async () => {
   const { parseComputeInput } = await import('@openstudio/core/assistant/compute');
@@ -163,111 +163,117 @@ test.each([
   ['modern', 'axes', 'axes'],
   ['legacy', 'axes', 'axes'],
   ['modern', 'x'.repeat(100_000), `${'x'.repeat(80)}…`],
-] as const)('%s list_operations refuses an unknown area with a bounded name and every area', async (era, area, shown) => {
-  const { client, records } = await mcpClient({ era });
-  try {
-    const result = await client.callTool({ name: 'list_operations', arguments: { area } });
-    expect(clean(result)).toEqual({
-      ...textResult(
-        `Input validation error: Invalid arguments for tool list_operations: area: No operations in area “${shown}”. Areas: ${AREAS}.`,
-      ),
-      isError: true,
-    });
-    expect(records.filter((record) => record.event === 'mcp.tool').map((r) => r.outcome)).toEqual([
-      'rejected',
-    ]);
-  } finally {
-    await client.close();
-  }
-});
+] as const)(
+  '%s list_operations refuses an unknown area with a bounded name and every area',
+  async (era, area, shown) => {
+    const { client, records } = await mcpClient({ era });
+    try {
+      const result = await client.callTool({ name: 'list_operations', arguments: { area } });
+      expect(clean(result)).toEqual({
+        ...textResult(
+          `Input validation error: Invalid arguments for tool list_operations: area: No operations in area “${shown}”. Areas: ${AREAS}.`,
+        ),
+        isError: true,
+      });
+      expect(records.filter((record) => record.event === 'mcp.tool').map((r) => r.outcome)).toEqual(
+        ['rejected'],
+      );
+    } finally {
+      await client.close();
+    }
+  },
+);
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s the text area lists the source credit operations in one lookup', async (era) => {
-  const { client } = await mcpClient({ era });
-  try {
-    const result = await client.callTool({ name: 'list_operations', arguments: { area: 'text' } });
-    expect(result.isError).not.toBe(true);
-    expect(
-      (JSON.parse(textOf(result)) as { name: string; description: string }[]).map(
-        ({ name, description }) => ({ name, description }),
-      ),
-    ).toEqual([
-      {
-        name: 'text.set',
-        description:
-          'Set the title, subtitle (description), source, byline or footer (notes) text. Empty text clears the selected text.',
-      },
-      {
-        name: 'text.setAltText',
-        description:
-          'Set the accessible description of the visualization. Empty or whitespace-only text restores automatic alt text.',
-      },
-      {
-        name: 'text.setSourceLink',
-        description:
-          'Link the existing source name to an http:// or https:// URL; adding a link is refused when there is no source name yet. Empty or whitespace-only href removes the link and keeps the source name.',
-      },
-    ]);
-  } finally {
-    await client.close();
-  }
-});
+test.each(['modern', 'legacy'] as const)(
+  '%s the text area lists the source credit operations in one lookup',
+  async (era) => {
+    const { client } = await mcpClient({ era });
+    try {
+      const result = await client.callTool({
+        name: 'list_operations',
+        arguments: { area: 'text' },
+      });
+      expect(result.isError).not.toBe(true);
+      expect(
+        (JSON.parse(textOf(result)) as { name: string; description: string }[]).map(
+          ({ name, description }) => ({ name, description }),
+        ),
+      ).toEqual([
+        {
+          name: 'text.set',
+          description:
+            'Set the title, subtitle (description), source, byline or footer (notes) text. Empty text clears the selected text.',
+        },
+        {
+          name: 'text.setAltText',
+          description:
+            'Set the accessible description of the visualization. Empty or whitespace-only text restores automatic alt text.',
+        },
+        {
+          name: 'text.setSourceLink',
+          description:
+            'Link the existing source name to an http:// or https:// URL; adding a link is refused when there is no source name yet. Empty or whitespace-only href removes the link and keeps the source name.',
+        },
+      ]);
+    } finally {
+      await client.close();
+    }
+  },
+);
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s a pinned check refuses stale revisions even after restoring the original draft', async (era) => {
-  const { client, context } = await mcpClient({ era });
-  try {
-    const project = fixture('revenue');
-    const id = 'revenue';
-    const check = async (revision: number) =>
-      clean(await client.callTool({ name: 'check_chart', arguments: { id, revision } }));
-    await saveChart(context, id, project, { expectedRevision: null });
-    const change = applyOperation(
-      project,
-      { name: 'document.rename', input: { title: 'Draft B' } },
-      context,
-    );
-    if (!change.ok) throw Error(change.message);
-    await saveChart(context, id, change.project, { expectedRevision: 1 });
-    const stale = {
-      ...textResult('The chart has changed. Read it again with read_chart.'),
-      isError: true,
-    };
-    expect(await check(1)).toEqual(stale);
-    await saveChart(context, id, project, { expectedRevision: 2 });
-    expect(await check(1)).toEqual(stale);
-    expect(await check(3)).toEqual(
-      textResult(
-        'Chart: revenue',
-        'Revision: 3',
-        formatReport(renderReport(project, reportSizes(project))),
-      ),
-    );
-  } finally {
-    await client.close();
-  }
-});
+test.each(['modern', 'legacy'] as const)(
+  '%s a pinned check refuses stale revisions even after restoring the original draft',
+  async (era) => {
+    const { client, context } = await mcpClient({ era });
+    try {
+      const project = fixture('revenue');
+      const id = 'revenue';
+      const check = async (revision: number) =>
+        clean(await client.callTool({ name: 'check_chart', arguments: { id, revision } }));
+      await saveChart(context, id, project, { expectedRevision: null });
+      const change = applyOperation(
+        project,
+        { name: 'document.rename', input: { title: 'Draft B' } },
+        context,
+      );
+      if (!change.ok) throw Error(change.message);
+      await saveChart(context, id, change.project, { expectedRevision: 1 });
+      const stale = {
+        ...textResult('The chart has changed. Read it again with read_chart.'),
+        isError: true,
+      };
+      expect(await check(1)).toEqual(stale);
+      await saveChart(context, id, project, { expectedRevision: 2 });
+      expect(await check(1)).toEqual(stale);
+      expect(await check(3)).toEqual(
+        textResult(
+          'Chart: revenue',
+          'Revision: 3',
+          formatReport(renderReport(project, reportSizes(project))),
+        ),
+      );
+    } finally {
+      await client.close();
+    }
+  },
+);
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s a revision alone cannot pin whichever chart is visible', async (era) => {
-  const { client } = await mcpClient({ era });
-  try {
-    expect(
-      clean(await client.callTool({ name: 'check_chart', arguments: { revision: 1 } })),
-    ).toEqual({
-      ...textResult('Supply the chart id and revision from read_chart.'),
-      isError: true,
-    });
-  } finally {
-    await client.close();
-  }
-});
+test.each(['modern', 'legacy'] as const)(
+  '%s a revision alone cannot pin whichever chart is visible',
+  async (era) => {
+    const { client } = await mcpClient({ era });
+    try {
+      expect(
+        clean(await client.callTool({ name: 'check_chart', arguments: { revision: 1 } })),
+      ).toEqual({
+        ...textResult('Supply the chart id and revision from read_chart.'),
+        isError: true,
+      });
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 const oldRows =
   'Showing previous data. Filter needs Region. Repair the recipe before using these rows.';
@@ -427,40 +433,45 @@ test('sequence discovery names the required fields and the entrance alternative'
   }
 });
 
-test.each([
-  'modern',
-  'legacy',
-] as const)('%s previews a sampled line without changing the source', async (era) => {
-  const { client, context, store } = await mcpClient({ era });
-  try {
-    await saveChart(context, 'visits', newChartFromText('Month,Visits\n1,1\n2,4\n3,2\n4,3\n5,5'), {
-      expectedRevision: null,
-    });
-    const before = await store.get('visits');
-    const result = await client.callTool({
-      name: 'compute_rows',
-      arguments: {
-        id: 'visits',
-        transforms: [{ downsample: { points: 3, x: 'Month', y: 'Visits' } }],
-        columns: ['Month', 'Visits'],
-      },
-    });
-    expect(clean(result)).toEqual(
-      textResult(
-        JSON.stringify({
+test.each(['modern', 'legacy'] as const)(
+  '%s previews a sampled line without changing the source',
+  async (era) => {
+    const { client, context, store } = await mcpClient({ era });
+    try {
+      await saveChart(
+        context,
+        'visits',
+        newChartFromText('Month,Visits\n1,1\n2,4\n3,2\n4,3\n5,5'),
+        {
+          expectedRevision: null,
+        },
+      );
+      const before = await store.get('visits');
+      const result = await client.callTool({
+        name: 'compute_rows',
+        arguments: {
+          id: 'visits',
+          transforms: [{ downsample: { points: 3, x: 'Month', y: 'Visits' } }],
           columns: ['Month', 'Visits'],
-          rows: [
-            { Month: 1, Visits: 1 },
-            { Month: 2, Visits: 4 },
-            { Month: 5, Visits: 5 },
-          ],
-          totalRows: 3,
-          truncated: false,
-        }),
-      ),
-    );
-    expect(await store.get('visits')).toEqual(before);
-  } finally {
-    await client.close();
-  }
-});
+        },
+      });
+      expect(clean(result)).toEqual(
+        textResult(
+          JSON.stringify({
+            columns: ['Month', 'Visits'],
+            rows: [
+              { Month: 1, Visits: 1 },
+              { Month: 2, Visits: 4 },
+              { Month: 5, Visits: 5 },
+            ],
+            totalRows: 3,
+            truncated: false,
+          }),
+        ),
+      );
+      expect(await store.get('visits')).toEqual(before);
+    } finally {
+      await client.close();
+    }
+  },
+);

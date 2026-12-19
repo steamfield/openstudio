@@ -85,63 +85,62 @@ test.each([
 test.each([
   { name: 'on desktop', width: 1280, height: 900 },
   { name: 'at the Phone preview', width: 1280, height: 900 },
-])('table search keeps keyboard focus through filtering and preview resize $name', async ({
-  name,
-  width,
-  height,
-}) => {
-  const studio = await renderStudio({ hash: '#/data', viewport: { width, height } });
-  await pressSample(studio, 'The details matter');
-  const chart = preview(studio);
-  if (name === 'at the Phone preview') {
-    await studio
-      .getByRole('radiogroup', { name: 'Preview width' })
-      .getByText('Phone', { exact: true })
-      .click();
-    await expect.poll(() => chart.element().clientWidth).toBe(320);
-  }
-  const search = chart.getByRole('searchbox', { name: 'Search table' });
-  const result = chart.getByRole('row', { name: /^MSFT\b/ });
-  const grid = chart.getByRole('grid');
-  await expect.element(search).toBeVisible();
-
-  const chartElement = await chart.findElement();
-  const initialHeight = chartElement.clientHeight;
-  let currentHeight = initialHeight;
-  const resize = new ResizeObserver(() => {
-    currentHeight = chartElement.clientHeight;
-  });
-  resize.observe(chartElement);
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  try {
-    await search.fill('MSFT');
-    await vi.runOnlyPendingTimersAsync();
-    await expect.element(result).toBeVisible();
-    expect(grid.getByRole('row').elements()).toHaveLength(2);
+])(
+  'table search keeps keyboard focus through filtering and preview resize $name',
+  async ({ name, width, height }) => {
+    const studio = await renderStudio({ hash: '#/data', viewport: { width, height } });
+    await pressSample(studio, 'The details matter');
+    const chart = preview(studio);
     if (name === 'at the Phone preview') {
-      await expect
-        .element(result.getByLabelText('More details for MSFT', { exact: true }))
-        .toBeVisible();
+      await studio
+        .getByRole('radiogroup', { name: 'Preview width' })
+        .getByText('Phone', { exact: true })
+        .click();
+      await expect.poll(() => chart.element().clientWidth).toBe(320);
     }
-    const filteredSearch = await search.findElement();
+    const search = chart.getByRole('searchbox', { name: 'Search table' });
+    const result = chart.getByRole('row', { name: /^MSFT\b/ });
+    const grid = chart.getByRole('grid');
+    await expect.element(search).toBeVisible();
 
-    // Commit a new width by returning focus to search, so a real resize must preserve it.
-    await expect.poll(() => currentHeight).toBeLessThan(initialHeight);
-    await studio
-      .getByRole('textbox', { name: 'Width in pixels' })
-      .fill(name === 'at the Phone preview' ? '360' : '680');
-    await search.click();
-    await vi.runAllTimersAsync();
-    await expect
-      .poll(() => filteredSearch.isConnected, {
-        message: 'The resize should redraw the filtered table',
-      })
-      .toBe(false);
-    await expect.element(search).toHaveFocus();
-    await studio.userEvent.keyboard('{Backspace}');
-    await expect.element(search).toHaveValue('MSF');
-  } finally {
-    vi.useRealTimers();
-    resize.disconnect();
-  }
-});
+    const chartElement = await chart.findElement();
+    const initialHeight = chartElement.clientHeight;
+    let currentHeight = initialHeight;
+    const resize = new ResizeObserver(() => {
+      currentHeight = chartElement.clientHeight;
+    });
+    resize.observe(chartElement);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await search.fill('MSFT');
+      await vi.runOnlyPendingTimersAsync();
+      await expect.element(result).toBeVisible();
+      expect(grid.getByRole('row').elements()).toHaveLength(2);
+      if (name === 'at the Phone preview') {
+        await expect
+          .element(result.getByLabelText('More details for MSFT', { exact: true }))
+          .toBeVisible();
+      }
+      const filteredSearch = await search.findElement();
+
+      // Commit a new width by returning focus to search, so a real resize must preserve it.
+      await expect.poll(() => currentHeight).toBeLessThan(initialHeight);
+      await studio
+        .getByRole('textbox', { name: 'Width in pixels' })
+        .fill(name === 'at the Phone preview' ? '360' : '680');
+      await search.click();
+      await vi.runAllTimersAsync();
+      await expect
+        .poll(() => filteredSearch.isConnected, {
+          message: 'The resize should redraw the filtered table',
+        })
+        .toBe(false);
+      await expect.element(search).toHaveFocus();
+      await studio.userEvent.keyboard('{Backspace}');
+      await expect.element(search).toHaveValue('MSF');
+    } finally {
+      vi.useRealTimers();
+      resize.disconnect();
+    }
+  },
+);
