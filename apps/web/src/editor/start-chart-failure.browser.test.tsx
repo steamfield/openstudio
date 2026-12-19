@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 import { documentTrigger } from '../test/document-menu';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
+import { pressSample } from '../test/visualize-step';
 
 const FULL_MESSAGE =
   'The chart was not created. This browser is out of space; download a project or delete charts.';
@@ -13,7 +14,7 @@ test('a sample that cannot be created shows one notice with the next step', asyn
   const original = location.hash;
   failChartWrites();
 
-  await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
+  await pressSample(studio, 'A clear comparison');
 
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   await expect.element(notice.getByRole('alert')).toHaveTextContent(FULL_MESSAGE);

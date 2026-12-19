@@ -120,6 +120,29 @@ export function describeChartStore(
       expect(await store.get(meta.id)).toEqual({ meta, body });
     });
 
+    it('keeps the image sharing switch through chart and assistant writes, and saves off as absent', async () => {
+      const store = await createStore();
+      const on: AssistantRecord = {
+        sendRows: false,
+        sendImages: true,
+        transcript: { entries: [] },
+      };
+      const meta = await store.put({ ...chartFixture(), assistant: on });
+      expect(await store.getAssistant(meta.id)).toEqual(on);
+      await store.put({ ...chartFixture(), assistant: undefined });
+      expect(await store.getAssistant(meta.id)).toEqual(on);
+      await store.putAssistant(meta.id, {
+        sendRows: true,
+        sendImages: false,
+        transcript: { entries: [] },
+      });
+      const off = await store.getAssistant(meta.id);
+      expect([off, off !== null && 'sendImages' in off]).toEqual([
+        { sendRows: true, transcript: { entries: [] } },
+        false,
+      ]);
+    });
+
     it('writes assistant state separately without advancing the chart revision and purges it with the chart', async () => {
       const store = await createStore();
       const record = chartFixture();

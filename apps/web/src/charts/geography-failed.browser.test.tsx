@@ -104,6 +104,7 @@ test('Publish for an unattached map says the export refusal once, in Embed, with
   const log = vi.spyOn(console, 'error');
   const project = unattachedMap('world-countries', 'Country', [{ Country: 'Japan', Rate: 2.6 }]);
   const studio = await renderStudio({ project, hash: '#/publish' });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const embed = studio.getByRole('group', { name: 'Embed', exact: true });
   const download = embed.getByRole('button', { name: 'Download embed', exact: true });
   await expect.element(download).toHaveAccessibleDescription(EXPORT_REFUSED);
@@ -112,7 +113,7 @@ test('Publish for an unattached map says the export refusal once, in Embed, with
     .toHaveTextContent("The map hasn't loaded yet.Press Try again on the map, then export.");
   await expect.element(embed.getByRole('region', { name: 'Embed code' })).not.toBeInTheDocument();
   const image = studio.getByRole('group', { name: 'Image', exact: true });
-  const exportImage = image.getByRole('button', { name: 'Export image', exact: true });
+  const exportImage = studio.getByRole('button', { name: 'Export image', exact: true });
   await expect.element(exportImage).toBeEnabled();
   await expect
     .element(studio.getByRole('region', { name: 'Notification' }))

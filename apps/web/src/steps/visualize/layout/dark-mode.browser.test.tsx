@@ -148,6 +148,7 @@ test('download embed carries dark mode and renders a matching fallback', async (
   const files = captureProjectDownloadBytes();
   const download = async (index: number) => {
     await goToStep(studio, 'Publish');
+    await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
     await studio.getByRole('button', { name: 'Download embed' }).click();
     await expect.poll(() => files.length, RENDERED_DOWNLOAD).toBe(index + 1);
     const folder = unzipSync(await files[index].bytes);

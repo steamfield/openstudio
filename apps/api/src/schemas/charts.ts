@@ -44,6 +44,7 @@ export type ChartMetaSchemaMatches = Assert<
 export const AssistantRecordSchema = z
   .object({
     sendRows: z.boolean(),
+    sendImages: z.boolean().optional(),
     transcript: z.object({
       entries: z.array(
         z.discriminatedUnion('role', [

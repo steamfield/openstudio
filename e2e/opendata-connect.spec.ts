@@ -168,6 +168,8 @@ test.describe('Same-tab redirect boundary: external connect page, built callback
     const credit = { text: 'HUD', href: url };
     expect(project.spec.chrome.source).toEqual(credit);
     expect(await textOf(await exportAs(page, 'csv'))).toBe('State,Rent\nIllinois,1200\nIowa,900');
+    await page.getByRole('link', { name: /^Publish/ }).click();
+    await page.getByRole('button', { name: 'Go to Embed', exact: true }).click();
     const { files, slug } = await folderOf(await downloadOf(page, () =>
       page.getByRole('button', { name: 'Download embed', exact: true }).click(),
     ));

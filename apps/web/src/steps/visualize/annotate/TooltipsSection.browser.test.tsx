@@ -4,7 +4,7 @@ import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { chartOf } from '@openstudio/core/spec-kind';
 import { expect, test } from 'vitest';
-import { goToStep, goToTab } from '../../../test/data-step';
+import { goToTab, openPublishedData } from '../../../test/data-step';
 import { mountPublishedChart } from '../../../test/published-chart';
 import { renderStudio } from '../../../test/studio';
 import { readDocument, type Studio, sectionHead } from '../../../test/visualize-step';
@@ -114,13 +114,14 @@ test('adding Note to tooltips changes the full published-data sentence', async (
     data: revenueSpec.data.map((row) => ({ ...row, Note: 'Editorial context' })),
   });
   const studio = await renderStudio({ hash: '#/publish', project });
+  await openPublishedData(studio);
   const sentence =
     'What leaves with the chart: the year, revenue and company columns, 30 rows. The Note column stays in this project.';
   await expect.element(studio.getByText(sentence, { exact: true })).toBeVisible();
   await goToTab(studio, 'Annotate');
   await sectionHead(studio, 'Tooltips Default').click();
   await addColumn(studio, 'Note');
-  await goToStep(studio, 'Publish');
+  await openPublishedData(studio);
   await expect.element(studio.getByText(sentence, { exact: true })).not.toBeInTheDocument();
   await expect
     .element(

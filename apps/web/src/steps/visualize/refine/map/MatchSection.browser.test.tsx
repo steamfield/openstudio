@@ -561,6 +561,7 @@ test('Publish takes the author to missing names and duplicate regions and counts
     'State,Applications\nCalifornia,120\nTexs,85\nOhio,40\nOhio,60\nNew York,80\nNevada,35\nFlorida,95',
   );
   const studio = await renderStudio({ project, hash: '#/publish' });
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   const checks = studio.getByRole('region', { name: 'Checks', exact: true });
   await expect
     .element(
@@ -579,6 +580,7 @@ test('Publish takes the author to missing names and duplicate regions and counts
     .element(refine.getByText('7 source rows. 5 regions with values.', { exact: true }))
     .toBeVisible();
   await goToStep(studio, 'Publish');
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await expect
     .element(
       checks.getByText('7 source rows. 6 of 6 names matched. 5 regions with values.', {
@@ -592,6 +594,7 @@ test('Publish takes the author to missing names and duplicate regions and counts
   await expect.element(refine.getByText('Ohio 100', { exact: true })).toBeVisible();
   await refine.getByRole('button', { name: 'Apply', exact: true }).click();
   await goToStep(studio, 'Publish');
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await expect
     .element(
       checks.getByText('7 source rows. 6 of 6 names matched. 6 regions with values.', {
@@ -622,6 +625,7 @@ test('Replacing the source after an alias repair warns when TX and Texas return 
       'Texas and TX match Texas. A region needs one row to show a value. Review Match in Refine.',
     );
   await goToStep(studio, 'Publish');
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await expect
     .element(
       studio
@@ -663,6 +667,7 @@ test('A conflicting summary cannot be applied and Review rows opens the source e
 
 test('Review repeated places focuses the year choice when most regions repeat', async () => {
   const studio = await renderStudio({ project: await statesMap(TABLES.yearly), hash: '#/publish' });
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await studio.getByRole('button', { name: 'Review repeated places', exact: true }).click();
   await expect
     .element(

@@ -18,6 +18,7 @@ async function startChart(page: Page) {
 
 async function downloadEmbed(page: Page) {
   await goToStep(page, 'Publish');
+  await page.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   return folderOf(
     await downloadOf(page, () =>
       page.getByRole('button', { name: 'Download embed', exact: true }).click(),

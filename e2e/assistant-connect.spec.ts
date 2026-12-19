@@ -161,14 +161,14 @@ for (const width of [1100, 1280])
       ).not.toBe(primaryFill);
     if (width === 1280) {
       await page.getByRole('link', { name: /^Publish(, \d+ checks?)?$/, exact: true }).click();
-      const embed = page.getByRole('button', { name: 'Download embed', exact: true });
+      const image = page.getByRole('button', { name: 'Export image', exact: true });
       await expect(signIn).toBeInViewport();
-      expect(await embed.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(
+      expect(await image.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(
         primaryFill,
       );
       await page.getByRole('button', { name: 'Close the assistant', exact: true }).click();
       await expect
-        .poll(() => embed.evaluate((element) => getComputedStyle(element).backgroundColor))
+        .poll(() => image.evaluate((element) => getComputedStyle(element).backgroundColor))
         .toBe(primaryFill);
       await page.getByRole('link', { name: 'Visualize', exact: true }).click();
     } else {

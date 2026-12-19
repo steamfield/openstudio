@@ -54,6 +54,29 @@ test('assistant records stay private, null clears only one member and removing a
   ]);
 });
 
+test('an image sharing switch stays with the member who turned it on', async () => {
+  const f = await fixture();
+  await f.put(f.browsers.ada, chartFixture().body);
+  const path = '/charts/chart-1/assistant';
+  const adaImages = { ...adaRecord, sendImages: true };
+  expect((await f.request(f.browsers.ada, path, assistantPut(adaImages))).status).toBe(204);
+  expect(await (await f.request(f.browsers.bea, path)).json()).toEqual(null);
+  expect((await f.request(f.browsers.bea, path, assistantPut(beaRecord))).status).toBe(204);
+  expect([
+    await (await f.request(f.browsers.ada, path)).json(),
+    await (await f.request(f.browsers.bea, path)).json(),
+  ]).toEqual([adaImages, beaRecord]);
+  const rows = f.deps.db
+    .query<{ chartId: string; userId: string; record: string }, [string]>(
+      'SELECT * FROM chart_assistant ORDER BY userId = ?',
+    )
+    .all(f.bea.id);
+  expect(rows.map((row) => ({ ...row, record: JSON.parse(row.record) }))).toEqual([
+    { chartId: 'chart-1', userId: f.ada.id, record: adaImages },
+    { chartId: 'chart-1', userId: f.bea.id, record: beaRecord },
+  ]);
+});
+
 test('chart record puts use the member row and ignore an existing shared sidecar without reading it', async () => {
   const f = await fixture();
   await mkdir(join(f.folder, '.openstudio/assistant'));

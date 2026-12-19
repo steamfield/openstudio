@@ -20,9 +20,10 @@ import {
 } from '../test/network/models';
 import { candidates, openData } from '../test/one-composer';
 import { renderStudio } from '../test/studio';
-import { sectionHead } from '../test/visualize-step';
+import { readDocument, sectionHead } from '../test/visualize-step';
 import { buildTurnMessage } from './assistant-preview';
 import { forgetKey, keepKey } from './keys/vault';
+import { connect } from './new-chart-suggest.test-support';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 
@@ -586,4 +587,28 @@ it('a text-only table without a local suggestion offers retry and leaves the tab
     .element(section.getByRole('group', { name: 'Suggested charts' }))
     .not.toBeInTheDocument();
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+});
+
+it('Send on the Data shortcut previews chart choices without editing the chart', async () => {
+  const model = stubFindDataModel(candidates());
+  await findDataKeys({ model: false, openData: false });
+  const studio = await renderStudio({ hash: '#/data' });
+  const before = await readDocument(studio);
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await connect(studio);
+  await studio.getByRole('button', { name: 'Close the assistant' }).click();
+  await studio.getByRole('button', { name: 'Ask the assistant to suggest charts' }).click();
+  const next = studio.getByRole('region', { name: 'Next step' });
+  await expect.element(next.getByRole('button', { name: 'Suggest charts' })).toBeEnabled();
+  expect(model.bodies).toEqual([]);
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  const group = studio.getByRole('group', { name: 'Suggested charts' });
+  await expect.element(group.getByRole('button', { name: 'Table', exact: true })).toBeEnabled();
+  expect(
+    group
+      .getByRole('button')
+      .elements()
+      .map((button) => button.textContent),
+  ).toEqual(['ComparisonCompares companies', 'RankingRanks companies', 'TableLists companies']);
+  expect(await readDocument(studio)).toEqual(before);
 });

@@ -9,6 +9,7 @@ import { goToStep } from '../../test/visualize-step';
 const message = 'Alt text is automatic. Write one in Annotate.';
 test('automatic alt text offers Annotate without adding an open check', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   const checks = studio.getByRole('region', { name: 'Checks', exact: true });
   await expect.element(checks.getByText(message, { exact: true })).toBeVisible();
   const row = checks.getByRole('listitem').filter({ hasText: message });
@@ -22,11 +23,13 @@ test('automatic alt text offers Annotate without adding an open check', async ()
   await studio.getByRole('textbox', { name: 'Alt text', exact: true }).fill('Sales over time');
   await studio.userEvent.tab();
   await goToStep(studio, 'Publish');
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await expect.element(checks.getByText(message, { exact: true })).not.toBeInTheDocument();
   await expect.element(checks.getByText('0 open', { exact: true })).toBeVisible();
 });
 test('tables never show automatic alt text advice', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: newProject(ratesTable) });
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await expect
     .element(
       studio

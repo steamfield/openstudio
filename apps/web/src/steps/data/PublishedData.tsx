@@ -1,8 +1,8 @@
-/** Presents the project's published-data policy under Checks. */
+/** Shows what the published CSV includes before the author downloads it. */
 
-import type { Publication, ReaderTable } from '@openstudio/core/publication';
+import { inspectPublication, type ReaderTable } from '@openstudio/core/publication';
 import { columnPhrase, publishedSentence } from '@openstudio/core/shipped-data';
-import { type JSX, type RefObject, useState } from 'react';
+import { type JSX, type RefObject, useMemo, useState } from 'react';
 import type { ExportFailure } from '../../editor/commands/downloads';
 import { splitNoticeMessage } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
@@ -14,15 +14,17 @@ function rowDescription(table: ReaderTable) {
 
 /** States which columns and rows leave with the chart. */
 export function PublishedData({
-  publication,
   dataRef,
 }: {
-  publication?: Publication;
   dataRef: RefObject<HTMLFieldSetElement | null>;
 }): JSX.Element {
-  const { state, downloadData } = useEditor();
-  const disabled = state.exporting || !publication;
+  const { state, downloadData, stalePreparation } = useEditor();
   const project = state.history.present;
+  const publication = useMemo(
+    () => (stalePreparation ? undefined : inspectPublication(project)),
+    [project, stalePreparation],
+  );
+  const disabled = state.exporting || !publication;
   const embed = publication?.embed;
   const separate = embed instanceof Error || embed?.points;
   const sentence = publication && publishedSentence(publication.shipped);
@@ -35,7 +37,7 @@ export function PublishedData({
       ref={dataRef}
       tabIndex={-1}
       aria-label="Published data"
-      className="grid gap-2 p-3 focus-visible:focus-ring-inset"
+      className="grid min-w-0 gap-2 focus-visible:focus-ring-inset"
     >
       {sentence && (
         <p className="type-body wrap-anywhere text-ink-2">

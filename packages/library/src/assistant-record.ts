@@ -9,10 +9,16 @@ import { ProjectFormatError } from '@openstudio/core/errors';
 import type { OperationName } from '@openstudio/core/operations/types';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 
-/** A chart's rows permission and conversation, excluded from portable project output. */
+/** A chart's sharing permissions and conversation, excluded from portable project output. */
 export interface AssistantRecord {
   /** The chart's "Send rows for this chart" switch. */
   sendRows: boolean;
+  /**
+   * The chart's separate switch for sending rendered images and SVG to the model. Present only
+   * when on (the parser drops false), so records saved before the switch existed read as off.
+   * Never holds image bytes.
+   */
+  sendImages?: boolean;
   /** The conversation shown in the assistant panel. */
   transcript: Transcript;
 }
@@ -104,18 +110,22 @@ function entry(value: unknown, index: number): TranscriptEntry {
 }
 
 /**
- * Reads a stored assistant record, settling a reply saved mid-run as stopped.
+ * Reads a stored assistant record, settling a reply saved mid-run as stopped. A `sendImages` of
+ * false is dropped, so an off switch saves the same as a record from before the switch existed.
  * @throws {AssistantRecordError} When a field is missing or malformed, naming the field.
  */
 export function parseAssistantRecord(value: unknown): AssistantRecord {
   const record = object(value, 'record');
   if (typeof record.sendRows !== 'boolean')
     throw new AssistantRecordError('The assistant "sendRows" field must be true or false.');
+  if (record.sendImages !== undefined && typeof record.sendImages !== 'boolean')
+    throw new AssistantRecordError('The assistant "sendImages" field must be true or false.');
   const transcript = object(record.transcript, 'transcript');
   if (!Array.isArray(transcript.entries))
     throw new AssistantRecordError('The assistant "transcript.entries" field must be a list.');
   return {
     sendRows: record.sendRows,
+    ...(record.sendImages === true ? { sendImages: true } : {}),
     transcript: settleTranscript({ entries: Array.from(transcript.entries, entry) }),
   };
 }

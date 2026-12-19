@@ -3,10 +3,10 @@ title: What is sent where
 description: See what your model receives, choose whether to share rows, and check where your key stays.
 section: assistant
 order: 2
-updated: 2026-12-07
+updated: 2026-12-19
 ---
 
-See what leaves your browser before you ask the assistant. Each model request goes straight from your browser to the provider or endpoint you connected. OpenStudio's server is outside that path.
+See what leaves your browser before you ask the assistant. If you connect your own key or endpoint, your browser sends requests directly to that provider, as shown below. If you use a model provided by your workspace, its server forwards requests to the provider.
 
 <svg role="img" aria-labelledby="assistant-flow-title assistant-flow-desc" viewBox="0 0 660 250" xmlns="http://www.w3.org/2000/svg" style={{width: '100%', height: 'auto', color: 'var(--color-ink)'}}>
   <title id="assistant-flow-title">Your browser sends requests directly to your model provider</title>
@@ -20,8 +20,8 @@ See what leaves your browser before you ask the assistant. Each model request go
     <text x="123" y="56" font-weight="600">Your browser</text>
     <text x="123" y="90">Key and chart kept here</text>
     <text x="123" y="126">Words, settings, columns, tools</text>
-    <text x="123" y="160">Rows off by default</text>
-    <text x="123" y="192">Rows on: share chart rows</text>
+    <text x="123" y="160">Rows and images off by default</text>
+    <text x="123" y="192">Choose what to share</text>
     <text x="537" y="56" font-weight="600">Your connected provider</text>
     <text x="537" y="90">Receives model requests</text>
     <text x="537" y="126">Returns replies and tool calls</text>
@@ -45,6 +45,7 @@ Row sharing starts off for each chart. Your request still includes column names,
 | Columns | Names, types and assigned roles, with number ranges, date ranges and up to 50 distinct category values per column. Hidden columns keep their names and types but omit values |
 | Tools | Descriptions of the edits and data checks the model can request |
 | Rows | Omitted until you turn on **Send rows for this chart** |
+| Chart images | Omitted until you turn on **Share images for this chart** and the model requests a rendering |
 
 With rows off, the model can still ask the editor to compute totals and averages. Each returned group must combine at least two rows. The computed results go back to the model, so switching rows off does not hide every figure in your data.
 
@@ -58,11 +59,19 @@ Press **See exactly what is sent** to open the next request in full, as the prov
 
 Finding public data uses a separate path: your question, dataset names and the assistant's queries go to OpenData. Your question, dataset columns and up to 50 preview rows go to the connected model. The chart's row-sharing switch does not control those query previews. Accepting a data plan saves its query and parameters in the editable project, including copies and backups. When you ask the assistant to revise that data, the previous query, dataset names and parameters go to the connected model. See [Find public data](/docs/add-data/find-public-data/).
 
+## Let the assistant see the chart
+
+Open **What is sent** and turn on **Share images for this chart**. The model can ask for a PNG, SVG markup or both. Images and SVG can reveal labels, individual values and table cells even when **Send rows for this chart** is off. If your workspace blocks row sharing, it also blocks chart images.
+
+OpenStudio remembers your choice for this chart until you turn it off. Turning it off stops the current reply. Each rendering goes to the next model request only. The conversation can still contain details the model described.
+
+To check exports, open **Publish**, choose **Social sizes**, check the sizes you need and select **Review sizes with assistant**. Edit the draft before sending. With image sharing on, the assistant can inspect the selected sizes and adjust chart notes and legends separately for each one. You can undo those edits together.
+
 ## Where your key stays
 
 With **Remember on this device** off, the key lives in this tab's memory and disappears when the tab closes. With it on, the browser stores an encrypted copy in separate key storage, alongside the key used to encrypt it. This keeps it out of plain-text storage; code running on the same site can still use it.
 
-**Forget key**, under **Provider, key and cost**, removes the tab's key and its remembered copy. Remembering keys is disabled on shared `github.io` addresses. The key travels to the connected provider for authentication, and OpenStudio's server receives neither it nor your model requests.
+**Forget key**, under **Provider, key and cost**, removes the tab's key and its remembered copy. Remembering keys is disabled on shared `github.io` addresses. Your own key travels directly to the provider for authentication.
 
 The [assistant RFC's data rules](https://github.com/steamfield/openstudio/blob/main/plans/technical/19-ai-assistant.md#what-is-sent) and [key rules](https://github.com/steamfield/openstudio/blob/main/plans/technical/19-ai-assistant.md#keys) describe the design behind these choices.
 

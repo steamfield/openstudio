@@ -14,6 +14,7 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import { App } from '../../app/App';
 import { embedAssetURL } from '../../editor/commands/embed-download';
 import { measureImage, withImage } from '../../editor/commands/image-export';
+import { openPublishedData } from '../../test/data-step';
 import { captureProjectDownloadBytes, RENDERED_DOWNLOAD } from '../../test/document-menu';
 import { pressChoice } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
@@ -58,6 +59,7 @@ for (const kind of ['chart', 'map'] as const) {
   test(`Download embed includes the complete ${kind} folder with every withheld column removed`, async () => {
     const project = newProject(kind === 'chart' ? chart : map);
     const studio = await renderStudio({ hash: '#/publish', project });
+    await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
     const manifest: EmbedManifest = await (await fetch(embedAssetURL('files.json'))).json();
     expect(manifest.files.length).toBeGreaterThan(0);
     const files = await folder(studio);
@@ -156,6 +158,7 @@ test('A table fallback decodes at twice the reference width and reflects all pag
     { chrome: { title: 'Rates & growth' }, pagination: { pageSize: 2 }, search: false },
   );
   const studio = await renderStudio({ hash: '#/publish', project: newProject(table) });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const files = await folder(studio);
   const page = new DOMParser().parseFromString(
     strFromU8(files['rates-growth/index.html']),
@@ -206,6 +209,7 @@ for (const rows of [500, 330]) {
       },
     );
     const studio = await renderStudio({ hash: '#/publish', project: newProject(table) });
+    await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
     const files = await folder(studio);
     expect(readDocument(files).spec).toEqual(table);
     const html = new DOMParser().parseFromString(
@@ -274,6 +278,7 @@ test('An unpublished column the chart reads refuses Download embed and Test loca
     hash: '#/publish',
     project: { ...newProject(chart), published: { columns: ['Year'], getTheData: ['Year'] } },
   });
+  await openPublishedData(studio);
   const published = studio.getByRole('group', { name: 'Published data' });
   await expect
     .element(published.getByText('Publish CSV: Year column, 2 rows.', { exact: true }))
@@ -283,6 +288,8 @@ test('An unpublished column the chart reads refuses Download embed and Test loca
       published.getByText('Embed unavailable. Review the warning in Embed.', { exact: true }),
     )
     .toBeVisible();
+  await studio.getByRole('link', { name: /^Publish/ }).click();
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   await expect
     .element(
       embed(studio).getByText(
@@ -345,6 +352,7 @@ test('A tall unpaginated fallback drops to 1x while keeping its reference CSS wi
     },
   );
   const studio = await renderStudio({ hash: '#/publish', project: newProject(table) });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const files = await folder(studio);
   const png = await createImageBitmap(
     new Blob([new Uint8Array(files['rates-growth/fallback.png'])], { type: 'image/png' }),
@@ -381,6 +389,7 @@ test('A StrictMode remount still downloads with a live chart export session', as
       <App />
     </StrictMode>,
   );
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   await expect.element(download(studio)).toBeEnabled();
   const files = await folder(studio);
   expect(readDocument(files).spec).toEqual(publicChart);

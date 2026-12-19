@@ -1,7 +1,7 @@
 /**
  * Executes one tool call of an assistant reply: chart operations, `compute_rows`, `suggest_text`
- * and `start_candidate` synchronously, find-data host tools awaited, and settles each outcome into
- * the tool result the model gets back or the ending it causes.
+ * and `start_candidate` synchronously, find-data host tools and `render_chart` awaited, and
+ * settles each outcome into the tool result the model gets back or the ending it causes.
  */
 
 import {
@@ -30,8 +30,9 @@ import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import { sequenceRowsRefusal } from '@openstudio/core/assistant/withheld';
 import { type OperationCall, OperationInputError } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
-import type { HostToolOutcome, ReplyEnding, ReplyOptions } from './loop';
+import type { HostTool, HostToolOutcome, ReplyEnding, ReplyOptions } from './loop';
 import type { ToolResult, TurnEvent } from './model-client';
+import { checkRenderOutput } from './render-output';
 
 const MAX_CANDIDATES = 3;
 
@@ -87,6 +88,8 @@ export interface LoopState {
   readonly changes: ReplyChange[];
   /** Candidates opened so far; always 0 in edit mode. */
   candidates: number;
+  /** The model refused image input earlier in this reply, so later PNGs become SVG requests. */
+  imagesRefused: boolean;
   /** Candidates mode: the project when the reply started, which candidate figures are checked against. */
   readonly requestProject?: StudioProject;
 }
@@ -108,6 +111,14 @@ export function isCandidates(options: Pick<ReplyOptions, 'mode'>): boolean {
 /** Whether the reply finds data with the caller's host tools. */
 export function isFindData(options: Pick<ReplyOptions, 'mode'>): boolean {
   return options.mode === 'find-data';
+}
+
+/** The caller's render tool when this reply's mode offers it: only edit and opendata-edit do. */
+export function offeredRenderTool(
+  options: Pick<ReplyOptions, 'mode' | 'renderChart'>,
+): HostTool | undefined {
+  const mode = options.mode ?? 'edit';
+  return mode === 'edit' || mode === 'opendata-edit' ? options.renderChart : undefined;
 }
 
 function formatToolError(toolName: string, message: string): string {
@@ -247,19 +258,20 @@ function executeChartToolCall(
 }
 
 /**
- * Awaits the named host tool's run. An abort while it ran wins over its outcome, so a late
- * result never reaches the model; any other rejection is unexpected and propagates.
+ * Awaits a host tool's run. An abort while it ran wins over its outcome, so a late result never
+ * reaches the model; any other rejection is unexpected and propagates.
+ * @throws {InvalidRenderOutputError} When the outcome carries an unreadable PNG.
  */
 async function runHostToolCall(
+  tool: HostTool | undefined,
   toolCall: ToolCallEvent,
   options: ReplyOptions,
 ): Promise<CallOutcome> {
-  const tool = options.hostTools?.find(({ definition }) => definition.name === toolCall.name);
   if (tool === undefined) return { ok: false, message: UNKNOWN_TOOL_MESSAGE };
   if (typeof toolCall.input === 'string') return invalidJsonFailure();
   try {
     const outcome = await tool.run(toolCall.input, options.signal);
-    return options.signal.aborted ? STOPPED : outcome;
+    return options.signal.aborted ? STOPPED : checkRenderOutput(toolCall.name, outcome);
   } catch (error) {
     if (isAbortError(error, options.signal)) return STOPPED;
     throw error;
@@ -272,9 +284,25 @@ function recordSuccess(state: LoopState, project: StudioProject | null, key: str
   state.successfulCalls.set(project, calls);
 }
 
+/** A drawing left out of a batch can be requested on its own on this same chart. */
+export function retryOmittedRender(state: LoopState, project: StudioProject, call: ToolCallEvent) {
+  state.successfulCalls.get(project)?.delete(callKey(call, null));
+}
+
+function hostToolFor(toolCall: ToolCallEvent, options: ReplyOptions): HostTool | undefined {
+  return options.hostTools?.find(({ definition }) => definition.name === toolCall.name);
+}
+
+function renderToolFor(toolCall: ToolCallEvent, options: ReplyOptions): HostTool | undefined {
+  const tool = offeredRenderTool(options);
+  return tool?.definition.name === toolCall.name ? tool : undefined;
+}
+
 /**
- * Runs one tool call: a host tool in find-data mode, otherwise a chart or auxiliary tool.
+ * Runs one tool call: a host tool in find-data mode, the render tool where it is offered,
+ * otherwise a chart or auxiliary tool.
  * @throws Whatever a host tool rejects with other than the reply's abort.
+ * @throws {InvalidRenderOutputError} When a host tool's success carries an unreadable PNG.
  */
 export async function executeToolCall(
   toolCall: ToolCallEvent,
@@ -286,6 +314,7 @@ export async function executeToolCall(
     isCandidates(options) && toolCall.name !== CANDIDATE_TOOL.name ? state.candidates : null;
   // start_candidate is reply-wide even when the preceding candidate changed its project.
   const project = toolCall.name === CANDIDATE_TOOL.name ? null : options.project();
+  const renderTool = renderToolFor(toolCall, options);
   const key =
     typeof toolCall.input === 'string' || REPEATABLE_READS.has(toolCall.name)
       ? undefined
@@ -294,8 +323,10 @@ export async function executeToolCall(
     return { ok: false, message: REPEATED_CALL_MESSAGE };
   }
   const outcome = isFindData(options)
-    ? await runHostToolCall(toolCall, options)
-    : await executeChartToolCall(toolCall, options, state);
+    ? await runHostToolCall(hostToolFor(toolCall, options), toolCall, options)
+    : renderTool
+      ? await runHostToolCall(renderTool, toolCall, options)
+      : await executeChartToolCall(toolCall, options, state);
   if (key !== undefined && !('stopped' in outcome) && outcome.ok) {
     recordSuccess(state, project, key);
     // Operations return a new project even when nothing changed, so a call that left the
@@ -322,7 +353,8 @@ export function settleToolCall(
   if (outcome.ok) {
     state.refusalsByTool.clear();
     state.consecutiveRefusals = 0;
-    return { id, name, content: outcome.content, isError: false };
+    const png = outcome.pngBase64 === undefined ? {} : { pngBase64: outcome.pngBase64 };
+    return { id, name, content: outcome.content, isError: false, ...png };
   }
   if ('end' in outcome) {
     return { kind: 'hostEnded', tool: name, message: outcome.message, cause: outcome.cause };
@@ -356,6 +388,7 @@ export function createLoopState(options: ReplyOptions, changes: ReplyChange[]): 
     computed: [],
     changes,
     candidates: 0,
+    imagesRefused: false,
     ...(isCandidates(options) ? { requestProject: options.project() } : {}),
   };
 }

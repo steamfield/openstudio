@@ -358,6 +358,7 @@ test('Embed captures list the downloaded ZIP entries and show the real Test loca
 }) => {
   await captureChart(page);
   await goToStep(page, 'Publish');
+  await page.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const download = await downloadOf(page, () =>
     page.getByRole('button', { name: 'Download embed', exact: true }).click(),
   );

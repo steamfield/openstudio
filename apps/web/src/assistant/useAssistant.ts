@@ -1,5 +1,6 @@
 /** Binds the open chart's assistant session to React through `useSyncExternalStore`. */
 
+import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useChartStore } from '../app/StoreProvider';
 import type { CommandDeps } from '../editor/commands/commands';
@@ -47,6 +48,13 @@ export function useAssistant(isOpen = true): { view: AssistantView; session: Ass
           }
         : {}),
       commands,
+      imageRender() {
+        const { themeFonts } = latestEditor.current;
+        const project = commands.getState().history.present;
+        return (
+          themeFonts && { darkMode: exportDarkMode(darkModeOf(project)), fonts: themeFonts.fonts }
+        );
+      },
       record: editor.state.assistant,
       saveRecord(record) {
         latestEditor.current.dispatch({ type: 'assistantRecordChanged', record });

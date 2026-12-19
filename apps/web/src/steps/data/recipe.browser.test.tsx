@@ -24,6 +24,7 @@ import {
 } from '../../test/data-step';
 import { recipeSteps } from '../../test/recipe-controls';
 import { renderStudio } from '../../test/studio';
+import { pressSample } from '../../test/visualize-step';
 
 const REGIONS = 'region,year,value\nNorth,2024,10\nNorth,2025,30\nSouth,2024,20';
 const SPARSE_TABLE = JSON.stringify(
@@ -180,7 +181,7 @@ test('JSON apply and project reopen preserve the recipe and source rows', async 
   const backup = await downloadProject(studio);
   expect(backup.source).toHaveLength(4);
   expect(backup.recipe).toEqual([expect.objectContaining({ kind: 'summarize', op: 'mean' })]);
-  await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
+  await pressSample(studio, 'A clear comparison');
   await expect
     .element(studio.getByRole('button', { name: /^Two countries,.* document menu$/ }))
     .toBeVisible();

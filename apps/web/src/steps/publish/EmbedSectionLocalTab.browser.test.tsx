@@ -9,6 +9,7 @@ import { chart, embed } from './EmbedSection.test-support';
 
 test('Test locally reports a blocked tab inline without a download or failure notice', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const files = captureProjectDownloadBytes();
   const open = vi.spyOn(window, 'open').mockReturnValue(null);
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -37,6 +38,7 @@ test('Test locally draws a malicious cell as data with no injected code and revo
   });
   project.published = { columns: 'chart', getTheData: ['Year'] };
   const studio = await renderStudio({ hash: '#/publish', project });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const tabs: Window[] = [];
   const realOpen = window.open.bind(window);
   const open = vi.spyOn(window, 'open').mockImplementation((...args) => {
@@ -132,6 +134,7 @@ test('Test locally draws a malicious cell as data with no injected code and revo
 
 test('The local CSP refuses inline scripts while the absolute runtime draws', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   let tab: Window | null = null;
   const realOpen = window.open.bind(window);
   const open = vi.spyOn(window, 'open').mockImplementation((...args) => {
@@ -169,6 +172,7 @@ test('Test locally offers the chosen CSV from a blob download link', async () =>
     published: { columns: 'chart' as const, getTheData: ['Year'] },
   };
   const studio = await renderStudio({ hash: '#/publish', project });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   let tab: Window | null = null;
   const realOpen = window.open.bind(window);
   const open = vi.spyOn(window, 'open').mockImplementation((...args) => {

@@ -222,7 +222,7 @@ describe('routes', () => {
       proceed: { name: 'visualize', tab: 'annotate' },
     });
     expect(stepFooter({ name: 'publish' }, true)).toEqual({
-      back: { name: 'visualize', tab: 'layout' },
+      back: null,
       proceed: null,
     });
   });
@@ -253,11 +253,11 @@ describe('routes', () => {
       proceed: { name: 'visualize', tab: 'annotate' },
     });
     expect(stepFooter({ name: 'publish' }, false, true)).toEqual({
-      back: { name: 'visualize', tab: 'layout' },
+      back: null,
       proceed: null,
     });
     expect(stepFooter({ name: 'publish' }, true, false)).toEqual({
-      back: { name: 'visualize', tab: 'layout' },
+      back: null,
       proceed: null,
     });
   });

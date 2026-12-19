@@ -5,7 +5,7 @@ import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, test } from 'vitest';
 import { embedAssetURL } from '../../editor/commands/embed-download';
-import { choose, columnButton, goToTab } from '../../test/data-step';
+import { choose, columnButton, goToTab, openPublishedData } from '../../test/data-step';
 import { captureProjectDownloadBytes, RENDERED_DOWNLOAD } from '../../test/document-menu';
 import { renderStudio } from '../../test/studio';
 import { goToStep } from '../../test/visualize-step';
@@ -26,6 +26,7 @@ const chart: ChartSpec = generatedChart('grouped-column', {
 
 test('Get the data selects shipped columns, keeps one selected, and turns off', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const embed = studio.getByRole('group', { name: 'Embed', exact: true });
   const toggle = embed.getByRole('switch', { name: 'Get the data' });
   const list = embed.getByRole('group', { name: 'Columns readers can download' });
@@ -66,6 +67,7 @@ test('Get the data selects shipped columns, keeps one selected, and turns off', 
 
 test('The embed download contains only the two selected CSV columns', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const embed = studio.getByRole('group', { name: 'Embed', exact: true });
   await embed.getByText('Get the data', { exact: true }).click();
   const list = embed.getByRole('group', { name: 'Columns readers can download' });
@@ -111,6 +113,7 @@ test('Offering a column survives removing it from the chart', async () => {
       }),
     ),
   });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   await studio
     .getByRole('group', { name: 'Embed', exact: true })
     .getByText('Get the data', { exact: true })
@@ -119,6 +122,7 @@ test('Offering a column survives removing it from the chart', async () => {
   await goToTab(studio, 'Chart type');
   await choose(studio, 'Group by', 'None');
   await goToStep(studio, 'Publish');
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const list = studio.getByRole('group', { name: 'Columns readers can download' });
   const boxes = list.getByRole('checkbox');
   await expect.element(boxes).toHaveLength(4);
@@ -127,16 +131,19 @@ test('Offering a column survives removing it from the chart', async () => {
   for (const name of ['Year', 'Rate', 'Region'])
     await expect.element(list.getByRole('checkbox', { name })).toBeChecked();
   await expect.element(list.getByRole('checkbox', { name: 'Secret' })).not.toBeChecked();
+  await openPublishedData(studio);
   await expect
     .element(
       studio
-        .getByRole('region', { name: 'Checks' })
+        .getByRole('group', { name: 'Published data' })
         .getByText(
           'What leaves with the chart: the Year and Rate columns, 2 rows. The Secret column stays in this project. Get the data also offers the Region column.',
           { exact: true },
         ),
     )
     .toBeVisible();
+  await studio.getByRole('link', { name: /^Publish/ }).click();
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const downloads = captureProjectDownloadBytes();
   await studio.getByRole('button', { name: 'Download embed' }).click();
   await expect
@@ -158,6 +165,7 @@ test('A long column name truncates without scrolling the Publish aside', async (
     data: chart.data.map((row) => ({ ...row, [name]: 'long' })),
   });
   const studio = await renderStudio({ hash: '#/publish', project });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const aside = studio.getByRole('complementary', { name: 'Publish', exact: true });
   await aside.getByText('Get the data', { exact: true }).click();
   const label = await aside.getByText(name, { exact: true }).findElement();
@@ -169,6 +177,7 @@ test('A long column name truncates without scrolling the Publish aside', async (
 test('The switch explains how to enable it when no columns are shipped', async () => {
   const project = { ...newProject(chart), published: { columns: [] } };
   const studio = await renderStudio({ hash: '#/publish', project });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const embed = studio.getByRole('group', { name: 'Embed', exact: true });
   const toggle = embed.getByRole('switch', { name: 'Get the data' });
   const reason =
@@ -186,12 +195,14 @@ test('Deleting the only offered column turns the switch off and removes CSV from
       published: { columns: 'chart', getTheData: ['Secret'] },
     },
   });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const embed = studio.getByRole('group', { name: 'Embed', exact: true });
   await expect.element(embed.getByRole('switch', { name: 'Get the data' })).toBeChecked();
   await goToStep(studio, 'Data');
   await columnButton(studio.getByRole('region', { name: 'Data editor' }), 'Secret').click();
   await studio.getByRole('menuitem', { name: /^Delete/ }).click();
   await goToStep(studio, 'Publish');
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   await expect.element(embed.getByRole('switch', { name: 'Get the data' })).not.toBeChecked();
   await expect
     .element(embed.getByRole('group', { name: 'Columns readers can download' }))
@@ -222,6 +233,7 @@ test('A configured download with no remaining columns can be repaired, undone or
     hash: '#/publish',
     project: { ...newProject(chart), published: { columns: 'chart', getTheData: ['Former'] } },
   });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const toggle = studio.getByRole('switch', { name: 'Get the data' });
   const empty = studio.getByText(
     'No selected columns are available. Choose a column or turn off Get the data.',

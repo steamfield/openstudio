@@ -13,9 +13,9 @@ import { partAfterHistory } from '../editor/state/selection';
 import { hasSourceColumns } from '../editor/state/source-data';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { Button, Menu, Notice, Working } from '../ui';
-import { NEXT_STEP_SUGGEST_REQUEST } from './assistant-copy';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
+import { NEXT_STEP_SUGGEST_REQUEST } from './chart-request';
 import { connectedBefore, markConnected } from './connected-before';
 import { FindDataPanel } from './FindDataPanel';
 import type { KeyLine } from './keys/vault';
@@ -23,6 +23,7 @@ import { NextStep } from './NextStep';
 import { chatMode } from './open-data-revision';
 import { ProviderMenu } from './ProviderMenu';
 import { SentDialog } from './SentDialog';
+import { ImagePermission } from './SentPopover';
 import { SetupCard } from './SetupCard';
 import { usageSummary } from './session-usage';
 import { useAssistant } from './useAssistant';
@@ -89,8 +90,15 @@ export default function AssistantPanel({
   const findingData = Boolean(view.findData);
   const wasFindingData = useRef(findingData);
   const clearOpenDataStatus = openData.clearStatus;
-  const [draft, setDraft] = useState('');
+  const [ordinaryDraft, setDraft] = useState('');
   const lastDataRequest = useRef<string | undefined>(undefined);
+  // A size review is a separate request. Keep any half-written chart request and its checks.
+  const [reviewDraft, setReviewDraft] = useState<string>();
+  const sizeReview =
+    reviewDraft !== undefined &&
+    editor.state.routeStep === 'publish' &&
+    editor.state.social.enabled;
+  const draft = sizeReview ? reviewDraft : ordinaryDraft;
   const [checks, setChecks] = useState<string[]>();
   const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const appliedRequestKey = useRef<string | null>(null);
@@ -99,10 +107,18 @@ export default function AssistantPanel({
     const key = request?.key ?? null;
     if (key === appliedRequestKey.current) return;
     appliedRequestKey.current = key;
+    if (request?.reviewSizes) {
+      setReviewDraft(request.text);
+      setRequestFocusKey(request.key);
+      return;
+    }
+    setReviewDraft(undefined);
     setChecks(request?.checks);
     if (request) {
       // Empty requests open and focus the panel. Leaving Find data clears its draft below.
-      if (request.text) setDraft(request.text);
+      if (request.text === NEXT_STEP_SUGGEST_REQUEST)
+        setDraft((current) => current || request.text);
+      else if (request.text) setDraft(request.text);
       setRequestFocusKey(request.key);
     }
   }, [request]);
@@ -117,6 +133,7 @@ export default function AssistantPanel({
     filledFindRequest.current = waiting;
     setDraft(waiting.question);
     setChecks(undefined);
+    setReviewDraft(undefined);
     setRequestFocusKey(crypto.randomUUID());
   }, [waiting]);
   useEffect(() => {
@@ -124,6 +141,7 @@ export default function AssistantPanel({
       clearOpenDataStatus();
       setDraft('');
       setChecks(undefined);
+      setReviewDraft(undefined);
       lastDataRequest.current = undefined;
     }
     wasFindingData.current = findingData;
@@ -170,11 +188,19 @@ export default function AssistantPanel({
   const canSuggest = Boolean(
     connected && !view.readOnly && !view.findData && editor.route.name === 'data' && editor.hasData,
   );
+  const chartRequest =
+    canSuggest && request?.text === NEXT_STEP_SUGGEST_REQUEST && draft.trim() === request.text;
   const blocked =
     !view.readOnly && connected && !connected.model ? 'Choose a model to send' : undefined;
   const project = editor.state.history.present;
   const sourceColumns = useMemo(() => hasSourceColumns(project), [project]);
+  const editingSize =
+    editor.state.social.enabled &&
+    editor.state.routeStep === 'visualize' &&
+    editor.state.social.scope === 'size';
+  const reviewingSizes = editingSize || sizeReview;
   const showingNextStep =
+    !reviewingSizes &&
     showingChat &&
     connected &&
     !view.readOnly &&
@@ -186,6 +212,7 @@ export default function AssistantPanel({
     session.suggestCharts(text);
     setDraft('');
     setChecks(undefined);
+    setReviewDraft(undefined);
     setRequestFocusKey(crypto.randomUUID());
   }
   useEffect(() => {
@@ -205,16 +232,21 @@ export default function AssistantPanel({
     [dispatch],
   );
   const context = {
+    reviewSizes: sizeReview,
     selected: editor.state.selectedPart ? formatRef(editor.state.selectedPart) : undefined,
-    checks,
+    checks: sizeReview ? undefined : checks,
   };
   function send() {
+    if (chartRequest) return suggestCharts(draft.trim());
     if (view.findData) lastDataRequest.current = draft;
     if (view.findData?.needs === 'send') session.sendFindData(draft);
     else if (view.findData) session.reviseProposal(draft.trim());
     else session.send(draft.trim(), context);
-    setDraft('');
-    setChecks(undefined);
+    if (!sizeReview) {
+      setDraft('');
+      setChecks(undefined);
+    }
+    setReviewDraft(undefined);
     void bottom.scrollToBottom({ animation: 'instant' });
   }
   const openChange = useCallback(
@@ -395,6 +427,7 @@ export default function AssistantPanel({
         )}
       {showingNextStep && (
         <NextStep
+          suggesting={chartRequest}
           project={editor.state.history.present}
           rows={view.sendRows}
           onSuggest={canSuggest ? () => suggestCharts(NEXT_STEP_SUGGEST_REQUEST) : undefined}
@@ -454,6 +487,44 @@ export default function AssistantPanel({
           ))}
         </div>
       )}
+      {showingChat && connected && reviewingSizes && (
+        <div className="shrink-0 px-3 pb-3">
+          {sizeReview && (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
+              <span className="type-caption text-muted">Reviewing selected sizes</span>
+              <Button
+                variant="text"
+                onPress={() => {
+                  setReviewDraft(undefined);
+                  setRequestFocusKey(crypto.randomUUID());
+                }}
+              >
+                {ordinaryDraft ? 'Back to draft' : 'Cancel review'}
+              </Button>
+            </div>
+          )}
+          {editingSize && (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
+              <span className="type-caption text-muted">Editing this size only</span>
+              <Button
+                variant="text"
+                isDisabled={view.running || view.readOnly}
+                onPress={() =>
+                  dispatch({ type: 'socialChanged', change: { scope: 'global', proof: false } })
+                }
+              >
+                Edit shared chart
+              </Button>
+            </div>
+          )}
+          <ImagePermission
+            value={view.sendImages}
+            blocked={view.imageRestriction}
+            disabled={view.readOnly}
+            onChange={session.setSendImages}
+          />
+        </div>
+      )}
       {showingComposer && (
         <Composer
           panelRef={panelRef}
@@ -466,7 +537,7 @@ export default function AssistantPanel({
               ? refLabel(editor.state.selectedPart, editor.state.history.present)
               : undefined
           }
-          onChange={setDraft}
+          onChange={sizeReview ? setReviewDraft : setDraft}
           placeholder={
             view.findData
               ? view.findData.proposal
@@ -482,9 +553,12 @@ export default function AssistantPanel({
           openData={chatMode(project) === 'opendata-edit'}
           sendRows={view.sendRows}
           rowsBlocked={view.organization?.rows === false}
+          imageRestriction={view.imageRestriction}
           onSend={send}
           onStop={session.stop}
           onRows={session.setSendRows}
+          sendImages={showingChat && view.sendImages}
+          onImages={showingChat ? session.setSendImages : undefined}
           onPreview={() => setShowSent(true)}
         />
       )}

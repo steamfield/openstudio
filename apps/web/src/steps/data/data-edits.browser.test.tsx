@@ -264,7 +264,7 @@ test('a cell edited on Data exports its SVG at the preview width', async () => {
   await pressChoice(studio, 'Format', 'SVG');
   const files = captureProjectDownload();
   await studio
-    .getByRole('group', { name: 'Image', exact: true })
+    .getByRole('group', { name: 'Image export', exact: true })
     .getByRole('button', { name: 'Export image', exact: true })
     .click();
   await expect.poll(() => files.length, RENDERED_DOWNLOAD).toBe(1);

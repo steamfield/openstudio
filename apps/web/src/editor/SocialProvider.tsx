@@ -40,10 +40,10 @@ function useSession() {
   const [legendVisible, setLegendVisible] = useState<boolean>();
   const [dialog, setDialog] = useState<{ mode: Mode; target: SocialTarget }>();
   const change = (change: Partial<SocialSelection>) => dispatch({ type: 'socialChanged', change });
-  const unavailable = isTable
-    ? 'Tables grow with their rows. Choose a width in Devices.'
-    : !hasData
-      ? 'Add data to preview social sizes.'
+  const unavailable = !hasData
+    ? 'Add data on the Data step to preview social sizes.'
+    : isTable
+      ? 'Social sizes need a fixed height. Tables grow with their rows. Choose a width or switch to a chart.'
       : undefined;
   const canMove =
     isChart &&

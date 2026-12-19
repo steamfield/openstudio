@@ -9,10 +9,11 @@ import type { ProviderId } from '@openstudio/assistant/model-client';
 import { pickedCandidateLabel } from '@openstudio/core/assistant/labels';
 import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import { runOperations } from '../editor/commands/run-operation';
-import { endingCopy, NEXT_STEP_SUGGEST_REQUEST } from './assistant-copy';
+import { endingCopy } from './assistant-copy';
 import { buildTurnMessage } from './assistant-preview';
 import type { AssistantView } from './assistant-session';
 import { type CandidateBuilder, createCandidateBuilder } from './candidate-builder';
+import { NEXT_STEP_SUGGEST_REQUEST } from './chart-request';
 import type { CandidatesHost } from './session-host';
 /** Shown when a suggestion run hits any of its limits; candidates never enter history, so there is nothing to undo or continue. */
 export const CANDIDATES_LIMIT_COPY =

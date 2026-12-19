@@ -123,7 +123,7 @@ function trackImageHosts() {
 test('A pending measurement keeps the previous caption and a new option cancels it', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   await expect.element(imageButton(studio)).toBeEnabled();
-  const section = studio.getByRole('group', { name: 'Image', exact: true });
+  const section = studio.getByRole('group', { name: 'Image export', exact: true });
   const caption = section.getByText(/^\d+ by \d+ px$/);
   const previous = (await caption.findElement()).textContent;
   const hosts = trackImageHosts();
@@ -182,7 +182,7 @@ test('Cancelling or timing out a draw releases its off-screen host', async () =>
 
 test('A render error disables image export and replaces its caption with the reason', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
-  const section = studio.getByRole('group', { name: 'Image', exact: true });
+  const section = studio.getByRole('group', { name: 'Image export', exact: true });
   const caption = section.getByText(/^\d+ by \d+ px$/);
   await expect.element(caption).toBeVisible();
   const bounds = SVGSVGElement.prototype.getBoundingClientRect;

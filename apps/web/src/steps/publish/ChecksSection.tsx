@@ -1,21 +1,21 @@
-/** Shows design checks and the published-data sentence in the Publish inspector. */
+/** Shows design checks in the Publish inspector. */
 
 import type { DesignDiagnostic, SpecPatch, TableSpec } from '@opendata-ai/openchart-core';
 import { coverageSentence, type MapDataReading } from '@openstudio/core/geography/map-data';
 import { cut } from '@openstudio/core/geography/wording';
 import { tableOf } from '@openstudio/core/spec-kind';
 import { starterTitleWarning } from '@openstudio/core/starter-title';
-import { type JSX, type ReactNode, useId } from 'react';
+import { type JSX, useId } from 'react';
 import { useKeyPresent } from '../../assistant/key-present';
 import { useEditor } from '../../editor/EditorProvider';
 import { selectChecksPause } from '../../editor/state/selectors';
-import { Button, Section } from '../../ui';
+import { Button, Section, type SectionProps } from '../../ui';
 import { checkContext, checkMessage } from './checks';
 import { useImageLinkCheck } from './useImageLinkCheck';
 
 /** Props for {@link ChecksSection}. @throws Never. */
 export interface ChecksSectionProps {
-  children: ReactNode;
+  focusRequest?: SectionProps['focusRequest'];
   /** The checks the preview reported. */
   diagnostics: DesignDiagnostic[];
   /** How many of them failed. */
@@ -252,7 +252,7 @@ function MapChecks({ reading }: { reading: MapDataReading | 'pending' }) {
 
 /** The checks section. @throws Never. */
 export function ChecksSection({
-  children,
+  focusRequest,
   diagnostics,
   failedChecks,
   onPreview,
@@ -268,10 +268,9 @@ export function ChecksSection({
   if (pause)
     return (
       <section aria-label="Checks">
-        <Section title="Checks" meta="Paused">
+        <Section title="Checks" defaultExpanded={false} focusRequest={focusRequest} meta="Paused">
           <p className="type-body text-ink-2">{pause}</p>
         </Section>
-        {children}
       </section>
     );
   const table = tableOf(spec);
@@ -279,6 +278,8 @@ export function ChecksSection({
     <section aria-label="Checks">
       <Section
         title="Checks"
+        defaultExpanded={false}
+        focusRequest={focusRequest}
         meta={
           state.social.enabled
             ? `Devices · ${state.width} px`
@@ -313,7 +314,6 @@ export function ChecksSection({
           />
         )}
       </Section>
-      {children}
     </section>
   );
 }

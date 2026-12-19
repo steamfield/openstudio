@@ -1,6 +1,7 @@
-import { Radio, RadioGroup } from 'react-aria-components';
+import { Focusable, Radio, RadioGroup } from 'react-aria-components';
 import { classes } from './classes';
 import { useFieldContext } from './Field';
+import { HoverCard } from './HoverCard';
 
 /**
  * Segmented: a single choice among a few short options in one `line-strong`
@@ -16,6 +17,8 @@ export interface SegmentedOption<T extends string> {
   label: string;
   /** Shows the segment but stops it being chosen. */
   isDisabled?: boolean;
+  /** Why this option is unavailable, shown on hover and keyboard focus. */
+  disabledReason?: string;
 }
 
 /** Props for {@link Segmented}. @throws Never. */
@@ -86,21 +89,39 @@ export function Segmented<T extends string>({
         wrap && 'flex-wrap',
       )}
     >
-      {options.map((option) => (
-        <Radio
-          key={option.value}
-          value={option.value}
-          isDisabled={option.isDisabled}
-          className={classes(
-            SEGMENT_CLASSES,
-            fullWidth && 'flex-1 justify-center',
-            wrap && 'min-h-control',
-            compact ? 'px-0.5' : 'px-3',
-          )}
-        >
-          {option.label}
-        </Radio>
-      ))}
+      {options.map((option) => {
+        const radio = (
+          <Radio
+            key={option.value}
+            value={option.value}
+            isDisabled={option.isDisabled}
+            className={classes(
+              SEGMENT_CLASSES,
+              fullWidth && 'flex-1 justify-center',
+              wrap && 'min-h-control',
+              compact ? 'px-0.5' : 'px-3',
+            )}
+          >
+            {option.label}
+          </Radio>
+        );
+        if (!option.isDisabled || !option.disabledReason) return radio;
+        return (
+          <HoverCard placement="left" key={option.value} content={option.disabledReason}>
+            <Focusable>
+              <fieldset
+                aria-label={option.label}
+                className={classes(
+                  'flex border-l border-line-strong first:border-l-0 focus-visible:focus-ring-inset',
+                  fullWidth && 'flex-1 basis-6',
+                )}
+              >
+                {radio}
+              </fieldset>
+            </Focusable>
+          </HoverCard>
+        );
+      })}
     </RadioGroup>
   );
 }

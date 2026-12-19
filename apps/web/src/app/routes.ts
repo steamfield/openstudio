@@ -216,5 +216,5 @@ export function stepFooter(
   waiting = false,
 ): StepFooterRoutes {
   const proceed = (route.name === 'data' ? !waiting : hasData) ? nextRoute(route) : null;
-  return { back: previousRoute(route), proceed };
+  return { back: route.name === 'publish' ? null : previousRoute(route), proceed };
 }

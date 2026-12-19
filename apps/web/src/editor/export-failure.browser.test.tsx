@@ -1,6 +1,7 @@
 /** A failed export shows one danger notice with a fixed sentence, then a later export recovers. */
 
 import { expect, onTestFinished, test, vi } from 'vitest';
+import { openPublishedData } from '../test/data-step';
 import { captureProjectDownload, RENDERED_DOWNLOAD } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
 
@@ -11,7 +12,7 @@ test('a download the browser refuses shows a danger notice without the raw error
     throw new DOMException('Blocked by the sandbox', 'SecurityError');
   });
   const exportButton = studio
-    .getByRole('group', { name: 'Image', exact: true })
+    .getByRole('group', { name: 'Image export', exact: true })
     .getByRole('button', { name: 'Export image', exact: true });
   await exportButton.click();
 
@@ -45,6 +46,7 @@ test('a refused data download reports one failure and a later download succeeds'
     click.mockRestore();
     log.mockRestore();
   });
+  await openPublishedData(studio);
   const button = studio.getByRole('button', { name: 'Download data', exact: true });
   await button.click();
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });

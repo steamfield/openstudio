@@ -23,7 +23,9 @@ function countries(asImage: boolean): TableSpec {
 }
 
 async function openPublish(spec: TableSpec) {
-  return renderStudio({ project: newProject(spec), hash: '#/publish' });
+  const studio = await renderStudio({ project: newProject(spec), hash: '#/publish' });
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
+  return studio;
 }
 
 type Studio = Awaited<ReturnType<typeof openPublish>>;
@@ -40,6 +42,7 @@ test('Publish lists the image that does not load, and drops it once the link is 
   await studio.getByRole('link', { name: 'Data', exact: true }).click();
   await editCell(studio, 'logo', BROKEN_LOGO_ROW, VALID_LOGO);
   await studio.getByRole('link', { name: /^Publish/ }).click();
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
 
   await expect.element(checks(studio).getByText(GEOMETRY_REVIEW)).toBeVisible();
   await expect.element(checks(studio).getByText(NOT_LOADED)).not.toBeInTheDocument();

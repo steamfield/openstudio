@@ -33,22 +33,29 @@ interface RecordedFailure extends CommitFailure {
 
 /**
  * Records an edit's refusal against `spec` and clears it after a chart change or recovery.
+ * Both an immediate choice and a successful recovery notify the caller through onApplied.
  * @throws {Error} When the supplied edit throws instead of returning a result.
  */
-export function useCommitFailure(spec: SupportedSpec): {
+export function useCommitFailure(
+  spec: SupportedSpec,
+  onApplied?: () => void,
+): {
   failure: CommitFailure | null;
   attempt(edit: () => OperationResult, retry?: RepeatRetry, tile?: RefusedTile): void;
   clear(): void;
+  applied(): void;
 } {
   const [recorded, setRecorded] = useState<RecordedFailure | null>(null);
   if (recorded && recorded.spec !== spec) setRecorded(null);
 
+  function applied() {
+    setRecorded(null);
+    onApplied?.();
+  }
+
   const attempt = (edit: () => OperationResult, retry?: RepeatRetry, tile?: RefusedTile) => {
     const result = edit();
-    if (result.ok) {
-      setRecorded(null);
-      return;
-    }
+    if (result.ok) return applied();
     const { message } = result;
     const error = repeatsCause(result.cause);
     setRecorded((previous) => ({
@@ -63,6 +70,7 @@ export function useCommitFailure(spec: SupportedSpec): {
   return {
     failure: recorded?.spec === spec ? recorded : null,
     attempt,
+    applied,
     clear: () => setRecorded(null),
   };
 }

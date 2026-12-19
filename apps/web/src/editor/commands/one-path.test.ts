@@ -256,6 +256,7 @@ it('keeps reader output and agent proofs on the checked project paths', () => {
     'apps/web/src/editor/commands/downloads.ts → shippedData',
     'apps/web/src/editor/commands/embed-download.ts → shippedData',
     'apps/web/src/editor/commands/image-export.ts → exportFrame',
+    'apps/web/src/steps/data/PublishedData.tsx → inspectPublication',
     'apps/web/src/steps/publish/PublishStep.tsx → inspectPublication',
     'apps/web/src/steps/visualize/refine/map/match/combine-preview.ts → shippedData',
     'packages/assistant/src/tool-execution.ts → computeRows',

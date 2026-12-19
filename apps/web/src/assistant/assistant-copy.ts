@@ -177,10 +177,6 @@ export const DESCRIBE_DATA_COPY =
 export const FIND_DATA_EXAMPLES_COPY = 'Try one of these';
 export const FIND_DATA_REQUEST_COPY = 'Data request';
 
-/** The explicit request sent only when the author presses the empty chat's Suggest action. */
-export const NEXT_STEP_SUGGEST_REQUEST =
-  'Suggest charts that show what this data says, each with a title and description.';
-
 /** A new public preview is separate from sharing the chart's current rows. */
 export const REVISION_PRIVACY_COPY =
   'For data changes, the model can review the saved query and up to 50 public preview rows. OpenData receives searches and queries.';

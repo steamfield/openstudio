@@ -61,7 +61,6 @@ export function ChartTypeTab(): JSX.Element {
       <Suggestions
         {...props}
         inputSpec={inputSpec}
-        assignment={assignment}
         question={commands.state.question ?? undefined}
       />
       <Gallery {...props} />

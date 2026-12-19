@@ -5,20 +5,23 @@ import { measureSummary } from '@openstudio/core/chart-types/measure';
 import { isPendingData } from '@openstudio/core/pending-data';
 import { type StudioProject, sourceIdentityField } from '@openstudio/core/project';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
-import { type JSX, useImperativeHandle, useMemo, useState } from 'react';
+import { type JSX, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { formatAppRoute } from '../../app/routes';
+import { ChartHelp } from '../../assistant/ChartHelp';
 import { applyBatchResult, applyOperationResult } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
 import { ResumeFindData, SearchAgain } from '../../opendata/PendingRequestNotice';
 import { svgDataUrl } from '../../shared/svg-data-url';
 import { Section } from '../../ui';
 import { StepFooter } from '../StepFooter';
+import { DataSuggestions } from '../visualize/chart-type/Suggestions';
 import { ColumnNotices } from './ColumnNotices';
 import { DataGrid } from './DataGrid';
 import { DataOrigin } from './DataOrigin';
 import { DataToolbar } from './DataToolbar';
 import { sourceGridColumns } from './grid';
 import { PreparedRows } from './PreparedRows';
+import { PublishedData } from './PublishedData';
 import { recipeMeta } from './preparation';
 import { Recipe } from './Recipe';
 import { SampleList } from './SampleList';
@@ -92,6 +95,8 @@ export function DataStep(): JSX.Element {
     brokenStepRef,
     reviewRecipeRef,
   } = useEditor();
+  const dataRef = useRef<HTMLFieldSetElement>(null);
+  const [showPublished, setShowPublished] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   useImperativeHandle(reviewRecipeRef, () => () => setReviewing(true), []);
   const focusRequest = useMemo(
@@ -109,7 +114,7 @@ export function DataStep(): JSX.Element {
   return (
     <div className="grid h-full min-w-0 grid-cols-desk grid-rows-1">
       <div className="flex min-h-0 min-w-0 flex-col">
-        <DataToolbar waiting={waiting} />
+        <DataToolbar waiting={waiting} openPublishedData={() => setShowPublished(true)} />
         {!waiting && <TableBar />}
         {waitingFor ? (
           <FindingData name={waitingFor.summary.name} />
@@ -135,10 +140,29 @@ export function DataStep(): JSX.Element {
         className="flex min-w-0 flex-col border-line-strong border-l"
       >
         <div className="min-h-0 grow overflow-auto">
-          {!waiting && hasData && !stalePreparation && <CurrentChart project={project} />}
+          {!waiting && hasData && !stalePreparation && (
+            <>
+              <CurrentChart project={project} />
+              <DataSuggestions />
+              {state.access !== 'viewer' && <ChartHelp />}
+            </>
+          )}
           {!waiting && (
             <Section title="Recipe" meta={recipeMeta(project.recipe)} focusRequest={focusRequest}>
               <Recipe />
+            </Section>
+          )}
+          {!waiting && (
+            <Section
+              title="Published data as CSV"
+              defaultExpanded={false}
+              focusRequest={
+                showPublished
+                  ? { key: 'published', target: dataRef, onHandled: () => setShowPublished(false) }
+                  : undefined
+              }
+            >
+              <PublishedData dataRef={dataRef} />
             </Section>
           )}
           {!waiting && project.dataOrigin && (
@@ -146,7 +170,14 @@ export function DataStep(): JSX.Element {
               <DataOrigin origin={project.dataOrigin} />
             </Section>
           )}
-          <Section title="Open a separate sample">
+          <Section
+            key={waiting ? 'waiting' : 'loaded'}
+            title="Open a separate sample"
+            defaultExpanded={waiting}
+          >
+            <p className="type-caption text-muted">
+              Each sample opens a new chart with example data.
+            </p>
             <SampleList />
           </Section>
         </div>

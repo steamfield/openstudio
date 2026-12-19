@@ -9,7 +9,7 @@ import { SAMPLE_TITLE } from '../test/document-menu';
 import { annotatedProject } from '../test/fixtures/annotate-projects';
 import { renderStudio } from '../test/studio';
 import { expectTooltip } from '../test/tooltip';
-import { preview, type Studio, sectionHead } from '../test/visualize-step';
+import { pressSample, preview, type Studio, sectionHead } from '../test/visualize-step';
 
 const textbox = (studio: Studio, name: string) =>
   studio.getByRole('textbox', { name, exact: true });
@@ -218,7 +218,7 @@ test('Column heading updates live and reconciles its cleared fallback on blur', 
     .getByRole('navigation', { name: 'Steps' })
     .getByRole('link', { name: 'Data', exact: true })
     .click();
-  await studio.getByRole('button', { name: 'The details matter', exact: true }).click();
+  await pressSample(studio, 'The details matter');
   await studio
     .getByRole('navigation', { name: 'Steps' })
     .getByRole('link', { name: 'Visualize', exact: true })

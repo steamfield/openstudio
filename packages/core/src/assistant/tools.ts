@@ -93,24 +93,19 @@ export function assistantTools(
   return tools;
 }
 
-/**
- * Operations the editor's assistant does not offer yet because the editor has no control that
- * shows them and redoes them by hand. Agents over MCP still call them. An operation leaves the set
- * in the commit that adds its hand-editable control row; every map operation has one now.
- */
-export const PENDING_CONTROLS: ReadonlySet<OperationName> = new Set<OperationName>([
+/** These operations are available only when working on selected social sizes. */
+const SIZE_TOOLS: ReadonlySet<OperationName> = new Set<OperationName>([
   'social.setNoteOffset',
   'social.setLegendPosition',
   'social.reset',
 ]);
 
 /**
- * The tools the editor's assistant offers: {@link assistantTools} without the operations in
- * {@link PENDING_CONTROLS}, so every change it makes has a control the author can see.
+ * Scope edits to the selected social sizes or the shared chart, never both.
  * @throws {Error} As {@link assistantTools} does.
  */
-export function editorAssistantTools(): AssistantTool[] {
-  return assistantTools().filter((tool) => !PENDING_CONTROLS.has(tool.operation));
+export function editorAssistantTools(scope: 'global' | 'size' = 'global'): AssistantTool[] {
+  return assistantTools().filter((tool) => SIZE_TOOLS.has(tool.operation) === (scope === 'size'));
 }
 
 /**

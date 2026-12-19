@@ -8,6 +8,7 @@ import { chart, download, embed } from './EmbedSection.test-support';
 
 test('Making the embed folder disables every export action, across leaving Publish, until the zip lands', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const image = studio.getByRole('button', { name: 'Export image', exact: true });
   const local = embed(studio).getByRole('button', { name: 'Test locally', exact: true });
   await expect.element(download(studio)).toBeEnabled();
@@ -41,6 +42,7 @@ test('Making the embed folder disables every export action, across leaving Publi
     .getByRole('navigation', { name: 'Steps' })
     .getByRole('link', { name: /^Publish/ })
     .click();
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   await expect.element(download(studio)).toBeDisabled();
   expect(files).toEqual([]);
   release();
@@ -54,6 +56,7 @@ test('Making the embed folder disables every export action, across leaving Publi
 
 test('An image export disables both embed actions until the image lands', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const image = studio.getByRole('button', { name: 'Export image', exact: true });
   const local = embed(studio).getByRole('button', { name: 'Test locally', exact: true });
   await expect.element(download(studio)).toBeEnabled();
@@ -81,6 +84,7 @@ test('An image export disables both embed actions until the image lands', async 
 
 test('A manifest 404 shows one embed failure, no partial zip, and permits retry', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const files = captureProjectDownloadBytes();
   const fetchOriginal = window.fetch.bind(window);
   const network = vi
@@ -117,6 +121,7 @@ test('A manifest 404 shows one embed failure, no partial zip, and permits retry'
 
 test('A failed fallback render logs its path once and downloads no partial embed', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   await expect
     .element(studio.getByRole('button', { name: 'Export image', exact: true }))
     .toBeEnabled();
@@ -143,6 +148,7 @@ test('A failed fallback render logs its path once and downloads no partial embed
 
 test('Leaving the chart cancels a pending download without a later zip or error notice', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const original = window.fetch.bind(window);
   let release = () => {};
   let signal: AbortSignal | null | undefined;
@@ -182,6 +188,7 @@ test('Leaving the chart cancels a pending download without a later zip or error 
 for (const body of ['json', 'arrayBuffer'] as const) {
   test(`An asset ${body} failure reports its URL and produces no zip`, async () => {
     const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+    await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
     const original = window.fetch.bind(window);
     const path = embedAssetURL(body === 'json' ? 'files.json' : 'runtime/runtime.js');
     const failure = new Error('Response body disconnected');

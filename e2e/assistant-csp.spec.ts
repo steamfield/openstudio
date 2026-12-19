@@ -130,6 +130,7 @@ test('Test locally draws the complete chart with inherited styles and blob fonts
   if (!alt) throw new Error('Editor chart has no accessible name.');
   const expected = await drawingOf(editorChart);
   expect(expected.texts.length).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const popup = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'Test locally', exact: true }).click();
   const preview = await popup;

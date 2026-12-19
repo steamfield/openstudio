@@ -183,7 +183,9 @@ it('rows and request preview stay with both composer actions', async () => {
   await expect.element(request).toBeEnabled();
   const options = await openSentOptions(studio);
   await options.getByText('Send rows for this chart', { exact: true }).click();
-  await expect.element(options.getByRole('switch')).toBeChecked();
+  await expect
+    .element(options.getByRole('switch', { name: 'Send rows for this chart' }))
+    .toBeChecked();
   await expect
     .element(
       options.getByText(
@@ -227,6 +229,7 @@ it('Fix with assistant on Publish fills and focuses the foot composer', async ()
   await connectEndpoint(studio);
   await studio.getByRole('button', { name: 'Close the assistant', exact: true }).click();
   await goToStep(studio, 'Publish');
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   const message = 'Alt text is automatic. Write one in Annotate.';
   const row = studio
     .getByRole('region', { name: 'Checks' })
@@ -335,14 +338,16 @@ it('What is sent exposes row sharing, exact preview and Escape returns focus to 
   await expect
     .element(options)
     .toHaveTextContent(
-      'Send rows for this chartNo rows are sent. A suggestion sends the column names and types.See exactly what is sent',
+      'Send rows for this chartNo rows are sent. A suggestion sends the column names and types.Share images for this chartThe assistant can request PNG or SVG until you turn this off. Labels and values may be visible even with rows off.See exactly what is sent',
     );
   await options.getByText('Send rows for this chart', { exact: true }).click();
-  await expect.element(options.getByRole('switch')).toBeChecked();
+  await expect
+    .element(options.getByRole('switch', { name: 'Send rows for this chart' }))
+    .toBeChecked();
   await expect
     .element(options)
     .toHaveTextContent(
-      'Send rows for this chartRows are sent for this chart. A suggestion sends the column names and types and rows.See exactly what is sent',
+      'Send rows for this chartRows are sent for this chart. A suggestion sends the column names and types and rows.Share images for this chartThe assistant can request PNG or SVG until you turn this off. Labels and values may be visible even with rows off.See exactly what is sent',
     );
   await studio.userEvent.keyboard('{Escape}');
   await expect.element(options).not.toBeInTheDocument();

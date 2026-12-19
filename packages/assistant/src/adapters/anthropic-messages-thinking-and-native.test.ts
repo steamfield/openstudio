@@ -444,3 +444,51 @@ it('replaces the native thinking signature with a signature delta', async () => 
     },
   ]);
 });
+
+it('sends a render PNG as an image block inside its tool result, after any text', async () => {
+  const png = 'iVBORw0KGgoAAAANSUhEUg==';
+  const log = answerAnthropic(({ request: sent }) =>
+    sseResponse(turnFrames('end_turn', [{ type: 'text', text: 'Looks clear' }]), 200, sent.signal),
+  );
+  const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
+  const results = client.toolResults([
+    { id: 'toolu_edit', name: 'text_set', content: 'Set the title', isError: false },
+    {
+      id: 'toolu_both',
+      name: 'render_chart',
+      content: '```svg\n<svg/>\n```',
+      isError: false,
+      pngBase64: png,
+    },
+    { id: 'toolu_png', name: 'render_chart', content: '', isError: false, pngBase64: png },
+  ]);
+  for await (const _event of client.streamTurn(
+    { ...streamRequest, messages: [results] },
+    signal(),
+  ));
+  const image = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: png } };
+  expect((await log.sent()).map(({ body }) => body)).toEqual([
+    expect.objectContaining({
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: 'toolu_edit',
+              content: 'Set the title',
+              is_error: false,
+            },
+            {
+              type: 'tool_result',
+              tool_use_id: 'toolu_both',
+              content: [{ type: 'text', text: '```svg\n<svg/>\n```' }, image],
+              is_error: false,
+            },
+            { type: 'tool_result', tool_use_id: 'toolu_png', content: [image], is_error: false },
+          ],
+        },
+      ],
+    }),
+  ]);
+});

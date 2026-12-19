@@ -16,7 +16,7 @@ test('Chart size follows a saved height and the true Desktop preview width', asy
   await expect.poll(() => [paper.offsetWidth, paper.offsetHeight]).toEqual([1280, 600]);
   await goToStep(studio, 'Publish');
   await pressChoice(studio, 'Scale', '1x');
-  const image = studio.getByRole('group', { name: 'Image', exact: true });
+  const image = studio.getByRole('group', { name: 'Image export', exact: true });
   await expect.element(image.getByText('1280 by 600 px', { exact: true })).toBeVisible();
   await typeNumber(studio, 'Chart height in pixels', '700');
   await expect.element(image.getByText('1280 by 700 px', { exact: true })).toBeVisible();

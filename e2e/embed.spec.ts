@@ -322,6 +322,7 @@ test('retimed Zoom survives reload and matches the downloaded sequence at eight 
   const middle = await frame(plot);
   await dialog.getByRole('button', { name: 'Done' }).click();
   await goToStep(page, 'Publish');
+  await page.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const download = await downloadOf(page, () =>
     page.getByRole('button', { name: 'Download embed', exact: true }).click(),
   );

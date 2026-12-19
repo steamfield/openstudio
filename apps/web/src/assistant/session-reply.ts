@@ -9,7 +9,6 @@ import {
 import type { ModelClient, NativeMessage } from '@openstudio/assistant/model-client';
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute-schema';
 import { SUGGEST_TOOL, type SuggestInput } from '@openstudio/core/assistant/suggest';
-import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import {
   addReplyChange,
   addRequest,
@@ -32,6 +31,7 @@ import type { EditorState } from '../editor/state/state';
 import { endingCopy, endingDetail, UNEXPECTED_STOP_COPY } from './assistant-copy';
 import { buildSentPreview, buildTurnMessage } from './assistant-preview';
 import type { AssistantView, ReplyProgress, SendContext, SentPreview } from './assistant-session';
+import { allowsSizeEdit, chartReplyTools } from './chart-render';
 import { chatMode } from './open-data-revision';
 import type { ReplyHost } from './session-host';
 
@@ -322,6 +322,7 @@ export function createSessionReply(host: ReplyHost) {
     host.notify();
 
     let dataQuestion: string | undefined;
+    const { tools, renderChart, targets } = chartReplyTools(host, context);
     void runReply({
       mode: chatMode(beforeReplyProject),
       client,
@@ -329,13 +330,16 @@ export function createSessionReply(host: ReplyHost) {
       system: SYSTEM_PROMPT,
       messages: state.nativeMessages,
       request: userMessageText,
-      tools: editorAssistantTools(),
+      tools,
+      renderChart,
       project() {
         interrupted();
         return deps.commands.getState().history.present;
       },
       async apply(call) {
         if (interrupted()) return { ok: false, message: 'Stopped.' };
+        if (!allowsSizeEdit(host, call, targets))
+          return { ok: false, message: 'Choose a selected size and its exact target definition.' };
         const unloaded = await loadBoundariesForAssistant(deps.commands, call);
         if (unloaded) return unloaded;
         if (interrupted()) return { ok: false, message: 'Stopped.' };
@@ -428,6 +432,7 @@ export function createSessionReply(host: ReplyHost) {
 
   function preview(request: string, context?: SendContext): SentPreview {
     return buildSentPreview({
+      ...chartReplyTools(host, context),
       project: deps.commands.getState().history.present,
       sendRows: host.effectiveRows(),
       connection: state.connection,

@@ -1,6 +1,6 @@
 /** One box for a new chart's data: paste a table, choose a file, or drop one on it. */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { DropZone, FileTrigger } from 'react-aria-components';
 import { Button, TextArea } from '../ui';
 import { CHART_IMPORT_TYPES } from './new-chart-import';
@@ -9,6 +9,9 @@ import { CHART_IMPORT_TYPES } from './new-chart-import';
 export interface ImportBoxProps {
   /** True while a chart is being created; every control is disabled. */
   pending: boolean;
+  /** The draft shared with the new chart screen so sample actions stay out of a paste. */
+  text: string;
+  onChange(text: string): void;
   /** Creates the chart from the field's text. */
   onText(text: string): void;
   /** Creates the chart from a chosen or dropped file. */
@@ -16,8 +19,7 @@ export interface ImportBoxProps {
 }
 
 /** A whole-box file target with a field and one explicit text-import action. */
-export function ImportBox({ pending, onText, onFile }: ImportBoxProps) {
-  const [text, setText] = useState('');
+export function ImportBox({ pending, text, onChange, onText, onFile }: ImportBoxProps) {
   // React Aria's acceptance callback sees MIME types, which cannot distinguish
   // a text/plain file from a text drag. Read only that native metadata here.
   const fileDrag = useRef(true);
@@ -75,7 +77,7 @@ export function ImportBox({ pending, onText, onFile }: ImportBoxProps) {
               rows={12}
               isMono
               value={text}
-              onChange={setText}
+              onChange={onChange}
               isDisabled={pending}
             />
             <div className="flex flex-wrap items-center gap-3 pt-4">

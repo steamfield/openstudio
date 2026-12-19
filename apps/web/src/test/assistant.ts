@@ -74,7 +74,7 @@ export function recordedCalls(calls: readonly OperationCall[]): (() => Response)
 
 /** Opens row-sharing options from the compact composer action. */
 export async function openSentOptions(studio: Awaited<ReturnType<typeof renderStudio>>) {
-  await studio.getByRole('button', { name: /^What is sent: (no rows|rows)$/ }).click();
+  await studio.getByRole('button', { name: /^What is sent: (no rows|rows)(, images)?$/ }).click();
   const options = studio.getByRole('dialog', { name: 'What is sent', exact: true });
   await expect.element(options).toBeVisible();
   return options;

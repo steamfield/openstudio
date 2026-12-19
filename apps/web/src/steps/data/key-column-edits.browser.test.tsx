@@ -6,6 +6,7 @@ import { downloadProject, goToStep, goToTab, preview, type Studio } from '../../
 import { documentTrigger } from '../../test/document-menu';
 import { cell, editCell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
+import { pressSample } from '../../test/visualize-step';
 
 const TITLE = 'Two countries, more than a billion people each';
 const sample = newProject(
@@ -14,7 +15,7 @@ const sample = newProject(
 
 async function openSample() {
   const studio = await renderStudio({ hash: '#/data' });
-  await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
+  await pressSample(studio, 'A clear comparison');
   await expect
     .element(studio.getByRole('button', { name: `${TITLE}, document menu`, exact: true }))
     .toBeVisible();

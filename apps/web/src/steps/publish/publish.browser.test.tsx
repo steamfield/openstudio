@@ -14,7 +14,7 @@ import {
   testCurrentEmbed,
 } from '../../editor/commands/downloads';
 import { downloadPrepared } from '../../editor/commands/prepared-download';
-import { choose, goToTab, importData, select } from '../../test/data-step';
+import { choose, goToTab, importData, openPublishedData, select } from '../../test/data-step';
 import { captureProjectDownload } from '../../test/document-menu';
 import { stepLink as step } from '../../test/fixtures/editor-controls';
 import { editCell } from '../../test/grid';
@@ -27,6 +27,7 @@ test.each([500, 700])('Publish reports only points outside range maximum %i', as
   const studio = await renderStudio();
   await typeNumber(studio, 'Range maximum', String(maximum));
   await step(studio, /^Publish(, \d+ checks?)?$/).click();
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   const row = checks(studio).getByText('3 points fall outside the Y axis.', { exact: true });
   if (maximum === 500) {
     await expect.element(row).toBeVisible();
@@ -63,6 +64,7 @@ test('Edit chart title focuses Title after the suggested Bar switches to authori
     hash: '#/publish',
     project: applyOk(table, 'chartType.applyFirstSuggestion', {}).project,
   });
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await checks(studio).getByRole('button', { name: 'Edit chart title', exact: true }).click();
   await expect.element(studio.getByRole('textbox', { name: 'Title', exact: true })).toHaveFocus();
 });
@@ -72,6 +74,7 @@ test('Publish sends a starter title to the Title field and accepts a deliberatel
     hash: '#/publish',
     project: newChartFromText('County,Trips\nAlameda,8\nButte,12'),
   });
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   const warning = checks(studio).getByText(
     'Readers will see the starter title “What does your data show?”',
     { exact: true },
@@ -79,24 +82,29 @@ test('Publish sends a starter title to the Title field and accepts a deliberatel
   await expect.element(warning).toBeVisible();
   await expect.element(step(studio, /^Publish/)).toHaveAccessibleName('Publish, 1 check');
   await expect.element(checks(studio).getByText('1 open', { exact: true })).toBeVisible();
+  await openPublishedData(studio);
   await expect
     .element(studio.getByRole('button', { name: 'Download data', exact: true }))
     .toBeEnabled();
+  await studio.getByRole('link', { name: /^Publish/ }).click();
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await checks(studio).getByRole('button', { name: 'Edit chart title', exact: true }).click();
   const title = studio.getByRole('textbox', { name: 'Title', exact: true });
   await expect.element(title).toHaveFocus();
   await expect.element(title).toHaveValue('What does your data show?');
   // Leaving the question in place keeps the same part selected on the next visit.
   await step(studio, /^Publish/).click();
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await checks(studio).getByRole('button', { name: 'Edit chart title', exact: true }).click();
   await expect.element(title).toHaveFocus();
   await title.fill('');
   await step(studio, /^Publish/).click();
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await expect.element(checks(studio).getByText('0 open', { exact: true })).toBeVisible();
   await expect.element(warning).not.toBeInTheDocument();
 });
 
-test('the Publish deep link opens Checks with PNG selected for a chart', async () => {
+test('the Publish deep link shows the Checks heading with PNG selected for a chart', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   await expect
     .element(step(studio, /^Publish(, \d+ checks?)?$/))
@@ -120,6 +128,7 @@ test('the Publish link and checks agree after resizing the edited chart from Des
   const paper = await studio
     .getByRole('region', { name: 'Chart preview', exact: true })
     .findElement();
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   const missingRevenue = checks(studio)
     .getByRole('listitem')
     .filter({ hasText: /^1 observations have no revenue\./ });
@@ -137,6 +146,7 @@ test('the Publish link and checks agree after resizing the edited chart from Des
 test('table checks explain the review scope and count zero open checks', async () => {
   const studio = await renderStudio();
   await publishTable(studio);
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await expect.element(checks(studio).getByText('0 open', { exact: true })).toBeVisible();
   const item = checks(studio).getByRole('listitem');
   await expect.element(item).toBeVisible();
@@ -191,6 +201,7 @@ test('table CSV export hands every column and row to the browser', async () => {
   onTestFinished(() => {
     click.mockRestore();
   });
+  await openPublishedData(studio);
   const exportButton = studio.getByRole('button', { name: 'Download data', exact: true });
   await expect.element(exportButton).toBeEnabled();
   await exportButton.click();
@@ -227,6 +238,7 @@ for (const slices of [14, 6]) {
       )
       .toHaveAttribute('aria-selected', 'true');
     await step(studio, /^Publish(, \d+ checks?)?$/).click();
+    await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
     const crowded = checks(studio).getByText(/^\d+ series compete for color\./);
     const checkRows = checks(studio).getByRole('listitem');
     const starter = 'Readers will see the starter title “What does your data show?”';
@@ -256,7 +268,8 @@ test('Publish routes a stale chart to its broken filter and restores the control
   const studio = await renderStudio({ hash: '#/publish', project: brokenFilterChart() });
   const warning = studio.getByText('Showing previous data', { exact: true });
   await expect.element(warning).toBeVisible();
-  const actions = ['Download data', 'Export image', 'Download embed', 'Test locally'].map((name) =>
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
+  const actions = ['Export image', 'Download embed', 'Test locally'].map((name) =>
     studio.getByRole('button', { name, exact: true }),
   );
   for (const action of actions) await expect.element(action).toBeDisabled();
@@ -275,10 +288,15 @@ test('Publish routes a stale chart to its broken filter and restores the control
       .toBeEnabled();
   }
   await studio.userEvent.keyboard('{Escape}');
+  await openPublishedData(studio);
+  await expect.element(studio.getByRole('button', { name: 'Download data' })).toBeDisabled();
   await removeStep(studio, 'Filtered: Region = West');
   await expect.element(warning).not.toBeInTheDocument();
   await step(studio, /^Publish/).click();
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   for (const action of actions) await expect.element(action).toBeEnabled();
+  await openPublishedData(studio);
+  await expect.element(studio.getByRole('button', { name: 'Download data' })).toBeEnabled();
 });
 
 const STALE_REFUSAL =
@@ -287,12 +305,15 @@ const STALE_REFUSAL =
 test('Undo of the repair brings back the warning and disables every reader export', async () => {
   const studio = await renderStudio({ hash: '#/data', project: brokenFilterChart() });
   const warning = studio.getByText('Showing previous data', { exact: true });
+  await openPublishedData(studio);
+  await expect.element(studio.getByRole('button', { name: 'Download data' })).toBeDisabled();
   await removeStep(studio, 'Filtered: Region = West');
   await expect.element(warning).not.toBeInTheDocument();
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect.element(warning).toBeVisible();
   await step(studio, /^Publish/).click();
-  for (const name of ['Download data', 'Export image', 'Download embed', 'Test locally'])
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
+  for (const name of ['Export image', 'Download embed', 'Test locally'])
     await expect.element(studio.getByRole('button', { name, exact: true })).toBeDisabled();
 });
 
@@ -324,6 +345,7 @@ test.each([
 
 test('a broken recipe pauses Publish checks and the reader row count', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: brokenFilterChart() });
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await expect.element(checks(studio).getByRole('button', { name: 'Checks Paused' })).toBeVisible();
   await expect
     .element(
@@ -341,28 +363,19 @@ test('a broken recipe pauses Publish checks and the reader row count', async () 
 test.each([
   'Image',
   'Embed',
+  'Checks',
 ])('Go to %s reopens the collapsed export and focuses its heading', async (title) => {
   const studio = await renderStudio({ hash: '#/publish' });
   const navigation = studio.getByRole('navigation', { name: 'Publish options' });
-  const heading = studio.getByRole('button', { name: title, exact: true });
-  await heading.click();
+  const heading = studio.getByRole('button', {
+    name: title === 'Checks' ? /^Checks/ : title,
+    exact: true,
+  });
+  if (title === 'Image') await heading.click();
   await expect.element(heading).toHaveAttribute('aria-expanded', 'false');
   const jump = navigation.getByRole('button', { name: `Go to ${title}` });
   (await jump.findElement()).focus();
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(heading).toHaveFocus();
   await expect.element(heading).toHaveAttribute('aria-expanded', 'true');
-});
-
-test('Go to Reader data focuses the disclosure before Tab reaches Download data', async () => {
-  const studio = await renderStudio({ hash: '#/publish' });
-  const navigation = studio.getByRole('navigation', { name: 'Publish options' });
-  await navigation.getByRole('button', { name: 'Go to Reader data' }).click();
-  await expect
-    .element(studio.getByRole('group', { name: 'Published data', exact: true }))
-    .toHaveFocus();
-  await studio.userEvent.keyboard('{Tab}');
-  await expect
-    .element(studio.getByRole('button', { name: 'Download data', exact: true }))
-    .toHaveFocus();
 });

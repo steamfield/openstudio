@@ -118,8 +118,7 @@ tools as `McpDeps.boundaries`.
 The `social.*` calls (`packages/core/src/assistant/tool-specs/social.ts`) reach agents like any
 other operation: `list_operations` lists them under `social` and `change_chart` and
 `duplicate_chart` apply them, with the usual revisions, all-or-nothing batches and labels. Each
-call names its size; the editor's open size is never consulted. The editor's assistant holds them
-in `PENDING_CONTROLS` until assistant previews can show the affected size and its adjustments.
+call names its size; the editor's open size is never consulted. The editor assistant offers size adjustments only for selected sizes during a social review with image sharing enabled.
 
 - `read_chart` lists the chart's adjusted sizes through core's `socialContext`
   (`packages/core/src/assistant/social-context.ts`), capped at 8 sizes and 12 note offsets per

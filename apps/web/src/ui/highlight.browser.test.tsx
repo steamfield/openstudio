@@ -97,6 +97,7 @@ it('a checked find-data query opens in OpenData and offers no Copy, while Sent k
 
 it('highlights HTML tag names in both Publish embed snippets', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const code = studio.getByRole('region', { name: 'Embed code', exact: true });
   await expect.element(code).toBeVisible();
   const responsive =

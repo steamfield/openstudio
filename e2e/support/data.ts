@@ -57,7 +57,10 @@ export async function readAs(
 /** Presses the Data step's sample tile named `title`. */
 export async function chooseSample(page: Page, title: string): Promise<void> {
   await goToStep(page, 'Data');
+  const samples = page.getByRole('button', { name: 'Open a separate sample', exact: true });
+  if ((await samples.getAttribute('aria-expanded')) === 'false') await samples.click();
   await page.getByRole('button', { name: title, exact: true }).click();
+  await expect(page.getByRole('tablist', { name: 'Visualize' })).toBeVisible();
 }
 
 /**

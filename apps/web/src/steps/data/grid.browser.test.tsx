@@ -20,6 +20,7 @@ import { SAMPLE_TITLE } from '../../test/document-menu';
 import { cell, editCell, expectCell } from '../../test/grid';
 import { holdChartWrites } from '../../test/storage';
 import { renderStudio } from '../../test/studio';
+import { pressSample } from '../../test/visualize-step';
 import { openPlaces } from './data.test-support';
 
 const OBSERVATIONS = 'country,value,code\nJapan,84.7,001\nBrazil,75.8,002';
@@ -124,8 +125,10 @@ test('choosing a sample starts a new chart and keeps the original', async () => 
   const sample = 'Two countries, more than a billion people each';
   const samples = studio.getByRole('group', { name: 'Open a separate sample' });
   const tile = samples.getByRole('button', { name: 'A clear comparison', exact: true });
-  await expect.element(tile).toBeVisible();
   const header = studio.getByRole('button', { name: 'Open a separate sample', exact: true });
+  await expect.element(header).toHaveAttribute('aria-expanded', 'false');
+  await header.click();
+  await expect.element(tile).toBeVisible();
   (await header.findElement()).focus();
   await studio.userEvent.tab();
   await studio.userEvent.tab();
@@ -148,7 +151,7 @@ test('choosing two samples before the first saves creates only the first sample'
   const studio = await renderStudio({ hash: '#/data' });
   const release = await holdChartWrites();
   try {
-    await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
+    await pressSample(studio, 'A clear comparison');
     await studio.getByRole('button', { name: 'A geographic lens', exact: true }).click();
   } finally {
     await release();
@@ -521,4 +524,69 @@ describe('edits made on the Data step while the canvas is hidden', () => {
     await expect.element(previewCell(studio, '91.50')).toBeVisible();
     await expect.element(previewCell(studio, '90.50')).not.toBeInTheDocument();
   });
+});
+
+test('choosing Table from the suggested types keeps the pasted school years in the same chart', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  await studio
+    .getByRole('textbox', { name: 'Your data' })
+    .fill(
+      'census_year,school_year,austin_enrollment,dallas_enrollment\n2023,2023-24,72830,139246\n2024,2024-25,72272,139802',
+    );
+  await studio.getByRole('button', { name: 'Create chart' }).click();
+  const undo = undoButton(studio);
+  await expect.element(undo).toHaveAccessibleDescription('Change chart type to Line');
+  const dataRoute = location.hash;
+  const original = await downloadProject(studio);
+  const suggestions = studio.getByRole('grid', { name: 'Suggested for your data' });
+  await expect.element(suggestions).toBeVisible();
+  expect(
+    suggestions
+      .getByRole('row')
+      .elements()
+      .map((row) => row.getAttribute('aria-label')),
+  ).toEqual(['Line', 'Area', 'Table']);
+  await expect
+    .element(suggestions.getByRole('row', { selected: true }))
+    .toHaveAccessibleName('Line');
+  await expect
+    .element(studio.getByRole('button', { name: 'Open a separate sample' }))
+    .toHaveAttribute('aria-expanded', 'false');
+  await suggestions.getByRole('row', { name: 'Table' }).click();
+  await expect.element(preview(studio).getByRole('grid')).toBeVisible();
+  expect(location.hash).toBe(dataRoute.replace(/data$/, 'visualize/chart-type'));
+  const table = await downloadProject(studio);
+  expect(table.chartType).toBe('table');
+  expect(table.source).toEqual(original.source);
+  expect(table.spec.data).toEqual(original.source);
+  expect(table.spec.columns.map(({ key }: { key: string }) => key)).toEqual([
+    'census_year',
+    'school_year',
+    'austin_enrollment',
+    'dallas_enrollment',
+  ]);
+  await expect.element(undo).toHaveAccessibleDescription('Change chart type to Table');
+  await undo.click();
+  expect(await downloadProject(studio)).toEqual(original);
+});
+
+test('text-only columns offer a table without replacing the rows or adding history', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  await studio
+    .getByRole('textbox', { name: 'Your data' })
+    .fill('School,City\nEast,Austin\nWest,Dallas');
+  await studio.getByRole('button', { name: 'Create chart' }).click();
+  const suggestions = studio.getByRole('grid', { name: 'Suggested for your data' });
+  await expect.element(suggestions).toBeVisible();
+  expect(
+    suggestions
+      .getByRole('row')
+      .elements()
+      .map((row) => row.getAttribute('aria-label')),
+  ).toEqual(['Table']);
+  const original = await downloadProject(studio);
+  await suggestions.getByRole('row', { name: 'Table' }).click();
+  await expect.element(preview(studio).getByRole('grid')).toBeVisible();
+  await expect.element(undoButton(studio)).toBeDisabled();
+  expect(await downloadProject(studio)).toEqual(original);
 });

@@ -11,6 +11,7 @@ import {
 } from '@openstudio/core/assistant/transcript';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import type { CommandDeps } from '../editor/commands/commands';
+import type { ImageRender } from '../editor/commands/image-export';
 import type { FindDataRequest } from '../opendata/request';
 import type { ProposedData } from '../opendata/tools';
 
@@ -91,6 +92,12 @@ export interface AssistantView {
   /** While a reply runs, what it is doing, in the author's words: "Thinking", "Retrying"… */
   progress?: ReplyProgress;
   sendRows: boolean;
+  /**
+   * Whether rendered images and SVG of this chart may go to the model now: the chart's switch is
+   * on, the workspace allows rows and this tab can edit.
+   */
+  sendImages: boolean;
+  imageRestriction?: string;
   undoReplyId?: string;
   /** Latest limit reply whose early-ending context is still held in this conversation. */
   continueReplyId?: string;
@@ -131,6 +138,8 @@ export interface ConnectInput {
 
 /** What a request is about, beyond its text. */
 export interface SendContext {
+  /** A Publish review may change only the selected social layouts. */
+  reviewSizes?: boolean;
   selected?: string;
   checks?: readonly string[];
 }
@@ -158,6 +167,12 @@ export interface AssistantSession {
   forget(): Promise<void>;
   chooseModel(id: string): void;
   setSendRows(on: boolean): void;
+  /**
+   * Sets the chart's image and SVG sharing switch, saved with the chart for this member. Turning
+   * it on is ignored while the workspace withholds rows; any change is ignored in a viewer tab.
+   * Turning it off cancels renders already being shared.
+   */
+  setSendImages(on: boolean): void;
   send(request: string, context?: SendContext): void;
   stop(): void;
   /** Checks committed editor changes for an external edit or lost chart lock. */
@@ -202,6 +217,8 @@ export interface AssistantSession {
 
 /** What a session needs from the editor. */
 export interface SessionDeps {
+  /** Current export appearance. Null while theme assets are loading. */
+  imageRender?(): ImageRender | null;
   organization?: { host: string; transport: OrganizationTransport };
   commands: CommandDeps;
   record: AssistantRecord | null;
@@ -235,6 +252,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     connection: NONE_CONNECTION,
     transcript: initial.transcript,
     sendRows: initial.sendRows,
+    sendImages: initial.sendImages === true,
     running: false,
     usage: undefined,
     activity: undefined,
@@ -253,6 +271,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     checkInterruption: null,
   };
   let cachedView: AssistantView | null = null;
+  let imagesGranted = effectiveImages();
   const listeners = new Set<() => void>();
   const host: SessionHost = {
     state,
@@ -265,6 +284,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     observe: (controller, deliver, settled) => observeReply(host, controller, deliver, settled),
     resetConversationForSwitch,
     effectiveRows,
+    effectiveImages,
     replyTarget,
     refreshUsage: () => connectionController.refreshUsage(),
     discardRejectedKey: (provider) => connectionController.discardRejectedKey(provider),
@@ -306,6 +326,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       cachedView.running === state.running &&
       cachedView.progress === (state.running ? progress : undefined) &&
       cachedView.sendRows === effectiveRows() &&
+      cachedView.sendImages === effectiveImages() &&
       cachedView.undoReplyId === undoReplyId &&
       cachedView.continueReplyId === continueReplyId &&
       cachedView.suggestions === suggestions &&
@@ -328,6 +349,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       running: state.running,
       ...(state.running ? { progress } : {}),
       sendRows: effectiveRows(),
+      sendImages: effectiveImages(),
+      imageRestriction: imageRestriction(),
       ...(undoReplyId === undefined ? {} : { undoReplyId }),
       ...(continueReplyId === undefined ? {} : { continueReplyId }),
       ...(suggestions === undefined ? {} : { suggestions }),
@@ -341,6 +364,10 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function notify(): void {
     if (state.disposed) return;
+    // Stop the whole reply so an image already rendered cannot be sent after revocation.
+    const sharing = effectiveImages();
+    if (imagesGranted && !sharing) stop();
+    imagesGranted = sharing;
     const previous = cachedView;
     const next = view();
     if (previous === next) return;
@@ -349,7 +376,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function persistRecord(): void {
     if (!state.disposed)
-      deps.saveRecord({ sendRows: state.sendRows, transcript: state.transcript });
+      deps.saveRecord({
+        sendRows: state.sendRows,
+        ...(state.sendImages ? { sendImages: true } : {}),
+        transcript: state.transcript,
+      });
   }
 
   function nextConnectAttempt(): { epoch: number; signal: AbortSignal } {
@@ -427,6 +458,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     state.findingEpoch += 1;
     const replacement = readInitialRecord(record);
     state.sendRows = replacement.sendRows;
+    state.sendImages = replacement.sendImages === true;
     state.transcript = replacement.transcript;
     notify();
   }
@@ -469,6 +501,25 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     return state.sendRows && state.organization?.rows !== false;
   }
 
+  function imageRestriction(): string | undefined {
+    if (!deps.organization) return;
+    const policy = state.organization;
+    if (!policy) return 'Loading workspace sharing settings.';
+    if (policy.status === 'unavailable' || policy.error)
+      return 'Image sharing is paused until workspace settings are available. Reopen the assistant to try again.';
+    if (!policy.rows)
+      return 'Workspace settings block chart images because they can reveal row values.';
+  }
+
+  function effectiveImages(): boolean {
+    return (
+      !state.disposed &&
+      state.sendImages &&
+      !imageRestriction() &&
+      deps.commands.getState().access !== 'viewer'
+    );
+  }
+
   function replyTarget() {
     const { connection, activeClient, disposed, running } = state;
     if (
@@ -487,6 +538,15 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   function setSendRows(on: boolean): void {
     if (state.disposed || state.organization?.rows === false || state.sendRows === on) return;
     state.sendRows = on;
+    persistRecord();
+    notify();
+  }
+
+  function setSendImages(on: boolean): void {
+    if (state.disposed || state.sendImages === on) return;
+    if (deps.commands.getState().access === 'viewer') return;
+    if (on && imageRestriction()) return;
+    state.sendImages = on;
     persistRecord();
     notify();
   }
@@ -523,6 +583,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     deps.commands.dispatch({ type: 'imported' });
     deps.commands.navigate({ name: 'data' });
     state.sendRows = false;
+    state.sendImages = false;
     persistRecord();
     deps.commands.dispatch({ type: 'assistantRequested', text: '', checks: [] });
     notify();
@@ -550,6 +611,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     forget: connectionController.forget,
     chooseModel: connectionController.chooseModel,
     setSendRows,
+    setSendImages,
     send: reply.send,
     stop,
     editorChanged,

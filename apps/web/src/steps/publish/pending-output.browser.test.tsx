@@ -21,6 +21,7 @@ test('Publish sends a waiting draft to Data and enables reader files after a pas
   });
   const waiting = studio.getByRole('heading', { name: 'Waiting for data', exact: true });
   await expect.element(waiting).toBeVisible();
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await expect
     .element(
       studio.getByText('Add data before checking or publishing this chart.', { exact: true }),
@@ -33,7 +34,8 @@ test('Publish sends a waiting draft to Data and enables reader files after a pas
   const replay = studio.getByRole('button', { name: 'Replay', exact: true });
   await expect.element(evidence).not.toBeInTheDocument();
   await expect.element(replay).not.toBeInTheDocument();
-  const actions = ['Download data', 'Export image', 'Download embed', 'Test locally'].map((name) =>
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
+  const actions = ['Export image', 'Download embed', 'Test locally'].map((name) =>
     studio.getByRole('button', { name, exact: true }),
   );
   for (const action of actions) await expect.element(action).toBeDisabled();
@@ -48,6 +50,7 @@ test('Publish sends a waiting draft to Data and enables reader files after a pas
     .click();
   await expect.element(studio.getByRole('grid', { name: 'Data editor' })).toBeVisible();
   await stepLink(studio, /^Publish/).click();
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   await expect.element(waiting).not.toBeInTheDocument();
   for (const action of actions) await expect.element(action).toBeEnabled();
   await expect.element(evidence).toBeVisible();
