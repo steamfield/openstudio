@@ -8,5 +8,6 @@ export const pendingProjects: ProjectStore = {
   create: pending,
   update: pending,
   remove: pending,
+  restore: pending,
   move: pending,
 };

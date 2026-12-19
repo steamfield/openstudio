@@ -31,8 +31,9 @@ export function searchFields(project: StudioProject): SearchFields {
 
 /** Search fields of a stored body, or empty fields to keep a corrupt row title-searchable without retrying on every open. */
 export function storedSearch(body: string, report: (error: Error) => void): SearchFields {
+  let project: StudioProject;
   try {
-    return searchFields(parseProject(body));
+    project = parseProject(body);
   } catch (error) {
     if (
       !(
@@ -46,4 +47,5 @@ export function storedSearch(body: string, report: (error: Error) => void): Sear
     report(error);
     return { description: '', notes: '', source: '', byline: '', columns: [] };
   }
+  return searchFields(project);
 }

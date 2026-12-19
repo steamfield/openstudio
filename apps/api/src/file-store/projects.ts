@@ -1,6 +1,7 @@
 /** Reads and atomically replaces a folder's project catalogue in `.openstudio/projects.json`. */
 import { constants } from 'node:fs';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { z } from '@hono/zod-openapi';
 import { isChartId } from '@openstudio/library/chart-id';
 import { StoreUnavailableError } from '@openstudio/library/errors';
@@ -139,6 +140,16 @@ export class CatalogueFile {
     return assignments && Object.hasOwn(assignments, chartId) ? assignments[chartId] : undefined;
   }
 
+  /** Reloads outside edits, suppressing the watcher's echo of our own writes. */
+  refresh(): Promise<void> {
+    return this.serial(async () => {
+      const previous = this.current;
+      this.current = null;
+      await this.open();
+      if (!isDeepStrictEqual(previous, this.current)) this.notify();
+    });
+  }
+
   /** Calls `listener` after every catalogue change that reached disk. */
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
@@ -160,7 +171,10 @@ export class CatalogueFile {
    */
   change<T>(edit: (draft: ProjectCatalogue) => T): Promise<T> {
     return this.serial(async () => {
-      const draft = structuredClone(await this.loaded());
+      // A write can arrive before the watcher delivers an outside replacement.
+      const draft = this.current
+        ? await readCatalogue(this.folder, this.fs)
+        : structuredClone(await this.loaded());
       const result = edit(draft);
       await writeCatalogue(this.folder, draft, this.fs);
       this.current = draft;

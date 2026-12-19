@@ -8,6 +8,7 @@ import {
   LIBRARY_CHANNEL,
   onFolderChanged,
   onLibraryChange,
+  onProjectsChanged,
 } from './library-events';
 
 describe('library events', () => {
@@ -225,4 +226,15 @@ it.each([
       { id: 'chart-1', revision: 2, change, editor: undefined },
     ]),
   );
+});
+
+it('broadcast filing refreshes project views separately from chart edits', async () => {
+  const changes: string[] = [];
+  onTestFinished(onProjectsChanged(() => changes.push('filing')));
+  onTestFinished(onLibraryChange((id) => changes.push(id)));
+  const sender = new BroadcastChannel(LIBRARY_CHANNEL);
+  onTestFinished(() => sender.close());
+  sender.postMessage({ type: 'projects' });
+  sender.postMessage({ type: 'changed', id: 'next', revision: 2 });
+  await vi.waitFor(() => expect(changes).toEqual(['filing', 'next']));
 });

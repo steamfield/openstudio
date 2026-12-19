@@ -64,6 +64,7 @@ export interface AppOptions {
   version: string;
   assets: AssetSource;
   store: RouteStore & {
+    subscribeProjects?: (listener: () => void) => () => void;
     subscribe?: (listener: Parameters<ChartEventSource['subscribe']>[0]) => () => void;
   };
   /** Accounts mode serves theme routes over this store. */
@@ -358,9 +359,13 @@ function mountEventRoutes(
         {
           subscribe(listener, member) {
             const unsubscribeStore = subscribeStore(listener);
+            const unsubscribeProjects = options.store.subscribeProjects?.(() =>
+              listener({ type: 'projects' }),
+            );
             const unsubscribePresence = presence.events(member, listener);
             return () => {
               unsubscribeStore();
+              unsubscribeProjects?.();
               unsubscribePresence();
             };
           },

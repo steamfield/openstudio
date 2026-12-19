@@ -17,6 +17,7 @@ type LibraryMessage =
       editor?: ChartPerson;
     }
   | { type: 'open'; id: string; tab: string }
+  | { type: 'projects' }
   | { type: 'reconnected' }
   | { type: 'folder-changed' };
 const sender = crypto.randomUUID();
@@ -112,7 +113,8 @@ function subscribe(listener: (message: LibraryMessage) => void): () => void {
     if (!data || typeof data !== 'object' || !('type' in data)) return;
     if ('sender' in data && data.sender === sender) return;
     const revision = 'revision' in data ? data.revision : null;
-    if (data.type === 'reconnected') listener({ type: 'reconnected' });
+    if (data.type === 'projects') listener({ type: 'projects' });
+    else if (data.type === 'reconnected') listener({ type: 'reconnected' });
     else if (
       data.type === 'open' &&
       'id' in data &&
@@ -176,5 +178,17 @@ export function announceFolderChanged(): void {
 export function onFolderChanged(listener: () => void): () => void {
   return subscribe((message) => {
     if (message.type === 'folder-changed') listener();
+  });
+}
+
+/** Broadcast browser writes and relayed server events. Served actions get their own SSE echo. */
+export function announceProjectsChanged(location?: StoreLocation): void {
+  announce({ type: 'projects' }, !location || !served(location));
+}
+
+/** Subscribe to filing changes without invalidating an open editor's body or revision. */
+export function onProjectsChanged(listener: () => void): () => void {
+  return subscribe((message) => {
+    if (message.type === 'projects') listener();
   });
 }

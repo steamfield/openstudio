@@ -1,5 +1,6 @@
 import { lstatSync, watch } from 'node:fs';
 import { join } from 'node:path';
+import { CATALOGUE_FILE } from './projects';
 
 /** Watches the parent too: a watcher on an unlinked directory cannot follow its replacement. */
 export function watchCharts(
@@ -10,6 +11,7 @@ export function watchCharts(
   const pending = new Map<string, ReturnType<typeof setTimeout>>();
   const directory = join(folder, 'charts');
   let watcher: ReturnType<typeof watch> | undefined;
+  let metadata: ReturnType<typeof watch> | undefined;
   let parent: ReturnType<typeof watch> | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let identity: string | undefined;
@@ -67,11 +69,30 @@ export function watchCharts(
       failed(error);
     });
   };
+  const ensureMetadata = () => {
+    if (metadata) return;
+    const directory = join(folder, '.openstudio');
+    if (!lstatSync(directory, { throwIfNoEntry: false })?.isDirectory()) return;
+    metadata = watch(directory, (_event, name) => {
+      if (name === null || name === 'projects.json') changed(CATALOGUE_FILE);
+      if (name === '.openstudio') {
+        metadata?.close();
+        metadata = undefined;
+        schedule();
+      }
+    });
+    metadata.on('error', (error) => {
+      metadata?.close();
+      metadata = undefined;
+      failed(error);
+    });
+  };
   const arm = () => {
     if (closed) return;
     const rearmingParent = !parent && started;
     try {
       ensureParent();
+      ensureMetadata();
       const stat = lstatSync(directory, { bigint: true });
       missingSince = undefined;
       // ext4 gives a recreated directory its old inode number; its birth time still differs.
@@ -127,6 +148,7 @@ export function watchCharts(
   }
   function close() {
     closed = true;
+    metadata?.close();
     watcher?.close();
     parent?.close();
     clearTimeout(retry);

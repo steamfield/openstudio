@@ -11,6 +11,7 @@ import { readServerTag } from '@openstudio/library/location';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { describeChartStore } from '@openstudio/library/test/describe-chart-store';
+import { describeProjectStore } from '@openstudio/library/test/describe-project-store';
 import { tokenHolder } from '@openstudio/library/test/store-token';
 import { type RunningServer, startServer } from '../../src/server';
 import { testApp } from '../helpers/app';
@@ -35,6 +36,10 @@ async function connect(options: Parameters<typeof testApp>[0] = {}) {
 }
 
 describe('HTTP store over a real socket and memory-backed createApp', () => {
+  describeProjectStore(
+    { describe, it, expect },
+    async () => (await connect({ now: () => 1000 })).store,
+  );
   describeChartStore(
     { describe, it, expect },
     async ({ now }) => (await connect({ now })).store,

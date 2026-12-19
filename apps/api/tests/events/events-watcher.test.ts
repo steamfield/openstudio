@@ -43,8 +43,8 @@ test('a nameless notification refreshes all files even when their stats are pres
     { id: 'chart-2', revision: 2 },
   ];
   expect([
-    stream.events.sort((a, b) => a.id.localeCompare(b.id)),
-    f.deliveries.sort((a, b) => a.id.localeCompare(b.id)),
+    stream.events.sort((a, b) => (a.id ?? '').localeCompare(b.id ?? '')),
+    f.deliveries.sort((a, b) => (a.id ?? '').localeCompare(b.id ?? '')),
   ]).toEqual([expectedEvents, expectedEvents]);
 }, 8000);
 

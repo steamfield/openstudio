@@ -332,3 +332,14 @@ test('a catalogue pointing at a missing project cannot be overwritten', async ()
   );
   expect(await savedCatalogue(folder)).toEqual(saved);
 });
+
+test('a catalogue broken outside the editor is not overwritten by a queued project change', async () => {
+  const folder = tempFolder('openstudio-projects-');
+  const store = await open(folder);
+  const existing = await store.projects.create({ name: 'Maps' });
+  await fs.writeFile(cataloguePath(folder), '{oops');
+  await expect(store.projects.update(existing.id, { name: 'Work' })).rejects.toBeInstanceOf(
+    StoreUnavailableError,
+  );
+  expect(await fs.readFile(cataloguePath(folder), 'utf8')).toBe('{oops');
+});

@@ -43,3 +43,20 @@ it('refuses malformed patches without retaining a partially applied rename', asy
   }
   expect(await projects.list()).toEqual([saved]);
 });
+
+it('an admin undoing project removal preserves its maker and cannot delegate the receipt', async () => {
+  const { projects } = createMemoryStore();
+  const admin = { ...member, admin: true };
+  const project = await projects.create({ name: 'Work' }, owner);
+  const receipt = await projects.remove(project.id, admin);
+  await expect(projects.restore(receipt, member)).rejects.toBeInstanceOf(ForbiddenError);
+  expect(await projects.list()).toEqual([]);
+  const conflict = await projects.create({ name: 'Work' });
+  await expect(projects.restore(receipt, admin)).rejects.toBeInstanceOf(ProjectError);
+  await projects.remove(conflict.id);
+  expect(await projects.restore(receipt, admin)).toEqual(project);
+  expect(await projects.update(project.id, { note: 'Mine' }, owner)).toEqual({
+    ...project,
+    note: 'Mine',
+  });
+});

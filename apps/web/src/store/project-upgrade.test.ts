@@ -124,6 +124,7 @@ describe('browser search backfill', () => {
     await store.projects.move(LIVE.meta.id, project.id);
 
     expect(await backfill(store)).toEqual([
+      [0, 2],
       [1, 2],
       [2, 2],
     ]);
@@ -143,6 +144,7 @@ describe('browser search backfill', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const store = await browserStore(factory);
     expect(await backfill(store)).toEqual([
+      [0, 2],
       [1, 2],
       [2, 2],
     ]);
@@ -175,13 +177,19 @@ describe('browser search backfill', () => {
     const steps: [number, number][] = [];
     const run = store.backfillSearch((done, total) => {
       steps.push([done, total]);
-      controller.abort(reason);
+      if (done === 1) controller.abort(reason);
     }, controller.signal);
     await expect(run).rejects.toBe(reason);
-    expect(steps).toEqual([[1, 2]]);
+    expect(steps).toEqual([
+      [0, 2],
+      [1, 2],
+    ]);
     // Rows are read in key order, so the live chart is filled before the trashed one.
     expect(await stored(store)).toEqual([{ ...LIVE, meta: indexed(LIVE) }, TRASHED]);
-    expect(await backfill(store)).toEqual([[1, 1]]);
+    expect(await backfill(store)).toEqual([
+      [0, 1],
+      [1, 1],
+    ]);
     expect(await stored(store)).toEqual([
       { ...LIVE, meta: indexed(LIVE) },
       { ...TRASHED, meta: indexed(TRASHED) },

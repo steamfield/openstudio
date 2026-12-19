@@ -4,6 +4,7 @@ import { isChartId } from './chart-id';
 import { type ChartPerson, isChartPerson } from './chart-person';
 
 export type ChartEvent =
+  | { type: 'projects'; id?: never }
   | {
       type?: 'changed';
       id: string;
@@ -27,7 +28,9 @@ function chartEvent(data: string): ChartEvent | null {
     if (error instanceof SyntaxError) return null;
     throw error;
   }
-  if (!isPlainObject(value) || typeof value.id !== 'string' || !isChartId(value.id)) return null;
+  if (!isPlainObject(value)) return null;
+  if (value.type === 'projects') return { type: 'projects' };
+  if (typeof value.id !== 'string' || !isChartId(value.id)) return null;
   if (value.type === 'open')
     return typeof value.tab === 'string' ? { type: 'open', id: value.id, tab: value.tab } : null;
   if (

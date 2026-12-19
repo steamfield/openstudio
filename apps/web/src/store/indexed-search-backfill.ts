@@ -41,6 +41,7 @@ export function searchBackfill(run: Run): NonNullable<ChartStore['backfillSearch
       const metas: ChartMeta[] = await tx.objectStore('meta').getAll();
       return metas.filter(needsSearch).map(({ id }) => id);
     });
+    if (older.length) progress(0, older.length);
     for (const [index, id] of older.entries()) {
       signal.throwIfAborted();
       await fillSearch(run, id, signal);

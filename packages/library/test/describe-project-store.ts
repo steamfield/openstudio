@@ -41,6 +41,17 @@ export function describeProjectStore(
         b,
       ]);
     });
+    it('undo restores project identity and refuses expired or replayed receipts', async () => {
+      const { projects } = await make();
+      const original = await projects.create({ name: 'Transit', note: 'Ridership' });
+      const receipt = await projects.remove(original.id);
+      await expect(projects.restore('gone')).rejects.toBeInstanceOf(ProjectError);
+      expect(await projects.restore(receipt)).toEqual(original);
+      expect(await projects.list()).toEqual([original]);
+      await projects.remove(original.id);
+      await expect(projects.restore(receipt)).rejects.toBeInstanceOf(ProjectError);
+      expect(await projects.list()).toEqual([]);
+    });
     it('refuses duplicate names on create and rename without changing other fields', async () => {
       const { projects } = await make();
       const a = await projects.create({ name: 'Health' });

@@ -1,5 +1,6 @@
 /** Packages stored library charts into backup zip archives that Import projects accepts. */
 
+import type { LibraryProject } from '@openstudio/library/projects';
 import type { ChartRecord } from '@openstudio/library/types';
 import { strToU8, type Zippable, zipSync } from 'fflate';
 import { MAX_IMPORT_FILES, MAX_IMPORT_TOTAL_BYTES } from './import-limits';
@@ -60,6 +61,7 @@ function fitsImport(part: BackupPart, size: number): boolean {
 export function backupZips(
   records: ChartRecord[],
   extraEntries: { name: string; bytes: Uint8Array }[] = [],
+  _projects: readonly LibraryProject[] = [],
 ): Uint8Array[] {
   const parts = [emptyPart()];
   const used = new Set<string>();

@@ -42,7 +42,10 @@ export interface ProjectStore {
   list(): Promise<LibraryProject[]>;
   create(input: { name: string; note?: string }, actor?: ProjectActor): Promise<LibraryProject>;
   update(id: string, patch: ProjectPatch, actor?: ProjectActor): Promise<LibraryProject>;
-  remove(id: string, actor?: ProjectActor): Promise<void>;
+  /** Returns an opaque single-use receipt for this store session. */
+  remove(id: string, actor?: ProjectActor): Promise<string>;
+  /** Restores the same project. The caller decides which charts are still safe to move back. */
+  restore(receipt: string, actor?: ProjectActor): Promise<LibraryProject>;
   move(chartId: string, projectId: string | null): Promise<void>;
 }
 
@@ -85,6 +88,9 @@ export function createProjectStore(
   storage: CatalogueStorage,
   now: () => number = Date.now,
 ): ProjectStore {
+  // Undo lives only as long as the session. Never accept a replacement owner or id from a client.
+  const removed = new Map<string, LibraryProject>();
+  const receiptLimit = 64;
   return {
     async list() {
       const { projects } = await storage.read();
@@ -126,12 +132,32 @@ export function createProjectStore(
       });
     },
     async remove(id, actor) {
-      return storage.change((catalogue) => {
-        findProject(catalogue, id, actor);
+      const receipt = crypto.randomUUID();
+      const project = await storage.change((catalogue) => {
+        const original = findProject(catalogue, id, actor);
         catalogue.projects = catalogue.projects.filter((p) => p.id !== id);
         for (const [chart, target] of Object.entries(catalogue.assignments))
           if (target === id) delete catalogue.assignments[chart];
+        return original;
       });
+      removed.set(receipt, project);
+      const oldest = removed.keys().next().value;
+      if (removed.size > receiptLimit && oldest) removed.delete(oldest);
+      return receipt;
+    },
+    async restore(receipt, actor) {
+      const original = removed.get(receipt);
+      if (!original) throw new ProjectError('This project can no longer be restored.');
+      if (actor && !actor.admin && original.createdBy?.id !== actor.person.id)
+        throw new ForbiddenError('Only the project creator or an admin can restore this project.');
+      await storage.change((catalogue) => {
+        if (catalogue.projects.some((p) => p.id === original.id) || !removed.has(receipt))
+          throw new ProjectError('This project has already been restored.');
+        uniqueName(catalogue.projects, original.name);
+        catalogue.projects.push(structuredClone(original));
+      });
+      removed.delete(receipt);
+      return structuredClone(original);
     },
     async move(chartId, projectId) {
       if (typeof chartId !== 'string' || !isChartId(chartId))

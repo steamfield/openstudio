@@ -10,7 +10,7 @@ import { studioRoute } from '@openstudio/test-network/studio';
 import { HttpResponse } from 'msw';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { startEventsStream } from './events-stream';
-import { onLibraryChange, onStoreReconnect } from './library-events';
+import { onLibraryChange, onProjectsChanged, onStoreReconnect } from './library-events';
 
 /** Delegates relative page URLs to the real fetch; only MSW fakes the server. */
 const pending: Promise<void>[] = [];
@@ -34,7 +34,8 @@ it('retries at capped delays, delivers events locally, and announces each succes
     vi.useRealTimers();
   });
   const requests: { at: number; path: string; token: string | null }[] = [];
-  const events: { id: string; revision: number | null }[] = [];
+  const events: ({ id: string; revision: number | null } | { type: 'projects' })[] = [];
+  onTestFinished(onProjectsChanged(() => events.push({ type: 'projects' })));
   const reconnects: number[] = [];
   const started = Date.now();
   const firstRequest = Promise.withResolvers<void>();
@@ -97,11 +98,12 @@ it('retries at capped delays, delivers events locally, and announces each succes
       token: 'secret',
     })),
   );
+  body?.enqueue(new TextEncoder().encode('data: {"type":"projects"}\n\n'));
   body?.enqueue(new TextEncoder().encode(formatChartEvent({ id: 'chart-1', revision: 4 })));
   await vi.advanceTimersByTimeAsync(0);
   await requestsSettled();
   await vi.advanceTimersByTimeAsync(0);
-  expect(events).toEqual([{ id: 'chart-1', revision: 4 }]);
+  expect(events).toEqual([{ type: 'projects' }, { id: 'chart-1', revision: 4 }]);
   expect(reconnects).toEqual([12_000]);
   body?.close();
   await vi.advanceTimersByTimeAsync(0);

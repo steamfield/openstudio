@@ -84,6 +84,7 @@ export async function createChart(
   project: StudioProject,
   now: number,
   location: StoreLocation,
+  _projectId?: string,
 ): Promise<ChartMeta> {
   const created = await insertChart(store, project, now);
   announceChartWrite(created.id, created.revision, location);

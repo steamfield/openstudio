@@ -6,6 +6,7 @@ import { type StoreLocation, served } from '@openstudio/library/location';
 import {
   announceChartOpen,
   announceLibraryChange,
+  announceProjectsChanged,
   announceStoreReconnect,
   onFolderChanged,
 } from './library-events';
@@ -57,7 +58,8 @@ export function startEventsStream(options: EventsStreamOptions): () => void {
             if (signal.aborted) return;
             delivered = true;
             warned = false;
-            if (event.type === 'open') announceChartOpen(event.id, event.tab);
+            if (event.type === 'projects') announceProjectsChanged();
+            else if (event.type === 'open') announceChartOpen(event.id, event.tab);
             else announceLibraryChange(event.id, event.revision, event.change, event.editor);
           });
         } finally {

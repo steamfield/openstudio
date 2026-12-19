@@ -179,3 +179,55 @@ test('a throwing subscriber is logged without failing a landed write or stopping
     f.logs.every((record) => !JSON.stringify(record).includes('private listener details')),
   ).toBe(true);
 }, 8000);
+
+test('filing changes reach the stream without announcing a chart edit', async () => {
+  const f = await fixture();
+  const stream = await f.connect();
+  const before = await f.store.getMeta('chart-1');
+  if (!before) throw new Error('Expected a saved chart.');
+  const group = await f.store.projects.create({ name: 'Transit' });
+  await f.store.projects.move('chart-1', group.id);
+  await f.store.projects.update(group.id, { note: 'Ridership' });
+  await f.store.projects.remove(group.id);
+  await f.store.delete('chart-1', 2000);
+  await until('ordered delete after filing', () =>
+    stream.events.some((event) => event.id === 'chart-1'),
+  );
+  expect([stream.events, await f.store.getMeta('chart-1')]).toEqual([
+    [
+      { type: 'projects' },
+      { type: 'projects' },
+      { type: 'projects' },
+      { type: 'projects' },
+      expected(2),
+    ],
+    { ...before, deletedAt: 2000, revision: 2 },
+  ]);
+}, 8000);
+
+test('outside changes to project filing reach open libraries once without a chart save', async () => {
+  const f = await fixture();
+  const project = await f.store.projects.create({ name: 'Maps' });
+  await f.drain();
+  const before = await f.store.get('chart-1');
+  if (!before) throw new Error('Expected a saved chart.');
+  const stream = await f.connect();
+  const path = join(f.folder, '.openstudio/projects.json');
+  const external = {
+    projects: [{ ...project, note: 'Edited outside' }],
+    assignments: { 'chart-1': project.id },
+  };
+  await fs.writeFile(path, JSON.stringify(external));
+  await until('outside project event', () =>
+    stream.events.some((event) => event.type === 'projects'),
+  );
+  await f.store.projects.update(project.id, { name: 'Transit' });
+  await f.drain();
+  await f.store.delete('chart-1', 2000);
+  await until('subsequent chart edit', () => stream.events.some((event) => event.id === 'chart-1'));
+  expect([stream.events, await f.store.projects.list(), await f.store.get('chart-1')]).toEqual([
+    [{ type: 'projects' }, { type: 'projects' }, expected(2)],
+    [{ ...project, name: 'Transit', note: 'Edited outside' }],
+    { ...before, meta: { ...before.meta, revision: 2, deletedAt: 2000, projectId: project.id } },
+  ]);
+}, 12000);

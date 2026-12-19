@@ -41,7 +41,7 @@ import {
   writeIndex,
 } from './index-file';
 import { atomicWrite, hasCode, readProjectText, remove, withSpaceError } from './io';
-import { CatalogueFile } from './projects';
+import { CATALOGUE_FILE, CatalogueFile } from './projects';
 import { upgradeSearch } from './search-index';
 
 /** Only the filesystem operations needed for chart files, sidecars and atomic writes. */
@@ -250,6 +250,8 @@ class DiskStore implements FileStore {
   /** A nameless directory notification requires checking all known and present files. */
   async changed(fileName: string): Promise<void> {
     if (this.closed) return;
+    if (fileName === CATALOGUE_FILE)
+      return this.queued(CATALOGUE_QUEUE, () => this.catalogue.refresh());
     if (fileName === '') {
       const metas = await this.scan(true, true);
       if (this.closed) return;
