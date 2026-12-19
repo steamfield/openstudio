@@ -1,3 +1,4 @@
+import { pendingProjects } from '@openstudio/library/pending-projects';
 /** Stores project files and their private index, thumbnail and assistant sidecars. */
 
 import * as nodeFs from 'node:fs/promises';
@@ -132,6 +133,7 @@ async function isFirstRun(folder: string, fs: FileStoreFs): Promise<boolean> {
 
 class DiskStore implements FileStore {
   readonly kind = 'file';
+  readonly projects = pendingProjects;
   readonly derivesMeta = true;
   private readonly queues = new Map<string, Promise<unknown>>();
   private readonly listeners = new Set<(event: ChartEvent) => void>();

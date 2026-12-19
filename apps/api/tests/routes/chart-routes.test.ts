@@ -255,6 +255,7 @@ it.each([
     throw new Error('Invalid id reached store');
   };
   const store: ChartStore = {
+    projects: createMemoryStore().projects,
     kind: 'memory',
     list: forbidden,
     get: forbidden,

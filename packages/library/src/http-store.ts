@@ -1,3 +1,4 @@
+import { pendingProjects } from './pending-projects';
 /** Adapts chart and private assistant HTTP resources to the library store contract. */
 
 import {
@@ -43,6 +44,7 @@ export function createHttpStore(
 
   return {
     kind: 'http',
+    projects: pendingProjects,
     folderProblems: () => [...problems],
     async list({ includeDeleted } = {}) {
       const response = await request(`/charts${includeDeleted ? '?includeDeleted=1' : ''}`);

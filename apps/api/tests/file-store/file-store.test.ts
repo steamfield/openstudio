@@ -13,6 +13,7 @@ import { deriveMeta } from '@openstudio/library/derive-meta';
 import { ChartNotFoundError, StaleWriteError, StoreFullError } from '@openstudio/library/errors';
 import { chartFixture, pendingChartFixture } from '@openstudio/library/test/chart-fixtures';
 import { describeChartStore } from '@openstudio/library/test/describe-chart-store';
+import { describeProjectStore } from '@openstudio/library/test/describe-project-store';
 import { createFileStore, type FileStore, type FileStoreFs } from '../../src/file-store/file-store';
 import { readIndex } from '../../src/file-store/index-file';
 import { tempFolder } from '../helpers/temp-folder';
@@ -506,3 +507,5 @@ test('moving a deleted file back outside the server makes it live even when its 
     body: pretty(chartFixture().body),
   });
 });
+
+describeProjectStore({ describe, it, expect }, async () => open(await temp()));

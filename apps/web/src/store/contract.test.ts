@@ -1,3 +1,4 @@
+import { describeProjectStore } from '@openstudio/library/test/describe-project-store';
 import 'fake-indexeddb/auto';
 import { StoreFullError } from '@openstudio/library/errors';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
@@ -41,3 +42,5 @@ describe('IndexedDB capacity errors', () => {
     },
   );
 });
+
+describeProjectStore({ describe, it, expect }, indexedStore);

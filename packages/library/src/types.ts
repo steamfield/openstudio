@@ -1,17 +1,23 @@
 /**
  * The library's storage contract: chart metadata and serialized project
  * bodies, behind one interface that IndexedDB, memory and (with RFC 12) a
- * server implement. The store knows nothing about projects. Types only.
+ * server implement. Filing never changes a chart body. Types only.
  */
 
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import type { AssistantRecord } from './assistant-record';
 import type { ChartPerson } from './chart-person';
+import type { ProjectStore } from './projects';
+import type { SearchFields } from './search-fields';
 
 /** What the library lists about a chart; never the project body. */
 export interface ChartMeta {
   id: string;
   title: string;
+  /** Current filing, joined by the store. */
+  projectId?: string;
+  /** Absent on older rows until backfilled. */
+  search?: SearchFields;
   /** From CHART_TYPE_LABELS: "Line chart", "Table", "Map", "Custom chart". */
   typeLabel: string;
   /** Accounts mode: who created the chart; absent for charts that predate attribution. */
@@ -70,10 +76,18 @@ export interface PutOptions {
 export interface PurgeOptions {
   /** Chart IDs to retain even when their deletion has expired. */
   keep?: readonly string[];
+  /** Restrict permanent deletion to the confirmed ids. */
+  only?: readonly string[];
 }
 
 /** The library's storage. The RFC 12 server implements the same interface. */
 export interface ChartStore {
+  readonly projects: ProjectStore;
+  /** Browser-only upgrade of readable rows predating search. */
+  backfillSearch?(
+    progress: (done: number, total: number) => void,
+    signal: AbortSignal,
+  ): Promise<void>;
   readonly kind: 'indexeddb' | 'memory' | 'file' | 'http';
   /** Metadata of every chart, newest `updatedAt` first; reads no bodies. */
   list(options?: ListOptions): Promise<ChartMeta[]>;

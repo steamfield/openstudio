@@ -1,3 +1,4 @@
+import { pendingProjects } from './pending-projects';
 /** Page-local chart storage with the same revision rules as IndexedDB. */
 
 import { parseAssistantRecord } from './assistant-record';
@@ -9,6 +10,7 @@ export function createMemoryStore(): ChartStore {
   const records = new Map<string, ChartRecord>();
   return {
     kind: 'memory',
+    projects: pendingProjects,
     async list({ includeDeleted } = {}) {
       return [...records.values()]
         .filter(({ meta }) => includeDeleted || meta.deletedAt === undefined)

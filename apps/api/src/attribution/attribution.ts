@@ -110,6 +110,7 @@ function memberStore(
   };
   return {
     kind: inner.kind,
+    projects: inner.projects,
     ...(inner.derivesMeta ? { derivesMeta: true } : {}),
     list: async (options) => decorate(db, await inner.list(options)),
     getMeta: async (id) => meta(await inner.getMeta(id)),

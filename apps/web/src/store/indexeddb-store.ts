@@ -1,3 +1,4 @@
+import { pendingProjects } from '@openstudio/library/pending-projects';
 /** IndexedDB chart storage, with metadata and bodies in separate object stores. */
 
 import {
@@ -94,6 +95,7 @@ function changeDeletion(db: IDBPDatabase, id: string, deletedAt?: number): Promi
 export function createIndexedDbStore(db: IDBPDatabase): ChartStore {
   return {
     kind: 'indexeddb',
+    projects: pendingProjects,
     async list({ includeDeleted } = {}) {
       return runTransaction(db, ['meta'], 'readonly', async (tx) => {
         const metas: ChartMeta[] = await tx.objectStore('meta').getAll();
