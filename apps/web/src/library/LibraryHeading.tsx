@@ -3,6 +3,7 @@ import type { LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta } from '@openstudio/library/types';
 import { personName } from '../charts/store-words';
 import { Button } from '../ui';
+import { ProjectMenu, ProjectNote } from './ProjectMenu';
 import type { LibraryPlace } from './query';
 import type { useBatch } from './useBatch';
 import type { ProjectActions } from './useProjectActions';
@@ -52,15 +53,32 @@ export function LibraryHeading({
     <div className="grid shrink-0 gap-1 pb-1">
       <div className="flex min-w-0 items-center gap-2">
         <h1 className="type-headline min-w-0 text-ink wrap-anywhere">{title}</h1>
-        {current && controls.menu}
+        {current && (
+          <ProjectMenu
+            project={current}
+            count={scope.length}
+            canManage={controls.canManage}
+            memberId={memberId}
+            onRename={() => controls.show({ kind: 'rename' })}
+            onEditNote={() => controls.editNote(current.id)}
+            onDownload={controls.onDownload}
+            onArchive={(archived) => controls.archive(current, archived)}
+            onDelete={() => controls.show({ kind: 'delete' })}
+          />
+        )}
         {place === 'trash' && trash.length > 0 && canPurge && (
           <div className="ml-auto">
-            <Button onPress={() => batch.setConfirmation(trash)}>Empty trash</Button>
+            <Button isDisabled={batch.pending} onPress={() => batch.setConfirmation(trash)}>
+              Empty trash
+            </Button>
           </div>
         )}
         {place === 'examples' && examples.length > 0 && (
           <div className="ml-auto">
-            <Button onPress={() => void batch.act(examples, { kind: 'delete' })}>
+            <Button
+              isDisabled={batch.pending}
+              onPress={() => void batch.act(examples, { kind: 'delete' })}
+            >
               Clear examples
             </Button>
           </div>
@@ -68,7 +86,17 @@ export function LibraryHeading({
       </div>
       {current && (
         <>
-          {controls.note}
+          <ProjectNote
+            key={current.id}
+            project={current}
+            canManage={controls.canManage}
+            editing={controls.noteFor === current.id && controls.canManage}
+            pending={controls.pending}
+            error={controls.noteFor === current.id ? controls.error : ''}
+            onEdit={() => controls.editNote(current.id)}
+            onCancel={() => controls.editNote(undefined)}
+            onSave={(note) => void controls.saveNote(current, note)}
+          />
           <p className="type-caption text-muted">{facts(current, scope, memberId)}</p>
         </>
       )}

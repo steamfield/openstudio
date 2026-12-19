@@ -147,6 +147,13 @@ Migrate Playwright journeys in e2e/ that depend on the auto-seeded revenue chart
 - Browser checks covered the populated workspace and first run at 1024, 1280 and 1440. A missing destination after save now leads to the saved chart in All charts with a warning. The empty project download keeps the note and no unrelated charts. The compact preview uses OpenChart's sparkline layout to fit the full plot. The first-run public-data action now also works without a query.
 - After integration, all 906 relevant browser and storage checks, 2,280 API tests and 31 release tests passed. MCP conformance matched the existing baseline. The signed-in UI protects permanent deletion and scopes Created by me. The 362 library and editor feedback checks include temporary storage with a single warning.
 
+- The Docker upgrade compares the 0.1.0 inventory before search fields existed with its indexed form after upgrade. Removing projects.json from a restored container made the backup test fail on the missing project. All 15 Docker tests passed after restoring it.
+- In a production folder with 1,000 charts the list mounted 16 rows at 1280px, reached the last row, and selected all 100 matches or all 1,000 charts. Searching District 999 took 2.1–15.7 ms per input through the first result DOM update on this machine.
+- Final review of the API reproduced data loss when a catalogue synced ahead of a chart. Only prune the full catalogue after the initial scan. Reject additional pruning on project changes because an unknown ID may belong to an incoming file. Remove confirmed deletions, including ones during a failed read. Preserve the last confirmed filing across corrupt replacements while project reads report the problem. MCP deletion now explains that Trash is unfiled too.
+- Final UI review caught Clear examples removing another member’s copies. Limit live examples in the rail, list and switcher to their creator on a server. Keep shared Trash and backups. Tests cover both members through Clear and Undo, search handoff, busy Trash and navigation during a filing failure. Extracted place and dialog rendering, removed a duplicate member lookup and fixed unknown project labels.
+- Keep Back and the breadcrumb tied to the current filing. That matches the project return requirement even when opened via a link. A separate origin stack would give stale destinations after a move. Cmd K lists openable charts. Damaged and newer files need the recovery actions in the library.
+- All 329 library UI and query tests passed after these fixes. Replacing the project search handoff with an empty string broke the new recovery test. The account, pending restore and late refusal cases failed on the prior implementation.
+
 ## Follow-ups
 
 None open at integration.

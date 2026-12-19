@@ -41,3 +41,49 @@ test('Created by me leaves out another member’s charts and a member can only r
     ['Household rents', 'Ada'],
   ]);
 });
+
+test('Clear examples and Undo affect only the signed-in member’s copies', async () => {
+  const server = await accountsServer({ as: 'member' });
+  const admin = server.as(server.accounts.admin.email);
+  for (const [id, title, client] of [
+    ['other', 'Ada copy', admin],
+    ['mine', 'Bea copy', server],
+  ] as const) {
+    const saved = await client.request(`/charts/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'text/plain', 'If-None-Match': '*' },
+      body: chartFixture(id, { title }).body,
+    });
+    expect(saved.status).toBe(200);
+    const moved = await client.request(`/charts/${id}/project`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectId: 'examples' }),
+    });
+    expect(moved.status).toBe(204);
+  }
+  const studio = await renderStudio({ hash: '#/examples', empty: true });
+  const { store } = await openStore();
+  const copies = async () =>
+    (await store.list({ includeDeleted: true }))
+      .map((c) => [c.id, c.projectId, c.deletedAt !== undefined])
+      .sort();
+  const before = [
+    ['mine', 'examples', false],
+    ['other', 'examples', false],
+  ];
+  expect(await copies()).toEqual(before);
+  await studio.getByRole('button', { name: 'Clear examples' }).click();
+  await expect.element(studio.getByText('No examples yet')).toBeVisible();
+  expect(await copies()).toEqual([
+    ['mine', 'examples', true],
+    ['other', 'examples', false],
+  ]);
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(studio.getByRole('link', { name: 'Bea copy' })).toBeVisible();
+  await expect.element(studio.getByRole('link', { name: 'Ada copy' })).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('link', { name: 'Examples', exact: true }))
+    .toHaveTextContent('Examples1');
+  expect(await copies()).toEqual(before);
+});

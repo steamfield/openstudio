@@ -10,11 +10,13 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useAccount } from '../accounts/use-account';
 import { type AppRoute, formatAppRoute } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
 import { Dialog, Notice } from '../ui';
 import { ChartThumb } from './ChartThumb';
 import { editedLabel, libraryChartHash } from './library-list';
+import { visibleCharts } from './library-place';
 import { queryLibrary } from './query';
 
 const ShowSwitcher = createContext<() => void>(() => {});
@@ -111,6 +113,7 @@ function choices({ charts, projects }: Index, route: AppRoute, term: string): Op
     now,
   });
   const examples = queryLibrary(charts, projects, { place: 'examples', search: term, now });
+  // Only charts that can open in the editor have jump targets. Other rows support recovery from the list.
   const links: Option[] = [...rows, ...examples]
     .filter((row) => row.chart.status === 'ok')
     .slice(0, phrase ? 30 : 6)
@@ -145,7 +148,9 @@ function choices({ charts, projects }: Index, route: AppRoute, term: string): Op
 }
 
 function FindDialog({ route, close }: { route: AppRoute; close: () => void }) {
-  const { store } = useChartStore();
+  const { store, location } = useChartStore();
+  const account = useAccount();
+  const me = account.status === 'ready' ? account.me : undefined;
   const [index, setIndex] = useState<Index>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -174,7 +179,16 @@ function FindDialog({ route, close }: { route: AppRoute; close: () => void }) {
       {failed ? (
         <Notice tone="danger" title="Could not search this library. Close and try again." />
       ) : (
-        <QuickResults index={index} route={route} close={close} />
+        <QuickResults
+          index={
+            index && {
+              ...index,
+              charts: visibleCharts(index.charts, location.kind === 'server', me),
+            }
+          }
+          route={route}
+          close={close}
+        />
       )}
     </Dialog>
   );

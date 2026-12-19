@@ -16,6 +16,7 @@ const DAY = 86400000;
 const RETENTION = 30;
 
 interface RowProps extends LibraryMatch {
+  busy: boolean;
   index: number;
   size: number;
   grid: boolean;
@@ -36,11 +37,11 @@ function RowActions(props: RowProps) {
   if (chart.deletedAt !== undefined)
     return (
       <div className="flex items-center justify-end gap-1">
-        <Button variant="ghost" onPress={() => onRestore(chart)}>
+        <Button isDisabled={props.busy} variant="ghost" onPress={() => onRestore(chart)}>
           Restore
         </Button>
         {onPurge && (
-          <Button variant="ghost" onPress={() => onPurge([chart])}>
+          <Button isDisabled={props.busy} variant="ghost" onPress={() => onPurge([chart])}>
             Delete now
           </Button>
         )}

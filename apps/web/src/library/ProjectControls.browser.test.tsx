@@ -474,3 +474,62 @@ test('a new chart saved before a filing refusal is available in All charts with 
   await expect.element(studio.getByRole('link', { name: SAMPLE_TITLE, exact: true })).toBeVisible();
   expect(await filing()).toEqual([[SAMPLE_TITLE, null, false]]);
 });
+
+test('a late filing refusal tells the author the chart was saved without pulling them off Trash', async () => {
+  const studio = await renderStudio({ store: 'local', hash: '#/', empty: true });
+  await newProject(studio, 'Budget');
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  onTestFinished(() => release.resolve());
+  network.use(
+    http.put(`${STUDIO_V1}/charts/:id/project`, async () => {
+      held.resolve();
+      await release.promise;
+      return HttpResponse.json({}, { status: 500 });
+    }),
+  );
+  await studio.getByRole('link', { name: 'New chart', exact: true }).click();
+  await studio.getByRole('button', { name: 'Change over time', exact: true }).click();
+  await held.promise;
+  location.hash = '#/trash';
+  await expect.element(heading(studio, 'Trash')).toBeVisible();
+  release.resolve();
+  await expect
+    .element(
+      studio.getByText(
+        `“${SAMPLE_TITLE}” was saved. Check its project in All charts before making another copy.`,
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  expect(location.hash).toBe('#/trash');
+  expect(await filing()).toEqual([[SAMPLE_TITLE, null, false]]);
+});
+
+test('Trash disables permanent removal until a pending restore finishes', async () => {
+  const studio = await renderStudio({ store: 'local', hash: '#/', charts: [chart('Fares')] });
+  const { store } = await openStore();
+  const charts = await store.list();
+  for (const item of charts) await store.delete(item.id, Date.now());
+  const fares = charts.find((c) => c.title === 'Fares');
+  if (!fares) throw new Error('Missing fares fixture');
+  const release = Promise.withResolvers<void>();
+  onTestFinished(() => release.resolve());
+  network.use(
+    holdStudioRequest(`/charts/${fares.id}/restore`, release.promise, { method: 'POST' }),
+  );
+  await studio.getByRole('link', { name: 'Trash', exact: true }).click();
+  const row = studio.getByRole('listitem').filter({ hasText: 'Fares' });
+  await row.getByRole('button', { name: 'Restore' }).click();
+  const empty = studio.getByRole('button', { name: 'Empty trash' });
+  await expect.element(empty).toBeDisabled();
+  await expect.element(row.getByRole('button', { name: 'Delete now' })).toBeDisabled();
+  await expect.element(row.getByRole('button', { name: 'Restore' })).toBeDisabled();
+  release.resolve();
+  await expect.element(row).not.toBeInTheDocument();
+  await expect.element(empty).toBeEnabled();
+  expect(await filing()).toEqual([
+    [SAMPLE_TITLE, null, true],
+    ['Fares', null, false],
+  ]);
+});

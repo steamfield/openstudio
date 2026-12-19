@@ -1,4 +1,5 @@
-/** Delete project: keep its charts in no project (the default) or move them to Trash. */
+/** Project forms and pickers share one pending state and one inline error. */
+
 import type { LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta } from '@openstudio/library/types';
 import { useEffect, useState } from 'react';
@@ -6,6 +7,10 @@ import { chartCount } from '../charts/bulk-actions';
 import { isChartOwnedElsewhere } from '../charts/chart-lock';
 import { personName } from '../charts/store-words';
 import { Button, Dialog, Field, RadioGroup } from '../ui';
+import { ChooseCharts } from './ChooseCharts';
+import { MovePicker } from './MovePicker';
+import { ProjectForm } from './ProjectForm';
+import type { ProjectActions } from './useProjectActions';
 
 type Fate = 'keep' | 'trash';
 
@@ -111,5 +116,63 @@ export function DeleteProjectDialog(props: Props) {
         </p>
       )}
     </Dialog>
+  );
+}
+
+/** Render only the active project dialog, closing it if the target disappears. */
+export function ProjectDialogs({ controls }: { controls: ProjectActions }) {
+  const { open, current, projects, pending, error, clearError } = controls;
+  if (!open) return null;
+  const common = { pending, error, onClose: () => controls.show(undefined) };
+  if (open.kind === 'create')
+    return (
+      <ProjectForm
+        {...common}
+        projects={projects}
+        initialName={open.name}
+        moving={open.charts?.length}
+        onEdit={clearError}
+        onSubmit={(values) => void controls.submit(values, open.charts)}
+      />
+    );
+  if (open.kind === 'move')
+    return (
+      <MovePicker
+        {...common}
+        charts={open.charts}
+        projects={projects}
+        counts={controls.counts}
+        onChoose={(choice) => controls.choose(open.charts, choice)}
+      />
+    );
+  if (!current) return null;
+  if (open.kind === 'rename')
+    return (
+      <ProjectForm
+        {...common}
+        project={current}
+        projects={projects}
+        onEdit={clearError}
+        onSubmit={({ name }) => void controls.rename(current, name)}
+      />
+    );
+  if (open.kind === 'delete')
+    return (
+      <DeleteProjectDialog
+        {...common}
+        project={current}
+        charts={controls.members}
+        memberId={controls.memberId}
+        onDelete={(trash) => void controls.remove(current, trash)}
+      />
+    );
+  return (
+    <ChooseCharts
+      {...common}
+      project={current}
+      charts={controls.charts}
+      projects={projects}
+      onMove={(selected) => void controls.moveInto(selected, current.id)}
+    />
   );
 }

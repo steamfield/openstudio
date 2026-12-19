@@ -115,3 +115,20 @@ test('Trash restores one chart and only permanently removes the confirmed remain
     ['Ridership', undefined],
   ]);
 });
+
+test('Search everywhere carries an unmatched project search into All charts', async () => {
+  const studio = await renderStudio({ hash: '#/', charts: [chart('Metro budget')] });
+  await newProject(studio, 'Transit');
+  await studio.getByRole('button', { name: 'Move charts here', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Move charts to Transit' });
+  await dialog.getByRole('option', { name: /^Metro budget/ }).click();
+  await dialog.getByRole('button', { name: 'Move 1 chart here' }).click();
+  const search = studio.getByRole('textbox', { name: 'Search charts' });
+  await search.fill('Amazon');
+  await studio.getByRole('button', { name: 'Search everywhere' }).click();
+  await expect.element(studio.getByRole('heading', { name: 'All charts', level: 1 })).toBeVisible();
+  await expect.element(search).toHaveValue('Amazon');
+  const list = studio.getByRole('list', { name: 'Charts' });
+  await expect.element(list.getByRole('link', { name: SAMPLE_TITLE })).toBeVisible();
+  await expect.element(list.getByRole('link', { name: 'Metro budget' })).not.toBeInTheDocument();
+});

@@ -2,8 +2,7 @@
 
 import type { LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta } from '@openstudio/library/types';
-import { createElement, useRef, useState } from 'react';
-import { useAccount } from '../accounts/use-account';
+import { useRef, useState } from 'react';
 import { formatAppRoute } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
 import { actOnCharts, type BatchResult } from '../charts/bulk-actions';
@@ -13,28 +12,22 @@ import {
   deleteLibraryProject,
   updateLibraryProject,
 } from '../charts/project-actions';
-import { ChooseCharts } from './ChooseCharts';
-import { type MoveChoice, MovePicker } from './MovePicker';
-import { DeleteProjectDialog } from './ProjectDialogs';
-import { ProjectForm, type ProjectFormValues } from './ProjectForm';
-import { ProjectMenu, ProjectNote } from './ProjectMenu';
+import type { MoveChoice } from './MovePicker';
+import type { ProjectFormValues } from './ProjectForm';
 
+/** Data and permissions supplied by the current library page. */
 export interface ProjectControls {
   charts: readonly ChartMeta[];
   projects: readonly LibraryProject[];
   current?: LibraryProject;
+  memberId?: string;
   canManage: boolean;
   onDownload: () => void;
   onComplete: (result: BatchResult) => void;
 }
-export interface ProjectActions {
-  create(): void;
-  move(charts: readonly ChartMeta[]): void;
-  moveHere(): void;
-  menu: import('react').ReactNode;
-  note: import('react').ReactNode;
-  dialogs: import('react').ReactNode;
-}
+
+/** The active dialog and handlers shared by the project menu, library rows and rail. */
+export type ProjectActions = ReturnType<typeof useProjectActions>;
 
 type Open =
   | { kind: 'create'; charts?: readonly ChartMeta[]; name?: string }
@@ -47,11 +40,9 @@ type Open =
  * Owns the one open project dialog, the note editor and a single write at a time. A refused save
  * keeps its dialog open with the reason; a write that partly worked reports through `onComplete`.
  */
-export function useProjectActions(options: ProjectControls): ProjectActions {
-  const { charts, projects, current, canManage, onComplete } = options;
+export function useProjectActions(options: ProjectControls) {
+  const { charts, current, onComplete } = options;
   const { store, location: where } = useChartStore();
-  const account = useAccount();
-  const memberId = account.status === 'ready' ? account.me.id : undefined;
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const [open, setOpen] = useState<Open>();
@@ -144,106 +135,47 @@ export function useProjectActions(options: ProjectControls): ProjectActions {
     else moveInto(selected, choice.kind === 'none' ? null : choice.projectId);
   };
 
-  let dialogs: ProjectActions['dialogs'] = null;
-  const close = () => show(undefined);
-  const common = { pending, error, onClose: close };
-  if (open?.kind === 'create')
-    dialogs = createElement(ProjectForm, {
-      ...common,
-      projects,
-      initialName: open.name,
-      moving: open.charts?.length,
-      onEdit: () => setError(''),
-      onSubmit: (values) => void create(values, open.charts),
-    });
-  else if (open?.kind === 'move')
-    dialogs = createElement(MovePicker, {
-      ...common,
-      charts: open.charts,
-      projects,
-      counts,
-      onChoose: (choice) => choose(open.charts, choice),
-    });
-  else if (current && open?.kind === 'rename')
-    dialogs = createElement(ProjectForm, {
-      ...common,
-      project: current,
-      projects,
-      onEdit: () => setError(''),
-      onSubmit: ({ name }) =>
-        void run(async () => {
-          await updateLibraryProject(store, where, current.id, { name });
-          show(undefined);
-        }),
-    });
-  else if (current && open?.kind === 'delete')
-    dialogs = createElement(DeleteProjectDialog, {
-      ...common,
-      project: current,
-      charts: members,
-      memberId,
-      onDelete: (trash) =>
-        void run(async () => {
-          const result = await deleteLibraryProject(store, where, current, trash);
-          show(undefined);
-          window.location.hash = formatAppRoute({ name: 'library' });
-          onComplete(result);
-        }),
-    });
-  else if (current && open?.kind === 'choose')
-    dialogs = createElement(ChooseCharts, {
-      ...common,
-      project: current,
-      charts,
-      projects,
-      onMove: (selected) => void moveInto(selected, current.id),
-    });
-
   return {
+    ...options,
+    open,
+    pending,
+    error,
+    counts,
+    members,
     create: () => show({ kind: 'create' }),
-    move: (selected) => {
+    move: (selected: readonly ChartMeta[]) => {
       if (selected.length) show({ kind: 'move', charts: selected });
     },
     moveHere: () => {
       if (current && !current.archived) show({ kind: 'choose' });
     },
-    menu:
-      current &&
-      createElement(ProjectMenu, {
-        project: current,
-        count: members.length,
-        canManage,
-        memberId,
-        onRename: () => show({ kind: 'rename' }),
-        onEditNote: () => {
-          setError('');
-          setNoteFor(current.id);
-        },
-        onDownload: options.onDownload,
-        onArchive: (archived) => archive(current, archived),
-        onDelete: () => show({ kind: 'delete' }),
+    show,
+    choose,
+    moveInto,
+    archive,
+    submit: create,
+    clearError: () => setError(''),
+    noteFor,
+    editNote: (id?: string) => {
+      setError('');
+      setNoteFor(id);
+    },
+    saveNote: (project: LibraryProject, note: string) =>
+      run(async () => {
+        if (note !== project.note) await updateLibraryProject(store, where, project.id, { note });
+        setNoteFor(undefined);
       }),
-    note:
-      current &&
-      createElement(ProjectNote, {
-        key: current.id,
-        project: current,
-        canManage,
-        editing: noteFor === current.id && canManage,
-        pending,
-        error: noteFor === current.id ? error : '',
-        onEdit: () => {
-          setError('');
-          setNoteFor(current.id);
-        },
-        onCancel: () => setNoteFor(undefined),
-        onSave: (note) =>
-          void run(async () => {
-            if (note !== current.note)
-              await updateLibraryProject(store, where, current.id, { note });
-            setNoteFor(undefined);
-          }),
+    rename: (project: LibraryProject, name: string) =>
+      run(async () => {
+        await updateLibraryProject(store, where, project.id, { name });
+        show(undefined);
       }),
-    dialogs,
+    remove: (project: LibraryProject, trash: boolean) =>
+      run(async () => {
+        const result = await deleteLibraryProject(store, where, project, trash);
+        show(undefined);
+        window.location.hash = formatAppRoute({ name: 'library' });
+        onComplete(result);
+      }),
   };
 }

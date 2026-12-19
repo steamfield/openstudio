@@ -1,5 +1,5 @@
 /** Coordinates the active query, shared selection and the visible rows. */
-import type { LibraryProject } from '@openstudio/library/projects';
+import { EXAMPLES_ID, type LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta } from '@openstudio/library/types';
 import { useEffect, useState } from 'react';
 import type { RecentLibraryAddition } from '../charts/library-actions';
@@ -141,6 +141,7 @@ export function ChartList(props: Props) {
   }, [batch.notice, clear]);
   const trash = place === 'trash';
   const names = new Map(projects.map((p) => [p.id, p.name]));
+  names.set(EXAMPLES_ID, 'Examples');
   const purge = props.canPurge
     ? (rows: readonly ChartMeta[]) => batch.setConfirmation(rows)
     : undefined;
@@ -201,6 +202,7 @@ export function ChartList(props: Props) {
             resetKey={filters}
             renderRow={({ chart, match }, index) => (
               <ChartRow
+                busy={batch.pending}
                 key={chart.id}
                 chart={chart}
                 match={match}
@@ -208,7 +210,9 @@ export function ChartList(props: Props) {
                 size={matches.length}
                 selection={selection}
                 grid={grid}
-                name={chart.projectId ? (names.get(chart.projectId) ?? 'Examples') : undefined}
+                name={
+                  chart.projectId ? (names.get(chart.projectId) ?? 'Unknown project') : undefined
+                }
                 actions={actions}
                 shortId={shortIds.get(chart.id)}
                 recent={recent?.ids.includes(chart.id) ? recent.kind : undefined}

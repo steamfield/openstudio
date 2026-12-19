@@ -77,10 +77,8 @@ export function useStartChart(projectId?: string) {
       return undefined;
     } catch (cause) {
       if (cause instanceof ChartFilingError) {
-        if (location.hash === startingHash) {
-          location.hash = '#/';
-          showAppNotice({ message: cause.message });
-        }
+        if (location.hash === startingHash) location.hash = '#/';
+        showAppNotice({ message: cause.message });
         return undefined;
       }
       const refusal = isRefusal(cause);

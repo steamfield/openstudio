@@ -1,6 +1,5 @@
 /** The chart library and project workspace. One store feeds the rail, list and actions. */
 import { StoreFolderChangedError } from '@openstudio/library/errors';
-import { EXAMPLES_ID, type LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta } from '@openstudio/library/types';
 import { useEffect, useState } from 'react';
 import { useAccount } from '../accounts/use-account';
@@ -20,6 +19,8 @@ import { LibraryFeedback } from './LibraryFeedback';
 import { LibraryHeading } from './LibraryHeading';
 import { LibraryRail, placeHref } from './LibraryRail';
 import { LibraryTopBar } from './LibraryTopBar';
+import { libraryPlace } from './library-place';
+import { ProjectDialogs } from './ProjectDialogs';
 import { FindChart } from './QuickSwitcher';
 import type { LibraryPlace } from './query';
 import { RecentAdditionNotice } from './RecentAdditionNotice';
@@ -31,11 +32,6 @@ import { useLibraryBackup } from './useLibraryBackup';
 import { useLibraryCharts } from './useLibraryCharts';
 import { useProjectActions } from './useProjectActions';
 import { useRecentLibraryAddition } from './useRecentLibraryAddition';
-
-function pageTitle(place: LibraryPlace, project?: LibraryProject) {
-  if (typeof place === 'object') return project?.name ?? 'Project';
-  return { all: 'All charts', mine: 'Created by me', trash: 'Trash', examples: 'Examples' }[place];
-}
 
 /** Lists the selected place while keeping undo and failure notices across project changes. */
 export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
@@ -60,21 +56,25 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
   useEffect(() => {
     if (place === 'all') setCrossSearch('');
   }, [place]);
-  const all = charts ?? [];
-  const live = all.filter((c) => c.deletedAt === undefined);
-  const trash = all.filter((c) => c.deletedAt !== undefined);
-  const first =
-    charts && place === 'all' && !projectFailed && !live.some((c) => c.projectId !== EXAMPLES_ID);
-  const current =
-    typeof place === 'object' ? projects.find((p) => p.id === place.projectId) : undefined;
-  const title = pageTitle(place, current);
-  const scope = live.filter((c) => current && c.projectId === current.id);
-  const canPurge = where.kind !== 'server' || me?.role === 'admin';
+  const {
+    all,
+    live,
+    trash,
+    examples,
+    first: empty,
+    current,
+    title,
+    scope,
+    canPurge,
+    canManage,
+  } = libraryPlace(place, charts, projects, where.kind === 'server', me);
+  const first = empty && !projectFailed;
   const controls = useProjectActions({
     charts: all,
     projects,
     current,
-    canManage: canPurge || Boolean(me && me.id === current?.createdBy?.id),
+    memberId: me?.id,
+    canManage,
     onDownload: () => void backup.downloadCharts(scope, current?.name, current?.id),
     onComplete: batch.setNotice,
   });
@@ -83,7 +83,6 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
   const added = recent.addition?.ids.flatMap((id) => byId.get(id) ?? []) ?? [];
   const onlyRecent = Boolean(added.length && filtered && filtered === recent.addition);
   const missing = typeof place === 'object' && charts && !current;
-  const examples = live.filter((c) => c.projectId === EXAMPLES_ID);
   const ready = charts && !loadFailed;
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -234,7 +233,7 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
               Some older charts are searchable by title only. Reload to try again.
             </p>
           )}
-          {controls.dialogs}
+          <ProjectDialogs controls={controls} />
           <LibraryFeedback actions={actions} batch={batch} />
         </main>
       </div>
