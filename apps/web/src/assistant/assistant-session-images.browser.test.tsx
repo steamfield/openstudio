@@ -9,9 +9,17 @@ import { createChartSession, openChart } from '../charts/chart-session';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { assistantChart } from '../test/assistant-projects';
 import { accountsServer } from '../test/local-server';
+import { stubCustomModel } from '../test/network/models';
 import { enableAssistant } from '../test/organization-assistant';
 import { createAssistantSession } from './assistant-session';
-import { liveEditorDeps, registerSessionCleanup } from './assistant-session.test-support';
+import {
+  connectedSession,
+  createHeldStreamResponse,
+  expectTranscript,
+  liveEditorDeps,
+  registerSessionCleanup,
+  STOPPED_COPY,
+} from './assistant-session.test-support';
 import { createOrganizationTransport } from './organization';
 
 const conversation: AssistantRecord['transcript'] = {
@@ -158,4 +166,21 @@ it('withholds images while the workspace withholds rows and refuses to turn the 
   saved.setSendImages(false);
   expect([unset.view().sendImages, saved.view().sendImages]).toEqual([false, false]);
   expect(harness.savedRecords).toEqual([{ sendRows: false, transcript: conversation }]);
+});
+
+it('stops the current reply on revocation even if the author immediately allows images again', async () => {
+  const { bodies } = stubCustomModel([
+    (_body, signal) => createHeldStreamResponse(signal).response,
+  ]);
+  const session = await connectedSession(liveEditorDeps(assistantChart()));
+  session.setSendImages(true);
+  session.send('Look at the chart');
+  await expect.poll(() => bodies[0]?.messages.at(-1)?.content).toContain('Look at the chart');
+  session.setSendImages(false);
+  session.setSendImages(true);
+  await expect.poll(() => session.view().running).toBe(false);
+  expectTranscript(session, [
+    { role: 'you', text: 'Look at the chart' },
+    { role: 'assistant', text: '', changes: [], status: 'stopped', error: STOPPED_COPY },
+  ]);
 });

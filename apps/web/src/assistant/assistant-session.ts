@@ -265,8 +265,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     checkInterruption: null,
   };
   let cachedView: AssistantView | null = null;
-  let imagesAbort = new AbortController();
-  let imagesGranted = false;
+  let imagesGranted = effectiveImages();
   const listeners = new Set<() => void>();
   const host: SessionHost = {
     state,
@@ -280,7 +279,6 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     resetConversationForSwitch,
     effectiveRows,
     effectiveImages,
-    imagesSignal: () => imagesAbort.signal,
     replyTarget,
     refreshUsage: () => connectionController.refreshUsage(),
     discardRejectedKey: (provider) => connectionController.discardRejectedKey(provider),
@@ -359,7 +357,10 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function notify(): void {
     if (state.disposed) return;
-    followImagePermission();
+    // Stop the whole reply so an image already rendered cannot be sent after revocation.
+    const sharing = effectiveImages();
+    if (imagesGranted && !sharing) stop();
+    imagesGranted = sharing;
     const previous = cachedView;
     const next = view();
     if (previous === next) return;
@@ -373,19 +374,6 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         ...(state.sendImages ? { sendImages: true } : {}),
         transcript: state.transcript,
       });
-  }
-
-  // Every path that can withdraw image sharing (the switch, a replaced record, workspace policy,
-  // a lost chart lock) ends in notify, so checking here cancels shared renders on all of them.
-  function followImagePermission(): void {
-    const granted = effectiveImages();
-    if (imagesGranted && !granted) revokeImages();
-    imagesGranted = granted;
-  }
-
-  function revokeImages(): void {
-    imagesAbort.abort(new DOMException('Image sharing was turned off.', 'AbortError'));
-    imagesAbort = new AbortController();
   }
 
   function nextConnectAttempt(): { epoch: number; signal: AbortSignal } {
@@ -422,8 +410,6 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       persistRecord();
     }
     state.disposed = true;
-    revokeImages();
-    imagesGranted = false;
     state.checkInterruption = null;
     state.connectEpoch += 1;
     state.connectAbort?.abort();

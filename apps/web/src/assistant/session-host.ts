@@ -52,11 +52,6 @@ export interface SessionHost {
    * allows rows, this tab can edit and the session is live. Check it before and after a render.
    */
   effectiveImages(): boolean;
-  /**
-   * Aborts when image sharing is withdrawn by any route, so a render in flight stops. A fresh
-   * signal replaces it after each withdrawal; read it when a render starts.
-   */
-  imagesSignal(): AbortSignal;
   replyTarget(): { client: ModelClient; model: string; project: StudioProject } | undefined;
   refreshUsage(): Promise<void>;
   discardRejectedKey(provider: ProviderId): Promise<void>;
@@ -101,7 +96,6 @@ export interface ReplyHost
     | 'persistRecord'
     | 'effectiveRows'
     | 'effectiveImages'
-    | 'imagesSignal'
     | 'replyTarget'
     | 'discardRejectedKey'
     | 'replyFinished'
