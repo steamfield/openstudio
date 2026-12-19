@@ -1,5 +1,4 @@
 /** Creating, changing and deleting projects, and Undo bringing back the same project. */
-import { StoreUnavailableError } from '@openstudio/library/errors';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import type { ChartStore } from '@openstudio/library/types';
@@ -167,33 +166,6 @@ async function schoolsWithTwoCharts(store: ChartStore) {
   return p;
 }
 
-it('Undo that cannot refile the charts still brings the project back and names every chart left out', async () => {
-  const store = createMemoryStore();
-  const p = await schoolsWithTwoCharts(store);
-  const deletion = await deleteLibraryProject(store, location, p, false);
-  const list = vi
-    .spyOn(store.projects, 'list')
-    .mockRejectedValue(new StoreUnavailableError('Offline.'));
-  const undone = await deletion.undo?.();
-  list.mockRestore();
-  expect([
-    undone,
-    await store.projects.list(),
-    (await store.list()).map(({ id, projectId }) => [id, projectId]),
-  ]).toEqual([
-    {
-      message:
-        'Restored Schools with 0 of 2 charts. Spending, Enrollment: Chart storage is not working. Reload the page and try again.',
-      failed: ['a', 'b'],
-    },
-    [p],
-    [
-      ['a', undefined],
-      ['b', undefined],
-    ],
-  ]);
-});
-
 it('Undo refiles a chart taken out of Trash by hand since, without calling it changed', async () => {
   const store = createMemoryStore();
   const p = await schoolsWithTwoCharts(store);
@@ -224,30 +196,5 @@ it('Undo names a chart removed for good since once', async () => {
       failed: [],
     },
     [['b', p.id]],
-  ]);
-});
-
-it('Undo does not count a chart it could not take out of Trash as restored', async () => {
-  const store = createMemoryStore();
-  const p = await schoolsWithTwoCharts(store);
-  const deletion = await deleteLibraryProject(store, location, p, true);
-  const restore = store.restore.bind(store);
-  vi.spyOn(store, 'restore').mockImplementation((id) =>
-    id === 'a' ? Promise.reject(new StoreUnavailableError('Offline.')) : restore(id),
-  );
-  const undone = await deletion.undo?.();
-  expect([
-    undone,
-    (await store.list({ includeDeleted: true })).map(({ id, deletedAt }) => [id, deletedAt]),
-  ]).toEqual([
-    {
-      message:
-        'Restored Schools with 1 of 2 charts. Spending: Chart storage is not working. Reload the page and try again.',
-      failed: ['a'],
-    },
-    [
-      ['a', expect.any(Number)],
-      ['b', undefined],
-    ],
   ]);
 });

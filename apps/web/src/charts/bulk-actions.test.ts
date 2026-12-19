@@ -1,11 +1,9 @@
 /** Bulk moves, deletes, restores and removals over a selection, with one notice and one Undo. */
-import { StoreUnavailableError } from '@openstudio/library/errors';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import type { ChartStore } from '@openstudio/library/types';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { actOnCharts } from './bulk-actions';
-import { onLibraryChange } from './library-events';
 
 const location = { kind: 'browser' } as const;
 
@@ -209,27 +207,5 @@ it('removes only the selected charts for good, keeping other deleted charts and 
       failed: ['chart-2'],
     },
     ['chart-3', 'chart-2'],
-  ]);
-});
-
-it('names a removed chart whose removal it could not check and still tells this tab about the rest', async () => {
-  const store = createMemoryStore();
-  await seed(store, ['Spending', 'Enrollment']);
-  for (const id of ['chart-1', 'chart-2']) await store.delete(id, 300);
-  const selected = await store.list({ includeDeleted: true });
-  const getMeta = store.getMeta.bind(store);
-  vi.spyOn(store, 'getMeta').mockImplementation((id) =>
-    id === 'chart-1' ? Promise.reject(new StoreUnavailableError('Offline.')) : getMeta(id),
-  );
-  const heard: string[] = [];
-  onTestFinished(onLibraryChange((id) => heard.push(id)));
-  const removed = await actOnCharts(store, location, selected, { kind: 'purge' });
-  expect([removed, heard]).toEqual([
-    {
-      message:
-        'Removed 1 of 2 charts for good. Spending: Chart storage is not working. Reload the page and try again.',
-      failed: ['chart-1'],
-    },
-    ['chart-2'],
   ]);
 });

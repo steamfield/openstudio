@@ -154,6 +154,8 @@ Migrate Playwright journeys in e2e/ that depend on the auto-seeded revenue chart
 - Keep Back and the breadcrumb tied to the current filing. That matches the project return requirement even when opened via a link. A separate origin stack would give stale destinations after a move. Cmd K lists openable charts. Damaged and newer files need the recovery actions in the library.
 - All 329 library UI and query tests passed after these fixes. Replacing the project search handoff with an empty string broke the new recovery test. The account, pending restore and late refusal cases failed on the prior implementation.
 
+- Chart review fixed the seven follow-ups in a9d1ce54. Undo distinguishes partial recovery and changed charts, purge announces confirmed removals after a read fails, import retains the reason and unfiled downloads need no project lookup. Separated archive format from restore and removed duplicate wrappers. Replaced four test spies with failed requests to the real file-backed HTTP store. Reverting the source fixes failed all four and each passed alone after restoring the fixes.
+
 ## Follow-ups
 
 None open at integration.

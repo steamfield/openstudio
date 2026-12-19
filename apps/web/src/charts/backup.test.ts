@@ -1,11 +1,10 @@
 import { MAX_PROJECT_BYTES } from '@openstudio/core/project';
-import { StoreUnavailableError } from '@openstudio/library/errors';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { EXAMPLES_ID, type LibraryProject } from '@openstudio/library/projects';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import type { ChartRecord } from '@openstudio/library/types';
 import { strFromU8, strToU8, unzipSync } from 'fflate';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { backupName, backupSelection, backupZips, selectionName } from './backup';
 import { importProjectFiles } from './import-projects';
 
@@ -340,17 +339,6 @@ describe('downloads of chosen charts', () => {
         'spending-bbbb2222.studio.json': budgets.id,
       },
     });
-  });
-
-  it('backs up unfiled charts without reading the projects', async () => {
-    const store = createMemoryStore();
-    const chart = await store.put(chartFixture('aaaa1111', { title: 'Enrollment' }));
-    vi.spyOn(store.projects, 'list').mockRejectedValue(new StoreUnavailableError('Offline.'));
-    const { archives, missing } = await backupSelection(store, [chart]);
-    expect([missing, archives.map((archive) => Object.keys(unzipSync(archive)))]).toEqual([
-      [],
-      [['enrollment-aaaa1111.studio.json']],
-    ]);
   });
 
   it('names a download after the project, or openstudio-charts without a name', () => {
