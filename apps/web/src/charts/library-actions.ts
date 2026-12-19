@@ -8,7 +8,7 @@ import { ProjectFormatError } from '@openstudio/core/errors';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
 import { newChartMeta, recordFor, withThumbnail } from '@openstudio/library/chart-record';
-import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
+import { ChartNotFoundError } from '@openstudio/library/errors';
 import type { StoreLocation } from '@openstudio/library/location';
 import {
   EXAMPLES_ID,
@@ -107,7 +107,7 @@ export async function createChart(
  * @throws ProjectError when the destination is malformed, missing or archived.
  * @throws StoreUnavailableError when the projects cannot be read.
  */
-async function assertDestination(store: ChartStore, projectId: unknown): Promise<void> {
+export async function assertDestination(store: ChartStore, projectId: unknown): Promise<void> {
   if (projectId === null || projectId === EXAMPLES_ID) return;
   if (typeof projectId !== 'string') throw new ProjectError('Choose a project for the charts.');
   const project = (await store.projects.list()).find(({ id }) => id === projectId);
@@ -116,16 +116,31 @@ async function assertDestination(store: ChartStore, projectId: unknown): Promise
     throw new ProjectError('Unarchive this project before moving charts into it.');
 }
 
+/** A successful save followed by a failed filing. The caller can still open the saved chart. */
+export class ChartFilingError extends ProjectError {
+  readonly chartId: string;
+  constructor(meta: ChartMeta, cause: unknown) {
+    super(
+      `“${meta.title || 'Untitled chart'}” was saved. Check its project in All charts before making another copy.`,
+      { cause },
+    );
+    this.chartId = meta.id;
+  }
+}
+
 async function fileNewChart(
   store: ChartStore,
   location: StoreLocation,
   created: ChartMeta,
   projectId: string,
 ): Promise<ChartMeta> {
-  // The chart is already saved; a refused filing leaves it in no project rather than losing it.
-  await store.projects.move(created.id, projectId);
+  try {
+    await fileChart(store, created.id, projectId);
+  } catch (cause) {
+    throw new ChartFilingError(created, cause);
+  }
   announceProjectsChanged(location);
-  return (await store.getMeta(created.id)) ?? { ...created, projectId };
+  return { ...created, projectId };
 }
 
 async function activeProjectOf(store: ChartStore, meta: ChartMeta): Promise<string | undefined> {
@@ -278,151 +293,25 @@ export async function restoreChart(
   announceChartWrite(id, null, location);
 }
 
-/** One chart a batch write left unchanged, with the error that stopped it. */
-export interface ChartWriteFailure {
-  id: string;
-  cause: unknown;
-}
-
-/** The charts a batch write changed, in order, and the ones it could not. */
-export interface ChartWrites {
-  done: string[];
-  failures: ChartWriteFailure[];
-}
-
-/** A chart and the project it should be filed in, null for no project. */
-export interface ChartFiling {
-  undoFrom: string | null;
-  id: string;
-  projectId: string | null;
-}
-
-// One at a time, so a failure part way through leaves every earlier write in place and reported.
-async function writeEach(
-  ids: readonly string[],
-  write: (id: string) => Promise<void>,
-): Promise<ChartWrites> {
-  const writes: ChartWrites = { done: [], failures: [] };
-  for (const id of ids) {
-    try {
-      await write(id);
-      writes.done.push(id);
-    } catch (cause) {
-      writes.failures.push({ id, cause });
-    }
-  }
-  return writes;
-}
-
 /**
- * Files charts in one project, or in none, without the edit lock or reading their bodies, so a
- * chart open in another tab moves too.
- * @throws ProjectError when the destination is malformed, missing or archived; nothing moves.
- * @throws StoreUnavailableError when the projects cannot be read.
+ * Changes one assignment. Batch callers announce the complete set of successful moves together.
+ * @throws ProjectError or ChartNotFoundError if the chart or destination no longer exists.
  */
-export async function moveCharts(
+export function fileChart(
   store: ChartStore,
-  location: StoreLocation,
-  ids: readonly string[],
+  id: string,
   projectId: string | null,
-): Promise<ChartWrites> {
-  await assertDestination(store, projectId);
-  const writes = await writeEach(ids, (id) => store.projects.move(id, projectId));
-  if (writes.done.length) announceProjectsChanged(location);
-  return writes;
+  undoFrom?: string | null,
+) {
+  return store.projects.move(id, projectId, undoFrom);
 }
 
 /**
- * Restores eligible filings without changing any archive setting. If the original project
- * was deleted, the chart returns to no project.
- * @throws StoreUnavailableError when the project list cannot be read.
+ * Purges only the confirmed ids, including recent deletions up to the largest safe wire timestamp.
+ * @throws ForbiddenError for a member who cannot purge, or a store error on failure.
  */
-export async function refileCharts(
-  store: ChartStore,
-  location: StoreLocation,
-  filings: readonly ChartFiling[],
-): Promise<ChartWrites> {
-  const projects = new Set((await store.projects.list()).map((p) => p.id));
-  projects.add(EXAMPLES_ID);
-  const byId = new Map(filings.map((f) => [f.id, f]));
-  const writes = await writeEach([...byId.keys()], async (id) => {
-    const filing = byId.get(id);
-    if (!filing) throw new ProjectError('Missing chart filing.');
-    const { projectId, undoFrom } = filing;
-    await store.projects.move(
-      id,
-      projectId && projects.has(projectId) ? projectId : null,
-      undoFrom,
-    );
-  });
-  if (writes.done.length) announceProjectsChanged(location);
-  return writes;
-}
-
-/**
- * Moves charts to Trash at `now`, skipping each chart another tab has open.
- * @returns Failures carry ChartLockedError for a chart open elsewhere, ChartNotFoundError for a
- * missing one, or the store's error.
- */
-export function deleteCharts(
-  store: ChartStore,
-  location: StoreLocation,
-  ids: readonly string[],
-  now: number,
-): Promise<ChartWrites> {
-  return writeEach(ids, async (id) => {
-    await assertUnlockedElsewhere(id);
-    await store.delete(id, now);
-    announceChartWrite(id, null, location);
-  });
-}
-
-/**
- * Brings charts back from Trash into the projects they were filed in.
- * @returns Failures carry ChartNotFoundError for a missing chart or the store's error.
- */
-export function restoreCharts(
-  store: ChartStore,
-  location: StoreLocation,
-  ids: readonly string[],
-): Promise<ChartWrites> {
-  return writeEach(ids, async (id) => {
-    await store.restore(id);
-    announceChartWrite(id, null, location);
-  });
-}
-
-// Later than any deletion time and still a whole number on the wire, unlike Infinity.
-const PURGE_EVERYTHING_BEFORE = Number.MAX_SAFE_INTEGER;
-
-/**
- * Removes the confirmed deleted charts for good, fenced to exactly those ids. A chart that is
- * live again, here or in another tab, is never removed.
- * @returns Failures carry StaleWriteError for a chart that is no longer in Trash, or the store's
- * error (ForbiddenError where only admins may remove charts for good) for every chart.
- */
-export async function purgeCharts(
-  store: ChartStore,
-  location: StoreLocation,
-  ids: readonly string[],
-): Promise<ChartWrites> {
-  const writes: ChartWrites = { done: [], failures: [] };
-  try {
-    await store.purge(PURGE_EVERYTHING_BEFORE, { only: ids });
-  } catch (cause) {
-    return { done: [], failures: ids.map((id) => ({ id, cause })) };
-  }
-  for (const id of ids) {
-    const left = await store.getMeta(id);
-    if (!left) writes.done.push(id);
-    else
-      writes.failures.push({
-        id,
-        cause: new StaleWriteError('This chart is no longer in Trash.', left),
-      });
-  }
-  for (const id of writes.done) announceChartWrite(id, null, location);
-  return writes;
+export function purgeSelection(store: ChartStore, ids: readonly string[]) {
+  return store.purge(Number.MAX_SAFE_INTEGER, { only: ids });
 }
 
 /**

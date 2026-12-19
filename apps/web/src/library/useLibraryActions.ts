@@ -4,7 +4,12 @@ import { ChartNotFoundError } from '@openstudio/library/errors';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { useEffect, useRef, useState } from 'react';
 import { useChartStore } from '../app/StoreProvider';
-import { deleteChart, duplicateChart, restoreChart } from '../charts/library-actions';
+import {
+  ChartFilingError,
+  deleteChart,
+  duplicateChart,
+  restoreChart,
+} from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { downloadChartFile } from './library-download';
 import { libraryChartHash } from './library-list';
@@ -49,7 +54,12 @@ export function useLibraryActions(store: ChartStore, refresh: () => void) {
       await action(isCurrent);
     } catch (cause) {
       console.error(description, cause);
-      if (isCurrent()) showProblem(`${description} ${libraryFailureDetail(cause, storeLocation)}`);
+      if (isCurrent())
+        showProblem(
+          cause instanceof ChartFilingError
+            ? cause.message
+            : `${description} ${libraryFailureDetail(cause, storeLocation)}`,
+        );
     }
   }
 
@@ -106,6 +116,7 @@ export function useLibraryActions(store: ChartStore, refresh: () => void) {
 
   return {
     notice,
+    clearUndo,
     problem,
     copiedLink,
     copyLink,

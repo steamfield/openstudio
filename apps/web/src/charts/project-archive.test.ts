@@ -174,7 +174,13 @@ describe('restoring projects from a backup', () => {
       500,
       location,
     );
-    expect([result.failed, await store.projects.list(), await filingByTitle(store)]).toEqual([
+    expect([
+      result.failed,
+      result.filingIssues,
+      await store.projects.list(),
+      await filingByTitle(store),
+    ]).toEqual([
+      [],
       [
         {
           name: 'projects.json',
@@ -201,7 +207,8 @@ describe('restoring projects from a backup', () => {
       500,
       location,
     );
-    expect([result.failed, await filingByTitle(store)]).toEqual([
+    expect([result.failed, result.filingIssues, await filingByTitle(store)]).toEqual([
+      [],
       [
         {
           name: 'projects.json',

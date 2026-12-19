@@ -21,15 +21,17 @@ The editor has three steps, Data, Visualize and Publish. Each chart edit runs as
 
 ## Your data
 
-OpenStudio parses CSV, TSV and JSON files locally and keeps your chart library in this browser's IndexedDB (`openstudio`) for the current profile and origin. On the first save, OpenStudio requests persistent storage (`navigator.storage.persist()`) so the browser is less likely to evict saved charts, though private browsing, clearing site data or switching browsers or hosts can still remove or hide the library. If IndexedDB cannot open, OpenStudio falls back to in-memory storage and warns that charts are not being kept.
+In the browser version, OpenStudio parses CSV, TSV and JSON files locally and keeps your chart library in this browser's IndexedDB (`openstudio`) for the current profile and origin. On the first save, OpenStudio requests persistent storage (`navigator.storage.persist()`) so the browser is less likely to evict saved charts, though private browsing, clearing site data or switching browsers or hosts can still remove or hide the library. If IndexedDB cannot open, OpenStudio falls back to in-memory storage and warns that charts are not being kept.
 
-Use **Back up all** on the library to download a `.zip` archive of every non-deleted chart (in several parts, `-part-2.zip` and on, when the library is over 500 charts or 100 MB) (`.studio.json` for readable charts and `.raw.json` for damaged or newer ones), and **Import projects** to restore `.studio.json`, `.json` and backup `.zip` files as new charts (up to 500 files and 100 MB per zip, the same for loose files together, and 20 MB per file). Use **Download project** to keep a single chart's source data, recipe, visualization and published-data policy in a version 2 `.studio.json` file. OpenStudio upgrades version 1 projects when it opens them. A damaged chart's library row offers **Download raw file** to recover its original text.
+Start in **All charts**. Paste a table, drop a file, find public data or open a sample. Sample copies live in **Examples**. Use **New project** to group charts for a story. Moving a chart leaves its last edit time and history alone. Search by title, notes, source or column name. Press Cmd K or Ctrl K to jump to a chart or project from the editor.
+
+**Back up all** downloads live charts, projects, filing and saved themes. Each zip holds up to 500 files and 100 MB of uncompressed data. Select all parts together in **Import projects** to restore the groups. Imported charts and projects get new IDs. **Download project** on a chart saves a single editable `.studio.json` file, including source data, recipe, visualization and published-data policy. A damaged or newer chart keeps its original text in a `.raw.json` backup. Deleted charts stay in **Trash** for 30 days unless removed sooner.
 
 One tab owns an open chart at a time; opening the same chart in a second tab shows it read-only until you choose **Take over** or close the first tab, and open library tabs refresh when another tab saves. Hiding a tab flushes pending edits, but closing a tab mid-save can lose the last edit.
 
 Publish shows which columns and prepared rows the CSV download contains. For example, it can say “What leaves with the chart: the Year and Rate columns, 10 rows. The Note column stays in this project.”
 
-Plain CSV/TSV/JSON imports accept up to **5 MB and 20,000 rows**. Studio project backups accept **20 MB**. There are no cloud projects, accounts, collaborative sessions, public share links or publishing APIs. You can publish downloaded artifacts through your own tools.
+Plain CSV/TSV/JSON imports accept up to **5 MB and 20,000 rows**. Studio project backups accept **20 MB**. The browser library belongs to one browser profile. With a folder or self-hosted server, charts live in `charts/` and project membership lives in `.openstudio/projects.json`. In accounts mode the workspace shares projects. Only the creator or an admin can rename, archive or delete a project. You can publish downloaded artifacts through your own tools.
 
 ## Local mode
 

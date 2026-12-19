@@ -82,14 +82,15 @@ Inline: wire the catalogue SSE event to BroadcastChannel without causing an edit
 
 ### Phase 3: Work in the library and return from the editor
 Depends on: phase 2
+Scaffold: 53f429f94c2884d53874da06d2e4a677100f8190
 Demo: first-run paste, create and enter a project, search, move a range, undo, switch from editor, archive, restore and empty Trash in browser and Docker.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/library/NewChartScreen.tsx, apps/web/src/library/SampleTiles.tsx, apps/web/src/library/use-start-chart.ts, apps/web/src/library/FirstRun.tsx, apps/web/src/library/NewChartScreen.browser.test.tsx, apps/web/src/charts/bootstrap.ts, apps/web/src/charts/bootstrap.test.ts, apps/api/src/local-store.ts, apps/api/tests/cli/cli-lifecycle.test.ts, apps/api/tests/accounts/main-clock.test.ts, apps/web/src/library/NewChartTopBar.tsx, apps/web/src/library/PublicDataCard.tsx, apps/web/src/library/FindDataScreen.tsx, apps/web/src/library/FindDataScreen.browser.test.tsx, apps/web/src/library/intake.browser.test.tsx, apps/web/src/library/ChartIntake.tsx, apps/web/src/library/ImportBox.tsx, apps/web/src/store/open-store.test.ts, apps/web/src/store/theme-contract.test.ts, apps/api/tests/cli/cli-startup.test.ts, apps/api/tests/accounts/config/accounts-config-process.test.ts, apps/api/tests/public-mode/public-config-startup.test.ts, apps/api/tests/events/events-lifecycle.test.ts, apps/web/src/library/use-page-paste.ts | proposal.md | | opus | pending | | shared intake and examples |
-| b | M | apps/web/src/library/ProjectDialogs.tsx, apps/web/src/library/MovePicker.tsx, apps/web/src/library/ProjectMenu.tsx, apps/web/src/library/useProjectActions.ts, apps/web/src/library/ProjectControls.browser.test.tsx, apps/web/src/library/ProjectForm.tsx, apps/web/src/library/ChooseCharts.tsx | proposal.md | | opus | pending | | project controls and permissions |
-| c | M | apps/web/src/library/LibraryToolbar.tsx, apps/web/src/library/LibraryFilters.tsx, apps/web/src/library/view-preferences.ts, apps/web/src/library/view-preferences.test.ts, apps/web/src/library/LibraryToolbar.browser.test.tsx, apps/web/src/library/FilterTokens.tsx, apps/web/src/library/EditedFilter.tsx | query.ts | | sonnet | pending | | filter tokens, date range and saved view |
-| d | M | e2e/ | docs/testing.md | | sonnet | pending | | migrate old seed-dependent journeys |
+| a | M | apps/web/src/library/NewChartScreen.tsx, apps/web/src/library/SampleTiles.tsx, apps/web/src/library/use-start-chart.ts, apps/web/src/library/FirstRun.tsx, apps/web/src/library/NewChartScreen.browser.test.tsx, apps/web/src/charts/bootstrap.ts, apps/web/src/charts/bootstrap.test.ts, apps/api/src/local-store.ts, apps/api/tests/cli/cli-lifecycle.test.ts, apps/api/tests/accounts/main-clock.test.ts, apps/web/src/library/NewChartTopBar.tsx, apps/web/src/library/PublicDataCard.tsx, apps/web/src/library/FindDataScreen.tsx, apps/web/src/library/FindDataScreen.browser.test.tsx, apps/web/src/library/intake.browser.test.tsx, apps/web/src/library/ChartIntake.tsx, apps/web/src/library/ImportBox.tsx, apps/web/src/store/open-store.test.ts, apps/web/src/store/theme-contract.test.ts, apps/api/tests/cli/cli-startup.test.ts, apps/api/tests/accounts/config/accounts-config-process.test.ts, apps/api/tests/public-mode/public-config-startup.test.ts, apps/api/tests/events/events-lifecycle.test.ts, apps/web/src/library/use-page-paste.ts | proposal.md | | opus | running | deliver/library-and-projects-3a | shared intake and examples |
+| b | M | apps/web/src/library/ProjectDialogs.tsx, apps/web/src/library/MovePicker.tsx, apps/web/src/library/ProjectMenu.tsx, apps/web/src/library/useProjectActions.ts, apps/web/src/library/ProjectControls.browser.test.tsx, apps/web/src/library/ProjectForm.tsx, apps/web/src/library/ChooseCharts.tsx | proposal.md | | opus | running | deliver/library-and-projects-3b | project controls and permissions |
+| c | M | apps/web/src/library/LibraryToolbar.tsx, apps/web/src/library/LibraryFilters.tsx, apps/web/src/library/view-preferences.ts, apps/web/src/library/view-preferences.test.ts, apps/web/src/library/LibraryToolbar.browser.test.tsx, apps/web/src/library/FilterTokens.tsx, apps/web/src/library/EditedFilter.tsx | query.ts | | sonnet | running | t3/library-search-toolbar | filter tokens, date range and saved view |
+| d | M | e2e/ | docs/testing.md | | sonnet | running | deliver/library-and-projects-3d | migrate old seed-dependent journeys |
 
 Inline: Astra owns the workspace layout, rows, windowing, selection, drag, rail, editor crumb, quick switcher, visual polish, responsive checks, integration, and test coverage for those changes.
 
@@ -135,7 +136,11 @@ Migrate Playwright journeys in e2e/ that depend on the auto-seeded revenue chart
 - MCP live session created a chart in the project created over HTTP. list_projects and list_charts returned the matching counts and filing, and the event stream showed chart save, filing, then a heartbeat.
 - The gate surfaced a further OpenAPI inventory in the memory store event test. It now checks all routes and still excludes the stream.
 
+- Phase 2 integrated review accepted all three findings. A delayed filesystem read reproduced disappearing membership on watcher refresh. Keep the committed catalogue visible until replacement. Separate import filing warnings from refused files and identify the saved chart on a filing error. A signed-in route probe, a fresh CLI folder with an outside edit, project operations, MCP creation and filtering, subscriptions, heartbeat and exit all passed.
+- Lane 3/c keeps the existing Search charts textbox. Sort changes during search are temporary. Show Theme when there is a choice and person filters only for attributed charts. Where the design calls for a search icon, keep the repository's allowed icon set.
+- Batch writes now coordinate through the chart writer. Browser cases cover selection ZIP contents and missing-chart warnings, range drag, partial checkbox state and replacing a selection Undo with the later single-chart Undo.
+
 ## Follow-ups
 
 - Verify project and selection zip download through the browser after wiring the new controls. Check missing chart notices and scope.
-- Keep chart writes in library-actions.ts. Separate batch coordination from that module during integration to keep it readable.
+- Recheck temporary storage with shared first-run intake to avoid duplicate warnings.

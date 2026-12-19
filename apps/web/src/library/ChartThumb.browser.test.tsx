@@ -147,7 +147,10 @@ test('every stored chart type label maps to its own sketch and unknown labels ma
   await expect.poll(() => reference.container.querySelectorAll('svg').length).toBe(cases.length);
   const expected = Array.from(reference.container.querySelectorAll('svg'), (svg) => svg.outerHTML);
   const actual: { label: string; drawing: string }[] = [];
+  // The window only mounts visible rows. Find each sketch through the library search.
+  const search = studio.getByRole('textbox', { name: 'Search charts' });
   for (const { label } of cases) {
+    await search.fill(label);
     const link = studio.getByRole('link', { name: label, exact: true });
     await expect.element(link).toBeVisible();
     const row = (await link.findElement()).closest('li');

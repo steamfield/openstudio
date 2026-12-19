@@ -380,6 +380,6 @@ test('leaving the page during a search cancels the request', async () => {
   await expect.poll(() => pendingSignal?.aborted).toBe(false);
 
   location.hash = '#/';
-  await expect.element(studio.getByRole('heading', { level: 1, name: 'Charts' })).toBeVisible();
+  await expect.element(studio.getByRole('heading', { level: 1, name: 'All charts' })).toBeVisible();
   await expect.poll(() => pendingSignal?.aborted).toBe(true);
 });

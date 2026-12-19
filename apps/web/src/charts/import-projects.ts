@@ -37,6 +37,8 @@ export interface ImportProjectsResult {
   created: ChartMeta[];
   themeEntries: ImportProjectFile[];
   failed: ImportProjectFailure[];
+  /** Problems restoring project details for charts that have already been saved. */
+  filingIssues?: ImportProjectFailure[];
 }
 
 type StoreStop = StoreFullError | StoreUnavailableError;
@@ -156,6 +158,7 @@ export async function importProjectFiles(
   }
   const result: ImportProjectsResult = { created: [], failed: [], themeEntries: [] };
   const looseBudget = emptyBudget();
+  const issues: ImportProjectFailure[] = [];
   const filing = createFilingRestore(store, location);
   let stop: StoreStop | null = null;
   try {
@@ -167,9 +170,10 @@ export async function importProjectFiles(
       const created = new Map<string, ChartMeta>();
       if (stop) result.failed.push(...untried(sorted.charts, stop));
       else stop = await storeEntries(store, sorted.charts, now, result, created);
-      result.failed.push(...(await filing.restore(sorted.filing, created)));
+      issues.push(...(await filing.restore(sorted.filing, created)));
     }
-    result.failed.push(...(await filing.finish()));
+    issues.push(...(await filing.finish()));
+    if (issues.length) result.filingIssues = issues;
   } finally {
     if (result.created.length > 0)
       announceChartWrite(result.created[0].id, result.created[0].revision, location);

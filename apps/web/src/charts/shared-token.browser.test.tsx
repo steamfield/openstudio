@@ -1,6 +1,6 @@
 /** Token rotation replaces only the credential/page boundary; chart writes use the real server. */
 import { parseProject } from '@openstudio/core/project';
-import { titledChart } from '@openstudio/library/test/chart-fixtures';
+import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
 import { expect, onTestFinished, test } from 'vitest';
 import { openStore } from '../store/open-store';
 import { localServer } from '../test/local-server';
@@ -70,8 +70,7 @@ test('a stream refresh and a late save refusal for the same token fetch the page
   );
   const { store, token, location } = await openStore();
   if (!token) throw new Error('Expected a folder token holder.');
-  const [meta] = await store.list();
-  if (!meta) throw new Error('Expected the server sample.');
+  const meta = await store.put(chartFixture('refresh'));
   const opened = await openChart(store, meta.id);
   if (opened.status !== 'ready') throw new Error('Expected a readable chart.');
   const session = createChartSession(store, opened, undefined, location);

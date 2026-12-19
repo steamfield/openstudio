@@ -26,8 +26,8 @@ async function openSavedChart(studio: Studio, repeats: boolean) {
   });
   const button = studio.getByRole('button', { name: 'Import projects', exact: true });
   await expect.element(button).toBeEnabled();
-  const main = await studio.getByRole('main').findElement();
-  const input = main.querySelector('input[type=file]');
+  const rail = await studio.getByRole('navigation', { name: 'Library' }).findElement();
+  const input = rail.querySelector('input[type=file]');
   if (!input) throw new Error('Import projects is missing its file input.');
   input.addEventListener('click', (event) => event.preventDefault(), { once: true });
   await button.click();

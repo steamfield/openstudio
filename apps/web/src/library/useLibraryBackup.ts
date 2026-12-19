@@ -85,12 +85,13 @@ async function importSelectedFiles(
   if (
     imported.created.length &&
     !failed.length &&
+    !imported.filingIssues?.length &&
     !restored.imported.length &&
     !restored.identical.length
   )
     return null;
   return importFeedback(
-    { created: imported.created, failed },
+    { created: imported.created, failed, filingIssues: imported.filingIssues },
     restored.imported.length,
     restored.copied,
     restored.identical,

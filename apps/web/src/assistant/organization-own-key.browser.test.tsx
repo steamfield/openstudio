@@ -2,6 +2,7 @@
 
 import type { OrganizationAssistant, OrganizationModel } from '@openstudio/assistant/proxy-wire';
 import { sseResponse } from '@openstudio/assistant/test/sse';
+import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { App } from '../app/App';
 import {
@@ -314,9 +315,15 @@ it('keeps an own-key choice on its host when another workspace opens in this tab
   const firstMeta = document.querySelector<HTMLMetaElement>('meta[name="openstudio-server"]');
   const second = await accountsServer({ as: 'member', provider: true });
   await enableAssistant(second);
+  const response = await second.request('/charts/budget', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'text/plain', 'If-None-Match': '*' },
+    body: chartFixture('budget', { title: 'Budget' }).body,
+  });
+  expect(response.status).toBe(200);
   firstMeta?.remove();
   await studio.rerender(<App key={second.folder} />);
-  await studio.getByRole('link', { name: 'Amazon pulls away from its peers', exact: true }).click();
+  await studio.getByRole('link', { name: 'Budget', exact: true }).click();
   await open(studio);
   const menu = await openProviderMenu(studio);
   await expect.element(menu.getByText('Assistant', { exact: true })).toBeVisible();

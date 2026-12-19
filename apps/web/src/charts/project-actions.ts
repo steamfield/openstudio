@@ -6,16 +6,10 @@
 import type { StoreLocation } from '@openstudio/library/location';
 import type { LibraryProject, ProjectPatch } from '@openstudio/library/projects';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
+import { type ChartWrites, deleteCharts } from './batch-writes';
 import { type BatchResult, type ChartTitles, chartCount, describeSkipped } from './bulk-actions';
 import { revertDeletes, revertMoves } from './bulk-undo';
-import {
-  type ChartWrites,
-  createProject,
-  deleteCharts,
-  removeProject,
-  restoreProject,
-  updateProject,
-} from './library-actions';
+import { createProject, removeProject, restoreProject, updateProject } from './library-actions';
 
 /**
  * Creates a project with a unique one-line name and an optional note.

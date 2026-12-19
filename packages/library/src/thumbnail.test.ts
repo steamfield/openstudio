@@ -31,6 +31,8 @@ describe('thumbnailFor', () => {
     expect(new TextEncoder().encode(trimmed).length).toBeLessThanOrEqual(MAX_THUMBNAIL_BYTES);
     expect(trimmed).not.toContain('Amazon pulls away from its peers');
     expect(trimmed).not.toContain('Annual revenue');
+    expect(trimmed).not.toContain('<text');
+    expect(trimmed).toContain('<path');
   });
 
   it('renders at a requested size, so a larger thumbnail leaves room for the plot', () => {

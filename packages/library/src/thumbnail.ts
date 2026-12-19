@@ -21,7 +21,7 @@ const MAX_THUMBNAIL_ROWS = 2000;
 // `chromeLayout: 'grow'` that list makes a 128x80 line chart 193 px tall.
 // An authored size wins over renderStaticSVG's size, so a saved height would
 // draw a 128x1100 thumbnail; the thumbnail always takes its own box.
-function withoutDecoration(spec: ChartSpec): ChartSpec {
+function withoutDecoration(spec: ChartSpec, compact: boolean): ChartSpec {
   const {
     chrome: _chrome,
     annotations: _annotations,
@@ -32,7 +32,19 @@ function withoutDecoration(spec: ChartSpec): ChartSpec {
   } = spec;
   const authored = typeof rest.responsive === 'object' ? rest.responsive : {};
   const responsive = rest.responsive === false ? false : { ...authored, labelSummary: false };
-  return structuredClone({ ...rest, responsive, chrome: { logo: false } });
+  const clean: ChartSpec = structuredClone({ ...rest, responsive, chrome: { logo: false } });
+  if (!compact) return clean;
+  clean.labels = false;
+  clean.endpointLabels = false;
+  clean.legend = { show: false };
+  // Tick labels and keys can take up almost the entire plot at library row sizes.
+  for (const key of ['x', 'y'] as const) {
+    const channel = clean.encoding[key];
+    if (channel && 'field' in channel) channel.axis = false;
+  }
+  const color = clean.encoding.color;
+  if (color && 'field' in color) color.legend = null;
+  return clean;
 }
 
 function markOf(spec: ChartSpec): string {
@@ -61,7 +73,7 @@ export function thumbnailFor(
   const chart = chartOf(spec);
   if (!chart || chart.data.length > MAX_THUMBNAIL_ROWS) return null;
   try {
-    const svg = renderStaticSVG(withoutDecoration(chart), {
+    const svg = renderStaticSVG(withoutDecoration(chart, size.width <= THUMBNAIL_WIDTH), {
       width: size.width,
       height: size.height,
       precision: THUMBNAIL_PRECISION,

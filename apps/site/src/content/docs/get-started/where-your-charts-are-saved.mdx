@@ -3,30 +3,40 @@ title: Where your charts are saved
 description: Find your saved charts, download editable projects and back up this browser's work.
 section: get-started
 order: 3
-updated: 2026-12-17
+updated: 2026-12-19
 ---
 
-Your charts are saved automatically in this browser, on this computer. Keep a backup zip so you can restore them after clearing browser data or move them to another browser.
+On studio.steamfield.io, your charts are saved automatically in this browser on this computer. Keep a backup zip so you can restore them after clearing browser data or move them to another browser.
 
-![Step 1: Open Charts to find saved charts and the browser-storage reminder.](../../../assets/docs-captures/where-your-charts-are-saved/01-charts-list.png)
+![Step 1: Open All charts to find saved charts and the browser-storage reminder.](../../../assets/docs-captures/where-your-charts-are-saved/01-charts-list.png)
 
 ## Find a saved chart
 
-In the editor, open the document menu from the chart's name and choose **Back to all charts** to see your work. Select a chart's name to edit it. The reminder above the list says "Stored in this browser. Back up to keep them safe."
+Click **OpenStudio** to return from the editor to the library. If your chart belongs to a project, you land in that project. Choose **All charts** to look across active projects. Search for a title, column name, note, byline or source. Press Cmd K on a Mac or Ctrl K on other computers to jump to any chart or project, including archived work.
 
-Storage belongs to the editor's address and your browser profile. Charts made in another browser, on another computer or at another address have a separate list. Clearing site data removes your charts. A private window loses them when you close it.
+## Organize a story
+
+Choose **New project** in the sidebar and give it a name. **New chart** on that page starts a chart inside the project. To bring existing charts over, select them in **All charts** and choose **Move to project**. You can also drag them onto the project name in the sidebar.
+
+Archive a finished story to hide its charts from **All charts**. Open **Archived projects** in the sidebar to find it again. Deleting a project lets you keep its charts or move them to **Trash**. A deleted chart stays there for 30 days. Choose **Restore** to bring it back to its project if the project still exists.
+
+## Check where your work lives
+
+The bottom of the sidebar tells you where OpenStudio saves your charts. On a self-hosted server with accounts, everyone in the workspace can see shared projects and file charts. Only a project's creator or an admin can rename, archive or delete it.
+
+In the browser version, storage belongs to the editor's address and your browser profile. Charts made in another browser, on another computer or at another address have a separate list. Clearing site data removes your charts. A private window loses them when you close it.
 
 OpenStudio asks the browser to protect its storage from automatic clearing when space runs low, but the browser decides. Your saved themes and any assistant key you chose to remember are also held in browser storage.
 
 ## Make a working copy
 
-Choose **Duplicate** in the chart menu. The copy opens with the same public title. Return to **Charts** and look for **Just duplicated**. When two charts have the same title, a short ID beside each one distinguishes their links and action menus. A link opens the chart in its original library. To move it to another browser, download the project.
+Choose **Duplicate** in the chart menu. The copy opens with the same public title. Return to **All charts** and look for **Just duplicated**. When two charts have the same title, a short ID beside each one distinguishes their links and action menus. A link opens the chart in its original library. To move it to another browser, download the project.
 
 **Edit chart title** changes what readers see in the chart and its exports. If you want to try a different headline, duplicate the chart first.
 
 ## Download one editable project
 
-Open a chart. Select its name in the top bar to open the document menu, then press **Download project**. The `.studio.json` file holds the chart's data and design so you can edit it again. The chart's row menu on **Charts** also offers **Download project**.
+Open a chart. Select its name in the top bar to open the document menu, then press **Download project**. The `.studio.json` file holds the chart's data and design so you can edit it again. The chart's row menu on **All charts** also offers **Download project**.
 
 ![Step 2: Open the chart's document menu and choose Download project.](../../../assets/docs-captures/where-your-charts-are-saved/02-download-project.png)
 
@@ -36,13 +46,13 @@ Choose **Back to all charts** from the document menu. Press **Back up all** to d
 
 ![Step 3: Press Back up all beside Import projects to download a backup zip.](../../../assets/docs-captures/where-your-charts-are-saved/03-back-up-all.png)
 
-Each chart is a project file inside the zip. Your own themes go in a `themes/` folder. A damaged chart, or one from a newer OpenStudio, is kept as its original text in a `.raw.json` file. Deleted charts are left out. Backups split at 500 files or 100 MB of uncompressed contents, including saved themes. The extra zips have names ending in `-part-2.zip` and onward.
+Each chart is a project file inside the zip. A separate `projects.json` file keeps your project names, notes and filing together. Your own themes go in a `themes/` folder. A damaged chart, or one from a newer OpenStudio, is kept as its original text in a `.raw.json` file. Deleted charts are left out. Backups split at 500 files or 100 MB of uncompressed contents, including saved themes. The extra zips have names ending in `-part-2.zip` and onward.
 
 Keep backups outside the browser, for example in your usual backed-up documents folder. Back up again after making changes you need to keep.
 
 ## Restore or move your charts
 
-At the destination address, open **Charts** and press **Import projects**. Choose your backup zip or individual `.studio.json` or `.json` files. Each imported project becomes a new chart, so existing charts stay in place. Use **Just imported** to find the new charts. If some files failed, review the errors before discarding your backup.
+At the destination address, open **All charts** and press **Import projects**. Select all parts of a split backup together to keep each project together. Choose your backup zip or individual `.studio.json` or `.json` files. Each imported project becomes a new chart, so existing charts stay in place. Use **Just imported** to find the new charts. If some files failed, review the errors before discarding your backup.
 
 | Import limit | Value |
 | --- | --- |

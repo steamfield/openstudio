@@ -48,7 +48,7 @@ export function ChartWindow({ rows, grid, renderRow, resetKey }: WindowProps) {
   const first = Math.max(0, top - OVERSCAN);
   const after = Math.min(count, top + visible + OVERSCAN);
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto" ref={scroll}>
+    <div className="min-h-40 flex-1 overflow-y-auto" ref={scroll}>
       <ul
         aria-label="Charts"
         className="grid"

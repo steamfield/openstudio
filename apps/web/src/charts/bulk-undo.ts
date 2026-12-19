@@ -5,7 +5,7 @@
 
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
-import { type ChartWrites, deleteCharts, refileCharts, restoreCharts } from './library-actions';
+import { type ChartWrites, deleteCharts, refileCharts, restoreCharts } from './batch-writes';
 
 /** What an Undo wrote, and the charts it left as they are because they changed since. */
 export interface Reverted {

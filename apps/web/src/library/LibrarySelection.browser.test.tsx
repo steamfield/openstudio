@@ -27,6 +27,9 @@ test('Shift extends a selection in list order and dragging the range moves just 
     await studio.userEvent.keyboard(shift ? '{Shift>}[Space]{/Shift}' : '[Space]');
   };
   await select('Wages');
+  await expect
+    .element(studio.getByRole('checkbox', { name: 'Select all charts' }))
+    .toBePartiallyChecked();
   await select('Costs', true);
   await expect.element(studio.getByText('3 selected', { exact: true })).toBeVisible();
   const row = studio.getByRole('listitem').filter({ hasText: 'Inflation' });

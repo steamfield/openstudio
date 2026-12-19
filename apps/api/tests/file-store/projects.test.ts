@@ -9,6 +9,7 @@ import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { createFileStore, type FileStore } from '../../src/file-store/file-store';
 import { readIndex } from '../../src/file-store/index-file';
 import { tempFolder } from '../helpers/temp-folder';
+import { reads } from './fs-seam';
 
 const stores: FileStore[] = [];
 afterEach(async () => {
@@ -342,4 +343,34 @@ test('a catalogue broken outside the editor is not overwritten by a queued proje
     StoreUnavailableError,
   );
   expect(await fs.readFile(cataloguePath(folder), 'utf8')).toBe('{oops');
+});
+
+test('chart reads retain the last committed filing while the watcher reloads the catalogue', async () => {
+  const folder = tempFolder('openstudio-projects-');
+  const entered = Promise.withResolvers<void>();
+  const proceed = Promise.withResolvers<void>();
+  let watching = false;
+  const store = await createFileStore(folder, {
+    now: () => 1000,
+    fs: {
+      ...fs,
+      readFile: reads(async (path) => {
+        if (!watching || path !== cataloguePath(folder)) return;
+        entered.resolve();
+        await proceed.promise;
+      }),
+    },
+  });
+  stores.push(store);
+  const chart = await store.put(chartFixture('filed'));
+  await store.projects.move(chart.id, EXAMPLES_ID);
+  watching = true;
+  const refresh = store.changed('.openstudio/projects.json');
+  try {
+    await entered.promise;
+    expect(await store.list()).toEqual([{ ...chart, projectId: EXAMPLES_ID }]);
+  } finally {
+    proceed.resolve();
+    await refresh;
+  }
 });

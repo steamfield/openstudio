@@ -1,5 +1,6 @@
 /** Exercises the accounts client and member/link helpers against a real accounts server. */
 import { ForbiddenError, SignedOutError } from '@openstudio/library/errors';
+import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { expect, test } from 'vitest';
 import { openStore } from '../store/open-store';
 import { accountsServer } from '../test/local-server';
@@ -196,6 +197,12 @@ test('the member fixture signs in Bea, uses her page tag, and preserves access r
 
 test('reads System status and takes a portable backup with their exact statuses', async () => {
   const server = await accountsServer({ env: { OPENSTUDIO_TEST_DISK_USED: '0.37' } });
+  const response = await server.request('/charts/budget', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'text/plain', 'If-None-Match': '*' },
+    body: chartFixture('budget', { title: 'Budget' }).body,
+  });
+  expect(response.status).toBe(200);
   const { api, exchanges } = await observedClient();
   const status = await api.systemStatus();
   const folder = status.storage.folder;

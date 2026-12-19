@@ -2,7 +2,7 @@
 import { StoreFolderChangedError } from '@openstudio/library/errors';
 import { EXAMPLES_ID, type LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta } from '@openstudio/library/types';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAccount } from '../accounts/use-account';
 import { formatAppRoute } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
@@ -64,10 +64,19 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
   const actions = useLibraryActions(store, refresh);
   const backup = useLibraryBackup(store, refresh);
   const recent = useRecentLibraryAddition(store);
-  const batch = useBatch();
+  const batch = useBatch(() => {
+    if (actions.notice?.undoChartId) actions.clearUndo(actions.notice.undoChartId);
+  });
+  const { show } = batch;
+  useEffect(() => {
+    if (actions.notice?.undoChartId) show(undefined);
+  }, [actions.notice, show]);
   const [filtered, setFiltered] = useState<RecentLibraryAddition | null>(null);
   const [dragged, drag] = useState<ChartMeta[]>([]);
   const [crossSearch, setCrossSearch] = useState('');
+  useEffect(() => {
+    if (place === 'all') setCrossSearch('');
+  }, [place]);
   const all = charts ?? [];
   const live = all.filter((c) => c.deletedAt === undefined);
   const trash = all.filter((c) => c.deletedAt !== undefined);

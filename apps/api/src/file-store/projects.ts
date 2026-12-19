@@ -127,9 +127,10 @@ export class CatalogueFile {
    */
   async open(): Promise<void> {
     try {
-      await this.loaded();
+      this.current = await this.readAndPrune();
     } catch (error) {
       if (!(error instanceof StoreUnavailableError)) throw error;
+      this.current = null;
       this.logger.warn({ errorClass: error.name }, error.message);
     }
   }
@@ -144,7 +145,6 @@ export class CatalogueFile {
   refresh(): Promise<void> {
     return this.serial(async () => {
       const previous = this.current;
-      this.current = null;
       await this.open();
       if (!isDeepStrictEqual(previous, this.current)) this.notify();
     });
@@ -195,13 +195,16 @@ export class CatalogueFile {
   }
 
   private async loaded(): Promise<ProjectCatalogue> {
-    if (this.current) return this.current;
+    if (!this.current) this.current = await this.readAndPrune();
+    return this.current;
+  }
+
+  private async readAndPrune(): Promise<ProjectCatalogue> {
     const loaded = await readCatalogue(this.folder, this.fs);
     const pruned = withoutOrphans(loaded, this.known);
     if (Object.keys(pruned.assignments).length !== Object.keys(loaded.assignments).length)
       await writeCatalogue(this.folder, pruned, this.fs);
-    this.current = pruned;
-    return this.current;
+    return pruned;
   }
 
   private serial<T>(work: () => Promise<T>): Promise<T> {

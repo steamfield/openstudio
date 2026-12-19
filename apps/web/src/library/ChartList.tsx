@@ -59,6 +59,7 @@ function Headings({
           hideLabel
           label="Select all charts"
           value={all}
+          isIndeterminate={!all && selection.selected.length > 0}
           onChange={(checked) => (checked ? selection.selectAll() : selection.clear())}
         />
       </div>
@@ -163,7 +164,7 @@ export function ChartList(props: Props) {
       </div>
     );
   return (
-    <>
+    <div className="flex min-h-64 flex-1 flex-col">
       {selected.length ? (
         <SelectionBar
           busy={batch.pending}
@@ -232,6 +233,6 @@ export function ChartList(props: Props) {
           }
         />
       )}
-    </>
+    </div>
   );
 }

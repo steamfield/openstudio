@@ -1,10 +1,11 @@
 /** Editor births resolve defaults without retheming portable or duplicated documents. */
 
-// Historical first-run sample pins Clarity, its exact title, and the raw/edited sample JSON paths.
-import { newProject, parseProject } from '@openstudio/core/project';
+import { newProject, parseProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { builtInTheme, CLARITY_SNAPSHOT } from '@openstudio/core/theme/built-in';
 import { chartTheme } from '@openstudio/core/theme/chart-theme';
+// Historical first-run sample pins Clarity, its exact title, and the raw/edited sample JSON paths.
+import { newChartMeta } from '@openstudio/library/chart-record';
 import { openDB } from 'idb';
 import { useEffect, useState } from 'react';
 import { expect, onTestFinished, test, vi } from 'vitest';
@@ -196,12 +197,19 @@ test.each([false, true])(
   },
 );
 
-test('the first-run seeded example stays Clarity even when a default exists', async () => {
-  const studio = await renderStudio({ hash: '#/', themes: { defaultId: 'broadsheet' } });
+test('an earlier install’s first-run example stays Clarity even when a default exists', async () => {
+  const studio = await renderStudio({
+    hash: '#/',
+    empty: true,
+    themes: { defaultId: 'broadsheet' },
+  });
   await studio.unmount();
   const { store } = await openStore();
-  for (const chart of await store.list()) await store.delete(chart.id, Date.now());
-  await store.purge(Date.now() + 1);
+  const sample = newProject(structuredClone(revenueSpec));
+  await store.put({
+    meta: { ...newChartMeta(sample, 100), id: 'revenue-sample' },
+    body: serializeProject(sample),
+  });
   localStorage.clear();
   const fresh = await render(<App />);
   await fresh.getByRole('link', { name: SAMPLE_TITLE, exact: true }).click();

@@ -17,6 +17,7 @@ import {
   reportLibraryImport,
   restoreChart,
 } from './library-actions';
+import { onLibraryChange } from './library-events';
 
 function chartTitled(title: string | { text: string; offset: { dx: number } }) {
   return newProject({ ...revenueSpec, chrome: { ...revenueSpec.chrome, title } });
@@ -263,4 +264,20 @@ it.each([
     keepsFiling ? p.id : undefined,
     copy,
   ]);
+});
+
+it('identifies the saved chart if its destination disappears after the save', async () => {
+  const store = createMemoryStore();
+  const project = await store.projects.create({ name: 'Budget' });
+  const removed = Promise.withResolvers<string>();
+  onTestFinished(onLibraryChange(() => removed.resolve(store.projects.remove(project.id))));
+  const saved = createChart(store, titledChart('Spending'), 100, { kind: 'browser' }, project.id);
+  await expect(saved).rejects.toMatchObject({
+    chartId: expect.any(String),
+    message: '“Spending” was saved. Check its project in All charts before making another copy.',
+  });
+  await removed.promise;
+  const [chart] = await store.list();
+  await expect(saved).rejects.toMatchObject({ chartId: chart.id });
+  expect([chart.title, chart.projectId]).toEqual(['Spending', undefined]);
 });

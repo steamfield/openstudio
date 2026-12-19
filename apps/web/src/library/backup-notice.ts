@@ -32,7 +32,7 @@ export function plainFeedback(
 
 /** The notice for an import: a plain summary when every file went in, else the refused files. */
 export function importFeedback(
-  result: Pick<ImportProjectsResult, 'created' | 'failed'>,
+  result: Pick<ImportProjectsResult, 'created' | 'failed' | 'filingIssues'>,
   themes = 0,
   copied: { from: string; to: string }[] = [],
   identical: string[] = [],
@@ -48,6 +48,19 @@ export function importFeedback(
   const copies = copied.map(({ from, to }) => `“${from}” was imported as “${to}”.`).join(' ');
   const skipped = identical.map(themeWords(location).identical).join(' ');
   const notes = [copies, skipped].filter(Boolean).join(' ');
+  if (result.filingIssues?.length) {
+    const advice = [summary && `Imported ${summary}.`, 'Check the projects in All charts.', notes]
+      .filter(Boolean)
+      .join(' ');
+    return {
+      tone: 'warning',
+      title: refused
+        ? 'Some files and project details could not be imported'
+        : 'Some project details could not be restored',
+      body: advice,
+      reasons: [...result.failed, ...result.filingIssues],
+    };
+  }
   if (refused === 0) {
     return plainFeedback(
       'info',

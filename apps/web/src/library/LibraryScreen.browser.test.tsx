@@ -411,3 +411,23 @@ test('a search by notes explains why the chart matched', async () => {
     )
     .toBeVisible();
 });
+
+test('a row deletion replaces the previous selection Undo and restores only the row', async () => {
+  const studio = await renderStudio({
+    hash: '#/',
+    charts: [chartProject('line', { title: 'Transit' })],
+  });
+  const box = studio.getByRole('checkbox', { name: 'Select Transit', exact: true });
+  (await box.findElement()).focus();
+  await studio.userEvent.keyboard('[Space]');
+  await studio.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect.element(chart(studio, 'Transit')).not.toBeInTheDocument();
+  await rowAction(studio, SAMPLE_TITLE, 'Delete chart');
+  await expect.element(studio.getByText(`Deleted ${SAMPLE_TITLE}.`, { exact: true })).toBeVisible();
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(chart(studio, SAMPLE_TITLE)).toBeVisible();
+  await expect.element(chart(studio, 'Transit')).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .not.toBeInTheDocument();
+});

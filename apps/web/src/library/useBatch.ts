@@ -6,11 +6,15 @@ import { actOnCharts, type BatchAction, type BatchResult } from '../charts/bulk-
 import { libraryFailureDetail } from '../charts/library-failure';
 
 /** Holds a single retryable Undo and a fixed set of confirmed permanent deletions. */
-export function useBatch() {
+export function useBatch(clearPreviousUndo: () => void) {
   const { store, location } = useChartStore();
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<BatchResult>();
+  const [notice, show] = useState<BatchResult>();
+  function setNotice(result?: BatchResult) {
+    if (result) clearPreviousUndo();
+    show(result);
+  }
   const [confirmation, setConfirmation] = useState<readonly ChartMeta[]>();
   async function run(work: () => Promise<BatchResult>, retry?: BatchResult['undo']) {
     if (busy.current) return;
@@ -35,6 +39,7 @@ export function useBatch() {
     pending,
     notice,
     setNotice,
+    show,
     confirmation,
     setConfirmation,
     act,

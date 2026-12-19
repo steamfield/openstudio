@@ -17,6 +17,8 @@ export interface CheckboxProps {
   description?: string;
   /** Whether it is checked. */
   value: boolean;
+  /** Shows that only some items in a group are selected. */
+  isIndeterminate?: boolean;
   /** Called with the new checked state. */
   onChange: (value: boolean) => void;
   /** Disables the checkbox. */
@@ -35,6 +37,7 @@ export function Checkbox({
   value,
   onChange,
   isDisabled,
+  isIndeterminate,
   hideLabel,
 }: CheckboxProps) {
   const descriptionId = useId();
@@ -43,6 +46,7 @@ export function Checkbox({
       <AriaCheckbox
         aria-describedby={description ? descriptionId : undefined}
         isSelected={value}
+        isIndeterminate={isIndeterminate}
         onChange={onChange}
         isDisabled={isDisabled}
         aria-label={hideLabel ? label : undefined}
@@ -55,11 +59,12 @@ export function Checkbox({
             'transition-chrome',
             'group-data-hovered:not-group-data-selected:border-line-strong',
             'group-data-selected:not-group-data-disabled:border-ink group-data-selected:not-group-data-disabled:bg-ink',
+            'group-data-indeterminate:border-ink group-data-indeterminate:bg-ink',
             'group-data-focus-visible:focus-ring',
             'group-data-disabled:border-line group-data-disabled:bg-panel group-data-disabled:text-muted',
           )}
         >
-          {value && <Icon name="check" />}
+          {isIndeterminate ? <Icon name="minus" /> : value && <Icon name="check" />}
         </span>
         {!hideLabel && (
           <span className="truncate" title={label}>
