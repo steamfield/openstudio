@@ -25,7 +25,8 @@ function healthRows(studio: Awaited<ReturnType<typeof renderStudio>>) {
 }
 
 test('the whole System page reports the real server and its exact backup command', async () => {
-  const server = await accountsServer();
+  // This case expects a healthy disk even on a nearly full development machine.
+  const server = await accountsServer({ env: { OPENSTUDIO_TEST_DISK_USED: '0.37' } });
   const status: SystemStatus = await (await server.request('/admin/system')).json();
   const studio = await renderStudio({ hash: '#/admin/system' });
   await expect
