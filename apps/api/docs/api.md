@@ -60,7 +60,9 @@ operations require `X-OpenStudio-Token`. Mutations also require the matching Ori
 | `PUT /charts/:id`                   | 200     | Stored metadata                                                                               |
 | `DELETE /charts/:id?at=<timestamp>` | 204     | Empty                                                                                         |
 | `POST /charts/:id/restore`          | 204     | Empty                                                                                         |
-| `POST /purge`                       | 200     | `{ purged }`; accepts `{ before, keep? }`                                                     |
+| `POST /purge`                       | 200     | `{ purged }`; accepts `{ before, keep?, only? }`                                              |
+
+`only` limits a purge to the listed chart ids; nothing outside the list is removed, and a live chart is never purged. Purge stays admin-only in accounts mode.
 
 The last agent edit is available to anyone authorized to read the live chart. The running file store keeps the latest committed agent batch for up to 200 charts. It lists up to 50 fixed descriptions in order, followed by “Made more changes” for longer batches. The client supplies its own name. The revision belongs to the batch, even after a personal save. Restart, eviction, deletion or external file replacement clears the summary. The store never adds it to a project, assistant transcript or backup.
 
@@ -83,6 +85,23 @@ Routes throw store failures. `app.onError` uses `statusFor` to write the shared
 `errorFor` rebuilds typed failures, using the id for 404 rather than the server's
 sentence. Full stores return 507; project limits return 413 with the core sentence.
 Unexpected failures return the fixed 500 sentence and log their class and stack once.
+
+## Project operations
+
+Projects group charts in the library without changing chart bodies or revisions. The same token, Origin and accounts session rules as the chart routes apply. Request bodies are strict JSON: an unknown field, such as `id`, `createdBy` or `visibility`, returns 400, so a client can never choose a project's identity or owner.
+
+| Method and path           | Success | Body                                                                                  |
+| ------------------------- | ------- | ------------------------------------------------------------------------------------- |
+| `GET /projects`           | 200     | `{ projects }` in name order, archived projects included                              |
+| `POST /projects`          | 201     | The new project; accepts `{ name, note? }`                                            |
+| `PATCH /projects/:id`     | 200     | The changed project; accepts any of `{ name?, note?, archived? }`                     |
+| `DELETE /projects/:id`    | 200     | `{ receipt }`; the project's charts stay in the library, unfiled                      |
+| `POST /projects/restore`  | 200     | The original project, same id, creator, note and archive state; accepts `{ receipt }` |
+| `PUT /charts/:id/project` | 204     | Empty; accepts `{ projectId }`, with null to unfile                                   |
+
+Invalid names and notes, duplicate names, missing or archived destinations and expired or used receipts are `ProjectError` refusals: 422 with code `invalid_project` and the store's sentence. A missing or invalid chart id on filing returns 404. The receipt is opaque, single use and lives only while the server runs; it travels in the body so it stays out of paths and request records. Restore puts back the project only: the caller refiles charts it still considers safe to move.
+
+In accounts mode the member-bound store from `Attribution.storeFor` makes the signed-in member the actor for every change, which MCP tools share. A new project records that member as `createdBy`. Only its creator or an admin may rename, re-note, archive, delete or restore it; others get 403. Any member may file charts. With the folder token in local mode there is no actor, and the token holder may manage every project.
 
 ## Theme operations
 

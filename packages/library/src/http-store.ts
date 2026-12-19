@@ -1,4 +1,3 @@
-import { pendingProjects } from './pending-projects';
 /** Adapts chart and private assistant HTTP resources to the library store contract. */
 
 import {
@@ -7,6 +6,7 @@ import {
   parseAssistantRecord,
 } from './assistant-record';
 import { ChartNotFoundError, StoreUnavailableError } from './errors';
+import { createHttpProjects } from './http-projects';
 import { createServedRequest, type StoreToken } from './served-request';
 import type { ChartMeta, ChartRecord, ChartStore } from './types';
 
@@ -44,7 +44,7 @@ export function createHttpStore(
 
   return {
     kind: 'http',
-    projects: pendingProjects,
+    projects: createHttpProjects({ request, readJson }),
     folderProblems: () => [...problems],
     async list({ includeDeleted } = {}) {
       const response = await request(`/charts${includeDeleted ? '?includeDeleted=1' : ''}`);
@@ -116,11 +116,11 @@ export function createHttpStore(
     async restore(id) {
       await request(`${chartPath(id)}/restore`, { method: 'POST' });
     },
-    async purge(before, { keep } = {}) {
+    async purge(before, { keep, only } = {}) {
       const response = await request('/purge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ before, keep }),
+        body: JSON.stringify({ before, keep, only }),
       });
       const result = await readJson<{ purged: number }>(response);
       return result.purged;

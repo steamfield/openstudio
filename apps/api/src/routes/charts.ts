@@ -194,6 +194,7 @@ const purge = createRoute({
         z.strictObject({
           before: z.number().finite(),
           keep: z.array(z.string().refine(isChartId)).optional(),
+          only: z.array(z.string().refine(isChartId)).optional(),
         }),
       ),
     },
@@ -335,8 +336,8 @@ export function chartRoutes(
       const s = requestStore(c.get('member'));
       if (member && member.role !== 'admin')
         throw new ForbiddenError('Only admins can purge deleted charts.');
-      const { before, keep } = c.req.valid('json');
-      return c.json({ purged: await s.purge(before, { keep }) }, 200);
+      const { before, keep, only } = c.req.valid('json');
+      return c.json({ purged: await s.purge(before, { keep, only }) }, 200);
     })
     .route('/', lastAgentEditRoutes(store, requestStore));
 }

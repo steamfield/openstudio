@@ -1,7 +1,7 @@
 /** Binds file-backed chart access to a member's authorship and private assistant state. */
 import { parseAssistantRecord } from '@openstudio/library/assistant-record';
 import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
-import type { ChartMeta, ChartRecord, PutOptions } from '@openstudio/library/types';
+import type { ChartMeta, ChartRecord, PurgeOptions, PutOptions } from '@openstudio/library/types';
 import { findMember } from '../accounts/users';
 import { inTransaction, type SqlDatabase } from '../db/sqlite';
 import type { FileStore } from '../file-store/file-store';
@@ -9,13 +9,15 @@ import { createLogger, type Logger } from '../logging';
 import type { RouteStore } from '../routes/charts';
 import { readAssistant, writeAssistant } from './assistant';
 import { decorate, recordAuthor } from './authors';
+import { memberProjects } from './projects';
 
 /** A route store that can report the ids its purge removed. */
 type AttributionStore = RouteStore & Partial<Pick<FileStore, 'purgeRemoved'>>;
 
 /** Member-bound chart stores and collection of rows for purged charts. */
 export interface Attribution {
-  /** Adds live authorship and keeps the member's own assistant record.
+  /** Adds live authorship, keeps the member's own assistant record and makes the member the
+   * actor for every project change.
    * @throws Store and database errors from the bound store's methods.
    */
   storeFor(inner: RouteStore, memberId: string): RouteStore;
@@ -30,11 +32,7 @@ export interface Attribution {
   /** Purges trash and collects attribution only for removed charts.
    * @throws Store and database errors when purge or collection fails.
    */
-  purge(
-    inner: AttributionStore,
-    before: number,
-    options?: { keep?: readonly string[] },
-  ): Promise<number>;
+  purge(inner: AttributionStore, before: number, options?: PurgeOptions): Promise<number>;
 }
 
 /** Creates accounts attribution over the server database.
@@ -77,7 +75,8 @@ export function createAttribution(
         (meta) =>
           meta.deletedAt !== undefined &&
           meta.deletedAt < before &&
-          !options?.keep?.includes(meta.id),
+          !options?.keep?.includes(meta.id) &&
+          (options?.only === undefined || options.only.includes(meta.id)),
       );
       const purged = await inner.purge(before, options);
       for (const { id } of candidates) if (!(await inner.getMeta(id))) forget([id]);
@@ -110,7 +109,7 @@ function memberStore(
   };
   return {
     kind: inner.kind,
-    projects: inner.projects,
+    projects: memberProjects(db, inner.projects, memberId),
     ...(inner.derivesMeta ? { derivesMeta: true } : {}),
     list: async (options) => decorate(db, await inner.list(options)),
     getMeta: async (id) => meta(await inner.getMeta(id)),
