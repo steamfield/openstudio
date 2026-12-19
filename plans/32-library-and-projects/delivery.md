@@ -159,6 +159,12 @@ Migrate Playwright journeys in e2e/ that depend on the auto-seeded revenue chart
 - Fix review confirmed the changes and found no regressions. Also exercised Clear filters from an empty search. Replacing its handler with a no-op failed the new browser test. The project search handoff, this recovery and personal Clear examples now have separate coverage.
 - The built journeys exercise both old and fresh installations with explicit chart creation. First run now opens the sample directly before a real reload. Regenerated all three storage guide images from the built app and verified both downloads. A live MCP client created, filed, renamed, archived, unarchived and deleted a project. Reading its chart over HTTP returned the exact original body and metadata.
 
+- The final gate ran in parts. Lint, typecheck, site check, 13,693 local Vitest tests and 5 embed build tests passed. The local drive went over 90% usage, adding warnings to stderr in 22 CLI cases. All 2,282 server tests passed unchanged on m4-mini. Docker passed 15 tests, release passed 31, and MCP conformance matched the tracked baseline.
+- Built browser checks passed 183 tests with one existing skip after using a shared pasted chart for the two-member live editing journey. The second member also sees an empty Examples page. Nested-path CSP passed 9 with one skip. Site and deploy assembly passed 34 checks and 101 site tests. Site Playwright passed 125 with 95 viewport-specific skips. After changing old landing locators to the first-run surface all 23 deployed routes passed. The temporary local site server used port 6382 because 4322 was occupied.
+- The first Linux run had timeouts under shared load. The next lost its SSH connection. Five shards passed on the isolated rerun. On the fourth shard the county picker timed out once and four late font tests saw no change in wrapping. Reproduced the same four failures on the unmodified base commit. The runner uses WenQuanYi Zen Hei Mono by default. Pin Liberation Mono in the Linux mount project per the testing rule for host differences. All 76 mount tests passed locally and all 80 mount and county cases passed on Linux with that setting.
+
+- Linux shard 4 passed on its own with 1,915 tests across 168 files. The six shards together cover 13,693 passing tests, matching the local gate.
+
 ## Follow-ups
 
 None open at integration.
