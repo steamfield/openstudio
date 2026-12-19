@@ -10,14 +10,11 @@ describeProjectStore({ describe, it, expect }, async () => {
   const { cookie, csrf } = browsers.ada;
   return createHttpStore(deps.site.origin, {
     token: tokenHolder(csrf, async () => null),
-    fetch: Object.assign(
-      async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
-        const headers = new Headers(init?.headers);
-        headers.set('cookie', cookie);
-        headers.set('host', deps.site.host);
-        return app.request(String(input), { ...init, headers });
-      },
-      fetch,
-    ),
+    fetch: Object.assign(async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      headers.set('cookie', cookie);
+      headers.set('host', deps.site.host);
+      return app.request(String(input), { ...init, headers });
+    }, fetch),
   });
 });

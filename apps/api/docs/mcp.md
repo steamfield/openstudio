@@ -29,6 +29,8 @@ what an author sees is in [Working with an agent](../../../docs/agents.md).
 | `src/mcp/duplicate-chart.ts`       | `duplicate_chart` takes a pinned snapshot and writes only the new ID                                  |
 | `src/mcp/change-tools.ts`          | `change_chart`, `replace_data`, and `applyAndSave` (apply, save, one retry)                           |
 | `src/mcp/inspect-tools.ts`         | `list_operations`, `compute_rows`, `check_chart`, `render_chart`                                      |
+| `src/mcp/project-tools.ts`         | `list_projects`, `create_project`, `update_project`, `delete_project`, `move_charts`                  |
+| `src/mcp/project-filing.ts`        | Resolving a named destination before a save and filing the new chart after it                         |
 | `src/mcp/render.ts`                | Font measurement, fallback reporting, PNG and SVG rendering                                           |
 | `src/mcp/rows-csv.ts`              | Rows input to bounded CSV for the importer                                                            |
 | `src/mcp/columnar.ts`              | The `columnar` input: checks an OpenData result whole, then imports it through core's typed converter |
@@ -37,6 +39,13 @@ what an author sees is in [Working with an agent](../../../docs/agents.md).
 Add a descriptor to `MCP_TOOLS` with `z` from `@hono/zod-openapi`. Use a strict
 object schema. In one to three sentences, tell the model what the tool does,
 what it returns and when to use it. Keep behavior in the module that owns the tool. Registration must call `runTool`.
+
+Project tools change only the store's project catalogue (`context.store.projects`), never a
+chart body or revision. In accounts mode the store comes from `Attribution.storeFor`, so the
+signed-in member is the actor and the creator-or-admin rule applies. `delete_project` keeps the
+store's restore receipt on the server. `create_chart` and `duplicate_chart` take an exact project
+name, refuse a missing or archived one before saving, and move the new chart after the save; a
+move that fails then is reported with the saved chart's id instead of undoing the save.
 
 Read charts with `readLiveChart`: trashed charts count as missing. Save with
 `saveChart`, which matches the HTTP route's `deriveMeta` branch and requires an

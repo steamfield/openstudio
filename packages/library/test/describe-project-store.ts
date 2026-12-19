@@ -95,7 +95,10 @@ export function describeProjectStore(
         saved,
       ]);
       await store.projects.move(meta.id, null);
-      const unfiled = await store.put({ ...record, meta: saved });
+      const unfiled = await store.put(
+        { ...record, meta: saved },
+        { expectedRevision: saved.revision },
+      );
       expect([unfiled.projectId, (await store.get(meta.id))?.meta.projectId]).toEqual([
         undefined,
         undefined,

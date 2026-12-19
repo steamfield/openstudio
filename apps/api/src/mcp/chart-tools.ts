@@ -17,11 +17,20 @@ import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { NewerProjectError } from '@openstudio/core/project-format/version';
 import { sequenceWithheld } from '@openstudio/core/sequence';
 import { isChartId } from '@openstudio/library/chart-id';
+import { type LibraryProject, ProjectError } from '@openstudio/library/projects';
 import { NO_VISIBLE_EDITOR, readLiveChart, resolveChartId, saveChart } from './chart-target';
 import { DATA_SOURCE_MESSAGE, importedFromColumnar, suppliesOneSource } from './columnar';
 import { geographySummary } from './geography-summary';
+import { fileSavedChart, filingLabel, requestedDestination } from './project-filing';
 import { publicationSummary } from './publication-summary';
-import { chartLinkLine, operationFailure, textResult, thrownFailure, writeResult } from './results';
+import {
+  agentInput,
+  chartLinkLine,
+  operationFailure,
+  textResult,
+  thrownFailure,
+  writeResult,
+} from './results';
 import { rowsText } from './rows-csv';
 import type { ToolContext } from './run';
 import { tableSummary } from './table-summary';
@@ -76,18 +85,40 @@ function listStatus(status: string): string {
   return ` (newer version: ${new NewerProjectError().message})`;
 }
 
+/**
+ * Every project by id, after checking that a requested project filter names one of them.
+ * @throws {ProjectError} When the filter names no project.
+ */
+async function projectsForListing(
+  context: ToolContext,
+  filter: string | undefined,
+): Promise<Map<string, LibraryProject>> {
+  const projects = new Map(
+    (await context.store.projects.list()).map((project) => [project.id, project]),
+  );
+  if (filter !== undefined && !projects.has(filter))
+    throw new ProjectError(
+      `No project has the id ${agentInput(filter)}. Call list_projects for the current ids.`,
+    );
+  return projects;
+}
+
 export async function listCharts(input: unknown, context: ToolContext): Promise<CallToolResult> {
   try {
     const query =
       isPlainObject(input) && typeof input.query === 'string' ? input.query.slice(0, 200) : '';
+    const projectId =
+      isPlainObject(input) && typeof input.projectId === 'string' ? input.projectId : undefined;
+    const projects = await projectsForListing(context, projectId);
     const charts = (await context.store.list())
       .filter(
         (meta) =>
-          meta.deletedAt === undefined && meta.title.toLowerCase().includes(query.toLowerCase()),
+          meta.deletedAt === undefined &&
+          (projectId === undefined || meta.projectId === projectId) &&
+          meta.title.toLowerCase().includes(query.toLowerCase()),
       )
       .sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
-    if (!charts.length)
-      return textResult(query ? `No charts match "${query}".` : 'No charts in this folder.');
+    if (!charts.length) return textResult(emptyListing(query, projects.get(projectId ?? '')));
     const openChart = context.openChart();
     return textResult(
       [
@@ -96,7 +127,7 @@ export async function listCharts(input: unknown, context: ToolContext): Promise<
           .slice(0, 200)
           .map(
             (meta) =>
-              `${meta.id}  ${meta.title}  ${meta.typeLabel}  revision ${meta.revision}${listStatus(meta.status)}${meta.pendingData ? '  (waiting for data; fill it with replace_data)' : ''}${meta.id === openChart ? '  (visible in the editor)' : ''}`,
+              `${meta.id}  ${meta.title}  ${meta.typeLabel}  revision ${meta.revision}${listStatus(meta.status)}${filingLabel(meta, projects)}${meta.pendingData ? '  (waiting for data; fill it with replace_data)' : ''}${meta.id === openChart ? '  (visible in the editor)' : ''}`,
           ),
         ...(charts.length > 200 ? [`and ${charts.length - 200} more; narrow with query.`] : []),
       ].join('\n'),
@@ -104,6 +135,15 @@ export async function listCharts(input: unknown, context: ToolContext): Promise<
   } catch (error) {
     return thrownFailure(error, context.logger);
   }
+}
+
+/** The sentence for a listing with no charts, naming the title query and project it was narrowed to. */
+function emptyListing(query: string, project: LibraryProject | undefined): string {
+  if (project)
+    return query
+      ? `No charts in project "${project.name}" match "${query}".`
+      : `No charts in project "${project.name}".`;
+  return query ? `No charts match "${query}".` : 'No charts in this folder.';
 }
 
 export async function readChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
@@ -250,6 +290,8 @@ export async function createChart(raw: unknown, context: ToolContext): Promise<C
   try {
     const input = createInput(raw);
     const { fromJson } = input;
+    // `input.project` is the imported StudioProject, so the destination name is read from `raw`.
+    const destination = await requestedDestination(context, raw);
     let { project } = input;
     const chosen = await chooseInitialType(project, input, fromJson, context);
     const noSuggestion =
@@ -274,6 +316,7 @@ export async function createChart(raw: unknown, context: ToolContext): Promise<C
     const measure = measureSummary(project, withheldColumns(project).rows);
     if (measure) notes.push(`Showing ${measure}`);
     const meta = await saveChart(context, id, project, { expectedRevision: null });
+    if (destination) notes.push(await fileSavedChart(context, id, destination));
     if (input.open !== false && !context.requestOpen(id)) notes.push(NO_VISIBLE_EDITOR);
     return await writeResult(context, {
       id,

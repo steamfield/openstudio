@@ -19,6 +19,7 @@ import type { ChartMeta } from '@openstudio/library/types';
 import { stdSerializers } from 'pino';
 import { type AppliedChange, applyCalls, readCalls } from './change-tools';
 import { readInspection, saveChart } from './chart-target';
+import { fileSavedChart, resolveDestination } from './project-filing';
 import { chartLinkLine, operationFailure, textResult, thrownFailure, writeResult } from './results';
 import type { ToolContext } from './run';
 
@@ -41,8 +42,9 @@ function duplicateInput(input: unknown) {
   if (!Number.isSafeInteger(revision) || revision < 1)
     throw new OperationInputError('“revision” must be a positive safe integer.');
   const image = readOptional(value, 'image', readBoolean);
+  const project = readOptional(value, 'project', readString);
   const calls = value.operations === undefined ? [] : readCalls(value.operations);
-  return { id, revision, image, calls };
+  return { id, revision, image, project, calls };
 }
 
 /**
@@ -104,14 +106,18 @@ export async function duplicateChart(
 ): Promise<CallToolResult> {
   let receipt: { lines: string[]; saved: ChartMeta } | undefined;
   try {
-    const { id, revision, image, calls } = duplicateInput(input);
+    const { id, revision, image, project, calls } = duplicateInput(input);
     if (!Array.isArray(calls)) return operationFailure(calls, context.logger);
+    const destination =
+      project === undefined ? undefined : await resolveDestination(context, project);
     const source = await readInspection(context, { id, revision });
     const applied = await applyCalls(source.project, calls, context);
     if (!applied.ok) return operationFailure(applied.failure, context.logger, applied.call);
     const saved = await saveCopy(context, applied.project, applied.changes);
     if (!saved) return { ...textResult(ID_TAKEN), isError: true };
-    receipt = { lines: sourceLines(context, source, calls), saved };
+    const lines = sourceLines(context, source, calls);
+    if (destination) lines.push(await fileSavedChart(context, saved.id, destination));
+    receipt = { lines, saved };
     return await writeResult(context, {
       id: saved.id,
       revision: saved.revision,

@@ -275,6 +275,11 @@ async function connectAgent(origin: string, code: string) {
       'compute_rows',
       'check_chart',
       'render_chart',
+      'list_projects',
+      'create_project',
+      'update_project',
+      'delete_project',
+      'move_charts',
     ],
   ]);
   return { cookie, tag };

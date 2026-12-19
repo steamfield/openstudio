@@ -218,6 +218,11 @@ test('MCP with a valid agent bearer runs tools/list', async () => {
       'compute_rows',
       'check_chart',
       'render_chart',
+      'list_projects',
+      'create_project',
+      'update_project',
+      'delete_project',
+      'move_charts',
     ],
   ]);
 });

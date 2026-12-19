@@ -40,6 +40,11 @@ export const TOOL_NAMES = [
   'compute_rows',
   'check_chart',
   'render_chart',
+  'list_projects',
+  'create_project',
+  'update_project',
+  'delete_project',
+  'move_charts',
 ];
 
 interface McpTestOptions {

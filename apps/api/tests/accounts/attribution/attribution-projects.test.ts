@@ -2,7 +2,9 @@
  * Checks who may manage projects in accounts mode, through the assembled app over a real file
  * store. Ada is the admin and Bea a member.
  */
+
 import { expect, test } from 'bun:test';
+import { ForbiddenError } from '@openstudio/library/errors';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { ErrorEnvelope } from '../../../src/errors';
 import type { Browser } from '../../helpers/accounts';
@@ -139,4 +141,22 @@ test('an admin purge with a confirmed list removes only that chart and its autho
     (await store.list({ includeDeleted: true })).map(({ id }) => id),
     f.deps.db.query('SELECT chartId FROM chart_author').all(),
   ]).toEqual([['other'], [{ chartId: 'other' }]]);
+});
+
+test('the bound store ignores a caller claiming admin or a different identity', async () => {
+  const f = await fixture();
+  const owner = f.attribution.storeFor(f.store, f.ada.id).projects;
+  const member = f.attribution.storeFor(f.store, f.bea.id).projects;
+  const admin = { person: { id: f.ada.id, name: f.ada.name }, admin: true };
+  const original = await owner.create({ name: 'News' });
+  const created = await member.create({ name: 'City' }, admin);
+  expect(created.createdBy).toEqual({ id: f.bea.id, name: f.bea.name });
+  await expect(member.update(original.id, { archived: true }, admin)).rejects.toBeInstanceOf(
+    ForbiddenError,
+  );
+  await expect(member.remove(original.id, admin)).rejects.toBeInstanceOf(ForbiddenError);
+  const receipt = await owner.remove(original.id);
+  await expect(member.restore(receipt, admin)).rejects.toBeInstanceOf(ForbiddenError);
+  expect(await owner.restore(receipt)).toEqual(original);
+  expect(await member.list()).toEqual([created, original]);
 });

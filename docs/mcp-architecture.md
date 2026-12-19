@@ -21,7 +21,7 @@ agent ──POST /mcp──▶ guards ─▶ mcpRoutes ─▶ McpServer (per req
 
 The request passes the same guards as the rest of the server: Host (421 for a foreign one) and Origin checks, a JSON content type, and under `--token` a bearer token (403 without it, never the editor's cookie page). `mcpRoutes` in `apps/api/src/mcp/server.ts` then picks the protocol era, creates an `McpServer`, registers every tool in `MCP_TOOLS`, and hands the request to the SDK's transport.
 
-Every handler runs through `runTool` in `run.ts`, which times the call, catches anything thrown, and writes the one `mcp.tool` log record. The handlers themselves live in modules grouped by what they do to a chart: `chart-tools.ts` (list, read, create), `duplicate-chart.ts` (copy a revision), `change-tools.ts` (change, replace data) and `inspect-tools.ts` (operations list, compute, check, render).
+Every handler runs through `runTool` in `run.ts`, which times the call, catches anything thrown, and writes the one `mcp.tool` log record. The handlers themselves live in modules grouped by what they do to a chart: `chart-tools.ts` (list, read, create), `duplicate-chart.ts` (copy a revision), `change-tools.ts` (change, replace data), `inspect-tools.ts` (operations list, compute, check, render) and `project-tools.ts` (list, create, change and delete projects, move charts).
 
 ## Stateless, on purpose
 
@@ -42,6 +42,8 @@ Saves go through `saveChart` in `chart-target.ts`, which mirrors the HTTP chart 
 `applyReplacement` runs inside this retry loop. On each attempt it validates mapping targets against the live project, applies `data.replaceData` once in memory, and calls core's `reviewReplacement` on the actual result. A prepared map gets its bundled boundaries on a temporary copy for review. A broken recipe gets a diagnosis without inspecting stale rows. The agent sees redacted review notices in place of the editor's operation notice.
 
 A preview or a call supplying `accept` must name both the chart and its revision. Previews and unconfirmed consequences return the review as text and as `structuredContent` with the base ID, revision, lines and codes. Neither path reaches `saveChart` or emits a change event. A write needs exactly the recomputed codes, in any order without duplicates. No codes are needed for a routine update. Only the consequences are acknowledged, so the client must resend the reviewed data and choices. The server stores no preview or token. A confirmation error can contain a sample of the submitted rows, so the default tool log records a generic refusal in place of that review.
+
+Project tools write only the store's project catalogue, so filing never goes through `saveChart`, changes a revision or emits a chart change. `create_chart` and `duplicate_chart` resolve a named destination before saving and move the new chart after it; the store has no transaction across a chart and the catalogue, so a move that fails after the save is reported with the chart's id rather than undone.
 
 `readLiveChart` treats a trashed chart as missing, so an agent can't revive a chart the author threw away.
 

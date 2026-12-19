@@ -239,6 +239,11 @@ test.each([false, true])('Docker exposes MCP only with token (token=%s)', async 
         'compute_rows',
         'check_chart',
         'render_chart',
+        'list_projects',
+        'create_project',
+        'update_project',
+        'delete_project',
+        'move_charts',
       ],
     );
   const origin = `http://127.0.0.1:${running.port}`;
