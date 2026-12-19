@@ -190,7 +190,9 @@ test('/app/ is the editor under its own script policy, framable by the site only
     'x-robots-tag': 'noindex',
   });
   expect(await policies(page)).toEqual([EDITOR_POLICY]);
-  await expect(page.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Make your first chart', exact: true }),
+  ).toBeVisible();
   expect(await violations()).toEqual([]);
 });
 
@@ -227,7 +229,9 @@ test('the landing page counts a visit, but not one it forwards to the editor', a
   const forwarded = await context.newPage();
   await forwarded.goto('/#/');
   await expect(forwarded).toHaveURL(`${ORIGIN}/app/#/`);
-  await expect(forwarded.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect(
+    forwarded.getByRole('heading', { name: 'Make your first chart', exact: true }),
+  ).toBeVisible();
 
   expect(analytics).toEqual([]);
 });
@@ -346,7 +350,7 @@ for (const bookmark of ['/#/chart/ID', '/?from=old#/chart/ID', '/#/chart/ID/visu
   test(`a saved chart opens from its old bookmark ${bookmark}`, async ({ context }) => {
     const writer = await context.newPage();
     await writer.goto('/app/#/');
-    await writer.getByRole('link', { name: 'New chart', exact: true }).click();
+    await expect(writer.getByRole('heading', { name: 'Make your first chart' })).toBeVisible();
     await writer
       .getByRole('textbox', { name: 'Your data', exact: true })
       .fill('country,value\nJapan,84.7\nBrazil,75.8');
