@@ -29,6 +29,7 @@ export interface ComposerProps {
   running: boolean;
   sendRows: boolean;
   sendImages?: boolean;
+  imageRestriction?: string;
   onImages?(on: boolean): void;
   rowsBlocked?: boolean;
   openData?: boolean;
@@ -158,6 +159,7 @@ export function Composer(props: ComposerProps) {
           suggesting={Boolean(props.onSuggest)}
           onRows={props.onRows}
           sendImages={props.sendImages}
+          imageRestriction={props.imageRestriction}
           onImages={props.onImages}
           onPreview={props.onPreview}
         />

@@ -467,7 +467,7 @@ export default function AssistantPanel({
         <div className="shrink-0 px-3 pb-3">
           <ImagePermission
             value={view.sendImages}
-            blocked={view.organization?.rows === false}
+            blocked={view.imageRestriction}
             disabled={view.readOnly}
             onChange={session.setSendImages}
           />
@@ -501,6 +501,7 @@ export default function AssistantPanel({
           openData={chatMode(project) === 'opendata-edit'}
           sendRows={view.sendRows}
           rowsBlocked={view.organization?.rows === false}
+          imageRestriction={view.imageRestriction}
           onSend={send}
           onStop={session.stop}
           onRows={session.setSendRows}

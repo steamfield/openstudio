@@ -9,7 +9,9 @@ import { createChartSession, openChart } from '../charts/chart-session';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { assistantChart } from '../test/assistant-projects';
 import { accountsServer } from '../test/local-server';
+import { network } from '../test/network/browser';
 import { stubCustomModel } from '../test/network/models';
+import { refuseRequests, STUDIO_V1 } from '../test/network/studio-server';
 import { enableAssistant } from '../test/organization-assistant';
 import { createAssistantSession } from './assistant-session';
 import {
@@ -159,13 +161,18 @@ it('withholds images while the workspace withholds rows and refuses to turn the 
   };
   const saved = withSwitch({ sendRows: false, sendImages: true, transcript: conversation });
   const unset = withSwitch(null);
-  expect(saved.view().sendImages).toBe(true);
+  expect(saved.view().sendImages).toBe(false);
   await Promise.all([saved.restore(), unset.restore()]);
   expect([saved.view().organization?.rows, saved.view().sendImages]).toEqual([false, false]);
   unset.setSendImages(true);
   saved.setSendImages(false);
   expect([unset.view().sendImages, saved.view().sendImages]).toEqual([false, false]);
   expect(harness.savedRecords).toEqual([{ sendRows: false, transcript: conversation }]);
+  network.use(refuseRequests('GET', (path) => path === `${STUDIO_V1}/assistant`, { status: 500 }));
+  const unavailable = withSwitch({ sendRows: false, sendImages: true, transcript: conversation });
+  await unavailable.restore();
+  expect(unavailable.view().organization?.status).toBe('unavailable');
+  expect(unavailable.view().sendImages).toBe(false);
 });
 
 it('stops the current reply on revocation even if the author immediately allows images again', async () => {

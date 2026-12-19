@@ -97,6 +97,7 @@ export interface AssistantView {
    * on, the workspace allows rows and this tab can edit.
    */
   sendImages: boolean;
+  imageRestriction?: string;
   undoReplyId?: string;
   /** Latest limit reply whose early-ending context is still held in this conversation. */
   continueReplyId?: string;
@@ -347,6 +348,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       ...(state.running ? { progress } : {}),
       sendRows: effectiveRows(),
       sendImages: effectiveImages(),
+      imageRestriction: imageRestriction(),
       ...(undoReplyId === undefined ? {} : { undoReplyId }),
       ...(continueReplyId === undefined ? {} : { continueReplyId }),
       ...(suggestions === undefined ? {} : { suggestions }),
@@ -497,11 +499,20 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     return state.sendRows && state.organization?.rows !== false;
   }
 
+  function imageRestriction(): string | undefined {
+    if (!deps.organization) return;
+    const policy = state.organization;
+    if (!policy || policy.status === 'unavailable' || policy.error)
+      return 'Image sharing is paused until workspace settings are available. Reopen the assistant to try again.';
+    if (!policy.rows)
+      return 'Workspace settings block chart images because they can reveal row values.';
+  }
+
   function effectiveImages(): boolean {
     return (
       !state.disposed &&
       state.sendImages &&
-      state.organization?.rows !== false &&
+      !imageRestriction() &&
       deps.commands.getState().access !== 'viewer'
     );
   }
@@ -531,7 +542,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   function setSendImages(on: boolean): void {
     if (state.disposed || state.sendImages === on) return;
     if (deps.commands.getState().access === 'viewer') return;
-    if (on && state.organization?.rows === false) return;
+    if (on && imageRestriction()) return;
     state.sendImages = on;
     persistRecord();
     notify();

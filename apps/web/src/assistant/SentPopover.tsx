@@ -8,6 +8,7 @@ import { REVISION_PRIVACY_COPY } from './assistant-copy';
 export function SentPopover({
   sendRows,
   sendImages,
+  imageRestriction,
   onImages,
   openData,
   rowsBlocked = false,
@@ -18,6 +19,7 @@ export function SentPopover({
 }: {
   sendRows: boolean;
   sendImages?: boolean;
+  imageRestriction?: string;
   onImages?(on: boolean): void;
   rowsBlocked?: boolean;
   openData?: boolean;
@@ -62,7 +64,7 @@ export function SentPopover({
         {onImages && (
           <ImagePermission
             value={!!sendImages}
-            blocked={rowsBlocked}
+            blocked={imageRestriction}
             disabled={disabled}
             onChange={onImages}
           />
@@ -90,7 +92,7 @@ export function ImagePermission({
   onChange,
 }: {
   value: boolean;
-  blocked: boolean;
+  blocked?: string;
   disabled: boolean;
   onChange(on: boolean): void;
 }) {
@@ -100,14 +102,13 @@ export function ImagePermission({
       <Switch
         label="Share images for this chart"
         value={value}
-        isDisabled={disabled || blocked}
+        isDisabled={disabled || !!blocked}
         onChange={onChange}
         aria-describedby={id}
       />
       <p id={id} className="type-caption text-muted">
-        {blocked
-          ? 'Workspace settings block chart images because they can reveal row values.'
-          : 'The assistant can request PNG or SVG until you turn this off. Labels and values may be visible even with rows off.'}
+        {blocked ??
+          'The assistant can request PNG or SVG until you turn this off. Labels and values may be visible even with rows off.'}
       </p>
     </div>
   );
