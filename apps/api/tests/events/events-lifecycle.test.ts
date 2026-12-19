@@ -50,7 +50,7 @@ test('the CLI watches files and drains an open events stream on SIGTERM', async 
   }).toEqual({
     stdout: [
       `OpenStudio ${APP_VERSION}, local mode`,
-      `Charts   ${join(await realpath(folder), 'charts')} (1 chart)`,
+      `Charts   ${join(await realpath(folder), 'charts')} (0 charts)`,
       `Editor   ${base}/`,
       `MCP      ${base}/mcp`,
       `claude mcp add --transport http openstudio ${base}/mcp`,

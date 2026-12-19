@@ -145,7 +145,7 @@ test.each(['false', 'true'])(
     expect(running.output()).toEqual({
       stdout: [
         `OpenStudio ${APP_VERSION}, accounts mode`,
-        `Charts   ${folder}/charts (1 chart)`,
+        `Charts   ${folder}/charts (0 charts)`,
         `Editor   ${origin}/`,
         `Set up   ${origin}/setup with code ${grouped}`,
         'The code is also in .openstudio/setup-code.',

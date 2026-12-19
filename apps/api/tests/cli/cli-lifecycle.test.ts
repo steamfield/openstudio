@@ -1,12 +1,10 @@
-/** Covers a running local command: signals and shutdown, a second command on a live folder, first-launch seeding, trash purging and a removed folder. */
+/** Covers a running local command: signals and shutdown, a second command on a live folder, a first launch that writes no chart, trash purging and a removed folder. */
 import { afterEach, expect, test } from 'bun:test';
 import { readdir, readFile, realpath, rm } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
-import { newProject, parseProject, serializeProject } from '@openstudio/core/project';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { Hono } from 'hono';
 import { startLines } from '../../src/cli/banner';
@@ -99,7 +97,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     expect(await response).toEqual([200, 'Completed before shutdown']);
     expect(await running.exited).toBe(0);
     expect(running.output()).toEqual({
-      stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   ${await realpath(folder)}/fresh/charts (1 chart)\nEditor   http://127.0.0.1:${port}/\nMCP      http://127.0.0.1:${port}/mcp\nclaude mcp add --transport http openstudio http://127.0.0.1:${port}/mcp\nLogs     ${await realpath(folder)}/fresh/.openstudio/logs\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
+      stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   ${await realpath(folder)}/fresh/charts (0 charts)\nEditor   http://127.0.0.1:${port}/\nMCP      http://127.0.0.1:${port}/mcp\nclaude mcp add --transport http openstudio http://127.0.0.1:${port}/mcp\nLogs     ${await realpath(folder)}/fresh/.openstudio/logs\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
       stderr: '',
     });
     expect((await listen(port)).port).toBe(port);
@@ -133,22 +131,18 @@ test('a second command against a live folder refuses before listening with the e
   });
 });
 
-test('an empty folder seeds the revenue sample once at first launch', async () => {
+test('an empty folder starts with no charts at first launch', async () => {
   const folder = await temp();
   const assets = await assetsIn(folder);
   const first = await launchAvailable(folder, assets);
   await first.ready;
-  const names = await readdir(join(folder, 'charts'));
-  expect(names).toEqual([expect.stringMatching(/^[A-Za-z0-9-]{1,64}\.studio\.json$/)]);
-  expect(parseProject(await readFile(join(folder, 'charts', names[0]), 'utf8'))).toEqual(
-    parseProject(serializeProject(newProject(revenueSpec))),
-  );
-  expect((await readIndex(folder))?.seeded).toBe(true);
+  expect(await readdir(join(folder, 'charts'))).toEqual([]);
+  expect((await readIndex(folder))?.charts).toEqual({});
   expect(first.output()).toEqual({
     stdout: `${startLines({
       version: APP_VERSION,
       folder: await realpath(folder),
-      charts: 1,
+      charts: 0,
       port: first.port,
     }).join('\n')}\n`,
     stderr: '',

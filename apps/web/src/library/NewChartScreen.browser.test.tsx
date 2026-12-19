@@ -4,6 +4,7 @@ import { newProject, parseProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { builtInTheme } from '@openstudio/core/theme/built-in';
 import { withTheme } from '@openstudio/core/theme/chart-theme';
+import { EXAMPLES_ID } from '@openstudio/library/projects';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { EXAMPLE_SEARCHES } from '../opendata/copy';
@@ -313,6 +314,127 @@ test.each(referencePatterns)(
     });
   },
 );
+
+/**
+ * Opens New chart, then makes a project in the store, so the library reads it when it next
+ * opens. Seeded through the store because the project dialogs are built in another lane; the
+ * record is what New project writes.
+ */
+async function withProject() {
+  const studio = await renderStudio({ hash: '#/new' });
+  const { store } = await openStore();
+  const project = await store.projects.create({ name: 'Texas schools' });
+  return { studio, store, project };
+}
+
+/** The id of the chart the editor has open. */
+function openChartId(): string {
+  const route = parseAppRoute(location.hash);
+  if (route.name !== 'chart') throw new Error(`Expected a chart route, not ${location.hash}.`);
+  return route.id;
+}
+
+test('New chart on a project page names the project and files a pasted chart in it', async () => {
+  const { studio, store, project } = await withProject();
+  location.hash = `#/project/${project.id}`;
+  await studio.getByRole('link', { name: 'New chart', exact: true }).click();
+  await expect.poll(() => location.hash).toBe(`#/new?project=${project.id}`);
+  await expect
+    .element(studio.getByText('New charts go in Texas schools.', { exact: true }))
+    .toBeVisible();
+  await studio
+    .getByRole('textbox', { name: 'Your data', exact: true })
+    .fill('district,students\nHouston ISD,183603');
+  await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
+  await expectCell(studio, 'district', 1, 'Houston ISD');
+  expect((await store.getMeta(openChartId()))?.projectId).toBe(project.id);
+});
+
+test('a sample started inside a project goes in that project, not Examples', async () => {
+  const { studio, store, project } = await withProject();
+  location.hash = `#/new?project=${project.id}`;
+  const [sample] = referencePatterns;
+  await studio
+    .getByRole('list', { name: 'Try a sample' })
+    .getByRole('button', { name: sample.title, exact: true })
+    .click();
+  await expect
+    .element(
+      studio.getByRole('button', {
+        name: `${sample.spec.chrome?.title}, document menu`,
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  expect((await store.getMeta(openChartId()))?.projectId).toBe(project.id);
+});
+
+test('a sample started outside a project goes in Examples', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  const [sample] = referencePatterns;
+  await studio
+    .getByRole('list', { name: 'Try a sample' })
+    .getByRole('button', { name: sample.title, exact: true })
+    .click();
+  await expect
+    .element(
+      studio.getByRole('button', {
+        name: `${sample.spec.chrome?.title}, document menu`,
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  const { store } = await openStore();
+  expect((await store.getMeta(openChartId()))?.projectId).toBe(EXAMPLES_ID);
+});
+
+test('an archived project refuses the new chart with its reason, unlogged, and saves nothing', async () => {
+  const { studio, store, project } = await withProject();
+  await store.projects.update(project.id, { archived: true });
+  const before = await store.list({ includeDeleted: true });
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => log.mockRestore());
+  location.hash = `#/new?project=${project.id}`;
+  await studio
+    .getByRole('textbox', { name: 'Your data', exact: true })
+    .fill('district,students\nHouston ISD,183603');
+  await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent(
+      'Could not create the chartUnarchive this project before moving charts into it.',
+    );
+  expect(location.hash).toBe(`#/new?project=${project.id}`);
+  expect(await store.list({ includeDeleted: true })).toEqual(before);
+  expect(log).not.toHaveBeenCalled();
+});
+
+test('a public-data search from a project’s New chart keeps the project', async () => {
+  stubOpenData({ '/v1/discover/batch': () => discoverResponse([]) });
+  const { studio, project } = await withProject();
+  location.hash = `#/new?project=${project.id}`;
+  await studio
+    .getByRole('complementary', { name: 'Public data' })
+    .getByRole('textbox', { name: 'Search public data', exact: true })
+    .fill('rent');
+  await studio.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect.poll(() => location.hash).toBe(`#/new/find?q=rent&project=${project.id}`);
+  await expect
+    .element(studio.getByText('OpenData has nothing on this yet.', { exact: true }))
+    .toBeVisible();
+});
+
+test('the Data step on a project’s New chart links back to the same project', async () => {
+  const { studio, project } = await withProject();
+  location.hash = `#/new?project=${project.id}`;
+  await expect
+    .element(
+      studio
+        .getByRole('navigation', { name: 'Steps' })
+        .getByRole('link', { name: 'Data', exact: true }),
+    )
+    .toHaveAttribute('href', `#/new?project=${project.id}`);
+});
 
 test('storage unavailable keeps its notice above the import box', async () => {
   const original = IDBFactory.prototype.open;

@@ -9,14 +9,18 @@ import { Button, TextField } from '../ui';
 /** Props for {@link PublicDataCard}. */
 export interface PublicDataCardProps {
   disabled: boolean;
+  /** The project a chart started from the search is filed in. */
+  projectId?: string;
+  /** Leaves out the example searches, for the empty library's compact intake. */
+  compact?: boolean;
 }
 
 /** A secondary search entry point that sends nothing until the find route opens. */
-export function PublicDataCard({ disabled }: PublicDataCardProps) {
+export function PublicDataCard({ disabled, projectId, compact = false }: PublicDataCardProps) {
   const [query, setQuery] = useState('');
   function find(text: string) {
     if (!disabled && text.trim())
-      location.hash = formatAppRoute({ name: 'new', view: 'find', q: text });
+      location.hash = formatAppRoute({ name: 'new', view: 'find', q: text, projectId });
   }
   return (
     <aside aria-label="Public data" className="shrink-0 border border-line bg-canvas lg:w-82">
@@ -55,19 +59,21 @@ export function PublicDataCard({ disabled }: PublicDataCardProps) {
             Search
           </Button>
         </form>
-        <ul className="border-b border-line">
-          {EXAMPLE_SEARCHES.map((example) => (
-            <li key={example} className="border-t border-line">
-              <AriaButton
-                isDisabled={disabled}
-                onPress={() => find(example)}
-                className="type-body min-h-control w-full cursor-pointer text-left text-ink-2 transition-chrome data-hovered:bg-panel data-focus-visible:focus-ring data-disabled:cursor-not-allowed data-disabled:text-muted"
-              >
-                {example}
-              </AriaButton>
-            </li>
-          ))}
-        </ul>
+        {!compact && (
+          <ul className="border-b border-line">
+            {EXAMPLE_SEARCHES.map((example) => (
+              <li key={example} className="border-t border-line">
+                <AriaButton
+                  isDisabled={disabled}
+                  onPress={() => find(example)}
+                  className="type-body min-h-control w-full cursor-pointer text-left text-ink-2 transition-chrome data-hovered:bg-panel data-focus-visible:focus-ring data-disabled:cursor-not-allowed data-disabled:text-muted"
+                >
+                  {example}
+                </AriaButton>
+              </li>
+            ))}
+          </ul>
+        )}
         <p className="type-caption text-muted">{SEARCH_SENT_TO_OPENDATA_COPY}</p>
       </div>
     </aside>

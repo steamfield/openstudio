@@ -1,8 +1,7 @@
 /** Verifies store selection and persistence for each location. */
 import 'fake-indexeddb/auto';
 import { Buffer } from 'node:buffer';
-import { newProject, parseProject, serializeProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { parseProject, serializeProject } from '@openstudio/core/project';
 import { v1Fixture } from '@openstudio/core/test/fixtures/v1-fixtures';
 import { recordFor } from '@openstudio/library/chart-record';
 import { StoreFullError } from '@openstudio/library/errors';
@@ -360,7 +359,7 @@ describe('library startup races and storage failure recovery', () => {
     expect(storage.getItem(LIBRARY_MARKER_KEY)).toBeNull();
   });
 
-  it('seeds the memory fallback when the localStorage getter is denied', async () => {
+  it('opens an empty memory fallback when the localStorage getter is denied', async () => {
     const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
     Object.defineProperty(globalThis, 'localStorage', {
       configurable: true,
@@ -376,17 +375,8 @@ describe('library startup races and storage failure recovery', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.stubGlobal('indexedDB', undefined);
     const { store } = await bootstrapLibrary({ now: () => NOW });
-    // The fallback must seed the exact built-in revenue sample, including its saved body.
-    const project = newProject(revenueSpec);
-    const meta = {
-      ...recordFor(project, null, NOW),
-      id: 'revenue-sample',
-      revision: 1,
-      thumbnail: expect.stringContaining('<svg'),
-    };
     expect(store.kind).toBe('memory');
-    expect(await store.list({ includeDeleted: true })).toEqual([meta]);
-    expect(await store.get(meta.id)).toEqual({ meta, body: serializeProject(project) });
+    expect(await store.list({ includeDeleted: true })).toEqual([]);
   });
 
   it('migrates and repairs a malformed library marker on startup', async () => {
