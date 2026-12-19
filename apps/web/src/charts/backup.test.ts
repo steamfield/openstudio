@@ -1,10 +1,11 @@
 import { MAX_PROJECT_BYTES } from '@openstudio/core/project';
 import { createMemoryStore } from '@openstudio/library/memory-store';
+import { EXAMPLES_ID, type LibraryProject } from '@openstudio/library/projects';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import type { ChartRecord } from '@openstudio/library/types';
 import { strFromU8, strToU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { backupName, backupZips } from './backup';
+import { backupName, backupSelection, backupZips, selectionName } from './backup';
 import { importProjectFiles } from './import-projects';
 
 const MIB = 1024 * 1024;
@@ -24,15 +25,21 @@ function paddedChart(index: number, bytes: number): ChartRecord {
 }
 
 /** Splits `records` into a backup, then imports every archive in one selection. */
-async function restoreBackup(records: ChartRecord[]) {
-  const archives = backupZips(records);
+async function restoreBackup(records: ChartRecord[], projects: LibraryProject[] = []) {
+  const archives = backupZips(records, [], projects);
   const store = createMemoryStore();
   const files = archives.map((bytes, index) => ({
     name: backupName(BACKUP_DAY, index + 1),
     bytes,
   }));
   const result = await importProjectFiles(store, files, 9_000, { kind: 'browser' });
-  return { entryCounts: archives.map(entryCount), result, stored: await store.list() };
+  return {
+    archives,
+    entryCounts: archives.map(entryCount),
+    result,
+    stored: await store.list(),
+    projects: await store.projects.list(),
+  };
 }
 
 /** Counts an archive's entries from its directory, without inflating them. */
@@ -187,4 +194,156 @@ it('places theme entries before charts and splits at the same import limits', ()
   expect(
     backupZips([], [...extras, defaults]).map((bytes) => Object.keys(unzipSync(bytes))),
   ).toEqual([extras.map(({ name }) => name), [defaults.name]]);
+});
+
+const SCHOOLS: LibraryProject = {
+  id: 'p-schools',
+  name: 'Schools',
+  note: 'Due Friday',
+  archived: false,
+  createdAt: 1,
+  createdBy: { id: 'u-ada', name: 'Ada' },
+  visibility: 'workspace',
+};
+const BUDGETS: LibraryProject = { ...SCHOOLS, id: 'p-budgets', name: 'Budgets', note: '' };
+const ARCHIVED: LibraryProject = { ...SCHOOLS, id: 'p-old', name: 'Old story', archived: true };
+
+function filed(record: ChartRecord, projectId: string): ChartRecord {
+  return { ...record, meta: { ...record.meta, projectId } };
+}
+
+function filingOf(archive: Uint8Array): unknown {
+  const entry = unzipSync(archive)['projects.json'];
+  return entry && JSON.parse(strFromU8(entry));
+}
+
+describe('project filing in backups', () => {
+  it('writes projects.json with each entry’s project, examples, raw entries and empty projects, without creators', () => {
+    const records = [
+      filed(chartFixture('aaaa1111', { title: 'Enrollment' }), SCHOOLS.id),
+      filed(chartFixture('bbbb2222', { title: 'Sample' }), EXAMPLES_ID),
+      filed(
+        chartFixture('cccc3333', { title: 'Broken', status: 'damaged' }, '{ broken'),
+        SCHOOLS.id,
+      ),
+      chartFixture('dddd4444', { title: 'Loose' }),
+      filed(chartFixture('eeee5555', { title: 'Gone', deletedAt: 9 }), BUDGETS.id),
+    ];
+    const [archive, ...rest] = backupZips(records, [], [SCHOOLS, BUDGETS, ARCHIVED]);
+    expect(rest).toEqual([]);
+    expect(Object.keys(unzipSync(archive)).sort()).toEqual([
+      'broken-cccc3333.raw.json',
+      'enrollment-aaaa1111.studio.json',
+      'loose-dddd4444.studio.json',
+      'projects.json',
+      'sample-bbbb2222.studio.json',
+    ]);
+    expect(filingOf(archive)).toEqual({
+      format: 'openstudio-projects',
+      version: 1,
+      projects: [
+        { id: 'p-budgets', name: 'Budgets', note: '', archived: false },
+        { id: 'p-old', name: 'Old story', note: 'Due Friday', archived: true },
+        { id: 'p-schools', name: 'Schools', note: 'Due Friday', archived: false },
+      ],
+      assignments: {
+        'enrollment-aaaa1111.studio.json': 'p-schools',
+        'sample-bbbb2222.studio.json': EXAMPLES_ID,
+        'broken-cccc3333.raw.json': 'p-schools',
+      },
+    });
+  });
+
+  it('writes no projects.json for a library with no projects or filed charts', () => {
+    const records = [chartFixture('aaaa1111', { title: 'Enrollment' })];
+    expect(backupZips(records, [], []).map(filingOf)).toEqual([undefined]);
+  });
+
+  // Writing and restoring 501 charts runs past the 5 s default on a slow CI runner.
+  it('counts each part’s projects.json toward 500 files and files both parts into one project', {
+    timeout: 30_000,
+  }, async () => {
+    const records = Array.from({ length: 501 }, (_, index) =>
+      filed(chartFixture(`chart-${index}`, { title: `Chart ${index}` }), SCHOOLS.id),
+    );
+    const { archives, entryCounts, result, stored, projects } = await restoreBackup(records, [
+      SCHOOLS,
+    ]);
+    expect(entryCounts).toEqual([500, 3]);
+    expect(archives.map((archive) => Object.keys(filingOf(archive) as object))).toEqual([
+      ['format', 'version', 'projects', 'assignments'],
+      ['format', 'version', 'projects', 'assignments'],
+    ]);
+    const second = filingOf(archives[1]) as { assignments: object };
+    expect(Object.keys(second.assignments).sort()).toEqual([
+      'chart-499-chart-49.studio.json',
+      'chart-500-chart-50.studio.json',
+    ]);
+    expect(result.failed).toEqual([]);
+    expect(projects.map(({ name }) => name)).toEqual(['Schools']);
+    expect(stored.filter(({ projectId }) => projectId === projects[0].id)).toHaveLength(501);
+  });
+
+  // Zipping and reading back 100 MB takes several seconds beside the rest of the suite.
+  it('counts projects.json toward the 100 MB limit, moving the last filed chart to a second part', {
+    timeout: 30_000,
+  }, async () => {
+    const largest = MAX_PROJECT_BYTES;
+    const records = [
+      ...Array.from({ length: 5 }, (_, index) => paddedChart(index, largest)),
+      paddedChart(5, 100 * MIB - 5 * largest),
+    ].map((record) => filed(record, SCHOOLS.id));
+    const { archives, entryCounts, result, stored } = await restoreBackup(records, [SCHOOLS]);
+    expect(entryCounts).toEqual([6, 2]);
+    for (const archive of archives) {
+      const bytes = Object.values(unzipSync(archive)).reduce((sum, e) => sum + e.byteLength, 0);
+      expect(bytes).toBeLessThanOrEqual(100 * MIB);
+    }
+    expect([result.failed, stored.map(({ projectId }) => projectId !== undefined)]).toEqual([
+      [],
+      [true, true, true, true, true, true],
+    ]);
+  });
+});
+
+describe('downloads of chosen charts', () => {
+  it('backs up only the chosen charts, a chosen chart in Trash included, with only their projects', async () => {
+    const store = createMemoryStore();
+    const schools = await store.projects.create({ name: 'Schools', note: 'Due Friday' });
+    const budgets = await store.projects.create({ name: 'Budgets' });
+    await store.projects.create({ name: 'Empty' });
+    const chosen = await store.put(chartFixture('aaaa1111', { title: 'Enrollment' }));
+    const trashed = await store.put(chartFixture('bbbb2222', { title: 'Spending' }));
+    const unrelated = await store.put(chartFixture('cccc3333', { title: 'Unrelated' }));
+    await store.projects.move(chosen.id, schools.id);
+    await store.projects.move(trashed.id, budgets.id);
+    await store.projects.move(unrelated.id, schools.id);
+    await store.delete(trashed.id, 50);
+    const vanished = chartFixture('dddd4444', { title: 'Purged elsewhere' }).meta;
+
+    const { archives, missing } = await backupSelection(store, [chosen, trashed, vanished]);
+
+    expect(missing).toEqual(['Purged elsewhere']);
+    expect(archives.map((archive) => Object.keys(unzipSync(archive)).sort())).toEqual([
+      ['enrollment-aaaa1111.studio.json', 'projects.json', 'spending-bbbb2222.studio.json'],
+    ]);
+    expect(filingOf(archives[0])).toEqual({
+      format: 'openstudio-projects',
+      version: 1,
+      projects: [
+        { id: schools.id, name: 'Schools', note: 'Due Friday', archived: false },
+        { id: budgets.id, name: 'Budgets', note: '', archived: false },
+      ],
+      assignments: {
+        'enrollment-aaaa1111.studio.json': schools.id,
+        'spending-bbbb2222.studio.json': budgets.id,
+      },
+    });
+  });
+
+  it('names a download after the project, or openstudio-charts without a name', () => {
+    expect(selectionName('Texas schools!', BACKUP_DAY)).toBe('texas-schools-2026-11-28.zip');
+    expect(selectionName(undefined, BACKUP_DAY, 2)).toBe('openstudio-charts-2026-11-28-part-2.zip');
+    expect(() => selectionName('Texas', BACKUP_DAY, 0)).toThrow(RangeError);
+  });
 });

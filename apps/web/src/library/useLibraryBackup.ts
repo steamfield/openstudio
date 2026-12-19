@@ -1,11 +1,14 @@
-/** Runs the library's Back up all download and Import projects upload and words their notices. */
+/**
+ * Runs the library's Back up all download, downloads of chosen charts and the Import projects
+ * upload, and words their notices.
+ */
 
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ThemeStore } from '@openstudio/library/theme-types';
-import type { ChartRecord, ChartStore } from '@openstudio/library/types';
+import type { ChartMeta, ChartRecord, ChartStore } from '@openstudio/library/types';
 import { useState } from 'react';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
-import { backupName, backupZips } from '../charts/backup';
+import { backupName, backupSelection, backupZips, selectionName } from '../charts/backup';
 import {
   MAX_IMPORT_FILES,
   MAX_IMPORT_TOTAL_BYTES,
@@ -22,6 +25,7 @@ import { type BackupFeedback, importFeedback, plainFeedback } from './backup-not
 import { downloadBytes } from './library-download';
 
 const UNREADABLE_FILE = 'The file could not be read.';
+const MISSING_CHART = 'This chart is no longer in the library.';
 
 /** Reads the chosen files, refusing the rest once the selection passes the total size cap. */
 async function readSelectedFiles(files: File[]) {
@@ -95,8 +99,9 @@ async function importSelectedFiles(
 }
 
 /**
- * Backs up every live chart as zip downloads, as many as Import projects needs to accept them
- * all, and imports chosen files, keeping one notice and marking the charts each import created.
+ * Backs up every live chart and project as zip downloads, as many as Import projects needs to
+ * accept them all, downloads chosen charts the same way with only their projects, and imports
+ * chosen files, keeping one notice and marking the charts each import created.
  */
 export function useLibraryBackup(store: ChartStore, refresh: () => void) {
   const { location } = useChartStore();
@@ -110,9 +115,11 @@ export function useLibraryBackup(store: ChartStore, refresh: () => void) {
     setFeedback(null);
     try {
       const records = await readLiveRecords(store);
+      const projects = await store.projects.list();
       const themeBackup = await themeBackupEntries(themes);
       const now = Date.now();
-      for (const [index, archive] of backupZips(records, themeBackup.entries).entries()) {
+      const archives = backupZips(records, themeBackup.entries, projects);
+      for (const [index, archive] of archives.entries()) {
         downloadBytes(archive, backupName(now, index + 1), 'application/zip');
       }
       if (themeBackup.failed.length)
@@ -127,6 +134,36 @@ export function useLibraryBackup(store: ChartStore, refresh: () => void) {
       console.error('Could not back up the charts.', cause);
       setFeedback(
         plainFeedback('danger', 'Could not back up the charts', 'Try again, or reload the page.'),
+      );
+    } finally {
+      setBackingUp(false);
+    }
+  }
+
+  /**
+   * Downloads `charts` (a project's, or a selection that may include charts in Trash) as zip
+   * archives with the projects they are filed in, named after `name` when given.
+   */
+  async function downloadCharts(charts: readonly ChartMeta[], name?: string) {
+    setBackingUp(true);
+    setFeedback(null);
+    try {
+      const { archives, missing } = await backupSelection(store, charts);
+      const now = Date.now();
+      for (const [index, archive] of archives.entries()) {
+        downloadBytes(archive, selectionName(name, now, index + 1), 'application/zip');
+      }
+      if (missing.length)
+        setFeedback({
+          tone: 'warning',
+          title: 'Some charts could not be downloaded',
+          body: 'The other charts were downloaded.',
+          reasons: missing.map((title) => ({ name: title, reason: MISSING_CHART })),
+        });
+    } catch (cause) {
+      console.error('Could not download the charts.', cause);
+      setFeedback(
+        plainFeedback('danger', 'Could not download the charts', 'Try again, or reload the page.'),
       );
     } finally {
       setBackingUp(false);
@@ -151,5 +188,5 @@ export function useLibraryBackup(store: ChartStore, refresh: () => void) {
     }
   }
 
-  return { feedback, isBackingUp, isImporting, backupAll, importFiles };
+  return { feedback, isBackingUp, isImporting, backupAll, downloadCharts, importFiles };
 }
