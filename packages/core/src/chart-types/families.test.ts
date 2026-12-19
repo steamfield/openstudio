@@ -103,6 +103,9 @@ describe('Existing fixtures', () => {
       ['map', 'map'],
       ['table', 'table'],
       ['narrative', 'line'],
+      ['relationship', 'point'],
+      ['small-multiples', 'split-bars'],
+      ['record', 'column'],
     ]);
   });
 });

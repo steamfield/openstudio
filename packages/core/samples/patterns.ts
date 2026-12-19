@@ -3,7 +3,10 @@ import worldTopo from 'world-atlas/countries-110m.json';
 import { CLARITY_SNAPSHOT } from '../src/theme/built-in';
 import {
   bigTechRevenue,
+  electricityMix,
   energyMix,
+  globalTemperature,
+  healthSpending,
   incomeDistribution,
   lifeExpectancyChange,
   populationByCountry,
@@ -268,6 +271,184 @@ export const referencePatterns: ReferencePattern[] = [
     spec: {
       ...revenueSpec,
       chrome: { ...revenueSpec.chrome, title: 'Start together. Follow the divergence.' },
+    },
+  },
+  {
+    id: 'relationship',
+    title: 'Two measures at once',
+    description: 'See how one value tracks another',
+    takeaway: 'Find the United States, then the countries that live longer on far less.',
+    spec: {
+      ...common,
+      mark: { type: 'point', trendline: false },
+      data: healthSpending.data.map((row) => ({
+        ...row,
+        group: row.country === 'United States' ? 'United States' : 'Other OECD members',
+      })),
+      encoding: {
+        key: { field: 'country', type: 'nominal' },
+        x: {
+          field: 'spending',
+          type: 'quantitative',
+          format: '$,.0f',
+          scale: { domain: [0, 15000] },
+          axis: { title: 'Health spending per person · US$', format: '$,.0f' },
+        },
+        y: {
+          field: 'lifeExpectancy',
+          type: 'quantitative',
+          format: '.1f',
+          scale: { domain: [74, 85] },
+          axis: { title: 'Life expectancy at birth · years', format: '.0f' },
+        },
+        size: { field: 'population', type: 'quantitative', format: '.3~s' },
+        color: {
+          field: 'group',
+          type: 'nominal',
+          scale: {
+            domain: ['United States', 'Other OECD members'],
+            range: ['#be0600', '#8a939e'],
+          },
+        },
+        tooltip: [
+          { field: 'country', type: 'nominal', title: 'Country' },
+          {
+            field: 'spending',
+            type: 'quantitative',
+            title: 'Health spending per person',
+            format: '$,.0f',
+          },
+          {
+            field: 'lifeExpectancy',
+            type: 'quantitative',
+            title: 'Life expectancy',
+            format: '.1f',
+          },
+          { field: 'population', type: 'quantitative', title: 'Population', format: '.3~s' },
+        ],
+      },
+      fields: {
+        spending: { label: 'Health spending per person', unit: 'USD' },
+        lifeExpectancy: { label: 'Life expectancy', unit: 'years' },
+        population: { label: 'Population' },
+      },
+      annotations: [
+        {
+          type: 'text',
+          x: 13528,
+          y: 78.4,
+          text: '**United States**',
+          subtitle: '$13,528 a head, 78.4 years',
+          anchor: 'bottom',
+          offset: { dx: -90, dy: 48 },
+        },
+        {
+          type: 'text',
+          x: 1163,
+          y: 80.8,
+          text: '**Costa Rica**',
+          subtitle: '$1,163 a head, 80.8 years',
+          anchor: 'right',
+          offset: { dx: 150, dy: 70 },
+        },
+      ],
+      chrome: {
+        title: 'The US spends the most on health and lives shorter than most peers',
+        subtitle:
+          'Health spending per person and life expectancy · 38 OECD members, 2023 · circle size is population',
+        source: healthSpending.source,
+        footer:
+          'Spending per person is health spending’s share of GDP times GDP per person, in current US dollars.',
+      },
+    },
+  },
+  {
+    id: 'small-multiples',
+    title: 'Side by side',
+    description: 'Repeat one chart for each group',
+    takeaway: 'Find each country’s largest source, then the countries that share one.',
+    spec: {
+      ...common,
+      mark: 'bar',
+      data: [...electricityMix.data],
+      encoding: {
+        x: {
+          field: 'share',
+          type: 'quantitative',
+          format: '.1f',
+          scale: { domain: [0, 80] },
+          axis: { title: '% of generation', format: '.0f' },
+        },
+        y: { field: 'source', type: 'nominal', sort: null },
+        column: { field: 'country', type: 'nominal', sort: null, columns: 5 },
+      },
+      labels: { format: '.0f' },
+      overrides: { compact: { encoding: { x: { axis: false } } } },
+      fields: {
+        share: { label: 'Share of generation', unit: '%', representation: 'percent' },
+      },
+      chrome: {
+        title: 'The biggest power grids run on very different mixes',
+        subtitle: 'Share of electricity generated · % · ten largest generators, 2024',
+        source: electricityMix.source,
+        footer: 'Oil and bioenergy are not shown, so shares sum to less than 100.',
+      },
+    },
+  },
+  {
+    id: 'record',
+    title: 'A long record',
+    description: 'Measure every year against a baseline',
+    takeaway: 'Find the first year above 1.5 °C and how recent the warmest years are.',
+    spec: {
+      ...common,
+      mark: 'bar',
+      data: [...globalTemperature.data],
+      encoding: {
+        x: { field: 'year', type: 'temporal', axis: { format: '%Y' } },
+        y: {
+          field: 'anomaly',
+          type: 'quantitative',
+          format: '+.2f',
+          scale: { domain: [-0.5, 1.75] },
+          axis: { title: 'Difference from the 1850–1900 average · °C', format: '+.1f' },
+        },
+        color: {
+          field: 'anomaly',
+          type: 'quantitative',
+          scale: { scheme: 'orange' },
+        },
+      },
+      legend: { show: false },
+      labels: { density: 'none' },
+      fields: {
+        anomaly: { label: 'Temperature difference', unit: '°C' },
+      },
+      annotations: [
+        {
+          type: 'refline',
+          y: 1.5,
+          label: '1.5 °C',
+          style: 'dashed',
+          labelPlacement: 'start',
+        },
+        {
+          type: 'text',
+          x: '2024-01-01',
+          y: 1.54,
+          text: '**2024: +1.54 °C**',
+          subtitle: 'the first year past 1.5 °C',
+          anchor: 'left',
+          offset: { dx: -40, dy: 40 },
+        },
+      ],
+      chrome: {
+        title: '2024 was the first year more than 1.5 °C warmer than pre-industrial times',
+        subtitle:
+          'Global mean surface temperature by year, 1850–2024 · °C above the 1850–1900 average',
+        source: globalTemperature.source,
+        footer: 'The Paris Agreement’s 1.5 °C goal refers to a 20-year average, not a single year.',
+      },
     },
   },
 ];

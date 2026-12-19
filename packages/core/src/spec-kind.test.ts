@@ -18,6 +18,9 @@ const kinds: [string, 'chart' | 'table' | 'map'][] = [
   ['map', 'map'],
   ['table', 'table'],
   ['narrative', 'chart'],
+  ['relationship', 'chart'],
+  ['small-multiples', 'chart'],
+  ['record', 'chart'],
 ];
 
 describe('step specs', () => {

@@ -13,6 +13,9 @@ const SAMPLES = [
   { name: 'A geographic lens', feature: true },
   { name: 'The details matter' },
   { name: 'Build a narrative' },
+  { name: 'Two measures at once', label: 'United States' },
+  { name: 'Side by side', label: 'Germany' },
+  { name: 'A long record', label: '1.5 °C' },
 ] as const;
 
 /** Resolves after `count` animation frames. */

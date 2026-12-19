@@ -24,7 +24,7 @@ export {
 export { type DemoResult, demoContext, runOperation } from './studio-demo-operations';
 export type { OperationCall, StudioProject, SupportedSpec };
 
-/** The ids of core's reference samples: line, ranking, composition, distribution, change, map, table, narrative. */
+/** The ids of core's reference samples: line, ranking, composition, distribution, change, map, table, narrative, relationship, small-multiples, record. */
 export type SampleId = (typeof referencePatterns)[number]['id'];
 
 /** Thrown at build time when a section asks for a sample core does not have. */

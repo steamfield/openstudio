@@ -23,6 +23,9 @@ describe('chart type', () => {
     ['map', 'map'],
     ['table', 'table'],
     ['narrative', 'line'],
+    ['relationship', 'point'],
+    ['small-multiples', 'split-bars'],
+    ['record', 'column'],
   ])('derives the %s sample as %s', (id, type) => {
     expect(deriveChartType(sample(id))).toBe(type);
   });

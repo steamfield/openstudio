@@ -15,6 +15,9 @@ const SAMPLE_THUMBNAILS: Record<string, ThumbnailKind> = {
   map: 'map',
   table: 'table',
   narrative: 'line',
+  relationship: 'point',
+  'small-multiples': 'split-bars',
+  record: 'column',
 };
 
 /** A tile for opening each sample as a new chart. */

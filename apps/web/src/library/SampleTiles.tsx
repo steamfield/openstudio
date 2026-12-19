@@ -28,6 +28,9 @@ const DRAWINGS: Record<string, { kind: ThumbnailKind; color: string }> = {
   map: { kind: 'map', color: 'text-brand-area' },
   table: { kind: 'table', color: 'text-brand-point' },
   narrative: { kind: 'line', color: 'text-brand-bar' },
+  relationship: { kind: 'point', color: 'text-brand-point' },
+  'small-multiples': { kind: 'split-bars', color: 'text-brand-area' },
+  record: { kind: 'column', color: 'text-brand-arc' },
 };
 
 /** Existing thumbnail shapes with neutral context and a single colored series. */

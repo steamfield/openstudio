@@ -7,7 +7,8 @@ import { chartOf, isSupported } from '../spec-kind';
 import { migrateV1 } from './migrate-v1';
 
 const RENDER = { idPrefix: 'fixture', width: 640, height: 400 } as const;
-const ANNOTATION_ID_ATTRIBUTE = / data-annotation-id="[^"]*"/g;
+/** A note demoted to a footnote carries its annotation id as `data-note-id`. */
+const ANNOTATION_ID_ATTRIBUTE = / data-(?:annotation|note)-id="[^"]*"/g;
 
 const samples = referencePatterns.map((sample) => {
   const { spec } = sample;

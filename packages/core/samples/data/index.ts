@@ -1,5 +1,8 @@
 export { bigTechRevenue } from './big-tech-revenue';
+export { electricityMix } from './electricity-mix';
 export { energyMix } from './energy-mix';
+export { globalTemperature } from './global-temperature';
+export { healthSpending } from './health-spending';
 export { incomeDistribution } from './income-distribution';
 export { lifeExpectancyChange } from './life-expectancy-change';
 export { populationByCountry } from './population';

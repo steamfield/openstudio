@@ -14,6 +14,9 @@ const columnsBySample: Record<string, string[]> = {
   map: ['id', 'gdp'],
   table: ['ticker', 'name', 'price', 'ytdChange', 'sector', 'trend'],
   narrative: ['year', 'revenue', 'company'],
+  relationship: ['country', 'spending', 'lifeExpectancy', 'population', 'group'],
+  'small-multiples': ['share', 'source', 'country'],
+  record: ['year', 'anomaly'],
 };
 
 it.each(referencePatterns)('finds the fields read by the $id sample', ({ id, spec }) => {
