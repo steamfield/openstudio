@@ -1,7 +1,7 @@
 /** Accounts boundaries over the built editor, real sessions and the shared server library. */
 import type { Page } from '@playwright/test';
 import { expect, test } from './support/accounts';
-import { createSampleChart, libraryChart, openExamples, renameOpenChart, SAMPLE_TITLE } from './support/library';
+import { createLibraryChart, createSampleChart, libraryChart, openExamples, renameOpenChart, SAMPLE_TITLE } from './support/library';
 import { commitRenameWithoutSaveWait, expectChartTitle } from './support/tabs';
 
 // Boundary: real redirects and cookies preserve a chart hash through the sign-in form.
@@ -35,8 +35,8 @@ test('Bea sees Ada edit a title without reloading the library', async ({
 }) => {
   await accounts.signIn(context, accounts.accounts.admin.email);
   await createSampleChart(page);
-  await openExamples(page);
-  await libraryChart(page, SAMPLE_TITLE).click();
+  await createLibraryChart(page, 'District enrollment', 'Year,Students\n2025,130\n2026,149');
+  await expectChartTitle(page, 'District enrollment');
   const member = await browser.newContext();
   try {
     await accounts.signIn(member, accounts.accounts.member.email);
@@ -45,9 +45,12 @@ test('Bea sees Ada edit a title without reloading the library', async ({
       new URL(response.url()).pathname === '/_studio/v1/events' && response.status() === 200,
     );
     await library.goto(`${accounts.origin}/#/examples`);
-    const titles = library.getByRole('list', { name: 'Charts', exact: true }).getByRole('link');
-    await expect(titles).toHaveText([SAMPLE_TITLE]);
     await connected;
+    await expect(library.getByRole('link', { name: 'Created by me' })).toBeVisible();
+    await expect(library.getByText('No examples yet', { exact: true })).toBeVisible();
+    await library.getByRole('link', { name: 'All charts', exact: true }).click();
+    const titles = library.getByRole('list', { name: 'Charts', exact: true }).getByRole('link');
+    await expect(titles).toHaveText(['District enrollment']);
     const navigations: string[] = [];
     library.on('framenavigated', (frame) => {
       if (frame === library.mainFrame()) navigations.push(frame.url());
