@@ -9,6 +9,12 @@ import { ChartThumbnail, type ThumbnailKind } from '../shared/ChartThumbnail';
 /** Props for {@link SampleTiles}. */
 export interface SampleTilesProps {
   pending: boolean;
+  /** The section's heading, which also names the list. */
+  heading: string;
+  /** A line beside the heading saying where the copies go. */
+  caption?: string;
+  /** The sample ids to offer, in reading order; absent offers every sample. */
+  only?: readonly string[];
   /** Opens the sample whose project `buildProject` returns. */
   onChoose(buildProject: () => StudioProject): void;
 }
@@ -69,15 +75,22 @@ function SampleDrawing({ id, title }: { id: string; title: string }) {
   );
 }
 
-/** Every reference sample in reading order, opening a fresh project on press. */
-export function SampleTiles({ pending, onChoose }: SampleTilesProps) {
+/** The reference samples in reading order, opening a fresh project on press. */
+export function SampleTiles({ pending, heading, caption, only, onChoose }: SampleTilesProps) {
+  const id = useId();
+  const samples = only
+    ? only.flatMap((sample) => referencePatterns.find((pattern) => pattern.id === sample) ?? [])
+    : referencePatterns;
   return (
-    <section aria-labelledby="new-chart-samples" className="grid gap-4">
-      <h2 id="new-chart-samples" className="type-body-strong border-b border-line-strong pb-2">
-        Try a sample
-      </h2>
-      <ul aria-label="Try a sample" className="grid grid-cols-2 gap-6 sm:grid-cols-4">
-        {referencePatterns.map(({ id, title, description, spec }) => (
+    <section aria-labelledby={id} className="grid gap-4">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-line-strong pb-2">
+        <h2 id={id} className="type-body-strong">
+          {heading}
+        </h2>
+        {caption && <p className="type-caption text-muted">{caption}</p>}
+      </div>
+      <ul aria-label={heading} className="grid grid-cols-2 gap-6 sm:grid-cols-4">
+        {samples.map(({ id, title, description, spec }) => (
           <li key={id} className="min-w-0">
             <Button
               aria-label={title}

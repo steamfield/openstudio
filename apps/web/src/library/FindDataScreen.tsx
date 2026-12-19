@@ -50,9 +50,9 @@ export interface FindDataScreenProps {
 }
 
 /** Searches public data and opens a chart from the selected dataset. */
-export function FindDataScreen({ query, cache }: FindDataScreenProps) {
+export function FindDataScreen({ projectId, query, cache }: FindDataScreenProps) {
   const { themes } = useThemeStore();
-  const { start, pending, failure, clearFailure, unavailableReason } = useStartChart();
+  const { start, pending, failure, clearFailure, unavailableReason } = useStartChart(projectId);
   const [chartAction, setChartAction] = useState<
     { kind: 'dataset'; ref: string } | { kind: 'paste' }
   >();
@@ -79,7 +79,7 @@ export function FindDataScreen({ query, cache }: FindDataScreenProps) {
     useDatasetSearch(openData, cache);
   const connect = useConnectOpenData({
     resume: { surface: 'search', question: lastQuestion.current },
-    returnHash: formatAppRoute({ name: 'new', view: 'find', q: lastQuestion.current }),
+    returnHash: formatAppRoute({ name: 'new', view: 'find', q: lastQuestion.current, projectId }),
     async onConnected(resume) {
       connected();
       const question = resume?.surface === 'search' ? resume.question : lastQuestion.current;
@@ -106,7 +106,7 @@ export function FindDataScreen({ query, cache }: FindDataScreenProps) {
   const navigate = (value: string) => {
     const next = value.trim();
     if (!next) return;
-    const hash = formatAppRoute({ name: 'new', view: 'find', q: next });
+    const hash = formatAppRoute({ name: 'new', view: 'find', q: next, projectId });
     clearFailure();
     connect.clearStatus();
     void search(next);
@@ -127,6 +127,7 @@ export function FindDataScreen({ query, cache }: FindDataScreenProps) {
     if (value.includes('\t') && value.includes('\n')) startFromPaste(value);
     else setText(value.slice(0, FIND_QUERY_LIMIT));
   });
+  const newChart = formatAppRoute({ name: 'new', projectId });
   const current = shown.datasets.find((dataset) => dataset.ref === selected) ?? shown.datasets[0];
   const detailFailure =
     status.kind !== 'searching' &&
@@ -137,10 +138,10 @@ export function FindDataScreen({ query, cache }: FindDataScreenProps) {
       : '';
   return (
     <div className="flex min-h-full flex-col lg:h-full">
-      <NewChartTopBar />
+      <NewChartTopBar projectId={projectId} />
       <main className="mx-auto flex min-h-0 min-w-0 w-full max-w-300 flex-1 flex-col gap-5 px-4 py-8 sm:px-8">
         <nav aria-label="Breadcrumb" className="type-caption text-muted">
-          <a href="#/new" className="underline">
+          <a href={newChart} className="underline">
             New chart
           </a>{' '}
           / Public data
@@ -162,6 +163,7 @@ export function FindDataScreen({ query, cache }: FindDataScreenProps) {
           shown={shown}
           connect={connect}
           searchAgain={() => navigate(lastQuestion.current)}
+          ownData={newChart}
         />
         {failure && !detailFailure && (
           <section aria-label="Chart creation failure">
@@ -246,11 +248,14 @@ function FindDataStatus({
   shown,
   connect,
   searchAgain,
+  ownData,
 }: {
   status: ReturnType<typeof useDatasetSearch>['status'];
   shown: ReturnType<typeof useDatasetSearch>['shown'];
   connect: ReturnType<typeof useConnectOpenData>;
   searchAgain(): void;
+  /** The new-chart screen Use your own data returns to, keeping the destination project. */
+  ownData: string;
 }) {
   return (
     <output
@@ -326,7 +331,7 @@ function FindDataStatus({
           actions={
             <>
               <Button onPress={searchAgain}>Search again</Button>
-              <Button href="#/new">Use your own data</Button>
+              <Button href={ownData}>Use your own data</Button>
             </>
           }
         >

@@ -12,6 +12,8 @@ export interface ImportBoxProps {
   /** The draft shared with the new chart screen so sample actions stay out of a paste. */
   text: string;
   onChange(text: string): void;
+  /** Visible lines in the field; the empty library draws a shorter one. Defaults to 12. */
+  rows?: number;
   /** Creates the chart from the field's text. */
   onText(text: string): void;
   /** Creates the chart from a chosen or dropped file. */
@@ -19,7 +21,7 @@ export interface ImportBoxProps {
 }
 
 /** A whole-box file target with a field and one explicit text-import action. */
-export function ImportBox({ pending, text, onChange, onText, onFile }: ImportBoxProps) {
+export function ImportBox({ pending, text, onChange, rows = 12, onText, onFile }: ImportBoxProps) {
   // React Aria's acceptance callback sees MIME types, which cannot distinguish
   // a text/plain file from a text drag. Read only that native metadata here.
   const fileDrag = useRef(true);
@@ -74,7 +76,7 @@ export function ImportBox({ pending, text, onChange, onText, onFile }: ImportBox
             <TextArea
               label="Your data"
               placeholder={'State,2023,2024\nMaryland,98461,101652\nUtah,91750,93421'}
-              rows={12}
+              rows={rows}
               isMono
               value={text}
               onChange={onChange}

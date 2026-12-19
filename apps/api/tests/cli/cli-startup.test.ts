@@ -52,7 +52,7 @@ test('the token flag prints and opens the folder token link', async () => {
   const token = await readFile(join(folder, '.openstudio/token'), 'utf8');
   const url = `http://127.0.0.1:${port}/?token=${token}`;
   expect(running.output()).toEqual({
-    stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   ${await realpath(folder)}/charts (1 chart)\nEditor   ${url}\nMCP      http://127.0.0.1:${port}/mcp\nclaude mcp add --transport http openstudio http://127.0.0.1:${port}/mcp --header "Authorization: Bearer ${token}"\nLogs     ${await realpath(folder)}/.openstudio/logs\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
+    stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   ${await realpath(folder)}/charts (0 charts)\nEditor   ${url}\nMCP      http://127.0.0.1:${port}/mcp\nclaude mcp add --transport http openstudio http://127.0.0.1:${port}/mcp --header "Authorization: Bearer ${token}"\nLogs     ${await realpath(folder)}/.openstudio/logs\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
     stderr: '',
   });
   const deadline = Date.now() + 5000;
@@ -188,7 +188,7 @@ test.each([false, true])(
     const { port } = running;
     const token = await readFile(join(folder, '.openstudio/token'), 'utf8');
     expect(running.output()).toEqual({
-      stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   /host/Charts/charts (1 chart)\nEditor   http://127.0.0.1:${port}/${tokenFlag ? `?token=${token} (container port; use the host port you mapped)` : ''}\n${tokenFlag ? `MCP      http://127.0.0.1:${port}/mcp\nclaude mcp add --transport http openstudio http://127.0.0.1:${port}/mcp --header "Authorization: Bearer ${token}"` : 'MCP needs --token in Docker.'}\nLogs     /host/Charts/.openstudio/logs\nThe container listens on all its interfaces. A -p 127.0.0.1:<host-port>:${port} mapping keeps it on this computer. Press Ctrl+C to stop.\n`,
+      stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   /host/Charts/charts (0 charts)\nEditor   http://127.0.0.1:${port}/${tokenFlag ? `?token=${token} (container port; use the host port you mapped)` : ''}\n${tokenFlag ? `MCP      http://127.0.0.1:${port}/mcp\nclaude mcp add --transport http openstudio http://127.0.0.1:${port}/mcp --header "Authorization: Bearer ${token}"` : 'MCP needs --token in Docker.'}\nLogs     /host/Charts/.openstudio/logs\nThe container listens on all its interfaces. A -p 127.0.0.1:<host-port>:${port} mapping keeps it on this computer. Press Ctrl+C to stop.\n`,
       stderr: '',
     });
   },

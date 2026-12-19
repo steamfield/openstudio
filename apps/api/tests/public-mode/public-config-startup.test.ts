@@ -155,7 +155,7 @@ test('an OPENSTUDIO_TOKEN server uses that token, makes no token file and redact
     stdout: `${startLines({
       version: APP_VERSION,
       folder: data,
-      charts: 1,
+      charts: 0,
       port: running.port,
       token: envToken,
       site: { ...site, trustProxy: true },
@@ -192,7 +192,7 @@ test('without OPENSTUDIO_TOKEN a public server uses the folder token and prints 
     stdout: `${startLines({
       version: APP_VERSION,
       folder: data,
-      charts: 1,
+      charts: 0,
       port: running.port,
       token,
       site: { ...site, trustProxy: false },

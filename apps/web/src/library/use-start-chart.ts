@@ -2,7 +2,7 @@
 
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import type { StudioProject } from '@openstudio/core/project';
-import { EXAMPLES_ID } from '@openstudio/library/projects';
+import { EXAMPLES_ID, ProjectError } from '@openstudio/library/projects';
 import { useEffect, useRef, useState } from 'react';
 import { chartHash } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
@@ -64,7 +64,9 @@ export function useStartChart(projectId?: string) {
         storeLocation,
         projectId ?? (options.example ? EXAMPLES_ID : undefined),
       );
-      if (isCurrent()) {
+      // Once saved, the chart opens while the route is unchanged, even if the intake unmounted:
+      // the empty library swaps it out while an example's filing lands after the save.
+      if (location.hash === startingHash) {
         const { search, firstSuggestion } = options;
         if (search) keepOpeningSearch(pendingOwner, chart.id, project, search);
         location.hash = chartHash(chart.id, { name: 'data' });
@@ -74,8 +76,9 @@ export function useStartChart(projectId?: string) {
       return undefined;
     } catch (cause) {
       const refusal = isRefusal(cause);
-      // A refused file is the author's to fix; only store and unexpected failures are logged.
-      if (!refusal) console.error('Could not create the chart.', cause);
+      // A refused file or destination is the author's to fix; only store and unexpected failures are logged.
+      if (!refusal && !(cause instanceof ProjectError))
+        console.error('Could not create the chart.', cause);
       const message = refusal ? cause.message : libraryFailureDetail(cause, storeLocation);
       if (isCurrent()) setFailure(message);
       return message;

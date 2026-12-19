@@ -254,7 +254,7 @@ describe('indexeddb theme store startup and failure recovery', () => {
       expect(result?.store.kind).toBe('memory');
       expect(result?.themes.kind).toBe('memory');
       expect(result?.themesUnavailableReason).toBe(UNAVAILABLE);
-      expect(await result?.store.list()).toMatchObject([{ id: 'revenue-sample', status: 'ok' }]);
+      expect(await result?.store.list()).toEqual([]);
     } finally {
       for (const db of blockers) db?.close();
       await deleted;

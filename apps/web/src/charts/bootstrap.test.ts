@@ -2,6 +2,7 @@
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { v1Fixture } from '@openstudio/core/test/fixtures/v1-fixtures';
+import { newChartMeta } from '@openstudio/library/chart-record';
 import { createHttpStore } from '@openstudio/library/http-store';
 import { createHttpThemeStore } from '@openstudio/library/http-theme-store';
 import { createMemoryStore } from '@openstudio/library/memory-store';
@@ -38,34 +39,51 @@ function setup(entries?: Record<string, string>) {
   };
 }
 
-it('seeds the revenue project only once in an empty library', async () => {
+it('a fresh install starts with no charts and records the first-run marker', async () => {
   const { store, storage, deps } = setup();
   expect((await bootstrapLibrary(deps)).store).toBe(store);
-  const charts = await store.list();
-  expect(charts).toMatchObject([{ title: 'Amazon pulls away from its peers', revision: 1 }]);
-  // Historical sample bytes are bootstrap's default library seed, the behavior under test.
-  expect((await store.get(charts[0].id))?.body).toBe(serializeProject(newProject(revenueSpec)));
+  expect(await store.list({ includeDeleted: true })).toEqual([]);
   expect(JSON.parse(storage.getItem(LIBRARY_MARKER_KEY) ?? '{}')).toMatchObject({ seeded: true });
   await bootstrapLibrary(deps);
-  expect(await store.list()).toEqual(charts);
+  expect(await store.list({ includeDeleted: true })).toEqual([]);
 });
 
-it('migrates the old draft before deciding whether to seed the sample', async () => {
+it('migrates the old draft and adds no other chart', async () => {
   const { store, deps } = setup({ [LEGACY_DRAFT_KEY]: v1Fixture('line').text });
   await bootstrapLibrary(deps);
-  expect(await store.list()).toMatchObject([{ id: 'legacy-draft', formatVersion: 2 }]);
+  expect(await store.list({ includeDeleted: true })).toMatchObject([
+    { id: 'legacy-draft', formatVersion: 2 },
+  ]);
 });
 
-it('does not reseed when the first-run sample was deleted', async () => {
-  const { store, deps } = setup();
+it('keeps the revenue sample an earlier version seeded, with the author’s edits', async () => {
+  const { store, deps } = setup({ [LIBRARY_MARKER_KEY]: JSON.stringify({ seeded: true }) });
+  const edited = newProject(structuredClone(revenueSpec));
+  edited.spec.chrome = { ...edited.spec.chrome, title: 'Revenue, as I edited it' };
+  const meta = await store.put(
+    {
+      meta: { ...newChartMeta(edited, now - day), id: 'revenue-sample' },
+      body: serializeProject(edited),
+    },
+    { expectedRevision: null },
+  );
   await bootstrapLibrary(deps);
-  const [sample] = await store.list();
-  await store.delete(sample.id, now);
-  await bootstrapLibrary(deps);
-  expect(await store.list()).toEqual([]);
-  expect(await store.list({ includeDeleted: true })).toMatchObject([
-    { id: sample.id, deletedAt: now },
-  ]);
+  expect(await store.list({ includeDeleted: true })).toEqual([meta]);
+  expect(await store.get('revenue-sample')).toEqual({ meta, body: serializeProject(edited) });
+});
+
+it('a temporary store starts empty and leaves the browser marker unwritten', async () => {
+  const { store, storage, deps } = setup();
+  await bootstrapLibrary({
+    ...deps,
+    openStore: async () => ({
+      store,
+      unavailableReason: 'This browser is not saving charts.',
+      location: { kind: 'browser' },
+    }),
+  });
+  expect(await store.list({ includeDeleted: true })).toEqual([]);
+  expect(storage.getItem(LIBRARY_MARKER_KEY)).toBeNull();
 });
 
 it('purges only charts deleted more than 30 days ago on boot', async () => {
