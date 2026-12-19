@@ -28,6 +28,8 @@ export interface ToolTurnContext {
   limit: number;
   /** The model already refused image input in this reply, so no PNG is sent again. */
   imagesRefused: boolean;
+  /** Allow the model to request an omitted rendering separately. */
+  onOmitted(index: number): void;
 }
 
 /**
@@ -49,6 +51,12 @@ export function toolTurnMessages(
     (candidate) => context.measure(context.client.toolResults(candidate)),
     context.limit,
   );
+  // Only release the repeat guard for output displaced by another successful rendering.
+  if (fitted.some((result) => isRenderSuccess(result, tool))) {
+    for (const [index, result] of allowed.entries()) {
+      if (isRenderSuccess(result, tool) && fitted[index].isError) context.onOmitted(index);
+    }
+  }
   return {
     kept: context.client.toolResults(receiptResults(fitted, tool)),
     next: context.client.toolResults(fitted),

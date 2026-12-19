@@ -467,3 +467,25 @@ describe('a model that refuses image input', () => {
     expect(client.requests).toHaveLength(2);
   });
 });
+
+it('refuses an identical render once the model has seen it on the same project', async () => {
+  const request = { format: 'png' };
+  const s = renderSetup(
+    [
+      [call('seen', 'render_chart', request), done(1, 'toolCalls')],
+      [call('again', 'render_chart', request), done(2, 'toolCalls')],
+      [done(3)],
+    ],
+    renderTool(() => ({ ok: true, content: '', pngBase64: PNG })),
+  );
+  await runReply(s.options);
+  expect(s.client.requests[2].messages.at(-1)).toEqual(
+    tools([
+      refusal(
+        'again',
+        'render_chart',
+        `render_chart failed: You already made that exact call in this reply. Make a different change or finish.${REFUSAL_WARNING}`,
+      ),
+    ]),
+  );
+});

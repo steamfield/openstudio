@@ -162,6 +162,7 @@ it('withholds images while the workspace withholds rows and refuses to turn the 
   const saved = withSwitch({ sendRows: false, sendImages: true, transcript: conversation });
   const unset = withSwitch(null);
   expect(saved.view().sendImages).toBe(false);
+  expect(saved.view().imageRestriction).toBe('Loading workspace sharing settings.');
   await Promise.all([saved.restore(), unset.restore()]);
   expect([saved.view().organization?.rows, saved.view().sendImages]).toEqual([false, false]);
   unset.setSendImages(true);

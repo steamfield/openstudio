@@ -504,7 +504,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   function imageRestriction(): string | undefined {
     if (!deps.organization) return;
     const policy = state.organization;
-    if (!policy || policy.status === 'unavailable' || policy.error)
+    if (!policy) return 'Loading workspace sharing settings.';
+    if (policy.status === 'unavailable' || policy.error)
       return 'Image sharing is paused until workspace settings are available. Reopen the assistant to try again.';
     if (!policy.rows)
       return 'Workspace settings block chart images because they can reveal row values.';

@@ -144,3 +144,20 @@ it('lets the author switch from size placement to a shared edit from the assista
     .toBeVisible();
   expect(bodies[0].tools.map((t) => t.function.name)).not.toContain('render_chart');
 });
+
+it('opens a scoped review over an unfinished shared request and restores that draft after sending', async () => {
+  const { bodies } = stubCustomModel([() => modelText('Reviewed the selected sizes.')]);
+  const studio = await renderStudio({ hash: '#/publish' });
+  await studio.getByRole('radiogroup', { name: 'Image output' }).getByText('Social sizes').click();
+  await connectEndpoint(studio);
+  const field = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await field.fill('Rewrite my chart title');
+  await studio.getByRole('button', { name: 'Review sizes with assistant' }).click();
+  await expect.element(studio.getByRole('button', { name: 'Back to draft' })).toBeVisible();
+  await studio.getByText(share, { exact: true }).click();
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(studio.getByText('Reviewed the selected sizes.')).toBeVisible();
+  expect(bodies[0].messages.at(-1)?.content).toContain('Review Instagram portrait');
+  expect(bodies[0].tools.map((t) => t.function.name)).not.toContain('text_set');
+  await expect.element(field).toHaveValue('Rewrite my chart title');
+});

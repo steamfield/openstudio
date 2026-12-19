@@ -33,6 +33,7 @@ import {
   isFindData,
   type LoopState,
   offeredRenderTool,
+  retryOmittedRender,
   settleToolCall,
   type ToolCallEvent,
 } from './tool-execution';
@@ -400,6 +401,7 @@ async function streamAfterResults(
 
 /** The native message answering this turn's calls, with render output kept out of history. */
 function buildToolTurn(
+  calls: readonly ToolCallEvent[],
   results: readonly ToolResult[],
   options: ReplyOptions,
   conversation: readonly NativeMessage[],
@@ -412,6 +414,7 @@ function buildToolTurn(
       turnBodyBytes(options.client.provider, buildTurnRequest(options, [...conversation, message])),
     limit: MAX_TURN_BODY_BYTES,
     imagesRefused: state.imagesRefused,
+    onOmitted: (index) => retryOmittedRender(state, options.project(), calls[index]),
   });
 }
 
@@ -488,7 +491,7 @@ export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
     const executed = await runTurnToolCalls(toolCalls, options, state);
     if (executed.status === 'ended') return halt(executed.ending);
     if (options.signal.aborted) return halt({ kind: 'stopped' });
-    turnMessages = buildToolTurn(executed.results, options, conversation, state);
+    turnMessages = buildToolTurn(toolCalls, executed.results, options, conversation, state);
     conversation.push(turnMessages.kept);
     if (
       options.mode === 'quick-candidates' &&

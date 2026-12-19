@@ -284,6 +284,11 @@ function recordSuccess(state: LoopState, project: StudioProject | null, key: str
   state.successfulCalls.set(project, calls);
 }
 
+/** A drawing left out of a batch can be requested on its own on this same chart. */
+export function retryOmittedRender(state: LoopState, project: StudioProject, call: ToolCallEvent) {
+  state.successfulCalls.get(project)?.delete(callKey(call, null));
+}
+
 function hostToolFor(toolCall: ToolCallEvent, options: ReplyOptions): HostTool | undefined {
   return options.hostTools?.find(({ definition }) => definition.name === toolCall.name);
 }
@@ -309,10 +314,9 @@ export async function executeToolCall(
     isCandidates(options) && toolCall.name !== CANDIDATE_TOOL.name ? state.candidates : null;
   // start_candidate is reply-wide even when the preceding candidate changed its project.
   const project = toolCall.name === CANDIDATE_TOOL.name ? null : options.project();
-  // A rendering may be dropped to fit the request. It can be requested alone on a later turn.
   const renderTool = renderToolFor(toolCall, options);
   const key =
-    renderTool || typeof toolCall.input === 'string' || REPEATABLE_READS.has(toolCall.name)
+    typeof toolCall.input === 'string' || REPEATABLE_READS.has(toolCall.name)
       ? undefined
       : callKey(toolCall, candidate);
   if (key !== undefined && state.successfulCalls.get(project)?.has(key)) {

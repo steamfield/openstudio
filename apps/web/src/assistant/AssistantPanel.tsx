@@ -90,9 +90,15 @@ export default function AssistantPanel({
   const findingData = Boolean(view.findData);
   const wasFindingData = useRef(findingData);
   const clearOpenDataStatus = openData.clearStatus;
-  const [draft, setDraft] = useState('');
+  const [ordinaryDraft, setDraft] = useState('');
   const lastDataRequest = useRef<string | undefined>(undefined);
-  const [sizeReview, setSizeReview] = useState(false);
+  // A size review is a separate request. Keep any half-written chart request and its checks.
+  const [reviewDraft, setReviewDraft] = useState<string>();
+  const sizeReview =
+    reviewDraft !== undefined &&
+    editor.state.routeStep === 'publish' &&
+    editor.state.social.enabled;
+  const draft = sizeReview ? reviewDraft : ordinaryDraft;
   const [checks, setChecks] = useState<string[]>();
   const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const appliedRequestKey = useRef<string | null>(null);
@@ -101,20 +107,21 @@ export default function AssistantPanel({
     const key = request?.key ?? null;
     if (key === appliedRequestKey.current) return;
     appliedRequestKey.current = key;
-    if (request?.reviewSizes && draft && !sizeReview) {
+    if (request?.reviewSizes) {
+      setReviewDraft(request.text);
       setRequestFocusKey(request.key);
       return;
     }
-    setSizeReview(Boolean(request?.reviewSizes));
+    setReviewDraft(undefined);
     setChecks(request?.checks);
     if (request) {
       // Empty requests open and focus the panel. Leaving Find data clears its draft below.
-      if (request.text === NEXT_STEP_SUGGEST_REQUEST || request.reviewSizes)
+      if (request.text === NEXT_STEP_SUGGEST_REQUEST)
         setDraft((current) => current || request.text);
       else if (request.text) setDraft(request.text);
       setRequestFocusKey(request.key);
     }
-  }, [request, draft, sizeReview]);
+  }, [request]);
   const filledFindRequest = useRef<object | null>(null);
   const waiting = view.findData?.needs === 'send' ? view.findData.request : undefined;
   useEffect(() => {
@@ -126,7 +133,7 @@ export default function AssistantPanel({
     filledFindRequest.current = waiting;
     setDraft(waiting.question);
     setChecks(undefined);
-    setSizeReview(false);
+    setReviewDraft(undefined);
     setRequestFocusKey(crypto.randomUUID());
   }, [waiting]);
   useEffect(() => {
@@ -134,7 +141,7 @@ export default function AssistantPanel({
       clearOpenDataStatus();
       setDraft('');
       setChecks(undefined);
-      setSizeReview(false);
+      setReviewDraft(undefined);
       lastDataRequest.current = undefined;
     }
     wasFindingData.current = findingData;
@@ -205,7 +212,7 @@ export default function AssistantPanel({
     session.suggestCharts(text);
     setDraft('');
     setChecks(undefined);
-    setSizeReview(false);
+    setReviewDraft(undefined);
     setRequestFocusKey(crypto.randomUUID());
   }
   useEffect(() => {
@@ -227,7 +234,7 @@ export default function AssistantPanel({
   const context = {
     reviewSizes: sizeReview,
     selected: editor.state.selectedPart ? formatRef(editor.state.selectedPart) : undefined,
-    checks,
+    checks: sizeReview ? undefined : checks,
   };
   function send() {
     if (chartRequest) return suggestCharts(draft.trim());
@@ -235,9 +242,11 @@ export default function AssistantPanel({
     if (view.findData?.needs === 'send') session.sendFindData(draft);
     else if (view.findData) session.reviseProposal(draft.trim());
     else session.send(draft.trim(), context);
-    setDraft('');
-    setChecks(undefined);
-    setSizeReview(false);
+    if (!sizeReview) {
+      setDraft('');
+      setChecks(undefined);
+    }
+    setReviewDraft(undefined);
     void bottom.scrollToBottom({ animation: 'instant' });
   }
   const openChange = useCallback(
@@ -480,6 +489,20 @@ export default function AssistantPanel({
       )}
       {showingChat && connected && reviewingSizes && (
         <div className="shrink-0 px-3 pb-3">
+          {sizeReview && (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
+              <span className="type-caption text-muted">Reviewing selected sizes</span>
+              <Button
+                variant="text"
+                onPress={() => {
+                  setReviewDraft(undefined);
+                  setRequestFocusKey(crypto.randomUUID());
+                }}
+              >
+                {ordinaryDraft ? 'Back to draft' : 'Cancel review'}
+              </Button>
+            </div>
+          )}
           {editingSize && (
             <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
               <span className="type-caption text-muted">Editing this size only</span>
@@ -514,10 +537,7 @@ export default function AssistantPanel({
               ? refLabel(editor.state.selectedPart, editor.state.history.present)
               : undefined
           }
-          onChange={(value) => {
-            setDraft(value);
-            if (!value) setSizeReview(false);
-          }}
+          onChange={sizeReview ? setReviewDraft : setDraft}
           placeholder={
             view.findData
               ? view.findData.proposal
