@@ -209,11 +209,18 @@ test('the 0.1.0 chart survives an accounts upgrade without revision or author ch
   const meta = await saved.json();
   const pretty = JSON.stringify(JSON.parse(chart.body), null, 2);
   // The thumbnail is drawn by the OpenChart the 0.1.0 image shipped, which this build's need not
-  // match; the upgrade below must hand it back unchanged.
+  // match; the upgrade below must hand it back unchanged. 0.1.0 knows only its own Clarity
+  // snapshot, so it names no theme for a chart drawn in this build's Clarity.
+  const { themeId: _themeId, ...derived } = deriveMeta(
+    'upgrade-chart',
+    pretty,
+    null,
+    meta.updatedAt,
+  );
   expect([saved.status, meta]).toEqual([
     200,
     {
-      ...deriveMeta('upgrade-chart', pretty, null, meta.updatedAt),
+      ...derived,
       revision: 1,
       thumbnail: expect.stringMatching(/^<svg[^>]* viewBox="0 0 128 80"/),
     },

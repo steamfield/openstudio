@@ -36,6 +36,6 @@
   },
   "extends": "//",
   "files": {
-    "includes": ["**", "!dist", "!node_modules"]
+    "includes": ["**", "!dist", "!node_modules", "!tests/mcp/conformance-baseline.yml"]
   }
 }
