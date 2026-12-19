@@ -156,6 +156,9 @@ Migrate Playwright journeys in e2e/ that depend on the auto-seeded revenue chart
 
 - Chart review fixed the seven follow-ups in a9d1ce54. Undo distinguishes partial recovery and changed charts, purge announces confirmed removals after a read fails, import retains the reason and unfiled downloads need no project lookup. Separated archive format from restore and removed duplicate wrappers. Replaced four test spies with failed requests to the real file-backed HTTP store. Reverting the source fixes failed all four and each passed alone after restoring the fixes.
 
+- Fix review confirmed the changes and found no regressions. Also exercised Clear filters from an empty search. Replacing its handler with a no-op failed the new browser test. The project search handoff, this recovery and personal Clear examples now have separate coverage.
+- The built journeys exercise both old and fresh installations with explicit chart creation. First run now opens the sample directly before a real reload. Regenerated all three storage guide images from the built app and verified both downloads. A live MCP client created, filed, renamed, archived, unarchived and deleted a project. Reading its chart over HTTP returned the exact original body and metadata.
+
 ## Follow-ups
 
 None open at integration.

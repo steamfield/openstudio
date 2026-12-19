@@ -37,10 +37,11 @@ test('a fresh library opens on first-run intake and a sample copy stays under Ex
   await openFirstRun(page);
   await expect(page.getByRole('heading', { name: 'All charts', exact: true })).toHaveCount(0);
   await expect(page.getByRole('complementary', { name: 'Public data', exact: true })).toBeVisible();
-  await expect(
-    page.getByRole('list', { name: 'Try a sample', exact: true }).getByRole('button', { name: 'Change over time', exact: true }),
-  ).toBeVisible();
-  await createSampleChart(page);
+  await page
+    .getByRole('list', { name: 'Try a sample', exact: true })
+    .getByRole('button', { name: 'Change over time', exact: true })
+    .click();
+  await expect(page.getByRole('button', { name: `${SAMPLE_TITLE}, document menu` })).toBeVisible();
   await page.reload();
   await openFirstRun(page);
   await openExamples(page);

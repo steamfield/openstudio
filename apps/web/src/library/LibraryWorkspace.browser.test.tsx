@@ -132,3 +132,19 @@ test('Search everywhere carries an unmatched project search into All charts', as
   await expect.element(list.getByRole('link', { name: SAMPLE_TITLE })).toBeVisible();
   await expect.element(list.getByRole('link', { name: 'Metro budget' })).not.toBeInTheDocument();
 });
+
+test('Clear filters in empty search results brings the full list back', async () => {
+  const studio = await renderStudio({ hash: '#/', charts: [chart('Metro budget')] });
+  const search = studio.getByRole('textbox', { name: 'Search charts' });
+  await search.fill('No such headline');
+  await expect
+    .element(
+      studio.getByRole('heading', { name: 'No charts match “No such headline” in All charts.' }),
+    )
+    .toBeVisible();
+  await studio.getByRole('button', { name: 'Clear filters', exact: true }).click();
+  await expect.element(search).toHaveValue('');
+  const list = studio.getByRole('list', { name: 'Charts' });
+  await expect.element(list.getByRole('link', { name: 'Metro budget' })).toBeVisible();
+  await expect.element(list.getByRole('link', { name: SAMPLE_TITLE })).toBeVisible();
+});
