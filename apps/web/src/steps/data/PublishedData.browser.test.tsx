@@ -1,5 +1,6 @@
 /** Verifies the published-data sentence and the files handed to the browser. */
 
+import { openPublishedData } from '../../test/data-step';
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { parseProject, prepareProject } from '@openstudio/core/project';
@@ -13,9 +14,10 @@ import { captureProjectDownload } from '../../test/document-menu';
 import { renderStudio } from '../../test/studio';
 import { openSample } from '../../test/visualize-step';
 
-test('Checks says exactly which columns and filtered rows leave with the chart', async () => {
-  const studio = await renderStudio({ hash: '#/publish', project: filteredPublication() });
-  const checks = studio.getByRole('region', { name: 'Checks', exact: true });
+test('Data says exactly which columns and filtered rows leave with the chart', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: filteredPublication() });
+  await openPublishedData(studio);
+  const checks = studio.getByRole('group', { name: 'Published data', exact: true });
   const sentence = checks.getByText(
     'What leaves with the chart: the Year and Rate columns, 2 rows. The Region and Note columns stay in this project.',
     { exact: true },
@@ -92,10 +94,11 @@ test.each([
     expected:
       'the Year, Rate, Company, History and Order columns, 2 rows. The Label and Notes columns stay in this project.',
   },
-])('Checks reports what ships when $name', async ({ spec, expected }) => {
+])('Data reports what ships when $name', async ({ spec, expected }) => {
   const project = parseProject(JSON.stringify(spec));
-  const studio = await renderStudio({ hash: '#/publish', project });
-  const checks = studio.getByRole('region', { name: 'Checks', exact: true });
+  const studio = await renderStudio({ hash: '#/data', project });
+  await openPublishedData(studio);
+  const checks = studio.getByRole('group', { name: 'Published data', exact: true });
   await expect
     .element(checks.getByText(`What leaves with the chart: ${expected}`, { exact: true }))
     .toBeVisible();
@@ -126,10 +129,10 @@ async function downloadCsv(
 test('the ranking sample publishes its country labels with every population', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await openSample(studio, 'A clear comparison');
-  await studio.getByRole('link', { name: /^Publish(, \d+ checks?)?$/ }).click();
+  await openPublishedData(studio);
 
   const sentence = studio
-    .getByRole('region', { name: 'Checks', exact: true })
+    .getByRole('group', { name: 'Published data', exact: true })
     .getByText('What leaves with the chart: the country and population columns, 10 rows.', {
       exact: true,
     });
@@ -154,7 +157,8 @@ test.each([
     expected: 'Year,Rate,Detail\n2023,0.2,\n2025,0.3,Confirmed',
   },
 ])('Export CSV downloads exactly what ships with $policy', async ({ project, expected }) => {
-  const studio = await renderStudio({ hash: '#/publish', project });
+  const studio = await renderStudio({ hash: '#/data', project });
+  await openPublishedData(studio);
   const contents = await downloadCsv(studio);
   expect(contents).toBe(expected);
   expect(contents).toBe(exportCSV(shippedData(project).rows));
@@ -215,10 +219,11 @@ test.each([
     sentence: 'the Category, Count and Subtitle columns, 2 rows.',
     csv: 'Category,Count,Subtitle\nAcme,20,North office\nBeta,30,South office',
   },
-])('Publish and CSV agree when $name', async ({ spec, sentence, csv }) => {
+])('Published columns and CSV agree when $name', async ({ spec, sentence, csv }) => {
   const project = parseProject(JSON.stringify(spec));
-  const studio = await renderStudio({ hash: '#/publish', project });
-  const checks = studio.getByRole('region', { name: 'Checks', exact: true });
+  const studio = await renderStudio({ hash: '#/data', project });
+  await openPublishedData(studio);
+  const checks = studio.getByRole('group', { name: 'Published data', exact: true });
   await expect
     .element(checks.getByText(`What leaves with the chart: ${sentence}`, { exact: true }))
     .toBeVisible();
@@ -248,15 +253,16 @@ test('a current check fix reports the missing title it tried to remove', () => {
   });
 });
 
-test('Publish distinguishes the CSV from the symbol rows that match regions', async () => {
+test('Data distinguishes the CSV from the symbol rows that match regions', async () => {
   const { pastedTable, symbolMapOf, STATE_VISITS } = await import(
     '@openstudio/core/test/fixtures/symbol-map-tables'
   );
   const map = symbolMapOf(pastedTable([...STATE_VISITS, { State: 'Atlantis', Visits: 33 }]));
   const studio = await renderStudio({
-    hash: '#/publish',
+    hash: '#/data',
     project: { ...map, geography: { ...map.geography, source: { kind: 'embedded' } } },
   });
+  await openPublishedData(studio);
   const data = studio.getByRole('group', { name: 'Published data' });
   await expect
     .element(data.getByText('Publish CSV: State and Visits columns, 5 rows.', { exact: true }))

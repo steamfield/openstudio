@@ -222,6 +222,7 @@ test.each([
     themes: { stored: [theme], assets: [bytes, medium, semibold] },
   });
   const files = captureProjectDownloadBytes();
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   await studio.getByRole('button', { name: 'Download embed', exact: true }).click();
   await expect
     .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
@@ -264,6 +265,7 @@ test('Test locally serves the uploaded font in its font stylesheet', async () =>
     for (const tab of tabs) tab.close();
     open.mockRestore();
   });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   await studio.getByRole('button', { name: 'Test locally', exact: true }).click();
   await expect.poll(() => tabs[0]?.location.protocol, RENDERED_DOWNLOAD).toBe('blob:');
   await expect.poll(() => tabs[0]?.document.readyState, RENDERED_DOWNLOAD).toBe('complete');
@@ -469,6 +471,7 @@ test('Publish measures a table and iframe with uploaded theme fonts', async () =
   await expect
     .element(studio.getByRole('button', { name: 'Export image', exact: true }))
     .toBeEnabled();
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   await studio
     .getByRole('radiogroup', { name: 'Code', exact: true })
     .getByText('Iframe', { exact: true })

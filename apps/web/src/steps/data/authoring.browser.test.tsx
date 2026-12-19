@@ -16,6 +16,7 @@ import {
 } from '../../test/data-step';
 import { expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
+import { pressSample } from '../../test/visualize-step';
 import { chooseTable } from './choose-table.test-support';
 
 const REPLACEMENT = { region: 'area', value: 'amount' };
@@ -90,7 +91,7 @@ test('suggestions can use an authored transform output and keep the source on re
   expect(project.spec.encoding.x.field).toBe('average');
 
   await goToStep(studio, 'Data');
-  await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
+  await pressSample(studio, 'A clear comparison');
   await expect
     .element(studio.getByRole('button', { name: /^Two countries,.* document menu$/ }))
     .toBeVisible();
@@ -179,7 +180,7 @@ test('summarized data can become an annotated chart and export to SVG', async ()
   const svg = await downloadText(
     () =>
       publishing
-        .getByRole('group', { name: 'Image', exact: true })
+        .getByRole('group', { name: 'Image export', exact: true })
         .getByRole('button', { name: 'Export image', exact: true })
         .click(),
     'what-does-your-data-show.svg',

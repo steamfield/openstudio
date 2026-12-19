@@ -11,13 +11,18 @@ import {
   type SizePreset,
 } from '@openstudio/core/export-options';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
-import { type JSX, useEffect, useMemo, useState } from 'react';
+import { type JSX, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ExportFailure } from '../../editor/commands/downloads';
 import { canEncodeWebp, type ImageMeasurement } from '../../editor/commands/image-export';
 import { splitNoticeMessage } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
 import { SocialMode } from '../../editor/SocialToolbar';
-import { effectiveImageOptions, selectImageSource } from '../../editor/state/selectors';
+import {
+  effectiveImageOptions,
+  selectActionVariant,
+  selectImageSource,
+} from '../../editor/state/selectors';
 import {
   Button,
   Checkbox,
@@ -80,21 +85,33 @@ function TableProof({ proof }: { proof: NonNullable<ImageMeasurement['table']> }
 /** The image section; settings belong to the editor session, rather than the chart. */
 export function ImageSection({
   focusRequest,
+  footer,
 }: {
   focusRequest?: SectionProps['focusRequest'];
+  footer: HTMLFieldSetElement | null;
 }): JSX.Element {
   const { state } = useEditor();
   return (
     <Section title="Image" focusRequest={focusRequest}>
       <SocialMode publish />
-      {state.social.enabled ? <SocialImageControls /> : <SingleImage />}
+      {state.social.enabled ? <SocialImageControls /> : <SingleImage footer={footer} />}
     </Section>
   );
 }
 
-function SingleImage() {
-  const { state, dispatch, isTable, previewSpec, hasData, stalePreparation, exportImage } =
-    useEditor();
+function SingleImage({ footer }: { footer: HTMLFieldSetElement | null }) {
+  const size = useRef<HTMLButtonElement>(null);
+  const {
+    state,
+    dispatch,
+    isTable,
+    primaryAction,
+    navigate,
+    previewSpec,
+    hasData,
+    stalePreparation,
+    exportImage,
+  } = useEditor();
   const stored = state.imageOptions;
   const [webp] = useState(canEncodeWebp);
   const options = useMemo(() => effectiveImageOptions(stored, isTable), [stored, isTable]);
@@ -152,6 +169,35 @@ function SingleImage() {
   const scale = vector ? 1 : options.scale;
   return (
     <>
+      {!hasData ? (
+        <div className="type-caption text-muted">
+          Social sizes need data.{' '}
+          <Button variant="text" onPress={() => navigate({ name: 'data' })}>
+            Add data
+          </Button>
+        </div>
+      ) : (
+        isTable && (
+          <div className="grid gap-1">
+            <p className="type-caption text-muted">
+              Tables grow with their rows. Social sizes need a fixed height.
+            </p>
+            <div className="flex flex-wrap gap-x-3 gap-y-1">
+              <Button variant="text" onPress={() => size.current?.focus()}>
+                Set table width
+              </Button>
+              {state.access !== 'viewer' && (
+                <Button
+                  variant="text"
+                  onPress={() => navigate({ name: 'visualize', tab: 'chart-type' })}
+                >
+                  Choose a chart type
+                </Button>
+              )}
+            </div>
+          </div>
+        )
+      )}
       <Field
         label="Format"
         help={
@@ -182,6 +228,7 @@ function SingleImage() {
       >
         <Select
           label="Size"
+          triggerRef={size}
           value={options.size.preset}
           options={[
             ...SIZE_PRESETS.map((preset) => ({
@@ -251,27 +298,35 @@ function SingleImage() {
         onChange={(chartOnly) => change({ chartOnly })}
       />
       {measurement?.table && <TableProof proof={measurement.table} />}
-      <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
-        <p className="type-caption grid min-w-0 text-muted">
-          {state.renderError !== null ? (
-            'Fix the chart in Visualize to export it.'
-          ) : measurement ? (
-            <>
-              <span className="type-data text-ink-2">
-                {vector ? measurement.width : Math.floor(measurement.width * scale)} by{' '}
-                {vector ? measurement.height : Math.floor(measurement.height * scale)} px
-              </span>
-              {project.sequence && <span>Image uses the full base chart.</span>}
-              <span className="truncate" title={name}>
-                {name}
-              </span>
-            </>
-          ) : null}
-        </p>
-        <Button variant="secondary" isDisabled={disabled} onPress={() => void run()}>
-          {state.exporting ? 'Exporting…' : 'Export image'}
-        </Button>
-      </div>
+      {footer &&
+        createPortal(
+          <>
+            <p className="type-caption grid min-w-0 text-muted">
+              {state.renderError !== null ? (
+                'Fix the chart in Visualize to export it.'
+              ) : measurement ? (
+                <>
+                  <span className="type-data text-ink-2">
+                    {vector ? measurement.width : Math.floor(measurement.width * scale)} by{' '}
+                    {vector ? measurement.height : Math.floor(measurement.height * scale)} px
+                  </span>
+                  {project.sequence && <span>Image uses the full base chart.</span>}
+                  <span className="truncate" title={name}>
+                    {name}
+                  </span>
+                </>
+              ) : null}
+            </p>
+            <Button
+              variant={selectActionVariant(primaryAction, 'export')}
+              isDisabled={disabled}
+              onPress={() => void run()}
+            >
+              {state.exporting ? 'Exporting…' : 'Export image'}
+            </Button>
+          </>,
+          footer,
+        )}
       {failure && message && (
         <Notice
           tone={failure.tone}

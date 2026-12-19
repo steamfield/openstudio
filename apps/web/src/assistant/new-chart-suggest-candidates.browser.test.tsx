@@ -317,3 +317,31 @@ it('shows finished candidates during a run, stops through the composer and clear
     )
     .toBeDisabled();
 });
+
+it('offers chart help in Data only while connected and preserves an unsent request', async () => {
+  const { requests } = provider();
+  const studio = await renderStudio({ hash: '#/data' });
+  const help = studio.getByRole('button', {
+    name: 'Ask the assistant to suggest charts',
+    exact: true,
+  });
+  const toggle = studio.getByRole('button', { name: 'Assistant', exact: true });
+  await toggle.click();
+  await expect.element(help).not.toBeInTheDocument();
+  await connect(studio);
+  await toggle.click();
+  await help.click();
+  const draft = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect
+    .element(draft)
+    .toHaveValue(
+      'Suggest charts that show what this data says, each with a title and description.',
+    );
+  await draft.fill('Compare revenue for 2024');
+  await toggle.click();
+  await help.click();
+  await expect.element(draft).toHaveValue('Compare revenue for 2024');
+  expect(requests).toEqual([]);
+  await forgetProvider(studio);
+  await expect.element(help).not.toBeInTheDocument();
+});

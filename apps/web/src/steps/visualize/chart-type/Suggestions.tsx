@@ -1,17 +1,20 @@
 /** The ranked chart type suggestions. */
 import type { DesignQuestion } from '@opendata-ai/openchart-core';
 import { type ChartTypeId, deriveChartType } from '@openstudio/core/chart-type';
-import { autoAssign } from '@openstudio/core/chart-types/assign';
+import { profileColumns } from '@openstudio/core/chart-types/assign';
 import { chartTypeDef } from '@openstudio/core/chart-types/registry';
 import { suggestChartTypes } from '@openstudio/core/chart-types/suggest';
-import type { ColumnAssignment, ColumnProfile } from '@openstudio/core/chart-types/types';
+import type { GalleryTypeId } from '@openstudio/core/chart-types/types';
 import { encodingRows } from '@openstudio/core/composition';
-import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import { columnInputSpec } from '@openstudio/core/operations/columns';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import { useMemo } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
 import { ChartThumbnail } from '../../../shared/ChartThumbnail';
 import { Field, Select, type SelectOption } from '../../../ui';
+import { useTypeChange } from './TypeChange';
 import { type GalleryProps, TypeTiles } from './TypeGallery';
+import { useCommitFailure } from './useCommitFailure';
 
 const SUGGESTIONS = 'Suggested for your data';
 const QUESTION_OPTIONS: readonly SelectOption<DesignQuestion | 'anything'>[] = [
@@ -29,48 +32,60 @@ const QUESTION_OPTIONS: readonly SelectOption<DesignQuestion | 'anything'>[] = [
  */
 export interface SuggestionsProps extends GalleryProps {
   inputSpec: SupportedSpec;
-  assignment: ColumnAssignment;
   question?: DesignQuestion;
 }
 
-/**
- * Shows up to three ranked types, keeping the author's Columns choices when they fit.
- * @throws Never.
- */
-export function Suggestions({
-  spec,
-  inputSpec,
-  profile,
-  assignment,
-  question,
-  propose,
-  commit,
-}: SuggestionsProps) {
-  const current = deriveChartType(spec);
-  const tiles = suggestionTiles(profile, current, inputSpec, question);
+/** Show the two highest ranked chart types alongside a table for inspecting individual values. */
+export function DataSuggestions() {
+  const { state, spec, navigate } = useEditor();
+  const project = state.history.present;
+  const types = useMemo(() => {
+    const input = columnInputSpec(project);
+    const ranked = suggestChartTypes(profileColumns(input), undefined, encodingRows(input));
+    return [...ranked.filter((type) => type !== 'table').slice(0, 2), 'table' as const];
+  }, [project]);
+  const showChart = () => navigate({ name: 'visualize', tab: 'chart-type' });
+  const commit = useCommitFailure(spec, showChart);
+  const change = useTypeChange(commit, showChart);
   return (
     <>
-      <QuestionPicker clear={commit.clear} />
-      <section className="grid gap-2 px-3 pt-2 pb-3">
-        <h2 className="type-label-strong text-ink">{SUGGESTIONS}</h2>
-        <TypeTiles
-          commit={commit}
-          label={SUGGESTIONS}
-          tiles={tiles}
-          selected={tiles.find((tile) => tile.id === current)?.id ?? null}
-          onSelect={(type) => {
-            const def = chartTypeDef(type);
-            if (!def) return;
-            const nextAssignment = autoAssign(def, profile, encodingRows(inputSpec), assignment);
-            const call = {
-              name: 'chartType.choose',
-              input: type === current ? { type } : { type, assignment: nextAssignment },
-            } satisfies TypedOperationCall;
-            propose(call, SUGGESTIONS);
-          }}
-        />
-      </section>
+      <SuggestionGrid spec={spec} types={types} commit={commit} propose={change.propose} />
+      {change.dialog}
     </>
+  );
+}
+
+/** Show the types that fit the author's question in the full gallery. */
+export function Suggestions({ inputSpec, profile, question, ...props }: SuggestionsProps) {
+  const types = suggestChartTypes(profile, question, encodingRows(inputSpec));
+  return (
+    <>
+      <QuestionPicker clear={props.commit.clear} />
+      <SuggestionGrid {...props} types={types} />
+    </>
+  );
+}
+
+/** The operation keeps compatible column choices and leaves an already selected type alone. */
+function SuggestionGrid({
+  spec,
+  types,
+  commit,
+  propose,
+}: Omit<GalleryProps, 'profile'> & { types: GalleryTypeId[] }) {
+  const current = deriveChartType(spec);
+  const tiles = suggestionTiles(types, current);
+  return (
+    <section className="grid gap-2 px-3 pt-2 pb-3">
+      <h2 className="type-label-strong text-ink">{SUGGESTIONS}</h2>
+      <TypeTiles
+        commit={commit}
+        label={SUGGESTIONS}
+        tiles={tiles}
+        selected={tiles.find((tile) => tile.id === current)?.id ?? null}
+        onSelect={(type) => propose({ name: 'chartType.choose', input: { type } }, SUGGESTIONS)}
+      />
+    </section>
   );
 }
 
@@ -98,25 +113,18 @@ function QuestionPicker({ clear }: { clear(): void }) {
 }
 
 /** Gives ranked tiles their registry names, drawings and current-type hint. */
-function suggestionTiles(
-  profile: ColumnProfile,
-  current: ChartTypeId,
-  inputSpec: SupportedSpec,
-  question?: DesignQuestion,
-) {
-  return suggestChartTypes(profile, question, encodingRows(inputSpec))
-    .slice(0, 3)
-    .flatMap((type) => {
-      const def = chartTypeDef(type);
-      return def
-        ? [
-            {
-              id: type,
-              name: def.name,
-              thumbnail: <ChartThumbnail kind={type} colored />,
-              hint: type === current ? 'In use' : undefined,
-            },
-          ]
-        : [];
-    });
+function suggestionTiles(types: GalleryTypeId[], current: ChartTypeId) {
+  return types.flatMap((type) => {
+    const def = chartTypeDef(type);
+    return def
+      ? [
+          {
+            id: type,
+            name: def.name,
+            thumbnail: <ChartThumbnail kind={type} colored />,
+            hint: type === current ? 'In use' : undefined,
+          },
+        ]
+      : [];
+  });
 }

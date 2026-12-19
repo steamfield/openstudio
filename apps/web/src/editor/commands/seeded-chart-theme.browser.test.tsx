@@ -25,7 +25,7 @@ import {
 import { documentTrigger, RENDERED_DOWNLOAD, SAMPLE_TITLE } from '../../test/document-menu';
 import { savedProject } from '../../test/opened-chart-id';
 import { renderStudio } from '../../test/studio';
-import { chooseSample } from '../../test/visualize-step';
+import { chooseSample, pressSample } from '../../test/visualize-step';
 import { workbookFile } from '../../test/xlsx-fixture';
 
 function requiredBroadsheet() {
@@ -240,8 +240,7 @@ test.each([
   const initial = await store.list();
   const from = location.hash;
   const release = await holdThemeRead();
-  if (source === 'sample')
-    await studio.getByRole('button', { name: 'Change over time', exact: true }).click();
+  if (source === 'sample') await pressSample(studio, 'Change over time');
   else {
     const dialog = await openImport(studio);
     await dialog.getByRole('textbox', { name: 'Or paste data' }).fill(csv);

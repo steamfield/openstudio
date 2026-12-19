@@ -74,11 +74,15 @@ test('step links and Visualize tabs write the hash and Visualize remembers the l
   await expect.element(studio.getByRole('tab', { name: 'Annotate', selected: true })).toBeVisible();
 });
 
-test('Back walks Publish, the four Visualize tabs and Data', async () => {
+test('Publish leaves Back to the four Visualize tabs', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   const chart = chartPrefix();
   const back = studio.getByRole('button', { name: 'Back', exact: true });
-  for (const hash of ORDER.slice(0, -1).reverse()) {
+  await expect.element(studio.getByRole('button', { name: 'Export image' })).toBeVisible();
+  await expect.element(back).not.toBeInTheDocument();
+  await step(studio, 'Visualize').click();
+  await studio.getByRole('tab', { name: 'Layout', exact: true }).click();
+  for (const hash of ORDER.slice(0, -2).reverse()) {
     await expect.element(back).toBeVisible();
     await back.click();
     await expect.poll(() => location.hash).toBe(`${chart}${hash.slice(1)}`);

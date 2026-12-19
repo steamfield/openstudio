@@ -90,6 +90,7 @@ test('The sentence under Places goes once the chart changes, as a refused break 
 
 test('Publish marks the map check incomplete without the world boundaries', async () => {
   const studio = await renderStudio({ project: savedWorldMap(), hash: '#/publish' });
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   const checks = studio.getByRole('region', { name: 'Checks', exact: true });
   await expect
     .element(

@@ -14,6 +14,7 @@ import {
 } from '../test/network/studio-server';
 import { openedChartId } from '../test/opened-chart-id';
 import { renderStudio } from '../test/studio';
+import { pressSample } from '../test/visualize-step';
 import { createChartSession, openChart } from './chart-session';
 import { LIBRARY_CHANNEL, onLibraryChange, onStoreReconnect } from './library-events';
 
@@ -360,7 +361,7 @@ test.each([
   const before = await studio.local.readFile(`charts/${openedChartId()}.studio.json`);
   if (failure === 'failed') await studio.local.blockWrites();
   else await studio.local.stop();
-  await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
+  await pressSample(studio, 'A clear comparison');
   const detail =
     failure === 'failed'
       ? 'OpenStudio could not complete the request. Try again, or reload the page.'

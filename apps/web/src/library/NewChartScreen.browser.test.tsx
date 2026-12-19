@@ -176,6 +176,8 @@ test('pasted JSON on the page goes through the JSON import, refusals included', 
 test('a paste while typing in the paste field goes into the field only', async () => {
   const studio = await renderStudio({ hash: '#/new' });
   const field = studio.getByRole('textbox', { name: 'Your data', exact: true });
+  const samples = studio.getByRole('list', { name: 'Try a sample' });
+  await expect.element(samples).toBeVisible();
   await field.click();
   await paste(await field.findElement(), 'country,value\nJapan,84.7');
   await expect.element(field).toHaveValue('country,value\nJapan,84.7');
@@ -183,6 +185,14 @@ test('a paste while typing in the paste field goes into the field only', async (
   await expect
     .element(studio.getByRole('button', { name: 'Create chart', exact: true }))
     .toBeEnabled();
+  await expect.element(samples).not.toBeInTheDocument();
+  await expect
+    .element(
+      studio.getByText('Create a chart to see suggestions based on your columns.', { exact: true }),
+    )
+    .toBeVisible();
+  await field.fill('  ');
+  await expect.element(samples).toBeVisible();
 });
 
 test('a new table has no subtitle', async () => {

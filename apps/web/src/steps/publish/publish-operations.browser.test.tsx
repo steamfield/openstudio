@@ -10,6 +10,7 @@ import { goToStep } from '../../test/visualize-step';
 test('applying the axis label improvement leaves the engine’s named undo step', async () => {
   const project = newProject({ ...rates, theme: { fonts: { sizes: { axisTick: 8 } } } });
   const studio = await renderStudio({ hash: '#/publish', project });
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   const checks = studio.getByRole('region', { name: 'Checks', exact: true });
   const smallLabels = checks.getByRole('listitem').filter({
     hasText: 'Axis labels are smaller than the 12px editorial target.',
@@ -42,6 +43,7 @@ test('Dark mode draws both Before and After fix previews with dark backgrounds',
     .getByText('Dark', { exact: true })
     .click();
   await goToStep(studio, 'Publish');
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   const check = studio
     .getByRole('region', { name: 'Checks', exact: true })
     .getByRole('listitem')

@@ -182,9 +182,15 @@ test('read_chart follows the reader download through selection, refresh and turn
     const download = (name: string) =>
       downloadOf(page, () => page.getByRole('button', { name, exact: true }).click());
     const { files, slug } = await folderOf(await download('Download embed'));
+    await page.getByRole('link', { name: 'Data', exact: true }).click();
+    await page.getByRole('button', { name: 'Download', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Published data as CSV' }).click();
+    const main = await textOf(await download('Download data'));
+    await page.getByRole('link', { name: /^Publish/ }).click();
+    await page.getByRole('button', { name: 'Go to Embed', exact: true }).click();
     expect({
       report,
-      main: await textOf(await download('Download data')),
+      main,
       optional: files.get(`/${slug}/data.csv`)?.toString('utf8'),
     }).toEqual({
       report: [
@@ -200,6 +206,7 @@ test('read_chart follows the reader download through selection, refresh and turn
   };
 
   await page.goto(publish);
+  await page.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   await checkFiles('off', '"2024"');
   await toggle.click();
   const fields = page.getByRole('group', { name: 'Columns readers can download' });
@@ -217,6 +224,7 @@ test('read_chart follows the reader download through selection, refresh and turn
   expect(confirmation).toEqual({ id, revision, accept: ['getTheData:2024'] });
   call('replace_data', { ...candidate, ...confirmation });
   await page.goto(publish);
+  await page.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   await checkFiles('configured with no current columns. No reader link', 'none');
   await toggle.click();
   await checkFiles('off', 'none');

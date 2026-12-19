@@ -45,7 +45,7 @@ function fileDetail(project: StudioProject, prepared: boolean, format: PreparedF
  */
 function downloadSections(
   project: StudioProject,
-  openPublish: () => void,
+  openPublishedData: () => void,
   saveFile: (contents: string, name: string, type: string) => void,
   downloadPrepared: (format: PreparedFormat) => void,
   stale: boolean,
@@ -85,23 +85,21 @@ function downloadSections(
     },
     {
       id: 'readers',
-      items: [{ id: 'publish', label: 'Reader data in Publish', onAction: openPublish }],
+      items: [{ id: 'published', label: 'Published data as CSV', onAction: openPublishedData }],
     },
   ];
 }
 
 /** Import, history, data views and download; while waiting, omit data controls and inactive history. */
-export function DataToolbar({ waiting }: { waiting: boolean }): JSX.Element {
-  const {
-    state,
-    dispatch,
-    navigate,
-    saveFile,
-    downloadPrepared,
-    stalePreparation,
-    undoLabel,
-    redoLabel,
-  } = useEditor();
+export function DataToolbar({
+  waiting,
+  openPublishedData,
+}: {
+  waiting: boolean;
+  openPublishedData(): void;
+}): JSX.Element {
+  const { state, dispatch, saveFile, downloadPrepared, stalePreparation, undoLabel, redoLabel } =
+    useEditor();
   const { source, sourceFields } = state.history.present;
 
   return (
@@ -140,7 +138,7 @@ export function DataToolbar({ waiting }: { waiting: boolean }): JSX.Element {
             }
             sections={downloadSections(
               state.history.present,
-              () => navigate({ name: 'publish' }),
+              openPublishedData,
               saveFile,
               downloadPrepared,
               stalePreparation !== undefined,

@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { choose, goToTab, preview, type Studio } from '../../test/data-step';
 import { renderStudio } from '../../test/studio';
-import { openSample } from '../../test/visualize-step';
+import { openSample, pressSample } from '../../test/visualize-step';
 
 async function openMap(studio: Studio) {
   // A step pressed before the sample's chart is created keeps the reader where they went, so
@@ -91,7 +91,7 @@ test.each([
   height,
 }) => {
   const studio = await renderStudio({ hash: '#/data', viewport: { width, height } });
-  await studio.getByRole('button', { name: 'The details matter', exact: true }).click();
+  await pressSample(studio, 'The details matter');
   const chart = preview(studio);
   if (name === 'at the Phone preview') {
     await studio

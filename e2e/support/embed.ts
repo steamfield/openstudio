@@ -126,6 +126,7 @@ export async function downloadedEmbed(page: Page, directory: string, getTheData 
   await openEditor(page);
   await setPreviewWidth(page, 768);
   await goToStep(page, 'Publish');
+  await page.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   if (getTheData) {
     const embed = page.getByRole('group', { name: 'Embed', exact: true });
     await embed.getByText('Get the data', { exact: true }).click();

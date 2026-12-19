@@ -36,6 +36,13 @@ export async function goToStep(studio: Studio, step: 'Data' | 'Visualize' | 'Pub
   await expect.element(link).toHaveAttribute('aria-current', 'step');
 }
 
+/** Open the separate samples disclosure if needed and start a sample without waiting for its save. */
+export async function pressSample(studio: Studio, name: string) {
+  const header = studio.getByRole('button', { name: 'Open a separate sample', exact: true });
+  if ((await header.findElement()).getAttribute('aria-expanded') === 'false') await header.click();
+  await studio.getByRole('button', { name, exact: true }).click();
+}
+
 /**
  * Presses the sample `name` in Data and waits until the editor shows it, as an author waits to see
  * the new chart before moving on. The sample opens only once it is saved as a new chart, and a step
@@ -44,7 +51,7 @@ export async function goToStep(studio: Studio, step: 'Data' | 'Visualize' | 'Pub
  */
 export async function openSample(studio: Studio, name: string) {
   const before = window.location.hash;
-  await studio.getByRole('button', { name, exact: true }).click();
+  await pressSample(studio, name);
   await expect.poll(() => window.location.hash).not.toBe(before);
   const [, , chart] = window.location.hash.split('/');
   await expect

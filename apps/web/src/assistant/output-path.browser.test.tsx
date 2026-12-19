@@ -111,6 +111,7 @@ test('the key stays out of projects, downloads, storage and console output', asy
   await studio.userEvent.keyboard('{Escape}');
   const files = captureProjectDownloadBytes();
   await studio.getByRole('link', { name: /^Publish\b/ }).click();
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   await studio.getByRole('button', { name: 'Download embed', exact: true }).click();
   await expect
     .poll(() => files.map((file) => file.name), RENDERED_DOWNLOAD)

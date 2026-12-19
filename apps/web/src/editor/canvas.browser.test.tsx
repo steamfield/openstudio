@@ -5,6 +5,7 @@ import {
   choose,
   goToStep,
   goToTab,
+  openPublishedData,
   preparedRows,
   recipe,
   showData,
@@ -215,6 +216,7 @@ test('Preview through 2021 leaves every year in the downloaded CSV', async () =>
   await choose2021(studio);
   await expect.element(yearSelect(studio)).toHaveTextContent('2021');
   const files = captureProjectDownload();
+  await openPublishedData(studio);
   await studio.getByRole('button', { name: 'Download data', exact: true }).click();
   await expect.poll(() => files.length).toBe(1);
   expect(await files[0].text).toBe(REVENUE_CSV);

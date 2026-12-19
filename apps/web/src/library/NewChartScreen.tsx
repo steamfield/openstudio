@@ -6,6 +6,7 @@
 import type { StudioProject } from '@openstudio/core/project';
 import { withTheme } from '@openstudio/core/theme/chart-theme';
 import type { ThemeStore } from '@openstudio/library/theme-types';
+import { useState } from 'react';
 import { useThemeStore } from '../app/StoreProvider';
 import { type SheetChoice, useSheetChoice } from '../shared/SheetPicker';
 import { defaultTheme } from '../themes/theme-library';
@@ -41,6 +42,8 @@ async function fileProject(
 
 /** Starts a new chart from the library and opens it on Data after it is saved. */
 export function NewChartScreen() {
+  const [text, setText] = useState('');
+  const hasDraft = Boolean(text.trim());
   const { themes } = useThemeStore();
   const { unavailableReason, start, pending, failure } = useStartChart();
   const { chooseSheet, sheetPicker } = useSheetChoice();
@@ -53,13 +56,17 @@ export function NewChartScreen() {
         <header className="grid gap-1">
           <h1 className="type-headline text-ink">New chart</h1>
           <p className="type-body-large text-ink-2">
-            Bring a table, search public data, or open a sample.
+            {hasDraft
+              ? 'Create a chart to see suggestions based on your columns.'
+              : 'Bring a table, search public data, or open a sample.'}
           </p>
         </header>
         <EditorWidthNote />
         {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
         <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
           <ImportBox
+            text={text}
+            onChange={setText}
             pending={pending}
             onText={startFromPaste}
             onFile={(file) =>
@@ -77,19 +84,21 @@ export function NewChartScreen() {
             {failure}
           </Notice>
         )}
-        <SampleTiles
-          pending={pending}
-          onChoose={(buildProject) =>
-            void start(
-              async () => {
-                const theme = await defaultTheme(themes);
-                const project = buildProject();
-                return theme ? withTheme(project, theme) : project;
-              },
-              { firstSuggestion: false },
-            )
-          }
-        />
+        {!hasDraft && (
+          <SampleTiles
+            pending={pending}
+            onChoose={(buildProject) =>
+              void start(
+                async () => {
+                  const theme = await defaultTheme(themes);
+                  const project = buildProject();
+                  return theme ? withTheme(project, theme) : project;
+                },
+                { firstSuggestion: false },
+              )
+            }
+          />
+        )}
       </main>
       {sheetPicker}
       {dialog}

@@ -1,4 +1,5 @@
 /** Browser coverage for save state and its recovery notices. */
+
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { brokenFilterChart } from '@openstudio/core/test/fixtures/broken-recipe';
 import { openDB, unwrap } from 'idb';
@@ -9,11 +10,12 @@ import { render } from 'vitest-browser-react/pure';
 import { App } from '../app/App';
 import { LIBRARY_DB } from '../store/open-store';
 import { holdAutosave, saveStatus } from '../test/autosave';
-import { downloadProject } from '../test/data-step';
+import { downloadProject, openPublishedData } from '../test/data-step';
 import { captureProjectDownload, RENDERED_DOWNLOAD, renameDocument } from '../test/document-menu';
 import { recipeStep } from '../test/recipe-controls';
 import { failChartWrites, restoreChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';
+import { pressSample } from '../test/visualize-step';
 import { whenVisible } from '../test/when-visible';
 import { AUTOSAVE_DELAY_MS } from './autosave';
 
@@ -169,7 +171,7 @@ test('exporting a chart keeps the active failed-save notice', async () => {
   await expect.element(download).toBeVisible();
 
   const exportButton = studio
-    .getByRole('group', { name: 'Image', exact: true })
+    .getByRole('group', { name: 'Image export', exact: true })
     .getByRole('button', { name: 'Export image', exact: true });
   await exportButton.click();
   await expect
@@ -198,7 +200,7 @@ test('a failed pending save keeps the edited chart open when choosing a sample',
   await renameDocument(studio, 'Unsaved title');
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Saving$/);
 
-  await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
+  await pressSample(studio, 'A clear comparison');
 
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);
   await expect
@@ -257,7 +259,7 @@ test('an export notice persists across steps within 3 seconds and dismissal empt
   holdClock();
   const announcement = await liveRegion.findElement();
   await studio
-    .getByRole('group', { name: 'Image', exact: true })
+    .getByRole('group', { name: 'Image export', exact: true })
     .getByRole('button', { name: 'Export image', exact: true })
     .click();
   await expect.element(liveRegion).toMatchTextContent(message);
@@ -285,6 +287,7 @@ function holdClock() {
 }
 
 async function readyCsv(studio: Studio) {
+  await openPublishedData(studio);
   return finishExport(studio, 'Download data', 'Your CSV export is ready.');
 }
 
@@ -295,6 +298,7 @@ test("A failed export's inline feedback stays until retried", async () => {
   });
   onTestFinished(() => click.mockRestore());
   holdClock();
+  await openPublishedData(studio);
   await studio.getByRole('button', { name: 'Download data', exact: true }).click();
   const alert = studio
     .getByRole('group', { name: 'Published data', exact: true })
@@ -380,6 +384,8 @@ test.each([
 ] as const)('A finished %s export notice closes after 3 seconds and empties the live region', async (format) => {
   const studio = await renderStudio({ hash: '#/publish' });
   captureProjectDownload();
+  if (format === 'embed')
+    await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   if (format === 'SVG') {
     await studio
       .getByRole('radiogroup', { name: 'Format', exact: true })

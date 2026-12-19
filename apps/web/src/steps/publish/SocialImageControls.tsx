@@ -2,6 +2,7 @@
 import { imageTitle } from '@openstudio/core/export-options';
 import { MAX_SOCIAL_FILES, socialFiles } from '@openstudio/core/social-files';
 import { useEffect, useRef } from 'react';
+import { useAssistantAvailable } from '../../assistant/useAssistantAvailable';
 import { useEditor } from '../../editor/EditorProvider';
 import { adjustmentCount, useSocial } from '../../editor/SocialProvider';
 import { selectActionVariant } from '../../editor/state/selectors';
@@ -9,7 +10,8 @@ import { Button, Checkbox } from '../../ui';
 
 /** Social images inside Publish's existing Image section. */
 export function SocialImageControls() {
-  const { state, navigate, stalePreparation } = useEditor();
+  const canAsk = useAssistantAvailable();
+  const { state, navigate, dispatch, stalePreparation } = useEditor();
   const { targets, active, checked, change, toggle, open, proof, progress, failure, displayName } =
     useSocial();
   const row = useRef<HTMLLIElement>(null);
@@ -86,6 +88,25 @@ export function SocialImageControls() {
           Edit layout
         </Button>
       </div>
+      {canAsk && state.access !== 'viewer' && (
+        <Button
+          variant="secondary"
+          isDisabled={!count || busy || !!stalePreparation}
+          onPress={() => {
+            const sizes = targets
+              .filter(({ id }) => checked.includes(id))
+              .map((target) => `${displayName(target)} (${target.width} × ${target.height} px)`);
+            const list = new Intl.ListFormat('en').format(sizes);
+            dispatch({
+              type: 'assistantRequested',
+              text: `Review this chart for ${list}. Check for clipped labels, overlapping notes and crowded legends. Suggest fixes and tell me what to verify in each preview. Leave the chart and data unchanged.`,
+              checks: [],
+            });
+          }}
+        >
+          Review sizes with assistant
+        </Button>
+      )}
       {count >= MAX_SOCIAL_FILES && (
         <p className="type-caption text-muted">Choose up to 8 sizes.</p>
       )}

@@ -355,3 +355,23 @@ test('a browser that cannot encode WebP disables it and says why', async () => {
     )
     .toBeVisible();
 });
+
+test('disabled social sizes explain the table limit and focus the width or open chart types', async () => {
+  const studio = await renderStudio({ hash: '#/publish', project: newProject(table) });
+  const output = studio.getByRole('radiogroup', { name: 'Image output' });
+  await expect.element(output.getByRole('radio', { name: 'Social sizes' })).toBeDisabled();
+  await expect.element(imageButton(studio)).toBeEnabled();
+  await output.getByText('Social sizes', { exact: true }).hover();
+  await expect
+    .element(studio.getByRole('tooltip'))
+    .toHaveTextContent(
+      'Social sizes need a fixed height. Tables grow with their rows. Choose a width or switch to a chart.',
+    );
+  await studio.getByRole('button', { name: 'Set table width' }).click();
+  await expect.element(sizeSelect(studio, 'Size')).toHaveFocus();
+  await studio.getByRole('button', { name: 'Choose a chart type', exact: true }).click();
+  await expect
+    .element(studio.getByRole('tab', { name: 'Chart type', selected: true }))
+    .toBeVisible();
+  await expect.element(studio.getByRole('grid', { name: 'Suggested for your data' })).toBeVisible();
+});

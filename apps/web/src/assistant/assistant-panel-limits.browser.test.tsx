@@ -252,6 +252,7 @@ it('Continue disappears after choosing another model', async () => {
 it('Continue leaves pending publish checks in the composer and sends none of them', async () => {
   const studio = await tokenLimitedReply([() => sseResponse([delta('Finished.'), STOP_FRAME])]);
   await studio.getByRole('link', { name: /^Publish/ }).click();
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   const message = 'Alt text is automatic. Write one in Annotate.';
   await studio
     .getByRole('region', { name: 'Checks' })

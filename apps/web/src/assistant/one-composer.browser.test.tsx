@@ -227,6 +227,7 @@ it('Fix with assistant on Publish fills and focuses the foot composer', async ()
   await connectEndpoint(studio);
   await studio.getByRole('button', { name: 'Close the assistant', exact: true }).click();
   await goToStep(studio, 'Publish');
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   const message = 'Alt text is automatic. Write one in Annotate.';
   const row = studio
     .getByRole('region', { name: 'Checks' })

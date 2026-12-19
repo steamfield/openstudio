@@ -262,3 +262,18 @@ it('blocks rows by workspace policy and restores the chart choice when allowed a
     .element(studio.getByRole('button', { name: 'What is sent: rows', exact: true }))
     .toBeVisible();
 });
+
+it('offers chart help before opening the assistant when the workspace provides the model', async () => {
+  const { server, studio } = await setup({ ownKeys: false });
+  await studio.getByRole('link', { name: 'Data', exact: true }).click();
+  await studio.getByRole('button', { name: 'Ask the assistant to suggest charts' }).click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Request' }))
+    .toHaveValue(
+      'Suggest charts that show what this data says, each with a title and description.',
+    );
+  await expect
+    .element(studio.getByRole('button', { name: 'Model: DeepSeek V4.1 Flash' }))
+    .toBeVisible();
+  expect((await server.provider.requests()).filter(({ path }) => path === CHAT)).toEqual([]);
+});

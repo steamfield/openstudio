@@ -83,6 +83,7 @@ async function publishWithChecks() {
   const studio = await renderStudio();
   await typeNumber(studio, 'Range maximum', '500');
   await goToStep(studio, 'Publish');
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await expect.element(checkRow(studio, OUTSIDE)).toBeVisible();
   return { studio, bodies };
 }
@@ -94,6 +95,7 @@ async function reopenSaved(studio: Studio) {
   const [chart] = await store.list();
   await studio.getByRole('link', { name: chart.title, exact: true }).click();
   await goToStep(studio, 'Publish');
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   const record = await store.get(chart.id);
   if (!record) throw new Error('Expected the saved chart.');
   return parseProject(record.body);
@@ -197,6 +199,7 @@ it('an outside file change keeps the edited request draft and clears its check c
     hash: '#/publish',
     viewport: { width: 1440, height: 900 },
   });
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await connect(studio);
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
   const { store } = await openStore();
@@ -230,6 +233,7 @@ it('an outside file change keeps the edited request draft and clears its check c
 it('a table check opens the assistant with the same sentence the check displays', async () => {
   provider();
   const studio = await renderStudio({ project: newProject(ratesTable), hash: '#/publish' });
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await connect(studio);
   const row = checks(studio).getByRole('listitem');
   const sentence = row.getByText(/^Geometry review currently covers/);
@@ -244,6 +248,7 @@ it('a table check opens the assistant with the same sentence the check displays'
 it('a viewer has no fix buttons even while a key is present', async () => {
   provider();
   const studio = await renderStudio({ hash: '#/publish' });
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await connect(studio);
   await expect.element(checkRow(studio, ADVICE).getByRole('button', FIX)).toBeVisible();
   await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
@@ -253,6 +258,38 @@ it('a viewer has no fix buttons even while a key is present', async () => {
   await studio.getByRole('link', { name: chart.title, exact: true }).click();
   await goToStep(studio, 'Publish');
   await expect.element(studio.getByText(/This chart is open in another tab/)).toBeVisible();
-  await expect.element(checks(studio).getByText(ADVICE, { exact: true })).toBeVisible();
+  // A viewer's inspector is inert, so the Checks disclosure stays closed.
+  await expect.element(checks(studio).getByText(ADVICE, { exact: true })).toBeInTheDocument();
   await expect.element(checks(studio).getByRole('button', FIX)).not.toBeInTheDocument();
+});
+
+it('drafts a review of just the checked social sizes without sending or changing the chart', async () => {
+  const bodies = provider();
+  const studio = await renderStudio({ hash: '#/publish' });
+  await connect(studio);
+  await studio.getByRole('radiogroup', { name: 'Image output' }).getByText('Social sizes').click();
+  const review = studio.getByRole('button', { name: 'Review sizes with assistant' });
+  await studio
+    .getByRole('group', { name: 'Image', exact: true })
+    .getByText('Instagram portrait', { exact: true })
+    .click();
+  await expect.element(review).toBeDisabled();
+  await studio
+    .getByRole('group', { name: 'Image', exact: true })
+    .getByText('Instagram square', { exact: true })
+    .click();
+  await studio
+    .getByRole('group', { name: 'Image', exact: true })
+    .getByText('LinkedIn landscape', { exact: true })
+    .click();
+  await review.click();
+  const draft = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(draft).toHaveFocus();
+  await expect
+    .element(draft)
+    .toHaveValue(
+      'Review this chart for Instagram square (1080 × 1080 px) and LinkedIn landscape (1200 × 628 px). Check for clipped labels, overlapping notes and crowded legends. Suggest fixes and tell me what to verify in each preview. Leave the chart and data unchanged.',
+    );
+  expect(bodies).toEqual([]);
+  await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 });

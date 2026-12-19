@@ -27,6 +27,7 @@ The renderer in apps/web/src/editor/commands/assistant-render.ts exports renderA
 ## Phases
 
 ### Phase 1: Review the current rendering and prepare exports
+Scaffold: 17d8872cd4269364e51f55660a24e1cf512c55ed
 
 Demo: paste the enrollment CSV, choose Table then Line, open Publish, select sizes and inspect the assistant request. Enable sharing and ask for PNG and SVG before and after an edit.
 
@@ -34,9 +35,9 @@ Test cases: Data identity, row preservation and Undo, repeat recovery, disconnec
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| transport | M | packages/assistant/src/ | contracts, packages/assistant/src/loop.ts | packages/assistant/src/loop-review.test.ts | opus | pending | | Tool results reach each model without persisting |
-| render | M | apps/web/src/editor/commands/assistant-render.ts, apps/web/src/editor/commands/assistant-render.browser.test.tsx, apps/web/src/editor/commands/assistant-svg.ts, apps/web/src/editor/commands/social-render.ts, apps/web/src/editor/commands/image-export.ts | contracts, apps/web/src/editor/commands/social-download.ts | apps/web/src/editor/commands/social-render.browser.test.tsx | opus | pending | | Chart and social drawings pass browser tests |
-| permission | M | packages/library/, apps/api/src/schemas/charts.ts, apps/api/tests/, apps/web/src/assistant/assistant-session.ts, apps/web/src/assistant/session-host.ts, apps/web/src/assistant/assistant-session-images.browser.test.tsx | contracts, packages/library/src/assistant-record.ts | apps/web/src/assistant/assistant-session-requests.browser.test.tsx | opus | pending | | Per-member chart preference survives reopening and is revocable |
+| transport | M | packages/assistant/src/ | contracts, packages/assistant/src/loop.ts | packages/assistant/src/loop-review.test.ts | opus | running | t3/assistant-render-chart-images | Tool results reach each model without persisting |
+| render | M | apps/web/src/editor/commands/assistant-render.ts, apps/web/src/editor/commands/assistant-render.browser.test.tsx, apps/web/src/editor/commands/assistant-svg.ts, apps/web/src/editor/commands/social-render.ts, apps/web/src/editor/commands/image-export.ts | contracts, apps/web/src/editor/commands/social-download.ts | apps/web/src/editor/commands/social-render.browser.test.tsx | opus | running | t3/assistant-chart-render | Chart and social drawings pass browser tests |
+| permission | M | packages/library/, apps/api/src/schemas/charts.ts, apps/api/tests/, apps/web/src/assistant/assistant-session.ts, apps/web/src/assistant/session-host.ts, apps/web/src/assistant/assistant-session-images.browser.test.tsx | contracts, packages/library/src/assistant-record.ts | apps/web/src/assistant/assistant-session-requests.browser.test.tsx | opus | running | t3/assistant-image-permission | Per-member chart preference survives reopening and is revocable |
 
 #### Lane permission brief
 

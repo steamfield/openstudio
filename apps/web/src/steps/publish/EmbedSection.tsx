@@ -10,7 +10,6 @@ import { measureEmbed } from '../../editor/commands/image-export';
 import { splitNoticeMessage } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
 import { readSiteAddress, writeSiteAddress } from '../../editor/state/browser-settings';
-import { selectActionVariant } from '../../editor/state/selectors';
 import {
   Button,
   CodeBlock,
@@ -31,15 +30,8 @@ export function EmbedSection({
   publication?: Publication;
   focusRequest?: SectionProps['focusRequest'];
 }): JSX.Element {
-  const {
-    state,
-    hasData,
-    stalePreparation,
-    primaryAction,
-    downloadEmbed,
-    openTestEmbed,
-    themeFonts,
-  } = useEditor();
+  const { state, hasData, stalePreparation, downloadEmbed, openTestEmbed, themeFonts } =
+    useEditor();
   const project = state.history.present;
   const darkMode = darkModeOf(project);
   const [siteAddress, setSiteAddress] = useState(readSiteAddress);
@@ -133,14 +125,14 @@ export function EmbedSection({
     }
   }
   return (
-    <Section title="Embed" focusRequest={focusRequest}>
+    <Section title="Embed" defaultExpanded={false} focusRequest={focusRequest}>
       <p className="type-body text-ink-2">
         A folder to upload to your own site: the page, the chart’s data, the script, the fonts and a
         fallback image.
       </p>
       <div className="flex items-center gap-3">
         <Button
-          variant={selectActionVariant(primaryAction, 'export')}
+          variant="secondary"
           isDisabled={disabled}
           aria-describedby={state.renderError !== null ? renderId : refusal ? refusalId : undefined}
           onPress={() => void run('download')}

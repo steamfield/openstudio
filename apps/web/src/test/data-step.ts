@@ -50,6 +50,16 @@ export async function readAs(studio: Studio, column: string, type: 'Text' | 'Num
   await expect.element(menu).not.toBeInTheDocument();
 }
 
+/** Open the chart's published CSV through the Download menu and wait for the focus handoff. */
+export async function openPublishedData(studio: Studio) {
+  await goToStep(studio, 'Data');
+  await studio.getByRole('button', { name: 'Download', exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Published data as CSV', exact: true }).click();
+  await expect
+    .element(studio.getByRole('group', { name: 'Published data', exact: true }))
+    .toHaveFocus();
+}
+
 /** Opens the Data import dialog through its toolbar button. */
 export async function openImport(studio: Studio) {
   await goToStep(studio, 'Data');

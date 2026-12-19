@@ -203,6 +203,7 @@ test('Download embed packages the exact author CSV for a map without Region id',
   const project = await projectOf(KINDS[0]);
   const studio = await renderStudio({ hash: '#/publish', project });
   const downloads = captureProjectDownloadBytes();
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   await studio
     .getByRole('group', { name: 'Embed', exact: true })
     .getByRole('button', { name: 'Download embed', exact: true })

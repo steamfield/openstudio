@@ -16,7 +16,12 @@ export function SocialMode({ publish = false }: { publish?: boolean }) {
       value={social.enabled ? 'social' : 'devices'}
       options={[
         { value: 'devices', label: publish ? 'Single image' : 'Devices' },
-        { value: 'social', label: publish ? 'Social sizes' : 'Social', isDisabled: !!unavailable },
+        {
+          value: 'social',
+          label: publish ? 'Social sizes' : 'Social',
+          isDisabled: !!unavailable,
+          disabledReason: unavailable,
+        },
       ]}
       onChange={(mode) => change({ enabled: mode === 'social' })}
     />

@@ -363,6 +363,7 @@ test('an outside reload closes the stale fix preview and shows the reloaded char
     },
   });
   const studio = await renderStudio({ store: 'local', hash: '#/publish', project: initial });
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   const check = studio
     .getByRole('region', { name: 'Checks', exact: true })
     .getByRole('listitem')

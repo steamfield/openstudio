@@ -231,3 +231,37 @@ test('Show a table clears the refused tab pick when the chart is already a table
   expect(await downloadProject(studio)).toEqual(before);
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 });
+
+test('a refused Data suggestion stays on the source until Sum opens the recovered chart', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  await studio
+    .getByRole('textbox', { name: 'Your data' })
+    .fill('Region,Product,Sales\nNorth,A,10\nNorth,B,20\nSouth,A,40');
+  await studio.getByRole('button', { name: 'Create chart' }).click();
+  const choices = studio.getByRole('grid', { name: 'Suggested for your data' });
+  await expect
+    .element(choices.getByRole('row', { name: 'Table' }))
+    .toHaveAttribute('aria-selected', 'true');
+  const original = await downloadProject(studio);
+  await choices.getByRole('row', { name: 'Bar', exact: true }).click();
+  const alert = studio.getByRole('region', { name: 'Data', exact: true }).getByRole('alert');
+  await expect.element(alert.getByText(repeats, { exact: true })).toBeVisible();
+  expect(await downloadProject(studio)).toEqual(original);
+  await alert.getByRole('button', { name: 'Sum', exact: true }).click();
+  await expect
+    .element(studio.getByRole('tab', { name: 'Chart type', selected: true }))
+    .toBeVisible();
+  const chart = await downloadProject(studio);
+  expect(chart.source).toEqual(original.source);
+  expect(chart.chartType).toBe('bar');
+  expect(
+    chart.spec.data.map(({ Region, Sales }: { Region: string; Sales: number }) => [Region, Sales]),
+  ).toEqual([
+    ['North', 30],
+    ['South', 40],
+  ]);
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toHaveAccessibleDescription('Sum repeated categories');
+  await undo.click();
+  expect(await downloadProject(studio)).toEqual(original);
+});

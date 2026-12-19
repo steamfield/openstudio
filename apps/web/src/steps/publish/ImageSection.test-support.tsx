@@ -10,7 +10,7 @@ export type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
 export function imageButton(studio: Studio) {
   return studio
-    .getByRole('group', { name: 'Image', exact: true })
+    .getByRole('group', { name: 'Image export', exact: true })
     .getByRole('button', { name: 'Export image', exact: true });
 }
 

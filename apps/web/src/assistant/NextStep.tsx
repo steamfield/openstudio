@@ -12,6 +12,7 @@ import {
 import { nextStepExamples } from './next-step-examples';
 
 export function NextStep({
+  suggesting,
   project,
   rows,
   onSuggest,
@@ -20,6 +21,7 @@ export function NextStep({
   onChoose,
   onRequest,
 }: {
+  suggesting: boolean;
   project: StudioProject;
   rows: boolean;
   onSuggest?: () => void;
@@ -30,8 +32,7 @@ export function NextStep({
 }) {
   const blockedId = useId();
   const examples = useMemo(() => nextStepExamples(project, { rows }), [project, rows]);
-  // Imports start as plain tables. A picked plain-table candidate has the same shape.
-  const choosing = Boolean(tableOf(project.spec));
+  const choosing = suggesting || Boolean(tableOf(project.spec));
   if (!choosing && examples.length === 0) return null;
   return (
     <section

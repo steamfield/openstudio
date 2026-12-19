@@ -40,7 +40,7 @@ export function CommitAlert({ commit, messageId }: CommitAlertProps): JSX.Elemen
                 failure.tile,
               )
             }
-            onApplied={commit.clear}
+            onApplied={commit.applied}
           />
         </div>
       )}

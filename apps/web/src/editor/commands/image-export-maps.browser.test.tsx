@@ -32,7 +32,7 @@ async function exportedSvg(project: StudioProject) {
   await pressChoice(studio, 'Format', 'SVG');
   const files = captureProjectDownload();
   await studio
-    .getByRole('group', { name: 'Image', exact: true })
+    .getByRole('group', { name: 'Image export', exact: true })
     .getByRole('button', { name: 'Export image', exact: true })
     .click();
   await expect.poll(() => files.length, RENDERED_DOWNLOAD).toBe(1);

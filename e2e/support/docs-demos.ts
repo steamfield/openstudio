@@ -243,6 +243,7 @@ export const DRIFT_DEMOS: readonly DriftDemo[] = [
         id: EMBED_ID, script: EMBED_SCRIPT, pasted: {},
         startModule: 'docs-demos/share/embed-on-your-site/embed-on-your-site-project',
       }, chapter);
+      await page.getByRole('button', { name: 'Go to Embed', exact: true }).click();
       const address = chapter.checkpoint.ui?.address;
       if (address) await page.getByRole('textbox', { name: 'Site address', exact: true }).fill(address);
       if (chapter.checkpoint.ui?.code === 'iframe')

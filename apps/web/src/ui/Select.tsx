@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import {
   Button as AriaButton,
   Select as AriaSelect,
@@ -34,6 +35,8 @@ export interface SelectOption<T extends string> {
 
 /** Props for {@link Select}. */
 export interface SelectProps<T extends string> {
+  /** The visible button for a keyboard focus handoff. */
+  triggerRef?: Ref<HTMLButtonElement>;
   /** The trigger's accessible name, such as "Measure" or "Preview through year". */
   label: string;
   /** The choices, in order. */
@@ -130,6 +133,7 @@ function describedBy(ids: (string | undefined)[]): string | undefined {
 /** A single-choice select. */
 export function Select<T extends string>({
   label,
+  triggerRef,
   options,
   value,
   onChange,
@@ -155,7 +159,7 @@ export function Select<T extends string>({
       isDisabled={isDisabled}
       className="group w-full"
     >
-      <AriaButton className={TRIGGER_CLASSES}>
+      <AriaButton ref={triggerRef} className={TRIGGER_CLASSES}>
         <SelectValue className={VALUE_CLASSES}>
           {({ isPlaceholder, selectedText, defaultChildren }) =>
             isPlaceholder ? defaultChildren : selectedText

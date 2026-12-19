@@ -8,6 +8,7 @@ import {
   downloadText,
   goToStep,
   importData,
+  openPublishedData,
   preparedRows,
   type Studio,
   showData,
@@ -53,13 +54,13 @@ async function chooseColumnAction(studio: Studio, column: string, action: RegExp
   await expect.element(menu).not.toBeInTheDocument();
 }
 
-/** Checks Publish's sentence about what leaves with the chart, then returns to the Data step. */
+/** Checks the published columns and rows in Data. */
 async function expectPublished(studio: Studio, sentence: string) {
-  await goToStep(studio, 'Publish');
+  await openPublishedData(studio);
   await expect
     .element(
       studio
-        .getByRole('region', { name: 'Checks', exact: true })
+        .getByRole('group', { name: 'Published data', exact: true })
         .getByText(sentence, { exact: true }),
     )
     .toBeVisible();
@@ -239,7 +240,7 @@ test('Delete is refused for a column the chart uses and for a column a filter us
   await expect.element(columnButton(grid(studio), 'Region')).toBeVisible();
 });
 
-test('Download identifies working files before saving and sends readers to Publish', async () => {
+test('Download identifies working files before saving and focuses the published CSV on the Data step', async () => {
   const studio = await renderStudio({ hash: '#/data', project: publication() });
   await chooseColumnAction(studio, 'Note', /^Hide/);
   const open = studio.getByRole('button', { name: 'Download', exact: true });
@@ -255,7 +256,12 @@ test('Download identifies working files before saving and sends readers to Publi
     'Year,Rate,Region,Note,_rowId\n2023,0.2,North,Estimate,row-a\n2024,0.9,South,Private,row-b\n2025,0.3,North,Final,row-c',
   );
   await open.click();
-  await studio.getByRole('menuitem', { name: 'Reader data in Publish' }).click();
+  await studio.getByRole('menuitem', { name: 'Published data as CSV', exact: true }).click();
+  await expect.element(studio.getByRole('group', { name: 'Published data' })).toHaveFocus();
+  await studio.userEvent.keyboard('{Tab}');
+  await expect
+    .element(studio.getByRole('button', { name: 'Download data', exact: true }))
+    .toHaveFocus();
   expect(
     await downloadText(
       () => studio.getByRole('button', { name: 'Download data', exact: true }).click(),

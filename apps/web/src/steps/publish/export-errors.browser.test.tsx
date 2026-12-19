@@ -1,8 +1,9 @@
 /** Export failures stay beside the control that started them. */
+
 import { http } from 'msw';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { embedAssetURL } from '../../editor/commands/embed-download';
-import { choose } from '../../test/data-step';
+import { choose, openPublishedData } from '../../test/data-step';
 import { captureProjectDownloadBytes, RENDERED_DOWNLOAD } from '../../test/document-menu';
 import { network } from '../../test/network/browser';
 import { pressChoice, typeNumber } from '../../test/refine-controls';
@@ -27,7 +28,7 @@ function failDownload() {
 test('A failed PNG explains the failure under Export image', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   failDownload();
-  await image(studio).getByRole('button', { name: 'Export image', exact: true }).click();
+  await studio.getByRole('button', { name: 'Export image', exact: true }).click();
   const failure = image(studio).getByRole('alert');
   await expect
     .element(failure)
@@ -49,6 +50,7 @@ test('An embed failure offers Try again beside Download embed and clears after s
   onTestFinished(() => {
     log.mockRestore();
   });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const embed = studio.getByRole('group', { name: 'Embed', exact: true });
   await embed.getByRole('button', { name: 'Download embed', exact: true }).click();
   const failure = embed.getByRole('alert');
@@ -74,6 +76,7 @@ test('An embed failure offers Try again beside Download embed and clears after s
 test('A CSV failure stays under Download data and clears after Try again', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   const click = failDownload();
+  await openPublishedData(studio);
   const data = studio.getByRole('group', { name: 'Published data', exact: true });
   await data.getByRole('button', { name: 'Download data', exact: true }).click();
   const failure = data.getByRole('alert');
@@ -117,7 +120,7 @@ test('Try again repeats the image format and scale that failed', async () => {
     encode.mockRestore();
     log.mockRestore();
   });
-  await image(studio).getByRole('button', { name: 'Export image', exact: true }).click();
+  await studio.getByRole('button', { name: 'Export image', exact: true }).click();
   const failure = image(studio).getByRole('alert');
   await expect
     .element(failure)
@@ -148,6 +151,7 @@ test('Try again repeats the image format and scale that failed', async () => {
 test('A failed export shows nowhere else in the notice row', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   const files = captureProjectDownloadBytes();
+  await openPublishedData(studio);
   await studio.getByRole('button', { name: 'Download data', exact: true }).click();
   await expect
     .poll(() => files.map(({ name }) => name))
@@ -156,8 +160,9 @@ test('A failed export shows nowhere else in the notice row', async () => {
   await expect
     .element(notice.getByText('Your CSV export is ready.', { exact: true }))
     .toBeVisible();
+  await studio.getByRole('link', { name: /^Publish/ }).click();
   failDownload();
-  await image(studio).getByRole('button', { name: 'Export image', exact: true }).click();
+  await studio.getByRole('button', { name: 'Export image', exact: true }).click();
   await expect
     .element(
       image(studio).getByRole('alert').getByText("The image couldn't be made.", { exact: true }),
@@ -170,7 +175,7 @@ test('A failed export shows nowhere else in the notice row', async () => {
 test('A new image measurement failure is shown after an earlier successful export', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   const files = captureProjectDownloadBytes();
-  await image(studio).getByRole('button', { name: 'Export image', exact: true }).click();
+  await studio.getByRole('button', { name: 'Export image', exact: true }).click();
   await expect
     .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
     .toEqual(['amazon-pulls-away-from-its-peers.png']);
@@ -215,7 +220,7 @@ test('A too-large refusal has no Try again and clears after choosing 2x', async 
   await choose(studio, 'Size', 'Custom width');
   await pressChoice(studio, 'Scale', '3x');
   await expect
-    .element(image(studio).getByRole('button', { name: 'Export image', exact: true }))
+    .element(studio.getByRole('button', { name: 'Export image', exact: true }))
     .toBeEnabled();
   const failure = new Error('Font readiness failed');
   const ready = vi.spyOn(document.fonts, 'ready', 'get').mockRejectedValue(failure);
@@ -229,11 +234,11 @@ test('A too-large refusal has no Try again and clears after choosing 2x', async 
     .element(studio.getByRole('alert'))
     .toHaveTextContent("The image couldn't be made.Try again, or export SVG.Try again");
   await expect
-    .element(image(studio).getByRole('button', { name: 'Export image', exact: true }))
+    .element(studio.getByRole('button', { name: 'Export image', exact: true }))
     .toBeEnabled();
   ready.mockRestore();
   const files = captureProjectDownloadBytes();
-  await image(studio).getByRole('button', { name: 'Export image', exact: true }).click();
+  await studio.getByRole('button', { name: 'Export image', exact: true }).click();
   await expect
     .element(studio.getByRole('group', { name: 'Image', exact: true }).getByRole('status'))
     .toHaveTextContent('Too large at 3x.Choose 2x or smaller.');
@@ -243,7 +248,7 @@ test('A too-large refusal has no Try again and clears after choosing 2x', async 
   await pressChoice(studio, 'Scale', '2x');
   await expect.element(image(studio).getByRole('status')).not.toBeInTheDocument();
   await expect
-    .element(image(studio).getByRole('button', { name: 'Export image', exact: true }))
+    .element(studio.getByRole('button', { name: 'Export image', exact: true }))
     .toBeEnabled();
   expect(files).toEqual([]);
   expect(log.mock.calls).toEqual([['Image measurement failed.', failure]]);
@@ -256,7 +261,7 @@ test.each([
 ] as const)('Changing %s clears an image export failure', async (control) => {
   const studio = await renderStudio({ hash: '#/publish' });
   failDownload();
-  await image(studio).getByRole('button', { name: 'Export image', exact: true }).click();
+  await studio.getByRole('button', { name: 'Export image', exact: true }).click();
   const failure = image(studio).getByRole('alert');
   await expect
     .element(failure)

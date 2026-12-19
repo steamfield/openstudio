@@ -13,9 +13,9 @@ import { partAfterHistory } from '../editor/state/selection';
 import { hasSourceColumns } from '../editor/state/source-data';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { Button, Menu, Notice, Working } from '../ui';
-import { NEXT_STEP_SUGGEST_REQUEST } from './assistant-copy';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
+import { NEXT_STEP_SUGGEST_REQUEST } from './chart-request';
 import { connectedBefore, markConnected } from './connected-before';
 import { FindDataPanel } from './FindDataPanel';
 import type { KeyLine } from './keys/vault';
@@ -102,7 +102,9 @@ export default function AssistantPanel({
     setChecks(request?.checks);
     if (request) {
       // Empty requests open and focus the panel. Leaving Find data clears its draft below.
-      if (request.text) setDraft(request.text);
+      if (request.text === NEXT_STEP_SUGGEST_REQUEST)
+        setDraft((current) => current || request.text);
+      else if (request.text) setDraft(request.text);
       setRequestFocusKey(request.key);
     }
   }, [request]);
@@ -170,6 +172,8 @@ export default function AssistantPanel({
   const canSuggest = Boolean(
     connected && !view.readOnly && !view.findData && editor.route.name === 'data' && editor.hasData,
   );
+  const chartRequest =
+    canSuggest && request?.text === NEXT_STEP_SUGGEST_REQUEST && draft.trim() === request.text;
   const blocked =
     !view.readOnly && connected && !connected.model ? 'Choose a model to send' : undefined;
   const project = editor.state.history.present;
@@ -209,6 +213,7 @@ export default function AssistantPanel({
     checks,
   };
   function send() {
+    if (chartRequest) return suggestCharts(draft.trim());
     if (view.findData) lastDataRequest.current = draft;
     if (view.findData?.needs === 'send') session.sendFindData(draft);
     else if (view.findData) session.reviseProposal(draft.trim());
@@ -395,6 +400,7 @@ export default function AssistantPanel({
         )}
       {showingNextStep && (
         <NextStep
+          suggesting={chartRequest}
           project={editor.state.history.present}
           rows={view.sendRows}
           onSuggest={canSuggest ? () => suggestCharts(NEXT_STEP_SUGGEST_REQUEST) : undefined}

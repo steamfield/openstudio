@@ -8,7 +8,7 @@ import { pressChoice } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
 import { chart, download, embed, publicChart } from './EmbedSection.test-support';
 
-test('Publish lists Checks, Embed and Image, with Download embed as the one primary action', async () => {
+test('Publish opens Image before a collapsed Embed and keeps Export image in the footer', async () => {
   const studio = await renderStudio({ project: newProject(chart) });
   const primary = getComputedStyle(
     await studio.getByRole('button', { name: 'Proceed', exact: true }).findElement(),
@@ -18,21 +18,41 @@ test('Publish lists Checks, Embed and Image, with Download embed as the one prim
     .getByRole('link', { name: /^Publish/ })
     .click();
   const aside = studio.getByRole('complementary', { name: 'Publish', exact: true });
+  const heading = aside.getByRole('button', { name: 'Embed', exact: true });
+  await expect.element(heading).toHaveAttribute('aria-expanded', 'false');
+  await expect
+    .element(aside.getByRole('button', { name: 'Image', exact: true }))
+    .toHaveAttribute('aria-expanded', 'true');
+  await expect.element(download(studio)).not.toBeInTheDocument();
+  await expect
+    .element(aside.getByRole('button', { name: /^Checks/ }))
+    .toHaveAttribute('aria-expanded', 'false');
+  await aside.getByRole('button', { name: /^Checks/ }).click();
+  await expect.element(aside.getByText(/What leaves with the chart/)).not.toBeInTheDocument();
+  await expect
+    .element(aside.getByRole('button', { name: 'Download data' }))
+    .not.toBeInTheDocument();
+  await heading.click();
   await expect.element(download(studio)).toBeEnabled();
   expect(
     aside
       .getByRole('heading')
       .elements()
       .map((heading) => heading.textContent),
-  ).toEqual(['Checks0 open', 'Embed', 'Image']);
-  expect(getComputedStyle(await download(studio).findElement()).backgroundColor).toBe(primary);
-  const image = studio.getByRole('button', { name: 'Export image', exact: true });
+  ).toEqual(['Image', 'Embed', 'Checks0 open']);
+  expect(getComputedStyle(await download(studio).findElement()).backgroundColor).not.toBe(primary);
+  const image = aside
+    .getByRole('group', { name: 'Image export' })
+    .getByRole('button', { name: 'Export image', exact: true });
   await expect.element(image).toBeEnabled();
-  expect(getComputedStyle(await image.findElement()).backgroundColor).not.toBe(primary);
+  await expect.poll(() => getComputedStyle(image.element()).backgroundColor).toBe(primary);
+  await aside.getByRole('button', { name: 'Image', exact: true }).click();
+  await expect.element(image).toBeEnabled();
 });
 
 test('A failed iframe measurement replaces measuring text with inline help and can switch to Responsive', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   await expect
     .element(studio.getByRole('button', { name: 'Export image', exact: true }))
     .toBeEnabled();
@@ -77,6 +97,7 @@ test('A failed iframe measurement replaces measuring text with inline help and c
 
 test('Site address fills both snippets, survives reopening the app and clears to the placeholder', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const snippets = embed(studio).getByRole('region', { name: 'Embed code' });
   const address = embed(studio).getByRole('textbox', { name: 'Site address', exact: true });
   const responsive = (site: string) =>
@@ -91,6 +112,7 @@ test('Site address fills both snippets, survives reopening the app and clears to
   await studio.rerender(<p>Reloading</p>);
   await expect.element(studio.getByText('Reloading', { exact: true })).toBeVisible();
   await studio.rerender(<App />);
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   await expect.element(address).toHaveValue('https://graphics.example.org/charts');
   await expect
     .element(snippets)
@@ -112,6 +134,7 @@ test('Site address fills both snippets, survives reopening the app and clears to
 
 test('Iframe includes a data link row when the chart has no source line', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   await embed(studio).getByText('Get the data', { exact: true }).click();
   await pressChoice(studio, 'Code', 'Iframe');
   const size = await measureImage(
