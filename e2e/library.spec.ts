@@ -7,14 +7,17 @@ import {
   backdateLibraryChart,
   chooseLibraryAction,
   createLibraryChart,
+  createSampleChart,
   libraryChart,
   libraryEditedTime,
+  openExamples,
+  openFirstRun,
   openLibrary,
   renameOpenChart,
+  SAMPLE_TITLE,
 } from './support/library';
 import { goToStep } from './support/shell';
 
-const SAMPLE_TITLE = 'Amazon pulls away from its peers';
 const ROWS = [
   ['Japan and Brazil', [['Japan', '84.7'], ['Brazil', '75.8']]],
   ['Canada and Mexico', [['Canada', '12.5'], ['Mexico', '24.1']]],
@@ -29,9 +32,26 @@ async function expectRows(page: Page, rows: readonly (readonly [string, string])
   await expect(cell(page, 'country', 3)).toHaveCount(0);
 }
 
+// Boundary: a second page load. A fresh library has no saved chart and keeps a sample copy out of All charts.
+test('a fresh library opens on first-run intake and a sample copy stays under Examples after a reload', async ({ page }) => {
+  await openFirstRun(page);
+  await expect(page.getByRole('heading', { name: 'All charts', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('complementary', { name: 'Public data', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: 'Try a sample', exact: true }).getByRole('button', { name: 'Change over time', exact: true }),
+  ).toBeVisible();
+  await createSampleChart(page);
+  await page.reload();
+  await openFirstRun(page);
+  await openExamples(page);
+  await expect(libraryChart(page, SAMPLE_TITLE)).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Charts', exact: true }).getByRole('link')).toHaveText([SAMPLE_TITLE]);
+});
+
 test('two new charts reopen after a real reload with independent data and fresh history', async ({ page }) => {
-  for (const [title, rows] of ROWS) {
-    await openLibrary(page);
+  for (const [index, [title, rows]] of ROWS.entries()) {
+    if (index === 0) await openFirstRun(page);
+    else await openLibrary(page);
     await createLibraryChart(page, title, `country,value\n${rows.map((row) => row.join(',')).join('\n')}`);
     await expectRows(page, rows);
   }
@@ -43,7 +63,8 @@ test('two new charts reopen after a real reload with independent data and fresh 
     await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
     await openLibrary(page);
   }
-  await expect(libraryChart(page, SAMPLE_TITLE)).toBeVisible();
+  for (const [title] of ROWS) await expect(libraryChart(page, title)).toBeVisible();
+  await expect(libraryChart(page, SAMPLE_TITLE)).toHaveCount(0);
 });
 
 test('a v1 draft upgrades once and a damaged legacy recovery survives a real reload', async ({ page }) => {
@@ -76,7 +97,8 @@ test('a v1 draft upgrades once and a damaged legacy recovery survives a real rel
 });
 
 test('Undo restores a deleted chart after reloading the library', async ({ page }) => {
-  await openLibrary(page);
+  await createSampleChart(page);
+  await openExamples(page);
   const original = libraryChart(page, SAMPLE_TITLE);
   await expect(original).toBeVisible();
   await chooseLibraryAction(page, SAMPLE_TITLE, 'Delete chart');
@@ -90,8 +112,11 @@ test('Undo restores a deleted chart after reloading the library', async ({ page 
 });
 
 test('a save in another tab updates the title and edited time in an open library', async ({ context }) => {
+  const seedPage = await context.newPage();
+  await createSampleChart(seedPage);
+  await seedPage.close();
   const libraryPage = await context.newPage();
-  await openLibrary(libraryPage);
+  await openExamples(libraryPage);
   await expect(libraryChart(libraryPage, SAMPLE_TITLE)).toBeVisible();
   await backdateLibraryChart(libraryPage, SAMPLE_TITLE, 2);
   await libraryPage.reload();
@@ -111,8 +136,7 @@ test('a save in another tab updates the title and edited time in an open library
 });
 
 test('a real reload after undoing the first suggestion keeps the table', async ({ page }) => {
-  await openLibrary(page);
-  await page.getByRole('link', { name: 'New chart', exact: true }).click();
+  await openFirstRun(page);
   await page.getByRole('textbox', { name: 'Your data' }).fill(
     'year,company,revenue\n2021,Apple,10\n2021,Microsoft,20\n2022,Apple,12\n2022,Microsoft,22',
   );

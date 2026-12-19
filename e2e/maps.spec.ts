@@ -7,7 +7,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { chooseChartType } from './support/chart-type';
 import { textOf } from './support/fixtures';
-import { createLibraryChart, libraryChart, openLibrary } from './support/library';
+import { createLibraryChart, libraryChart, openFirstRun, openLibrary } from './support/library';
 import {
   ANY_ATLAS_CHUNK,
   canvas,
@@ -100,7 +100,6 @@ test('The loader retries after one failed import without a page reload', async (
     await referenceContext.close();
   }
   await keepPageOnChunkFailure(page);
-  await openLibrary(page);
   await createLibraryChart(page, 'Rates by state', STATE_RATES);
   const requests = await failFirstRequest(page, STATES_CHUNK);
   await page.evaluate(() => Object.assign(window, { keptAcrossRetry: true }));
@@ -151,10 +150,7 @@ test('Geography chunks are separate files: the library requests none and a map r
   page.on('request', (made) => {
     if (ANY_ATLAS_CHUNK.test(made.url())) requested.push(made.url());
   });
-  await openLibrary(page);
-  await expect(page.getByRole('list', { name: 'Charts', exact: true }).getByRole('link')).toHaveText([
-    'Amazon pulls away from its peers',
-  ]);
+  await openFirstRun(page);
   expect(requested).toEqual([]);
 
   await createStatesMap(page, 'Rates by state', STATE_RATES, TEXAS);
@@ -215,8 +211,7 @@ test('A repaired Texas alias survives reload in the map and reader CSV', async (
 test('A symbol map placed by coordinates survives a real reload with its symbol sizes', async ({ page }) => {
   // Boundary: a real reload. The Symbol map tile is not in the gallery yet, so the chart enters
   // as a project file core made (support/symbol-map-project.ts), the way a download is imported.
-  await openLibrary(page);
-  await page.getByRole('link', { name: 'New chart', exact: true }).click();
+  await openFirstRun(page);
   await page.getByRole('textbox', { name: 'Your data', exact: true }).fill(symbolMapProjectText('Visits by city'));
   await page.getByRole('button', { name: 'Create chart', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Visits by city, document menu' })).toBeVisible();

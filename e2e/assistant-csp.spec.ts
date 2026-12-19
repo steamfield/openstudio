@@ -81,7 +81,7 @@ test('Built HTML declares exactly the script policy for its deployment path', as
     },
   ]);
   expect(await page.locator(policySelector).getAttribute('content')).toBe(policies[0].content);
-  await expect(page.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Make your first chart', exact: true })).toBeVisible();
 });
 
 for (const entry of ['./', './openrouter-callback.html', './opendata-callback.html']) {

@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { chooseChartType } from './chart-type';
-import { createLibraryChart, openLibrary } from './library';
+import { createLibraryChart } from './library';
 import { paper } from './shell';
 
 /** A map symbol, which OpenChart draws with a name but no role to query by. */
@@ -47,7 +47,6 @@ export async function createMap(
   set: 'US states' | 'World countries',
   firstRegion: string,
 ): Promise<void> {
-  await openLibrary(page);
   await createLibraryChart(page, title, text);
   await chooseChartType(page, 'Choropleth map');
   await page.getByRole('button', { name: `Use ${set}`, exact: true }).click();

@@ -3,7 +3,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import { createLibraryChart, openLibrary } from './library';
+import { createLibraryChart } from './library';
 import { saveState } from './shell';
 
 export const CAPTURE_TITLE = 'Library visits in Cedar County';
@@ -18,7 +18,6 @@ export const CAPTURE_ROWS = [
 /** Fixed clock keeps edited-time labels, backup names and charts stable across regeneration. */
 export async function captureChart(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-06T12:00:00Z'));
-  await openLibrary(page);
   await createLibraryChart(page, CAPTURE_TITLE, CAPTURE_DATA);
   await expect(saveState(page)).toHaveText('Saved');
 }

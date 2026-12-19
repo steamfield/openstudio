@@ -1,6 +1,6 @@
 import { importBackupFiles } from './support/backup';
 import { downloadProject } from './support/documentMenu';
-import { openLibrary } from './support/library';
+import { openFirstRun } from './support/library';
 import { expect, type Page, test } from '@playwright/test';
 import { bytesOf } from './support/fixtures';
 import { inspector } from './support/sheet';
@@ -157,7 +157,7 @@ test('a portable size and its dragged label travel to a new browser', async ({
   expect(project.version).toBe(5);
   const recipient = await browser.newPage({ baseURL });
   try {
-    await openLibrary(recipient);
+    await openFirstRun(recipient);
     await importBackupFiles(recipient, [
       {
         name: 'quarterly.studio.json',

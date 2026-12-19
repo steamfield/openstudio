@@ -8,7 +8,7 @@ import { folderOf } from './support/embed';
 import { bytesOf, choose, downloadOf, textOf } from './support/fixtures';
 import { decodePng } from './support/table-export';
 import { openEditor } from './support/shell';
-import { chooseLibraryAction, renameOpenChart } from './support/library';
+import { chooseLibraryAction, createSampleChart, openExamples, renameOpenChart } from './support/library';
 import { goToTab } from './support/steps';
 import { commitRenameWithoutSaveWait, expectChartTitle, pauseTimers } from './support/tabs';
 import { expect, test } from './support/local';
@@ -19,9 +19,9 @@ test('a chart created in the editor survives reload as a complete pretty file', 
   page,
   local,
 }) => {
+  await createSampleChart(page);
   const project = JSON.parse(await readFile((await sampleFile(local.folder)).path, 'utf8'));
-  await page.goto('/#/');
-  await page.getByRole('link', { name: 'New chart', exact: true }).click();
+  await page.goto('/#/new');
   await page
     .getByRole('textbox', { name: 'Your data', exact: true })
     .fill(JSON.stringify(project));
@@ -235,6 +235,7 @@ test('another origin cannot read or write the local library and changes no files
   local,
   foreignOrigin,
 }) => {
+  await createSampleChart(page);
   const { path, id } = await sampleFile(local.folder);
   const body = await readFile(path, 'utf8');
   const headers = { 'X-OpenStudio-Token': local.token, Origin: local.origin };
@@ -362,7 +363,7 @@ async function snapshot(folder: string): Promise<Record<string, string>> {
 async function sampleFile(folder: string) {
   const files = await readdir(join(folder, 'charts'));
   if (files.length !== 1 || !files[0].endsWith('.studio.json'))
-    throw new Error('Expected one seeded chart file.');
+    throw new Error('Expected one sample chart file.');
   return { path: join(folder, 'charts', files[0]), id: files[0].replace(/\.studio\.json$/, '') };
 }
 
@@ -439,13 +440,14 @@ test(
       });
     }
     watch(page, 'first');
-    await page.goto('/#/');
+    await createSampleChart(page);
+    await openExamples(page);
     const list = (tab: Page) =>
       tab.getByRole('list', { name: 'Charts', exact: true }).getByRole('link');
     await expect(list(page)).toHaveText(['Amazon pulls away from its peers']);
     const other = await context.newPage();
     watch(other, 'second');
-    await other.goto(`${local.origin}/#/`);
+    await other.goto(`${local.origin}/#/examples`);
     await expect(list(other)).toHaveText(['Amazon pulls away from its peers']);
     const { path } = await sampleFile(local.folder);
     const initial = JSON.parse(await readFile(path, 'utf8'));
@@ -470,7 +472,8 @@ test(
     await rename.getByRole('textbox', { name: 'Readers see this title', exact: true }).fill('Saved by the first tab');
     await rename.getByRole('button', { name: 'Save title', exact: true }).click();
     await expect(list(other)).toHaveText(['Saved by the first tab']);
-    expect(relists).toEqual([`${local.origin}/_studio/v1/charts`]);
+    // The library lists deleted charts too, so its Trash count stays current.
+    expect(relists).toEqual([`${local.origin}/_studio/v1/charts?includeDeleted=1`]);
     await local.stop();
     await writeTitle('Outside while disconnected');
     await local.restart();

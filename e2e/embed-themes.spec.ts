@@ -4,14 +4,13 @@ import { expect, type Page } from '@playwright/test';
 import { RENDERED_DOWNLOAD } from '../apps/web/src/test/document-menu';
 import { chartBackground, drawingOf, drift, embedChart, folderOf, test } from './support/embed';
 import { choose, downloadOf } from './support/fixtures';
-import { createLibraryChart, openLibrary } from './support/library';
+import { createLibraryChart } from './support/library';
 import { goToStep, paper, setPreviewWidth } from './support/shell';
 
 const font = new URL('../packages/fonts/files/IBMPlexMono-Regular.woff2', import.meta.url);
 
 async function startChart(page: Page) {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-  await openLibrary(page);
   await createLibraryChart(page, 'Embed theme', 'category,value\nA,10\nB,20');
   await page.getByRole('tab', { name: 'Layout', exact: true }).click();
 }

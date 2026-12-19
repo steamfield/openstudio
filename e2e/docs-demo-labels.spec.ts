@@ -39,6 +39,7 @@ for (const demo of DRIFT_DEMOS) {
 test('a renamed target fails naming the demo, the chapter and the role and name', async ({ page }) => {
   const fixture: DriftDemo = {
     id: 'fixture/rename',
+    startModule: 'docs-demos/get-started/first-chart-project',
     pasted: {},
     script: [
       chapter('Open New chart.', [click({ role: 'link', name: 'Make a chart' })], {

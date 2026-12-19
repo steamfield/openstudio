@@ -34,7 +34,7 @@ test('Charts list capture shows the saved charts and storage reminder', async ({
   await openLibrary(page);
   await expect(
     page.getByRole('list', { name: 'Charts', exact: true }).getByRole('link'),
-  ).toHaveText([CAPTURE_TITLE, 'Amazon pulls away from its peers']);
+  ).toHaveText([CAPTURE_TITLE]);
   await expect(
     page.getByText('Stored in this browser. Back up to keep them safe.', { exact: true }),
   ).toBeVisible();

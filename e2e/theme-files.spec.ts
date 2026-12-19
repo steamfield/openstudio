@@ -5,7 +5,7 @@ import type { StudioTheme } from '@openstudio/core/theme/types';
 import { expect, type Page, test } from '@playwright/test';
 import { importBackupFiles } from './support/backup';
 import { bytesOf, choose, downloadOf } from './support/fixtures';
-import { openLibrary } from './support/library';
+import { openFirstRun } from './support/library';
 import { goToStep, paper } from './support/shell';
 
 const title = 'Herald headline';
@@ -44,7 +44,7 @@ const theme: StudioTheme = {
 };
 
 async function openHerald(page: Page) {
-  await openLibrary(page);
+  await openFirstRun(page);
   const project = {
     mark: 'bar',
     data: [

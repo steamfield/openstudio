@@ -427,8 +427,9 @@ function projectAt(demo: DriftDemo, calls: DemoChapter['checkpoint']['calls']): 
 }
 
 /**
- * Opens the built editor in the state chapter `chapter` starts in: the library or the new-chart
- * screen with the pasted text, or the seeded chart at the step and tab its checkpoint names.
+ * Opens the built editor in the state chapter `chapter` starts in: the library holding the start
+ * chart, the new-chart screen with the pasted text, or the seeded chart at the step and tab its
+ * checkpoint names.
  * @throws When the checkpoint's calls refuse on the start project, or `paste` names no text.
  */
 export async function seedChapter(page: Page, demo: DriftDemo, chapter: DemoChapter): Promise<void> {
@@ -437,11 +438,6 @@ export async function seedChapter(page: Page, demo: DriftDemo, chapter: DemoChap
     return;
   }
   const { calls, ui = {} } = chapter.checkpoint;
-  if (ui.step === 'charts') {
-    await page.goto('./#/');
-    await expect(page.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
-    return;
-  }
   if (ui.step === 'new') {
     await page.goto('./#/new');
     const box = page.getByRole('textbox', { name: 'Your data', exact: true });
@@ -460,5 +456,6 @@ export async function seedChapter(page: Page, demo: DriftDemo, chapter: DemoChap
   // first load would find nothing yet.
   await openLibrary(page);
   await expect(libraryChart(page, seeded.title)).toBeVisible();
+  if (ui.step === 'charts') return;
   await openEditor(page, chartHash(ui));
 }
