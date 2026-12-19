@@ -85,7 +85,7 @@ describe('sampleProject', () => {
   it('refuses an unknown sample, naming the ones it has', () => {
     expect(() => sampleProject('pie' as never)).toThrow(UnknownSampleError);
     expect(() => sampleProject('pie' as never)).toThrow(
-      'There is no sample named "pie". Use one of line, ranking, composition, distribution, change, map, table, narrative.',
+      'There is no sample named "pie". Use one of line, ranking, composition, distribution, change, map, table, narrative, relationship, small-multiples, record.',
     );
   });
 });
