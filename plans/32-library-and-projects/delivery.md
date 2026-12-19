@@ -23,15 +23,16 @@ Error model: invalid project input, duplicate names and missing projects raise P
 ## Phases
 
 ### Phase 1: Find charts by content and file them through the store
+Scaffold: c62763759c06b2c6d6ec868144a10499c0359d6d
 
 Demo: search a newly saved chart by a column or note, then exercise membership, delete and restore via the shared contract.
 Test cases: create, trim, rename, note, archive, unarchive, duplicate and invalid input, missing project or chart, stale autosave, move in and out, deletion and restoration, remove project retaining charts, examples, permanent deletion with an allowlist, storage reopen, index rebuild, older records, metadata search across every field, archive scope, dates, person, theme, pending, damaged, sorting and empty matches.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/store/indexeddb-store.ts, apps/web/src/store/indexed-projects.ts, apps/web/src/store/open-store.ts, apps/web/src/store/open-store.test.ts, apps/web/src/store/project-upgrade.test.ts, apps/web/src/test/indexed-store.ts, packages/library/src/memory-store.ts | projects.ts, types.ts | packages/library/test/describe-project-store.ts, apps/web/src/store/contract.test.ts | opus | pending | | browser stores pass the contract |
-| b | M | apps/api/src/file-store/file-store.ts, apps/api/src/file-store/projects.ts, apps/api/src/file-store/index-file.ts, apps/api/src/file-store/search-index.ts, apps/api/tests/file-store/projects.test.ts | projects.ts, types.ts | packages/library/test/describe-project-store.ts, apps/api/tests/file-store/file-store.test.ts | opus | pending | | sidecar survives rebuild and purge |
-| c | M | apps/web/src/library/query.ts, apps/web/src/library/query.test.ts, apps/web/src/library/library-dates.ts | types.ts, projects.ts | apps/web/src/library/query-cases.test.ts | sonnet | pending | | metadata-only queries pass |
+| a | M | apps/web/src/store/indexeddb-store.ts, apps/web/src/store/indexed-projects.ts, apps/web/src/store/open-store.ts, apps/web/src/store/open-store.test.ts, apps/web/src/store/project-upgrade.test.ts, apps/web/src/test/indexed-store.ts, packages/library/src/memory-store.ts | projects.ts, types.ts | packages/library/test/describe-project-store.ts, apps/web/src/store/contract.test.ts | opus | running | deliver/library-and-projects-1a | browser stores pass the contract |
+| b | M | apps/api/src/file-store/file-store.ts, apps/api/src/file-store/projects.ts, apps/api/src/file-store/index-file.ts, apps/api/src/file-store/search-index.ts, apps/api/tests/file-store/projects.test.ts | projects.ts, types.ts | packages/library/test/describe-project-store.ts, apps/api/tests/file-store/file-store.test.ts | opus | running | deliver/library-and-projects-1b | sidecar survives rebuild and purge |
+| c | M | apps/web/src/library/query.ts, apps/web/src/library/query.test.ts, apps/web/src/library/library-dates.ts | types.ts, projects.ts | apps/web/src/library/query-cases.test.ts | sonnet | running | deliver/library-and-projects-1c | metadata-only queries pass |
 
 #### Lane a brief
 
@@ -51,10 +52,30 @@ Demo: create a project over HTTP, write and list with MCP, download it and impor
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/routes/, apps/api/src/schemas/, apps/api/src/attribution/, apps/api/src/app.ts, apps/api/tests/routes/, apps/api/tests/http-store/, apps/api/tests/accounts/attribution/, packages/library/src/http-store.ts, packages/library/src/http-projects.ts | projects.ts | | opus | pending | | authenticated project API |
-| b | M | apps/api/src/mcp/, apps/api/tests/mcp/, docs/agents.md, apps/api/docs/mcp.md | projects.ts | | opus | pending | | write and list support projects |
-| c | M | apps/web/src/charts/backup.ts, apps/web/src/charts/backup.test.ts, apps/web/src/charts/import-archive.ts, apps/web/src/charts/import-projects.ts, apps/web/src/charts/import-projects.test.ts, apps/web/src/charts/project-archive.ts, apps/api/src/backup.ts, apps/api/src/backup-format.ts, apps/api/tests/backup/ | projects.ts | | opus | pending | | projects survive round trips |
-| d | M | apps/web/src/charts/library-actions.ts, apps/web/src/charts/library-actions.test.ts, apps/web/src/charts/bulk-actions.ts, apps/web/src/charts/bulk-actions.test.ts | projects.ts | | opus | pending | | lock-aware batch actions and undo |
+| a | M | apps/api/src/routes/, apps/api/src/schemas/, apps/api/src/attribution/, apps/api/src/app.ts, apps/api/tests/routes/, apps/api/tests/http-store/, apps/api/tests/http/http-contract.test.ts, apps/api/tests/accounts/attribution/, apps/api/tests/accounts/mode/, apps/api/src/file-store/file-store.ts, apps/api/docs/api.md, packages/library/src/pending-projects.ts, packages/library/src/http-store.ts, packages/library/src/http-projects.ts | projects.ts | | opus | pending | | authenticated project API |
+| b | M | apps/api/src/mcp/, apps/api/tests/mcp/, apps/api/tests/helpers/mcp-client.ts, apps/api/tests/docker/docker-mcp.test.ts, docs/agents.md, docs/mcp-architecture.md, apps/api/docs/mcp.md | projects.ts | | opus | pending | | write and list support projects |
+| c | M | apps/web/src/charts/backup.ts, apps/web/src/charts/backup.test.ts, apps/web/src/charts/import-archive.ts, apps/web/src/charts/import-projects.ts, apps/web/src/charts/import-projects.test.ts, apps/web/src/charts/project-archive.ts, apps/web/src/library/useLibraryBackup.ts, apps/web/src/library/backup-projects.browser.test.tsx, apps/api/src/backup.ts, apps/api/src/backup-format.ts, apps/api/tests/backup/ | projects.ts | | opus | pending | | projects survive round trips |
+| d | M | apps/web/src/charts/library-actions.ts, apps/web/src/charts/library-actions.test.ts, apps/web/src/charts/bulk-actions.ts, apps/web/src/charts/bulk-actions.test.ts, apps/web/src/charts/project-actions.ts, apps/web/src/charts/project-actions.test.ts | projects.ts | | opus | pending | | lock-aware batch actions and undo |
+
+Test cases: shared HTTP and attributed contracts, roles, malformed requests, cross-tab stream delivery, chart creation inside projects, MCP tool calls with and without a project, archive split limits, project mapping after import, lock and quota partial failures, scoped purge and Undo.
+
+#### Lane a brief
+
+Expose ProjectStore over HTTP and accounts via createRouter and strict Zod OpenAPI declarations. Wire createHttpStore.projects via http-projects.ts, remove pending-projects.ts. GET and POST /projects, PATCH and DELETE /projects/{id}, PUT /charts/{id}/project with {projectId:string|null}. Accept no supplied identity or visibility, resolve actor from the signed-in member inside Attribution.storeFor so MCP inherits identical rules. Only creator or admin may edit, archive, delete. Folder token may manage projects. Use ProjectError for known refusals, preserve existing wire errors and quota handling. Pass purge only through routes, adapters and attribution. Admin-only permanent removal remains. Update OpenAPI inventories and API docs. Tests against real adapters, roles including forged owner, malformed and missing input, creator and admin, targeted purge. Mutations: remove authorization, drop only, discard notes. Run bun test apps/api/tests/routes apps/api/tests/http-store apps/api/tests/accounts/attribution apps/api/tests/http/http-contract.test.ts and bun run typecheck. Review: lane (auth and public API).
+
+#### Lane b brief
+
+Implement agent project organization with the existing MCP registry, runTool, context.store.projects and typed refusals. Both protocol eras. Add list_projects with names, ids, notes, archive state and live counts. create_project(name,note?), update_project(id,name?,note?,archived?), delete_project(id) keeping charts, move_charts(ids,projectId:string|null) with results identifying partial failures, live charts only including damaged ones. list_charts reports project when filed and can filter by project. Optional project name on create_chart and duplicate_chart resolves an existing active destination before saving. Missing or archived destinations refuse with an actionable message. Never edit a chart body to file it or infer a project from an untrusted string. Explicitly report a saved chart id if filing fails after save. Omitted project on edits preserves current membership. Preserve registry, budgets, account identity checks, editor links, schema strictness and logging. Update author docs and inventories. Test every added tool, invalid/archived names, failures, both eras. Mutations: drop filing after save, let missing id through, remove project deletes contents. Run bun test apps/api/tests/mcp and bun run typecheck. Review: lane (public tool contract).
+
+#### Lane c brief
+
+Back up and restore project metadata and assignments separately from chart bodies. Extend backupZips(records, extraEntries?, projects?) with per-archive projects.json keyed by entry name, respecting existing split limits. Preserve legacy backups, raw downloads, empty projects, notes, archive status and example membership. Import into new ids without overwriting existing projects or trusting creator fields. Handle duplicate names, malformed metadata and multi-part archives. Wire Back up all and add useLibraryBackup.downloadCharts(charts: readonly ChartMeta[], name?: string) for project and selection downloads, scoping the metadata and excluding unrelated charts. Account for explicitly selected deleted rows. Server snapshots already copy .openstudio, prove a restoration with assignments. Mutations: drop projects.json, lose a remapped id, skip one part. Run bun run test -- apps/web/src/charts/backup.test.ts apps/web/src/charts/import-projects.test.ts apps/web/src/library/backup-projects.browser.test.tsx and bun test apps/api/tests/backup plus bun run typecheck. Review: lane (portable archives).
+
+#### Lane d brief
+
+Implement the bulk action contract in charts/bulk-actions.ts through library-actions.ts. Only library-actions.ts directly writes project or chart metadata in web, and announces project changes via announceProjectsChanged(location). Add optional projectId to createChart, preserving standalone calls. Wrap project CRUD, deletion with keep or trash and Undo in project-actions.ts. Move existing charts without the edit lock or body reads. Check lock for soft delete and skip locked names with the proposal's notice. Target permanent deletion via only restricted to confirmed ids, no purge of live rows. Report one result covering successes and failures by title, one Undo for successful changes only, including restoration to their previous groups. Leave newer changes alone when undoing stale work. Never lose charts on partial failure. Test malformed destinations, real locks, move, restore, trash, partial results and deletion undo. Mutations: apply delete lock to move, drop a previous project in Undo, purge unselected rows. Run bun run test -- apps/web/src/charts/library-actions.test.ts apps/web/src/charts/bulk-actions apps/web/src/charts/project-actions and bun run typecheck.
+
+Inline: wire the catalogue SSE event to BroadcastChannel without causing an editor body reload. Extend the shared contract to the authenticated production store and both HTTP variants. Keep project id out of the serialized chart. Exercise routes and stream before tagging.
 
 ### Phase 3: Work in the library and return from the editor
 Depends on: phase 2
@@ -73,5 +94,8 @@ Inline: Astra owns the workspace layout, rows, windowing, selection, drag, rail,
 
 - Proposal and canvas already reviewed on December 19. Use mirrored boards. User authorized commit, merge to main, cleanup and push once browser and Docker are production ready.
 - T3 creates isolated worktrees and assigns branch names. Lanes integrate the scaffold commit before implementation. Testing rules put regression cases with the feature. Baseline screenshots under /tmp/os32 at 1024, 1280, 1376 and 1440.
+
+- Baseline gate stopped after 343 seconds with exactly one host-dependent failure. Pin the healthy-disk fixture at 37% as the existing warning fixture pins 95%, verified all eight System checks.
+- The MCP operations are named create_chart, duplicate_chart and list_charts. User requested support for agent organization. Add dedicated management and move tools, keeping charts on project deletion.
 
 ## Follow-ups

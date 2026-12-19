@@ -16,6 +16,7 @@ import {
   StoreUnavailableError,
 } from '@openstudio/library/errors';
 import { type StoreLocation, served } from '@openstudio/library/location';
+import { ProjectError } from '@openstudio/library/projects';
 import { ChartLockedError } from './library-actions';
 import { storeWords } from './store-words';
 
@@ -35,6 +36,7 @@ export function libraryFailureDetail(cause: unknown, location: StoreLocation): s
   if (cause instanceof StoreUnavailableError) return words.libraryFailed;
   if (cause instanceof StaleWriteError) return words.libraryConflict;
   if (cause instanceof ChartNotFoundError) return words.libraryMissing;
+  if (cause instanceof ProjectError) return cause.message;
   if (cause instanceof ChartLockedError) return cause.message;
   if (cause instanceof ProjectFormatError || cause instanceof ImportRefusedError)
     return cause.message;

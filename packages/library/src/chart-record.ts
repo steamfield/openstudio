@@ -5,6 +5,7 @@ import { isPendingData } from '@openstudio/core/pending-data';
 import { type StudioProject, savedFormatVersion, serializeProject } from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { chartTheme } from '@openstudio/core/theme/chart-theme';
+import { searchFields } from './search-fields';
 import { thumbnailFor } from './thumbnail';
 import type { ChartMeta } from './types';
 
@@ -37,6 +38,7 @@ export function recordFor(
     bytes: new TextEncoder().encode(serializeProject(project)).length,
     formatVersion: savedFormatVersion(project),
     status: 'ok',
+    search: searchFields(project),
     themeId: chartTheme(project).ref?.id,
     ...(isPendingData(project) && { pendingData: true }),
   };

@@ -41,6 +41,7 @@ export const errorTable = {
   theme_asset_missing: { status: 404, message: 'Theme font asset not found.' },
   theme_not_allowed: { status: 409, message: 'This theme cannot be changed.' },
   stale_theme: { status: 412, message: 'This theme has changed.' },
+  invalid_project: { status: 422, message: 'Check the project details.' },
   invalid_theme: { status: 422, message: 'This theme cannot be read.' },
   not_found: { status: 404, message: 'Resource not found.' },
   backup_running: { status: 409, message: 'A backup is already running. Wait for it to finish.' },

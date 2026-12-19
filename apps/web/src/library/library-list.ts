@@ -20,16 +20,6 @@ const WEEK = 7 * DAY;
 const RELATIVE = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 const CALENDAR = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
 
-/** Whether the chart title matches the search. */
-export function matchesSearch(meta: ChartMeta, search: string): boolean {
-  return meta.title.toLowerCase().includes(search.trim().toLowerCase());
-}
-
-/** The charts shown for the current search. */
-export function visibleCharts(charts: ChartMeta[], search: string): ChartMeta[] {
-  return charts.filter((chart) => matchesSearch(chart, search));
-}
-
 /** The chart and damaged-file counts shown above the rows. */
 export function countLine(charts: ChartMeta[]): string {
   const count = charts.length;

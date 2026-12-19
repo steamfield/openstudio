@@ -16,7 +16,8 @@ import { ChartRow } from './ChartRow';
 import { DamagedRow } from './DamagedRow';
 import { FolderProblemsNotice } from './FolderProblemsNotice';
 import { LibraryTopBar } from './LibraryTopBar';
-import { countLine, namesPeople, visibleCharts } from './library-list';
+import { countLine, namesPeople } from './library-list';
+import { queryLibrary } from './query';
 import { RecentAdditionNotice } from './RecentAdditionNotice';
 import { RenameDialog, RenameDialogStatus } from './RenameDialog';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
@@ -29,7 +30,7 @@ import { useRecentLibraryAddition } from './useRecentLibraryAddition';
 /** Lists charts stored in this browser and lets the author manage them. */
 export function LibraryScreen() {
   const { store, unavailableReason, migrationProblem, location: storeLocation } = useChartStore();
-  const { charts, loadFailed, refresh } = useLibraryCharts(store);
+  const { charts, loadFailed, refresh, indexing, indexFailed } = useLibraryCharts(store);
   const actions = useLibraryActions(store, refresh);
   const backup = useLibraryBackup(store, refresh);
   const recent = useRecentLibraryAddition(store);
@@ -109,6 +110,17 @@ export function LibraryScreen() {
             filter={filter}
           />
         )}
+        {indexing && (
+          <p className="type-caption text-muted">
+            Reading older charts so search can cover their notes and columns: {indexing.done} of{' '}
+            {indexing.total} done. Titles are already searchable.
+          </p>
+        )}
+        {indexFailed && (
+          <p className="type-caption text-warning">
+            Some older charts are searchable by title only. Reload to try again.
+          </p>
+        )}
         {actions.renaming && (
           <RenameDialogStatus.Provider value={actions.renameStatus}>
             <RenameDialog
@@ -160,28 +172,31 @@ interface ChartListProps {
 
 function ChartList({ charts, actions, shortIds, recent, filter }: ChartListProps) {
   const [search, setSearch] = useState('');
-  const matching = visibleCharts(charts, search);
-  const visible = filter ? matching.filter(({ id }) => filter.ids.includes(id)) : matching;
+  const matching = queryLibrary(charts, [], { place: 'all', search, now: Date.now() });
+  const visible = filter ? matching.filter(({ chart }) => filter.ids.includes(chart.id)) : matching;
   const attributed = namesPeople(charts);
   return (
     <>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <div className="w-full max-w-80 sm:w-80">
           <TextField
-            label="Search by title"
-            placeholder="Search by title"
+            label="Search charts"
+            placeholder="Search titles, notes, sources and columns"
             value={search}
             onChange={setSearch}
           />
         </div>
         <p className="type-caption ml-auto text-muted">
-          {charts.length && visible.length === 0 ? 'No matching charts' : countLine(visible)}
+          {charts.length && visible.length === 0
+            ? 'No matching charts'
+            : countLine(visible.map((row) => row.chart))}
         </p>
       </div>
       <ul aria-label="Charts" className="border-t border-line-strong">
-        {visible.map((meta) =>
+        {visible.map(({ chart: meta, match }) =>
           meta.status === 'ok' ? (
             <ChartRow
+              match={match}
               key={meta.id}
               meta={meta}
               attributed={attributed}

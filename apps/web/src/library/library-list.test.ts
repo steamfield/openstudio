@@ -1,15 +1,8 @@
 /** Verifies chart filtering and library row captions. */
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { expect, it } from 'vitest';
-import {
-  countLine,
-  createdLabel,
-  editedLabel,
-  matchesSearch,
-  namesPeople,
-  rowEditedLabel,
-  visibleCharts,
-} from './library-list';
+import { countLine, createdLabel, editedLabel, namesPeople, rowEditedLabel } from './library-list';
+import { queryLibrary } from './query';
 
 const charts = [
   chartFixture('annual', { title: 'Annual Revenue' }).meta,
@@ -18,14 +11,18 @@ const charts = [
   chartFixture('rain', { title: 'Monthly Rainfall' }).meta,
   chartFixture('ward', { title: 'Council votes by ward' }).meta,
   chartFixture('broken', { title: 'Damaged chart', status: 'damaged' }).meta,
-];
+].map(({ search: _search, ...meta }) => meta);
 
 it('matches titles case-insensitively and trims search whitespace', () => {
-  expect(matchesSearch(charts[0], '  rEVENuE  ')).toBe(true);
-  expect(matchesSearch(charts[1], '  rEVENuE  ')).toBe(false);
-  expect(visibleCharts(charts, '  rEVENuE  ')).toEqual([charts[0]]);
-  expect(visibleCharts(charts, '  ')).toEqual(charts);
-  expect(visibleCharts(charts, 'no title matches')).toEqual([]);
+  const visibleCharts = (search: string) =>
+    queryLibrary(charts, [], { place: 'all', search, now: 100 }).map((row) => row.chart);
+  expect(visibleCharts('  rEVENuE  ')).toEqual([charts[0]]);
+  expect(
+    visibleCharts('  ')
+      .map((row) => row.id)
+      .sort(),
+  ).toEqual(['annual', 'broken', 'prices', 'rain', 'sales', 'ward']);
+  expect(visibleCharts('no title matches')).toEqual([]);
 });
 
 it.each([

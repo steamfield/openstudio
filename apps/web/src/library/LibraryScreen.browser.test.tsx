@@ -110,7 +110,7 @@ test('search narrows six charts to the one matching title', async () => {
   await expect.element(studio.getByText('6 charts', { exact: true })).toBeVisible();
   for (const title of [SAMPLE_TITLE, ...titles])
     await expect.element(chart(studio, title)).toBeVisible();
-  await studio.getByRole('textbox', { name: 'Search by title', exact: true }).fill('  rAINfALL ');
+  await studio.getByRole('textbox', { name: 'Search charts', exact: true }).fill('  rAINfALL ');
   await expect.element(studio.getByText('1 chart', { exact: true })).toBeVisible();
   await expect.element(chart(studio, 'Monthly Rainfall')).toBeVisible();
   for (const title of [SAMPLE_TITLE, ...titles.filter((value) => value !== 'Monthly Rainfall')]) {
@@ -393,3 +393,19 @@ test.each([undefined, 'local'] as const)(
       .not.toBeInTheDocument();
   },
 );
+
+test('a search by notes explains why the chart matched', async () => {
+  const studio = await renderStudio({
+    hash: '#/',
+    charts: [chartProject('line', { title: 'Transit' })],
+  });
+  await studio.getByRole('textbox', { name: 'Search charts', exact: true }).fill('fiscal-year');
+  await expect.poll(() => chartLinkNames(studio)).toEqual([SAMPLE_TITLE]);
+  await expect
+    .element(
+      studio.getByText('Notes: Rounded example data; fiscal-year reporting periods differ.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+});

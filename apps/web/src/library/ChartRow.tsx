@@ -4,6 +4,7 @@ import type { ChartMeta } from '@openstudio/library/types';
 import { Badge, Button, Menu } from '../ui';
 import { ChartThumb } from './ChartThumb';
 import { createdLabel, libraryChartHash, rowEditedLabel } from './library-list';
+import type { LibraryMatch } from './query';
 import { distinctTitle } from './title-collisions';
 
 const RECENT_BADGES = { duplicated: 'Just duplicated', imported: 'Just imported' } as const;
@@ -11,6 +12,7 @@ const RECENT_BADGES = { duplicated: 'Just duplicated', imported: 'Just imported'
 /** The metadata and actions of one readable chart. */
 export interface ChartRowProps {
   meta: ChartMeta;
+  match?: LibraryMatch['match'];
   /** Whether any chart in the library names a person; every row then uses the attribution columns. */
   attributed: boolean;
   /** The short id shown after the title when another chart shows the same title. */
@@ -28,6 +30,7 @@ export interface ChartRowProps {
 /** Shows one readable chart and its actions. */
 export function ChartRow({
   meta,
+  match,
   attributed,
   shortId,
   recent,
@@ -67,7 +70,7 @@ export function ChartRow({
           {shortId && <span className="type-data shrink-0 text-muted"> · ID {shortId}</span>}
         </a>
         <span className="type-caption flex flex-wrap items-center gap-x-3 text-muted">
-          {meta.typeLabel}
+          {match && match.field !== 'Title' ? `${match.field}: ${match.text}` : meta.typeLabel}
           {meta.pendingData && <Badge>Waiting for data</Badge>}
           {recent && <Badge>{RECENT_BADGES[recent]}</Badge>}
         </span>

@@ -12,6 +12,7 @@ import {
   StoreFullError,
   StoreUnavailableError,
 } from './errors';
+import { ProjectError } from './projects';
 import {
   StaleThemeError,
   ThemeAssetMissingError,
@@ -27,6 +28,7 @@ export type WireCode =
   | 'stale_theme'
   | 'theme_not_allowed'
   | 'theme_asset_missing'
+  | 'invalid_project'
   | 'invalid_theme'
   | 'invalid_assistant'
   | 'not_found'
@@ -49,6 +51,8 @@ export type WireError = {
 
 /** Maps expected store failures to the shared HTTP error envelope. */
 export function statusFor(error: unknown, request: { conditional: boolean }): WireError | null {
+  if (error instanceof ProjectError)
+    return { status: 422, code: 'invalid_project', message: error.message };
   if (error instanceof AssistantRecordError)
     return { status: 400, code: 'invalid_assistant', message: error.message };
   if (error instanceof ForbiddenError)
@@ -102,7 +106,7 @@ function isChartMeta(value: unknown): value is ChartMeta {
     ) &&
     (value.formatVersion === null || typeof value.formatVersion === 'number') &&
     (value.status === 'ok' || value.status === 'damaged' || value.status === 'newer') &&
-    ['statusReason', 'thumbnail', 'themeId'].every(
+    ['statusReason', 'thumbnail', 'themeId', 'projectId'].every(
       (key) => value[key] === undefined || typeof value[key] === 'string',
     ) &&
     (value.pendingData === undefined || typeof value.pendingData === 'boolean') &&
@@ -168,6 +172,8 @@ export function errorFor(status: number, body: unknown): Error {
     return new ThemeAssetMissingError(error.assetIds, options);
   if (status === 409 && error.code === 'theme_not_allowed')
     return new ThemeNotAllowedError(error.message, options);
+  if (status === 422 && error.code === 'invalid_project')
+    return new ProjectError(error.message, options);
   if (status === 422 && error.code === 'invalid_theme')
     return new ThemeFormatError(error.message, options);
   if (status === 413 && error.code === 'payload_too_large')

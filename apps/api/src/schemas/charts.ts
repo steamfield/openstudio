@@ -25,6 +25,16 @@ export const ChartMetaSchema = z
     statusReason: z.string().optional(),
     thumbnail: z.string().optional(),
     themeId: z.string().optional(),
+    projectId: z.string().optional(),
+    search: z
+      .object({
+        description: z.string(),
+        notes: z.string(),
+        source: z.string(),
+        byline: z.string(),
+        columns: z.array(z.string()),
+      })
+      .optional(),
     pendingData: z.boolean().optional(),
     deletedAt: z.number().optional(),
   })

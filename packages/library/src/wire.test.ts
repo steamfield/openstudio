@@ -15,6 +15,7 @@ import {
   StoreUnavailableError,
 } from './errors';
 import { createHttpStore } from './http-store';
+import { ProjectError } from './projects';
 import {
   StaleThemeError,
   ThemeAssetMissingError,
@@ -66,6 +67,7 @@ describe('store failures on the wire', () => {
       false,
       { status: 404, code: 'theme_asset_missing', assetIds: ['font-a', 'font-b'] },
     ],
+    [new ProjectError('Enter a project name.'), false, { status: 422, code: 'invalid_project' }],
     [new ThemeNotAllowedError(), false, { status: 409, code: 'theme_not_allowed' }],
     [new ThemeFormatError('The theme is invalid.'), false, { status: 422, code: 'invalid_theme' }],
     [

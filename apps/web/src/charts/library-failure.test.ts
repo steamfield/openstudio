@@ -11,6 +11,7 @@ import {
   StoreUnavailableError,
 } from '@openstudio/library/errors';
 import type { StoreLocation } from '@openstudio/library/location';
+import { ProjectError } from '@openstudio/library/projects';
 import { expect, it } from 'vitest';
 import { ChartLockedError } from './library-actions';
 import { libraryFailureDetail } from './library-failure';
@@ -50,6 +51,7 @@ it.each([
         new StoreUnavailableError('raw unavailable'),
         new StoreFolderChangedError(),
         new ChartLockedError('This chart is open in another tab. Close it there first.'),
+        new ProjectError('Enter a project name.'),
         new ProjectFormatError('Choose a supported project.'),
         new ImportRefusedError('Choose a smaller project.'),
         new Error('private error'),
@@ -68,6 +70,7 @@ it.each([
         : 'Chart storage is not working. Reload the page and try again.',
       'OpenStudio is now serving another folder. Reload the page.',
       'This chart is open in another tab. Close it there first.',
+      'Enter a project name.',
       'Choose a supported project.',
       'Choose a smaller project.',
       ...Array(5).fill('Reload the page and try again.'),
