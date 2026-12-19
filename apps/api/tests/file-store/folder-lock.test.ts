@@ -95,17 +95,36 @@ test('eight starters taking over a dead-pid lock leave exactly one owner', async
     JSON.stringify({ pid: 99, hostname: options.hostname }),
   );
   const path = join(folder, '.openstudio/lock');
+  // Force the interleaving that lets a late reclaimer displace a fresh owner: every starter
+  // reads the dead owner's lock before anyone moves it, then only the first starter may move
+  // or remove the lock path until a new owner has claimed it.
+  const staleRead = Promise.withResolvers<void>();
   const claimed = Promise.withResolvers<void>();
-  let unlinks = 0;
+  let staleReads = 0;
+  let moves = 0;
+  const lockPath = (target: unknown) => String(target) === path;
+  const afterFirstMove = async () => {
+    if (++moves > 1) await claimed.promise;
+  };
   const seam = {
     ...fs,
+    readFile: (async (...args: Parameters<typeof fs.readFile>) => {
+      const text = await fs.readFile(...args);
+      if (lockPath(args[0]) && String(text).includes('"pid":99') && ++staleReads === 8)
+        staleRead.resolve();
+      if (lockPath(args[0])) await staleRead.promise;
+      return text;
+    }) as typeof fs.readFile,
     async link(from: Parameters<typeof fs.link>[0], to: Parameters<typeof fs.link>[1]) {
       await fs.link(from, to);
-      if (String(to) === path) claimed.resolve();
+      if (lockPath(to)) claimed.resolve();
+    },
+    async rename(from: Parameters<typeof fs.rename>[0], to: Parameters<typeof fs.rename>[1]) {
+      if (lockPath(from)) await afterFirstMove();
+      await fs.rename(from, to);
     },
     async unlink(target: Parameters<typeof fs.unlink>[0]) {
-      // A late stale reclaimer must not unlink the newly published owner's lock.
-      if (String(target) === path && ++unlinks > 1) await claimed.promise;
+      if (lockPath(target)) await afterFirstMove();
       await fs.unlink(target);
     },
   };
@@ -180,22 +199,43 @@ for (const text of ['', '{"pid":101']) {
   });
 }
 
-test('a reclaim that moved a newer owner restores its bytes and refuses instead of stealing the lock', async () => {
+test('a newer owner that replaces the stale lock after it was read keeps its bytes and refuses the starter', async () => {
   const folder = await temp();
   const path = join(folder, '.openstudio/lock');
   const original = JSON.stringify({ pid: 99, hostname: options.hostname });
   const owner = JSON.stringify({ pid: 101, hostname: options.hostname });
   await writeFile(path, original);
+  let replaced = false;
   const seam = {
     ...fs,
-    async rename(from: Parameters<typeof fs.rename>[0], to: Parameters<typeof fs.rename>[1]) {
-      await writeFile(path, owner);
-      await fs.rename(from, to);
-    },
+    readFile: (async (...args: Parameters<typeof fs.readFile>) => {
+      const text = await fs.readFile(...args);
+      // Another starter reclaims the dead lock and claims it just after this starter read it.
+      if (String(args[0]) === path && !replaced) {
+        replaced = true;
+        await writeFile(path, owner);
+      }
+      return text;
+    }) as typeof fs.readFile,
   };
   await expect(takeFolderLock(folder, { ...options, fs: seam })).rejects.toEqual(
     new FolderLockedError(101),
   );
   expect(await readFile(path, 'utf8')).toBe(owner);
+  expect(await readdir(join(folder, '.openstudio'))).toEqual(['lock']);
+});
+
+test('a reclaim guard left by a starter that died is cleared after two seconds', async () => {
+  const folder = await temp();
+  const path = join(folder, '.openstudio/lock');
+  await writeFile(path, JSON.stringify({ pid: 99, hostname: options.hostname }));
+  await writeFile(`${path}.reclaim`, JSON.stringify({ pid: 99, hostname: options.hostname }));
+  const stat = await fs.lstat(`${path}.reclaim`);
+  const lock = await takeFolderLock(folder, { ...options, now: () => stat.mtimeMs + 2000 });
+  locks.push(lock);
+  expect(JSON.parse(await readFile(path, 'utf8'))).toEqual({
+    pid: options.pid,
+    hostname: options.hostname,
+  });
   expect(await readdir(join(folder, '.openstudio'))).toEqual(['lock']);
 });

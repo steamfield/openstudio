@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import * as nodeFs from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { hasCode } from './io';
 
@@ -85,7 +86,7 @@ export async function takeFolderLock(folder: string, options: LockOptions): Prom
     if (options.refuseForeignHost) refuseForeignLock(folder, existing.value, options.hostname);
     if (existing.young || liveLock(existing.value, options))
       throw new FolderLockedError(lockPid(existing.value, existing.text));
-    await reclaimLock(path, existing.text, fs);
+    await reclaimLock(path, existing.text, fs, now);
   }
   return {
     async release() {
@@ -172,24 +173,49 @@ async function claimLock(path: string, text: string, fs: FolderLockFs): Promise<
   }
 }
 
-async function reclaimLock(path: string, staleText: string, fs: FolderLockFs): Promise<void> {
-  const moved = `${path}.stale-${randomUUID()}`;
+/**
+ * Removes a stale lock only while holding the reclaim guard, and only if the lock still holds the
+ * stale text. A starter that read the stale lock earlier can be arbitrarily late, so moving or
+ * removing the path without the guard could displace an owner that claimed it in the meantime.
+ */
+async function reclaimLock(
+  path: string,
+  staleText: string,
+  fs: FolderLockFs,
+  now: () => number,
+): Promise<void> {
+  const guard = `${path}.reclaim`;
   try {
-    await fs.rename(path, moved);
+    await claimLock(guard, staleText, fs);
+  } catch (error) {
+    if (!hasCode(error, 'EEXIST')) throw error;
+    await waitForGuard(guard, fs, now);
+    return;
+  }
+  try {
+    let text: string;
+    try {
+      text = await fs.readFile(path, 'utf8');
+    } catch (error) {
+      if (hasCode(error, 'ENOENT')) return;
+      throw error;
+    }
+    if (text === staleText) await removeLock(path, fs);
+  } finally {
+    await removeLock(guard, fs);
+  }
+}
+
+/** Waits briefly for another reclaimer, clearing a guard left by a process that died holding it. */
+async function waitForGuard(guard: string, fs: FolderLockFs, now: () => number): Promise<void> {
+  try {
+    if (now() - (await fs.lstat(guard)).mtimeMs >= 2000) {
+      await removeLock(guard, fs);
+      return;
+    }
   } catch (error) {
     if (hasCode(error, 'ENOENT')) return;
     throw error;
   }
-  try {
-    const text = await fs.readFile(moved, 'utf8');
-    if (text === staleText) return;
-    try {
-      await publish(moved, path, text, fs);
-    } catch (error) {
-      if (!hasCode(error, 'EEXIST')) throw error;
-    }
-    throw new FolderLockedError(lockPid(null, text));
-  } finally {
-    await removeLock(moved, fs);
-  }
+  await setTimeout(10);
 }
