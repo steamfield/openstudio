@@ -295,3 +295,26 @@ test.each(eras)('%s change_chart keeps a filed chart in its project', async (era
     await client.close();
   }
 });
+
+test.each([false, true])(
+  'duplicate_chart inherits only an active project (archived=%s)',
+  async (archived) => {
+    const { client, store } = await mcpClient({ era: 'modern', newId: () => 'copy-1' });
+    try {
+      const group = await store.projects.create({ name: 'Budget' });
+      await store.put(chartFixture('source'));
+      await store.projects.move('source', group.id);
+      if (archived) await store.projects.update(group.id, { archived });
+      await client.callTool({
+        name: 'duplicate_chart',
+        arguments: { id: 'source', revision: 1, image: false },
+      });
+      expect((await store.list()).map((c) => [c.id, c.projectId]).sort()).toEqual([
+        ['copy-1', archived ? undefined : group.id],
+        ['source', group.id],
+      ]);
+    } finally {
+      await client.close();
+    }
+  },
+);

@@ -234,7 +234,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'duplicate_chart',
     description:
-      "Save a copy of a chart under a new ID, exactly as it was at the revision read_chart returned, optionally applying operation calls to the copy only; the source chart and the open editor stay as they are. Returns both charts' IDs, revisions and editor links. The copy is taken when the call reads the source, so later edits to the source are not in it; if a call's outcome is unclear, check list_charts for the copy before duplicating again.",
+      "Save a copy of a chart under a new ID, exactly as it was at the revision read_chart returned, optionally applying operation calls to the copy only; the source chart and the open editor stay as they are. Returns both charts' IDs, revisions and editor links. Without a project name, the copy stays in the source’s active project. The copy is taken when the call reads the source, so later edits to the source are not in it; if a call's outcome is unclear, check list_charts for the copy before duplicating again.",
     inputSchema: z.strictObject({
       id: z.string().describe('The source chart ID from list_charts or read_chart.'),
       revision: z
@@ -330,7 +330,14 @@ export const MCP_TOOLS: readonly McpTool[] = [
     name: 'list_projects',
     description:
       'List the projects that group charts in the library, with each id, name, note, whether it is archived and how many live charts it holds. Use it to choose where to file a chart or which project to list with list_charts.',
-    inputSchema: z.strictObject({}),
+    inputSchema: z.strictObject({
+      offset: z
+        .number()
+        .int()
+        .nonnegative()
+        .optional()
+        .describe('Number of projects to skip, from the previous page.'),
+    }),
     handler: listProjects,
   },
   {

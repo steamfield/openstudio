@@ -12,8 +12,8 @@ import { refusalText } from './project-filing';
 import { agentInput, textResult } from './results';
 import type { ToolContext } from './run';
 
-/** The most projects one listing names, keeping the result inside the report budget. */
-const LISTED_PROJECTS = 100;
+/** Reserve space for the page summary and next offset within a 6,000-character response. */
+const PROJECT_PAGE_CHARS = 5900;
 
 /** Arguments after the tool's strict schema has accepted them. */
 type Args = Record<string, unknown>;
@@ -49,19 +49,29 @@ async function projectById(context: ToolContext, id: string): Promise<LibraryPro
 }
 
 /** Lists every project with its id, note, archive state and count of live charts. */
-export async function listProjects(_input: unknown, context: ToolContext): Promise<CallToolResult> {
+export async function listProjects(input: unknown, context: ToolContext): Promise<CallToolResult> {
   const [projects, charts] = await Promise.all([
     context.store.projects.list(),
     context.store.list(),
   ]);
   if (!projects.length) return textResult('No projects yet. Make one with create_project.');
   const counts = liveCounts(charts);
+  const { offset = 0 } = input as { offset?: number };
+  const lines: string[] = [];
+  let size = 0;
+  for (const project of projects.slice(offset)) {
+    const line = projectLine(project, counts.get(project.id) ?? 0);
+    if (size + line.length + 2 > PROJECT_PAGE_CHARS) break;
+    lines.push(line);
+    size += line.length + 2;
+  }
+  const next = offset + lines.length;
   return textResult(
     plural(projects.length, 'project'),
-    ...projects
-      .slice(0, LISTED_PROJECTS)
-      .map((project) => projectLine(project, counts.get(project.id) ?? 0)),
-    projects.length > LISTED_PROJECTS ? `and ${projects.length - LISTED_PROJECTS} more.` : '',
+    ...lines,
+    next < projects.length
+      ? `${projects.length - next} more. Call list_projects with offset ${next}.`
+      : '',
   );
 }
 

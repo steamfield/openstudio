@@ -15,6 +15,7 @@ import { type OperationCall, OperationInputError } from '@openstudio/core/operat
 import type { StudioProject } from '@openstudio/core/project';
 import { isChartId } from '@openstudio/library/chart-id';
 import { StaleWriteError } from '@openstudio/library/errors';
+import type { LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta } from '@openstudio/library/types';
 import { stdSerializers } from 'pino';
 import { type AppliedChange, applyCalls, readCalls } from './change-tools';
@@ -108,9 +109,14 @@ export async function duplicateChart(
   try {
     const { id, revision, image, project, calls } = duplicateInput(input);
     if (!Array.isArray(calls)) return operationFailure(calls, context.logger);
-    const destination =
-      project === undefined ? undefined : await resolveDestination(context, project);
     const source = await readInspection(context, { id, revision });
+    const original = source.record.meta.projectId;
+    let destination: LibraryProject | undefined;
+    if (project !== undefined) destination = await resolveDestination(context, project);
+    else if (original)
+      destination = (await context.store.projects.list()).find(
+        (group) => group.id === original && !group.archived,
+      );
     const applied = await applyCalls(source.project, calls, context);
     if (!applied.ok) return operationFailure(applied.failure, context.logger, applied.call);
     const saved = await saveCopy(context, applied.project, applied.changes);

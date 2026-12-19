@@ -326,3 +326,28 @@ test.each([
     await client.close();
   }
 });
+
+test('a large project catalogue is readable in full across bounded pages', async () => {
+  const { client, store } = await mcpClient({ era: 'modern' });
+  try {
+    const lines: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const name = String(i) + 'n'.repeat(119);
+      const note = 'a'.repeat(500);
+      const id = await project(store, name, note);
+      lines.push(`${id}  "${name}"  0 charts\n  Note: ${note}`);
+    }
+    const first = await client.callTool({ name: 'list_projects', arguments: {} });
+    expect(clean(first)).toEqual(
+      text(
+        ['10 projects', ...lines.slice(0, 8), '2 more. Call list_projects with offset 8.'].join(
+          '\n\n',
+        ),
+      ),
+    );
+    const rest = await client.callTool({ name: 'list_projects', arguments: { offset: 8 } });
+    expect(clean(rest)).toEqual(text(['10 projects', ...lines.slice(8)].join('\n\n')));
+  } finally {
+    await client.close();
+  }
+});
