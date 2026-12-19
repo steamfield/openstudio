@@ -211,12 +211,11 @@ test('the 0.1.0 chart survives an accounts upgrade without revision or author ch
   // The thumbnail is drawn by the OpenChart the 0.1.0 image shipped, which this build's need not
   // match; the upgrade below must hand it back unchanged. 0.1.0 knows only its own Clarity
   // snapshot, so it names no theme for a chart drawn in this build's Clarity.
-  const { themeId: _themeId, ...derived } = deriveMeta(
-    'upgrade-chart',
-    pretty,
-    null,
-    meta.updatedAt,
-  );
+  const {
+    themeId: _themeId,
+    search: _search,
+    ...derived
+  } = deriveMeta('upgrade-chart', pretty, null, meta.updatedAt);
   expect([saved.status, meta]).toEqual([
     200,
     {
@@ -228,17 +227,29 @@ test('the 0.1.0 chart survives an accounts upgrade without revision or author ch
   const before = await old.send('/_studio/v1/charts', { headers: { 'x-openstudio-token': token } });
   expect(before.status).toBe(200);
   const inventory = await before.json();
+  // Both 0.1.0's starter and the extra revenue chart gain searchable fields on open.
+  const search = {
+    description: 'Annual revenue, 2019–2024 · $ billions',
+    notes: 'Rounded example data; fiscal-year reporting periods differ.',
+    source: 'Source: Company annual reports (SEC 10-K filings)',
+    byline: '',
+    columns: ['year', 'revenue', 'company'],
+  };
+  const indexed = {
+    ...inventory,
+    charts: inventory.charts.map((chart: object) => ({ ...chart, search })),
+  };
   await containers.docker('stop', old.name);
   const upgraded = await run({ folder: old.folder });
   await containers.healthy(upgraded.name);
   const cookie = await setup(upgraded);
   const listed = await upgraded.send('/_studio/v1/charts', { headers: { cookie } });
-  expect([listed.status, await listed.json()]).toEqual([200, inventory]);
+  expect([listed.status, await listed.json()]).toEqual([200, indexed]);
   const read = await upgraded.send('/_studio/v1/charts/upgrade-chart', { headers: { cookie } });
   expect([read.status, read.headers.get('etag'), await read.json()]).toEqual([
     200,
     '"1"',
-    { meta, body: pretty },
+    { meta: { ...meta, search }, body: pretty },
   ]);
   await containers.docker('restart', upgraded.name);
   await containers.healthy(upgraded.name);

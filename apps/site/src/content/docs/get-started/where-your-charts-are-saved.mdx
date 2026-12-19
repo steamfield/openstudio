@@ -42,17 +42,17 @@ Open a chart. Select its name in the top bar to open the document menu, then pre
 
 ## Back up all your charts
 
-Choose **Back to all charts** from the document menu. Press **Back up all** to download `openstudio-backup-<date>.zip`.
+Click **OpenStudio** to return to the library. Press **Back up all** in the sidebar to download `openstudio-backup-<date>.zip`.
 
 ![Step 3: Press Back up all beside Import projects to download a backup zip.](../../../assets/docs-captures/where-your-charts-are-saved/03-back-up-all.png)
 
-Each chart is a project file inside the zip. A separate `projects.json` file keeps your project names, notes and filing together. Your own themes go in a `themes/` folder. A damaged chart, or one from a newer OpenStudio, is kept as its original text in a `.raw.json` file. Deleted charts are left out. Backups split at 500 files or 100 MB of uncompressed contents, including saved themes. The extra zips have names ending in `-part-2.zip` and onward.
+Each chart is a project file inside the zip. If you have projects, a separate `projects.json` file keeps their names, notes and filing together. Your own themes go in a `themes/` folder. A damaged chart, or one from a newer OpenStudio, is kept as its original text in a `.raw.json` file. Deleted charts are left out. Backups split at 500 files or 100 MB of uncompressed contents, including saved themes. The extra zips have names ending in `-part-2.zip` and onward.
 
 Keep backups outside the browser, for example in your usual backed-up documents folder. Back up again after making changes you need to keep.
 
 ## Restore or move your charts
 
-At the destination address, open **All charts** and press **Import projects**. Select all parts of a split backup together to keep each project together. Choose your backup zip or individual `.studio.json` or `.json` files. Each imported project becomes a new chart, so existing charts stay in place. Use **Just imported** to find the new charts. If some files failed, review the errors before discarding your backup.
+At the destination address, open **All charts** and press **Import projects**. Choose a backup zip or individual `.studio.json` or `.json` files. For a split backup, select all parts in one import to keep each project together. Each chart comes back as a new copy. When a project name is already taken, the imported project gets a number after its name. Use **Just imported** to find the new charts. If some files failed, review the errors before discarding your backup.
 
 | Import limit | Value |
 | --- | --- |

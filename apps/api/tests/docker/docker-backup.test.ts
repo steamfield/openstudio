@@ -135,8 +135,29 @@ test('container exec backs up as caller uid and a second mount restores Ada and 
       themeId: 'clarity',
       status: 'ok',
       formatVersion: 2,
+      search: {
+        description: 'Annual revenue, 2019–2024 · $ billions',
+        notes: 'Rounded example data; fiscal-year reporting periods differ.',
+        source: 'Source: Company annual reports (SEC 10-K filings)',
+        byline: '',
+        columns: ['year', 'revenue', 'company'],
+      },
     },
   ]);
+  const json = { ...headers, 'content-type': 'application/json' };
+  const created = await running.request('/_studio/v1/projects', {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ name: 'Economy', note: 'Sunday edition' }),
+  });
+  expect(created.status).toBe(201);
+  const project = await created.json();
+  const moved = await running.request('/_studio/v1/charts/one/project', {
+    method: 'PUT',
+    headers: json,
+    body: JSON.stringify({ projectId: project.id }),
+  });
+  expect(moved.status).toBe(204);
   const result = await containers.docker(
     'exec',
     running.name,
@@ -149,7 +170,7 @@ test('container exec backs up as caller uid and a second mount restores Ada and 
   expect(names).toEqual([expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z$/)]);
   const name = names[0];
   expect(result).toBe(
-    `Backed up 2 charts to /data/backups/${name}\nRestore it with: openstudio restore /data/backups/${name} <empty folder>\n`,
+    `Backed up 1 chart to /data/backups/${name}\nRestore it with: openstudio restore /data/backups/${name} <empty folder>\n`,
   );
   expect((await stat(join(folder, 'backups', name))).uid).toBe(uid);
   const restored = await harness.temp();
@@ -175,12 +196,16 @@ test('container exec backs up as caller uid and a second mount restores Ada and 
   );
   expect(restore).toEqual({
     status: 0,
-    stdout: 'Restored 2 charts to /restored\nStart it with: openstudio local /restored\n',
+    stdout: 'Restored 1 chart to /restored\nStart it with: openstudio local /restored\n',
     stderr: '',
   });
   const restarted = await start(restored, uid, gid);
   const signedIn = await signIn(restarted.request);
   const listed = await restarted.request('/_studio/v1/charts', { headers: signedIn });
-  const expected = await running.request('/_studio/v1/charts', { headers });
-  expect([listed.status, await listed.json()]).toEqual([200, await expected.json()]);
+  const projects = await restarted.request('/_studio/v1/projects', { headers: signedIn });
+  expect([projects.status, await projects.json()]).toEqual([200, { projects: [project] }]);
+  expect([listed.status, await listed.json()]).toEqual([
+    200,
+    { charts: [{ ...meta, projectId: project.id }], misnamed: [] },
+  ]);
 }, 120_000);

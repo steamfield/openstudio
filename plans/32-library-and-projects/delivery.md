@@ -144,7 +144,9 @@ Migrate Playwright journeys in e2e/ that depend on the auto-seeded revenue chart
 - 3/a preserves existing revenue samples and the startup marker, shares intake, and creates a fresh example only on request. Keep the optional file-store seed callback, still used by the MCP development harness. Both first-run widths fit. The embedded intake avoids a second storage alert.
 - The CLI and backups now use explicit chart fixtures. Member UI tests exercise Created by me and prove members can restore but cannot purge. No-match Enter in the switcher leaves the search open.
 
+- Browser checks covered the populated workspace and first run at 1024, 1280 and 1440. A missing destination after save now leads to the saved chart in All charts with a warning. The empty project download keeps the note and no unrelated charts. The compact preview uses OpenChart's sparkline layout to fit the full plot. The first-run public-data action now also works without a query.
+- After integration, all 906 relevant browser and storage checks, 2,280 API tests and 31 release tests passed. MCP conformance matched the existing baseline. The signed-in UI protects permanent deletion and scopes Created by me. The 362 library and editor feedback checks include temporary storage with a single warning.
+
 ## Follow-ups
 
-- Verify project and selection zip download through the browser after wiring the new controls. Check missing chart notices and scope.
-- Confirm temporary storage shows exactly one warning in the full web run.
+None open at integration.
