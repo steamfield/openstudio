@@ -351,6 +351,8 @@ test.each(['modern', 'legacy'] as const)(
         compute_rows: description,
         check_chart: description,
         render_chart: description,
+        update_project: 'The project id from list_projects.',
+        delete_project: 'The project id from list_projects.',
       });
     } finally {
       await client.close();

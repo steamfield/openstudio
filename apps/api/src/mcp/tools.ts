@@ -27,6 +27,14 @@ import {
   renderInput,
 } from './inspect-tools';
 import { operationAreas, unknownAreaMessage } from './operation-areas';
+import { PROJECT_NAME_DESCRIPTION } from './project-filing';
+import {
+  createProject,
+  deleteProject,
+  listProjects,
+  moveCharts,
+  updateProject,
+} from './project-tools';
 import { cellProblem, KEYED_ROWS_MESSAGE } from './rows-csv';
 import type { McpTool } from './run';
 
@@ -166,8 +174,11 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'list_charts',
     description:
-      'List live charts in the folder, optionally matching their titles. Returns chart ids and metadata so you can choose a chart to read or edit.',
-    inputSchema: z.strictObject({ query: z.string().optional() }),
+      'List live charts in the folder, optionally matching their titles or narrowed to one project. Returns chart ids, metadata and the project each filed chart is in, so you can choose a chart to read, edit or move.',
+    inputSchema: z.strictObject({
+      query: z.string().optional(),
+      projectId: z.string().optional().describe('A project id from list_projects.'),
+    }),
     handler: listCharts,
   },
   {
@@ -200,6 +211,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
             'The boundary set a choropleth matches its places to or a symbol map draws on, even when it places points by coordinates; required for those two types, ignored for others.',
           ),
         title: z.string().optional(),
+        project: z.string().optional().describe(PROJECT_NAME_DESCRIPTION),
         image: z.boolean().optional(),
         open: z
           .boolean()
@@ -233,6 +245,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
       operations: operations
         .optional()
         .describe('Calls applied to the copy, as for change_chart. Omit for an exact copy.'),
+      project: z.string().optional().describe(PROJECT_NAME_DESCRIPTION),
       image: write.image,
     }),
     handler: duplicateChart,
@@ -312,5 +325,56 @@ export const MCP_TOOLS: readonly McpTool[] = [
       'Render a chart, table or map as PNG (default) or SVG, at a size preset or explicit dimensions in light or dark mode. Use PNG to judge the picture and SVG for exact inspection; PNG output always has a long edge of at most 1,568 px, including at explicit dimensions. For a settled sequence SVG supply id, revision and stepId, optionally with proposed operations to preview without saving.',
     inputSchema: renderInput,
     handler: renderChart,
+  },
+  {
+    name: 'list_projects',
+    description:
+      'List the projects that group charts in the library, with each id, name, note, whether it is archived and how many live charts it holds. Use it to choose where to file a chart or which project to list with list_charts.',
+    inputSchema: z.strictObject({}),
+    handler: listProjects,
+  },
+  {
+    name: 'create_project',
+    description:
+      'Create an empty project with a unique name and an optional note. Returns its id for move_charts and list_charts.',
+    inputSchema: z.strictObject({
+      name: z.string().describe('One line of up to 120 characters, unique ignoring case.'),
+      note: z.string().optional().describe('One line of up to 500 characters.'),
+    }),
+    handler: createProject,
+  },
+  {
+    name: 'update_project',
+    description:
+      'Rename a project, change its note, or archive or unarchive it. Omitted fields stay as they are; archiving keeps its charts filed but stops new charts being moved in.',
+    inputSchema: z.strictObject({
+      id: z.string().describe('The project id from list_projects.'),
+      name: z.string().optional(),
+      note: z.string().optional(),
+      archived: z.boolean().optional(),
+    }),
+    handler: updateProject,
+  },
+  {
+    name: 'delete_project',
+    description:
+      'Delete a project. Its charts stay in the library, unfiled; no chart is deleted or changed.',
+    inputSchema: z.strictObject({
+      id: z.string().describe('The project id from list_projects.'),
+    }),
+    handler: deleteProject,
+  },
+  {
+    name: 'move_charts',
+    description:
+      'File live charts in a project, or take them out of every project with projectId null, without changing the charts. Returns the charts moved and, for each chart that was not, why.',
+    inputSchema: z.strictObject({
+      ids: z.array(z.string()).min(1).max(200).describe('Chart ids from list_charts.'),
+      projectId: z
+        .string()
+        .nullable()
+        .describe('An unarchived project id from list_projects, or null to unfile.'),
+    }),
+    handler: moveCharts,
   },
 ];

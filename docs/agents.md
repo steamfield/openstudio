@@ -83,18 +83,31 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | Tool | What it does |
 | --- | --- |
 | `list_chart_types` | Lists chart types in gallery order, with what each is for. A map's line says what it needs and which geographies it takes. |
-| `list_charts` | Lists up to 200 charts, optionally filtered by title, and marks the default visible target. |
+| `list_charts` | Lists up to 200 charts, optionally filtered by title or by project, names the project each filed chart is in, and marks the default visible target. |
 | `read_chart` | Chart ID, revision, editor link, theme, columns, settings, prepared rows, recipe and publication details. Values in identity and hidden columns are withheld; their names and types are not. |
-| `create_chart` | Makes a chart from CSV text, rows or an OpenData `columnar` result, taking the first suggested type unless one is named, and asks the visible editor tab to open it. A map type also takes `geography`. |
-| `duplicate_chart` | Saves an editable copy of a specific chart revision, optionally applying changes to the copy. Returns links to both charts. |
+| `create_chart` | Makes a chart from CSV text, rows or an OpenData `columnar` result, taking the first suggested type unless one is named, and asks the visible editor tab to open it. A map type also takes `geography`. `project` files it in an existing project by name. |
+| `duplicate_chart` | Saves an editable copy of a specific chart revision, optionally applying changes to the copy. Returns links to both charts. `project` files the copy by name; without it the copy is unfiled. |
 | `change_chart` | Applies a list of operation calls as one all-or-nothing change. |
 | `replace_data` | Previews or [replaces source data](#replace-source-data). A risky replacement requires confirmation against the chart ID and revision. |
 | `list_operations` | The operations `change_chart` accepts and the input each one takes, by area. |
 | `compute_rows` | Summaries and derived values from the chart's rows, without changing the chart. At most 50 rows back. |
 | `check_chart` | The inspected chart ID, revision and report at chart size and Phone (320 px wide with automatic or authored height). Supply both `id` and `revision` to require that snapshot. Add `operations` to preview a change without saving. For the settled SVG dimensions of one step, supply `stepId`, `id` and `revision`. |
 | `render_chart` | A PNG (default) or SVG of the shared chart at a size preset or explicit size, light or dark. |
+| `list_projects` | Every project with its ID, name, note, whether it is archived and how many live charts it holds. |
+| `create_project` | Makes an empty project with a unique name and an optional note. |
+| `update_project` | Renames a project, changes its note, or archives or unarchives it. |
+| `delete_project` | Deletes a project. Its charts stay in the library, unfiled. |
+| `move_charts` | Files live charts in a project, or takes them out of every project, and names each chart it could not move. |
 
 Agents change charts with the same operations as the in-app assistant, and `change_chart` accepts only the ones the assistant may use. Anything the agent makes can be opened and edited by hand, and anything you make can be changed by the agent.
+
+## Organize charts into projects
+
+Projects group charts in the library without changing them. Filing a chart, moving it or deleting its project never edits the chart, its revision or its history, and editing a chart keeps it where it is filed. Call `list_projects` for names and IDs, then `move_charts` with chart IDs from `list_charts` and a project ID, or `null` to unfile them. A move reports each chart it could not move, such as one in the Trash, and moves the rest. Charts can't be moved into an archived project; unarchive it with `update_project` first.
+
+To file a new chart as you make it, pass an existing project's exact name as `project` to `create_chart` or `duplicate_chart`. A name no project has, or an archived project, is refused before anything is saved. The server never makes a project from that name. If the project is archived or deleted while the chart is saving, the receipt says the chart was saved but not filed, with its ID, so you can file it with `move_charts`.
+
+In accounts mode, only a project's creator or an admin can rename, archive or delete it. Deleting a project from an agent can't be undone from the agent; the author can make a new project and move the charts back.
 
 ## Bring an OpenData result into Studio
 
