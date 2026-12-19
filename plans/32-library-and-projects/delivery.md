@@ -2,6 +2,7 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
+Status: Done. Verified 2026-12-19.
 Started: 2026-12-19 09:07 CST. Timebox: none. Landing branch: deliver/library-and-projects.
 Base: 0f73fb167cab6de5233b2a9c103a2c0c5777048a
 Gate: bun run gate. Filtered tests: bun run test -- <path> or bun test apps/api/tests/<path>. Typecheck: bun run typecheck.
@@ -83,6 +84,7 @@ Inline: wire the catalogue SSE event to BroadcastChannel without causing an edit
 ### Phase 3: Work in the library and return from the editor
 Depends on: phase 2
 Scaffold: 53f429f94c2884d53874da06d2e4a677100f8190
+Tag: library-and-projects-phase-3
 Demo: first-run paste, create and enter a project, search, move a range, undo, switch from editor, archive, restore and empty Trash in browser and Docker.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
@@ -165,6 +167,9 @@ Migrate Playwright journeys in e2e/ that depend on the auto-seeded revenue chart
 
 - Linux shard 4 passed on its own with 1,915 tests across 168 files. The six shards together cover 13,693 passing tests, matching the local gate.
 
+- Final manual QA used the production editor and an isolated accounts-mode Docker container. In browser storage, created Schools with a note, pasted a chart, renamed it, followed Back to Schools and duplicated it. Searching Students matched both columns. Selected both, moved to No project and undid. Archived, used Cmd K to return and unarchived. Deleted the project keeping charts and undid. Trashed both, restored one, and reloaded. The project, note, filing and Trash counts were correct.
+- Docker QA created an admin and project, added a sample to that project, renamed the project and added a pasted chart. Created by me showed both. Applied and cleared Edited by, switched to Grid, restarted the container and reloaded. The account, grid preference, project, two charts, creator, note and filing survived. The chart drew all three points and its breadcrumb returned to the project.
+
 ## Follow-ups
 
-None open at integration.
+None open.
