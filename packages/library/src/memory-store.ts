@@ -5,30 +5,12 @@
 
 import { parseAssistantRecord } from './assistant-record';
 import { ChartNotFoundError, StaleWriteError } from './errors';
+import { catalogueDraft, isPurgeable, withFiling } from './filing';
 import { type CatalogueStorage, createProjectStore, type ProjectCatalogue } from './projects';
-import type { ChartMeta, ChartRecord, ChartStore, PurgeOptions } from './types';
+import type { ChartMeta, ChartRecord, ChartStore } from './types';
 
-/** A private copy whose assignments have no prototype, so ids like `constructor` are plain keys. */
-function catalogueDraft(catalogue: ProjectCatalogue): ProjectCatalogue {
-  return {
-    projects: structuredClone(catalogue.projects),
-    assignments: Object.assign(Object.create(null), catalogue.assignments),
-  };
-}
-
-/** A copy of `meta` carrying the chart's current filing and nothing the caller can reach. */
 function filedCopy(meta: ChartMeta, catalogue: ProjectCatalogue): ChartMeta {
-  const { projectId: _stored, ...rest } = structuredClone(meta);
-  const projectId = Object.hasOwn(catalogue.assignments, meta.id)
-    ? catalogue.assignments[meta.id]
-    : undefined;
-  return projectId === undefined ? rest : { ...rest, projectId };
-}
-
-/** Whether `purge` permanently removes a chart: expired, confirmed when fenced, not kept. */
-function isPurgeable({ id, deletedAt }: ChartMeta, before: number, { keep, only }: PurgeOptions) {
-  if (deletedAt === undefined || deletedAt >= before || keep?.includes(id)) return false;
-  return only === undefined || only.includes(id);
+  return withFiling(structuredClone(meta), catalogue);
 }
 
 /** Creates a chart store for browsers where IndexedDB is unavailable. */

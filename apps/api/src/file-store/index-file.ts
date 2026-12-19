@@ -13,7 +13,8 @@ import { atomicWrite, hasCode, readProjectText, remove } from './io';
 
 /** One indexed chart with the file identity used to detect external edits. */
 export interface IndexEntry {
-  meta: Omit<ChartMeta, 'thumbnail'>;
+  /** Filing lives in the project catalogue and is joined on read, never indexed here. */
+  meta: Omit<ChartMeta, 'thumbnail' | 'projectId'>;
   mtimeMs: number;
   ino: number;
   size: number;
@@ -26,6 +27,13 @@ export interface FileIndex {
   charts: Record<string, IndexEntry>;
 }
 
+const searchSchema = z.object({
+  description: z.string(),
+  notes: z.string(),
+  source: z.string(),
+  byline: z.string(),
+  columns: z.array(z.string()),
+});
 const metaSchema = z.object({
   id: z.string().refine(isChartId),
   title: z.string(),
@@ -39,6 +47,7 @@ const metaSchema = z.object({
   statusReason: z.string().optional(),
   themeId: z.string().optional(),
   pendingData: z.boolean().optional(),
+  search: searchSchema.optional(),
   deletedAt: z.number().optional(),
 });
 const indexSchema = z.object({

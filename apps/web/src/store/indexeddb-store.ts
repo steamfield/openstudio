@@ -3,8 +3,6 @@
  * stores. Filing is joined onto metadata on every read and never stored on a chart row.
  */
 
-import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
-import { parseProject } from '@openstudio/core/project';
 import {
   type AssistantRecord,
   AssistantRecordError,
@@ -17,9 +15,9 @@ import {
   StoreFullError,
   StoreUnavailableError,
 } from '@openstudio/library/errors';
+import { isPurgeable, withFiling } from '@openstudio/library/filing';
 import { ProjectError } from '@openstudio/library/projects';
-import { type SearchFields, searchFields } from '@openstudio/library/search-fields';
-import type { ChartMeta, ChartStore, PurgeOptions } from '@openstudio/library/types';
+import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import type { IDBPDatabase } from 'idb';
 import {
   CATALOGUE_STORE,
@@ -29,9 +27,9 @@ import {
   type LibraryTransaction,
   type RunLibraryTransaction as Run,
   readCatalogue,
-  withFiling,
   writeCatalogue,
 } from './indexed-projects';
+import { searchBackfill } from './indexed-search-backfill';
 
 type Mode = 'readonly' | 'readwrite';
 
@@ -109,81 +107,13 @@ function changeDeletion(run: Run, id: string, deletedAt?: number): Promise<void>
   });
 }
 
-/** Whether `purge` permanently removes a chart: expired, confirmed when fenced, not kept. */
-function isPurgeable(
-  { id, deletedAt }: ChartMeta,
-  before: number,
-  { keep, only }: PurgeOptions,
-): boolean {
-  if (deletedAt === undefined || deletedAt >= before || keep?.includes(id)) return false;
-  return only === undefined || only.includes(id);
-}
-
-/** Whether a readable row predates search fields and its body should be read to fill them. */
-function needsSearch(meta: ChartMeta): boolean {
-  return meta.status === 'ok' && meta.search === undefined;
-}
-
-/** Search fields of a stored body, or null when the body cannot be read as a project. */
-function bodySearch(body: string): SearchFields | null {
-  try {
-    return searchFields(parseProject(body));
-  } catch (error) {
-    if (
-      !(
-        error instanceof SyntaxError ||
-        error instanceof ProjectFormatError ||
-        error instanceof ImportRefusedError
-      )
-    )
-      throw error;
-    // A row listed as readable whose body no longer parses keeps its search missing.
-    console.warn('Could not read a chart body to index it for search.', {
-      errorClass: error.constructor.name,
-    });
-    return null;
-  }
-}
-
-/** Reads one older row and fills its search fields unless it changed since it was read. */
-async function fillSearch(run: Run, id: string, signal: AbortSignal): Promise<void> {
-  const read = await run(['meta', 'bodies'], 'readonly', async (tx) => {
-    const meta: ChartMeta | undefined = await tx.objectStore('meta').get(id);
-    const entry: { body: string } | undefined = await tx.objectStore('bodies').get(id);
-    return meta && entry && needsSearch(meta)
-      ? { revision: meta.revision, body: entry.body }
-      : null;
-  });
-  if (!read) return;
-  const search = bodySearch(read.body);
-  if (!search) return;
-  signal.throwIfAborted();
-  await run(['meta'], 'readwrite', async (tx) => {
-    const metas = tx.objectStore('meta');
-    const meta: ChartMeta | undefined = await metas.get(id);
-    if (!meta || meta.revision !== read.revision || !needsSearch(meta)) return;
-    await metas.put({ ...meta, search });
-  });
-}
-
 /** Creates a chart store using the open library database. */
 export function createIndexedDbStore(db: IDBPDatabase): ChartStore {
   const run: Run = (stores, mode, operation) => runTransaction(db, stores, mode, operation);
   return {
     kind: 'indexeddb',
     projects: createIndexedProjects(run),
-    async backfillSearch(progress, signal) {
-      signal.throwIfAborted();
-      const older = await run(['meta'], 'readonly', async (tx) => {
-        const metas: ChartMeta[] = await tx.objectStore('meta').getAll();
-        return metas.filter(needsSearch).map(({ id }) => id);
-      });
-      for (const [index, id] of older.entries()) {
-        signal.throwIfAborted();
-        await fillSearch(run, id, signal);
-        progress(index + 1, older.length);
-      }
-    },
+    backfillSearch: searchBackfill(run),
     async list({ includeDeleted } = {}) {
       return run(['meta', CATALOGUE_STORE], 'readonly', async (tx) => {
         const metas: ChartMeta[] = await tx.objectStore('meta').getAll();

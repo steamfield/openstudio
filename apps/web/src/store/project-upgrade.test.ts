@@ -136,7 +136,7 @@ describe('browser search backfill', () => {
     expect(await backfill(store)).toEqual([]);
   });
 
-  it('leaves a readable row whose body no longer parses unindexed and fills the rest', async () => {
+  it('indexes only the title of a corrupt body once and fills the rest', async () => {
     const factory = new IDBFactory();
     const corrupt = olderRow('corrupt', { updatedAt: 400 }, '{ not a project');
     await versionOneLibrary(factory, [corrupt, LIVE]);
@@ -146,9 +146,22 @@ describe('browser search backfill', () => {
       [1, 2],
       [2, 2],
     ]);
-    expect(await stored(store)).toEqual([corrupt, { ...LIVE, meta: indexed(LIVE) }]);
+    expect(await stored(store)).toEqual([
+      {
+        ...corrupt,
+        meta: {
+          ...corrupt.meta,
+          search: { description: '', notes: '', source: '', byline: '', columns: [] },
+        },
+      },
+      { ...LIVE, meta: indexed(LIVE) },
+    ]);
+    expect(await backfill(store)).toEqual([]);
     expect(warn.mock.calls).toEqual([
-      ['Could not read a chart body to index it for search.', { errorClass: 'SyntaxError' }],
+      [
+        'Could not read a chart body to index it for search.',
+        { id: 'corrupt', errorClass: 'SyntaxError' },
+      ],
     ]);
   });
 

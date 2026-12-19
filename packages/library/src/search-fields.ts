@@ -1,6 +1,8 @@
 /** Search reads authored text and column headings without indexing cell values. */
+
+import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { dataColumns } from '@openstudio/core/import/reading';
-import type { StudioProject } from '@openstudio/core/project';
+import { parseProject, type StudioProject } from '@openstudio/core/project';
 
 /** Authored chart fields retained on a library row. */
 export interface SearchFields {
@@ -25,4 +27,23 @@ export function searchFields(project: StudioProject): SearchFields {
     byline: text('byline'),
     columns: dataColumns(project),
   };
+}
+
+/** Search fields of a stored body, or empty fields to keep a corrupt row title-searchable without retrying on every open. */
+export function storedSearch(body: string, report: (error: Error) => void): SearchFields {
+  try {
+    return searchFields(parseProject(body));
+  } catch (error) {
+    if (
+      !(
+        error instanceof SyntaxError ||
+        error instanceof TypeError ||
+        error instanceof ProjectFormatError ||
+        error instanceof ImportRefusedError
+      )
+    )
+      throw error;
+    report(error);
+    return { description: '', notes: '', source: '', byline: '', columns: [] };
+  }
 }

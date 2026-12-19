@@ -52,7 +52,7 @@ export interface CatalogueStorage {
   change<T>(edit: (draft: ProjectCatalogue) => T, chartId?: string): Promise<T>;
 }
 
-function clean(value: string, field: string, max: number) {
+function clean(value: unknown, field: string, max: number) {
   if (typeof value !== 'string' || /[\r\n]/.test(value) || value.trim().length > max)
     throw new ProjectError(`Use one line of up to ${max} characters for the project ${field}.`);
   return value.trim();
@@ -116,7 +116,7 @@ export function createProjectStore(
         )
           throw new ProjectError('Choose a project name, note or archive setting to change.');
         if ('name' in patch) project.name = uniqueName(catalogue.projects, patch.name ?? '', id);
-        if ('note' in patch) project.note = clean(patch.note as string, 'note', 500);
+        if ('note' in patch) project.note = clean(patch.note, 'note', 500);
         if ('archived' in patch) {
           if (typeof patch.archived !== 'boolean')
             throw new ProjectError('Choose whether to archive this project.');

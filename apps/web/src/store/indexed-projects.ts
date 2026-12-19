@@ -4,13 +4,13 @@
  */
 
 import { ChartNotFoundError } from '@openstudio/library/errors';
+import { catalogueDraft } from '@openstudio/library/filing';
 import {
   type CatalogueStorage,
   createProjectStore,
   type ProjectCatalogue,
   type ProjectStore,
 } from '@openstudio/library/projects';
-import type { ChartMeta } from '@openstudio/library/types';
 import type { IDBPTransaction } from 'idb';
 
 /** Object store holding the catalogue record, added by library schema version 2. */
@@ -32,26 +32,6 @@ export type RunLibraryTransaction = <M extends Mode, T>(
   mode: M,
   operation: (tx: LibraryTransaction<M>) => Promise<T>,
 ) => Promise<T>;
-
-/**
- * A private copy of `catalogue` whose assignments have no prototype, so chart ids such as
- * `constructor` are ordinary keys.
- */
-export function catalogueDraft(catalogue: ProjectCatalogue): ProjectCatalogue {
-  return {
-    projects: structuredClone(catalogue.projects),
-    assignments: Object.assign(Object.create(null), catalogue.assignments),
-  };
-}
-
-/** `meta` with the chart's current filing in place of whatever filing it carried. */
-export function withFiling(meta: ChartMeta, catalogue: ProjectCatalogue): ChartMeta {
-  const { projectId: _stored, ...rest } = meta;
-  const projectId = Object.hasOwn(catalogue.assignments, meta.id)
-    ? catalogue.assignments[meta.id]
-    : undefined;
-  return projectId === undefined ? rest : { ...rest, projectId };
-}
 
 /** `catalogue` without assignments for `chartIds`, or null when none of them was filed. */
 export function forgetCharts(
