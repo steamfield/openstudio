@@ -10,14 +10,29 @@
  * rates, not purchasing-power parity, so richer currencies read higher. Life
  * expectancy is rounded to one decimal.
  *
- * SQL: SELECT o.code, g.country_name, h.value, g.gdp_per_capita,
- *   round(h.value / 100 * g.gdp_per_capita), l.life_expectancy, p.population
- *   FROM (38 OECD ISO3 codes) o
- *   LEFT JOIN who/health-expenditure-by-source h ON h.country_code = o.code
- *     AND h.year = 2023 AND h.indicator = 'health_expenditure_pct_gdp'
- *   LEFT JOIN worldbank/gdp-per-capita g ON ... g.year = 2023
- *   LEFT JOIN worldbank/life-expectancy l ON ... l.year = 2023
- *   LEFT JOIN worldbank/population p ON ... p.year = 2023
+ * Life expectancy is the World Bank series (SP.DYN.LE00.IN), not UN World Population
+ * Prospects, so it differs slightly from the `change` sample; OpenData's UN set carries
+ * population only. New Zealand's and Israel's populations are exactly as the World Bank
+ * publishes them (5,200,000 and 9,849,000).
+ *
+ * SQL:
+ *   WITH oecd AS (
+ *     SELECT unnest(['AUS','AUT','BEL','CAN','CHL','COL','CRI','CZE','DNK','EST','FIN',
+ *       'FRA','DEU','GRC','HUN','ISL','IRL','ISR','ITA','JPN','KOR','LVA','LTU','LUX',
+ *       'MEX','NLD','NZL','NOR','POL','PRT','SVK','SVN','ESP','SWE','CHE','TUR','GBR',
+ *       'USA']) AS code
+ *   )
+ *   SELECT o.code, g.country_name, h.value AS health_pct_gdp, g.gdp_per_capita,
+ *     round(h.value / 100 * g.gdp_per_capita) AS health_per_capita,
+ *     round(l.life_expectancy, 1) AS life_expectancy, p.population
+ *   FROM oecd o
+ *   LEFT JOIN who/health-expenditure-by-source h
+ *     ON h.country_code = o.code AND h.year = 2023
+ *     AND h.indicator = 'health_expenditure_pct_gdp'
+ *   LEFT JOIN worldbank/gdp-per-capita g ON g.country_code = o.code AND g.year = 2023
+ *   LEFT JOIN worldbank/life-expectancy l ON l.country_code = o.code AND l.year = 2023
+ *   LEFT JOIN worldbank/population p ON p.country_code = o.code AND p.year = 2023
+ *   ORDER BY health_per_capita DESC
  */
 export const healthSpending = {
   source: 'Source: WHO Global Health Expenditure Database; World Bank',

@@ -10,7 +10,7 @@ const SAMPLE_THUMBNAILS: Record<string, ThumbnailKind> = {
   line: 'line',
   ranking: 'bar',
   composition: 'area',
-  distribution: 'point',
+  distribution: 'dot',
   change: 'range',
   map: 'map',
   table: 'table',

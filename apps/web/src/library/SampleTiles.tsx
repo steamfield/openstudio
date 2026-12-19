@@ -23,7 +23,7 @@ const DRAWINGS: Record<string, { kind: ThumbnailKind; color: string }> = {
   line: { kind: 'line', color: 'text-brand-bar' },
   ranking: { kind: 'bar', color: 'text-brand-point' },
   composition: { kind: 'area', color: 'text-brand-area' },
-  distribution: { kind: 'point', color: 'text-brand-arc' },
+  distribution: { kind: 'dot', color: 'text-brand-arc' },
   change: { kind: 'range', color: 'text-brand-bar' },
   map: { kind: 'map', color: 'text-brand-area' },
   table: { kind: 'table', color: 'text-brand-point' },
