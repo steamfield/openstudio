@@ -1,10 +1,13 @@
 /**
- * The editor's top bar, with links between steps and back to the chart library.
+ * The editor's top bar, with links between steps and back to the chart library, and on the
+ * signed-out demo a Sign in link that returns to this chart.
  */
 
 import type { JSX, RefObject } from 'react';
 import { chartHash, STEP_LABELS, STEPS, type Step, stepRoute } from '../app/routes';
+import { useChartStore } from '../app/StoreProvider';
 import { Brand } from '../shared/Brand';
+import { demoEnabled } from '../store/demo-mode';
 import { Badge, Button, Menu } from '../ui';
 import { DocumentMenu } from './DocumentMenu';
 import { useEditor } from './EditorProvider';
@@ -62,6 +65,24 @@ function StepLink({ step }: { step: Step }): JSX.Element {
     >
       {STEP_LABELS[step]}
       {showsChecks && <span className="type-caption">{selectCheckCount(failedChecks)}</span>}
+    </a>
+  );
+}
+
+/**
+ * Sign in for a signed-out demo visitor. The sign-in page reads the hash and lands back on it;
+ * `chartHash` encodes the id, so the hash is always a plain chart path.
+ */
+function DemoSignIn(): JSX.Element | null {
+  const { location } = useChartStore();
+  const { chartId, route } = useEditor();
+  if (!demoEnabled() || location.kind === 'server') return null;
+  return (
+    <a
+      href={`/sign-in${chartHash(chartId, route)}`}
+      className="type-body-strong text-ink-2 hover:text-ink hover:underline focus-visible:focus-ring"
+    >
+      Sign in
     </a>
   );
 }
@@ -169,6 +190,7 @@ export function TopBar({
         Inspector
       </Button>
       <ArrangePanelsMenu prefs={prefs} />
+      <DemoSignIn />
     </header>
   );
 }

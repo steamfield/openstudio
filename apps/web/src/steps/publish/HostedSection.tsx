@@ -1,20 +1,25 @@
 /**
  * The Publish card on an accounts server: whether the chart is public, what leaves with it,
- * Publish or Republish with their progress and failures, Unpublish, and the live links.
+ * Publish or Republish with their progress and failures, Unpublish, and the live links. A
+ * signed-out demo visitor sees the account card in its place.
  */
 import type { Publication } from '@openstudio/core/publication';
 import { publishedSentence } from '@openstudio/core/shipped-data';
 import type { PublishStatus } from '@openstudio/library/publishing';
 import { type JSX, useEffect, useState } from 'react';
+import { useChartStore } from '../../app/StoreProvider';
 import { publishingMessage } from '../../editor/commands/publish';
 import { useEditor } from '../../editor/EditorProvider';
 import { selectActionVariant } from '../../editor/state/selectors';
 import type { PublishActivity, Publishing } from '../../editor/usePublishing';
+import { demoEnabled } from '../../store/demo-mode';
 import { Button, Checkbox, Notice, Section, type SectionProps, Working } from '../../ui';
+import { DemoAccessCard } from './DemoAccessCard';
 import { HostedLinks, PublishedTime } from './HostedLinks';
 import { UnpublishDialog } from './UnpublishDialog';
 
 const OFF_SENTENCE = 'An admin has turned off publishing on this server.';
+const DEMO_NOINDEX = 'Charts published on this demo are always hidden from search engines.';
 const VIEWER_SENTENCE =
   'This chart is open for editing in another tab, so only that tab can publish it.';
 
@@ -81,7 +86,10 @@ function HostedCard({
 }): JSX.Element {
   const { primaryAction, state } = useEditor();
   const { activity, badge, canAct } = publishing;
-  const [noindex, setNoindex] = useState(publication.noindex);
+  // The demo server hides every page from search engines whatever the request says.
+  const demo = demoEnabled();
+  const [chosenNoindex, setNoindex] = useState(publication.noindex);
+  const noindex = demo || chosenNoindex;
   const [confirming, setConfirming] = useState(false);
   useEffect(() => setNoindex(publication.noindex), [publication.noindex]);
   const sentence =
@@ -112,9 +120,13 @@ function HostedCard({
       )}
       <Checkbox
         label="Hide from search engines"
-        description="Asks search engines not to list the public page. Applies when you publish."
+        description={
+          demo
+            ? DEMO_NOINDEX
+            : 'Asks search engines not to list the public page. Applies when you publish.'
+        }
         value={noindex}
-        isDisabled={!canPublish}
+        isDisabled={demo || !canPublish}
         onChange={setNoindex}
       />
       <div className="flex flex-wrap items-center gap-3">
@@ -161,8 +173,12 @@ export function HostedSection({
   focusRequest?: SectionProps['focusRequest'];
 }): JSX.Element | null {
   const { publishing } = useEditor();
+  const { location } = useChartStore();
   const { state } = publishing;
-  if (state.status === 'unavailable') return null;
+  if (state.status === 'unavailable')
+    return demoEnabled() && location.kind !== 'server' ? (
+      <DemoAccessCard focusRequest={focusRequest} />
+    ) : null;
   if (state.status === 'ready' && !state.publication.enabled && !state.publication.published)
     return null;
   const meta =
