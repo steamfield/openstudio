@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import type { AccountsApi } from '../../accounts/api';
+import { takedownChange } from '../../accounts/takedown';
 import { useChartStore } from '../../app/StoreProvider';
 import { libraryFailureDetail } from '../../charts/library-failure';
 import { Button, Dialog, Notice, Working } from '../../ui';
@@ -20,13 +21,26 @@ type Takedown = { kind: 'busy' } | { kind: 'done' } | { kind: 'failed'; message:
 
 function useTakedowns(api: AccountsApi, onUnpublished: () => void) {
   const { location } = useChartStore();
+  const [updated, setUpdated] = useState<ReadonlyMap<string, LiveChart>>(new Map());
   const [takedowns, setTakedowns] = useState<ReadonlyMap<string, Takedown>>(new Map());
   const mark = (id: string, takedown: Takedown) =>
     setTakedowns((current) => new Map(current).set(id, takedown));
   async function unpublish({ id, summary }: LiveChart) {
     mark(id, { kind: 'busy' });
     try {
-      await api.publishing.unpublish(id, summary.version);
+      try {
+        await api.publishing.unpublish(id, summary.version);
+      } catch (cause) {
+        const message = takedownChange(cause);
+        if (!message) throw cause;
+        const { charts } = await api.publishing.list();
+        const latest = charts.find((chart) => chart.chartId === id && chart.published);
+        if (latest) {
+          setUpdated((rows) => new Map(rows).set(id, { id, title: latest.title, summary: latest }));
+          mark(id, { kind: 'failed', message });
+          return;
+        }
+      }
       mark(id, { kind: 'done' });
       onUnpublished();
     } catch (cause) {
@@ -34,7 +48,7 @@ function useTakedowns(api: AccountsApi, onUnpublished: () => void) {
       mark(id, { kind: 'failed', message: libraryFailureDetail(cause, location) });
     }
   }
-  return { takedowns, unpublish };
+  return { takedowns, unpublish, updated };
 }
 
 function LiveRow({
@@ -93,7 +107,7 @@ export function UnpublishFirstDialog({
   onDelete: () => void;
   onUnpublished: () => void;
 }) {
-  const { takedowns, unpublish } = useTakedowns(api, onUnpublished);
+  const { takedowns, unpublish, updated } = useTakedowns(api, onUnpublished);
   const cleared = live.every(({ id }) => takedowns.get(id)?.kind === 'done');
   const busy = live.some(({ id }) => takedowns.get(id)?.kind === 'busy');
   const noun = total === 1 ? 'chart' : `${total} charts`;
@@ -121,15 +135,17 @@ export function UnpublishFirstDialog({
         longer available.
       </p>
       <ul aria-label="Published charts" className="grid">
-        {live.map((chart) => (
-          <LiveRow
-            key={chart.id}
-            chart={chart}
-            viewer={viewer}
-            takedown={takedowns.get(chart.id)}
-            onUnpublish={() => void unpublish(chart)}
-          />
-        ))}
+        {live
+          .map((chart) => updated.get(chart.id) ?? chart)
+          .map((chart) => (
+            <LiveRow
+              key={chart.id}
+              chart={chart}
+              viewer={viewer}
+              takedown={takedowns.get(chart.id)}
+              onUnpublish={() => void unpublish(chart)}
+            />
+          ))}
       </ul>
     </Dialog>
   );

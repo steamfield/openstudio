@@ -129,3 +129,18 @@ test('a viewer cannot republish or take down a live chart', async () => {
     .toBeDisabled();
   expect(await serverPublication(server)).toMatchObject({ published: true, version: 1 });
 });
+
+test('a stale takedown shows the new edition and requires confirmation again', async () => {
+  const { server, studio } = await openRentsPublish();
+  await publishFromCard(studio);
+  await studio.getByRole('button', { name: 'Unpublish', exact: true }).click();
+  await publishElsewhere(server, 'rents', 1, 1);
+  await studio.getByRole('dialog').getByRole('button', { name: 'Unpublish', exact: true }).click();
+  await expect
+    .element(studio.getByText('Version 2 was published elsewhere. Review it before unpublishing.'))
+    .toBeVisible();
+  await expect.element(studio.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  expect(await serverPublication(server)).toMatchObject({ published: true, version: 2 });
+  await studio.getByRole('button', { name: 'Unpublish', exact: true }).click();
+  await expect.element(studio.getByRole('dialog', { name: 'Unpublish this chart?' })).toBeVisible();
+});

@@ -49,16 +49,18 @@ async function demo() {
 }
 const routed = { 'x-openstudio-origin': secret, 'x-openstudio-client-ip': '192.0.2.21' };
 
-test('requires the router secret even with a loopback Host, except for real local access and health', async () => {
+test('requires the router secret even with a loopback Host, except for health', async () => {
   const { send } = await demo();
   const replies = await Promise.all([
     send('/sign-in'),
     send('/sign-in', { host: 'localhost', 'x-openstudio-origin': 'wrong' }),
     send('/sign-in', routed),
     send('/sign-in', {}, undefined, '127.0.0.1'),
+    send('/sign-in', {}, undefined, '::1'),
+    send('/sign-in', routed, undefined, '127.0.0.1'),
     send('/_studio/v1/health'),
   ]);
-  expect(replies.map((r) => r.status)).toEqual([403, 403, 200, 200, 200]);
+  expect(replies.map((r) => r.status)).toEqual([403, 403, 200, 403, 403, 200, 200]);
 });
 test('separates visitor budgets and ignores spoofed forwarding chains', async () => {
   const { send } = await demo();

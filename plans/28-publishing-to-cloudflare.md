@@ -334,7 +334,7 @@ studio.steamfield.io stays one Workers deploy and gains a script. The root `wran
 
 The Worker forwards each request to the Tunnel's origin hostname, and the setup has five parts:
 
-- A secret header. The Worker adds it, and `apps/api` checks it first, so the origin hostname refuses requests that didn't come through the Worker. Loopback requests and `/_studio/v1/health` are exempt, so Docker's health check (`Dockerfile:22-23`) still works.
+- A secret header. The Worker adds it, and `apps/api` checks it first, so the origin hostname refuses requests that didn't come through the Worker. Only `/_studio/v1/health` is exempt, even behind a loopback proxy, so Docker's health check (`Dockerfile:22-23`) still works.
 - The Host header. The server's Host check compares the raw `Host` header and ignores forwarded headers (`guards.ts:41-55`), and a Worker `fetch` to the origin sends the origin's name. The cloudflared ingress therefore sets `originRequest.httpHostHeader: studio.steamfield.io`, so the server sees its public host. The public URL is `https://studio.steamfield.io`, and the `__Host-` cookie with `SameSite=Strict` and the Origin check on writes apply as on a direct install.
 - The visitor's address. With `trustProxy`, the server takes the last `X-Forwarded-For` entry (`token-limit.ts:46-55`), which behind the Worker and the Tunnel is a proxy, so every visitor would share one sign-in and request budget. The Worker copies `CF-Connecting-IP` into its own header, and the server reads that header only after the secret checks out.
 - The full path list. Besides the routes above: `POST /sign-out`, which the account menu calls (`library/account-menu/AccountMenu.tsx:29`), and `/_pages/*`, where the server's pages load their fonts (`pages/styles.ts:6-18`).
@@ -418,7 +418,7 @@ Each phase is usable on its own.
    - Contents: the S3 adapter, the runtime upload, purge, the zone rules in the repo, and docs for a desk using its own bucket.
    - Demo: stop the container, and published charts still load.
 3. The public demo.
-   - Server changes: CSRF and version in `me`; the secret header with the health and loopback exemption; the client-address header; `OPENSTUDIO_EDITOR_PATH`; `/request-access` and `/request/*` as public pages; lazy invite creation.
+   - Server changes: CSRF and version in `me`; the secret header with only the health exemption; the client-address header; `OPENSTUDIO_EDITOR_PATH`; `/request-access` and `/request/*` as public pages; lazy invite creation.
    - Editor changes: the signed-in hint and the runtime switch; `refreshToken` and the theme store through `me`; namespaced channels and locks; the version check; "Move to my account" through import, with its theme and fonts.
    - Also: request access, the signed-out account card, the routing Worker (with `/sign-out` and `/_pages/*` in its list) and its tests, the Tunnel with `httpHostHeader`, the compose setup on `prod-local`, and the runbook.
    - It opens with a spike: the Worker passing the events stream through on Free.

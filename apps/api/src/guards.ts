@@ -45,7 +45,6 @@ function publicHostGuard(site: Site): MiddlewareHandler<AppEnv> {
     if (
       expected &&
       c.req.path !== HEALTH_PATH &&
-      !localPeer(c.env?.remoteAddress) &&
       !matchesToken(c.req.header('x-openstudio-origin'), expected)
     )
       return c.body(null, 403);
@@ -61,10 +60,6 @@ function publicHostGuard(site: Site): MiddlewareHandler<AppEnv> {
     }
     await next();
   };
-}
-
-function localPeer(address: string | undefined) {
-  return address === '::1' || address === '127.0.0.1' || address === '::ffff:127.0.0.1';
 }
 
 /** Refuses blocked public clients before origin and credential checks, except for health. */

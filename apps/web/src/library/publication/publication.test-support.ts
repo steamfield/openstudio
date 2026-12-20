@@ -34,12 +34,17 @@ export async function editChart(client: Client, id: string, revision: number, ti
   expect(saved.status).toBe(200);
 }
 
-/** Publishes `id` at `revision` for the first time. */
-export async function publishChart(client: Client, id: string, revision: number) {
+/** Publishes `id` at `revision` against the version the caller saw. */
+export async function publishChart(
+  client: Client,
+  id: string,
+  revision: number,
+  expectedVersion = 0,
+) {
   const published = await answer(client, `/charts/${id}/publish`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` },
-    body: JSON.stringify({ expectedVersion: 0, noindex: false }),
+    body: JSON.stringify({ expectedVersion, noindex: false }),
   });
   expect(published.status).toBe(200);
 }

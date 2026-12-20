@@ -6,7 +6,7 @@ import { accountsServer } from '../../test/local-server';
 import { network } from '../../test/network/browser';
 import { refuseRequests, STUDIO_V1 } from '../../test/network/studio-server';
 import { renderStudio } from '../../test/studio';
-import { isLive, savePublished } from './publication.test-support';
+import { isLive, publishChart, savePublished } from './publication.test-support';
 
 async function trashed() {
   const { store } = await openStore();
@@ -160,3 +160,43 @@ test('deleting a project into Trash is held while one of its charts is live', as
   const { store } = await openStore();
   expect((await store.projects.list()).map(({ name }) => name)).toEqual(['Housing']);
 });
+
+test.each(['republished', 'unpublished'])(
+  'a chart %s during deletion is checked again',
+  async (change) => {
+    const server = await accountsServer();
+    const revision = await savePublished(server, 'rents', 'Household rents');
+    const studio = await renderStudio({ hash: '#/' });
+    await studio.getByRole('button', { name: 'Actions for Household rents' }).click();
+    await studio.getByRole('menuitem', { name: 'Delete chart' }).click();
+    const dialog = studio.getByRole('dialog', { name: 'Unpublish before deleting' });
+    const takeDown = dialog.getByRole('button', { name: 'Unpublish Household rents' });
+    await expect.element(takeDown).toBeVisible();
+    const remove = dialog.getByRole('button', { name: 'Delete chart' });
+    if (change === 'republished') {
+      await publishChart(server, 'rents', revision, 1);
+      await takeDown.click();
+      await expect
+        .element(
+          dialog.getByText('Version 2 was published elsewhere. Review it before unpublishing.'),
+        )
+        .toBeVisible();
+      await expect.element(remove).toBeDisabled();
+      expect(await isLive(server, 'rents')).toBe(true);
+    } else {
+      const result = await server.request('/charts/rents/publish?expectedVersion=1', {
+        method: 'DELETE',
+      });
+      expect(result.status).toBe(200);
+    }
+    await takeDown.click();
+    await expect.element(remove).toBeEnabled();
+    expect(await isLive(server, 'rents')).toBe(false);
+    await remove.click();
+    await expect.element(studio.getByRole('button', { name: 'Undo' })).toBeVisible();
+    expect(await trashed()).toEqual([
+      [SAMPLE_TITLE, false],
+      ['Household rents', true],
+    ]);
+  },
+);

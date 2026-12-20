@@ -1,7 +1,11 @@
 /** The admin's Published tab: listing live charts, taking one down, and its failures. */
 import { expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
-import { isLive, savePublished } from '../library/publication/publication.test-support';
+import {
+  isLive,
+  publishChart,
+  savePublished,
+} from '../library/publication/publication.test-support';
 import { accountsServer } from '../test/local-server';
 import { network } from '../test/network/browser';
 import { refuseRequests, STUDIO_V1 } from '../test/network/studio-server';
@@ -91,4 +95,27 @@ test('a failed read of the list offers Try again', async () => {
   await expect
     .element(studio.getByRole('button', { name: 'Unpublish Household rents' }))
     .toBeVisible();
+});
+
+test('an admin reviews a new edition before taking it down', async () => {
+  const server = await accountsServer();
+  const bea = server.as(server.accounts.member.email);
+  const revision = await savePublished(bea, 'rents', 'Household rents');
+  const studio = await renderStudio({ hash: '#/admin/published' });
+  const open = studio.getByRole('button', { name: 'Unpublish Household rents' });
+  await open.click();
+  const confirm = studio
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Unpublish', exact: true });
+  await publishChart(bea, 'rents', revision, 1);
+  await confirm.click();
+  await expect
+    .element(studio.getByText('Version 2 was published elsewhere. Review it before unpublishing.'))
+    .toBeVisible();
+  await expect.element(studio.getByRole('cell', { name: '2', exact: true })).toBeVisible();
+  expect(await isLive(server, 'rents')).toBe(true);
+  await open.click();
+  await confirm.click();
+  await expect.element(studio.getByText('No published charts.')).toBeVisible();
+  expect(await isLive(server, 'rents')).toBe(false);
 });

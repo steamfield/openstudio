@@ -5,9 +5,10 @@
  */
 
 import type { PublicationSummary } from '@openstudio/library/publishing';
-import { PublishRefusedError, StaleVersionError } from '@openstudio/library/publishing';
+import { PublishRefusedError } from '@openstudio/library/publishing';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AccountsApi } from '../accounts/api';
+import { takedownChange } from '../accounts/takedown';
 import { Button, Dialog, Notice, Working } from '../ui';
 import { adminFailure } from './admin-failure';
 import { memberDate } from './member-times';
@@ -19,8 +20,7 @@ type Listing =
 
 /** Publication refusals are written for the reader; everything else goes through adminFailure. */
 function publishedFailure(cause: unknown): string {
-  if (cause instanceof PublishRefusedError || cause instanceof StaleVersionError)
-    return cause.message;
+  if (cause instanceof PublishRefusedError) return cause.message;
   return adminFailure(cause);
 }
 
@@ -58,7 +58,7 @@ function UnpublishDialog({
   api: AccountsApi;
   chart: PublicationSummary;
   onClose: () => void;
-  onDone: () => void;
+  onDone: (change?: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -69,6 +69,8 @@ function UnpublishDialog({
       await api.publishing.unpublish(chart.chartId, chart.version);
       onDone();
     } catch (cause) {
+      const change = takedownChange(cause);
+      if (change) return onDone(change);
       setError(publishedFailure(cause));
       setBusy(false);
     }
@@ -168,6 +170,7 @@ function PublishedTable({
 /** Lists live charts for takedown; the System tab holds the publishing switch. */
 export function PublishedPage({ api }: { api: AccountsApi }) {
   const { listing, load } = usePublishedList(api);
+  const [notice, setNotice] = useState('');
   const [target, setTarget] = useState<PublicationSummary | null>(null);
   if (listing.kind === 'loading') return <Working label="Reading published charts" />;
   if (listing.kind === 'failed')
@@ -182,6 +185,7 @@ export function PublishedPage({ api }: { api: AccountsApi }) {
     );
   return (
     <div className="grid gap-4 pt-6">
+      {notice && <Notice title={notice} />}
       {!listing.enabled && (
         <Notice
           isLive={false}
@@ -198,7 +202,8 @@ export function PublishedPage({ api }: { api: AccountsApi }) {
           api={api}
           chart={target}
           onClose={() => setTarget(null)}
-          onDone={() => {
+          onDone={(change) => {
+            setNotice(change ?? '');
             setTarget(null);
             void load();
           }}

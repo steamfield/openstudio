@@ -252,4 +252,6 @@ Demo: request access, approve, sign in, copy a browser chart with fonts, publish
 
 - Verified disk and an independent S3-compatible server with no Cloudflare settings. After the editor stopped, the bucket served the page and assets. After restart, republishing kept the public address and takedown removed both numbered editions. Forcing a disk URL broke this check.
 
+- Phase 3 review. Accepted both findings. A republish requires a fresh decision in the admin, library and editor. A peer takedown lets the library continue deletion. Require a configured origin secret for loopback peers too, since a local proxy relays external requests. Only health is exempt. All four new browser cases and the loopback test failed before these corrections.
+
 ## Follow-ups

@@ -6,6 +6,7 @@ import type { StudioProject } from '@openstudio/core/project';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { PublishStatus } from '@openstudio/library/publishing';
 import { type Dispatch, type RefObject, useCallback, useMemo, useRef, useState } from 'react';
+import { takedownChange } from '../accounts/takedown';
 import { type PublicationState, usePublication } from '../accounts/use-publication';
 import type { ChartSession } from '../charts/chart-session';
 import {
@@ -20,6 +21,7 @@ import type { ChartAccess, EditorAction, EditorState } from './state/state';
 /** What the last Publish or Unpublish press did, while the card still shows it. */
 export type PublishActivity =
   | { status: 'idle' }
+  | { status: 'changed'; message: string }
   | { status: 'working'; action: 'publish' | 'unpublish' }
   | { status: 'succeeded'; action: 'publish' | 'unpublish'; version: number }
   | { status: 'failed'; action: 'publish' | 'unpublish'; message: string };
@@ -106,12 +108,17 @@ export function usePublishing(deps: PublishingDeps): Publishing {
         accept(chartId, next);
         setActivity({ status: 'succeeded', action, version: next.version });
       } catch (error) {
-        if (stillOpen()) showFailure(action, publishFailure(error));
+        if (!stillOpen()) return;
+        const message = action === 'unpublish' && takedownChange(error);
+        if (message) {
+          reload();
+          setActivity({ status: 'changed', message });
+        } else showFailure(action, publishFailure(error));
       } finally {
         running.current = false;
       }
     },
-    [client, session, state, latestState, accept, chartId, showFailure],
+    [client, session, state, latestState, accept, chartId, showFailure, reload],
   );
 
   const publish = useCallback(

@@ -55,6 +55,7 @@ function ActivityLine({
           : 'Unpublished. Pages that embed the chart now say it is no longer available.'}
       </output>
     );
+  if (activity.status === 'changed') return <Notice title={activity.message} />;
   if (activity.status !== 'failed') return null;
   const title =
     activity.action === 'unpublish'
