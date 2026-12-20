@@ -77,7 +77,7 @@ async function main(argv: string[]) {
   const [base, publicId, version] = argv.filter((arg) => !arg.startsWith('--'));
   if (!base?.endsWith('/') || !publicId || !version) {
     console.error('Usage: bun deploy/publishing/verify.ts <base ending in /> <public id> <version> [--indexable]');
-    process.exit(2);
+    return 2;
   }
   const page = await (await fetch(`${base}c/${publicId}/`, { redirect: 'manual' })).text();
   const runtime = sharedIn(page, base, 'runtime');
@@ -96,7 +96,7 @@ async function main(argv: string[]) {
   }
   for (const line of found) console.error(line);
   console.log(found.length === 0 ? 'All publication rules hold.' : `${found.length} mismatches.`);
-  process.exit(found.length === 0 ? 0 : 1);
+  return found.length === 0 ? 0 : 1;
 }
 
-if (import.meta.main) await main(process.argv.slice(2));
+if (import.meta.main) process.exitCode = await main(process.argv.slice(2));
