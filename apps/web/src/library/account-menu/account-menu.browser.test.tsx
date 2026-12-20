@@ -16,14 +16,23 @@ test('Ada opens the account header and ordered actions with an Admin group', asy
       .getByRole('menuitem')
       .elements()
       .map((item) => item.textContent),
-  ).toEqual(['Agent tokens', 'Change password', 'Members', 'Assistant', 'System', 'Sign out']);
+  ).toEqual([
+    'Agent tokens',
+    'Change password',
+    'Members',
+    'Published',
+    'Sign-in',
+    'Assistant',
+    'System',
+    'Sign out',
+  ]);
   expect(
     menu
       .getByRole('group', { name: 'Admin', exact: true })
       .getByRole('menuitem')
       .elements()
       .map((item) => item.textContent),
-  ).toEqual(['Members', 'Assistant', 'System']);
+  ).toEqual(['Members', 'Published', 'Sign-in', 'Assistant', 'System']);
   await studio.userEvent.keyboard('{Home}');
   await expect
     .element(menu.getByRole('menuitem', { name: 'Agent tokens', exact: true }))

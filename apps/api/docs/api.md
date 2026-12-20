@@ -91,14 +91,14 @@ Unexpected failures return the fixed 500 sentence and log their class and stack 
 These routes use the same `/_studio/v1` prefix, member session and CSRF rules as chart writes.
 They never accept rendered HTML or the editor's current project in a publish request.
 
-| Method and path | Result |
-| --- | --- |
-| `GET /published` | The server switch and summaries for all live charts |
-| `GET /charts/{id}/publish` | Current version (zero before first publish), link, snippets, publisher, changed state, permissions and retained version links |
-| `POST /charts/{id}/publish` | Send `If-Match: "7"` for saved chart revision 7 and JSON such as `{"expectedVersion":2,"noindex":true}` to replace public version 2. Returns the new status. |
-| `DELETE /charts/{id}/publish?expectedVersion=3` | The publisher or an admin can take down version 3, including when publishing is off. Returns the unpublished status. |
-| `GET /admin/published` | Administrator view of live publications |
-| `PUT /admin/published` | An administrator sets `{"enabled":false}` to pause new publications and corrections. Existing pages stay public. |
+| Method and path                                 | Result                                                                                                                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /published`                                | The server switch and summaries for all live charts                                                                                                          |
+| `GET /charts/{id}/publish`                      | Current version (zero before first publish), link, snippets, publisher, changed state, permissions and retained version links                                |
+| `POST /charts/{id}/publish`                     | Send `If-Match: "7"` for saved chart revision 7 and JSON such as `{"expectedVersion":2,"noindex":true}` to replace public version 2. Returns the new status. |
+| `DELETE /charts/{id}/publish?expectedVersion=3` | The publisher or an admin can take down version 3, including when publishing is off. Returns the unpublished status.                                         |
+| `GET /admin/published`                          | Administrator view of live publications                                                                                                                      |
+| `PUT /admin/published`                          | An administrator sets `{"enabled":false}` to pause new publications and corrections. Existing pages stay public.                                             |
 
 A 412 means the chart revision changed. A 409 means the public version changed. Read the
 current status before choosing whether to replace it. A lost response may have followed a
