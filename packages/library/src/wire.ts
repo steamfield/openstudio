@@ -125,6 +125,10 @@ export function statusFor(error: unknown, request: { conditional: boolean }): Wi
   return null;
 }
 
+function validTimestamp(value: unknown): boolean {
+  return typeof value === 'number' && Number.isFinite(new Date(value).getTime());
+}
+
 function validSearch(value: unknown): boolean {
   return (
     isPlainObject(value) &&
@@ -143,9 +147,13 @@ export function isChartMeta(value: unknown): value is ChartMeta {
     typeof value.id === 'string' &&
     typeof value.title === 'string' &&
     typeof value.typeLabel === 'string' &&
-    ['createdAt', 'updatedAt', 'revision', 'bytes'].every(
-      (key) => typeof value[key] === 'number' && Number.isFinite(value[key]),
-    ) &&
+    validTimestamp(value.createdAt) &&
+    validTimestamp(value.updatedAt) &&
+    typeof value.revision === 'number' &&
+    Number.isSafeInteger(value.revision) &&
+    value.revision >= 0 &&
+    typeof value.bytes === 'number' &&
+    Number.isFinite(value.bytes) &&
     (value.formatVersion === null || typeof value.formatVersion === 'number') &&
     (value.status === 'ok' || value.status === 'damaged' || value.status === 'newer') &&
     ['statusReason', 'thumbnail', 'themeId', 'projectId'].every(
@@ -153,7 +161,7 @@ export function isChartMeta(value: unknown): value is ChartMeta {
     ) &&
     (value.search === undefined || validSearch(value.search)) &&
     (value.pendingData === undefined || typeof value.pendingData === 'boolean') &&
-    (value.deletedAt === undefined || typeof value.deletedAt === 'number') &&
+    (value.deletedAt === undefined || validTimestamp(value.deletedAt)) &&
     (value.createdBy === undefined || isChartPerson(value.createdBy)) &&
     (value.updatedBy === undefined || isChartPerson(value.updatedBy))
   );

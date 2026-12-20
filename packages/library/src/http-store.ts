@@ -12,6 +12,8 @@ import { createServedRequest, type StoreToken } from './served-request';
 import type { ChartMeta, ChartRecord, ChartStore } from './types';
 import { isChartMeta } from './wire';
 
+const KEEPALIVE_LIMIT = 60 * 1024;
+
 /** Preserves the chart store's credential type import path. */
 export type { StoreToken } from './served-request';
 
@@ -129,7 +131,9 @@ export function createHttpStore(
           method: 'PUT',
           headers,
           body: record.body,
-          ...(new TextEncoder().encode(record.body).byteLength < 60 * 1024
+          // UTF-8 needs at least one byte per code unit. Avoid encoding large saves again.
+          ...(record.body.length < KEEPALIVE_LIMIT &&
+          new TextEncoder().encode(record.body).byteLength < KEEPALIVE_LIMIT
             ? { keepalive: true }
             : {}),
         }),

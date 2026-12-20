@@ -138,6 +138,22 @@ it('keeps the last good folder warnings when a chart list has malformed search c
   expect(store.folderProblems()).toEqual(['old.json']);
 });
 
+it.each([
+  ['creation time', { createdAt: 1e20 }],
+  ['edit time', { updatedAt: -1e20 }],
+  ['deletion time', { deletedAt: -1e20 }],
+  ['fractional revision', { revision: 1.5 }],
+  ['negative revision', { revision: -1 }],
+  ['unsafe revision', { revision: Number.MAX_SAFE_INTEGER + 1 }],
+] as const)('refuses a chart list with an unusable %s', async (_, fields) => {
+  const charts = [{ ...chartFixture().meta, ...fields }];
+  const { store } = setup([Response.json({ charts, misnamed: [] })]);
+  await expect(store.list({ includeDeleted: true })).rejects.toMatchObject({
+    name: 'StoreUnavailableError',
+    message: 'OpenStudio could not read the chart list. Reload the page and try again.',
+  });
+});
+
 it('refuses non-text file names in a chart list', async () => {
   const { store } = setup([Response.json({ charts: [], misnamed: [null] })]);
   await expect(store.list()).rejects.toMatchObject({

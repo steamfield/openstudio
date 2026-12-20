@@ -37,8 +37,8 @@ test.each([
           label="Sort order"
           value={value}
           options={[
-            { value: 'custom', label: 'Custom order', isDisabled: true },
-            { value: 'ascending', label: 'Ascending' },
+            { value: 'custom', label: 'Custom order', meta: 'Saved', isDisabled: true },
+            { value: 'ascending', label: 'Ascending', meta: 'A–Z' },
           ]}
           onChange={setValue}
         />
@@ -51,11 +51,20 @@ test.each([
     const retained = listbox.getByRole('option', { name: 'Custom order', selected: true });
     await expect.element(retained).toBeVisible();
     await expect.element(retained).toBeDisabled();
+    // The decorative check takes space after the note only on an enabled selection.
+    const rightEdge = (note: string) =>
+      listbox.getByText(note).element().getBoundingClientRect().right;
+    expect(rightEdge('Saved')).toBe(rightEdge('A–Z'));
 
     await userEvent.keyboard('{ArrowDown}{Enter}');
     await expect.element(listbox).not.toBeInTheDocument();
     if (role === 'combobox') await expect.element(trigger).toHaveValue('Ascending');
     else await expect.element(trigger).toHaveTextContent('Ascending');
+    await userEvent.keyboard('{ArrowDown}');
+    await expect
+      .element(listbox.getByRole('option', { name: 'Ascending', selected: true }))
+      .toBeVisible();
+    expect(rightEdge('Saved')).toBeGreaterThan(rightEdge('A–Z'));
   },
 );
 

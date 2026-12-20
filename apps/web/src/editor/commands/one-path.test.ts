@@ -224,6 +224,7 @@ it('keeps reader output and agent proofs on the checked project paths', () => {
   const sources = [
     'apps/web/src',
     'apps/api/src/mcp',
+    'apps/api/src/publish',
     'packages/core/src',
     'packages/assistant/src',
   ]
@@ -231,7 +232,7 @@ it('keeps reader output and agent proofs on the checked project paths', () => {
     .map(readSource);
   // Include repeated calls in one module so a second, unchecked export cannot hide in a known file.
   const calls =
-    /(?<!function )\b(imageSpec|exportFrame|imageFrame|shippedData|inspectPublication|projectEmbed|embedDocument|measuredReport|sequenceReport|buildAssistantContext|computeRows)\s*\(/g;
+    /(?<!function )\b(imageSpec|exportFrame|tableExcerpt|imageFrame|shippedData|inspectPublication|projectEmbed|embedDocument|measuredReport|sequenceReport|buildAssistantContext|computeRows)\s*\(/g;
   const callers = sources
     .flatMap(({ file, text }) =>
       Array.from(text.matchAll(calls), ([, name]) => `${file} → ${name}`),
@@ -250,11 +251,15 @@ it('keeps reader output and agent proofs on the checked project paths', () => {
     'apps/api/src/mcp/results.ts → measuredReport',
     'apps/api/src/mcp/results.ts → sequenceReport',
     'apps/api/src/mcp/settled.ts → imageFrame',
+    'apps/api/src/publish/fallback.ts → exportFrame',
+    'apps/api/src/publish/fallback.ts → tableExcerpt',
+    'apps/api/src/publish/render.ts → embedDocument',
     'apps/web/src/assistant/assistant-preview.ts → buildAssistantContext',
     'apps/web/src/editor/commands/downloads.ts → embedDocument',
     'apps/web/src/editor/commands/downloads.ts → embedDocument',
     'apps/web/src/editor/commands/downloads.ts → shippedData',
     'apps/web/src/editor/commands/embed-download.ts → shippedData',
+    'apps/web/src/editor/commands/embed-download.ts → tableExcerpt',
     'apps/web/src/editor/commands/image-export.ts → exportFrame',
     'apps/web/src/steps/data/PublishedData.tsx → inspectPublication',
     'apps/web/src/steps/publish/PublishStep.tsx → inspectPublication',
@@ -270,5 +275,6 @@ it('keeps reader output and agent proofs on the checked project paths', () => {
     'packages/core/src/render-report/frames.ts → exportFrame',
     'packages/core/src/replacement-review.ts → inspectPublication',
     'packages/core/src/social-frame.ts → imageSpec',
+    'packages/core/src/table/static-image.ts → imageSpec',
   ]);
 });
