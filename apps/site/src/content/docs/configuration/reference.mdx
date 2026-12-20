@@ -39,6 +39,9 @@ An option wins over its variable, and an empty variable counts as unset.
 | `OPENSTUDIO_PUBLIC_URL` | Local mode | The same as `--public-url` |
 | `OPENSTUDIO_TOKEN` | Local mode | The shared token, at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`. Accounts mode refuses it. Turns token mode on. Unset, token mode uses the token in `.openstudio/token` |
 | `OPENSTUDIO_TRUST_PROXY` | Local mode | `1` is the same as `--trust-proxy` |
+| `OPENSTUDIO_OIDC_ISSUER` | Accounts mode | HTTPS issuer from your identity provider. Leave all three OIDC settings empty for password-only sign-in. |
+| `OPENSTUDIO_OIDC_CLIENT_ID` | Accounts mode | Client ID of the web application registered with that provider. |
+| `OPENSTUDIO_OIDC_CLIENT_SECRET` | Accounts mode | Client secret for that registration. Keep this on the server. |
 | `OPENSTUDIO_SMTP_HOST` | Accounts mode | Hostname of the outgoing mail server. |
 | `OPENSTUDIO_SMTP_FROM` | Accounts mode | One plain sender address. Set both to email invitations and reset links. Copy the link from Members if delivery can’t be confirmed. |
 | `OPENSTUDIO_SMTP_PORT` | Accounts mode | Defaults to 587. Uses TLS on 465 and requires STARTTLS on other ports. |

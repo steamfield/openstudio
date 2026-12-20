@@ -4,13 +4,15 @@ import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { SmtpSettings } from '../accounts/mail-settings';
+import type { OidcSettings } from '../accounts/oidc/settings';
 import { LOG_LEVELS, type LogLevel } from '../logging';
 import { type PublicSite, PublicUrlError, parsePublicUrl } from '../public-url';
 import { smtpSettings } from './mail';
+import { oidcSettings } from './oidc';
 
 /** The validated settings for one local command. */
 export interface LocalArgs {
-  accounts?: { secret: string; smtp?: SmtpSettings };
+  accounts?: { secret: string; smtp?: SmtpSettings; oidc?: OidcSettings };
   backupDir?: string;
   folder: string;
   port: number;
@@ -145,7 +147,9 @@ function accountsOptions(
     );
   const smtp = smtpSettings(env);
   if (typeof smtp === 'string') throw new UsageError(smtp);
-  return smtp ? { secret, smtp } : { secret };
+  const oidc = oidcSettings(env, site);
+  if (typeof oidc === 'string') throw new UsageError(oidc);
+  return { secret, ...(smtp ? { smtp } : {}), ...(oidc ? { oidc } : {}) };
 }
 
 /**

@@ -60,6 +60,9 @@ services:
       OPENSTUDIO_TOKEN: ${OPENSTUDIO_TOKEN:-}
       OPENSTUDIO_TRUST_PROXY: ${OPENSTUDIO_TRUST_PROXY:-0}
       OPENSTUDIO_BACKUP_DIR: ${OPENSTUDIO_BACKUP_DIR:-}
+      OPENSTUDIO_OIDC_ISSUER: ${OPENSTUDIO_OIDC_ISSUER:-}
+      OPENSTUDIO_OIDC_CLIENT_ID: ${OPENSTUDIO_OIDC_CLIENT_ID:-}
+      OPENSTUDIO_OIDC_CLIENT_SECRET: ${OPENSTUDIO_OIDC_CLIENT_SECRET:-}
       OPENSTUDIO_SMTP_HOST: ${OPENSTUDIO_SMTP_HOST:-}
       OPENSTUDIO_SMTP_PORT: ${OPENSTUDIO_SMTP_PORT:-}
       OPENSTUDIO_SMTP_FROM: ${OPENSTUDIO_SMTP_FROM:-}
@@ -189,6 +192,7 @@ Flags take precedence over the corresponding server variables. An empty variable
 | `OPENSTUDIO_BACKUP_DIR` | Absolute backup destination outside `charts/` and `.openstudio/`; defaults to `<folder>/backups`. |
 | `OPENSTUDIO_TOKEN` | Shared token, at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`. Enables token mode even without a public URL; use the printed Sign in line, with your token in place of its placeholder. If unset, the folder token is used or generated. |
 | `OPENSTUDIO_TRUST_PROXY` | Set to `1` behind Caddy or another proxy to trust forwarded headers; `0` is the default. Requires a public URL. |
+| `OPENSTUDIO_OIDC_ISSUER`, `OPENSTUDIO_OIDC_CLIENT_ID`, `OPENSTUDIO_OIDC_CLIENT_SECRET` | Optional organization sign-in. Set all three and restart. Register the callback URL shown under Admin → Sign-in, then turn on organization sign-in there. |
 | `OPENSTUDIO_SMTP_HOST`, `OPENSTUDIO_SMTP_FROM` | Set both to enable invitation and password reset mail in accounts mode. Use a hostname and one plain sender address. |
 | `OPENSTUDIO_SMTP_PORT` | Defaults to 587. Port 465 uses implicit TLS. Other ports require STARTTLS. |
 | `OPENSTUDIO_SMTP_USER`, `OPENSTUDIO_SMTP_PASSWORD` | Set both for an authenticated relay. Keep credentials private. |

@@ -89,4 +89,16 @@ export const MIGRATIONS: readonly Migration[] = [
       db.run('ALTER TABLE chart_author ADD COLUMN "createdAt" integer');
     },
   },
+  {
+    name: 'organization-sign-in',
+    up(db) {
+      db.run(`
+        CREATE TABLE oidc_identity (
+          issuer TEXT NOT NULL, subject TEXT NOT NULL,
+          userId TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+          PRIMARY KEY (issuer, subject), UNIQUE (issuer, userId)
+        );
+      `);
+    },
+  },
 ];

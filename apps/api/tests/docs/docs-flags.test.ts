@@ -23,7 +23,7 @@ test('the configuration reference lists exactly the options local mode accepts',
 test('the reference lists exactly the server environment variables', async () => {
   const [reference, ...sources] = await Promise.all([
     readFile(REFERENCE, 'utf8'),
-    ...['main.ts', 'cli/args.ts', 'cli/mail.ts'].map((file) =>
+    ...['main.ts', 'cli/args.ts', 'cli/mail.ts', 'cli/oidc.ts'].map((file) =>
       readFile(resolve(import.meta.dirname, '../../src', file), 'utf8'),
     ),
   ]);

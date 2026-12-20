@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Organization sign-in and demo access</title>
+<link rel="stylesheet" href="../../../apps/web/src/styles/tokens.css">
+<style>
+@font-face{font-family:"Newsreader Variable";src:url(../../../packages/fonts/files/Newsreader-Variable.woff2)}
+@font-face{font-family:"Schibsted Grotesk Variable";src:url(../../../packages/fonts/files/SchibstedGrotesk-Variable.woff2)}
+body{color:var(--ink);font:var(--type-body-large);margin:3rem auto;max-width:940px;padding:0 24px}
+section{border-top:2px solid var(--ink);margin:36px 0;padding:20px 0}
+h1{font:var(--type-headline)}h2{font:var(--type-heading)}p{max-width:64ch}
+nav{display:flex;gap:26px;border-bottom:1px solid var(--line);margin:0 0 24px}
+strong{border-bottom:2px solid var(--ink);padding-bottom:10px}
+button,input,textarea{font:var(--type-body);background:white;color:var(--ink);border:1px solid var(--line-control);padding:7px 12px;border-radius:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:white}
+label{display:block;margin-bottom:12px}input:not([type=checkbox]),textarea{display:block;margin-top:4px;width:85%}
+article{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px}a{color:var(--accent)}small{font:var(--type-label)}
+aside{border-left:3px solid var(--accent);padding:0 16px}hr{border:0;border-bottom:1px solid var(--line);margin:20px 0}
+</style>
+<section><h1>Admin</h1>
+<nav>Members <strong>Sign-in</strong> Assistant &nbsp; System</nav>
+<h2>OpenID Connect</h2>
+<p>Members can sign in through your organization. They’ll need a verified email address that matches an existing account the first time they sign in.</p>
+<p>Issuer &nbsp; <code>https://id.example.org</code></p>
+<p>Callback URL &nbsp; <code>https://studio.example.org/sign-in/oidc/callback</code></p>
+<label><input type="checkbox" role="switch" checked> Allow organization sign-in</label>
+<hr><h2>Password sign-in</h2><p>Always available, even if the provider is offline.</p></section>
+<section><article><div><h1>Request access</h1>
+<p>Use an account to publish charts from this browser. A member of the team reviews each request.</p>
+<label>Name <input value="Bea Hall"></label><label>Email <input value="bea@example.org"></label>
+<label>Organization <input value="City Desk"></label><label>What would you like to publish? <textarea>Local election results</textarea></label>
+<button class="primary">Request access</button></div>
+<div><h1>Request received</h1><p>Bookmark this private page. Return here to see the decision and set up your account. We won’t send email.</p><hr>
+<h2>Access approved</h2><button class="primary">Set up my account</button><hr>
+<h2>Publish online</h2><p>Your charts are saved in this browser. Sign in to publish a copy and get a link to share.</p>
+<button>Sign in</button> &nbsp; <a>Request access</a></div></article></section>
+<section><h1>Admin</h1><nav>Members <strong>Requests</strong> Published &nbsp; Sign-in &nbsp; Assistant &nbsp; System</nav>
+<article><div><b>Bea Hall</b><br>bea@example.org<br><small>City Desk</small></div><div>Local election results</div>
+<div><button class="primary">Approve</button> <button>Decline</button></div></article><hr>
+<aside>Approval lets Bea create a member account from the private request page. No email is sent.</aside></section></html>

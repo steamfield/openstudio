@@ -21,6 +21,7 @@ import {
   jsonContent,
 } from './openapi';
 import { requireAdmin } from './require-admin';
+import { signInRoutes } from './sign-in';
 
 const delivery = z.enum(['sent', 'failed']).optional();
 const role = z.enum(['admin', 'member']);
@@ -145,6 +146,7 @@ const deleteInvite = createRoute({
 export function adminRoutes(deps: AccountsDeps) {
   const router = createRouter();
   router.use('/admin/*', requireAdmin());
+  router.route('/', signInRoutes(deps));
   router.route('/', memberRoutes(deps));
   router.route('/', resetRoutes(deps));
   router.route('/', inviteRoutes(deps));

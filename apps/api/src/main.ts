@@ -180,9 +180,11 @@ async function main(
     await rm(backupKeyPath(args.folder), { force: true });
     const folder = await realpath(args.folder);
     logs = await openLogFiles(folder, { level: args.logLevel ?? 'info', now: Date.now });
-    const secrets = [args.accounts?.secret, args.accounts?.smtp?.auth?.pass].filter(
-      (value): value is string => Boolean(value),
-    );
+    const secrets = [
+      args.accounts?.secret,
+      args.accounts?.smtp?.auth?.pass,
+      args.accounts?.oidc?.clientSecret,
+    ].filter((value): value is string => Boolean(value));
     const logger = processLogger(logs, secrets);
     failureLogs = logs;
     failureLogger = logger;
@@ -216,6 +218,7 @@ async function main(
         fontDirectory: import.meta.dirname,
         now: runtime.now,
       });
+      accounts.oidc = args.accounts.oidc;
       accounts.mail = createLinkMailer(args.accounts.smtp, logger);
       accounts.backupKey = randomBytes(32).toString('hex');
       secrets.push(accounts.backupKey);

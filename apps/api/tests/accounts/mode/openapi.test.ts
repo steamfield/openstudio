@@ -77,6 +77,10 @@ test('accounts OpenAPI documents every path and the account guard refusals', asy
       put: ['200', '400', '401', '403', '404', '415', '500', '503'],
       delete: ['204', '400', '401', '403', '404', '500', '503'],
     },
+    '/_studio/v1/admin/sign-in': {
+      get: ['200', '400', '401', '403', '500', '503'],
+      put: ['200', '400', '401', '403', '415', '500', '503'],
+    },
     '/_studio/v1/admin/system': { get: ['200', '400', '401', '403', '500', '503'] },
     '/_studio/v1/backups': { post: ['201', '401', '403', '409', '500', '503', '507'] },
     '/_studio/v1/health': { get: ['200'] },

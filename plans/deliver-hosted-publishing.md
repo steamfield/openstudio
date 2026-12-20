@@ -30,6 +30,7 @@ Finish [12](technical/12-self-hosted-server.md#phases) and deliver [13](13-publi
 
 ### Phase 1: Email an invite or reset while keeping a recovery link (MVP)
 Scaffold: a7d8b8815a360d72064d18d9338ae21ddb60c667
+Tag: hosted-publishing-phase-1
 
 Demo: Create an invitation and a reset with a local mail sink. Open the mailed link and repeat with the sink unavailable.
 Test cases: absent configuration preserves both existing responses. Reject missing host or sender, invalid port, partial credentials, malformed or multiple recipients and header injection. Assert both delivered URLs, recipients, deadlines and link type. A rejected delivery leaves a usable link, ends reset sessions and discloses no transport details. Unauthorized and invalid requests send nothing. Verify both dialog outcomes and unchanged copy without SMTP.
@@ -51,25 +52,64 @@ Test cases: absent configuration preserves both existing responses. Reject missi
 - Done when: bun test apps/api/tests/routes/accounts, the admin browser tests and bun run typecheck pass. Verify with a local SMTP listener.
 - Review: lane, one-time account credentials cross an external boundary.
 
-### Phase 2: Sign in through an organization
+### Phase 2: Organization sign-in and buildable reader files
 
 Depends on: phase 1
-Demo: configure a test issuer, enable it in Sign-in, sign in a member and refuse a stranger.
+Demo: configure an issuer, enable it in Sign-in, sign in an existing member and refuse a stranger. Render a saved project with real bundled faces and inspect the numbered and stable pages.
+
+Test cases: each lane below names its edge cases. The scaffold pins the public contracts. Additional integration cases live in the feature tests named in Owns. Follow .claude/rules/testing.md and docs/test-map.md including mutation checks, no regression files. The layouts are in plans/design/mocks/AccountPublishing.dc.html and PublishHosted.dc.html.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/accounts/oidc/, apps/api/src/pages/oidc.ts, apps/api/src/accounts/auth.ts, apps/api/src/accounts/guard.ts, apps/api/src/pages/index.ts, apps/api/src/pages/credentials.ts, apps/api/src/accounts/sessions.ts | accounts/sessions.ts | apps/api/tests/pages/oidc.test.ts | opus | pending | | Verified members can start and end a real session |
-| b | M | apps/web/src/admin/SignInPage.tsx, apps/web/src/admin/AdminScreen.tsx, apps/web/src/accounts/api.ts, apps/web/src/app/routes.ts | admin/MembersPage.tsx | apps/web/src/admin/sign-in.browser.test.tsx | opus | pending | | Admin can enable or disable sign-in |
+| a | M | apps/api/src/accounts/oidc/, apps/api/src/pages/oidc.ts, apps/api/src/accounts/auth.ts, apps/api/src/accounts/guard.ts, apps/api/src/pages/index.ts, apps/api/src/pages/credentials.ts, apps/api/src/accounts/sessions.ts, apps/api/tests/pages/oidc-flow.test.ts, apps/api/tests/pages/oidc-provider.ts | apps/api/src/accounts/oidc/settings.ts, apps/api/tests/pages/fixtures.ts | apps/api/tests/pages/organization-sign-in.test.ts | opus | pending | | Verified members can start and end a real session |
+| b | M | apps/web/src/admin/SignInPage.tsx, apps/web/src/admin/AdminScreen.tsx, apps/web/src/accounts/api.ts, apps/web/src/app/routes.ts, apps/web/src/app/routes.test.ts | apps/web/src/admin/MembersPage.tsx, apps/api/src/routes/sign-in.ts | apps/web/src/admin/sign-in.browser.test.tsx | opus | pending | | Admin can enable or disable sign-in |
+| c | M | packages/core/src/published-folder.ts, packages/core/src/published-layout.ts, packages/core/src/published-page.ts, packages/core/src/published-fingerprint.ts, packages/core/src/embed-folder.ts, packages/core/src/published-pages.test.ts, packages/embed/src/runtime.ts, packages/embed/src/published-footer.browser.test.ts | packages/core/src/embed-document.ts, packages/core/src/shipped-data.ts | packages/core/src/published-folder.test.ts | opus | pending | | Versioned and stable pages draw only reader data |
+| d | M | packages/library/src/published-fonts.ts, packages/library/src/published-fonts.test.ts, apps/api/src/publish/render.ts, apps/api/src/publish/fallback.ts, apps/api/tests/accounts/publish-fallback.test.ts, apps/web/src/editor/commands/embed-download.ts, apps/web/src/editor/commands/downloads.ts, apps/web/src/themes/theme-library.ts, apps/web/src/editor/commands/embed-width.browser.test.tsx | apps/api/src/mcp/render.ts, packages/core/src/published-folder.ts | apps/api/tests/accounts/publish-render.test.ts | opus | pending | | Server and editor share the face and width rules |
 
-### Phase 3: Build portable reader files on the server
+#### Lane a brief
+
+- Goal: secure organization sign-in alongside passwords. Use openid-client 6 and a private in-process Better Auth session creation endpoint. Never mount the auth handler. No signups, provider tokens or auto-linking.
+- Interface: POST /sign-in/oidc with same-origin and shared form budget. GET /sign-in/oidc/callback public after setup. Discovery only on demand, with bounded timeout. Trusted deps.oidc and signInSettings(deps).enabled. Use table oidc_identity(issuer, subject, userId) with both uniqueness constraints and cascade in migration 5. Keep settings.ts contract. Existing org sign-in test is read-only.
+- Behavior: verify signatures (enableNonRepudiationChecks), issuer, audience, PKCE, state, nonce and verified email. Bind first verified email to existing member only. Subsequent issuer and subject identify that member even after provider email change. Refuse any competing subject. Use a bounded expiring store for single-use state bound to a short lived HttpOnly SameSite=Lax cookie and Secure when HTTPS. Do not relax Strict session cookies. End with a 200 same-origin landing document then navigate to / with safe chart hash, preserving password form behavior. Do not reflect provider text or log secrets. HTTP issuer only for CLI-validated loopback, prevent other insecure outbound URLs.
+- Entry points: guard publicPage, accountPages, signInPage, sessions and auth. Split provider, identity binding and browser state into files under accounts/oidc. Sign-in control says Sign in with your organization. Retain password fallback and page CSP. Check enabled again after async work.
+- Invalid inputs and tests: add real local test OIDC server, signed token and code flow with real session resolution and sign-out. Test stranger, changed email, duplicate subject for same email, absent/false verification, tampered signature, replay, expired or missing state cookie, wrong nonce, disabled in flight, member removal, discovery failure. No mocks of our code.
+- Mutations: skip state cookie binding, accept unverified email, directly redirect callback. Verify failures and restore.
+- Done when: bun test apps/api/tests/pages apps/api/tests/accounts/mode plus bun run typecheck pass. Review: lane, session creation from third-party identity.
+
+#### Lane b brief
+
+- Goal: Admin Sign-in tab per the design board. Use existing server and admin patterns. Password sign-in is always available. Show callback and issuer and one immediate switch with labeled disabled state when unconfigured.
+- Interface: GET and PUT /admin/sign-in on AccountsApi. Body { enabled: boolean }, result { enabled: boolean, issuer: string | null, callback: string }. No secrets. SignInPage receives api.
+- Entry points: ADMIN_TABS and ADMIN_TAB_LABELS, route test table, AdminScreen, accounts API. Report reads and writes through adminFailure. Handle loading, busy, failed and retry states without stale updates.
+- Invalid inputs: unavailable or malformed response never enables a switch. No configured issuer disables switching. Signed-out refusal keeps last known value.
+- Mutations: omit the PUT and reverse the switch. Verify the real app tests fail and restore.
+- Done when: bun run test -- apps/web/src/admin/sign-in.browser.test.tsx apps/web/src/app/routes.test.ts and bun run typecheck pass.
+
+#### Lane c brief
+
+- Goal: build reader files and fingerprints with the pure public contract in packages/core/src/published-folder.ts. Read plans/28-publishing-to-cloudflare.md lines 197–297 and plans/13-publish-and-hosted-embeds.md Must have. No I/O. Preserve the defaults of the download, preview and existing snippets exactly.
+- Interface: implement publishedVersion and publishedFingerprint as scaffolded. Add publishedLayout for the public keys. Shared runtime keys runtime/<hash>/<file> stripping any leading runtime/ in manifest paths. Shared bundled fonts fonts/<bundledHash>.woff2. Uploaded font files, fonts CSS, optional CSV and fallback under c/<publicId>/v/<n>/. Also copy fallback.png and embed.js under c/<publicId>/ so stable snippets never contain a version. Stable index.html and numbered page point at numbered assets and the pinned shared runtime. Return files including MIME types and cache class. Use the absolute base given to you. No nested page URL based on the chart title. Include a static unavailablePage(height) with the exact plan message and responsive height reporting, no untrusted executable content.
+- Behavior and entry points: extend embedFolder, use embedDocument, shippedData().getTheData, injected CSV, spec.width or DEFAULT_EMBED_WIDTH. Include escaped title, description, social and noindex metadata, optional demo report link and branding in #openstudio-embed surviving runtime mount and height updates, image fallback with alt and accessible HTML fallback for tables. Avoid inline executable script on public pages. Ensure responsive loader works inside sandbox with opaque origin. Flag loader changes to integrator if needed. Keep publishedFingerprint synchronous and compact over saved reader inputs ignoring incidental metadata, runtime, bundled boundary attachment and preview dimensions. Exclude raw source, assistant and editor state.
+- Invalid inputs and tests: reject unsafe keys, ensure escaping of titles, neutralize font CSS injection, keep CSV off when disabled, private columns and region keys absent, exercise table, map, runtime pinning and changed fingerprints through public functions. Add coverage in published-pages.test.ts. No change to existing tests.
+- Mutations: use raw project rows or omit versioned assets. Confirm failures and restore.
+- Done when: bun run test -- packages/core/src/published packages/core/src/embed-folder packages/embed/src and bun run typecheck pass. Report any boundary or build issues.
+
+#### Lane d brief
+
+- Goal: render every server publication from the saved project with its real fonts. See plans/28-publishing-to-cloudflare.md lines 212–235. Do not call publishedVersion yet. Your public contract is renderPublish in apps/api/src/publish/render.ts.
+- Interface: resolve ServerGeography through attachedCopy. Return attached project, fonts with lowercase SHA256 bundledHash only on bundled faces, fallback with CSS dimensions and PNG bytes, and a CSV writer using OpenChart exportCSV. Share face resolution in packages/library with the browser. No Bun or node imports in publish. Apply imageSpec alongside embedDocument, OpenChart static renderer and theme dark setting, retain uploaded face precedence, omit unused faces, raster area limits, smaller scale when oversized (10 MB PNG cap), support tables incl excerpt and maps. No user data to logs.
+- Entry points: browser makeEmbedFolder, downloads, themeAssets, server renderPublish. Use spec.width ?? DEFAULT_EMBED_WIDTH for both Download embed and publish. Leave ordinary image export, test locally and MCP behavior unchanged. Keep folder boundaries and test contracts. Tests in scaffold are read only.
+- Invalid inputs and tests: add tests for chart, table, bundled map, missing asset, theme upload and font collision, width, geometry and size guard. Compare render output with browser download where possible. Refuse rather than silently changing a missing font.
+- Mutations: strip uploaded face, force a fixed width. Check failures and restore.
+- Done when: bun test apps/api/tests/accounts/publish and bun run test -- packages/library/src/published-fonts apps/web/src/editor/commands/embed plus bun run typecheck pass.
+
+### Phase 3: Store published versions safely on disk
 
 Depends on: phase 2
 Demo: compare a chart, table and bundled map with a downloaded embed and inspect reader data and fallback images.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/published-folder.ts, packages/core/src/embed-folder.ts | embed-document.ts | packages/core/src/published-folder.test.ts | opus | pending | | Stable and numbered files pin runtime and project only reader data |
-| b | M | packages/library/src/published-fonts.ts, apps/api/src/publish/render.ts, apps/web/src/editor/commands/embed-download.ts | mcp/render.ts | apps/api/tests/accounts/publish-render.test.ts | opus | pending | | Font and width rules agree |
 | c | M | apps/api/src/publish/disk.ts, apps/api/src/publish/records.ts | db/sqlite.ts | apps/api/tests/accounts/publish-storage.test.ts | opus | pending | | Quotas and safe file storage survive restart |
 
 ### Phase 4: Publish and correct on disk
@@ -115,5 +155,7 @@ Demo: request access, approve, sign in, copy a browser chart with fonts, publish
 - Verified successful and refused delivery with a local TLS relay. Verified a loopback-only accounts container on prod-local. The local gate hit the existing disk warning at 91% use. Run the distributed gate for clean disk-space conditions.
 
 - Phase 1 integration. Fixed the two gate failures. Retained the expiry sentence in its own paragraph and included the SMTP parser in the configuration reference check. Addressed all four phase findings. Whole-app tests now create real reset and invite links, exercise an unreachable relay and add only the success field on the real HTTP response. Dropping the invitation delivery or naming the wrong reset recipient failed them. The route test catches unauthorized and missing reset targets, the process logger also redacts the relay password, and mailbox rules belong to accounts.
+
+- The fix review confirmed all four SMTP corrections. Moved the two mail cases alongside member actions and checked the complete expiry text. Both failed when the sentence was suppressed. Independent pure page generation and fallback rendering now run alongside sign-in so the rendering spike informs the disk phase.
 
 ## Follow-ups
