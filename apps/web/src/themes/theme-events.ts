@@ -1,3 +1,7 @@
+/** Tells this tab and other tabs on the same library that a theme or the default changed. */
+import { scopedName } from '../store/library-scope';
+
+/** The theme channel's name before scoping to the active library. */
 export const THEMES_CHANNEL = 'openstudio.themes';
 export type ThemeEvent = { type: 'themeChanged'; id: string } | { type: 'defaultChanged' };
 
@@ -17,7 +21,7 @@ export function announceThemeChange(event: ThemeEvent): void {
   for (const listener of listeners) deliver(listener, event);
   if (typeof BroadcastChannel === 'undefined') return;
   try {
-    const channel = new BroadcastChannel(THEMES_CHANNEL);
+    const channel = new BroadcastChannel(scopedName(THEMES_CHANNEL));
     try {
       channel.postMessage({ ...event, sender });
     } finally {
@@ -41,7 +45,7 @@ export function onThemeChange(listener: (event: ThemeEvent) => void): () => void
   };
   if (typeof BroadcastChannel !== 'undefined') {
     try {
-      channel = new BroadcastChannel(THEMES_CHANNEL);
+      channel = new BroadcastChannel(scopedName(THEMES_CHANNEL));
       channel.addEventListener('message', handle);
     } catch (cause) {
       console.warn('Could not listen for theme changes in other tabs.', cause);

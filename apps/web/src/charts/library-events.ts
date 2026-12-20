@@ -1,11 +1,12 @@
-/** Broadcasts library updates between tabs over the shared BroadcastChannel. */
+/** Broadcasts library updates between tabs on the same library over a BroadcastChannel. */
 
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { type ChartPerson, isChartPerson } from '@openstudio/library/chart-person';
 import { type StoreLocation, served } from '@openstudio/library/location';
+import { scopedName } from '../store/library-scope';
 
-/** Channel name shared by library refresh notices and chart-lock flush messages. */
+/** Channel name shared by library refresh notices and chart-lock flush messages, before scoping. */
 export const LIBRARY_CHANNEL = 'openstudio.library';
 
 type LibraryMessage =
@@ -35,7 +36,7 @@ function announce(message: LibraryMessage, broadcast = true): void {
   }
   if (!broadcast || typeof BroadcastChannel === 'undefined') return;
   try {
-    const channel = new BroadcastChannel(LIBRARY_CHANNEL);
+    const channel = new BroadcastChannel(scopedName(LIBRARY_CHANNEL));
     try {
       channel.postMessage({ ...message, sender });
     } finally {
@@ -108,7 +109,9 @@ export function announceStoreReconnect(): void {
 function subscribe(listener: (message: LibraryMessage) => void): () => void {
   localListeners.add(listener);
   const channel =
-    typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(LIBRARY_CHANNEL);
+    typeof BroadcastChannel === 'undefined'
+      ? null
+      : new BroadcastChannel(scopedName(LIBRARY_CHANNEL));
   const handleMessage = ({ data }: MessageEvent<unknown>): void => {
     if (!data || typeof data !== 'object' || !('type' in data)) return;
     if ('sender' in data && data.sender === sender) return;

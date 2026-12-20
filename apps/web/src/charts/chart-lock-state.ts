@@ -3,6 +3,7 @@
  * waiting viewer, the flush handshake before a steal, and release.
  */
 
+import { scopedName } from '../store/library-scope';
 import type { ChartLockDeps, ChartLockRole } from './chart-lock';
 import { LIBRARY_CHANNEL } from './library-events';
 
@@ -12,9 +13,9 @@ const FLUSH_TIMEOUT_MS = 1_000;
 /** Reference counts for charts currently owned by this tab through `navigator.locks`. */
 export const localOwnerCounts = new Map<string, number>();
 
-/** The Web Lock name for chart `id`. */
+/** The Web Lock name for chart `id` in this tab's active library. */
 export function lockName(id: string): string {
-  return `${LOCK_PREFIX}${id}`;
+  return scopedName(`${LOCK_PREFIX}${id}`);
 }
 
 /** This browser's lock manager, or undefined where Web Locks are unavailable. */
@@ -92,7 +93,7 @@ export function createLockState(
     name: lockName(id),
     locks,
     usesDefaultLocks,
-    channel: ownsChannel ? new BroadcastChannel(LIBRARY_CHANNEL) : deps?.channel,
+    channel: ownsChannel ? new BroadcastChannel(scopedName(LIBRARY_CHANNEL)) : deps?.channel,
     ownsChannel,
     role: 'viewer',
     released: false,
