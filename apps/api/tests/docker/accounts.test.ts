@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
+import type { ChartMeta } from '@openstudio/library/types';
 import { PASSWORD } from '../helpers/accounts';
 import { dockerHarness, root } from '../helpers/docker';
 import { processHarness } from '../helpers/process';
@@ -208,9 +209,7 @@ test('the 0.1.0 chart survives an accounts upgrade without revision or author ch
   });
   const meta = await saved.json();
   const pretty = JSON.stringify(JSON.parse(chart.body), null, 2);
-  // The thumbnail is drawn by the OpenChart the 0.1.0 image shipped, which this build's need not
-  // match; the upgrade below must hand it back unchanged. 0.1.0 knows only its own Clarity
-  // snapshot, so it names no theme for a chart drawn in this build's Clarity.
+  // The old image renders a 128x80 preview and only recognizes its own Clarity snapshot.
   const {
     themeId: _themeId,
     search: _search,
@@ -227,7 +226,7 @@ test('the 0.1.0 chart survives an accounts upgrade without revision or author ch
   const before = await old.send('/_studio/v1/charts', { headers: { 'x-openstudio-token': token } });
   expect(before.status).toBe(200);
   const inventory = await before.json();
-  // Both 0.1.0's starter and the extra revenue chart gain searchable fields on open.
+  // Both charts gain search fields and a preview rendered from their own saved body.
   const search = {
     description: 'Annual revenue, 2019–2024 · $ billions',
     notes: 'Rounded example data; fiscal-year reporting periods differ.',
@@ -235,10 +234,14 @@ test('the 0.1.0 chart survives an accounts upgrade without revision or author ch
     byline: '',
     columns: ['year', 'revenue', 'company'],
   };
-  const indexed = {
-    ...inventory,
-    charts: inventory.charts.map((chart: object) => ({ ...chart, search })),
-  };
+  const charts = [];
+  for (const row of inventory.charts as ChartMeta[]) {
+    const body = await readFile(join(old.folder, 'charts', `${row.id}.studio.json`), 'utf8');
+    const { thumbnail } = deriveMeta(row.id, body, null, row.updatedAt);
+    expect(thumbnail).toMatch(/^<svg[^>]* viewBox="0 0 560 350"/);
+    charts.push({ ...row, search, thumbnail });
+  }
+  const indexed = { ...inventory, charts };
   await containers.docker('stop', old.name);
   const upgraded = await run({ folder: old.folder });
   await containers.healthy(upgraded.name);
@@ -249,7 +252,7 @@ test('the 0.1.0 chart survives an accounts upgrade without revision or author ch
   expect([read.status, read.headers.get('etag'), await read.json()]).toEqual([
     200,
     '"1"',
-    { meta: { ...meta, search }, body: pretty },
+    { meta: { ...meta, search, thumbnail: derived.thumbnail }, body: pretty },
   ]);
   await containers.docker('restart', upgraded.name);
   await containers.healthy(upgraded.name);
