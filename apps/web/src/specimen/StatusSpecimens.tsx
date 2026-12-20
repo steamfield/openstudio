@@ -13,6 +13,7 @@ import {
   ColorChips,
   Dropzone,
   GridList,
+  Loading,
   Meter,
   MultiSelect,
   Notice,
@@ -175,6 +176,14 @@ export function StatusSpecimens() {
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-4 w-4/5" />
         </div>
+      </SpecimenSection>
+      <SpecimenSection title="Loading">
+        <Loading label="Opening theme" />
+        <Loading label="Loading assistant" layout="text" />
+        <Loading label="Reading settings" layout="settings" />
+        <Loading label="Searching charts and projects" layout="list" />
+        <Loading label="Loading members and invitations" layout="table" />
+        <Loading label="Loading thumbnails" layout="tiles" />
       </SpecimenSection>
       <ScaleHistogramSpecimen />
     </>

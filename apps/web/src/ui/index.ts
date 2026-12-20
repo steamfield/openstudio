@@ -25,6 +25,13 @@ export { Field, type FieldContextValue, type FieldProps, useFieldContext } from 
 export { GridList, type GridListProps, type GridListRowAction } from './GridList';
 export { HoverCard, type HoverCardProps } from './HoverCard';
 export { Icon, type IconName, type IconProps } from './Icon';
+export {
+  Loading,
+  type LoadingLayout,
+  LoadingPlaceholder,
+  type LoadingProps,
+  useLoadingTransition,
+} from './Loading';
 export { Menu, type MenuItem, type MenuProps, type MenuSection } from './Menu';
 /** A share of a known whole, paired with visible numbers. */
 export { Meter, type MeterProps } from './Meter';

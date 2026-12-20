@@ -13,7 +13,23 @@
     <title>OpenStudio · OpenChart authoring demo</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- The stylesheet can arrive well before the editor bundle. React takes over this bar. -->
+      <div class="loading-transition flex h-topbar items-center gap-4 border-b border-line-strong bg-canvas px-4">
+        <div class="type-body-large flex items-center gap-2 tracking-brand text-ink">
+          <img src="./favicon.svg" alt="" width="16" height="16" />
+          <span class="font-bold">OpenStudio</span>
+        </div>
+        <output class="type-caption flex items-center gap-2 text-muted">
+          <span aria-hidden="true" class="flex gap-1">
+            <span class="pulse-dot size-1 bg-current"></span>
+            <span class="pulse-dot size-1 bg-current"></span>
+            <span class="pulse-dot size-1 bg-current"></span>
+          </span>
+          Opening workspace
+        </output>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

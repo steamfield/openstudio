@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AccountsApi } from '../../accounts/api';
-import { Button, Notice, Switch, Working } from '../../ui';
+import { Button, Loading, Notice, Switch, useLoadingTransition, Working } from '../../ui';
 import { adminFailure } from '../admin-failure';
 import { SystemSection } from './SystemSection';
 
@@ -51,20 +51,23 @@ function usePublishingSwitch(api: AccountsApi) {
 /** The Publishing row of the System page. */
 export function PublishingSection({ api }: { api: AccountsApi }) {
   const { state, load, change } = usePublishingSwitch(api);
+  const loading = useLoadingTransition(state.kind === 'loading');
   return (
     <SystemSection
       title="Publishing"
       help="When publishing is off, members cannot publish or republish. Live charts stay up, and admins can still unpublish them."
     >
-      {state.kind === 'loading' && <Working label="Reading the publishing setting" />}
-      {state.kind === 'failed' && (
+      {loading.visible && (
+        <Loading transition={loading.props} label="Reading the publishing setting" />
+      )}
+      {!loading.visible && state.kind === 'failed' && (
         <Notice
           tone="danger"
           title={state.message}
           actions={<Button onPress={() => void load()}>Try again</Button>}
         />
       )}
-      {state.kind === 'ready' && (
+      {!loading.visible && state.kind === 'ready' && (
         <>
           <Switch
             label="Allow publishing"

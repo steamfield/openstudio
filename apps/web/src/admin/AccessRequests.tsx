@@ -1,7 +1,7 @@
 /** The demo's Requests panel: pending access requests with Approve, Decline and Decline all. */
 import { useState } from 'react';
 import type { AccessRequest, AccountsApi } from '../accounts/api';
-import { Button, Dialog, Notice, Working } from '../ui';
+import { Button, Dialog, Loading, Notice, useLoadingTransition } from '../ui';
 import { useAccessRequests } from './use-access-requests';
 
 const NO_MAIL =
@@ -11,7 +11,9 @@ const NO_MAIL =
 export function AccessRequests({ api }: { api: AccountsApi }) {
   const { list, busy, outcome, reload, decide } = useAccessRequests(api);
   const [confirmingAll, setConfirmingAll] = useState(false);
-  if (list.status === 'loading') return <Working label="Loading requests" />;
+  const loading = useLoadingTransition(list.status === 'loading');
+  if (list.status === 'loading' || loading.visible)
+    return <Loading layout="table" transition={loading.props} label="Loading requests" />;
   if (list.status === 'failed')
     return (
       <Notice

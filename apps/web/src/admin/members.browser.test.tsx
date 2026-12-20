@@ -1,6 +1,8 @@
 /** Covers the admin shell, shared member/invite filters and route guards through the real app. */
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import { accountsServer } from '../test/local-server';
+import { network } from '../test/network/browser';
+import { holdStudioRequest } from '../test/network/studio-server';
 import { renderStudio } from '../test/studio';
 import { rows } from './admin-rows.test-support';
 
@@ -17,7 +19,13 @@ async function extraMembers(server: Awaited<ReturnType<typeof accountsServer>>) 
 
 test('Ada sees the Admin shell and the complete Members table without her own More button', async () => {
   await accountsServer();
+  const release = Promise.withResolvers<void>();
+  onTestFinished(() => release.resolve());
+  network.use(holdStudioRequest('/admin/members', release.promise));
   const studio = await renderStudio({ hash: '#/admin/members' });
+  const waiting = studio.getByRole('status', { name: 'Loading members and invitations' });
+  await expect.element(waiting).toBeVisible();
+  release.resolve();
   await expect.element(studio.getByRole('heading', { name: 'Admin', exact: true })).toBeVisible();
   await expect
     .element(studio.getByRole('tab', { name: 'Members', exact: true }))
@@ -28,6 +36,7 @@ test('Ada sees the Admin shell and the complete Members table without her own Mo
     .element(studio.getByText("2 members. Admins see this page; members don't.", { exact: true }))
     .toBeVisible();
   await rows(studio, 'Members', [ada, bea]);
+  await expect.element(waiting).not.toBeInTheDocument();
   expect(
     studio
       .getByRole('table', { name: 'Members', exact: true })

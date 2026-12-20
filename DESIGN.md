@@ -49,6 +49,7 @@ A class string that three or more files need becomes a shared `@utility` in `src
 | `transition-chrome` | The `duration-fast` ease-out transition on color, fill and edge, off under reduced motion |
 | `grid-cols-desk` | The desk beside the docked inspector |
 | `fade-in` | The 200ms opacity entrance of a new chat entry or status, off under reduced motion |
+| `loading-transition` | Reserve the layout immediately. Delay the entrance by `duration-fast` so fast reads skip it. Fade a visible placeholder out over 150ms. Skip both transitions with reduced motion |
 | `placeholder-pulse` | A slow opacity pulse for known content placeholders, off under reduced motion |
 | `pulse-dot` | One dot of the three-dot working indicator, off under reduced motion |
 | `change-flash` | The held and faded `accent-wash` fill on a field the assistant just changed, off under reduced motion |
@@ -188,6 +189,8 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Dropzone | A dashed `line-control` edge with a serif heading; an `accent` edge and `accent-wash` fill while a file is over it |
 | Code block | A `line` frame with a `panel` title bar and a text "Copy" button, replaced by an external action link when supplied; known languages are highlighted with the syntax tokens |
 | Working indicator | Three square dots that pulse in turn and what is happening, in `muted`, as a live status. Use it for any wait whose result has no known shape: a search, a lazy panel, fonts. The chat’s working reply uses it. Inside an existing live region, use `live={false}` to avoid duplicate announcements |
+| Loading | One Working status, alone or with a text, list, table, settings or tile placeholder. Use LoadingPlaceholder separately when the status belongs in a persistent heading. Pair the wait with `useLoadingTransition` so a painted placeholder finishes its exit. Keep navigation and dismissal available, and keep existing content in view during a refresh |
+| StudioActivity | When opening the workspace or a chart, the four cells of the brand mark lift and settle in sequence above a short status. They stay still with reduced motion. Keep the mark in the placeholder and clear it before drawing the chart |
 | Skeleton | `panel`-filled square blocks in the shape of the content being loaded, pulsing slowly, hidden from assistive technology. Use it only where the layout of the result is known (search results); it sits beside a Working indicator that announces the wait. No gradient or shimmer |
 | Status badge | A 7px square marker and a word |
 | Chart-type tile | A `line` edge, a thumbnail and a name; the selected tile has an `accent` edge. The thumbnail's marks take their family's brand color (bars and lines `brand-bar`, dots `brand-point`, rings `brand-arc`, areas and maps `brand-area`), a second series the paired hue (bar with area, point with arc), and stems, rules and tables stay in the tile's text color. A dimmed tile's thumbnail is gray. The library's sample tiles color their drawings by topic instead |

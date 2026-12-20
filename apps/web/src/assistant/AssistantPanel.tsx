@@ -8,11 +8,11 @@ import { useStickToBottom } from 'use-stick-to-bottom';
 import { LazySurface } from '../app/LazySurface';
 import { changeSection } from '../editor/change-section';
 import { useEditor } from '../editor/EditorProvider';
-import { useLayoutPrefs, writeLayout } from '../editor/state/browser-settings';
 import { partAfterHistory } from '../editor/state/selection';
 import { hasSourceColumns } from '../editor/state/source-data';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
-import { Button, Menu, Notice, Working } from '../ui';
+import { Button, Loading, Notice, useLoadingTransition, Working } from '../ui';
+import { AssistantFrame, AssistantPlaceholder } from './AssistantFrame';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
 import { NEXT_STEP_SUGGEST_REQUEST } from './chart-request';
@@ -148,11 +148,12 @@ export default function AssistantPanel({
   }, [findingData, clearOpenDataStatus]);
   const [showSent, setShowSent] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
-  const otherSide = useLayoutPrefs().assistantSide === 'left' ? 'right' : 'left';
   const bottom = useStickToBottom({ initial: 'instant', resize: 'instant' });
   const connected = view.connection.state === 'connected' ? view.connection : undefined;
   const signIn = useFinishSignIn(session, Boolean(connected));
-  const connecting = view.restoring || signIn.finishing;
+  const pendingConnection = view.restoring || signIn.finishing;
+  const connection = useLoadingTransition(pendingConnection);
+  const connecting = connection.visible;
   const hasTranscript = view.transcript.entries.length > 0;
   const [staleChange, setStaleChange] = useState<{
     replyId: string;
@@ -184,6 +185,7 @@ export default function AssistantPanel({
   const showingSetup = !connecting && !view.findData && (!connected || changing);
   const showingComposer =
     !connecting && !changing && Boolean(connected || hasTranscript || view.findData);
+  const showingHistory = connecting && hasTranscript && !view.findData && !changing;
   const showingChat = showingComposer && !view.findData;
   const canSuggest = Boolean(
     connected && !view.readOnly && !view.findData && editor.route.name === 'data' && editor.hasData,
@@ -285,15 +287,18 @@ export default function AssistantPanel({
     [editor.dispatch, editor.navigate, editor.spec, view.transcript.entries],
   );
   return (
-    <section
-      ref={panelRef}
-      aria-label="Assistant"
-      className="flex h-full min-h-0 flex-col bg-canvas"
-    >
-      <header className="flex min-h-10 items-center gap-2 border-b border-line pr-1 pl-3">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
-          <h2 className="type-body-strong text-ink">Assistant</h2>
-          {connected && !changing && meter && (
+    <AssistantFrame
+      panelRef={panelRef}
+      onClose={onClose}
+      status={
+        connecting ? (
+          <div {...connection.props} className="loading-transition">
+            <Working label="Connecting" />
+          </div>
+        ) : (
+          connected &&
+          !changing &&
+          meter && (
             <output
               aria-live="off"
               aria-label="Conversation usage"
@@ -301,42 +306,21 @@ export default function AssistantPanel({
             >
               {meter}
             </output>
-          )}
-        </div>
-        <Menu
-          label="Assistant options"
-          trigger={<Button variant="ghost" icon="overflow" aria-label="Assistant options" />}
-          sections={[
-            {
-              id: 'dock',
-              items: [
-                {
-                  id: 'side',
-                  label: `Move to the ${otherSide}`,
-                  onAction: () => writeLayout({ assistantSide: otherSide }),
-                },
-              ],
-            },
-            ...(connected && hasTranscript && !changing && !view.readOnly && !view.running
-              ? [
-                  {
-                    id: 'conversation',
-                    items: [
-                      {
-                        id: 'new-conversation',
-                        label: 'New conversation',
-                        onAction: () => {
-                          session.newConversation();
-                          setRequestFocusKey(crypto.randomUUID());
-                        },
-                      },
-                    ],
-                  },
-                ]
-              : []),
-          ]}
-        />
-        {connected && !changing && (
+          )
+        )
+      }
+      onNewConversation={
+        !connecting && connected && hasTranscript && !changing && !view.readOnly && !view.running
+          ? () => {
+              session.newConversation();
+              setRequestFocusKey(crypto.randomUUID());
+            }
+          : undefined
+      }
+      actions={
+        !connecting &&
+        connected &&
+        !changing && (
           <ProviderMenu
             view={view}
             connected={connected}
@@ -348,11 +332,11 @@ export default function AssistantPanel({
             }
             onChange={() => startChange(connected.key)}
           />
-        )}
-        <Button variant="ghost" icon="close" aria-label="Close the assistant" onPress={onClose} />
-      </header>
+        )
+      }
+    >
       {view.organization?.error && <Notice tone="danger" title={view.organization.error} />}
-      {connecting && <p className="type-caption p-3 text-muted">Connecting</p>}
+      {connecting && !showingHistory && <AssistantPlaceholder leaving={!pendingConnection} />}
       {signIn.error && <Notice tone="danger" title={signIn.error} />}
       {(connecting || !view.findData) && (
         <>
@@ -418,11 +402,7 @@ export default function AssistantPanel({
               onPicked: () => setRequestFocusKey(crypto.randomUUID()),
               onClear: () => setRequestFocusKey(crypto.randomUUID()),
             }}
-            fallback={
-              <div className="p-3">
-                <Working label="Loading" />
-              </div>
-            }
+            fallback={<Loading className="p-3" label="Loading chart suggestions" layout="text" />}
           />
         )}
       {showingNextStep && (
@@ -440,17 +420,17 @@ export default function AssistantPanel({
           }}
         />
       )}
-      {showingChat && (
+      {(showingChat || showingHistory) && (
         <Conversation
           // A replaced transcript mounts fresh, so its entries show at once instead of fading in.
           key={view.recordVersion}
           entries={view.transcript.entries}
           bottom={bottom}
-          undoReplyId={view.readOnly ? undefined : view.undoReplyId}
+          undoReplyId={connecting || view.readOnly ? undefined : view.undoReplyId}
           continueReplyId={view.readOnly ? undefined : view.continueReplyId}
           onUndo={session.undo}
           onContinue={
-            connected?.model && !view.readOnly && !view.running
+            !connecting && connected?.model && !view.readOnly && !view.running
               ? () => {
                   session.send('Continue', { selected: context.selected });
                   void bottom.scrollToBottom({ animation: 'instant' });
@@ -458,7 +438,7 @@ export default function AssistantPanel({
               : undefined
           }
           onRetry={
-            !connected || view.readOnly
+            connecting || !connected || view.readOnly
               ? undefined
               : (replyId, undo) => {
                   session.retry(replyId, { undo });
@@ -570,6 +550,6 @@ export default function AssistantPanel({
           onClose={() => setShowSent(false)}
         />
       )}
-    </section>
+    </AssistantFrame>
   );
 }

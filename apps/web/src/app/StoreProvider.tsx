@@ -8,10 +8,11 @@ import { startEventsStream } from '../charts/events-stream';
 import { announceFolderChanged, onFolderChanged, onLibraryChange } from '../charts/library-events';
 import { openSessionOwner, type SessionOwner } from '../opendata/pending-owner';
 import { forgetPendingRequest, forgetPendingSearches } from '../opendata/pending-request';
+import { Brand, StudioActivity } from '../shared/Brand';
 import { forgetMember } from '../store/demo-mode';
 import { DemoSessionUnavailableError } from '../store/demo-session';
 import { enterLibrary } from '../store/library-scope';
-import { Button, Notice } from '../ui';
+import { Button, Notice, useLoadingTransition } from '../ui';
 
 type LibraryStore = Awaited<ReturnType<typeof bootstrapLibrary>> & {
   /** Who this page's private data searches belong to; null when that cannot be verified. */
@@ -67,7 +68,7 @@ function AccountUnavailable({
 }
 
 /** Opens the library before mounting its screens or the editor. */
-export function StoreProvider({ children }: { children: ReactNode }) {
+export function StoreProvider({ children, opening }: { children: ReactNode; opening?: ReactNode }) {
   const [library, setLibrary] = useState<LibraryStore | null>(null);
   const [updatedElsewhere, setUpdatedElsewhere] = useState(false);
   const [folderChanged, setFolderChanged] = useState(false);
@@ -145,6 +146,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       fetch: globalThis.fetch.bind(globalThis),
     });
   }, [library]);
+  // Direct chart links have the same editor frame on both sides of bootstrap.
+  const startup = useLoadingTransition(!library && !opening && !failed && !sessionProblem);
   const content = failed ? (
     <LibraryUnavailable />
   ) : sessionProblem ? (
@@ -156,8 +159,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         reopen();
       }}
     />
+  ) : startup.visible ? (
+    <div className="grid h-full grid-rows-[auto_1fr]">
+      <div className="flex h-topbar items-center border-b border-line-strong px-4">
+        <Brand />
+      </div>
+      <div {...startup.props} className="loading-transition grid place-items-center">
+        <StudioActivity label="Opening your charts" />
+      </div>
+    </div>
   ) : !library ? (
-    <p className="type-body">Opening your charts</p>
+    opening
   ) : (
     <StoreContext.Provider value={library}>{children}</StoreContext.Provider>
   );

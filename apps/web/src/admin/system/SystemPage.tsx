@@ -1,6 +1,6 @@
 /** Composes operational facts and backup controls for the server admin. */
 import type { AccountsApi } from '../../accounts/api';
-import { Notice, Working } from '../../ui';
+import { Loading, Notice, useLoadingTransition } from '../../ui';
 import { AddressSection } from './AddressSection';
 import { BackupsSection } from './BackupsSection';
 import { HealthSection } from './HealthSection';
@@ -15,7 +15,16 @@ export function SystemPage({
   status,
   reload,
 }: { api: AccountsApi } & ReturnType<typeof useSystemStatus>) {
-  if (status.kind === 'loading') return <Working label="Reading the server's status" />;
+  const loading = useLoadingTransition(status.kind === 'loading');
+  if (status.kind === 'loading' || loading.visible)
+    return (
+      <Loading
+        className="pt-6"
+        layout="settings"
+        transition={loading.props}
+        label="Reading the server's status"
+      />
+    );
   if (status.kind === 'failed') return <Notice tone="danger" title={status.message} />;
   const value = status.value;
   return (

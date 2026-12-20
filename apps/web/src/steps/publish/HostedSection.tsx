@@ -13,7 +13,16 @@ import { useEditor } from '../../editor/EditorProvider';
 import { selectActionVariant } from '../../editor/state/selectors';
 import type { PublishActivity, Publishing } from '../../editor/usePublishing';
 import { demoEnabled } from '../../store/demo-mode';
-import { Button, Checkbox, Notice, Section, type SectionProps, Working } from '../../ui';
+import {
+  Button,
+  Checkbox,
+  Loading,
+  Notice,
+  Section,
+  type SectionProps,
+  useLoadingTransition,
+  Working,
+} from '../../ui';
 import { DemoAccessCard } from './DemoAccessCard';
 import { HostedLinks, PublishedTime } from './HostedLinks';
 import { UnpublishDialog } from './UnpublishDialog';
@@ -176,22 +185,30 @@ export function HostedSection({
   const { publishing } = useEditor();
   const { location } = useChartStore();
   const { state } = publishing;
+  const loading = useLoadingTransition(state.status === 'loading');
   if (state.status === 'unavailable')
     return demoEnabled() && location.kind !== 'server' ? (
       <DemoAccessCard focusRequest={focusRequest} />
     ) : null;
-  if (state.status === 'ready' && !state.publication.enabled && !state.publication.published)
+  if (
+    !loading.visible &&
+    state.status === 'ready' &&
+    !state.publication.enabled &&
+    !state.publication.published
+  )
     return null;
   const meta =
-    state.status !== 'ready'
+    loading.visible || state.status !== 'ready'
       ? undefined
       : state.publication.published
         ? `Version ${state.publication.version}`
         : 'Not published';
   return (
     <Section title="Publish" meta={meta} focusRequest={focusRequest}>
-      {state.status === 'loading' && <Working label="Checking whether the chart is published" />}
-      {state.status === 'failed' && (
+      {loading.visible && (
+        <Loading transition={loading.props} label="Checking whether the chart is published" />
+      )}
+      {!loading.visible && state.status === 'failed' && (
         <Notice
           tone="danger"
           title="Could not check whether the chart is published."
@@ -200,7 +217,7 @@ export function HostedSection({
           {publishingMessage(state.error)}
         </Notice>
       )}
-      {state.status === 'ready' && (
+      {!loading.visible && state.status === 'ready' && (
         <HostedCard publication={state.publication} shipped={shipped} publishing={publishing} />
       )}
     </Section>

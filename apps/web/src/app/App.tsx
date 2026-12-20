@@ -5,6 +5,7 @@ import { AdminScreen } from '../admin/AdminScreen';
 import { onFolderChanged } from '../charts/library-events';
 import { startPresence } from '../charts/presence';
 import { EditorProvider } from '../editor/EditorProvider';
+import { OpeningChart } from '../editor/OpeningChart';
 import { Shell } from '../editor/Shell';
 import { FindDataScreen } from '../library/FindDataScreen';
 import { LibraryScreen } from '../library/LibraryScreen';
@@ -68,7 +69,7 @@ function LegacyRoute({ route }: { route: EditorRoute }) {
       active = false;
     };
   }, [route, store]);
-  return <p className="type-body">Opening your charts</p>;
+  return <OpeningChart step={route.name} />;
 }
 
 function FolderPresence({ route }: { route: AppRoute }) {
@@ -180,7 +181,13 @@ export function App() {
     );
   }
   return (
-    <StoreProvider>
+    <StoreProvider
+      opening={
+        route.name === 'chart' || route.name === 'legacy' ? (
+          <OpeningChart step={route.route.name} />
+        ) : undefined
+      }
+    >
       <FolderPresence route={route} />
       <QuickSwitcher route={route}>
         <RouteBoundary key={route.name === 'new' ? `new/${route.view ?? ''}` : route.name}>

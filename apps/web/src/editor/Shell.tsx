@@ -1,8 +1,9 @@
 /** Places the canvas, step controls and optional assistant in the editor frame. */
 
 import type { TranscriptEntry } from '@openstudio/core/assistant/transcript';
-import { type JSX, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type JSX, useEffect, useRef, useState } from 'react';
 import { LazySurface } from '../app/LazySurface';
+import { OpeningAssistant } from '../assistant/AssistantFrame';
 import { useKeyPresent } from '../assistant/key-present';
 import { OPENROUTER_CALLBACK_KEY } from '../assistant/keys/openrouter-names';
 import { useRevealChanges } from '../assistant/useRevealChanges';
@@ -30,6 +31,7 @@ import {
   writeLayout,
 } from './state/browser-settings';
 import { TopBar } from './TopBar';
+import { useFrameWidth } from './useFrameWidth';
 
 const loadPanel = () => import('../assistant/AssistantPanel');
 
@@ -84,17 +86,6 @@ const INSPECTOR_CLASSES = 'min-w-0 row-start-3 flex min-h-0 flex-col';
 function edgeRule(place: PanelPlace | undefined): string | undefined {
   if (!place) return undefined;
   return place.side === 'left' ? 'border-r border-line-strong' : 'border-l border-line-strong';
-}
-
-/** The frame's width, which the panels and the desk share. */
-function useFrameWidth(): number {
-  return useSyncExternalStore(
-    (listener) => {
-      window.addEventListener('resize', listener);
-      return () => window.removeEventListener('resize', listener);
-    },
-    () => document.documentElement.clientWidth,
-  );
 }
 
 /** The current step's body: the Data section, or the Visualize or Publish aside. */
@@ -157,7 +148,13 @@ function AssistantDock({
       style={place ? { gridColumn: place.column } : undefined}
       className={classes('min-h-0 min-w-0 row-start-3 overflow-auto bg-canvas', edgeRule(place))}
     >
-      {loaded && <LazySurface load={loadPanel} props={{ onClose, isOpen: open, inspectorShown }} />}
+      {loaded && (
+        <LazySurface
+          fallback={<OpeningAssistant onClose={onClose} />}
+          load={loadPanel}
+          props={{ onClose, isOpen: open, inspectorShown }}
+        />
+      )}
     </div>
   );
 }

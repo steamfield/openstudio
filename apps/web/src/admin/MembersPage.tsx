@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import type { AccountsApi } from '../accounts/api';
 import { demoEnabled } from '../app/demo';
-import { Button, Notice, Tab, TabList, TabPanel, Tabs } from '../ui';
+import { Button, Loading, Notice, Tab, TabList, TabPanel, Tabs, useLoadingTransition } from '../ui';
 import { AccessRequests } from './AccessRequests';
 import { CreateInviteDialog } from './CreateInviteDialog';
 import { type MemberAction, MemberActionDialog } from './MemberActionDialog';
@@ -54,10 +54,18 @@ function MemberList({ api, me }: { api: AccountsApi; me: string | null }) {
     inputRef.current?.focus();
   };
   const now = Date.now();
+  const loading = useLoadingTransition(!data && !error);
   return (
     <div className="grid gap-4 pt-6">
       {error && <Notice tone="danger" title={error} />}
-      {data && (
+      {loading.visible && (
+        <Loading
+          label="Loading members and invitations"
+          layout="table"
+          transition={loading.props}
+        />
+      )}
+      {data && !loading.visible && (
         <>
           <div className="flex items-center justify-between gap-4">
             <output className="type-body text-muted">

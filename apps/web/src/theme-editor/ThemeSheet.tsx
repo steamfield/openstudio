@@ -5,7 +5,7 @@ import { type MountedVisualization, mountVisualization } from '@openstudio/mount
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type FontRegistration, registerFonts } from '../themes/fonts';
 import type { ThemeAssetFont } from '../themes/theme-library';
-import { Notice, Working } from '../ui';
+import { Loading, Notice, useLoadingTransition } from '../ui';
 
 function SheetChart({ spec, dark }: { spec: SupportedSpec; dark: boolean }) {
   const host = useRef<HTMLDivElement>(null);
@@ -109,9 +109,10 @@ export function ThemeSheet({
     [theme.config, theme.footer.attribution],
   );
   const fontsReady = fonts !== null && readyFonts === fonts;
+  const loading = useLoadingTransition(!fontsReady);
   return (
     <section className="grid gap-4" aria-label="Theme sheet">
-      {!fontsReady && <Working label="Loading fonts" />}
+      {loading.visible && <Loading transition={loading.props} label="Loading fonts" />}
       <div className="grid grid-cols-2 gap-px border border-line bg-line">
         {specs.map((spec, index) => (
           <section
@@ -119,7 +120,7 @@ export function ThemeSheet({
             aria-label={`${['Line', 'Bar', 'Map', 'Table'][index]} preview`}
             className="min-w-0 bg-canvas p-4"
           >
-            {fontsReady && <SheetChart spec={spec} dark={dark} />}
+            {!loading.visible && <SheetChart spec={spec} dark={dark} />}
           </section>
         ))}
       </div>

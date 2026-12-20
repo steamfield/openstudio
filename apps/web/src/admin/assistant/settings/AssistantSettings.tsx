@@ -1,6 +1,6 @@
 /** Composes credential management and the organization's assistant settings form. */
 import type { AccountsApi } from '../../../accounts/api';
-import { Button, Notice, Working } from '../../../ui';
+import { Button, Loading, Notice, useLoadingTransition } from '../../../ui';
 import { Models } from './Models';
 import { Policy } from './Policy';
 import { ProviderKeys } from './ProviderKeys';
@@ -10,13 +10,18 @@ import { useSettings } from './use-settings';
 export function AssistantSettings({ api, onSaved }: { api: AccountsApi; onSaved: () => void }) {
   const state = useSettings(api, onSaved);
   const { settings, draft } = state;
-  if (!settings || !draft)
+  const loading = useLoadingTransition(!state.error && (!settings || !draft));
+  if (!settings || !draft || loading.visible)
     return (
       <div className="pt-6">
         {state.error ? (
           <Notice tone="danger" title={state.error} />
         ) : (
-          <Working label="Loading assistant settings" />
+          <Loading
+            label="Loading assistant settings"
+            layout="settings"
+            transition={loading.props}
+          />
         )}
       </div>
     );

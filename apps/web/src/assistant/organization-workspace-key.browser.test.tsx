@@ -2,13 +2,15 @@
 
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, onTestFinished, vi } from 'vitest';
 import {
   openProviderMenu,
   openSentOptions,
   WARM_ASSISTANT_TIMEOUT,
   warmAssistantPanel,
 } from '../test/assistant';
+import { network } from '../test/network/browser';
+import { holdStudioRequest } from '../test/network/studio-server';
 import { json, OPENROUTER_KEY, textFrames } from '../test/organization-assistant';
 import { forgetKey, keyLines } from './keys/vault';
 import {
@@ -179,6 +181,32 @@ it('keeps the connection and vault on organization key and off refusals', async 
     .element(panel.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }))
     .not.toBeInTheDocument();
   expect(await keyLines()).toEqual([]);
+});
+
+it('keeps the conversation readable and draft intact while refreshing workspace settings', async () => {
+  const { server, studio } = await setup();
+  const panel = await open(studio);
+  await server.provider.queue(CHAT, { frames: textFrames('Revenue grew.', 1, 1) });
+  await send(studio);
+  const request = panel.getByRole('textbox', { name: 'Request', exact: true });
+  await request.fill('By how much?');
+  await close(studio);
+
+  const release = Promise.withResolvers<void>();
+  onTestFinished(() => release.resolve());
+  network.use(holdStudioRequest('/assistant', release.promise));
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  const status = panel.getByRole('status', { name: 'Connecting' });
+  await expect.element(status).toBeVisible();
+  await expect
+    .element(panel.getByRole('log'))
+    .toMatchTextContent(/^Describe revenueRevenue grew[.]$/);
+  await expect.element(request).not.toBeInTheDocument();
+  await expect.element(panel.getByRole('button', { name: 'Close the assistant' })).toBeEnabled();
+  release.resolve();
+  await expect.element(request).toHaveValue('By how much?');
+  await expect.element(request).toBeEnabled();
+  await expect.element(status).not.toBeInTheDocument();
 });
 
 it('stops a workspace reply and hangs up the provider request', async () => {

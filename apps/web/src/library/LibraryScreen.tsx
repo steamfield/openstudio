@@ -8,7 +8,7 @@ import { useChartStore, useThemeStore } from '../app/StoreProvider';
 import type { RecentLibraryAddition } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { demoEnabled } from '../store/demo-mode';
-import { Button, Notice } from '../ui';
+import { Button, Notice, useLoadingTransition } from '../ui';
 import { AboutLink } from './AboutLink';
 import { AccountMenu } from './account-menu/AccountMenu';
 import { BackupNotice } from './BackupNotice';
@@ -19,6 +19,7 @@ import { FirstRun } from './FirstRun';
 import { FolderProblemsNotice } from './FolderProblemsNotice';
 import { LibraryFeedback } from './LibraryFeedback';
 import { LibraryHeading } from './LibraryHeading';
+import { LibraryLoading } from './LibraryLoading';
 import { LibraryRail, placeHref } from './LibraryRail';
 import { LibraryTopBar } from './LibraryTopBar';
 import { libraryPlace } from './library-place';
@@ -98,14 +99,20 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
   const added = recent.addition?.ids.flatMap((id) => byId.get(id) ?? []) ?? [];
   const onlyRecent = Boolean(added.length && filtered && filtered === recent.addition);
   const missing = typeof place === 'object' && charts && !current;
-  const ready = charts && !loadFailed;
+  const waitingForMember = where.kind === 'server' && account.status === 'loading';
+  const loading =
+    !loadFailed &&
+    !projectFailed &&
+    (!charts || (waitingForMember && (place === 'mine' || place === 'examples')));
+  const opening = useLoadingTransition(loading);
+  const ready = charts && !loadFailed && !opening.visible;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <LibraryTopBar>
         <div className="ml-auto flex min-w-0 items-center gap-3">
           <AboutLink />
           <FindChart />
-          {!first && (
+          {!first && !(typeof place === 'object' && !charts) && (
             <Button
               variant="primary"
               href={formatAppRoute({
@@ -122,6 +129,8 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
       </LibraryTopBar>
       <div className="grid min-h-0 flex-1 grid-cols-[240px_minmax(0,1fr)] max-lg:grid-cols-[196px_minmax(0,1fr)]">
         <LibraryRail
+          state={loadFailed || projectFailed ? 'unavailable' : charts ? 'ready' : 'loading'}
+          waitingForMember={waitingForMember}
           charts={all}
           projects={projects}
           place={place}
@@ -143,6 +152,11 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
         />
         <PublicationProvider api={api} charts={charts}>
           <main className="flex min-h-0 min-w-0 flex-col gap-4 overflow-auto px-5 pt-6 pb-3 xl:px-8">
+            {opening.visible && (
+              <div {...opening.props} className="loading-transition overflow-hidden">
+                <LibraryLoading place={place} />
+              </div>
+            )}
             {charts && <FolderProblemsNotice />}
             {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
             {migrationProblem && (
@@ -167,8 +181,10 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
             )}
             {actions.copiedLink && <Notice title={actions.copiedLink} />}
             {actions.problem && !loadFailed && <Notice tone="danger" title={actions.problem} />}
-            {(loadFailed || projectFailed) && <h1 className="type-headline">{title}</h1>}
-            {loadFailed && (
+            {!opening.visible && (loadFailed || projectFailed) && (
+              <h1 className="type-headline">{title}</h1>
+            )}
+            {!opening.visible && loadFailed && (
               <Notice
                 tone="danger"
                 title="Could not load your charts"

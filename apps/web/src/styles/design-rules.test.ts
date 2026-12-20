@@ -145,6 +145,7 @@ const rules: Rule[] = [
       'apps/web/src/assistant/ReplyText.tsx',
       // Panel widths the author drags and the grid columns they produce (DESIGN.md, Layout).
       'apps/web/src/editor/Shell.tsx',
+      'apps/web/src/editor/OpeningChart.tsx',
       'apps/web/src/ui/Splitter.tsx',
       // The paper's runtime resize dimensions.
       'apps/web/src/editor/canvas/ResizeHandles.tsx',

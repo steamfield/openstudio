@@ -4,7 +4,7 @@ import { useAccount, useAccountsApi } from '../../accounts/use-account';
 import { ADMIN_TAB_LABELS, ADMIN_TABS } from '../../app/routes';
 import { forgetPendingSearches } from '../../opendata/pending-request';
 import { demoEnabled, forgetMember } from '../../store/demo-mode';
-import { Button, Icon, Menu, type MenuSection, Notice } from '../../ui';
+import { Button, Icon, Menu, type MenuSection, Notice, Skeleton } from '../../ui';
 import { AssistantUsage } from './AssistantUsage';
 import { PasswordDialog } from './PasswordDialog';
 import { TokensDialog } from './TokensDialog';
@@ -23,6 +23,7 @@ export function AccountMenu() {
     if (account.status === 'failed')
       console.error('Could not load the account menu.', account.error);
   }, [account]);
+  if (api && account.status === 'loading') return <Skeleton className="h-3 w-16" />;
   if (account.status !== 'ready' || !api) return null;
   const { me } = account;
   async function signOut() {

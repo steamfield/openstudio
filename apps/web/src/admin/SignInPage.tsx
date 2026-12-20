@@ -1,7 +1,7 @@
 /** Shows the organization sign-in provider and lets an administrator turn it on or off. */
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { AccountsApi, SignInSettings } from '../accounts/api';
-import { Button, Notice, Switch, Working } from '../ui';
+import { Button, Loading, Notice, Switch, useLoadingTransition } from '../ui';
 import { adminFailure } from './admin-failure';
 
 const SWITCH_LABEL = 'Allow organization sign-in';
@@ -53,7 +53,16 @@ function useSignInSettings(api: AccountsApi) {
 export function SignInPage({ api }: { api: AccountsApi }) {
   const { state, load, setEnabled } = useSignInSettings(api);
   const unconfiguredId = useId();
-  if (state.kind === 'loading') return <Working label="Reading the sign-in settings" />;
+  const loading = useLoadingTransition(state.kind === 'loading');
+  if (state.kind === 'loading' || loading.visible)
+    return (
+      <Loading
+        className="pt-6"
+        layout="text"
+        transition={loading.props}
+        label="Reading the sign-in settings"
+      />
+    );
   if (state.kind === 'failed')
     return (
       <div className="pt-6">

@@ -9,7 +9,7 @@ import { PublishRefusedError } from '@openstudio/library/publishing';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AccountsApi } from '../accounts/api';
 import { takedownChange } from '../accounts/takedown';
-import { Button, Dialog, Notice, Working } from '../ui';
+import { Button, Dialog, Loading, Notice, useLoadingTransition, Working } from '../ui';
 import { adminFailure } from './admin-failure';
 import { memberDate } from './member-times';
 
@@ -172,7 +172,16 @@ export function PublishedPage({ api }: { api: AccountsApi }) {
   const { listing, load } = usePublishedList(api);
   const [notice, setNotice] = useState('');
   const [target, setTarget] = useState<PublicationSummary | null>(null);
-  if (listing.kind === 'loading') return <Working label="Reading published charts" />;
+  const loading = useLoadingTransition(listing.kind === 'loading');
+  if (listing.kind === 'loading' || loading.visible)
+    return (
+      <Loading
+        className="pt-6"
+        layout="table"
+        transition={loading.props}
+        label="Reading published charts"
+      />
+    );
   if (listing.kind === 'failed')
     return (
       <div className="pt-6">

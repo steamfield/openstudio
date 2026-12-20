@@ -36,7 +36,19 @@ import {
   type ThemeListing,
 } from '../themes/theme-library';
 import { themeWords } from '../themes/theme-words';
-import { Badge, Button, Checkbox, Dialog, Field, Menu, Notice, Segmented, TextField } from '../ui';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Dialog,
+  Field,
+  Loading,
+  Menu,
+  Notice,
+  Segmented,
+  TextField,
+  useLoadingTransition,
+} from '../ui';
 import { ApplyAllDialog } from './ApplyAllDialog';
 import { BrowserThemesOffer } from './BrowserThemesOffer';
 import { DeleteThemeDialog } from './DeleteThemeDialog';
@@ -75,6 +87,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
   );
   const [message, setMessage] = useState<string>();
   const [conflict, setConflict] = useState<'changed' | 'deleted' | null>(null);
+  const opening = useLoadingTransition(state === 'loading');
   const [busy, setBusy] = useState(false);
   const [dark, setDark] = useState('light');
   const [deleting, setDeleting] = useState(false);
@@ -652,14 +665,14 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
             <span className="type-caption ml-auto text-muted">Drawn with your unsaved changes</span>
           </div>
           <div className="p-6">
-            {state === 'ready' && theme ? (
+            {opening.visible ? (
+              <Loading label="Opening theme" transition={opening.props} />
+            ) : state === 'ready' && theme ? (
               <ThemeSheet
                 theme={theme}
                 dark={dark === 'dark'}
                 fonts={loadedFonts.key === fontKey ? loadedFonts.fonts : null}
               />
-            ) : state === 'loading' ? (
-              <p>Opening theme</p>
             ) : state === 'missing' ? (
               <Notice
                 title={words.missing}

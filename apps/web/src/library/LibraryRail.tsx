@@ -3,11 +3,13 @@ import { EXAMPLES_ID, type LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta } from '@openstudio/library/types';
 import { type ReactNode, useState } from 'react';
 import { formatAppRoute } from '../app/routes';
-import { Button } from '../ui';
+import { Button, Skeleton } from '../ui';
 import { SearchInput } from '../ui/SearchInput';
 import type { LibraryPlace } from './query';
 
 interface RailProps {
+  state: 'loading' | 'unavailable' | 'ready';
+  waitingForMember: boolean;
   charts: readonly ChartMeta[];
   projects: readonly LibraryProject[];
   place: LibraryPlace;
@@ -51,7 +53,7 @@ function PlaceLink({
   to: LibraryPlace;
   active: LibraryPlace;
   name: string;
-  count: number;
+  count?: number;
 }) {
   const href = placeHref(to);
   const current = href === placeHref(active);
@@ -77,7 +79,7 @@ function ProjectLink({
   rail,
 }: {
   project: LibraryProject;
-  count: number;
+  count?: number;
   rail: RailProps;
 }) {
   const [over, setOver] = useState(false);
@@ -132,6 +134,7 @@ function ProjectLink({
 /** Projects remain alphabetical even while charts are being dragged. */
 export function LibraryRail(props: RailProps) {
   const { projects, place, memberId, footer, onCreate } = props;
+  const countsAvailable = props.state === 'ready';
   const { all, mine, trash, counts } = tally(props);
   const [expanded, setExpanded] = useState<boolean>();
   const [search, setSearch] = useState('');
@@ -144,7 +147,7 @@ export function LibraryRail(props: RailProps) {
     <ProjectLink
       key={project.id}
       project={project}
-      count={counts.get(project.id) ?? 0}
+      count={countsAvailable ? (counts.get(project.id) ?? 0) : undefined}
       rail={props}
     />
   );
@@ -158,8 +161,20 @@ export function LibraryRail(props: RailProps) {
       aria-label="Library"
       className="flex h-full min-h-0 min-w-0 flex-col border-r border-line-strong pt-4"
     >
-      <PlaceLink to="all" name="All charts" active={place} count={all} />
-      {memberId && <PlaceLink to="mine" name="Created by me" active={place} count={mine} />}
+      <PlaceLink
+        to="all"
+        name="All charts"
+        active={place}
+        count={countsAvailable ? all : undefined}
+      />
+      {memberId && (
+        <PlaceLink
+          to="mine"
+          name="Created by me"
+          active={place}
+          count={countsAvailable ? mine : undefined}
+        />
+      )}
       <div className="mt-4 flex items-center justify-between gap-2 pr-2 pl-4">
         <h2 className="type-label text-ink">Projects</h2>
         <Button variant="ghost" onPress={onCreate}>
@@ -177,7 +192,13 @@ export function LibraryRail(props: RailProps) {
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {!projects.length && (
+        {props.state === 'loading' && (
+          <div className="grid gap-4 px-4 py-2">
+            <Skeleton className="h-3 w-2/3" />
+            <Skeleton className="h-3 w-1/2" />
+          </div>
+        )}
+        {countsAvailable && !projects.length && (
           <p className="type-caption px-4 py-1 text-muted">
             A project holds the charts for one story.
           </p>
@@ -201,8 +222,18 @@ export function LibraryRail(props: RailProps) {
         )}
       </div>
       <div className="border-y border-line py-2">
-        {<PlaceLink to="examples" active={place} count={examples} name="Examples" />}
-        <PlaceLink to="trash" name="Trash" active={place} count={trash} />
+        <PlaceLink
+          to="examples"
+          active={place}
+          count={countsAvailable && !props.waitingForMember ? examples : undefined}
+          name="Examples"
+        />
+        <PlaceLink
+          to="trash"
+          name="Trash"
+          active={place}
+          count={countsAvailable ? trash : undefined}
+        />
       </div>
       {footer}
     </nav>

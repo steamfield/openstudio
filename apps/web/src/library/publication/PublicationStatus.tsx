@@ -5,6 +5,7 @@
 import type { PublicationSummary } from '@openstudio/library/publishing';
 import type { ChartMeta } from '@openstudio/library/types';
 import { type ReactNode, useEffect } from 'react';
+import { Skeleton } from '../../ui';
 import { changeKey, publicationLabel } from './publication-state';
 import type { Publications } from './usePublications';
 
@@ -55,7 +56,13 @@ export function PublicationStatus({
   publications: Publications;
 }) {
   const { listing } = publications;
-  if (listing.kind === 'loading') return <span className="type-caption text-muted">Checking</span>;
+  if (listing.kind === 'loading')
+    return (
+      <div className="w-16 max-w-full">
+        <Skeleton className="h-3 w-full" />
+        <span className="sr-only">Checking publication status</span>
+      </div>
+    );
   if (listing.kind === 'failed')
     return <span className="type-caption text-muted">Status unknown</span>;
   const summary = listing.live.get(chart.id);

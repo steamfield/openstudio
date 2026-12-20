@@ -1,6 +1,6 @@
 /** Composes the admin's weekly member limits and two-week model usage report. */
 import type { AccountsApi } from '../../../accounts/api';
-import { Notice } from '../../../ui';
+import { Loading, Notice, useLoadingTransition } from '../../../ui';
 import { MembersUsage } from './MembersUsage';
 import { ModelUsage } from './ModelUsage';
 import { weekDate } from './usage-report';
@@ -12,12 +12,16 @@ import { useUsage } from './use-usage';
  */
 export function AssistantUsage({ api, saved }: { api: AccountsApi; saved: number }) {
   const { data, error, forbidden, reload, failure, clearError } = useUsage(api, saved);
+  const loading = useLoadingTransition(!data && !error);
   if (forbidden) return null;
   return (
     <section aria-label="Usage" className="grid gap-4 py-4">
       <h2 className="type-heading">Usage</h2>
       {error && <Notice tone="danger" title={error} />}
-      {data && (
+      {loading.visible && (
+        <Loading label="Loading assistant usage" layout="table" transition={loading.props} />
+      )}
+      {data && !loading.visible && (
         <>
           <p className="type-body text-ink-2">
             This week, from Monday {weekDate(data.current.weekStart)}: $

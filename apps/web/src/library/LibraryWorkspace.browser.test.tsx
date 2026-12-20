@@ -1,8 +1,10 @@
 /** Exercises real library navigation, selection, recovery and keyboard switching. */
 import { chartProject } from '@openstudio/core/test/generate/charts';
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import { openStore } from '../store/open-store';
 import { SAMPLE_TITLE } from '../test/document-menu';
+import { network } from '../test/network/browser';
+import { holdStudioRequest } from '../test/network/studio-server';
 import { renderStudio } from '../test/studio';
 
 const chart = (title: string) => chartProject('line', { title });
@@ -36,6 +38,27 @@ test('a project started from the rail stays in the editor and on the return trip
       studio.getByRole('list', { name: 'Charts' }).getByRole('link', { name: entries[0].title }),
     )
     .toBeVisible();
+});
+
+test('the switcher keeps focus and filters the arriving charts using words typed while loading', async () => {
+  const studio = await renderStudio({ store: 'local', hash: '#/', charts: [chart('Metro map')] });
+  await expect.element(studio.getByRole('link', { name: 'Metro map' })).toBeVisible();
+  const release = Promise.withResolvers<void>();
+  onTestFinished(() => release.resolve());
+  network.use(holdStudioRequest('/projects', release.promise));
+  await studio.userEvent.keyboard('{Control>}k{/Control}');
+  const dialog = studio.getByRole('dialog', { name: 'Find a chart or project' });
+  const waiting = dialog.getByRole('status', { name: 'Searching charts and projects' });
+  const input = dialog.getByRole('combobox');
+  await expect.element(waiting).toBeVisible();
+  await input.fill('Metro');
+  release.resolve();
+  await expect
+    .element(dialog.getByRole('option'))
+    .toHaveTextContent('Metro mapLine chart · Edited just now');
+  await expect.element(input).toHaveFocus();
+  await expect.element(input).toHaveValue('Metro');
+  await expect.element(waiting).not.toBeInTheDocument();
 });
 
 test('Ctrl K reaches a different chart from the editor, then a project from the library', async () => {

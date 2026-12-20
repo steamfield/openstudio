@@ -6,7 +6,7 @@
 
 import { createServedRequest, type StoreToken } from '@openstudio/library/served-request';
 import { type JSX, useEffect, useState } from 'react';
-import { Button, Dialog, Notice, Working } from '../ui';
+import { Button, Dialog, Loading, Notice, useLoadingTransition } from '../ui';
 import {
   type LastAgentEdit as Edit,
   lastAgentEditFailure,
@@ -93,7 +93,9 @@ function EditDetail({ edit }: { edit: Edit }): JSX.Element {
 }
 
 function ReadingBody({ reading }: { reading: Reading }): JSX.Element {
-  if (reading.status === 'reading') return <Working label="Reading the last agent edit" />;
+  const loading = useLoadingTransition(reading.status === 'reading');
+  if (reading.status === 'reading' || loading.visible)
+    return <Loading transition={loading.props} layout="text" label="Reading the last agent edit" />;
   if (reading.status === 'failed') return <Notice tone="danger" title={reading.message} />;
   if (reading.edit === null) return <p>{NO_EDIT}</p>;
   return <EditDetail edit={reading.edit} />;

@@ -13,7 +13,7 @@ import {
 import { useAccount } from '../accounts/use-account';
 import { type AppRoute, formatAppRoute } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
-import { Dialog, Notice } from '../ui';
+import { Dialog, Loading, Notice, useLoadingTransition } from '../ui';
 import { ChartThumb } from './ChartThumb';
 import { editedLabel, libraryChartHash } from './library-list';
 import { visibleCharts } from './library-place';
@@ -205,7 +205,8 @@ function QuickResults({
 }) {
   const [term, setTerm] = useState('');
   const [active, setActive] = useState(0);
-  const items = index ? choices(index, route, term) : [];
+  const opening = useLoadingTransition(!index);
+  const items = index && !opening.visible ? choices(index, route, term) : [];
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
   const id = `${listId}-${active}`;
@@ -246,6 +247,9 @@ function QuickResults({
           event.preventDefault();
         }}
       />
+      {opening.visible && (
+        <Loading label="Searching charts and projects" layout="list" transition={opening.props} />
+      )}
       <div
         id={listId}
         role="listbox"
@@ -295,13 +299,13 @@ function QuickResults({
             ),
         )}
       </div>
-      <p className="type-caption text-muted">
-        {!index
-          ? 'Searching…'
-          : items.length === 0 && term
+      {!opening.visible && (
+        <p className="type-caption text-muted">
+          {items.length === 0 && term
             ? 'No charts or projects match.'
             : `Arrow keys move · Enter opens · ${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} Enter opens in a new tab · Esc closes`}
-      </p>
+        </p>
+      )}
     </>
   );
 }

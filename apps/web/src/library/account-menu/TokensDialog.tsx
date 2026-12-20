@@ -2,7 +2,16 @@
 import { ForbiddenError, SignedOutError, StoreUnavailableError } from '@openstudio/library/errors';
 import { useEffect, useState } from 'react';
 import { AccountError, type AccountsApi, type AgentTokenInfo } from '../../accounts/api';
-import { Button, Dialog, Field, Notice, Segmented, TextField } from '../../ui';
+import {
+  Button,
+  Dialog,
+  Field,
+  Loading,
+  Notice,
+  Segmented,
+  TextField,
+  useLoadingTransition,
+} from '../../ui';
 import { TokenCreated } from './TokenCreated';
 import { TokenList } from './TokenList';
 
@@ -74,6 +83,7 @@ export function TokensDialog({ api, onClose }: { api: AccountsApi; onClose(): vo
     }
   }
 
+  const loading = useLoadingTransition(!tokens && !problem);
   return (
     <Dialog
       title="Agent tokens"
@@ -90,10 +100,10 @@ export function TokensDialog({ api, onClose }: { api: AccountsApi; onClose(): vo
         <TokenCreated token={secret} />
       ) : (
         <>
-          {tokens ? (
+          {tokens && !loading.visible ? (
             <TokenList tokens={tokens} pending={pending} onRevoke={(id) => void revoke(id)} />
           ) : (
-            !problem && <p>Loading agent tokens</p>
+            !problem && <Loading label="Loading agent tokens" transition={loading.props} />
           )}
           <form
             className="grid min-w-0 gap-3"

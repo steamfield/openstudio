@@ -6,7 +6,7 @@ import { noteConflict, resolveSocialSpec } from '@openstudio/core/social-layout'
 import { chartOf } from '@openstudio/core/spec-kind';
 import { type MountedVisualization, mountVisualization } from '@openstudio/mount';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Button } from '../ui';
+import { Button, Loading, useLoadingTransition } from '../ui';
 import { SocialNote } from './canvas/SocialNote';
 import { ZoomControl } from './canvas/ZoomControl';
 import { checkCredits } from './commands/social-render-checks';
@@ -41,9 +41,10 @@ function LiveChart({ scale }: { scale: number }) {
   const [background, setBackground] = useState<string>();
   const [failure, setFailure] = useState<string | null>(null);
   const render = proof.render;
+  const loading = useLoadingTransition(!error && (!frame || !render));
   useLayoutEffect(() => {
     setLiveWarning(undefined);
-    if (!host.current || !frame || !render) return;
+    if (loading.visible || !host.current || !frame || !render) return;
     setFailure(null);
     const mount = mountVisualization(host.current, frame.spec, {
       interaction: 'read',
@@ -74,9 +75,13 @@ function LiveChart({ scale }: { scale: number }) {
       live.current = null;
       mount.destroy();
     };
-  }, [frame, render, setLegendVisible, active, setLiveWarning]);
-  if (!frame || !render)
-    return <p className="type-body p-3 text-ink">{error ?? 'Loading fonts…'}</p>;
+  }, [frame, render, setLegendVisible, active, setLiveWarning, loading.visible]);
+  if (loading.visible || !frame || !render)
+    return error ? (
+      <p className="type-body p-3 text-ink">{error}</p>
+    ) : (
+      <Loading transition={loading.props} className="p-3" label="Loading fonts" />
+    );
   const chart = chartOf(frame.spec);
   const mounted = live.current;
   const editable = canMove && chart && !layout?.facet && !noteConflict(chart, active);

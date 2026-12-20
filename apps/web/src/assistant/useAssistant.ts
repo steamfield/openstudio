@@ -66,12 +66,12 @@ export function useAssistant(isOpen = true): { view: AssistantView; session: Ass
     });
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     void session.restore();
   }, [session]);
 
   const wasOpen = useRef(isOpen);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const reopened = isOpen && !wasOpen.current;
     wasOpen.current = isOpen;
     if (reopened && store.location.kind === 'server' && !session.view().running)

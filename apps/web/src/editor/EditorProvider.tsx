@@ -25,12 +25,14 @@ import {
 import { chartHash, type EditorRoute } from '../app/routes';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
 import type { ThemeAssets } from '../themes/theme-library';
+import { useLoadingTransition } from '../ui';
 import { AuthoringDrafts } from './AuthoringDrafts';
 import { useAutosave } from './autosave';
 import type { PreviewHandle, SupportedSpec } from './canvas/Preview';
 import { type CommandDeps, createCommands, type EditorCommands } from './commands/commands';
 import { type PendingOffer, useFindDataRequest } from './find-data-request';
 import { useFirstSuggestion } from './first-suggestion';
+import { OpeningChart } from './OpeningChart';
 import { openLibrary, useOpenChart } from './open-chart';
 import { SocialLossDialog } from './SocialLossDialog';
 import { useUndoKeys } from './shortcuts';
@@ -387,7 +389,8 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     takeOver,
     publishing,
   };
-  if (!session) return <p className="type-body">Opening your charts</p>;
+  const opening = useLoadingTransition(!session);
+  if (opening.visible) return <OpeningChart step={route.name} transition={opening.props} />;
   return (
     <EditorContext.Provider value={api}>
       <AuthoringDrafts source={state.history.present.source}>{children}</AuthoringDrafts>
