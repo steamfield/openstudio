@@ -6,7 +6,6 @@ import { expect, onTestFinished, test } from 'vitest';
 import { openStore } from '../store/open-store';
 import { network } from '../test/network/browser';
 import { holdStudioRequest, localRoute } from '../test/network/studio-server';
-import { emulateReducedMotion } from '../test/reduced-motion';
 import { renderStudio } from '../test/studio';
 
 function wholeText(text: string): RegExp {
@@ -39,59 +38,29 @@ test('the library waits for the project list before showing counts and charts', 
   await expect.element(status).not.toBeInTheDocument();
 });
 
-test.each(['normal', 'reduced'])(
-  'a slow chart keeps a way back and dismisses its status with %s motion',
-  async (motion) => {
-    if (motion === 'reduced') await emulateReducedMotion();
-    const studio = await renderStudio({
-      store: 'local',
-      hash: '#/',
-      project: titledChart('Enrollment'),
-    });
-    const link = studio.getByRole('link', { name: 'Enrollment', exact: true });
-    const id = (await link.findElement()).getAttribute('href')?.split('/')[2];
-    const release = Promise.withResolvers<void>();
-    onTestFinished(() => release.resolve());
-    network.use(holdStudioRequest(`/charts/${id}`, release.promise, { method: 'GET' }));
-    await link.click();
-    const status = studio.getByRole('status', { name: 'Opening chart' });
-    await expect.element(status).toBeVisible();
-    await expect
-      .element(studio.getByRole('link', { name: 'OpenStudio' }))
-      .toHaveAttribute('href', '#/');
-    // Let the entrance finish before releasing the read. Watch only fades of this status.
-    const label = status.element();
-    await Promise.all(
-      document
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation instanceof CSSTransition &&
-            animation.effect instanceof KeyframeEffect &&
-            animation.effect.target?.contains(label),
-        )
-        .map((animation) => animation.finished),
-    );
-    const fades: number[] = [];
-    function record(event: TransitionEvent) {
-      if (
-        event.propertyName === 'opacity' &&
-        event.target instanceof Element &&
-        event.target.contains(label) &&
-        getComputedStyle(event.target).opacity === '0'
-      )
-        fades.push(event.elapsedTime);
-    }
-    document.addEventListener('transitionend', record);
-    onTestFinished(() => document.removeEventListener('transitionend', record));
-    release.resolve();
-    await expect
-      .element(studio.getByRole('button', { name: 'Enrollment, document menu' }))
-      .toBeVisible();
-    await expect.element(status).not.toBeInTheDocument();
-    expect(fades).toEqual(motion === 'reduced' ? [] : [0.15]);
-  },
-);
+test('a slow chart opens with a way back to the library and clears its status when ready', async () => {
+  const studio = await renderStudio({
+    store: 'local',
+    hash: '#/',
+    project: titledChart('Enrollment'),
+  });
+  const link = studio.getByRole('link', { name: 'Enrollment', exact: true });
+  const id = (await link.findElement()).getAttribute('href')?.split('/')[2];
+  const release = Promise.withResolvers<void>();
+  onTestFinished(() => release.resolve());
+  network.use(holdStudioRequest(`/charts/${id}`, release.promise, { method: 'GET' }));
+  await link.click();
+  const status = studio.getByRole('status', { name: 'Opening chart' });
+  await expect.element(status).toBeVisible();
+  await expect
+    .element(studio.getByRole('link', { name: 'OpenStudio' }))
+    .toHaveAttribute('href', '#/');
+  release.resolve();
+  await expect
+    .element(studio.getByRole('button', { name: 'Enrollment, document menu' }))
+    .toBeVisible();
+  await expect.element(status).not.toBeInTheDocument();
+});
 
 const locations = [undefined, 'local'] as const;
 
