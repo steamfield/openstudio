@@ -135,6 +135,25 @@ export interface WorkspaceAssistantUsage {
   })[];
 }
 
+/** Organization sign-in as the server reports it. It never carries the client secret. */
+export interface SignInSettings {
+  enabled: boolean;
+  /** The configured OpenID Connect issuer, or null when the operator configured none. */
+  issuer: string | null;
+  /** The redirect address to register with the provider. */
+  callback: string;
+}
+
+/** Accepts only a complete sign-in settings answer, so a partial one can't turn a switch on. */
+function isSignInSettings(value: unknown): value is SignInSettings {
+  return (
+    isPlainObject(value) &&
+    typeof value.enabled === 'boolean' &&
+    (value.issuer === null || typeof value.issuer === 'string') &&
+    typeof value.callback === 'string'
+  );
+}
+
 /** An expected account refusal, with the server's message and optional field. */
 export class AccountError extends Error {
   override name = 'AccountError';
@@ -237,6 +256,18 @@ export function createAccountsApi(options: {
     return body;
   }
 
+  /** Reads or changes organization sign-in and checks the answer's shape.
+   * @throws AccountError, access or transport failures, or StoreUnavailableError for an unreadable answer.
+   */
+  async function signInSettings(enabled?: boolean): Promise<SignInSettings> {
+    const body =
+      enabled === undefined
+        ? await request<unknown>('/admin/sign-in')
+        : await request<unknown>('/admin/sign-in', 'PUT', { enabled });
+    if (!isSignInSettings(body)) throw new StoreUnavailableError(UNAVAILABLE);
+    return body;
+  }
+
   const memberPath = (id: string) => `/admin/members/${encodeURIComponent(id)}`;
   return {
     systemStatus: () => request<SystemStatus>('/admin/system'),
@@ -273,6 +304,8 @@ export function createAccountsApi(options: {
       request<WorkspaceAssistantUsage>(
         `/admin/assistant/usage${week === undefined ? '' : `?week=${encodeURIComponent(week)}`}`,
       ),
+    signInSettings: () => signInSettings(),
+    setSignInEnabled: (enabled: boolean) => signInSettings(enabled),
     me: () => request<AccountProfile>('/me'),
     changePassword: (input: { current: string; next: string }) =>
       empty('/me/password', 'POST', input),
