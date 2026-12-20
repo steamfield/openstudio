@@ -1,0 +1,32 @@
+{
+  "phase": "http_response_headers_transform",
+  "rules": [
+    {
+      "description": "Publications: page policy, nosniff, cross-origin embedding and noindex on every response",
+      "expression": "(http.host eq \"cdn.steamfield.io\")",
+      "action": "rewrite",
+      "action_parameters": {
+        "headers": {
+          "Content-Security-Policy": {
+            "operation": "set",
+            "value": "default-src 'none'; script-src https://cdn.steamfield.io/runtime/; style-src 'unsafe-inline' https://cdn.steamfield.io/; font-src https://cdn.steamfield.io/; img-src 'self' data: https:; connect-src https://cdn.steamfield.io/; frame-ancestors *; base-uri 'none'; object-src 'none'; form-action 'none'"
+          },
+          "X-Content-Type-Options": { "operation": "set", "value": "nosniff" },
+          "Referrer-Policy": { "operation": "set", "value": "no-referrer" },
+          "Cross-Origin-Resource-Policy": { "operation": "set", "value": "cross-origin" },
+          "X-Robots-Tag": { "operation": "set", "value": "noindex" }
+        }
+      }
+    },
+    {
+      "description": "Publications: runtime modules and fonts load from any embedding page, including an opaque origin",
+      "expression": "(http.host eq \"cdn.steamfield.io\" and (starts_with(http.request.uri.path, \"/runtime/\") or starts_with(http.request.uri.path, \"/fonts/\")))",
+      "action": "rewrite",
+      "action_parameters": {
+        "headers": {
+          "Access-Control-Allow-Origin": { "operation": "set", "value": "*" }
+        }
+      }
+    }
+  ]
+}

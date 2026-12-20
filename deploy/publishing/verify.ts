@@ -1,0 +1,102 @@
+/**
+ * Read-only check of a live publication hostname against the zone rules in ./rules.
+ * It sends only GET requests and changes nothing in the zone or the bucket.
+ *
+ * Usage: bun deploy/publishing/verify.ts <base> <public id> <version> [--indexable]
+ * Example: bun deploy/publishing/verify.ts https://cdn.steamfield.io/ 123456789A 1
+ */
+import { PUBLISHED_CACHE_CONTROL } from '../../packages/core/src/published-layout';
+import headerRules from './rules/response-headers.json';
+
+/** A header set by a response rule, which every publication response must carry. */
+type ExpectedHeaders = Record<string, string>;
+
+/** What one request must answer, and the headers that must come with it. */
+interface Probe {
+  path: string;
+  status: number;
+  headers: ExpectedHeaders;
+  requestHeaders?: Record<string, string>;
+}
+
+/** The header values the response rules set, keyed by header name. */
+function ruleHeaders(index: number): ExpectedHeaders {
+  const rule = headerRules.rules[index];
+  if (!rule) throw new Error(`rules/response-headers.json has no rule ${index}`);
+  return Object.fromEntries(
+    Object.entries(rule.action_parameters.headers).map(([name, header]) => [name, header.value]),
+  );
+}
+
+/** Lists the requests to make for one published chart and version. */
+function probes(publicId: string, version: string, sharedPaths: string[], indexable: boolean) {
+  const page = ruleHeaders(0);
+  if (indexable) delete page['X-Robots-Tag'];
+  const cors = { ...page, ...ruleHeaders(1) };
+  const stable = { ...page, 'Cache-Control': PUBLISHED_CACHE_CONTROL.stable };
+  const versioned = { ...page, 'Cache-Control': PUBLISHED_CACHE_CONTROL.version };
+  const list: Probe[] = [
+    { path: `c/${publicId}/`, status: 200, headers: stable },
+    { path: `c/${publicId}/index.html`, status: 200, headers: stable },
+    { path: `c/${publicId}/v/${version}/`, status: 200, headers: versioned },
+    { path: `c/${publicId}/v/${version}/fallback.png`, status: 200, headers: versioned },
+    { path: `c/${publicId}/missing-object.html`, status: 404, headers: {} },
+  ];
+  for (const path of sharedPaths)
+    list.push({
+      path,
+      status: 200,
+      headers: { ...cors, 'Cache-Control': PUBLISHED_CACHE_CONTROL.shared },
+      requestHeaders: { Origin: 'null' },
+    });
+  return list;
+}
+
+/** Compares one response with its probe and returns a sentence per mismatch. */
+function mismatches(probe: Probe, response: Response): string[] {
+  const found: string[] = [];
+  if (response.status !== probe.status)
+    found.push(`${probe.path}: status ${response.status}, expected ${probe.status}`);
+  for (const [name, value] of Object.entries(probe.headers)) {
+    const actual = response.headers.get(name);
+    if (actual !== value) found.push(`${probe.path}: ${name} is ${actual ?? 'missing'}, expected ${value}`);
+  }
+  return found;
+}
+
+/** Finds the first shared file under `folder` that the page refers to, relative to the base. */
+function sharedIn(page: string, base: string, folder: 'runtime' | 'fonts'): string | null {
+  const start = page.indexOf(`${base}${folder}/`);
+  if (start < 0) return null;
+  const end = page.slice(start).search(/["')\s]/);
+  return page.slice(start + base.length, end < 0 ? undefined : start + end);
+}
+
+/** Runs every probe once and prints the mismatches. Exits 1 when any were found. */
+async function main(argv: string[]) {
+  const [base, publicId, version] = argv.filter((arg) => !arg.startsWith('--'));
+  if (!base?.endsWith('/') || !publicId || !version) {
+    console.error('Usage: bun deploy/publishing/verify.ts <base ending in /> <public id> <version> [--indexable]');
+    process.exit(2);
+  }
+  const page = await (await fetch(`${base}c/${publicId}/`, { redirect: 'manual' })).text();
+  const runtime = sharedIn(page, base, 'runtime');
+  const font = sharedIn(page, base, 'fonts');
+  const found: string[] = runtime ? [] : ['stable page: no runtime module found to check CORS on'];
+  // A chart with only system fonts loads nothing from fonts/, so its CORS rule can't be probed.
+  if (!font) console.log('The stable page loads no shared font, so fonts/ CORS was not checked.');
+  const shared = [runtime, font].filter((path) => path !== null);
+  for (const probe of probes(publicId, version, shared, argv.includes('--indexable'))) {
+    const response = await fetch(`${base}${probe.path}`, {
+      headers: probe.requestHeaders,
+      redirect: 'manual',
+    });
+    await response.body?.cancel();
+    found.push(...mismatches(probe, response));
+  }
+  for (const line of found) console.error(line);
+  console.log(found.length === 0 ? 'All publication rules hold.' : `${found.length} mismatches.`);
+  process.exit(found.length === 0 ? 0 : 1);
+}
+
+if (import.meta.main) await main(process.argv.slice(2));
