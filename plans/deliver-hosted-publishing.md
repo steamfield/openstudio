@@ -270,6 +270,9 @@ Demo: request access, approve, sign in, copy a browser chart with fonts, publish
 - Fix review confirmed the reviewed changes and found two more issues. A damaged upload no longer blocks publication if a later theme or a bundled font supplies the family. The fallback test failed before this correction. Removed the test-only edition size option. Real saved chart and map fixtures now expand past 50 MB in the reader. Both HTTP tests failed when the limit was doubled.
 - Private deployment exercise. A browser with no session made no profile requests. A second session approved the visitor, who claimed an invitation, copied a browser chart, published, signed out and reopened the original. Sign in from that chart opened the member library. The separate self-hosted Docker trial covered a correction, a cross-origin embed, a takedown and a restore from a live backup.
 
+- The distributed gate passed all ten tasks, including both Vitest halves, server, editor, site and router. All 15 Docker cases, 31 release cases and five embed build checks passed. MCP matched the existing baseline. The final private restore checked seven charts and every byte of 58 published files.
+- The concurrent Linux run exposed a race in the revision test. The empty library and New chart both offer the same sample. Clicking through the actual links and waiting for the Steps navigation proves the screen changed before returning. Ignoring the revision broke the updated assertion. The transfer suite and the Linux rerun passed without any timeout changes.
+
 ## Follow-ups
 
 - Before inviting public traffic, choose a hostname and storage budget, then verify the live proxy, cache, purge and usage. The private trial used Docker over SSH, a local Worker and an independent S3 test server. Do the five-person publishing exercise in plan 28.

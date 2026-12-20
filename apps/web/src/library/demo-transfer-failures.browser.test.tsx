@@ -117,11 +117,13 @@ test('a new browser revision can be copied again when the member returns to the 
   const chart = await browser.get(source.id);
   if (!chart) throw new Error('The browser chart is missing.');
   await browser.put(chart, { expectedRevision: source.revision });
-  location.hash = '#/new';
+  // The empty library also offers the samples until the saved copy appears.
+  await studio.getByRole('link', { name: 'New chart', exact: true }).click();
+  await expect.element(studio.getByRole('navigation', { name: 'Steps' })).toBeVisible();
   await expect
     .element(studio.getByRole('button', { name: 'Change over time', exact: true }))
     .toBeVisible();
-  location.hash = '#/';
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
   await expect.element(move).toBeEnabled();
   expect((await copies()).map((c) => c.title)).toEqual([BROWSER_TITLE]);
 });
