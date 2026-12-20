@@ -1,12 +1,13 @@
 /**
  * Accounts mode's server-rendered setup, password and organization sign-in, sign-out, invite and
- * reset endpoints.
+ * reset endpoints, and on the demo the request-access pages.
  */
 import type { Context, MiddlewareHandler } from 'hono';
 import type { AccountsDeps } from '../accounts/deps';
 import { CALLBACK_PATH } from '../accounts/oidc/settings';
 import { type AppEnv, createRouter } from '../router';
 import { clientAddress } from '../token-limit';
+import { postRequest, postRequestInvite, requestFormPage, requestPage } from './access';
 import { passwordSignIn, postSetup, setupPage, signInPage } from './credentials';
 import { linkPage, postLink } from './link-pages';
 import { organizationSignIn } from './oidc';
@@ -58,7 +59,23 @@ export function accountPages(deps: AccountsDeps) {
       postLink(c, deps, { kind, code: c.req.param('code') }, await formFields(c)),
     );
   }
+  if (deps.site.editorPath) mountRequestPages(app, deps, boundary);
   return app;
+}
+
+/** Adds the demo's request form and private request pages behind the shared form boundary.
+ * @throws Database, clock and body-reading errors from the page handlers.
+ */
+function mountRequestPages(
+  app: ReturnType<typeof createRouter>,
+  deps: AccountsDeps,
+  boundary: MiddlewareHandler<AppEnv>,
+): void {
+  for (const path of ['/request-access', '/request/:token']) app.use(path, boundary);
+  app.get('/request-access', (c) => requestFormPage(c));
+  app.post('/request-access', async (c) => postRequest(c, deps, await formFields(c)));
+  app.get('/request/:token', (c) => requestPage(c, deps, c.req.param('token')));
+  app.post('/request/:token', (c) => postRequestInvite(c, deps, c.req.param('token')));
 }
 
 /** Accepts the configured origin or same-origin fetch metadata for opaque and missing origins. */
@@ -80,12 +97,28 @@ function limitedPage(c: Context<AppEnv>, deps: AccountsDeps): Response {
     message: 'Wait a few minutes and try again.',
   };
   if (c.req.path === '/setup') return setupPage(c, { issue, status: 429 });
+  if (c.req.path === '/request-access') return requestFormPage(c, { issue, status: 429 });
+  if (c.req.path.startsWith('/request/'))
+    return requestPage(c, deps, c.req.param('token') ?? '', { issue, status: 429 });
   for (const kind of ['invite', 'reset'] as const) {
     if (c.req.path.startsWith(`/${kind}/`))
       return linkPage(c, deps, { kind, code: c.req.param('code') ?? '' }, { issue, status: 429 });
   }
   return signInPage(c, deps, { issue, status: 429 });
 }
+
+/** Every field an account or request form posts. */
+const FORM_FIELDS = [
+  'code',
+  'name',
+  'email',
+  'password',
+  'workspace',
+  'next',
+  'organization',
+  'note',
+  'website',
+];
 
 /** Reads form strings, treating unsupported, malformed and file-valued fields as empty.
  * @throws Unexpected body-reading errors, with their original cause.
@@ -96,7 +129,7 @@ async function formFields(c: Context): Promise<Record<string, string>> {
   try {
     const form = await c.req.raw.formData();
     return Object.fromEntries(
-      ['code', 'name', 'email', 'password', 'workspace', 'next'].map((name) => {
+      FORM_FIELDS.map((name) => {
         const value = form.get(name);
         return [name, typeof value === 'string' ? value : ''];
       }),
