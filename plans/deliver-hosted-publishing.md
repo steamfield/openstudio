@@ -163,6 +163,7 @@ Test cases: exercise the real server and app. The following briefs supplement re
 
 ### Phase 4: Connect the static demo and transfer a browser chart
 Scaffold: 0098b9c0fb453bbfe439b7890f31ae22996b24c2
+Tag: hosted-publishing-phase-4
 
 Depends on: phase 3
 Demo: request access, approve, sign in, copy a browser chart with fonts, publish and sign out. Probe the isolated Docker service from prod-local.
@@ -273,7 +274,11 @@ Demo: request access, approve, sign in, copy a browser chart with fonts, publish
 - The distributed gate passed all ten tasks, including both Vitest halves, server, editor, site and router. All 15 Docker cases, 31 release cases and five embed build checks passed. MCP matched the existing baseline. The final private restore checked seven charts and every byte of 58 published files.
 - The concurrent Linux run exposed a race in the revision test. The empty library and New chart both offer the same sample. Clicking through the actual links and waiting for the Steps navigation proves the screen changed before returning. Ignoring the revision broke the updated assertion. The transfer suite and the Linux rerun passed without any timeout changes.
 
+- Linux verification. The concurrent six-shard run failed under load. Twelve affected files passed separately at the original 512 MiB Node heap setting (107 tests). Shard 4 hit its Node heap ceiling and passed all 2,133 tests with a temporary 768 MiB ceiling. The shard 1 rerun passed 160 files before competing with another project's Playwright run. The remaining four files passed in a local Linux container using development React. All cases passed across runs. The concurrent invocation remains red.
+- The direct SSH rerun bypassed runner scheduling. Use the lock-aware retry in docs/testing.md. The shared account crossed its 14 GiB reclaim threshold without hitting its 16 GiB hard limit. No host limits changed. The private application container used about 158 MiB at idle.
+
 ## Follow-ups
 
+- Profile the high-water mark of the Linux test workers and check for shared Vite cache collisions before tuning concurrent runs.
 - Before inviting public traffic, choose a hostname and storage budget, then verify the live proxy, cache, purge and usage. The private trial used Docker over SSH, a local Worker and an independent S3 test server. Do the five-person publishing exercise in plan 28.
 - Draft restoration belongs to plan 15. Keep oEmbed, SVG links and publishing through the automation API for later work.
