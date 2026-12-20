@@ -74,11 +74,12 @@ services:
       OPENSTUDIO_PUBLISH_BYTES: ${OPENSTUDIO_PUBLISH_BYTES:-}
       OPENSTUDIO_PUBLISH_WRITES: ${OPENSTUDIO_PUBLISH_WRITES:-}
       OPENSTUDIO_PUBLISH_URL: ${OPENSTUDIO_PUBLISH_URL:-}
-      OPENSTUDIO_R2_ENDPOINT: ${OPENSTUDIO_R2_ENDPOINT:-}
-      OPENSTUDIO_R2_REGION: ${OPENSTUDIO_R2_REGION:-}
-      OPENSTUDIO_R2_BUCKET: ${OPENSTUDIO_R2_BUCKET:-}
-      OPENSTUDIO_R2_ACCESS_KEY_ID: ${OPENSTUDIO_R2_ACCESS_KEY_ID:-}
-      OPENSTUDIO_R2_SECRET_ACCESS_KEY: ${OPENSTUDIO_R2_SECRET_ACCESS_KEY:-}
+      OPENSTUDIO_R2_ACCOUNT_ID: ${OPENSTUDIO_R2_ACCOUNT_ID:-}
+      OPENSTUDIO_S3_ENDPOINT: ${OPENSTUDIO_S3_ENDPOINT:-}
+      OPENSTUDIO_S3_REGION: ${OPENSTUDIO_S3_REGION:-}
+      OPENSTUDIO_S3_BUCKET: ${OPENSTUDIO_S3_BUCKET:-}
+      OPENSTUDIO_S3_ACCESS_KEY_ID: ${OPENSTUDIO_S3_ACCESS_KEY_ID:-}
+      OPENSTUDIO_S3_SECRET_ACCESS_KEY: ${OPENSTUDIO_S3_SECRET_ACCESS_KEY:-}
       OPENSTUDIO_CF_ZONE_ID: ${OPENSTUDIO_CF_ZONE_ID:-}
       OPENSTUDIO_CF_PURGE_TOKEN: ${OPENSTUDIO_CF_PURGE_TOKEN:-}
       OPENSTUDIO_LOG_LEVEL: ${OPENSTUDIO_LOG_LEVEL:-}
@@ -158,7 +159,10 @@ files under `.openstudio/published` and backs them up with the chart folder. Lea
 and demo settings empty for this setup. See the [configuration reference](/docs/configuration/reference/)
 for publication limits, organization sign-in and optional invitation mail.
 
-To use a dedicated bucket and a separate reader hostname, follow the
+Cloudflare is optional. For a separate reader host, choose a path-style S3-compatible bucket
+and set its endpoint, region, bucket, credentials and public reader URL. With Cloudflare R2,
+you can use `OPENSTUDIO_R2_ACCOUNT_ID` in place of the endpoint and region. Purging
+through Cloudflare is a separate choice for either storage backend. Follow the
 [object storage instructions](https://github.com/steamfield/openstudio/tree/main/deploy/publishing)
 before the first publication. Back up that bucket separately. Changing backends does not
 copy existing objects or change addresses in published pages.

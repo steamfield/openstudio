@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useAccount, useAccountsApi } from '../../accounts/use-account';
 import { ADMIN_TAB_LABELS, ADMIN_TABS } from '../../app/routes';
 import { forgetPendingSearches } from '../../opendata/pending-request';
+import { demoEnabled, forgetMember } from '../../store/demo-mode';
 import { Button, Icon, Menu, type MenuSection, Notice } from '../../ui';
 import { AssistantUsage } from './AssistantUsage';
 import { PasswordDialog } from './PasswordDialog';
@@ -43,7 +44,10 @@ export function AccountMenu() {
       return;
     }
     forgetPendingSearches();
-    window.location.assign('/sign-in');
+    if (demoEnabled()) {
+      forgetMember();
+      window.location.assign('/app/');
+    } else window.location.assign('/sign-in');
   }
   const sections: MenuSection[] = [
     {

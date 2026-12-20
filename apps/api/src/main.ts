@@ -41,7 +41,8 @@ import { createLogger, type Logger } from './logging';
 import { createRenderDeps } from './mcp/render';
 import type { Site } from './public-url';
 import { recoverFiles } from './publish/journal';
-import { r2Publications } from './publish/r2';
+import { withCachePurge } from './publish/purge';
+import { s3Publications } from './publish/s3';
 import { publicationWriter } from './publish/writer';
 import { purgeExpiredCharts } from './retention';
 import { startServer } from './server';
@@ -168,14 +169,16 @@ async function localServices(
   const bundled = await bundledFaces();
   const geography = createServerGeography();
   const publishing = args.accounts?.publishing;
-  const storage = publishing?.bucket ? r2Publications(publishing.bucket) : diskPublications(folder);
+  const base = publishing?.bucket?.base ?? `${accounts.site.origin}/p/`;
+  const files = publishing?.bucket ? s3Publications(publishing.bucket) : diskPublications(folder);
+  const storage = withCachePurge(files, base, publishing?.purge);
   await recoverFiles({ db: accounts.db, storage }, options.logger);
   const reader = {
     bundled,
     geography,
     assets: options.assets,
     themes: options.themes,
-    base: publishing?.bucket?.base ?? `${accounts.site.origin}/p/`,
+    base,
     reportUrl: publishing?.reportUrl,
   };
   return {
@@ -227,7 +230,7 @@ async function main(
       args.accounts?.publishing?.originSecret,
       args.accounts?.publishing?.bucket?.secretAccessKey,
       args.accounts?.publishing?.bucket?.accessKeyId,
-      args.accounts?.publishing?.bucket?.purge?.token,
+      args.accounts?.publishing?.purge?.token,
     ].filter((value): value is string => Boolean(value));
     const logger = processLogger(logs, secrets);
     failureLogs = logs;

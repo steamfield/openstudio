@@ -1,4 +1,52 @@
-# Publishing on Cloudflare
+# Hosting published charts
+
+**Start with disk.** An accounts server already has everything it needs. Leave the
+publication storage and Cloudflare settings empty. Readers use `/p/c/<id>/` on your server.
+The editor, reader, TLS proxy and backups can all run without a Cloudflare account.
+The [Docker guide](../../apps/site/src/content/docs/self-hosting/docker.mdx) covers that setup.
+
+Choose the storage destination before your first publication. Saved versions pin absolute
+links and the server records which keys it owns. Moving a live installation requires copying
+its objects and keeping its existing reader addresses working. Changing environment variables
+alone does neither.
+
+## Use S3-compatible storage
+
+Use a dedicated bucket that accepts path-style S3 requests signed with AWS Signature V4.
+Grant read, write and delete access to its objects. The server never needs a bucket listing.
+Serve the objects over HTTPS at a separate hostname with no editor cookies. For example,
+put the following settings in the Compose environment file, replacing the sample values.
+
+```dotenv
+OPENSTUDIO_S3_ENDPOINT=https://objects.example.org
+OPENSTUDIO_S3_REGION=us-east-1
+OPENSTUDIO_S3_BUCKET=charts
+OPENSTUDIO_S3_ACCESS_KEY_ID=replace-with-bucket-access-key-id
+OPENSTUDIO_S3_SECRET_ACCESS_KEY=replace-with-bucket-secret
+OPENSTUDIO_PUBLISH_URL=https://charts.example.org
+```
+
+The API endpoint is for the server. Readers only see the publication URL. No Worker,
+Tunnel, zone ID or purge token is required. Set up your object host or reverse proxy to do the following.
+
+- Resolve directory paths under `/c/` to their `index.html` and return 404 for unknown keys.
+- Pass the stored content type and Cache-Control through. Stable files cache for one minute,
+  numbered files for a day and shared hashed files for one year.
+- Allow cross-origin frames and anonymous module and font requests. Apply the policy in
+  [response-headers.json](rules/response-headers.json) with your own hostname. Omit the
+  blanket noindex header if authors can choose whether their charts are indexed.
+- Back up this bucket independently from the server folder. Restrict writes to OpenStudio.
+
+## Use Cloudflare R2
+
+Use the same bucket settings above. Replace the endpoint and region lines with one line,
+`OPENSTUDIO_R2_ACCOUNT_ID=<your 32-character account ID>`. OpenStudio derives the R2
+endpoint and uses signing region `auto`. Use an explicit endpoint for a jurisdiction-specific
+bucket. Connect the public hostname to the R2 bucket and disable its development URL.
+You can keep running the editor on your own server.
+
+The optional purge settings below work with either storage backend when Cloudflare proxies
+the reader hostname. Otherwise leave them unset and allow cached files to expire.
 
 These files describe the zone rules that serve published charts from an R2 bucket on a custom
 domain (RFC 28, "Serving on Cloudflare"). They are written for `cdn.steamfield.io`; another
@@ -12,7 +60,7 @@ changes a live account.
 | `rules/response-headers.json` | `http_response_headers_transform` | Sets the content security policy, `nosniff`, `Referrer-Policy`, `Cross-Origin-Resource-Policy: cross-origin` and `X-Robots-Tag: noindex` on every response, and `Access-Control-Allow-Origin: *` on `runtime/` and `fonts/` |
 
 Cache lifetimes come from the objects, not from the rules: the server writes each object's
-`Cache-Control` when it uploads it (`apps/api/src/publish/r2.ts`).
+`Cache-Control` when it uploads it (`apps/api/src/publish/s3.ts`).
 
 ## Adding the rules
 
@@ -49,12 +97,8 @@ and prints one line per mismatch.
 
 ## Free plan limits
 
-Use a dedicated R2 Standard bucket. Disable public access through r2.dev. Set
-`OPENSTUDIO_R2_ENDPOINT` to the account S3 origin, `OPENSTUDIO_R2_BUCKET` to the bucket name,
-`OPENSTUDIO_R2_ACCESS_KEY_ID` and `OPENSTUDIO_R2_SECRET_ACCESS_KEY` to a bucket-scoped
-read/write key, and `OPENSTUDIO_PUBLISH_URL` to the HTTPS custom domain. Set
-`OPENSTUDIO_CF_ZONE_ID` and `OPENSTUDIO_CF_PURGE_TOKEN` together to purge on takedown.
-Use this configuration before publishing. A change of storage needs a separate migration.
+Use R2 Standard for the free storage allowance. To purge cached copies on takedown, set
+`OPENSTUDIO_CF_ZONE_ID` and `OPENSTUDIO_CF_PURGE_TOKEN` together.
 
 The [URL rewrite rules](https://developers.cloudflare.com/rules/transform/url-rewrite/reference/parameters/)
 drop the query string before cache lookup. The browser still sees display parameters.
@@ -67,3 +111,12 @@ and manual writes also count. Reads above 10 million Class B operations cost $0.
 Public misses are outside the server's controls. Monitor the account and consider a zone rate
 limit on the reader host. For no metered bucket traffic, leave all bucket variables empty and
 serve from disk.
+
+## Verification without a cloud account
+
+Run `bash deploy/publishing/check-storage.sh` with Bun and Node installed. The script
+installs a pinned S3 test server in a temporary directory and runs the same contract
+as the disk adapter on loopback. It never reads a real bucket. The normal server suite
+also checks request signatures, metadata, refusal handling and timeouts.
+
+For a shared public demo, see the [optional routing and operations guide](demo.md).

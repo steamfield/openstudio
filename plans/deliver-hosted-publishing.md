@@ -107,6 +107,7 @@ Test cases: each lane below names its edge cases. The scaffold pins the public c
 
 ### Phase 3: Publish from the editor, review requests and support an optional bucket
 Scaffold: 7f886f2693eb549cb890c02c6ec9788f6df98b93
+Tag: hosted-publishing-phase-3
 
 Depends on: phase 2
 Demo: Publish and correct a chart from the editor. Inspect both versions, take the live chart down as an admin, request an invitation, compare the disk and object backends.

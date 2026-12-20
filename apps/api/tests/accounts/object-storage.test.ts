@@ -1,7 +1,7 @@
-/** The R2 adapter against a loopback S3 listener that checks every signature and stores real bytes. */
+/** The S3 adapter against a loopback S3 listener that checks every signature and stores real bytes. */
 import { afterEach, expect, test } from 'bun:test';
 import { AwsV4Signer } from 'aws4fetch';
-import { type BucketSettings, PublicationStorageError, r2Publications } from '../../src/publish/r2';
+import { type BucketSettings, PublicationStorageError, s3Publications } from '../../src/publish/s3';
 import { describePublishStorage } from './publish-storage-contract';
 
 const SECRET = 'bucket-secret-value';
@@ -95,7 +95,7 @@ function settings(endpoint: string, extra: Partial<BucketSettings> = {}): Bucket
     bucket: 'publications',
     accessKeyId: 'key-id',
     secretAccessKey: SECRET,
-    base: 'https://cdn.example.org/',
+
     ...extra,
   };
 }
@@ -115,11 +115,11 @@ function answering(respond: () => Response | Promise<Response>) {
   return { calls, origin: server.url.origin };
 }
 
-describePublishStorage(async () => r2Publications(settings(fakeBucket().origin)));
+describePublishStorage(async () => s3Publications(settings(fakeBucket().origin)));
 
 test('each object keeps its content type and its cache lifetime, and only exact keys are requested', async () => {
   const bucket = fakeBucket();
-  const storage = r2Publications(settings(bucket.origin));
+  const storage = s3Publications(settings(bucket.origin));
   await storage.put({
     key: 'runtime/abc123/embed.mjs',
     contents: 'export {}',
@@ -154,7 +154,7 @@ test('a refused write names the key and status but not the response text or secr
   const refusing = answering(
     () => new Response(`SignatureDoesNotMatch ${SECRET}`, { status: 403 }),
   );
-  const storage = r2Publications(settings(refusing.origin));
+  const storage = s3Publications(settings(refusing.origin));
   const write = storage.put({
     key: 'c/123456789A/index.html',
     contents: 'x',
@@ -172,17 +172,17 @@ test('a refused write names the key and status but not the response text or secr
 test('a failed read is an error, not a missing object', async () => {
   const failing = answering(() => new Response('InternalError', { status: 500 }));
   await expect(
-    r2Publications(settings(failing.origin)).read('c/123456789A/index.html'),
+    s3Publications(settings(failing.origin)).read('c/123456789A/index.html'),
   ).rejects.toThrow('Publication storage refused the read of c/123456789A/index.html (HTTP 500)');
 });
 
 test('a failed delete is an error, while a missing object counts as removed', async () => {
   const failing = answering(() => new Response('InternalError', { status: 503 }));
   await expect(
-    r2Publications(settings(failing.origin)).remove('c/123456789A/index.html'),
+    s3Publications(settings(failing.origin)).remove('c/123456789A/index.html'),
   ).rejects.toThrow('Publication storage refused the remove of c/123456789A/index.html (HTTP 503)');
   const missing = answering(() => new Response('NoSuchKey', { status: 404 }));
-  await r2Publications(settings(missing.origin)).remove('c/123456789A/index.html');
+  await s3Publications(settings(missing.origin)).remove('c/123456789A/index.html');
   expect(missing.calls).toEqual(['DELETE /publications/c/123456789A/index.html']);
 });
 
@@ -192,7 +192,7 @@ test('a redirect is refused and never followed', async () => {
     Response.redirect(`${elsewhere.origin}/publications/c/123456789A/index.html`, 307),
   );
   await expect(
-    r2Publications(settings(redirecting.origin)).read('c/123456789A/index.html'),
+    s3Publications(settings(redirecting.origin)).read('c/123456789A/index.html'),
   ).rejects.toThrow('Publication storage redirected the read of c/123456789A/index.html');
   expect(elsewhere.calls).toEqual([]);
 });
@@ -204,7 +204,7 @@ test('a bucket that never answers times out with a storage error', async () => {
   });
   const silent = answering(() => held);
   try {
-    const storage = r2Publications(settings(silent.origin, { timeoutMs: 100 }));
+    const storage = s3Publications(settings(silent.origin, { timeoutMs: 100 }));
     const failure = await storage.read('c/123456789A/index.html').catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(PublicationStorageError);
     expect((failure as Error).message).toBe(
@@ -219,7 +219,7 @@ test('a bucket that never answers times out with a storage error', async () => {
 test('a closed port is a storage error that keeps its cause', async () => {
   const closed = answering(() => new Response(null));
   servers.pop()?.stop(true);
-  const failure = await r2Publications(settings(closed.origin))
+  const failure = await s3Publications(settings(closed.origin))
     .remove('c/123456789A/index.html')
     .catch((error: unknown) => error);
   expect(failure).toBeInstanceOf(PublicationStorageError);
@@ -230,13 +230,13 @@ test('a closed port is a storage error that keeps its cause', async () => {
 });
 
 test('endpoints that would expose credentials are refused before any request', () => {
-  expect(() => r2Publications(settings('http://storage.example.org'))).toThrow(
+  expect(() => s3Publications(settings('http://storage.example.org'))).toThrow(
     'Publication storage endpoint must use HTTPS',
   );
-  expect(() => r2Publications(settings('https://storage.example.org/?x=1'))).toThrow(
+  expect(() => s3Publications(settings('https://storage.example.org/?x=1'))).toThrow(
     'Publication storage endpoint must not include credentials, a query or a fragment',
   );
   expect(() =>
-    r2Publications(settings('https://storage.example.org', { bucket: '../other' })),
+    s3Publications(settings('https://storage.example.org', { bucket: '../other' })),
   ).toThrow('Publication bucket name is malformed');
 });

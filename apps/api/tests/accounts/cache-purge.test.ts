@@ -1,7 +1,12 @@
 /** Zone purges by absolute URL against a loopback listener that answers like Cloudflare's API. */
 import { afterEach, expect, test } from 'bun:test';
-import { CachePurgeError, cachePurge, PURGE_BATCH_SIZE } from '../../src/publish/purge';
-import { r2Publications } from '../../src/publish/r2';
+import {
+  CachePurgeError,
+  cachePurge,
+  PURGE_BATCH_SIZE,
+  withCachePurge,
+} from '../../src/publish/purge';
+import { s3Publications } from '../../src/publish/s3';
 
 const ZONE = '0123456789abcdef0123456789abcdef';
 const BASE = 'https://cdn.example.org/';
@@ -149,10 +154,9 @@ test('a bucket offers purge only when a zone is configured', () => {
     bucket: 'publications',
     accessKeyId: 'key-id',
     secretAccessKey: 'secret',
-    base: BASE,
   };
-  expect(r2Publications(bucket).purge).toBeUndefined();
-  expect(r2Publications({ ...bucket, purge: { zoneId: ZONE, token: 't' } }).purge).toBeInstanceOf(
-    Function,
-  );
+  expect(withCachePurge(s3Publications(bucket), BASE).purge).toBeUndefined();
+  expect(
+    withCachePurge(s3Publications(bucket), BASE, { zoneId: ZONE, token: 't' }).purge,
+  ).toBeInstanceOf(Function);
 });

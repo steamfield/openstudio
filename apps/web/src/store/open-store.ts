@@ -124,6 +124,14 @@ export async function openStore(
           : { kind: 'folder', path: tag.folder },
     };
   }
+  return openBrowserStore(factory, options);
+}
+
+/** Open the local library independently, including while the active library is on a server. */
+export async function openBrowserStore(
+  factory?: IDBFactory,
+  options?: { onVersionChange?: () => void },
+): Promise<{ store: ChartStore; unavailableReason: string | null; location: StoreLocation }> {
   let unavailableReason = UNAVAILABLE;
   try {
     factory ??= globalThis.indexedDB;

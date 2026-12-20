@@ -48,11 +48,12 @@ An option wins over its variable, and an empty variable counts as unset.
 | `OPENSTUDIO_PUBLISH_BYTES` | Accounts mode | Total stored bytes for publications. Defaults to 8,000,000,000. |
 | `OPENSTUDIO_PUBLISH_WRITES` | Accounts mode | Object writes per UTC month. Defaults to 800,000. Takedowns remain available. |
 | `OPENSTUDIO_PUBLISH_URL` | Accounts mode | HTTPS origin for the bucket’s public files. Use a different host from the editor and the storage endpoint. |
-| `OPENSTUDIO_R2_ENDPOINT` | Accounts mode | HTTPS S3 API origin for a dedicated publication bucket. Leave all bucket settings unset to publish on disk. |
-| `OPENSTUDIO_R2_REGION` | Accounts mode | Signing region. Defaults to `auto` for Cloudflare R2. |
-| `OPENSTUDIO_R2_BUCKET` | Accounts mode | Name of the dedicated bucket. |
-| `OPENSTUDIO_R2_ACCESS_KEY_ID` | Accounts mode | Access key ID scoped to this bucket. |
-| `OPENSTUDIO_R2_SECRET_ACCESS_KEY` | Accounts mode | Secret for that key. Keep it on the server. |
+| `OPENSTUDIO_R2_ACCOUNT_ID` | Accounts mode | Optional Cloudflare R2 shortcut. Use the account ID instead of an S3 endpoint. |
+| `OPENSTUDIO_S3_ENDPOINT` | Accounts mode | HTTPS S3 API origin for a dedicated publication bucket. Leave all bucket settings unset to publish on disk. |
+| `OPENSTUDIO_S3_REGION` | Accounts mode | Signing region. Defaults to `auto` for Cloudflare R2 and `us-east-1` elsewhere. |
+| `OPENSTUDIO_S3_BUCKET` | Accounts mode | Name of the dedicated bucket. |
+| `OPENSTUDIO_S3_ACCESS_KEY_ID` | Accounts mode | Access key ID scoped to this bucket. |
+| `OPENSTUDIO_S3_SECRET_ACCESS_KEY` | Accounts mode | Secret for that key. Keep it on the server. |
 | `OPENSTUDIO_CF_ZONE_ID` | Accounts mode | Optional Cloudflare zone ID for purging cached files on unpublish. Set with the purge token. |
 | `OPENSTUDIO_CF_PURGE_TOKEN` | Accounts mode | API token with Cache Purge permission for that zone only. |
 | `OPENSTUDIO_SMTP_HOST` | Accounts mode | Hostname of the outgoing mail server. |

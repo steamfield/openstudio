@@ -2,7 +2,9 @@
  * Purges published objects from a Cloudflare zone's edge cache by absolute URL.
  * Only the URLs of the keys given are purged; nothing here can purge a whole zone.
  */
-import { checkKey } from './storage';
+
+import { serviceUrl } from './service-url';
+import { checkKey, type PublishStorage } from './storage';
 
 /** Cloudflare's API root. Tests pass a loopback root in its place. */
 export const CLOUDFLARE_API = 'https://api.cloudflare.com/client/v4/';
@@ -12,7 +14,6 @@ export const PURGE_BATCH_SIZE = 30;
 
 const PURGE_TIMEOUT_MS = 15_000;
 const ZONE_ID = /^[0-9a-f]{32}$/;
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 /** A purge call that Cloudflare refused, failed or did not answer. Never carries the token or the response text. */
 export class CachePurgeError extends Error {
@@ -29,23 +30,6 @@ export interface PurgeSettings {
   api?: string;
   /** Defaults to 15 seconds per call. */
   timeoutMs?: number;
-}
-
-/**
- * Parses a service address and refuses one that would send credentials in the clear.
- * HTTPS is required, except plain HTTP to a loopback host, which only tests use.
- *
- * @throws {Error} When the address is malformed, not HTTPS, or carries credentials, a query or a fragment.
- */
-export function serviceUrl(text: string, what: string): URL {
-  const url = URL.parse(text);
-  if (!url) throw new Error(`${what} is not a valid URL`);
-  const secure =
-    url.protocol === 'https:' || (url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname));
-  if (!secure) throw new Error(`${what} must use HTTPS`);
-  if (url.username || url.password || url.search || url.hash)
-    throw new Error(`${what} must not include credentials, a query or a fragment`);
-  return url;
 }
 
 /**
@@ -133,4 +117,13 @@ async function purgeBatch(
   } catch (cause) {
     return new CachePurgeError('Cache purge did not answer', { cause });
   }
+}
+
+/** Cache invalidation is optional for both disk and bucket installations. */
+export function withCachePurge(
+  storage: PublishStorage,
+  base: string,
+  zone?: { zoneId: string; token: string },
+): PublishStorage {
+  return zone ? { ...storage, purge: cachePurge({ ...zone, base }) } : storage;
 }

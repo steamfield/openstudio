@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { r2Publications } from '../../src/publish/r2';
+import { s3Publications } from '../../src/publish/s3';
 
 test('a stable page is uploaded to one exact key with a short cache lifetime and no list', async () => {
   const requests: unknown[] = [];
@@ -21,13 +21,12 @@ test('a stable page is uploaded to one exact key with a short cache lifetime and
     },
   });
   try {
-    const bucket = r2Publications({
+    const bucket = s3Publications({
       endpoint: server.url.origin,
       region: 'auto',
       bucket: 'publications',
       accessKeyId: 'test',
       secretAccessKey: 'private',
-      base: 'https://cdn.example.org/',
     });
     expect(bucket.purge).toBeUndefined();
     await bucket.put({

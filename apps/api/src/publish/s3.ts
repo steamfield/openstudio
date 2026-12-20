@@ -1,11 +1,11 @@
 /**
- * Publication objects in an R2 bucket through its S3-compatible API.
+ * Publication objects in any path-style S3-compatible bucket.
  * Every request names one exact key, path style; nothing lists the bucket.
  */
 
 import type { PublishedFile } from '@openstudio/core/published-folder';
 import { AwsClient } from 'aws4fetch';
-import { cachePurge, serviceUrl } from './purge';
+import { serviceUrl } from './service-url';
 import { checkKey, type PublishStorage, publicationCache } from './storage';
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -23,9 +23,6 @@ export interface BucketSettings {
   bucket: string;
   accessKeyId: string;
   secretAccessKey: string;
-  /** The public custom domain with a trailing slash. */
-  base: string;
-  purge?: { zoneId: string; token: string };
   /** Defaults to 15 seconds per request. */
   timeoutMs?: number;
 }
@@ -40,11 +37,11 @@ type Send = (
 ) => Promise<Response>;
 
 /**
- * Opens a bucket as publication storage. `purge` is present only when a zone is configured.
+ * Opens a bucket as publication storage.
  *
- * @throws {Error} When the endpoint, bucket name, base or purge zone is malformed.
+ * @throws {Error} When the endpoint or bucket name is malformed.
  */
-export function r2Publications(settings: BucketSettings): PublishStorage {
+export function s3Publications(settings: BucketSettings): PublishStorage {
   const send = signedSender(settings);
   const storage: PublishStorage = {
     async read(key) {
@@ -66,7 +63,6 @@ export function r2Publications(settings: BucketSettings): PublishStorage {
       await expectSuccess(response, 'remove', key);
     },
   };
-  if (settings.purge) storage.purge = cachePurge({ ...settings.purge, base: settings.base });
   return storage;
 }
 
