@@ -1,7 +1,7 @@
 /**
  * Shards Vitest by recorded duration instead of by file count.
  *
- * CI runs nine shards as independent jobs, each calling `shard()` with every project's files.
+ * CI runs twelve shards as independent jobs, each calling `shard()` with every project's files.
  * Each job sorts its input by project name and path before packing, so all jobs compute the
  * same partition. Files are packed longest first into the lightest shard, using the times in
  * `vitest-durations.json` (refreshed by `refresh-vitest-durations.ts`). Ordering within a
@@ -112,10 +112,10 @@ export function partitionByDuration<S extends ShardableSpec>(
   for (const item of longestFirst) {
     const lightest = totals.indexOf(Math.min(...totals));
     shards[lightest].push(item);
-    // Only shard 1 of 9 runs the editor on development React. Its browser files took
+    // Only shard 1 of 12 runs the editor on development React. Its browser files took
     // 16% more than their previous weights in the closeout run. All jobs must apply
     // the same estimate, even those without VITEST_REACT_DEV.
-    const development = count === 9 && lightest === 0 && item.project === 'web-browser (chromium)';
+    const development = count === 12 && lightest === 0 && item.project === 'web-browser (chromium)';
     totals[lightest] += item.durationMs * (development ? 1.15 : 1);
   }
   return shards.map((shard) => shard.sort(compareStableKey).map((item) => item.spec));

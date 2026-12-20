@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Keep CI's duration split and one worker per shard. Three slots share one host.
+# Keep CI's duration split and one worker per shard. Two slots share one host.
 # Recycle the Vitest server between the editor browser tests and the other projects.
 set -u
-shards=9
-slots=3
+shards=12
+slots=2
 logs=$(mktemp -d)
 trap 'kill 0 2>/dev/null' INT TERM
 trap 'rm -rf "$logs"' EXIT

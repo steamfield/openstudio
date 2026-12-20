@@ -144,7 +144,7 @@ jobs:
   # One file at a time per runner. Two Chromium workers competing for CPU
   # can exhaust the mount deadline while drawing all US counties.
   vitest:
-    name: Vitest shard ${{ matrix.shard }} of 9
+    name: Vitest shard ${{ matrix.shard }} of 12
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -152,7 +152,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -179,7 +179,7 @@ jobs:
         env:
           VITEST_REACT_DEV: ${{ matrix.shard == 1 && '1' || '' }}
         run: >-
-          bun run test --shard=${{ matrix.shard }}/9 --maxWorkers=1
+          bun run test --shard=${{ matrix.shard }}/12 --maxWorkers=1
           --reporter=default --reporter=github-actions
           --reporter=json --outputFile.json=vitest-report.json
       - name: Upload test durations

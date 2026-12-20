@@ -36,10 +36,10 @@ tasks:
     parallel: [vitest-1, vitest-2, e2e-2, e2e-3, e2e-1, e2e-4, e2e-csp-nested, site, test-server, check]
     fail_fast: false
 
-  # CI has a host per shard. Here three slots share a 14 GiB reclaim threshold.
+  # CI has a host per shard. Here two slots share a 14 GiB reclaim threshold.
   # Each slot starts a fresh Vitest process for the editor browser tests in its shard.
   vitest-ci:
-    description: CI's nine Vitest shards on prod, three at a time with one worker each
+    description: CI's twelve Vitest shards on prod, two at a time with one worker each
     run: bun install --frozen-lockfile && bash scripts/vitest-ci-shards.sh
     hosts: [prod]
 
