@@ -58,9 +58,10 @@ export interface EmbedDocumentInput {
 /** The project's published columns leave out a column the spec reads. */
 export class EmbedRefusedError extends Error {
   readonly column: string;
-  constructor(column: string) {
+  constructor(column: string, options?: ErrorOptions) {
     super(
       `The chart reads the ${column} column, which is not published. Publish it, or publish the columns the chart reads.`,
+      options,
     );
     this.name = 'EmbedRefusedError';
     this.column = column;

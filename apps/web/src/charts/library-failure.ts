@@ -4,7 +4,12 @@
  * raw message.
  */
 
-import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
+import { EmbedRefusedError } from '@openstudio/core/embed-document';
+import {
+  GeographyLoadError,
+  ImportRefusedError,
+  ProjectFormatError,
+} from '@openstudio/core/errors';
 import {
   ChartNotFoundError,
   ForbiddenError,
@@ -17,6 +22,7 @@ import {
 } from '@openstudio/library/errors';
 import { type StoreLocation, served } from '@openstudio/library/location';
 import { ProjectError } from '@openstudio/library/projects';
+import { PublishRefusedError, StaleVersionError } from '@openstudio/library/publishing';
 import { ChartLockedError } from './library-actions';
 import { storeWords } from './store-words';
 
@@ -27,6 +33,13 @@ const GENERIC_NEXT_STEP = 'Reload the page and try again.';
  * (a format refusal's own message, which is already written for the author).
  */
 export function libraryFailureDetail(cause: unknown, location: StoreLocation): string {
+  if (
+    cause instanceof PublishRefusedError ||
+    cause instanceof StaleVersionError ||
+    cause instanceof EmbedRefusedError ||
+    cause instanceof GeographyLoadError
+  )
+    return cause.message;
   const words = storeWords(location);
   if (cause instanceof ForbiddenError || (cause instanceof SignedOutError && served(location)))
     return cause.message;

@@ -119,12 +119,12 @@ test('an existing accounts database upgrades without losing rows or writing poli
   expect(migrate(db, MIGRATIONS)).toEqual([]);
 });
 
-test('a version-2 database with a user row migrates to 5 and keeps the row', () => {
+test('a version-2 database with a user row migrates to 6 and keeps the row', () => {
   const db = migrated(MIGRATIONS.slice(0, 2));
   db.run(`INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt, role)
     VALUES ('ada', 'Ada', 'ada@example.org', 0, 1000, 1000, 'admin');`);
-  expect(migrate(db, MIGRATIONS)).toEqual([3, 4, 5]);
-  expect(schemaVersion(db)).toBe(5);
+  expect(migrate(db, MIGRATIONS)).toEqual([3, 4, 5, 6]);
+  expect(schemaVersion(db)).toBe(6);
   expect(db.prepare('SELECT * FROM user').all()).toEqual([
     {
       id: 'ada',
@@ -154,10 +154,15 @@ test('a version-2 database with a user row migrates to 5 and keeps the row', () 
     'assistant_usage',
     'chart_assistant',
     'chart_author',
+    'chart_publish',
+    'chart_publish_version',
     'link',
     'model_allow',
     'oidc_identity',
     'provider_key',
+    'publish_journal',
+    'publish_object',
+    'publish_usage',
     'session',
     'setting',
     'user',
@@ -193,8 +198,8 @@ test('a version-2 database with a user row migrates to 5 and keeps the row', () 
 test('migration 4 preserves legacy author rows with a nullable creation time', () => {
   const db = migrated(MIGRATIONS.slice(0, 3));
   db.run("INSERT INTO chart_author VALUES ('legacy', 'ada', 'bea', 2000)");
-  expect(migrate(db, MIGRATIONS)).toEqual([4, 5]);
-  expect(schemaVersion(db)).toBe(5);
+  expect(migrate(db, MIGRATIONS)).toEqual([4, 5, 6]);
+  expect(schemaVersion(db)).toBe(6);
   expect(db.prepare('SELECT * FROM chart_author').all()).toEqual([
     { chartId: 'legacy', createdBy: 'ada', updatedBy: 'bea', updatedAt: 2000, createdAt: null },
   ]);

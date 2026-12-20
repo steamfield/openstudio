@@ -1,6 +1,11 @@
 /** Checks typed refusal round trips and malformed HTTP envelopes. */
 
-import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
+import { EmbedRefusedError } from '@openstudio/core/embed-document';
+import {
+  GeographyLoadError,
+  ImportRefusedError,
+  ProjectFormatError,
+} from '@openstudio/core/errors';
 import { ThemeFormatError } from '@openstudio/core/theme/parse';
 import { describe, expect, it } from 'vitest';
 import { chartFixture, pendingChartFixture } from '../test/chart-fixtures';
@@ -16,6 +21,7 @@ import {
 } from './errors';
 import { createHttpStore } from './http-store';
 import { ProjectError } from './projects';
+import { PublishRefusedError, StaleVersionError } from './publishing';
 import {
   StaleThemeError,
   ThemeAssetMissingError,
@@ -66,6 +72,21 @@ describe('store failures on the wire', () => {
       new ThemeAssetMissingError(['font-a', 'font-b']),
       false,
       { status: 404, code: 'theme_asset_missing', assetIds: ['font-a', 'font-b'] },
+    ],
+    [new PublishRefusedError('publish_quota'), false, { status: 429, code: 'publish_quota' }],
+    [new PublishRefusedError('publish_off'), true, { status: 403, code: 'publish_off' }],
+    [new PublishRefusedError('publish_storage'), false, { status: 507, code: 'publish_storage' }],
+    [new PublishRefusedError('publish_size'), false, { status: 413, code: 'publish_size' }],
+    [new PublishRefusedError('publish_live'), false, { status: 409, code: 'publish_live' }],
+    [new PublishRefusedError('publish_failed'), false, { status: 503, code: 'publish_failed' }],
+    [new PublishRefusedError('publish_render'), false, { status: 422, code: 'publish_render' }],
+    [new PublishRefusedError('publish_writes'), false, { status: 429, code: 'publish_writes' }],
+    [new StaleVersionError(4), true, { status: 409, code: 'stale_version', version: 4 }],
+    [new EmbedRefusedError('City'), false, { status: 422, code: 'embed_refused', column: 'City' }],
+    [
+      new GeographyLoadError('US states'),
+      false,
+      { status: 503, code: 'geography_load', setName: 'US states' },
     ],
     [new ProjectError('Enter a project name.'), false, { status: 422, code: 'invalid_project' }],
     [new ThemeNotAllowedError(), false, { status: 409, code: 'theme_not_allowed' }],

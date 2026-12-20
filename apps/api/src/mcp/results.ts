@@ -76,11 +76,11 @@ export function operationFailure(
  * failed to load is said in the server's words and logged as a warning with its cause.
  */
 export function thrownFailure(error: unknown, logger: Logger): CallToolResult {
+  if (error instanceof GeographyLoadError) return failure(loadFailureMessage(error, logger));
   const refusal = statusFor(error, { conditional: false });
   if (refusal) return failure(refusal.message);
   if (error instanceof OperationInputError || error instanceof SyntaxError)
     return failure(error.message);
-  if (error instanceof GeographyLoadError) return failure(loadFailureMessage(error, logger));
   logger.error({ cause: loggedCause(error) }, 'MCP tool failed');
   return failure(UNEXPECTED);
 }
