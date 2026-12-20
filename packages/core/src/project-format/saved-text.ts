@@ -7,6 +7,7 @@ import { ImportRefusedError } from '../errors';
 import { withoutBundledGeometry } from '../geography/reference';
 import { mapOf } from '../spec-kind';
 import type { StudioProjectV2 } from './types';
+import { APP_VERSION } from './version';
 
 /** The maximum serialized project size in bytes, measured on the compact text. */
 export const MAX_PROJECT_BYTES = 20_000_000;
@@ -34,19 +35,32 @@ function savedEnvelope(project: StudioProjectV2): Record<string, unknown> {
   return { ...withoutBundledGeometry(project), version: savedFormatVersion(project) };
 }
 
-function byteLength(text: string): number {
-  return new TextEncoder().encode(text).length;
+/** A saved project body and the UTF-8 byte count used for its size limit and metadata. */
+export interface SerializedProject {
+  body: string;
+  bytes: number;
+}
+
+function measuredBody(body: string): SerializedProject {
+  return { body, bytes: new TextEncoder().encode(body).length };
+}
+
+function compactBody(envelope: Record<string, unknown>, refusal: string): SerializedProject {
+  const compact = measuredBody(JSON.stringify(envelope));
+  if (compact.bytes > MAX_PROJECT_BYTES) throw new ImportRefusedError(refusal);
+  return compact;
 }
 
 /**
- * The compact saved text of `project`, as every store keeps it.
- * @throws ImportRefusedError with `refusal` when the text is over `MAX_PROJECT_BYTES`.
+ * The compact project as written by this build, with its measured size.
+ * @throws ImportRefusedError when the text is over `MAX_PROJECT_BYTES`.
  * @throws TypeError when a project value cannot be serialized as JSON.
  */
-export function compactProjectText(project: StudioProjectV2, refusal: string): string {
-  const text = JSON.stringify(savedEnvelope(project));
-  if (byteLength(text) > MAX_PROJECT_BYTES) throw new ImportRefusedError(refusal);
-  return text;
+export function serializeProjectWithSize(project: StudioProjectV2): SerializedProject {
+  return compactBody(
+    savedEnvelope({ ...project, writtenBy: APP_VERSION }),
+    'This project exceeds 20 MB. Reduce the source data before saving.',
+  );
 }
 
 /** A string that appears nowhere in `text`, to stand in for a value while the rest is indented. */
@@ -81,11 +95,18 @@ function indentedText(envelope: Record<string, unknown>, compact: string): strin
  * text is over the limit.
  * @throws TypeError when a project value cannot be serialized as JSON.
  */
-export function projectFileText(project: StudioProjectV2): string {
+export function projectFileWithSize(project: StudioProjectV2): SerializedProject {
   const envelope = savedEnvelope(project);
-  const compact = JSON.stringify(envelope);
-  if (byteLength(compact) > MAX_PROJECT_BYTES)
-    throw new ImportRefusedError('Choose a Studio project smaller than 20 MB.');
-  const indented = indentedText(envelope, compact);
-  return byteLength(indented) > MAX_PROJECT_BYTES ? compact : indented;
+  const compact = compactBody(envelope, 'Choose a Studio project smaller than 20 MB.');
+  const indented = measuredBody(indentedText(envelope, compact.body));
+  return indented.bytes > MAX_PROJECT_BYTES ? compact : indented;
+}
+
+/**
+ * The local-mode file text from {@link projectFileWithSize}.
+ * @throws ImportRefusedError when the compact text exceeds the size limit.
+ * @throws TypeError when a project value cannot be serialized as JSON.
+ */
+export function projectFileText(project: StudioProjectV2): string {
+  return projectFileWithSize(project).body;
 }

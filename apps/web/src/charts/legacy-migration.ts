@@ -1,6 +1,11 @@
 /** Copies legacy drafts into the chart library and maintains its first-run marker. */
 
-import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
+import {
+  parseProject,
+  type SerializedProject,
+  type StudioProject,
+  serializeProjectWithSize,
+} from '@openstudio/core/project';
 import { ProjectUpgradeError } from '@openstudio/core/project-format/migrate-v1';
 import { NewerProjectError } from '@openstudio/core/project-format/version';
 import { newChartMeta } from '@openstudio/library/chart-record';
@@ -91,10 +96,10 @@ function damagedRecord(
 
 function draftRecord(raw: string, now: number): ChartRecord {
   let project: StudioProject;
-  let body: string;
+  let saved: SerializedProject;
   try {
     project = parseProject(raw);
-    body = serializeProject(project);
+    saved = serializeProjectWithSize(project);
   } catch (error) {
     const reason =
       error instanceof ProjectUpgradeError || error instanceof NewerProjectError
@@ -102,7 +107,10 @@ function draftRecord(raw: string, now: number): ChartRecord {
         : DAMAGED_REASON;
     return damagedRecord(LEGACY_DRAFT_ID, 'Saved draft', raw, now, reason);
   }
-  return { meta: { ...newChartMeta(project, now), id: LEGACY_DRAFT_ID }, body };
+  return {
+    meta: { ...newChartMeta(project, now, saved.bytes), id: LEGACY_DRAFT_ID },
+    body: saved.body,
+  };
 }
 
 function recoveryRecords(storage: LegacyStorage, now: number): ChartRecord[] {
