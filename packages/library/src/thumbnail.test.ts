@@ -3,6 +3,7 @@ import { pendingTableProject } from '@openstudio/core/new-chart';
 import { newProject } from '@openstudio/core/project';
 import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
 import { chartProject } from '@openstudio/core/test/generate/charts';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { thumbnailFor } from './thumbnail';
 
@@ -160,6 +161,34 @@ describe('thumbnailFor', () => {
     ]);
     expect(new TextEncoder().encode(svg ?? '').length).toBeLessThanOrEqual(MAX_THUMBNAIL_BYTES);
     expect(table).toEqual(untouched);
+  });
+
+  it('keeps the default sort and its bar in a six-column excerpt of a wider table', () => {
+    const spec = tableSpec([
+      { Town: 'Oak', A: 1, B: 2, C: 3, D: 4, E: 5, Visits: 1 },
+      { Town: 'Pine', A: 6, B: 7, C: 8, D: 9, E: 10, Visits: 8 },
+    ]);
+    spec.columns[6].bar = {};
+    expect(labels(thumbnailFor(spec))).toEqual([
+      'TOWN',
+      'A',
+      'B',
+      'C',
+      'D',
+      'VISITS',
+      'Pine',
+      '6',
+      '7',
+      '8',
+      '9',
+      '8',
+      'Oak',
+      '1',
+      '2',
+      '3',
+      '4',
+      '1',
+    ]);
   });
 
   it('uses the table sketch while waiting for the first data', () => {

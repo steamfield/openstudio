@@ -1,6 +1,8 @@
 /** Verifies the browser library's move to schema 2: filing that persists and search backfill. */
 import 'fake-indexeddb/auto';
-import { parseProject } from '@openstudio/core/project';
+import { newProject, parseProject, serializeProject } from '@openstudio/core/project';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
+import { recordFor } from '@openstudio/library/chart-record';
 import { StaleWriteError, StoreFullError } from '@openstudio/library/errors';
 import { searchFields } from '@openstudio/library/search-fields';
 import { chartFixture, pendingChartFixture } from '@openstudio/library/test/chart-fixtures';
@@ -135,6 +137,20 @@ describe('browser search backfill', () => {
       { ...legacy, meta: { ...legacy.meta, thumbnail } },
       waiting,
     ]);
+    expect(await backfill(store)).toEqual([]);
+  });
+
+  it('remembers an oversized table fallback without reading the body on every visit', async () => {
+    const factory = new IDBFactory();
+    const table = newProject(tableSpec(Array.from({ length: 2001 }, (_, i) => ({ Rank: i + 1 }))));
+    const record = { meta: recordFor(table, null, 100), body: serializeProject(table) };
+    await versionOneLibrary(factory, [record]);
+    const store = await browserStore(factory);
+    expect(await backfill(store)).toEqual([
+      [0, 1],
+      [1, 1],
+    ]);
+    expect(await stored(store)).toEqual([{ ...record, meta: { ...record.meta, thumbnail: '' } }]);
     expect(await backfill(store)).toEqual([]);
   });
 

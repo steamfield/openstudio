@@ -15,11 +15,18 @@ const MAX_THUMBNAIL_ROWS = 2000;
 // Keep the table's sort, formatting and scale domains. OpenChart paginates after sorting.
 // Totals would suggest the excerpt is the entire table.
 function tablePreview(spec: TableSpec): TableSpec {
+  // OpenChart defaults to sorting by the first sortable bar. Keep that column
+  // in the excerpt even when it comes after the first six.
+  const columns = spec.columns.slice(0, 6);
+  const rankedBy = spec.sort
+    ? spec.columns.find((column) => column.key === spec.sort?.column)
+    : spec.columns.find((column) => column.bar && column.sortable !== false);
+  if (rankedBy && !columns.includes(rankedBy)) columns[columns.length - 1] = rankedBy;
   return structuredClone({
     ...spec,
     chrome: { logo: false },
     watermark: false,
-    columns: spec.columns.slice(0, 6),
+    columns,
     pagination: { pageSize: 5 },
     search: false,
     totalRow: false,
@@ -68,12 +75,13 @@ export interface ThumbnailSize {
 
 /**
  * Render a library preview within the metadata budget, or a custom size for the
- * chart suggestion picker. Maps, oversized and unavailable previews use the type sketch.
+ * chart-only editor panels. Maps, oversized and unavailable previews use the type sketch.
  */
 export function thumbnailFor(spec: SupportedSpec, size?: ThumbnailSize): string | null {
-  if ('type' in spec && spec.type === 'map') return null;
+  // Only library previews include table excerpts. The assistant and Data step request charts.
+  if ('type' in spec && (spec.type === 'map' || size !== undefined)) return null;
   const options = { ...(size ?? LIBRARY_SIZE), precision: 1, watermark: false };
-  // Only the suggestion picker requests its own size and a proportionally larger budget.
+  // Panel previews have a proportionally larger budget.
   const maxBytes = size
     ? MAX_THUMBNAIL_BYTES * Math.max(1, (size.width * size.height) / (128 * 80))
     : MAX_THUMBNAIL_BYTES;

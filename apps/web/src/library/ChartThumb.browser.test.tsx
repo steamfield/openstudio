@@ -5,9 +5,12 @@ import { newProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { isSupported } from '@openstudio/core/spec-kind';
 import { chartProject } from '@openstudio/core/test/generate/charts';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
+import { thumbnailFor } from '@openstudio/library/thumbnail';
 import { expect, test } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
 import { ChartThumbnail, type ThumbnailKind } from '../shared/ChartThumbnail';
+import { svgDataUrl } from '../shared/svg-data-url';
 import { openStore } from '../store/open-store';
 import { renameDocument } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
@@ -21,6 +24,20 @@ function decodeSvgDataUrl(src: string): string {
   const payload = src.slice(comma + 1);
   return header.includes(';base64') ? atob(payload) : decodeURIComponent(payload);
 }
+
+test('table values with malformed Unicode and control characters still produce a readable image', async () => {
+  const svg = thumbnailFor(tableSpec([{ City: 'A\ud800B\u0001C' }, { City: '東京' }]));
+  if (!svg) throw new Error('Expected a table thumbnail.');
+  const image = new Image();
+  image.src = svgDataUrl(svg);
+  await image.decode();
+  const doc = new DOMParser().parseFromString(decodeSvgDataUrl(image.src), 'image/svg+xml');
+  expect(Array.from(doc.getElementsByTagName('text'), (label) => label.textContent)).toEqual([
+    'CITY',
+    'A�B�C',
+    '東京',
+  ]);
+});
 
 test('list and grid show saved chart and upgraded table previews as empty-alt images', async () => {
   const tableTitle = 'A closer look at company performance';
@@ -52,7 +69,7 @@ test('list and grid show saved chart and upgraded table previews as empty-alt im
     return Promise.all(
       links.map(async (link) => {
         const image = (await link.findElement()).closest('li')?.querySelector('img');
-        return image ? [image.alt, decodeSvgDataUrl(image.src)] : null;
+        return image ? [image.getAttribute('alt'), decodeSvgDataUrl(image.src)] : null;
       }),
     );
   };
