@@ -10,10 +10,13 @@ import {
 } from 'react';
 
 type Hold = () => () => void;
+/** The active workspace or chart frame collects holds from its destination. */
 export const Opening = createContext<Hold | null>(null);
 
 /** A handoff (store to library, session to preview) releases and takes a hold in one commit.
- * Unmounting a failed or superseded screen releases its hold too. */
+ * Unmounting a failed or superseded screen releases its hold too.
+ * @returns Whether an enclosing frame owns the loading experience.
+ */
 export function useOpeningStep(pending: boolean): boolean {
   const hold = useContext(Opening);
   useLayoutEffect(() => {

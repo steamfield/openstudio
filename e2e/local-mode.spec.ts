@@ -16,7 +16,7 @@ import { expect, test } from './support/local';
 
 // Every case below crosses a browser boundary: reload/files, foreign origin,
 // independent browser contexts, or a real server process restart.
-/** Hold one response across a real document navigation or dynamic import. */
+/** Hold all matching responses, including a library refresh from a store reconnect. */
 async function holdRequest(page: Page, pattern: RegExp) {
   const release = Promise.withResolvers<void>();
   const requested = Promise.withResolvers<void>();
@@ -24,7 +24,7 @@ async function holdRequest(page: Page, pattern: RegExp) {
     requested.resolve();
     await release.promise;
     await route.continue();
-  }, { times: 1 });
+  });
   return { requested: requested.promise, release: release.resolve };
 }
 
@@ -66,9 +66,10 @@ test('a failed renderer download releases the workspace to the error and a reloa
   await expect(failure).not.toBeAttached();
 });
 
-test('a cold library opens into its list and keeps the chart frame until the renderer arrives', async ({ page }) => {
+test('a cold library keeps the workspace until its project list arrives', async ({ page }) => {
   await createSampleChart(page);
   await page.goto('about:blank');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const projects = await holdRequest(page, /\/v1\/projects$/);
   const workspace = page.getByRole('main').getByRole('status', { name: 'Opening workspace' });
   try {
@@ -79,9 +80,16 @@ test('a cold library opens into its list and keeps the chart frame until the ren
   } finally {
     projects.release();
   }
+  await expect(libraryChart(page, SAMPLE_TITLE)).toBeVisible();
+  await expect(workspace).not.toBeAttached();
+});
+
+test('opening a chart from the library keeps the frame until the renderer arrives', async ({ page }) => {
+  await createSampleChart(page);
+  await page.goto('about:blank');
+  await page.goto('/#/examples');
   const chart = libraryChart(page, SAMPLE_TITLE);
   await expect(chart).toBeVisible();
-  await expect(workspace).not.toBeAttached();
   const chunk = await holdRequest(page, renderer);
   const opening = page.getByRole('status', { name: 'Opening chart' });
   const preview = page.getByRole('region', { name: 'Chart preview', exact: true });

@@ -233,12 +233,7 @@ test('entering Annotate clears the year filter', async () => {
   await expect.element(yearSelect(studio)).toHaveTextContent('2024');
 });
 
-test('a draw failure offers Undo last change, which restores the previous title and clears the error', async () => {
-  const studio = await renderStudio();
-  await expect.element(preview(studio).getByText(SAMPLE_TITLE, { exact: true })).toBeVisible();
-  await typeDocumentName(studio, 'Revenue leaders');
-
-  // Fail an SVG draw after the edit, at the renderer's browser boundary.
+function blockChartText() {
   const createElementNS = document.createElementNS.bind(document);
   const draw = vi
     .spyOn(document, 'createElementNS')
@@ -250,6 +245,40 @@ test('a draw failure offers Undo last change, which restores the previous title 
   onTestFinished(() => {
     draw.mockRestore();
   });
+  return () => draw.mockRestore();
+}
+
+test('fixing a failed first draw keeps the editor open throughout recovery', async () => {
+  const restore = blockChartText();
+  const studio = await renderStudio();
+  const error = preview(studio).getByRole('alert');
+  await expect.element(error.getByText('The browser could not draw chart text.')).toBeVisible();
+  restore();
+
+  const opening = studio.getByRole('status', { name: 'Opening chart' });
+  const interruptions: string[] = [];
+  const changes = new MutationObserver(() => {
+    const status = opening.query();
+    if (status) interruptions.push(status.textContent ?? '');
+  });
+  changes.observe(document.body, { childList: true, subtree: true });
+  onTestFinished(() => changes.disconnect());
+  await typeDocumentName(studio, 'Recovered revenue');
+  await documentTrigger(studio).click({ force: true });
+  await expect
+    .element(preview(studio).getByText('Recovered revenue', { exact: true }))
+    .toBeVisible();
+  await expect.element(error).not.toBeInTheDocument();
+  expect(interruptions).toEqual([]);
+});
+
+test('a draw failure offers Undo last change, which restores the previous title and clears the error', async () => {
+  const studio = await renderStudio();
+  await expect.element(preview(studio).getByText(SAMPLE_TITLE, { exact: true })).toBeVisible();
+  await typeDocumentName(studio, 'Revenue leaders');
+
+  // Fail an SVG draw after the edit, at the renderer's browser boundary.
+  const restore = blockChartText();
   await documentTrigger(studio).click({ force: true });
   await expect
     .element(documentTrigger(studio))
@@ -258,7 +287,7 @@ test('a draw failure offers Undo last change, which restores the previous title 
   const error = preview(studio).getByRole('alert');
   await expect.element(error.getByText('The chart could not be drawn')).toBeVisible();
   await expect.element(error.getByText('The browser could not draw chart text.')).toBeVisible();
-  draw.mockRestore();
+  restore();
   await error.getByRole('button', { name: 'Undo last change', exact: true }).click();
   await expect
     .element(documentTrigger(studio))

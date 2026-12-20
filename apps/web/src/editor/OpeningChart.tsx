@@ -50,6 +50,7 @@ export function ChartOpening({ step, children }: { step: Step; children: ReactNo
   );
 }
 
+/** Layout shared by chart navigation and the redirect from a legacy editor URL. */
 export function OpeningChart({ step }: { step: Step }) {
   const layout = frameLayout({
     prefs: useLayoutPrefs(),

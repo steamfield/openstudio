@@ -78,6 +78,7 @@ async function readStatus(deps: SystemRouteDeps, current: string): Promise<Syste
   const disk = await system.diskSpace(folder);
   return {
     version,
+    // API clients can inspect the incoming request origin even when a proxy terminates TLS.
     url: { configured: accounts.site.origin, current },
     storage: {
       folder: folderLabel ?? folder,

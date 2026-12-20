@@ -169,7 +169,7 @@ function Paper({
   const waitingFor = needsGeography(state.history.present);
   // Data intentionally has no renderer. A notice is also a complete first view.
   const [awaitingDraw, setAwaitingDraw] = useState(!isHidden && hasData && !waitingFor);
-  useOpeningStep(awaitingDraw && !isHidden && hasData && !state.renderError && !waitingFor);
+  useOpeningStep(awaitingDraw && !isHidden && hasData && !waitingFor);
   const shownSpec = useShownValue(currentSpec, isHidden);
   const shownPreview = useShownValue(currentPreview, isHidden);
   const darkMode = useShownValue(darkModeOf(state.history.present), isHidden) ?? 'off';
@@ -210,9 +210,10 @@ function Paper({
             replay={state.replay}
             onEdit={edit}
             onInspect={onInspect}
-            onError={(message) =>
-              dispatch(message ? { type: 'renderFailed', message } : { type: 'renderRecovered' })
-            }
+            onError={(message) => {
+              if (message) setAwaitingDraw(false);
+              dispatch(message ? { type: 'renderFailed', message } : { type: 'renderRecovered' });
+            }}
             {...columnSelect}
             {...parts}
           />

@@ -3,10 +3,9 @@ import type { SystemStatus } from '../../accounts/api';
 import { Notice } from '../../ui';
 import { SystemSection } from './SystemSection';
 
-/** Explains mismatched public URLs without inferring the browser's proxy address. */
+/** Compare the address in the browser with the configured public origin. */
 export function AddressSection({ url }: { url: SystemStatus['url'] }) {
-  // TLS can terminate upstream. The server sees the proxy connection, while
-  // this row describes the address the administrator actually opened.
+  // url.current describes the server connection, which may be behind a TLS proxy.
   const current = window.location.origin;
   const same = url.configured === current;
   return (

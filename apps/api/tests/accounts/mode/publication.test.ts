@@ -86,6 +86,37 @@ test('moving a disk library updates reader links without publishing a later draf
   expect(await (await f.readerGet(`${live}v/1/`)).text()).toBe(moved(page));
 });
 
+test('a takedown uses the current runtime address and survives another server move', async () => {
+  const first = await result(await f.publish(0));
+  const path = new URL(first.url ?? '').pathname;
+  const desk = 'https://desk.example.org';
+  f.restart(desk);
+  const taken = await result(
+    await f.request(`${f.path}?expectedVersion=1`, f.member, { method: 'DELETE' }),
+  );
+  expect(taken).toEqual({
+    ...first,
+    url: desk + path,
+    fingerprint: null,
+    published: false,
+    canUnpublish: false,
+    snippets: null,
+    versions: [],
+  });
+  // The stored file must work by itself too: object storage serves it directly.
+  const file = await f.storage.read(`${path.slice('/p/'.length)}index.html`);
+  const panel = new TextDecoder().decode(file ?? undefined);
+  expect(panel).toContain(
+    `<script type="module" src="${desk}/p/runtime/${f.runtime}/runtime.js"></script>`,
+  );
+  const next = 'https://newsroom.example.org';
+  f.restart(next);
+  const page = await f.readerGet(next + path);
+  expect(await page.text()).toBe(
+    panel.replace(desk, next).replace('</head>', '<link rel="icon" href="data:,"></head>'),
+  );
+});
+
 test('a changed chart has one winning correction, a retained version, and an admin takedown', async () => {
   const first = await result(await f.publish(0));
   const changed = {
