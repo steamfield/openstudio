@@ -1,6 +1,6 @@
 /** Validate optional demo and bucket settings before opening the server database. */
 import type { PublicSite } from '../public-url';
-import { defaultLimits } from '../publish/journal';
+import { defaultLimits } from '../publish/quota';
 import type { BucketSettings } from '../publish/r2';
 
 type Environment = Record<string, string | undefined>;

@@ -40,7 +40,7 @@ import { openLogFiles } from './log-files';
 import { createLogger, type Logger } from './logging';
 import { createRenderDeps } from './mcp/render';
 import type { Site } from './public-url';
-import { recoverFiles } from './publish/journal';
+import { retryCleanup } from './publish/journal';
 import { r2Publications } from './publish/r2';
 import { publicationWriter } from './publish/writer';
 import { purgeExpiredCharts } from './retention';
@@ -159,14 +159,17 @@ async function localServices(
   args: LocalArgs,
   folder: string,
   accounts: AccountsDeps | undefined,
-  options: Pick<AppOptions, 'assets' | 'themes'> & { writer: ReturnType<typeof publicationWriter> },
+  options: Pick<AppOptions, 'assets' | 'themes'> & {
+    logger: Logger;
+    writer: ReturnType<typeof publicationWriter>;
+  },
 ) {
   if (!accounts || !options.themes) return { mcp: await localMcp(args) };
   const bundled = await bundledFaces();
   const geography = createServerGeography();
   const publishing = args.accounts?.publishing;
   const storage = publishing?.bucket ? r2Publications(publishing.bucket) : diskPublications(folder);
-  await recoverFiles({ db: accounts.db, storage });
+  await retryCleanup({ db: accounts.db, storage }, options.logger);
   const reader = {
     bundled,
     geography,
@@ -299,7 +302,12 @@ async function main(
       store,
       logger,
       events: { signal: events.signal },
-      ...(await localServices(args, folder, accounts, { assets, themes, writer: publications })),
+      ...(await localServices(args, folder, accounts, {
+        assets,
+        themes,
+        logger,
+        writer: publications,
+      })),
     });
     const activeStore = store;
     const activeLogs = logs;

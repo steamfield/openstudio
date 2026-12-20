@@ -15,13 +15,8 @@ import type { Member } from '../accounts/types';
 import type { Logger } from '../logging';
 import type { RouteStore } from '../routes/charts';
 import { buildPublication, type ReaderBuild } from './build';
-import {
-  commitFiles,
-  defaultLimits,
-  type PublicationStore,
-  recoverFiles,
-  stageFiles,
-} from './journal';
+import { commitFiles, type PublicationStore, retryCleanup, rollback, stageFiles } from './journal';
+import { defaultLimits } from './quota';
 import {
   editionKeys,
   editions,
@@ -122,6 +117,8 @@ async function publish(
   await ensureRevision(deps.store, id, revision);
   if (!publishingEnabled(db)) throw new PublishRefusedError('publish_off');
   for (const file of files) if (file.cache === 'stable') await storage.put(file);
+  await ensureRevision(deps.store, id, revision);
+  if (!publishingEnabled(db)) throw new PublishRefusedError('publish_off');
   const remove = editionKeys(editions(db, id).slice(retainedVersions - 1));
   commitFiles(state, files, {
     remove,
@@ -139,7 +136,6 @@ async function publish(
         fingerprint,
       }),
   });
-  await recoverFiles(state);
   return publicationStatus(db, id, actor, fingerprint);
 }
 
@@ -164,7 +160,6 @@ async function takedown(state: PublicationStore, id: string, actor: Member, vers
   const remove = [...editionKeys(pinned), `${prefix}fallback.png`];
   const purge = [...remove, page.key, prefix, `${prefix}embed.js`];
   commitFiles(state, files, { remove, purge, record: () => recordTakedown(db, id) });
-  await recoverFiles(state);
   return publicationStatus(db, id, actor);
 }
 
@@ -179,10 +174,12 @@ function publicationQueue(deps: Dependencies, writer: ReturnType<typeof publicat
         limits: deps.limits ?? defaultLimits,
       };
       try {
-        await recoverFiles(state);
-        return await work(state);
+        await rollback(state);
+        const result = await work(state);
+        await retryCleanup(state, deps.logger);
+        return result;
       } catch (error) {
-        await repair(deps.logger, state);
+        await retryCleanup(state, deps.logger);
         if (statusFor(error, { conditional: true })) throw error;
         throw new PublishRefusedError('publish_failed', undefined, { cause: error });
       }
@@ -197,15 +194,4 @@ async function readRevision(deps: Dependencies, id: string, revision: number) {
   if (chart.meta.revision !== revision)
     throw new StaleWriteError('This chart has changed.', chart.meta);
   return parseProject(chart.body);
-}
-
-async function repair(logger: Logger, state: PublicationStore) {
-  try {
-    await recoverFiles(state);
-  } catch (error) {
-    logger.warn(
-      { kind: error instanceof Error ? error.name : 'unknown' },
-      'Publication recovery is pending',
-    );
-  }
 }
