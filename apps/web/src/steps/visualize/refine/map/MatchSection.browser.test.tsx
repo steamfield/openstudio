@@ -9,11 +9,12 @@
  * A map whose boundaries will not load is in `match-load-failure.browser.test.tsx`.
  */
 import { GEOGRAPHIES } from '@openstudio/geography/catalog';
-import { expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import type { Locator } from 'vitest/browser';
 import { importData, showData } from '../../../../test/data-step';
 import { editCell } from '../../../../test/grid';
 import { notification } from '../../../../test/recipe-controls';
+import { emulateReducedMotion } from '../../../../test/reduced-motion';
 import { expectUndo } from '../../../../test/refine-controls';
 import { renderStudio } from '../../../../test/studio';
 import { goToStep, preview, type Studio } from '../../../../test/visualize-step';
@@ -24,6 +25,10 @@ import {
   TABLES,
   tableWithUnmatched,
 } from './fixtures/match-projects';
+
+// These cases exercise matching and undo. Drawing every US county can consume most
+// of the mount deadline on a shared CPU, so keep the logo's exit out of that budget.
+beforeEach(emulateReducedMotion);
 
 const STATES_SOURCE = `Source: ${GEOGRAPHIES.find(({ id }) => id === 'us-states')?.source}`;
 const PARTLY_BODY = 'Choose a region for each unmatched place, or leave it off the map.';

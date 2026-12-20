@@ -10,8 +10,9 @@
  */
 
 import { serializeProject } from '@openstudio/core/project';
-import { expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { openedChartId } from '../../../../test/opened-chart-id';
+import { emulateReducedMotion } from '../../../../test/reduced-motion';
 import { expectUndo } from '../../../../test/refine-controls';
 import { renderStudio } from '../../../../test/studio';
 import { preview, type Studio } from '../../../../test/visualize-step';
@@ -22,6 +23,10 @@ import {
   TABLES,
   tableWithUnmatched,
 } from './fixtures/match-projects';
+
+// These cases exercise matching and undo. Drawing every US county can consume most
+// of the mount deadline on a shared CPU, so keep the logo's exit out of that budget.
+beforeEach(emulateReducedMotion);
 
 function inspector(studio: Studio) {
   return studio.getByRole('tabpanel');
