@@ -22,6 +22,7 @@ import {
 } from './openapi';
 import { requireAdmin } from './require-admin';
 
+const delivery = z.enum(['sent', 'failed']).optional();
 const role = z.enum(['admin', 'member']);
 const member = z
   .object({ id: z.string(), name: z.string(), email: z.string(), role })
@@ -88,7 +89,7 @@ const reset = createRoute({
   responses: {
     201: {
       description: 'One-hour password reset link; access ended',
-      content: jsonContent(z.object({ url: z.string(), expiresAt: z.number() })),
+      content: jsonContent(z.object({ url: z.string(), expiresAt: z.number(), delivery })),
     },
     ...adminTargetRefusals,
   },
@@ -114,7 +115,7 @@ const addInvite = createRoute({
   responses: {
     201: {
       description: 'Invite and its one-time link',
-      content: jsonContent(z.object({ url: z.string(), expiresAt: z.number(), invite })),
+      content: jsonContent(z.object({ url: z.string(), expiresAt: z.number(), delivery, invite })),
     },
     ...adminWriteRefusals,
     409: errorResponse('Email already belongs to a member'),
@@ -178,9 +179,10 @@ function memberRoutes(deps: AccountsDeps) {
  */
 function resetRoutes(deps: AccountsDeps) {
   const router = createRouter();
-  router.openapi(reset, (c) => {
+  router.openapi(reset, async (c) => {
     const id = c.req.valid('param').id;
-    if (!findMember(deps.db, id)) throw new MemberNotFoundError(id);
+    const target = findMember(deps.db, id);
+    if (!target) throw new MemberNotFoundError(id);
     const { code, link } = createReset(
       deps.db,
       {
@@ -190,7 +192,10 @@ function resetRoutes(deps: AccountsDeps) {
       deps.clock,
     );
     deps.sessions.accessChanged(id);
-    return c.json({ url: `${deps.site.origin}/reset/${code}`, expiresAt: link.expiresAt }, 201);
+    const url = `${deps.site.origin}/reset/${code}`;
+    const expiresAt = link.expiresAt;
+    const delivery = await deps.mail?.({ kind: 'reset', to: target.email, url, expiresAt });
+    return c.json({ url, expiresAt, delivery }, 201);
   });
   return router;
 }
@@ -201,7 +206,7 @@ function resetRoutes(deps: AccountsDeps) {
 function inviteRoutes(deps: AccountsDeps) {
   const router = createRouter();
   router.openapi(listInvites, (c) => c.json(listOpenInvites(deps.db, deps.clock.now()), 200));
-  router.openapi(addInvite, (c) => {
+  router.openapi(addInvite, async (c) => {
     const input = c.req.valid('json');
     const email = checkEmail(input.email);
     if (listMembers(deps.db).some((member) => member.email.toLowerCase() === email))
@@ -215,10 +220,10 @@ function inviteRoutes(deps: AccountsDeps) {
       },
       deps.clock,
     );
-    return c.json(
-      { url: `${deps.site.origin}/invite/${code}`, expiresAt: link.expiresAt, invite: link },
-      201,
-    );
+    const url = `${deps.site.origin}/invite/${code}`;
+    const expiresAt = link.expiresAt;
+    const delivery = await deps.mail?.({ kind: 'invite', to: email, url, expiresAt });
+    return c.json({ url, expiresAt, invite: link, delivery }, 201);
   });
   router.openapi(deleteInvite, (c) => {
     if (!revokeInvite(deps.db, c.req.valid('param').id)) throw new NotFoundError();

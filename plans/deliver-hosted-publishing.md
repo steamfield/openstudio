@@ -29,13 +29,14 @@ Finish [12](technical/12-self-hosted-server.md#phases) and deliver [13](13-publi
 ## Phases
 
 ### Phase 1: Email an invite or reset while keeping a recovery link (MVP)
+Scaffold: a7d8b8815a360d72064d18d9338ae21ddb60c667
 
 Demo: Create an invitation and a reset with a local mail sink. Open the mailed link and repeat with the sink unavailable.
 Test cases: absent configuration preserves both existing responses. Reject missing host or sender, invalid port, partial credentials, malformed or multiple recipients and header injection. Assert both delivered URLs, recipients, deadlines and link type. A rejected delivery leaves a usable link, ends reset sessions and discloses no transport details. Unauthorized and invalid requests send nothing. Verify both dialog outcomes and unchanged copy without SMTP.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/accounts/mail.ts, apps/api/src/cli/mail.ts, apps/api/src/main.ts, apps/api/src/cli/args.ts, apps/api/src/accounts/deps.ts, apps/api/src/routes/admin.ts, apps/web/src/accounts/api.ts, apps/web/src/admin/CreateInviteDialog.tsx, apps/web/src/admin/MemberActionDialog.tsx, apps/web/src/admin/LinkDialog.tsx | accounts/links.ts, routes/admin.ts | apps/api/tests/routes/accounts/mail.test.ts | opus | pending | | Both types of link can be emailed and copied |
+| a | M | apps/api/src/accounts/mail.ts, apps/api/src/cli/mail.ts, apps/api/src/main.ts, apps/api/src/cli/args.ts, apps/api/src/accounts/deps.ts, apps/api/src/routes/admin.ts, apps/web/src/accounts/api.ts, apps/web/src/admin/CreateInviteDialog.tsx, apps/web/src/admin/MemberActionDialog.tsx, apps/web/src/admin/LinkDialog.tsx | accounts/links.ts, routes/admin.ts | apps/api/tests/routes/accounts/mail.test.ts | opus | merged | | Both types of link can be emailed and copied |
 
 #### Lane a brief
 

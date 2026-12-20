@@ -41,6 +41,13 @@ export interface MemberSummary {
   lastActiveAt: number | null;
 }
 
+/** A new link is returned even if its email could not be confirmed. */
+export interface CreatedLink {
+  url: string;
+  expiresAt: number;
+  delivery?: 'sent' | 'failed';
+}
+
 /** Public metadata for a one-time invite or password reset. */
 export interface AccountLink {
   id: string;
@@ -281,15 +288,10 @@ export function createAccountsApi(options: {
         { role },
       ),
     removeMember: (id: string) => empty(memberPath(id), 'DELETE'),
-    createReset: (id: string) =>
-      request<{ url: string; expiresAt: number }>(`${memberPath(id)}/reset`, 'POST'),
+    createReset: (id: string) => request<CreatedLink>(`${memberPath(id)}/reset`, 'POST'),
     listInvites: () => request<AccountLink[]>('/admin/invites'),
     createInvite: (input: { email: string; role: Role }) =>
-      request<{ url: string; expiresAt: number; invite: AccountLink }>(
-        '/admin/invites',
-        'POST',
-        input,
-      ),
+      request<CreatedLink & { invite: AccountLink }>('/admin/invites', 'POST', input),
     revokeInvite: (id: string) => empty(`/admin/invites/${encodeURIComponent(id)}`, 'DELETE'),
   };
 }

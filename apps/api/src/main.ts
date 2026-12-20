@@ -15,6 +15,7 @@ import {
   openAccountsDatabase,
 } from './accounts/bootstrap';
 import type { AccountsDeps } from './accounts/deps';
+import { createLinkMailer } from './accounts/mail';
 import { type AppOptions, createApp, type OperationsDeps } from './app';
 import type { AssetSource } from './assets';
 import { createAttribution } from './attribution/attribution';
@@ -213,6 +214,7 @@ async function main(
         fontDirectory: import.meta.dirname,
         now: runtime.now,
       });
+      accounts.mail = createLinkMailer(args.accounts.smtp, logger);
       accounts.backupKey = randomBytes(32).toString('hex');
       secrets.push(accounts.backupKey);
       accountStart = await accountsStartState(accounts, secrets);

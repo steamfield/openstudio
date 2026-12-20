@@ -1,6 +1,6 @@
 /** Creates an email-bound invite and presents its one-time URL. */
 import { useState } from 'react';
-import { AccountError, type AccountsApi, type Role } from '../accounts/api';
+import { AccountError, type AccountsApi, type CreatedLink, type Role } from '../accounts/api';
 import { Button, Dialog, Field, Notice, Segmented, TextField } from '../ui';
 import { LinkDialog } from './LinkDialog';
 import { memberDate, memberTime } from './member-times';
@@ -20,7 +20,7 @@ export function CreateInviteDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [emailError, setEmailError] = useState<string>();
-  const [link, setLink] = useState<{ url: string; expiresAt: number; email: string } | null>(null);
+  const [link, setLink] = useState<(CreatedLink & { email: string }) | null>(null);
   const create = async () => {
     setBusy(true);
     setError(undefined);
@@ -46,7 +46,9 @@ export function CreateInviteDialog({
         title={`Invite link for ${link.email}`}
         label="Invite link"
         url={link.url}
-        message={`Send it to ${link.email} yourself. This is the only time the link is shown. It works once and expires on ${memberDate(link.expiresAt, Date.now())} at ${memberTime(link.expiresAt)}.`}
+        delivery={link.delivery}
+        recipient={link.email}
+        message={`This is the only time the link is shown. It works once and expires on ${memberDate(link.expiresAt, Date.now())} at ${memberTime(link.expiresAt)}.`}
         onDone={() => onClose(true)}
       />
     );
@@ -81,8 +83,8 @@ export function CreateInviteDialog({
         />
       </Field>
       <p>
-        OpenStudio doesn't send email. You copy the link and send it yourself. It works once and
-        expires in 7 days.
+        If email is configured, OpenStudio sends the link to this address. You can also copy it. It
+        works once and expires in 7 days.
       </p>
     </Dialog>
   );

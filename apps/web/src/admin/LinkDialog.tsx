@@ -10,14 +10,24 @@ export function LinkDialog({
   label,
   url,
   message,
+  recipient,
+  delivery,
   onDone,
 }: {
   title: string;
   label: string;
   url: string;
   message: string;
+  recipient: string;
+  delivery?: 'sent' | 'failed';
   onDone: () => void;
 }) {
+  const instruction =
+    delivery === 'sent'
+      ? `Email sent to ${recipient}.`
+      : delivery === 'failed'
+        ? 'Email delivery could not be confirmed. Copy the link and share it directly.'
+        : `Send it to ${recipient} yourself.`;
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const copy = async () => {
@@ -51,7 +61,9 @@ export function LinkDialog({
           <Button onPress={() => void copy()}>Copy link</Button>
         )}
       </div>
-      <p>{message}</p>
+      <p>
+        {instruction} {message}
+      </p>
     </Dialog>
   );
 }

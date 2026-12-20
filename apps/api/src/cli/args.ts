@@ -1,13 +1,15 @@
 /** Parses CLI flags and supplied environment settings into validated server configuration. */
+
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { LOG_LEVELS, type LogLevel } from '../logging';
 import { type PublicSite, PublicUrlError, parsePublicUrl } from '../public-url';
+import { type SmtpSettings, smtpSettings } from './mail';
 
 /** The validated settings for one local command. */
 export interface LocalArgs {
-  accounts?: { secret: string };
+  accounts?: { secret: string; smtp?: SmtpSettings };
   backupDir?: string;
   folder: string;
   port: number;
@@ -140,7 +142,9 @@ function accountsOptions(
     throw new UsageError(
       'Accounts mode needs an https:// public URL, or http://127.0.0.1 or http://localhost to try it on one machine.',
     );
-  return { secret };
+  const smtp = smtpSettings(env);
+  if (typeof smtp === 'string') throw new UsageError(smtp);
+  return smtp ? { secret, smtp } : { secret };
 }
 
 /**

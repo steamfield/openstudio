@@ -39,6 +39,9 @@ An option wins over its variable, and an empty variable counts as unset.
 | `OPENSTUDIO_PUBLIC_URL` | Local mode | The same as `--public-url` |
 | `OPENSTUDIO_TOKEN` | Local mode | The shared token, at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`. Accounts mode refuses it. Turns token mode on. Unset, token mode uses the token in `.openstudio/token` |
 | `OPENSTUDIO_TRUST_PROXY` | Local mode | `1` is the same as `--trust-proxy` |
+| `OPENSTUDIO_SMTP_HOST`, `OPENSTUDIO_SMTP_FROM` | Accounts mode | Mail relay hostname and plain sender address. Set both to email invitations and reset links. Copy the link from Members if delivery can’t be confirmed. |
+| `OPENSTUDIO_SMTP_PORT` | Accounts mode | Defaults to 587. Uses TLS on 465 and requires STARTTLS on other ports. |
+| `OPENSTUDIO_SMTP_USER`, `OPENSTUDIO_SMTP_PASSWORD` | Accounts mode | Optional relay credentials. Supply both together. |
 | `OPENSTUDIO_LOG_LEVEL` | Local mode | The same as `--log-level` |
 | `OPENSTUDIO_FOLDER_LABEL` | Local mode | The folder name the editor and the start lines show, in place of the container's `/data` |
 | `OPENSTUDIO_ASSETS` | Local mode | A folder of built editor files to serve instead of the bundled ones |
