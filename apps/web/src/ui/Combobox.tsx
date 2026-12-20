@@ -7,14 +7,12 @@ import {
   Input,
   type Key,
   ListBox,
-  ListBoxItem,
   Popover,
-  Text,
 } from 'react-aria-components';
 import { useFieldContext } from './Field';
 import { Icon } from './Icon';
 import { rankOptions } from './option-rank';
-import type { SelectOption } from './Select';
+import { type SelectOption, SelectOptionRow } from './SelectOptionRow';
 
 /**
  * Combobox: React Aria's ComboBox, a text input with a caret whose listbox
@@ -82,56 +80,6 @@ const CARET_CLASSES =
 const POPOVER_CLASSES = 'min-w-(--trigger-width) overflow-y-auto overlay-frame';
 const LIST_CLASSES = 'grid py-1 outline-none';
 const EMPTY_CLASSES = 'type-body px-3 py-2 text-muted';
-
-/**
- * Options are `control` height, so 44px on coarse pointers. The focused and the
- * chosen option take the `panel` fill; the chosen one is also weight 600 with a
- * check. A disabled option never looks chosen, even when it is the current
- * value, so the chosen styles apply only while the option is enabled.
- */
-const OPTION_CLASSES =
-  'option-row text-ink-2 data-focused:text-ink ' +
-  'not-data-disabled:data-selected:bg-panel not-data-disabled:data-selected:type-body-strong ' +
-  'not-data-disabled:data-selected:text-ink ' +
-  'data-disabled:cursor-not-allowed data-disabled:bg-transparent ' +
-  'data-disabled:text-muted';
-
-const OPTION_ICON_CLASSES = 'flex text-muted';
-const OPTION_META_CLASSES = 'type-data ml-auto pl-4 text-muted';
-const OPTION_CHECK_CLASSES = 'ml-auto flex text-ink';
-
-/** One listbox row: the type icon, the label, the muted meta and a check once chosen. */
-function ComboboxOptionRow<T extends string>({ option }: { option: ComboboxOption<T> }) {
-  return (
-    <ListBoxItem
-      id={option.value}
-      textValue={option.label}
-      isDisabled={option.isDisabled}
-      className={OPTION_CLASSES}
-    >
-      {({ isSelected }) => (
-        <>
-          {option.icon && (
-            <span className={OPTION_ICON_CLASSES}>
-              <Icon name={option.icon} />
-            </span>
-          )}
-          <Text slot="label">{option.label}</Text>
-          {option.meta && (
-            <Text slot="description" className={OPTION_META_CLASSES}>
-              {option.meta}
-            </Text>
-          )}
-          {isSelected && !option.isDisabled && (
-            <span className={OPTION_CHECK_CLASSES}>
-              <Icon name="check" />
-            </span>
-          )}
-        </>
-      )}
-    </ListBoxItem>
-  );
-}
 
 /** The input, which opens the whole list when pressed, as the caret does. */
 function PressToOpenInput({ placeholder }: { placeholder?: string }) {
@@ -202,7 +150,7 @@ export function Combobox<T extends string>({
           renderEmptyState={() => <p className={EMPTY_CLASSES}>{EMPTY_TEXT}</p>}
         >
           {shown.map((option) => (
-            <ComboboxOptionRow key={option.value} option={option} />
+            <SelectOptionRow key={option.value} option={option} />
           ))}
         </ListBox>
       </Popover>

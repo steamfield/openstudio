@@ -3,7 +3,7 @@ import { expect, onTestFinished, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { echo, renderSpecimen } from '../test/specimen';
-import { Select } from './index';
+import { Combobox, Select } from './index';
 
 test('Select chooses by keyboard type-ahead and returns focus', async () => {
   const { studio, block } = await renderSpecimen('Select');
@@ -22,6 +22,42 @@ test('Select chooses by keyboard type-ahead and returns focus', async () => {
   await expect.element(trigger).toHaveFocus();
   await expect.element(echo(block, 'Measure')).toMatchTextContent(/^note$/);
 });
+
+test.each([
+  { control: 'Select', Picker: Select, role: 'button' },
+  { control: 'Combobox', Picker: Combobox, role: 'combobox' },
+] as const)(
+  '$control retains a disabled selection until another option is chosen',
+  async ({ Picker, role }) => {
+    onTestFinished(cleanup);
+    function SortOrder() {
+      const [value, setValue] = useState('custom');
+      return (
+        <Picker
+          label="Sort order"
+          value={value}
+          options={[
+            { value: 'custom', label: 'Custom order', isDisabled: true },
+            { value: 'ascending', label: 'Ascending' },
+          ]}
+          onChange={setValue}
+        />
+      );
+    }
+    const view = await render(<SortOrder />);
+    const trigger = view.getByRole(role, { name: /Sort order/ });
+    await trigger.click();
+    const listbox = page.getByRole('listbox');
+    const retained = listbox.getByRole('option', { name: 'Custom order', selected: true });
+    await expect.element(retained).toBeVisible();
+    await expect.element(retained).toBeDisabled();
+
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await expect.element(listbox).not.toBeInTheDocument();
+    if (role === 'combobox') await expect.element(trigger).toHaveValue('Ascending');
+    else await expect.element(trigger).toHaveTextContent('Ascending');
+  },
+);
 
 async function renderCombobox() {
   const { studio, block } = await renderSpecimen('Combobox');

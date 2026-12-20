@@ -17,6 +17,7 @@ Each lane owns its internal contracts and regression cases. The apps share table
 ## Phases
 
 ### Phase 1: Consistent output, storage and controls
+Scaffold: 03e1de199111c1961fdbe355980372b84b17c52c
 
 Demo: compare a downloaded and hosted excerpt of a 1,000-row table with bars scaled across all rows. Exercise publish refusals, HTTP reads, save metadata and disabled selections.
 
@@ -24,8 +25,8 @@ Demo: compare a downloaded and hosted excerpt of a 1,000-row table with bars sca
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/core/src/table/, apps/api/src/publish/fallback.ts, apps/api/tests/accounts/publish-fallback.test.ts, apps/web/src/editor/commands/embed-download.ts, apps/web/src/editor/commands/image-export.ts, apps/web/src/steps/publish/EmbedSectionDownload.browser.test.tsx | export-frame | | Astra | pending | | Excerpt scales agree |
 | b | M | packages/library/src/chart-record.ts, packages/library/src/chart-record.test.ts, packages/library/src/derive-meta.ts, packages/library/src/derive-meta.test.ts, apps/api/src/file-store/file-store.ts, apps/web/src/charts/, packages/core/src/project-format/saved-text.ts, packages/core/src/project.ts | ChartStore | | Astra | pending | | No repeated body serialization |
-| c | M | apps/web/src/ui/, apps/web/src/editor/commands/publish.ts, apps/web/src/editor/commands/publish.test.ts | wire | | Sol | pending | | One option row and actionable messages |
-| d | S | packages/library/src/http-store.ts, packages/library/src/http-store.test.ts, packages/library/src/wire.ts, packages/library/src/wire.test.ts | http-theme-store | | Astra | pending | | Bad metadata refused |
+| c | M | apps/web/src/ui/, apps/web/src/editor/commands/publish.ts, apps/web/src/editor/commands/publish.test.ts | wire | | Sol | merged | t3/share-listbox-publish-refusals | One option row and actionable messages |
+| d | S | packages/library/src/http-store.ts, packages/library/src/http-store.test.ts, packages/library/src/wire.ts, packages/library/src/wire.test.ts | http-theme-store | | Astra | merged | deliver/foundation-fixes | Bad metadata refused |
 
 #### Lane a brief
 

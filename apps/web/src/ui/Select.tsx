@@ -4,13 +4,14 @@ import {
   Select as AriaSelect,
   type Key,
   ListBox,
-  ListBoxItem,
   Popover,
   SelectValue,
-  Text,
 } from 'react-aria-components';
 import { useFieldContext } from './Field';
-import { Icon, type IconName } from './Icon';
+import { Icon } from './Icon';
+import { type SelectOption, SelectOptionRow } from './SelectOptionRow';
+
+export type { SelectOption } from './SelectOptionRow';
 
 /**
  * Select: React Aria's Select, a trigger with a `line-control` edge and a caret
@@ -18,20 +19,6 @@ import { Icon, type IconName } from './Icon';
  * weight 600 and a check. Inside a {@link Field} it takes the
  * Field's help and error.
  */
-
-/** One choice in a {@link Select} or {@link Combobox}. */
-export interface SelectOption<T extends string> {
-  /** The value reported by `onChange`. */
-  value: T;
-  /** The option's text, shown in the list and in the trigger once chosen. */
-  label: string;
-  /** A leading icon, used only for a column's type: `text-t`, `hash` or `calendar-blank`. */
-  icon?: IconName;
-  /** A short muted note at the option's right, such as a column's range "3.6 to 8.1". */
-  meta?: string;
-  /** Shows the option but stops it being chosen, such as a retained custom order. */
-  isDisabled?: boolean;
-}
 
 /** Props for {@link Select}. */
 export interface SelectProps<T extends string> {
@@ -73,56 +60,6 @@ const CARET_CLASSES = 'flex text-muted';
 /** Overlays are `canvas` with a `line-strong` edge, no entrance animation. React Aria caps the height; the popover scrolls so a long list never spills over its trigger. */
 const POPOVER_CLASSES = 'min-w-(--trigger-width) overflow-y-auto overlay-frame';
 const LIST_CLASSES = 'grid py-1 outline-none';
-
-/**
- * Options are `control` height, so 44px on coarse pointers. The focused and the
- * chosen option take the `panel` fill; the chosen one is also weight 600 with a
- * check. A disabled option never looks chosen, even when it is the current
- * value, so the chosen styles apply only while the option is enabled.
- */
-const OPTION_CLASSES =
-  'option-row text-ink-2 data-focused:text-ink ' +
-  'not-data-disabled:data-selected:bg-panel not-data-disabled:data-selected:type-body-strong ' +
-  'not-data-disabled:data-selected:text-ink ' +
-  'data-disabled:cursor-not-allowed data-disabled:bg-transparent ' +
-  'data-disabled:text-muted';
-
-const OPTION_ICON_CLASSES = 'flex text-muted';
-const OPTION_META_CLASSES = 'type-data ml-auto pl-4 text-muted';
-const OPTION_CHECK_CLASSES = 'ml-auto flex text-ink';
-
-/** One listbox row: the type icon, the label, the muted meta and a check once chosen. */
-function SelectOptionRow<T extends string>({ option }: { option: SelectOption<T> }) {
-  return (
-    <ListBoxItem
-      id={option.value}
-      textValue={option.label}
-      isDisabled={option.isDisabled}
-      className={OPTION_CLASSES}
-    >
-      {({ isSelected }) => (
-        <>
-          {option.icon && (
-            <span className={OPTION_ICON_CLASSES}>
-              <Icon name={option.icon} />
-            </span>
-          )}
-          <Text slot="label">{option.label}</Text>
-          {option.meta && (
-            <Text slot="description" className={OPTION_META_CLASSES}>
-              {option.meta}
-            </Text>
-          )}
-          {isSelected && (
-            <span className={OPTION_CHECK_CLASSES}>
-              <Icon name="check" />
-            </span>
-          )}
-        </>
-      )}
-    </ListBoxItem>
-  );
-}
 
 /** Joins the Field's help and error ids for `aria-describedby`, or undefined when there are none. */
 function describedBy(ids: (string | undefined)[]): string | undefined {
