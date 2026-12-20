@@ -1,10 +1,14 @@
 /**
  * Builds the Better Auth instance accounts mode uses for password sign-in and sessions. Its HTTP
  * handler is never mounted: our pages and routes call `auth.api` on the server, so every request
- * still passes our Host, Origin and session guards. Its tables come from our own migration
+ * still passes our Host, Origin and session guards. Organization sign-in starts sessions through
+ * a server-only endpoint that has no URL at all. Its tables come from our own migration
  * (`db/migrations.ts`); it never creates or alters a table itself.
  */
-import { type BetterAuthOptions, betterAuth } from 'better-auth';
+import { z } from '@hono/zod-openapi';
+import { type BetterAuthOptions, type BetterAuthPlugin, betterAuth } from 'better-auth';
+import { APIError, createAuthEndpoint } from 'better-auth/api';
+import { setSessionCookie } from 'better-auth/cookies';
 import { admin } from 'better-auth/plugins/admin';
 import { SqliteDialect } from 'kysely';
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './input';
@@ -105,8 +109,32 @@ export function createAuth(options: AuthOptions) {
         session_data: { name: `${sessionCookieName(secure)}_data` },
       },
     },
-    plugins: [admin({ defaultRole: 'member', adminRoles: ['admin'] })],
+    plugins: [admin({ defaultRole: 'member', adminRoles: ['admin'] }), memberSessions()],
   });
+}
+
+/**
+ * Adds `auth.api.createMemberSession`, which starts a session for an existing member that the
+ * caller has already authenticated. It is server-only, so Better Auth never routes a request to
+ * it; only our organization sign-in calls it, after the provider's ID token checked out.
+ */
+function memberSessions() {
+  return {
+    id: 'openstudio-member-sessions',
+    endpoints: {
+      createMemberSession: createAuthEndpoint.serverOnly(
+        { method: 'POST', body: z.object({ userId: z.string() }) },
+        async (ctx) => {
+          const user = await ctx.context.internalAdapter.findUserById(ctx.body.userId);
+          if (!user)
+            throw APIError.from('NOT_FOUND', { message: 'No such member.', code: 'NO_MEMBER' });
+          const session = await ctx.context.internalAdapter.createSession(user.id);
+          await setSessionCookie(ctx, { session, user });
+          return ctx.json({ user });
+        },
+      ),
+    },
+  } satisfies BetterAuthPlugin;
 }
 
 /** The configured auth instance. */

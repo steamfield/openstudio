@@ -7,6 +7,7 @@ import type { AppEnv } from '../router';
 import { resolveAgentToken } from './agent-tokens';
 import { sessionCookieName } from './auth';
 import type { AccountsDeps } from './deps';
+import { CALLBACK_PATH } from './oidc/settings';
 import { needsSetup } from './setup';
 
 /** Builds the accounts guard.
@@ -96,10 +97,12 @@ function agentRequest(deps: AccountsDeps, c: Context<AppEnv>, next: () => Promis
   return next();
 }
 
-/** Identifies account pages that do not require a browser session. */
+/** Identifies account pages that do not require a browser session; before setup none are. */
 function publicPage(path: string, method: string): boolean {
   return (
     path === '/sign-in' ||
+    path === '/sign-in/oidc' ||
+    path === CALLBACK_PATH ||
     path.startsWith('/invite/') ||
     path.startsWith('/reset/') ||
     (method === 'GET' && path.startsWith('/_pages/fonts/'))

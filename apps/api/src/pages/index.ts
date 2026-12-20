@@ -1,10 +1,15 @@
-/** Accounts mode's server-rendered setup, sign-in, sign-out, invite and reset endpoints. */
+/**
+ * Accounts mode's server-rendered setup, password and organization sign-in, sign-out, invite and
+ * reset endpoints.
+ */
 import type { Context, MiddlewareHandler } from 'hono';
 import type { AccountsDeps } from '../accounts/deps';
+import { CALLBACK_PATH } from '../accounts/oidc/settings';
 import { type AppEnv, createRouter } from '../router';
 import { clientAddress } from '../token-limit';
 import { passwordSignIn, postSetup, setupPage, signInPage } from './credentials';
 import { linkPage, postLink } from './link-pages';
+import { organizationSignIn } from './oidc';
 
 /**
  * Builds accounts pages with a shared origin check and address budget on every POST.
@@ -31,13 +36,17 @@ export function accountPages(deps: AccountsDeps) {
     }
     return next();
   };
-  for (const path of ['/setup', '/sign-in', '/sign-out', '/invite/:code', '/reset/:code']) {
+  const organization = organizationSignIn(deps);
+  const paths = ['/setup', '/sign-in', '/sign-in/oidc', CALLBACK_PATH, '/sign-out'];
+  for (const path of [...paths, '/invite/:code', '/reset/:code']) {
     app.use(path, boundary);
   }
   app.get('/setup', (c) => setupPage(c));
   app.post('/setup', async (c) => postSetup(c, deps, await formFields(c)));
   app.get('/sign-in', (c) => signInPage(c, deps));
   app.post('/sign-in', async (c) => passwordSignIn(c, deps, await formFields(c)));
+  app.post('/sign-in/oidc', async (c) => organization.start(c, await formFields(c)));
+  app.get(CALLBACK_PATH, (c) => organization.callback(c));
   app.post('/sign-out', async (c) => {
     const { headers } = await deps.sessions.signOut(c.req.raw.headers);
     for (const cookie of headers.getSetCookie()) c.header('Set-Cookie', cookie, { append: true });
