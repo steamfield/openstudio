@@ -1,7 +1,8 @@
 /** The Worker's own path list and the one Workers assets uses to decide when to run it. */
+
+import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from 'bun:test';
 import { SERVER_PATHS } from './server-paths';
 
 test('wrangler.jsonc runs the Worker first for exactly the server paths the router forwards', () => {

@@ -198,10 +198,7 @@ test('an origin redirect goes back to the browser with every cookie, unfollowed'
   }).toEqual({
     status: 303,
     location: '/app/',
-    cookies: [
-      '__Host-session=abc; Path=/; Secure; HttpOnly',
-      'openstudio-hint=1; Path=/; Secure',
-    ],
+    cookies: ['__Host-session=abc; Path=/; Secure; HttpOnly', 'openstudio-hint=1; Path=/; Secure'],
     cache: 'no-store',
   });
   expect(received.map(({ method, path }) => `${method} ${path}`)).toEqual(['POST /sign-in']);
@@ -244,16 +241,20 @@ test('the events stream passes its first event through while it stays open', asy
 });
 
 test('an origin that cannot be reached is a 503 that names nothing and is not cached', async () => {
-  const log=spyOn(console,'error').mockImplementation(()=>{});
+  const log = spyOn(console, 'error').mockImplementation(() => {});
   try {
-  const response = await router.fetch(
-    visit('/_studio/v1/me'),
-    deploy({ OPENSTUDIO_ORIGIN: `http://127.0.0.1:${closedPort}` }),
-  );
+    const response = await router.fetch(
+      visit('/_studio/v1/me'),
+      deploy({ OPENSTUDIO_ORIGIN: `http://127.0.0.1:${closedPort}` }),
+    );
 
-  expect(await answer(response)).toEqual({ status: 503, cache: 'no-store', body: '' });
-  expect(log.mock.calls).toEqual([['OpenStudio origin request failed',expect.stringMatching(/^[A-Za-z]+$/)]]);
-  }finally{ log.mockRestore(); }
+    expect(await answer(response)).toEqual({ status: 503, cache: 'no-store', body: '' });
+    expect(log.mock.calls).toEqual([
+      ['OpenStudio origin request failed', expect.stringMatching(/^[A-Za-z]+$/)],
+    ]);
+  } finally {
+    log.mockRestore();
+  }
 });
 
 test('a request without a usable visitor address is refused before it reaches the origin', async () => {

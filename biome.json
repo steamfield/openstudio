@@ -4,6 +4,7 @@
     "includes": [
       "apps/**",
       "packages/**",
+      "deploy/**/*.ts",
       "!**/test/fixtures",
       "!**/dist",
       "!**/.vite",

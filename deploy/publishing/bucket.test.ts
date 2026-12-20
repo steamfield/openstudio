@@ -7,7 +7,8 @@ import buildLocalAssets from '../../e2e/support/local-assets';
 import { chartFixture } from '../../packages/library/test/chart-fixtures';
 
 const port = process.env.TEST_PORT;
-if (!port || !/^[1-9]\d{0,4}$/.test(port)) throw new Error('Run bash deploy/publishing/check-storage.sh');
+if (!port || !/^[1-9]\d{0,4}$/.test(port))
+  throw new Error('Run bash deploy/publishing/check-storage.sh');
 const bucket = {
   endpoint: `http://127.0.0.1:${port}`,
   region: 'us-east-1',
@@ -64,10 +65,19 @@ async function exercise(server: Awaited<ReturnType<typeof startLocalServer>>) {
     expect(response.status).toBe(200);
     return response.json();
   }
-  const draft = await call('PUT', '', { 'If-None-Match': '*', 'Content-Type': 'text/plain' },
-    chartFixture(id, { title: 'Independent host' }).body);
-  const publish = (expectedVersion: number) => call('POST', '/publish',
-    { 'If-Match': `"${draft.revision}"` }, JSON.stringify({ expectedVersion }));
+  const draft = await call(
+    'PUT',
+    '',
+    { 'If-None-Match': '*', 'Content-Type': 'text/plain' },
+    chartFixture(id, { title: 'Independent host' }).body,
+  );
+  const publish = (expectedVersion: number) =>
+    call(
+      'POST',
+      '/publish',
+      { 'If-Match': `"${draft.revision}"` },
+      JSON.stringify({ expectedVersion }),
+    );
   const first = await publish(0);
   expect(new URL(first.url).origin).toBe(reader);
   const prefix = new URL(first.url).pathname.slice(1);

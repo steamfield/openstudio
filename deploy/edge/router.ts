@@ -36,7 +36,10 @@ async function forwardToOrigin(request: Request, env: RouterEnv): Promise<Respon
     return visitorResponse(upstream, new URL(request.url).pathname);
   } catch (error) {
     // Exception messages and stacks can contain private capability URLs.
-    console.error('OpenStudio origin request failed', error instanceof Error ? error.name : typeof error);
+    console.error(
+      'OpenStudio origin request failed',
+      error instanceof Error ? error.name : typeof error,
+    );
     return refusal(503);
   }
 }

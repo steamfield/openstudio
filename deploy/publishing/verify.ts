@@ -59,7 +59,8 @@ function mismatches(probe: Probe, response: Response): string[] {
     found.push(`${probe.path}: status ${response.status}, expected ${probe.status}`);
   for (const [name, value] of Object.entries(probe.headers)) {
     const actual = response.headers.get(name);
-    if (actual !== value) found.push(`${probe.path}: ${name} is ${actual ?? 'missing'}, expected ${value}`);
+    if (actual !== value)
+      found.push(`${probe.path}: ${name} is ${actual ?? 'missing'}, expected ${value}`);
   }
   return found;
 }
@@ -76,7 +77,9 @@ function sharedIn(page: string, base: string, folder: 'runtime' | 'fonts'): stri
 async function main(argv: string[]) {
   const [base, publicId, version] = argv.filter((arg) => !arg.startsWith('--'));
   if (!base?.endsWith('/') || !publicId || !version) {
-    console.error('Usage: bun deploy/publishing/verify.ts <base ending in /> <public id> <version> [--indexable]');
+    console.error(
+      'Usage: bun deploy/publishing/verify.ts <base ending in /> <public id> <version> [--indexable]',
+    );
     return 2;
   }
   const page = await (await fetch(`${base}c/${publicId}/`, { redirect: 'manual' })).text();
