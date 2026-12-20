@@ -1,9 +1,9 @@
 /** Fetches the standalone runtime and packages the published chart with its fallback. */
-import { resolveTheme } from '@opendata-ai/openchart-core';
 import { compileTable } from '@opendata-ai/openchart-engine';
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import type { EmbedDocument } from '@openstudio/core/embed-document';
 import {
+  DEFAULT_EMBED_WIDTH,
   type EmbedFolder,
   type EmbedFolderInput,
   type EmbedFont,
@@ -22,13 +22,26 @@ import { shippedData } from '@openstudio/core/shipped-data';
 import { type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
 import { TableImageSizeError } from '@openstudio/core/table/static-image';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
-import { themeFamilies } from '@openstudio/core/theme/files';
+import { bundledFaces } from '@openstudio/library/published-fonts';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import { strToU8, type Zippable, zip } from 'fflate';
 import { downloadBlob } from '../../shared/download';
 import { BUNDLED_CHART_FONTS, INTER_FONT } from '../../themes/fonts';
 import { themeAssets } from '../../themes/theme-library';
 import { type ImageReader, type ImageRender, withImage } from './image-export';
+
+/** Bundled faces by lowercase family; "Inter Variable" shares Inter's file. */
+const BUNDLED_CATALOG: ReadonlyMap<string, readonly (typeof INTER_FONT)[]> = new Map(
+  Object.entries(BUNDLED_CHART_FONTS).map(([family, face]) => [family.toLowerCase(), [face]]),
+);
+
+/**
+ * The width Download embed and a server publish both draw at: the chart's saved width, else the
+ * embed default. A table has no saved width.
+ */
+export function publishedWidth(spec: SupportedSpec): number {
+  return ('width' in spec ? spec.width : undefined) ?? DEFAULT_EMBED_WIDTH;
+}
 
 /** The editor's own runtime, resolved from its base so subpath deployments work too. */
 export function embedAssetURL(path: string): string {
@@ -117,20 +130,9 @@ export async function makeEmbedFolder(
   const loader = assets.find(({ path }) => path === manifest.loader);
   if (!loader) throw new Error(`Missing ${manifest.loader} in ${manifestURL}.`);
   const uploaded = await themeAssets(themes, project);
-  const bundled = new Set([INTER_FONT]);
-  const own = new Set(uploaded.fonts.map((font) => font.family.toLowerCase()));
-  // Sparse themes also inherit OpenChart's headline font. Package the faces the reader draws.
-  const { fonts: fontConfig, chrome } = resolveTheme(structuredClone(chart.spec.theme));
-  for (const family of themeFamilies({ fonts: fontConfig, chrome })) {
-    // A theme's own faces of a bundled family replace the bundled face.
-    if (own.has(family.toLowerCase())) continue;
-    const font = Object.entries(BUNDLED_CHART_FONTS).find(
-      ([name]) => name.toLowerCase() === family.toLowerCase(),
-    )?.[1];
-    if (font) bundled.add(font);
-  }
+  const bundled = bundledFaces(chart.spec, uploaded.fonts, BUNDLED_CATALOG, [INTER_FONT]);
   const fonts: EmbedFont[] = await Promise.all(
-    [...bundled].map(async ({ url, ...font }) => ({
+    bundled.map(async ({ url, ...font }) => ({
       ...font,
       bytes: new Uint8Array(await fetchAsset(url, signal, (response) => response.arrayBuffer())),
     })),
