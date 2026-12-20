@@ -1,7 +1,9 @@
 /**
  * The embed page script: reads #openstudio-chart and mounts into #openstudio-embed without
  * the reader. Keeps the fallback on failure and logs once with "OpenStudio embed:" and the
- * cause. Posts the content height to the parent at startup and whenever it changes.
+ * cause. Posts the content height to the parent at startup and whenever it changes. A hosted
+ * page's footer stays below the chart through the draw, a failure and the data link. A page
+ * with no chart document (the panel left after an unpublish) only reports its height.
  */
 import type { EmbedDocument } from '@openstudio/core/embed-document';
 import { DATA_LINK_ROW_HEIGHT } from '@openstudio/core/embed-folder';
@@ -100,8 +102,8 @@ function blockHover(stage: HTMLElement, chart: EmbedDocument, params: URLSearchP
   if (plot) plot.style.pointerEvents = 'none';
 }
 
-/** Adds the CSV download beneath the figure after a successful draw. */
-function addDataLink(root: Document, container: HTMLElement) {
+/** Adds the CSV download beneath the figure, above any footer, after a successful draw. */
+function addDataLink(root: Document, container: HTMLElement, footer: Node | null) {
   const link = root.createElement('a');
   link.href =
     root
@@ -111,7 +113,7 @@ function addDataLink(root: Document, container: HTMLElement) {
   link.download = 'data.csv';
   link.dataset.embedData = '';
   link.textContent = 'Get the data';
-  container.append(link);
+  container.insertBefore(link, footer);
 }
 
 /**
@@ -128,7 +130,10 @@ export async function startEmbed(root: Document = document): Promise<() => void>
   let stopTheme = () => {};
   let failed = false;
   const container = root.getElementById('openstudio-embed');
-  const fallback = container ? [...container.childNodes] : [];
+  // A hosted page's footer is not part of the fallback: it stays after the chart draws.
+  const footer = container?.querySelector(':scope > [data-openstudio-footer]') ?? null;
+  const kept = footer ? [footer] : [];
+  const fallback = container ? [...container.childNodes].filter((node) => node !== footer) : [];
   const stage = root.createElement('div');
   const stop = () => {
     stopControls();
@@ -142,7 +147,7 @@ export async function startEmbed(root: Document = document): Promise<() => void>
     stopControls();
     stopTheme();
     mounted?.destroy();
-    container?.replaceChildren(...fallback);
+    container?.replaceChildren(...fallback, ...kept);
     heights?.post();
     console.error('OpenStudio embed:', cause);
   };
@@ -167,7 +172,7 @@ export async function startEmbed(root: Document = document): Promise<() => void>
         if (result.status === 'rejected')
           console.warn('OpenStudio embed: font unavailable', result.reason);
     }
-    container.append(stage);
+    container.insertBefore(stage, footer);
     mounted = mountVisualization(stage, chart.spec, {
       sequence: params.has('static') ? undefined : chart.sequence,
       interaction: 'read',
@@ -189,14 +194,16 @@ export async function startEmbed(root: Document = document): Promise<() => void>
     await mounted.whenDrawn();
     if (failed) return stop;
     stage.style.cssText = 'width:100%;';
-    container.replaceChildren(stage);
+    container.replaceChildren(stage, ...kept);
     if (mounted.sequence) {
       const { addControls } = await import('./controls');
       if (failed) return stop;
       stopControls = addControls(container, chart, mounted.sequence);
+      // The controls append themselves at the end; the footer belongs under them.
+      if (footer) container.append(footer);
     }
     if (chart.getTheData) {
-      addDataLink(root, container);
+      addDataLink(root, container, footer);
       styleDataLink(container, stage, mounted);
     }
     heights.post();
@@ -207,4 +214,16 @@ export async function startEmbed(root: Document = document): Promise<() => void>
   return stop;
 }
 
+/**
+ * Reports #openstudio-embed's height to the parent frame on a page with no chart to draw. Returns
+ * a function that stops reporting. @throws Never.
+ */
+export function reportHeight(root: Document = document): () => void {
+  const container = root.getElementById('openstudio-embed');
+  const view = root.defaultView;
+  if (!container || !view) return () => {};
+  return postHeights(container, view).stop;
+}
+
 if (document.getElementById('openstudio-chart')) void startEmbed();
+else reportHeight();
