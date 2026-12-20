@@ -12,7 +12,7 @@ import type { EditorNotice, EditorState, SaveStatus } from './state';
 
 /** The editor candidate that leads, or `none` when another surface owns the primary action. */
 export type PrimaryAction =
-  'proceed' | 'social' | 'export' | 'goToData' | 'downloadProject' | 'none';
+  'proceed' | 'social' | 'export' | 'publish' | 'goToData' | 'downloadProject' | 'none';
 
 /** The save state as the top bar's badge shows it. */
 export interface SaveBadge {

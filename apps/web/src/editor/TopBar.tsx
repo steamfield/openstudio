@@ -34,6 +34,21 @@ function SaveState(): JSX.Element {
   );
 }
 
+/**
+ * Whether the chart is published, on an accounts server: "Not published" or "Unpublished
+ * changes", and nothing while the live version matches. Plain text, not a live region, so the
+ * save badge stays the bar's one status.
+ */
+function PublicationState(): JSX.Element | null {
+  const { publishing } = useEditor();
+  if (!publishing.badge) return null;
+  return (
+    <Badge tone={publishing.badge === 'Unpublished changes' ? 'warning' : 'neutral'}>
+      {publishing.badge}
+    </Badge>
+  );
+}
+
 /** One step's anchor; Publish carries the failed-check count in its text and name. */
 function StepLink({ step }: { step: Step }): JSX.Element {
   const { chartId, route, state, failedChecks } = useEditor();
@@ -128,6 +143,7 @@ export function TopBar({
           <DocumentMenu origin={origin} />
         </div>
         <SaveState />
+        <PublicationState />
       </div>
       <nav aria-label="Steps" className="flex gap-6 self-stretch mx-auto">
         {STEPS.map((step) => (
