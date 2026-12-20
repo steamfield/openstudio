@@ -1,6 +1,6 @@
 # 12. Self-hosted server
 
-> **Status:** RFC phases 1–5 merged 8 December 2026. [Accounts delivery](archive/deliver-self-hosted.md) is complete. Phase 6 covers OIDC and SMTP.
+> **Status:** Complete on the hosted publishing branch, 20 December 2026. [Accounts and backups](deliver-self-hosted.md) covered phases 1–5. [Organization sign-in and email](../deliver-hosted-publishing.md) complete phase 6.
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 2 (a desk can run on it)
@@ -113,28 +113,28 @@ Self-hosters expect one compose file, configuration by environment variables, a 
 
 ### Must have (v1)
 
-- [ ] One published container image and a documented compose file
-- [ ] Embedded database and a single data folder; a backup command that is safe while the server runs, and a documented restore
-- [ ] Password reset by an admin-issued link, so nothing depends on email
-- [ ] An optional compose profile with a reverse proxy that obtains TLS certificates automatically
-- [ ] First-run setup page
-- [ ] Accounts with password sign-in; invite links; admin and member roles
-- [ ] One shared library that every member sees, showing each chart's author and last editor. Private space, folders and roles arrive with RFC 15
-- [ ] One rule for every writer: a save carries the version it started from, and a stale save is refused, never merged
-- [ ] Server implementation of the chart and theme store from RFCs 03 and 10
-- [ ] Import of project files and backup zips from the browser-only version
-- [ ] Automatic database migration on start; version guard
-- [ ] Health endpoint; System page
-- [ ] A save that fails keeps the author's work in the browser and retries, and the editor says so
-- [ ] The static browser-only build still produced and deployed to Pages
-- [ ] Organization AI keys (decision 2026-11-30): provider credentials stored on the server and encrypted at rest, an admin allowlist of models and a default, a proxy endpoint that checks the allowlist and adds the key, and the AI policy from RFC 19. Members get the assistant with no setup and never hold a key
+- [x] One published container image and a documented compose file
+- [x] Embedded database and a single data folder; a backup command that is safe while the server runs, and a documented restore
+- [x] Password reset by an admin-issued link, so nothing depends on email
+- [x] An optional compose profile with a reverse proxy that obtains TLS certificates automatically
+- [x] First-run setup page
+- [x] Accounts with password sign-in; invite links; admin and member roles
+- [x] One shared library that every member sees, showing each chart's author and last editor. Private space, folders and roles arrive with RFC 15
+- [x] One rule for every writer: a save carries the version it started from, and a stale save is refused, never merged
+- [x] Server implementation of the chart and theme store from RFCs 03 and 10
+- [x] Import of project files and backup zips from the browser-only version
+- [x] Automatic database migration on start; version guard
+- [x] Health endpoint; System page
+- [x] A save that fails keeps the author's work in the browser and retries, and the editor says so
+- [x] The static browser-only build still produced and deployed to Pages
+- [x] Organization AI keys (decision 2026-11-30): provider credentials stored on the server and encrypted at rest, an admin allowlist of models and a default, a proxy endpoint that checks the allowlist and adds the key, and the AI policy from RFC 19. Members get the assistant with no setup and never hold a key
 
 ### Should have
 
-- [ ] OpenID Connect sign-in
+- [x] OpenID Connect sign-in
 - [ ] Postgres as an alternative database; S3-compatible object storage for files
-- [ ] Email for invites and password reset when SMTP is configured
-- [ ] Rate limiting on sign-in
+- [x] Email for invites and password reset when SMTP is configured
+- [x] Rate limiting on sign-in
 - [ ] Full offline editing with a sync queue
 
 ### Won't have (this version)

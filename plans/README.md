@@ -1,29 +1,28 @@
 # OpenStudio roadmap
 
-Updated 19 December 2026 against `main` at `718436aa`. [Completed plans and delivery records](archive/README.md) · [Original roadmap and research](archive/roadmap-2026-12-19.md)
+Updated 20 December 2026 on the [hosted publishing branch](deliver-hosted-publishing.md). [Completed plans and delivery records](archive/README.md) · [Original roadmap and research](archive/roadmap-2026-12-19.md)
 
-A newsroom can run OpenStudio in Docker, invite members, organize charts into projects and download images, data and interactive embeds. **The next milestone is hosted publishing.** A reporter should be able to paste an embed into a story once and correct the chart later without changing the story.
+A newsroom can run OpenStudio in Docker, invite members, sign in with an organization and publish a chart at a stable address. Corrections keep the same embed code. The default installation serves reader files from disk. No cloud account is required.
 
 ## What to work on next
 
-Follow the Phase 2 order below. The accounts release covered RFC 12 phases 1–5. Phase 6 is next in the roadmap. The publishing design already has the accounts, embed runtime and server rendering it needs.
+Finish verifying the optional demo and object storage before opening the demo to visitors. **Live data is the next product milestone.** It can use the same publishing path as a manual correction.
 
 | Order | Plan | Next delivery |
 | --- | --- | --- |
-| 1 | [12 · Self-hosted server](12-self-hosted-server.md) · [RFC phase 6](technical/12-self-hosted-server.md#phases) | Add OIDC sign-in, the Sign-in admin page and SMTP for invitations and password resets. Keep link-based setup available. |
-| 2 | [13 · Publish and hosted embeds](13-publish-and-hosted-embeds.md) · [28 · Technical design](28-publishing-to-cloudflare.md#phases) | Follow the [delivery plan](deliver-hosted-publishing.md). Ship publish, republish and unpublish on a self-hosted server with disk storage and stable URLs. Then add R2 storage, followed by the invitation-only public demo. |
-| 3 | [14 · Live data](14-live-data.md) | Refresh from a spreadsheet or CSV URL. Keep the last good version online if a refresh fails. |
-| 4 | [22 · Datawrapper import](22-import-from-datawrapper.md) | Import a desk’s existing charts and report which settings need attention. |
-| 5 | [15 · Teams and collaboration](15-teams-and-collaboration.md) | Build sharing permissions, roles, locking and history on the existing library and projects. |
-| 6 | [16 · API, CLI and MCP](16-api-and-automation.md) | Extend the existing local server and MCP tools with the public API, automation CLI and remote publishing workflow. |
+| 1 | [13 · Hosted embeds](13-publish-and-hosted-embeds.md) · [28 · Storage and demo](28-publishing-to-cloudflare.md#phases) | The editor, versioned reader, takedown and member requests are implemented. Finish the demo handoff and operator checks. |
+| 2 | [14 · Live data](14-live-data.md) | Refresh from a spreadsheet or CSV URL. Keep the last good version online if a refresh fails. |
+| 3 | [22 · Datawrapper import](22-import-from-datawrapper.md) | Import a desk’s existing charts and report which settings need attention. |
+| 4 | [15 · Teams and collaboration](15-teams-and-collaboration.md) | Build sharing permissions, roles, locking and history on the existing library and projects. |
+| 5 | [16 · API, CLI and MCP](16-api-and-automation.md) | Extend the existing local server and MCP tools with the public API, automation CLI and remote publishing workflow. |
 
-Plans 13 and 28 describe one delivery. Before interface work, add the request-access, admin requests and browser-only Publish boards alongside [PublishHosted](design/mocks/PublishHosted.dc.html). Review the isolation of published pages before release. The [Tunnel hostname and reporting channel](28-publishing-to-cloudflare.md#open-decisions) are still open for the demo.
+Plans 13 and 28 share a [delivery record](deliver-hosted-publishing.md). The [access and account boards](design/mocks/AccountPublishing.dc.html) accompany [Publish](design/mocks/PublishHosted.dc.html). A public rollout needs a hostname and a decision about who pays for public reads.
 
 ## Other open work
 
 | Plan | Progress and remaining work |
 | --- | --- |
-| [11 · Export and embed](11-export-and-embed-bundle.md) · [RFC](technical/11-export-and-embed-bundle.md#phases) | Downloads, dark mode and theme fonts shipped. Tables still use a PNG fallback. Static HTML tables remain open. |
+| [11 · Export and embed](11-export-and-embed-bundle.md) · [RFC](technical/11-export-and-embed-bundle.md#phases) | Downloads, dark mode and theme fonts shipped. Hosted tables include an HTML fallback. Downloaded tables still use PNG. Static HTML tables remain open. |
 | [21 · OpenChart engine](21-openchart-engine-work.md) and [23 · Animated changes](23-animated-chart-changes.md) | Land engine changes before their consumers. Check ordinary transitions against the installed OpenChart version. Timed playback shipped separately. |
 | [27 · Docs and demos](27-docs-and-demos/README.md) | All seven implementation phases landed. The five-tester session remains open. |
 | [Blog articles](blog-seo-articles.md) | Eight published. Posts 2 and 4 remain drafts. |
@@ -32,6 +31,8 @@ Plans 13 and 28 describe one delivery. Before interface work, add the request-ac
 Phase 3 includes [17 · Stories and scrollytelling](17-stories-and-scrollytelling.md), which builds on timed steps and hosted publishing, and [18 · Flow, race and seat charts](18-flow-network-and-animated-templates.md), which needs further engine work.
 
 ## Recent deliveries
+
+- **20 December, delivery branch** · [Self-hosted accounts](archive/12-self-hosted-server.md) now support optional organization sign-in and SMTP. Passwords and manual links still work without either service.
 
 - **19 December** · [Library and projects](archive/32-library-and-projects/delivery.md) passed browser and Docker acceptance checks. Search, filing, project navigation, bulk actions, Trash and first-run examples are available. Chart and table previews followed in `f4955868`.
 - **17–19 December** · The assistant gained [follow-up fixes](archive/assistant-followups.md), [usage and progress](archive/assistant-usage.md) and [chart review](archive/assistant-chart-review.md). [Social sizes and per-size edits](archive/deliver-social-sizes.md) shipped. The [friction tracker](archive/friction-improvements/README.md#progress-and-next-work) closed all 36 findings.

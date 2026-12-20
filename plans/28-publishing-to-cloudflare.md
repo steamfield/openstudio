@@ -1,12 +1,12 @@
 # 28. Publishing to Cloudflare, and the public demo on a self-hosted server
 
-> **Status:** READY FOR EXECUTION PLANNING (2026-12-11). Rewritten after the user's decisions (below) and reviewed twice by `ce:devils-advocate`, with both reviews folded in. Before interface lanes start it still needs the three design boards listed below. The first draft designed an anonymous publish Worker for the browser-only demo; `ce:devils-advocate` reviewed it against the code the same day, and the findings that still apply are folded in here (see Review notes). The anonymous design is kept, condensed, under "Deferred: anonymous publishing".
+> **Status:** [Implementation in progress](deliver-hosted-publishing.md), 20 December 2026. Disk is the default. Any compatible path-style S3 service can store files. Cloudflare R2, cache purge and the demo Worker are separate options. The public rollout is pending.
 > **Author:** Riley Hilliard
 > **Date:** 2026-12-11
 > **Phase:** 2 (a desk can run on it)
 > **Depends on:** 11 (done: `embedDocument`, `embedFolder`, the embed runtime), 12 (done: accounts mode, invites, the admin area, SQLite), 21 (done: browser-free PNG). This is the technical design for RFC 13's server publishing, plus Cloudflare R2 storage and the demo deployment.
 > **Size:** L
-> **Design boards:** `PublishHosted` on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z) (local mirror `plans/design/mocks/PublishHosted.dc.html`) covers Publish on a server. New boards are needed before the interface lanes: `RequestAccess` (the form and the request page), `AdminRequests` (the admin's list), and a `Publish` variant for the browser-only editor that says publishing needs an account.
+> **Design boards:** [Server publishing](design/mocks/PublishHosted.dc.html) and [sign-in and access requests](design/mocks/AccountPublishing.dc.html).
 > **Written against:** main at `7bc1cb96`, OpenChart 9.16.1. Cloudflare limits checked on 2026-12-11.
 
 ## TL;DR

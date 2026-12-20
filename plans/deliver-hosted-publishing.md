@@ -10,7 +10,7 @@ Worktree setup: `bun install --frozen-lockfile`.
 
 ## Spec
 
-Finish [12](technical/12-self-hosted-server.md#phases) and deliver [13](13-publish-and-hosted-embeds.md) through [28](28-publishing-to-cloudflare.md). Preserve the requirements, tests and error table in 28. All setup is opt-in outside accounts mode. The first installation uses an isolated loopback Docker service on prod-local with disk storage. No change to production DNS, public routing, paid infrastructure or external email during tests.
+Finish [12](archive/technical/12-self-hosted-server.md#phases) and deliver [13](13-publish-and-hosted-embeds.md) through [28](28-publishing-to-cloudflare.md). Preserve the requirements, tests and error table in 28. All setup is opt-in outside accounts mode. The first installation uses an isolated loopback Docker service on prod-local with disk storage. No change to production DNS, public routing, paid infrastructure or external email during tests.
 
 - SMTP delivers admin invitations and resets when configured. Link-only installs keep their HTTP contracts. Request approvals never send email.
 - OIDC uses a trusted, operator-configured provider, enabled by an admin. Sign in existing members only, with verified email and durable issuer/subject binding. Keep passwords available. No open registration or SAML.
@@ -244,5 +244,8 @@ Demo: request access, approve, sign in, copy a browser chart with fonts, publish
 
 - Editor and library. Publish waits for the current tab’s save and compares the open project with the published fingerprint. Preserve the links and takedown when publishing is stopped. The library checks live rows by revision and rechecks before trashing any selection, examples or project. Added a viewer lock test and updated the System test to click the visible switch label. The account menu follows the full Admin tab list.
 - Private requests. Keep revocation on removal of an approving administrator, consistent with all unused invitations from that administrator. Do not silently reissue a revoked invitation. Use neutral withdrawal text and let the visitor request again. Tighten the guarded invite update, explain undecided expiry and test the private page under rate limiting. Pending requests expire after 30 days. Decisions expire 30 days after the decision. Membership requires a separate private claim and no mail.
+
+- The built-editor article test exposed a second asset root spelling on macOS. Resolve the embed root before the containment check, like the editor route. Chromium now checks two widths and the opaque origin. Relaxing the sandbox failed the origin assertion.
+- Operator requirement, 20 December. Cloudflare is optional. Keep ordinary accounts installs on disk. Use S3-compatible endpoint, bucket, region and credentials for remote files with an R2 account shortcut. Separate cache invalidation from storage. The static demo router is not part of any ordinary installation.
 
 ## Follow-ups

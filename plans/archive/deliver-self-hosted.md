@@ -10,7 +10,7 @@ Lanes: Codex through the foreman CLI (user, 2026-12-08: "Delegate execution work
 
 Progress: done. All 11 phases tagged (`self-hosted-phase-1` to `-11`) and the final review fixes merged; merged to main and pushed 2026-12-08. Boards approved 2026-12-08.
 
-Design source: RFC `plans/technical/12-self-hosted-server.md` (reviewed by `ce:devils-advocate` 2026-12-08, 16 findings folded in; the deliver critique step is skipped, user confirmed 2026-12-08).
+Design source: RFC `plans/archive/technical/12-self-hosted-server.md` (reviewed by `ce:devils-advocate` 2026-12-08, 16 findings folded in; the deliver critique step is skipped, user confirmed 2026-12-08).
 
 ## Spec
 
