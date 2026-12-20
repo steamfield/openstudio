@@ -1,11 +1,14 @@
-/** Presents the configured address and the address used for this request. */
+/** Presents the configured address and the address in the browser. */
 import type { SystemStatus } from '../../accounts/api';
 import { Notice } from '../../ui';
 import { SystemSection } from './SystemSection';
 
 /** Explains mismatched public URLs without inferring the browser's proxy address. */
 export function AddressSection({ url }: { url: SystemStatus['url'] }) {
-  const same = url.configured === url.current;
+  // TLS can terminate upstream. The server sees the proxy connection, while
+  // this row describes the address the administrator actually opened.
+  const current = window.location.origin;
+  const same = url.configured === current;
   return (
     <SystemSection
       title="Address"
@@ -15,7 +18,7 @@ export function AddressSection({ url }: { url: SystemStatus['url'] }) {
         <dt>Configured</dt>
         <dd className="type-data">{url.configured}</dd>
         <dt>In use by this page</dt>
-        <dd className={`type-data ${same ? '' : 'text-warning'}`}>{url.current}</dd>
+        <dd className={`type-data ${same ? '' : 'text-warning'}`}>{current}</dd>
       </dl>
       {same ? (
         <p className="type-caption text-muted">Same as configured.</p>

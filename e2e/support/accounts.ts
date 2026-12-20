@@ -50,8 +50,9 @@ export const test = base.extend<{ accounts: AccountsServer }>({
       if (!accounts) throw new Error('The accounts server did not return member credentials.');
       await use({
         ...server,
+        get publicOrigin() { return server.publicOrigin; },
         accounts,
-        signIn: (context, email) => signIn(server.origin, accounts, context, email),
+        signIn: (context, email) => signIn(server.publicOrigin, accounts, context, email),
       });
     } finally {
       await server.dispose();

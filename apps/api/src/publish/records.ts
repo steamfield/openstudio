@@ -53,8 +53,8 @@ export function editionKeys(rows: Edition[]): string[] {
   return rows.flatMap((row) => JSON.parse(row.keys) as string[]);
 }
 
-function summary(row: Row): PublicationSummary {
-  const { chartId, version, fingerprint, publishedBy, publisher, publishedAt, title, url } = row;
+function summary(row: Row, base: string): PublicationSummary {
+  const { chartId, version, fingerprint, publishedBy, publisher, publishedAt, title } = row;
   return {
     chartId,
     version,
@@ -63,20 +63,36 @@ function summary(row: Row): PublicationSummary {
     publisher,
     publishedAt,
     title,
-    url,
+    url: `${base}c/${row.publicId}/`,
     published: !!row.published,
     noindex: !!row.noindex,
   };
 }
 
 /** Include missing chart files so an admin can still take their publications down. */
-export function publishedCharts(db: SqlDatabase) {
+export function publishedCharts(db: SqlDatabase, base: string) {
   return db
     .prepare<Row>(
       'SELECT * FROM chart_publish WHERE published=1 ORDER BY publishedAt DESC, chartId',
     )
     .all()
-    .map(summary);
+    .map((row) => summary(row, base));
+}
+
+/** Rewrite only generated attributes. Titles and alt text may themselves contain the old URL. */
+function snippets(row: Row, url: string) {
+  if (!row.snippets) return null;
+  const codes: NonNullable<PublishStatus['snippets']> = JSON.parse(row.snippets);
+  if (url === row.url) return codes;
+  const move = (code: string) =>
+    code.replace(/( (?:data-openstudio|src|href)=")([^"]*)"/g, (original, attribute, value) =>
+      value.startsWith(row.url) ? `${attribute}${url}${value.slice(row.url.length)}"` : original,
+    );
+  return {
+    responsive: move(codes.responsive),
+    iframe: move(codes.iframe),
+    image: move(codes.image),
+  };
 }
 
 /** Reader links and action permissions for this chart and member. */
@@ -84,7 +100,7 @@ export function publicationStatus(
   db: SqlDatabase,
   chartId: string,
   actor: Member,
-  fingerprint?: string,
+  { base, fingerprint }: { base: string; fingerprint?: string },
 ): PublishStatus {
   const row = publication(db, chartId);
   const initial: PublicationSummary = {
@@ -99,18 +115,19 @@ export function publicationStatus(
     fingerprint: null,
     noindex: false,
   };
+  const current = row ? summary(row, base) : initial;
   return {
-    ...(row ? summary(row) : initial),
+    ...current,
     enabled: publishingEnabled(db),
     canUnpublish: !!row?.published && (actor.role === 'admin' || actor.id === row.publishedBy),
     changed: !!row?.published && fingerprint !== undefined && row.fingerprint !== fingerprint,
     heightChanged: !!row?.heightChanged,
-    snippets: row?.snippets ? JSON.parse(row.snippets) : null,
+    snippets: row && current.url ? snippets(row, current.url) : null,
     versions: row
       ? editions(db, chartId).map(({ version, createdAt }) => ({
           version,
           createdAt,
-          url: `${row.url}v/${version}/`,
+          url: `${current.url}v/${version}/`,
         }))
       : [],
   };

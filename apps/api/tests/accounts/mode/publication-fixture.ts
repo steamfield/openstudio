@@ -123,7 +123,10 @@ export async function fixture() {
     storage,
     site,
     runtime,
-    restart() {
+    restart(origin = site.origin) {
+      site.origin = origin;
+      site.host = new URL(origin).host;
+      reader.base = `${origin}/p/`;
       app = start();
     },
     async close() {

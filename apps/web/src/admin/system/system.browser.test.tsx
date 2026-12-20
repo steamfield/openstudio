@@ -38,7 +38,7 @@ test('the whole System page reports the real server and its exact backup command
   await expect
     .poll(() => studio.getByRole('region', { name: 'Address', exact: true }).element().textContent)
     .toBe(
-      `AddressThe configured public URL comes from OPENSTUDIO_PUBLIC_URL.Configured${url}In use by this page${url}Same as configured.`,
+      `AddressThe configured public URL comes from OPENSTUDIO_PUBLIC_URL.Configured${url}In use by this page${window.location.origin}This page is open at a different addressInvite and reset links, and sign-in, use ${url}. Open the server there, or set OPENSTUDIO_PUBLIC_URL to the address people use and restart it.`,
     );
   await expect
     .element(studio.getByText(new RegExp(`^${size} used of ${size} on the disk holding `)))
@@ -170,7 +170,7 @@ test('an address mismatch uses the configured public URL and omits Same as confi
   const status: SystemStatus = await (await server.request('/admin/system')).json();
   const studio = await renderStudio({ hash: '#/admin/system' });
   const configured = `http://localhost:${new URL(status.url.configured).port}`;
-  const current = `http://127.0.0.1:${new URL(status.url.configured).port}`;
+  const current = window.location.origin;
   const address = studio.getByRole('region', { name: 'Address', exact: true });
   await expect
     .poll(() => address.element().textContent)

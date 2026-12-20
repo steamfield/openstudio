@@ -52,6 +52,40 @@ test('publishes only a saved revision and serves the stable page with isolated, 
   );
 });
 
+test('moving a disk library updates reader links without publishing a later draft', async () => {
+  const old = f.site.origin;
+  const next = 'https://desk.example.org';
+  const title = `Keep ${old}/p/ in the title`;
+  const project = {
+    ...f.project,
+    spec: { ...f.project.spec, chrome: { ...f.project.spec.chrome, title } },
+  };
+  const saved = await f.store.put({ meta: f.meta, body: serializeProject(project) });
+  const first = await result(await f.publish(0, saved.revision));
+  const url = first.url ?? '';
+  const page = await (await f.readerGet(url)).text();
+  const css = await (await f.readerGet(`${url}v/1/fonts/fonts.css`)).text();
+  expect(page).toContain('<link rel="icon" href="data:,">');
+  expect(css).toContain(`url("${old}/p/fonts/`);
+  const listed = await (await f.request('/published')).json();
+  const draft = await f.store.put({ meta: saved, body: serializeProject(f.project) });
+  f.restart(next);
+  const moved = (text: string) =>
+    text.replaceAll(old, next).replaceAll(`Keep ${next}`, `Keep ${old}`);
+  const live = moved(url);
+  const expected = JSON.parse(moved(JSON.stringify({ ...first, changed: true })));
+  expect(await result(await f.request(f.path))).toEqual(expected);
+  expect(await (await f.request('/admin/published', f.admin)).json()).toEqual(
+    JSON.parse(moved(JSON.stringify(listed))),
+  );
+  expect(await (await f.readerGet(live)).text()).toBe(moved(page));
+  expect(await (await f.readerGet(`${live}v/1/fonts/fonts.css`)).text()).toBe(moved(css));
+  const updated = await result(await f.publish(1, draft.revision));
+  expect(updated.url).toBe(live);
+  expect(updated.versions.map((version) => version.url)).toEqual([`${live}v/2/`, `${live}v/1/`]);
+  expect(await (await f.readerGet(`${live}v/1/`)).text()).toBe(moved(page));
+});
+
 test('a changed chart has one winning correction, a retained version, and an admin takedown', async () => {
   const first = await result(await f.publish(0));
   const changed = {

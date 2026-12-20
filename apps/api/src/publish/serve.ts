@@ -5,6 +5,23 @@ import type { AppEnv } from '../router';
 import { committedBytes, storedFile } from './inventory';
 import { type PublishStorage, publicationCache } from './storage';
 
+// Older editions contain the origin they were built on, even after a later
+// republish. Only rebind URLs emitted by embedFolder, never the chart JSON,
+// author text, CSV or external links. Keep the committed files immutable.
+function readerBytes(key: string, bytes: Uint8Array, base: string) {
+  if (!key.startsWith('c/')) return bytes;
+  const html = key.endsWith('/index.html');
+  if (!html && !key.endsWith('/fonts/fonts.css')) return bytes;
+  const source = new TextDecoder().decode(bytes);
+  const resource = html
+    ? /(<link rel="(?:canonical|stylesheet|alternate)"(?: type="text\/csv")? href="|<meta property="og:(?:url|image)" content="|<img src="|<script type="module" src=")https?:\/\/[^"/]+\/p\//g
+    : /(src: url\(")https?:\/\/[^"/]+\/p\//g;
+  const bound = source.replace(resource, (_, attribute: string) => attribute + base);
+  // A sandboxed reader cannot use the private editor's default /favicon.ico.
+  const text = html ? bound.replace('</head>', '<link rel="icon" href="data:,"></head>') : bound;
+  return text === source ? bytes : new TextEncoder().encode(text);
+}
+
 /** Only the runtime in this installation may execute. The sandbox gives it a null origin. */
 export function publicFiles(
   db: SqlDatabase,
@@ -34,7 +51,7 @@ export function publicFiles(
       "object-src 'none'",
       "form-action 'none'",
     ];
-    return c.body(new Uint8Array(bytes), 200, {
+    return c.body(new Uint8Array(readerBytes(key, bytes, base)), 200, {
       'Content-Type': object.contentType,
       'Cache-Control': publicationCache[object.cache],
       'Content-Security-Policy': policy.join('; '),

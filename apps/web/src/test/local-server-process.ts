@@ -68,7 +68,11 @@ export interface LocalServer extends ServerTag {
   /** Restarts on the same port with the same credentials.
    * @throws Process, filesystem or HTTP errors when startup fails.
    */
-  restart(options?: { folder?: string; env?: Record<string, string> }): Promise<void>;
+  restart(options?: {
+    folder?: string;
+    env?: Record<string, string>;
+    publicUrl?: 'localhost';
+  }): Promise<void>;
   /** Stops the process and removes the owned temporary folder.
    * @throws Process or filesystem errors when cleanup fails.
    */
@@ -100,6 +104,7 @@ export async function startLocalServer(
   );
   const secret = randomBytes(32).toString('hex');
   let activeFolder = folder;
+  let publicHost = options.publicUrl ?? '127.0.0.1';
   let spawnEnv = options.env ?? {};
   let child: ChildProcess | undefined;
   let exited: Promise<void> | undefined;
@@ -142,7 +147,7 @@ export async function startLocalServer(
         '--port',
         String(port),
         '--no-open',
-        ...(accounts ? ['--public-url', `http://${options.publicUrl ?? '127.0.0.1'}:${port}`] : []),
+        ...(accounts ? ['--public-url', `http://${publicHost}:${port}`] : []),
         ...(devProxy ? ['--dev-proxy', devProxy] : []),
       ],
       {
@@ -207,7 +212,7 @@ export async function startLocalServer(
     port = await freePort();
     const version = await start();
     const origin = `http://127.0.0.1:${port}`;
-    const publicOrigin = `http://${options.publicUrl ?? '127.0.0.1'}:${port}`;
+    let publicOrigin = `http://${publicHost}:${port}`;
     if (accounts) await setUpAccounts(origin, folder, accounts, publicOrigin);
     const token = accounts
       ? randomBytes(24).toString('hex')
@@ -229,11 +234,15 @@ export async function startLocalServer(
       token,
       version,
       origin,
-      publicOrigin,
+      get publicOrigin() {
+        return publicOrigin;
+      },
       stop,
       async restart(options = {}) {
         await stop();
         activeFolder = options.folder ?? activeFolder;
+        publicHost = options.publicUrl ?? publicHost;
+        publicOrigin = `http://${publicHost}:${port}`;
         spawnEnv = { ...spawnEnv, ...options.env };
         try {
           await startAttempt();

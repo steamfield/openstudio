@@ -189,3 +189,35 @@ test('a published chart draws and resizes inside an article without a member ses
     article.close();
   }
 });
+
+// A real origin change must keep already published pages usable under the new sandbox policy.
+test('View published chart draws the saved version after the server moves', async ({
+  page, context, accounts,
+}) => {
+  const admin = accounts.accounts.admin.email;
+  await accounts.signIn(context, admin);
+  const id = await createSampleChart(page);
+  const path = `/#/chart/${id}/publish`;
+  await page.goto(accounts.origin + path);
+  await page.getByRole('button', { name: 'Publish chart', exact: true }).click();
+  const view = page.getByRole('link', { name: 'View published chart', exact: true });
+  await expect(view).toBeVisible();
+  const published = new URL(await view.evaluate((link: HTMLAnchorElement) => link.href));
+  await page.goto('about:blank');
+  await accounts.restart({ publicUrl: 'localhost' });
+  await accounts.signIn(context, admin);
+  await page.goto(accounts.publicOrigin + '/#/admin/system');
+  await expect(page.getByRole('region', { name: 'Address', exact: true })).toHaveText(
+    `AddressThe configured public URL comes from OPENSTUDIO_PUBLIC_URL.Configured${accounts.publicOrigin}In use by this page${accounts.publicOrigin}Same as configured.`,
+  );
+  await page.goto(accounts.publicOrigin + path);
+  const moved = accounts.publicOrigin + published.pathname;
+  await expect(view).toHaveAttribute('href', moved);
+  const popup = page.waitForEvent('popup');
+  await view.click();
+  const reader = await popup;
+  await expect(reader).toHaveURL(moved);
+  await expect(reader.getByText(SAMPLE_TITLE, { exact: true }).first()).toBeVisible();
+  await expect(reader.getByRole('img', { name: /chart showing/ }).first()).toBeVisible();
+  expect(await reader.evaluate(() => self.origin)).toBe('null');
+});

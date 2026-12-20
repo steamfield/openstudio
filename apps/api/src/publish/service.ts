@@ -63,9 +63,9 @@ export function createPublishing(deps: Dependencies) {
       if (!chart && !row) throw new ChartNotFoundError(id);
       const fingerprint =
         chart && row?.published ? publishedFingerprint(parseProject(chart.body)) : undefined;
-      return publicationStatus(db, id, actor, fingerprint);
+      return publicationStatus(db, id, actor, { base: deps.reader.base, fingerprint });
     },
-    list: () => ({ enabled: publishingEnabled(db), charts: publishedCharts(db) }),
+    list: () => ({ enabled: publishingEnabled(db), charts: publishedCharts(db, deps.reader.base) }),
     configure(enabled: boolean) {
       setPublishingEnabled(db, enabled);
       return { enabled };
@@ -73,7 +73,7 @@ export function createPublishing(deps: Dependencies) {
     publish: (id: string, actor: Member, revision: number, input: PublishInput) =>
       write((state) => publish(deps, state, { id, actor, revision, input })),
     unpublish: (id: string, actor: Member, version: number) =>
-      write((state) => takedown(state, id, actor, version)),
+      write((state) => takedown(state, id, actor, { version, base: deps.reader.base })),
     deleteChart: (id: string, remove: () => Promise<void>) =>
       writer.hold(async () => {
         if (publication(db, id)?.published) throw new PublishRefusedError('publish_live');
@@ -140,10 +140,15 @@ async function publish(
         fingerprint,
       }),
   });
-  return publicationStatus(db, id, actor, fingerprint);
+  return publicationStatus(db, id, actor, { base: deps.reader.base, fingerprint });
 }
 
-async function takedown(state: PublicationStore, id: string, actor: Member, version: number) {
+async function takedown(
+  state: PublicationStore,
+  id: string,
+  actor: Member,
+  { version, base }: { version: number; base: string },
+) {
   const { db, storage } = state;
   const row = publication(db, id);
   if (!row?.published) throw new ChartNotFoundError(id);
@@ -152,7 +157,7 @@ async function takedown(state: PublicationStore, id: string, actor: Member, vers
   if (version !== row.version) throw new StaleVersionError(row.version);
   const prefix = `c/${row.publicId}/`;
   const pinned = editions(db, id);
-  const runtime = new URL(`../../runtime/${pinned[0].runtime}/runtime.js`, row.url);
+  const runtime = new URL(`runtime/${pinned[0].runtime}/runtime.js`, base);
   const page: PublishedFile = {
     key: `${prefix}index.html`,
     cache: 'stable',
@@ -164,7 +169,7 @@ async function takedown(state: PublicationStore, id: string, actor: Member, vers
   const remove = [...editionKeys(pinned), `${prefix}fallback.png`];
   const purge = [...remove, page.key, `${prefix}embed.js`];
   commitFiles(state, files, { remove, purge, record: () => recordTakedown(db, id) });
-  return publicationStatus(db, id, actor);
+  return publicationStatus(db, id, actor, { base });
 }
 
 function publicationQueue(deps: Dependencies, writer: ReturnType<typeof publicationWriter>) {
