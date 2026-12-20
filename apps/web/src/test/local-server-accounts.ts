@@ -26,7 +26,7 @@ export async function accountsSignIn(
     form: credentials,
     maxRedirects: 0,
   });
-  if (response.status() !== 303)
+  if (response.status() !== (server.demo ? 200 : 303))
     throw new Error(`Sign-in returned ${response.status()}: ${await response.text()}`);
   const cookie = response
     .headersArray()

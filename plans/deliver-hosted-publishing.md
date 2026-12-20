@@ -106,6 +106,7 @@ Test cases: each lane below names its edge cases. The scaffold pins the public c
 - Done when: bun test apps/api/tests/accounts/publish and bun run test -- packages/library/src/published-fonts apps/web/src/editor/commands/embed plus bun run typecheck pass.
 
 ### Phase 3: Publish from the editor, review requests and support an optional bucket
+Scaffold: 7f886f2693eb549cb890c02c6ec9788f6df98b93
 
 Depends on: phase 2
 Demo: Publish and correct a chart from the editor. Inspect both versions, take the live chart down as an admin, request an invitation, compare the disk and object backends.
@@ -114,10 +115,10 @@ Test cases: exercise the real server and app. The following briefs supplement re
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/editor/, apps/web/src/steps/publish/, apps/web/src/charts/chart-session.ts, apps/web/src/accounts/use-publication.ts | packages/library/src/http-publishing.ts, apps/web/src/editor/autosave.ts | apps/web/src/steps/publish/hosted.browser.test.tsx | opus | pending | | Publish shows real links, states and failures |
-| b | M | apps/web/src/library/, apps/web/src/admin/PublishedPage.tsx, apps/web/src/admin/published-actions.browser.test.tsx, apps/web/src/admin/system/, apps/web/src/charts/library-actions.ts | packages/library/src/http-publishing.ts, apps/web/src/admin/SignInPage.tsx | apps/web/src/admin/published.browser.test.tsx | opus | pending | | Manage published charts and delete safely |
-| c | M | apps/api/src/access-requests/, apps/api/src/pages/access.ts, apps/api/src/pages/index.ts, apps/api/src/routes/access-requests.ts, apps/api/tests/pages/request-decisions.test.ts, apps/api/tests/routes/accounts/request-admin.test.ts | apps/api/src/accounts/links.ts, apps/api/src/db/migrations.ts | apps/api/tests/pages/access-requests.test.ts | opus | pending | | Approve, decline and redeem a private request |
-| d | M | apps/api/src/publish/r2.ts, apps/api/src/publish/purge.ts, apps/api/tests/accounts/object-storage.test.ts, apps/api/tests/accounts/cache-purge.test.ts, deploy/publishing/ | apps/api/src/publish/storage.ts, apps/api/tests/accounts/publish-storage-contract.ts | apps/api/tests/accounts/r2.test.ts | opus | pending | | S3 storage honors the contract and purge is bounded |
+| a | M | apps/web/src/editor/, apps/web/src/steps/publish/, apps/web/src/charts/chart-session.ts, apps/web/src/accounts/use-publication.ts | packages/library/src/http-publishing.ts, apps/web/src/editor/autosave.ts | apps/web/src/steps/publish/hosted.browser.test.tsx | opus | running | deliver/hosted-publishing-3a | Publish shows real links, states and failures |
+| b | M | apps/web/src/library/, apps/web/src/admin/PublishedPage.tsx, apps/web/src/admin/published-actions.browser.test.tsx, apps/web/src/admin/system/, apps/web/src/charts/library-actions.ts | packages/library/src/http-publishing.ts, apps/web/src/admin/SignInPage.tsx | apps/web/src/admin/published.browser.test.tsx | opus | running | deliver/hosted-publishing-3b | Manage published charts and delete safely |
+| c | M | apps/api/src/access-requests/, apps/api/src/pages/access.ts, apps/api/src/pages/index.ts, apps/api/src/routes/access-requests.ts, apps/api/tests/pages/request-decisions.test.ts, apps/api/tests/routes/accounts/request-admin.test.ts | apps/api/src/accounts/links.ts, apps/api/src/db/migrations.ts | apps/api/tests/pages/access-requests.test.ts | opus | running | deliver/hosted-publishing-3c | Approve, decline and redeem a private request |
+| d | M | apps/api/src/publish/r2.ts, apps/api/src/publish/purge.ts, apps/api/tests/accounts/object-storage.test.ts, apps/api/tests/accounts/cache-purge.test.ts, deploy/publishing/ | apps/api/src/publish/storage.ts, apps/api/tests/accounts/publish-storage-contract.ts | apps/api/tests/accounts/r2.test.ts | opus | running | deliver/hosted-publishing-3d | S3 storage honors the contract and purge is bounded |
 
 #### Lane a brief
 
