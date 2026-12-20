@@ -81,7 +81,7 @@ export function HostedLinks({
       <CodeBlock title="Public link" code={publication.url} />
       {snippets && (
         <>
-          <Field label="Code">
+          <Field label="Code" layout="stack">
             <Segmented label="Code" value={kind} options={SNIPPET_OPTIONS} onChange={setKind} />
           </Field>
           <CodeBlock title="Embed code" code={snippets[kind]} language="xml" />

@@ -63,6 +63,8 @@ test('each embed code is the server’s own and copies as shown', async () => {
   const embed = studio.getByRole('region', { name: 'Embed code' });
   await expect.poll(() => embed.element().textContent).toBe(snippets.responsive);
   const code = studio.getByRole('radiogroup', { name: 'Code' });
+  const choices = code.element();
+  expect(choices.scrollWidth).toBe(choices.clientWidth);
   for (const [label, snippet] of [
     ['Iframe', snippets.iframe],
     ['Image link', snippets.image],
