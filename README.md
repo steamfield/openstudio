@@ -4,6 +4,8 @@ A browser-based visualization editor and interactive demo of [OpenChart](https:/
 
 **[Open OpenStudio](https://studio.steamfield.io/app/)** · [Authoring guide](docs/authoring.md) · [Changelog](CHANGELOG.md) · [OpenChart library](https://github.com/tryopendata/openchart)
 
+![The OpenStudio editor on its Visualize step: a line chart of annual revenue for five tech companies, 2019 to 2024, with each line labeled directly and a source line, beside the Refine panel for its axes and colors](docs/images/openstudio-editor.png)
+
 Self-host with the [Docker image](https://studio.steamfield.io/docs/self-hosting/docker/).
 
 ## What you can do
