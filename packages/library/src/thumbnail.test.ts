@@ -1,7 +1,9 @@
 import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
+import { pendingTableProject } from '@openstudio/core/new-chart';
 import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
 import { chartProject } from '@openstudio/core/test/generate/charts';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { thumbnailFor } from './thumbnail';
 
@@ -13,7 +15,7 @@ describe('thumbnailFor', () => {
     expect(
       thumbnailFor({ ...chartProject('line', { refine: 0 }).spec, width: 900, height: 1100 }),
     ).toBe(plain);
-    expect(plain).toContain('viewBox="0 0 128 80"');
+    expect(plain).toContain('viewBox="0 0 560 350"');
   });
 
   afterEach(() => {
@@ -31,16 +33,38 @@ describe('thumbnailFor', () => {
     expect(new TextEncoder().encode(trimmed).length).toBeLessThanOrEqual(MAX_THUMBNAIL_BYTES);
     expect(trimmed).not.toContain('Amazon pulls away from its peers');
     expect(trimmed).not.toContain('Annual revenue');
-    expect(trimmed).not.toContain('<text');
+    expect(labels(trimmed)).toEqual([
+      '2020',
+      '2022',
+      '2024',
+      '100',
+      '200',
+      '300',
+      '400',
+      '500',
+      '600',
+      'Revenue · $ billions',
+      'Amazon',
+      '$638',
+      'Apple',
+      '$396',
+      'Alphabet',
+      '$350',
+      'Microsoft',
+      '$262',
+      'Meta',
+      '$164',
+    ]);
     expect(trimmed).toContain('<path');
-    // The sample's tallest series should reach the top half even in a compact preview.
+    // The plot must span most of the view, even with the labels present.
     const points = [...trimmed.matchAll(/(?:M|C| )[-.\d]+,([.\d]+)/g)];
-    expect(points.some(([, y]) => Number(y) < 40)).toBe(true);
+    const ys = points.map(([, y]) => Number(y));
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(220);
   });
 
-  it('renders at a requested size, so a larger thumbnail leaves room for the plot', () => {
+  it('keeps the suggestion picker at its requested size', () => {
     const spec = chartProject('line', { refine: 0 }).spec;
-    expect(thumbnailFor(spec)).toContain('viewBox="0 0 128 80"');
+    expect(thumbnailFor(spec)).toContain('viewBox="0 0 560 350"');
     expect(thumbnailFor(spec, { width: 280, height: 160 })).toContain('viewBox="0 0 280 160"');
   });
 
@@ -61,15 +85,114 @@ describe('thumbnailFor', () => {
     const svg = thumbnailFor(spec);
     expect(svg).not.toBeNull();
     expect(svg).not.toContain('<image');
-    // At the default thumbnail width OpenChart hides even an enabled logo.
     const large = thumbnailFor(spec, { width: 640, height: 420 });
     expect(large).toContain('viewBox="0 0 640 420"');
     expect(large).not.toContain('<image');
   });
 
-  it('returns null for a table project', () => {
-    const project = chartProject('table');
-    expect(thumbnailFor(project.spec)).toBeNull();
+  it('leaves room for every bar and its value at library scale', () => {
+    const svg = thumbnailFor(chartProject('bar', { refine: 0 }).spec);
+    expect(labels(svg)).toEqual([
+      '$0',
+      '$50k',
+      'Maryland',
+      'Montana',
+      'West Virginia',
+      'Pennsylvania',
+      'Kentucky',
+      'Rhode Island',
+      'Tennessee',
+      'Louisiana',
+      '$81.5k',
+      '$74.2k',
+      '$72.5k',
+      '$69.7k',
+      '$69k',
+      '$61.4k',
+      '$52.8k',
+      '$52.8k',
+    ]);
+    const bars = [...(svg ?? '').matchAll(/<rect [^>]*height="([.\d]+)"[^>]*data-mark="bar"/g)];
+    expect(bars.map(([, height]) => Number(height))).toEqual(Array(8).fill(26));
+  });
+
+  it('keeps the data marks when a fully labelled chart exceeds the storage budget', () => {
+    const sample = referencePatterns.find(({ id }) => id === 'composition');
+    if (!sample || 'type' in sample.spec || !('mark' in sample.spec))
+      throw new Error('Missing stacked area sample.');
+    const svg = thumbnailFor(sample.spec);
+    expect(new TextEncoder().encode(svg ?? '').length).toBeLessThanOrEqual(MAX_THUMBNAIL_BYTES);
+    const areas = [
+      ...(svg ?? '').matchAll(/fill="(#[a-f0-9]+)"[^>]+data-mark="area" data-source="([^"]+)"/g),
+    ];
+    expect(areas.map(([, color, name]) => [name, color])).toEqual([
+      ['Oil', '#005f9a'],
+      ['Natural Gas', '#be0600'],
+      ['Coal', '#00a282'],
+      ['Renewables', '#d447d2'],
+      ['Nuclear', '#c08400'],
+    ]);
+  });
+
+  it('shows a sorted first page of a table without totals or chrome and preserves the full spec', () => {
+    const { spec } = chartProject('table', { refine: 0 });
+    if (!('type' in spec) || spec.type !== 'table') throw new Error('Expected a table.');
+    const table = {
+      ...spec,
+      columns: spec.columns.slice(0, 2),
+      sort: { column: 'Country', direction: 'asc' as const },
+      totalRow: true,
+    };
+    const untouched = structuredClone(table);
+    const svg = thumbnailFor(table);
+    expect(labels(svg)).toEqual([
+      'COUNTRY',
+      'REGION',
+      'Belgium',
+      'Europe',
+      'Chile',
+      'Americas',
+      'China',
+      'Asia',
+      'Czechia',
+      'Europe',
+      'Germany',
+      'Europe',
+    ]);
+    expect(new TextEncoder().encode(svg ?? '').length).toBeLessThanOrEqual(MAX_THUMBNAIL_BYTES);
+    expect(table).toEqual(untouched);
+  });
+
+  it('keeps the default sort and its bar in a six-column excerpt of a wider table', () => {
+    const spec = tableSpec([
+      { Town: 'Oak', A: 1, B: 2, C: 3, D: 4, E: 5, Visits: 1 },
+      { Town: 'Pine', A: 6, B: 7, C: 8, D: 9, E: 10, Visits: 8 },
+    ]);
+    spec.columns[6].bar = {};
+    expect(labels(thumbnailFor(spec))).toEqual([
+      'TOWN',
+      'A',
+      'B',
+      'C',
+      'D',
+      'VISITS',
+      'Pine',
+      '6',
+      '7',
+      '8',
+      '9',
+      '8',
+      'Oak',
+      '1',
+      '2',
+      '3',
+      '4',
+      '1',
+    ]);
+  });
+
+  it('uses the table sketch while waiting for the first data', () => {
+    expect(thumbnailFor(pendingTableProject('Enrollment').spec)).toBeNull();
   });
 
   it('returns null and logs with the spec kind when rendering throws', () => {
@@ -119,4 +242,8 @@ function repeatedRows(count: number) {
     [key]: `row-${index}`,
   }));
   return { ...spec, data };
+}
+
+function labels(svg: string | null): string[] {
+  return [...(svg ?? '').matchAll(/<text\b[^>]*>([^<]+)<\/text>/g)].map(([, label]) => label);
 }

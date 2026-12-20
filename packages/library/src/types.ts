@@ -35,7 +35,7 @@ export interface ChartMeta {
   status: 'ok' | 'damaged' | 'newer';
   /** Why a damaged or newer chart cannot open, in words. */
   statusReason?: string;
-  /** SVG text, or absent for the type drawing. */
+  /** SVG text. Missing or empty entries use the type drawing. */
   thumbnail?: string;
   /** The id of the theme the chart follows (RFC 10), always written by recordFor, undefined included. */
   themeId?: string;
@@ -83,7 +83,7 @@ export interface PurgeOptions {
 /** The library's storage. The RFC 12 server implements the same interface. */
 export interface ChartStore {
   readonly projects: ProjectStore;
-  /** Browser-only upgrade of readable rows predating search. */
+  /** Browser-only backfill of search fields and outdated thumbnails. */
   backfillSearch?(
     progress: (done: number, total: number) => void,
     signal: AbortSignal,

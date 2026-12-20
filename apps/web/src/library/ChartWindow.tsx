@@ -41,7 +41,9 @@ export function ChartWindow({ rows, grid, renderRow, resetKey }: WindowProps) {
   const columns = grid
     ? Math.max(1, Math.min(5, Math.floor((view.width + GRID_GUTTER) / (MIN_TILE + GRID_GUTTER))))
     : 1;
-  const rowHeight = grid ? 240 : 56;
+  const tileWidth = (view.width - (columns - 1) * GRID_GUTTER) / columns;
+  // Leave the preview its full 8:5 aspect above the title, metadata and actions.
+  const rowHeight = grid ? Math.ceil((tileWidth * 5) / 8) + 112 : 56;
   const count = Math.ceil(rows.length / columns);
   const visible = Math.ceil(view.height / rowHeight) + 1;
   const top = Math.max(0, Math.min(count - visible, Math.floor(view.top / rowHeight)));

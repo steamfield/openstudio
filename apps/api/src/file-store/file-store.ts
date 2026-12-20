@@ -17,7 +17,7 @@ import {
   type ProjectCatalogue,
   type ProjectStore,
 } from '@openstudio/library/projects';
-import { thumbnailFor } from '@openstudio/library/thumbnail';
+import { needsThumbnail, refreshedThumbnail, thumbnailFor } from '@openstudio/library/thumbnail';
 import type {
   ChartMeta,
   ChartRecord,
@@ -267,12 +267,35 @@ class DiskStore implements FileStore {
   }
 
   async loadThumbnails(): Promise<void> {
-    for (const id of Object.keys(this.index.charts)) {
+    for (const [id, entry] of Object.entries(this.index.charts)) {
+      let thumbnail: string | undefined;
       try {
-        this.thumbnails.set(id, await this.fs.readFile(this.thumbnailPath(id), 'utf8'));
+        thumbnail = await this.fs.readFile(this.thumbnailPath(id), 'utf8');
       } catch (error) {
         if (!hasCode(error, 'ENOENT')) throw error;
       }
+      if (needsThumbnail({ ...entry.meta, thumbnail })) {
+        thumbnail = await this.refreshThumbnail(entry);
+      }
+      if (thumbnail) this.thumbnails.set(id, thumbnail);
+    }
+  }
+
+  private async refreshThumbnail(entry: IndexEntry): Promise<string | undefined> {
+    const { id, deletedAt } = entry.meta;
+    try {
+      const body = await readProjectText(this.path(id, deletedAt !== undefined), this.fs);
+      // Changed files get their preview when refresh derives the new revision.
+      if (body === null || hashText(body) !== entry.sha256) return undefined;
+      const thumbnail = refreshedThumbnail(entry.meta, body);
+      await saveThumbnail(this.folder, id, thumbnail, this.fs);
+      return thumbnail;
+    } catch (error) {
+      this.logger.warn(
+        { id, errorClass: error instanceof Error ? error.constructor.name : typeof error },
+        'Could not refresh the saved chart preview.',
+      );
+      return undefined;
     }
   }
 

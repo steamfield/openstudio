@@ -5,9 +5,12 @@ import { newProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { isSupported } from '@openstudio/core/spec-kind';
 import { chartProject } from '@openstudio/core/test/generate/charts';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
+import { thumbnailFor } from '@openstudio/library/thumbnail';
 import { expect, test } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
 import { ChartThumbnail, type ThumbnailKind } from '../shared/ChartThumbnail';
+import { svgDataUrl } from '../shared/svg-data-url';
 import { openStore } from '../store/open-store';
 import { renameDocument } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
@@ -22,7 +25,21 @@ function decodeSvgDataUrl(src: string): string {
   return header.includes(';base64') ? atob(payload) : decodeURIComponent(payload);
 }
 
-test('a saved chart row shows an empty-alt image with the stored thumbnail and a table row shows the type drawing', async () => {
+test('table values with malformed Unicode and control characters still produce a readable image', async () => {
+  const svg = thumbnailFor(tableSpec([{ City: 'A\ud800B\u0001C' }, { City: '東京' }]));
+  if (!svg) throw new Error('Expected a table thumbnail.');
+  const image = new Image();
+  image.src = svgDataUrl(svg);
+  await image.decode();
+  const doc = new DOMParser().parseFromString(decodeSvgDataUrl(image.src), 'image/svg+xml');
+  expect(Array.from(doc.getElementsByTagName('text'), (label) => label.textContent)).toEqual([
+    'CITY',
+    'A�B�C',
+    '東京',
+  ]);
+});
+
+test('list and grid show saved chart and upgraded table previews as empty-alt images', async () => {
   const tableTitle = 'A closer look at company performance';
   const savedTitle = 'Saved with generated thumbnail';
   const studio = await renderStudio({
@@ -47,15 +64,26 @@ test('a saved chart row shows an empty-alt image with the stored thumbnail and a
   await expect.element(savedLink).toBeVisible();
   await expect.element(tableLink).toBeVisible();
 
-  const savedRow = (await savedLink.findElement()).closest('li');
-  const image = savedRow?.querySelector('img');
-  expect(image).not.toBeNull();
-  expect(image?.getAttribute('alt')).toBe('');
-  expect(decodeSvgDataUrl(image?.getAttribute('src') ?? '')).toBe(savedMeta!.thumbnail);
-
-  const tableRow = (await tableLink.findElement()).closest('li');
-  expect(tableRow?.querySelector('img')).toBeNull();
-  expect(tableRow?.querySelector('svg[viewBox="0 0 88 56"]')).not.toBeNull();
+  const previews = async () => {
+    const links = [savedLink, tableLink];
+    return Promise.all(
+      links.map(async (link) => {
+        const image = (await link.findElement()).closest('li')?.querySelector('img');
+        return image ? [image.getAttribute('alt'), decodeSvgDataUrl(image.src)] : null;
+      }),
+    );
+  };
+  await expect
+    .poll(async () => (await store.getMeta(tableMeta!.id))?.thumbnail)
+    .toContain('oc-table-row');
+  const expected = [
+    ['', savedMeta!.thumbnail],
+    ['', (await store.getMeta(tableMeta!.id))?.thumbnail],
+  ];
+  await expect.poll(previews).toEqual(expected);
+  await studio.getByRole('radiogroup', { name: 'View' }).getByText('Grid', { exact: true }).click();
+  await expect.element(studio.getByRole('radio', { name: 'Grid' })).toBeChecked();
+  await expect.poll(previews).toEqual(expected);
 });
 
 test('a saved map row shows the map drawing instead of a stored thumbnail', async () => {

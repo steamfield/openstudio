@@ -44,6 +44,24 @@ describeChartStore(
   'derived-meta',
 );
 
+test('reopening refreshes an old preview in Trash without editing the chart or index', async () => {
+  const folder = await temp();
+  const store = await open(folder);
+  const meta = await store.put(chartFixture());
+  if (meta.thumbnail === undefined) throw new Error('Missing thumbnail');
+  expect(meta.thumbnail).toContain('viewBox="0 0 560 350"');
+  await store.delete(meta.id, 800);
+  const original = await store.get(meta.id);
+  await store.close();
+  const index = await readIndex(folder);
+  const path = join(folder, '.openstudio/thumbs/chart-1.svg');
+  await fs.writeFile(path, '<svg viewBox="0 0 128 80"/>');
+  const reopened = await open(folder);
+  expect(await reopened.get(meta.id)).toEqual(original);
+  expect(await fs.readFile(path, 'utf8')).toBe(meta.thumbnail);
+  expect(await readIndex(folder)).toEqual(index);
+});
+
 test('creates the complete layout and writes pretty projects, an index and unchanged thumbnail sidecars', async () => {
   const parent = await temp();
   const folder = join(parent, 'nested/library');
