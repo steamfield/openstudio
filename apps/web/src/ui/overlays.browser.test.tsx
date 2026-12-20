@@ -3,7 +3,7 @@ import { expect, onTestFinished, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { echo, renderSpecimen } from '../test/specimen';
-import { Combobox, Select } from './index';
+import { Combobox, Field, Select } from './index';
 
 test('Select chooses by keyboard type-ahead and returns focus', async () => {
   const { studio, block } = await renderSpecimen('Select');
@@ -33,15 +33,17 @@ test.each([
     function SortOrder() {
       const [value, setValue] = useState('custom');
       return (
-        <Picker
-          label="Sort order"
-          value={value}
-          options={[
-            { value: 'custom', label: 'Custom order', meta: 'Saved', isDisabled: true },
-            { value: 'ascending', label: 'Ascending', meta: 'A–Z' },
-          ]}
-          onChange={setValue}
-        />
+        <Field label="Sort order">
+          <Picker
+            label="Sort order"
+            value={value}
+            options={[
+              { value: 'custom', label: 'Custom order', meta: 'Saved', isDisabled: true },
+              { value: 'ascending', label: 'Ascending', meta: 'A–Z' },
+            ]}
+            onChange={setValue}
+          />
+        </Field>
       );
     }
     const view = await render(<SortOrder />);
