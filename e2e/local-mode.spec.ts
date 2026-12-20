@@ -9,6 +9,7 @@ import { bytesOf, choose, downloadOf, textOf } from './support/fixtures';
 import { decodePng } from './support/table-export';
 import { openEditor } from './support/shell';
 import { chooseLibraryAction, createSampleChart, libraryChart, openExamples, renameOpenChart, SAMPLE_TITLE } from './support/library';
+import { keepPageOnChunkFailure } from './support/maps';
 import { goToTab } from './support/steps';
 import { commitRenameWithoutSaveWait, expectChartTitle, pauseTimers } from './support/tabs';
 import { expect, test } from './support/local';
@@ -48,6 +49,21 @@ test('a direct chart link keeps the workspace logo through the first draw', asyn
   }
   await expect(preview.getByRole('img', { name: /chart showing/ }).first()).toBeVisible();
   await expect(opening).not.toBeAttached();
+});
+
+test('a failed renderer download releases the workspace to the error and a reload recovers', async ({ page }) => {
+  const id = await createSampleChart(page);
+  await keepPageOnChunkFailure(page);
+  await page.goto('about:blank');
+  await page.route(renderer, (route) => route.abort('failed'), { times: 1 });
+  await page.goto(`/#/chart/${id}/visualize/refine`);
+  const preview = page.getByRole('region', { name: 'Chart preview', exact: true });
+  const failure = preview.getByText('The chart could not be drawn', { exact: true });
+  await expect(failure).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Opening workspace' })).not.toBeAttached();
+  await page.reload();
+  await expect(preview.getByRole('img', { name: /chart showing/ }).first()).toBeVisible();
+  await expect(failure).not.toBeAttached();
 });
 
 test('a cold library opens into its list and keeps the chart frame until the renderer arrives', async ({ page }) => {
