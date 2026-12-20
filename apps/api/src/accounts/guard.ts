@@ -25,7 +25,12 @@ export function accountsGuard(deps: AccountsDeps): MiddlewareHandler<AppEnv> {
     if (needsSetup(deps.db)) {
       return beforeSetup(c, next);
     }
-    if (backupRequest(deps, c)) return next();
+    const backup = backupAuthorization(c, deps.backupKey);
+    if (backup === 'invalid') throw new AppError('signed_out');
+    if (backup === 'valid') {
+      c.set('backupKey', true);
+      return next();
+    }
     if (path === '/setup') return c.redirect('/sign-in', 303);
     if (publicPage(path, c.req.method, Boolean(deps.site.editorPath))) return next();
     if (mcpPath(path)) return agentRequest(deps, c, next);
@@ -33,25 +38,22 @@ export function accountsGuard(deps: AccountsDeps): MiddlewareHandler<AppEnv> {
   };
 }
 
-/** Authenticates a bearer only on the live snapshot endpoint.
- * @throws {AppError} When that endpoint receives an invalid bearer.
- */
-function backupRequest(deps: AccountsDeps, c: Context<AppEnv>): boolean {
-  if (c.req.path !== '/_studio/v1/backups' || c.req.method !== 'POST') return false;
+/** Only the running server's private CLI credential can authorize a direct snapshot request. */
+export function backupAuthorization(c: Context<AppEnv>, key: string | undefined) {
+  if (c.req.path !== '/_studio/v1/backups' || c.req.method !== 'POST') return 'absent';
   const authorization = c.req.header('authorization');
-  if (!authorization || !/^Bearer(?:\s|$)/i.test(authorization)) return false;
+  if (!authorization || !/^Bearer(?:\s|$)/i.test(authorization)) return 'absent';
   const bearer = authorization.match(/^Bearer (\S+)$/i)?.[1];
   if (
-    !deps.backupKey ||
+    !key ||
     !bearer ||
     !timingSafeEqual(
-      createHash('sha256').update(deps.backupKey).digest(),
+      createHash('sha256').update(key).digest(),
       createHash('sha256').update(bearer).digest(),
     )
   )
-    throw new AppError('signed_out');
-  c.set('backupKey', true);
-  return true;
+    return 'invalid';
+  return 'valid';
 }
 
 /** Resolves one unambiguous browser session and checks writes before entering the routes.

@@ -1,6 +1,7 @@
 /** Host, credential, CSRF and response-header rules for local and public editors. */
 import type { MiddlewareHandler } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
+import { backupAuthorization } from './accounts/guard';
 import { apiPath, HEALTH_PATH, mcpPath, studioPath } from './paths';
 import type { Site } from './public-url';
 import type { AppEnv } from './router';
@@ -23,8 +24,8 @@ function escapeHtml(text: string): string {
 }
 
 /** Accepts loopback or the configured public Host, then canonicalizes the transport. */
-export function hostGuard(site?: Site): MiddlewareHandler<AppEnv> {
-  if (site) return publicHostGuard(site);
+export function hostGuard(site?: Site, backupKey?: string): MiddlewareHandler<AppEnv> {
+  if (site) return publicHostGuard(site, backupKey);
   return async (c, next) => {
     const match = loopbackHost(c.req.header('host'));
     if (!match) return c.body(null, 421);
@@ -39,13 +40,14 @@ export function hostGuard(site?: Site): MiddlewareHandler<AppEnv> {
   };
 }
 
-function publicHostGuard(site: Site): MiddlewareHandler<AppEnv> {
+function publicHostGuard(site: Site, backupKey?: string): MiddlewareHandler<AppEnv> {
   const expected = site.originSecret && Buffer.from(site.originSecret);
   return async (c, next) => {
     if (
       expected &&
       c.req.path !== HEALTH_PATH &&
-      !matchesToken(c.req.header('x-openstudio-origin'), expected)
+      !matchesToken(c.req.header('x-openstudio-origin'), expected) &&
+      backupAuthorization(c, backupKey) !== 'valid'
     )
       return c.body(null, 403);
     const host = c.req.header('host');

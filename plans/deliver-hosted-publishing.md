@@ -169,10 +169,10 @@ Demo: request access, approve, sign in, copy a browser chart with fonts, publish
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/store/, apps/web/src/charts/, apps/web/src/themes/theme-events.ts, apps/web/src/app/, apps/web/src/editor/EditorNotice.tsx, apps/web/src/editor/autosave.ts, apps/web/src/editor/EditorProvider.tsx, apps/web/src/test/chart-lock.ts | store/server-tag.ts | apps/web/src/store/demo.browser.test.tsx | opus | running | deliver/hosted-publishing-4a | Switch libraries without mixing them |
-| b | M | apps/web/src/library/, apps/web/src/themes/transfer.ts | charts/library-actions.ts | apps/web/src/library/demo-transfer.browser.test.tsx | opus | running | deliver/hosted-publishing-4b | A member can copy a local chart with fonts |
-| c | M | apps/web/src/admin/, apps/web/src/accounts/api.ts, apps/web/src/editor/TopBar.tsx, apps/web/src/editor/TopBar-demo.browser.test.tsx, apps/web/src/steps/publish/ | admin/MembersPage.tsx | apps/web/src/admin/requests.browser.test.tsx | opus | running | deliver/hosted-publishing-4c | Signed-out card and Requests work |
-| d | M | deploy/edge/, wrangler.jsonc, apps/site/e2e/, apps/site/playwright.routes.config.ts | apps/api/src/guards.ts | deploy/edge/router.test.ts | opus | running | deliver/hosted-publishing-4d | Only server routes reach the protected origin |
+| a | M | apps/web/src/store/, apps/web/src/charts/, apps/web/src/themes/theme-events.ts, apps/web/src/app/, apps/web/src/editor/EditorNotice.tsx, apps/web/src/editor/autosave.ts, apps/web/src/editor/EditorProvider.tsx, apps/web/src/test/chart-lock.ts | store/server-tag.ts | apps/web/src/store/demo.browser.test.tsx | opus | merged | t3/implement-lane-4a | Switch libraries without mixing them |
+| b | M | apps/web/src/library/, apps/web/src/themes/transfer.ts | charts/library-actions.ts | apps/web/src/library/demo-transfer.browser.test.tsx | opus | merged | t3/implement-lane-4b | A member can copy a local chart with fonts |
+| c | M | apps/web/src/admin/, apps/web/src/accounts/api.ts, apps/web/src/editor/TopBar.tsx, apps/web/src/editor/TopBar-demo.browser.test.tsx, apps/web/src/steps/publish/ | admin/MembersPage.tsx | apps/web/src/admin/requests.browser.test.tsx | opus | merged | t3/implement-lane-4c | Signed-out card and Requests work |
+| d | M | deploy/edge/, wrangler.jsonc, apps/site/e2e/, apps/site/playwright.routes.config.ts | apps/api/src/guards.ts | deploy/edge/router.test.ts | opus | running | t3/optional-cloudflare-routing | Only server routes reach the protected origin |
 
 #### Lane a brief
 
@@ -255,5 +255,8 @@ Demo: request access, approve, sign in, copy a browser chart with fonts, publish
 - Phase 3 review. Accepted both findings. A republish requires a fresh decision in the admin, library and editor. A peer takedown lets the library continue deletion. Require a configured origin secret for loopback peers too, since a local proxy relays external requests. Only health is exempt. All four new browser cases and the loopback test failed before these corrections.
 
 - Review recheck. A peer may publish again between a 404 and the follow-up read. Display the live version returned by the fresh read. The real-server race test failed before the correction. The sign-in test with an unresponsive issuer also failed without the timeout and passed with the five-second limit, including the retry after discovery recovers.
+
+- Demo integration. Account discovery uses the session hint and confirms the member and version before selecting storage. Shared library channel names include the demo host. Explicit transfer copies a chart and its available theme to a new ID, refuses missing fonts and reports a missing theme. Moved status follows source revision. Requests live alongside People, and Decline all stops at the first refusal.
+- Direct CLI backups must still work when the proxy requires a secret. The private server-issued bearer authenticates just POST /_studio/v1/backups. No other request or incorrect key passes without the proxy secret except health. The real CLI test failed without this correction.
 
 ## Follow-ups

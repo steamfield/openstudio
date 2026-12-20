@@ -137,7 +137,7 @@ export function createApp(options: AppOptions) {
   const headers = securityHeaders();
   app.use((c, next) => (publish && c.req.path.startsWith('/p/') ? next() : headers(c, next)));
   app.use(refusalLogger(logger, options.site));
-  app.use(hostGuard(options.site));
+  app.use(hostGuard(options.site, accounts?.backupKey));
   if (accounts && options.publishing) {
     const { storage, reader } = options.publishing;
     app.use(

@@ -49,7 +49,8 @@ Worker requests but introduces [metered storage and reads](README.md#free-plan-l
 ## Check and maintain the installation
 
 - Confirm a direct request to the private origin without the secret returns 403. Health
-  remains available for Docker. Confirm static visitor traffic does not fetch the profile.
+  remains available for Docker. The backup command uses a separate private credential
+  that only authorizes a live snapshot. Confirm static visitor traffic does not fetch the profile.
 - Request access, approve it under Members, claim the account and open a saved chart.
   Test a correction in an article on another origin. Unpublish and reload the article
   after the cache lifetime. For object storage, stop only the test container and confirm
