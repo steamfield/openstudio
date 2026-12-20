@@ -60,15 +60,16 @@ it('saves the serialized project at the next revision and leaves a damaged neigh
     chartFixture('broken', { status: 'damaged', formatVersion: null }, raw),
   );
   const session = createChartSession(store, opened, { now: () => 200 }, { kind: 'browser' });
-  const project = titledChart('Second title');
+  const project = titledChart('全年销售');
+  const body = serializeProject(project);
   const result = await session.save(project);
   expect(result).toMatchObject({
     status: 'saved',
-    meta: { id, revision: 2, updatedAt: 200, title: 'Second title' },
+    meta: { id, revision: 2, updatedAt: 200, title: '全年销售', bytes: new Blob([body]).size },
   });
   expect(await store.get(id)).toEqual({
     meta: result.status === 'saved' && result.meta,
-    body: serializeProject(project),
+    body,
   });
   expect(await store.get('broken')).toEqual({ meta: damaged, body: raw });
 });

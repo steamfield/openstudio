@@ -35,14 +35,16 @@ it('shows a fixed sentence, not the raw message, when a save fails for an unexpe
   expect(log).toHaveBeenCalledTimes(1);
 });
 
-it('keeps a format refusal’s sentence when a save is refused for size', async () => {
+it('refuses a save over 20 MB in UTF-8 and keeps the last saved chart', async () => {
   const { store, opened } = await readyChart();
+  const before = await store.get(id);
   const session = createChartSession(store, opened, undefined, { kind: 'browser' });
-  const oversize = { ...titledChart('Big'), source: [{ note: 'x'.repeat(20_000_001) }] };
+  const oversize = { ...titledChart('Big'), source: [{ note: '界'.repeat(6_666_667) }] };
   expect(await session.save(oversize)).toEqual({
     status: 'failed',
     message: 'This project exceeds 20 MB. Reduce the source data before saving.',
   });
+  expect(await store.get(id)).toEqual(before);
 });
 
 it.each([

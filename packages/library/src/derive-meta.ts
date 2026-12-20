@@ -49,8 +49,7 @@ export function deriveMeta(
     };
   }
   return {
-    ...withThumbnail(recordFor(project, previous, now), thumbnailFor(project.spec)),
+    ...withThumbnail(recordFor(project, previous, now, bytes), thumbnailFor(project.spec)),
     id,
-    bytes,
   };
 }
