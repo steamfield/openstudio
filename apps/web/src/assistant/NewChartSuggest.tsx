@@ -25,8 +25,12 @@ const CANDIDATE_THUMBNAIL = { width: 280, height: 160 };
 /** Shows a candidate's own chart, using the type sketch when a static thumbnail is unavailable. */
 function CandidateThumbnail({ candidate }: { candidate: ChartCandidate }) {
   const spec = candidate.project.spec;
-  const svg = useMemo(() => thumbnailFor(spec, CANDIDATE_THUMBNAIL), [spec]);
   const kind = deriveChartType(spec);
+  // The narrow suggestion column uses the table sketch. The library excerpt needs a wider view.
+  const svg = useMemo(
+    () => (kind === 'table' ? null : thumbnailFor(spec, CANDIDATE_THUMBNAIL)),
+    [kind, spec],
+  );
   if (svg)
     return (
       <img alt="" src={svgDataUrl(svg)} className="block aspect-[7/4] w-full object-contain" />
