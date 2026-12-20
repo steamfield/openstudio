@@ -110,9 +110,9 @@ const openMain = (path: string) =>
 const usedMain = (path: string) =>
   `<h1>Approved</h1><p class="lede">Your account has been created. <a href="/sign-in">Sign in</a></p>${remember(path)}`;
 const withdrawnMain = (path: string) =>
-  `<h1>Invite withdrawn</h1><p class="lede">An admin withdrew the invite for this request. <a href="/request-access">Send a new request</a> if you still need access.</p>${remember(path)}`;
+  `<h1>Invite withdrawn</h1><p class="lede">This invite is no longer available. <a href="/request-access">Send a new request</a> if you still need access.</p>${remember(path)}`;
 const unknownMain =
-  '<h1>Request not found</h1><p class="lede">This request link is unknown, or the request was deleted 30 days after its decision.</p><p><a href="/request-access">Request access</a></p>';
+  '<h1>Request not found</h1><p class="lede">This request link is unknown, or the request was deleted 30 days after submission or a decision.</p><p><a href="/request-access">Request access</a></p>';
 const privately = { cache: 'no-store', referrer: 'no-referrer' };
 
 /** The rows a request left, with its invite links. */
@@ -436,4 +436,17 @@ test('an approved request stops authorizing invites 30 days after approval', asy
   f.advance(RETENTION_MS);
   expect(await page(await f.post(path))).toEqual({ status: 404, ...privately, main: unknownMain });
   expect(stored(f)).toEqual({ requests: [], invites: [] });
+});
+
+test('a limited claim stays on the approved private page and issues no invite', async () => {
+  const f = await demo();
+  const path = await requested(f);
+  await decide(f, 'approve');
+  for (let i = 0; i < 30; i++) await f.post('/sign-in', { email: 'x@example.org' });
+  const limited = await page(await f.post(path));
+  expect(limited.status).toBe(429);
+  expect(limited.main).toContain('Too many attempts from this network');
+  expect(limited.main).toContain(remember(path));
+  expect(limited.main).toContain('Create your account');
+  expect(stored(f).invites).toEqual([]);
 });

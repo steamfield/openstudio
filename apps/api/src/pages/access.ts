@@ -114,7 +114,7 @@ const STAGE_COPY: Record<RequestStage, { title: string; lede: string; action?: t
   },
   'invite-withdrawn': {
     title: 'Invite withdrawn',
-    lede: 'An admin withdrew the invite for this request. <a href="/request-access">Send a new request</a> if you still need access.',
+    lede: 'This invite is no longer available. <a href="/request-access">Send a new request</a> if you still need access.',
   },
 };
 
@@ -143,7 +143,7 @@ function stagePage(
 function unknownRequestPage(c: Context, state: FormState = {}): Response {
   return withoutReferrer(
     document(c, 'Request not found', {
-      content: `${formMessage(state.issue)}<p class="lede">This request link is unknown, or the request was deleted 30 days after its decision.</p><p><a href="/request-access">Request access</a></p>`,
+      content: `${formMessage(state.issue)}<p class="lede">This request link is unknown, or the request was deleted 30 days after submission or a decision.</p><p><a href="/request-access">Request access</a></p>`,
       status: state.status === 429 ? 429 : 404,
     }),
   );

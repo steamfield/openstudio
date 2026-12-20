@@ -100,11 +100,12 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/web/src/editor/state` | The editor reducer (Node): document, UI and saving, assistant, per-chart reset, personal size persistence, boundaries attached, selectors and source data. |
 | `apps/web/src/library` | The library and new-chart screens, project filing, search and filters, selection, Trash, the quick switcher, backup of projects and themes, OpenData snapshot review, import links, public titles, same-title copies, thumbnails, notices and locked charts. |
 | `apps/web/src/library/account-menu` | The account menu: password, tokens and assistant usage. |
+| `apps/web/src/library/publication` | Library publication status and the unpublish-before-delete guard. |
 | `apps/web/src/opendata` | The OpenData client and host tools (Node, `client-*`, `tools-*`), Find public data (`find-data-screen-*`, `find-data-search-*`), connecting and sandbox links. |
 | `apps/web/src/steps` | The shared text field and field options used by every step. |
 | `apps/web/src/steps/data` | The Data step: import dialog, xlsx, paste, the grid, columns, the recipe and its wording, filters, stacking, cell errors, refusals and waiting controls. |
 | `apps/web/src/steps/data/grid` | Grid selection. |
-| `apps/web/src/steps/publish` | The Publish step: Embed (`EmbedSection*`), Image (`ImageSection*`), Get the data, checks and alt text, export errors, uploaded fonts and fixing with the assistant. |
+| `apps/web/src/steps/publish` | The Publish step: hosted publication, corrections, reader links, takedowns, Embed (`EmbedSection*`), Image (`ImageSection*`), Get the data, checks and alt text, export errors, uploaded fonts and fixing with the assistant. |
 | `apps/web/src/steps/visualize/annotate` | The Annotate tab: notes, placement tools, tooltips, text and source. |
 | `apps/web/src/steps/visualize` | Switching Visualize tabs after scrolling the inspector. |
 | `apps/web/src/steps/visualize/chart-type` | The Chart type tab: the gallery, Columns and Values, the geography picker, uploaded boundaries and the symbol-map picker. |

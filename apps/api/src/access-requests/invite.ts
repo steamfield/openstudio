@@ -47,7 +47,8 @@ export function issueRequestInvite(
       { email: request.email, role: 'member', createdBy: inviter(db, request) },
       clock,
     );
-    replaceRequestInvite(db, { id: request.id, previous: request.inviteId, next: link.id });
+    if (!replaceRequestInvite(db, { id: request.id, previous: request.inviteId, next: link.id }))
+      throw new Error('Could not record the request invitation');
     return { kind: 'issued', code };
   });
 }

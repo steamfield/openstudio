@@ -9,7 +9,7 @@ test('an administrator can stop new publications without losing the takedown lis
   await studio.getByRole('tab', { name: 'System' }).click();
   const toggle = studio.getByRole('switch', { name: 'Allow publishing' });
   await expect.element(toggle).toBeChecked();
-  await toggle.click();
+  await studio.getByText('Allow publishing', { exact: true }).click();
   await expect.element(toggle).not.toBeChecked();
   expect(await (await server.request('/admin/published')).json()).toEqual({
     enabled: false,

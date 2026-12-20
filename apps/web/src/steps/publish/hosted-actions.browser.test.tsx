@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest';
 import { holdAutosave, saveStatus } from '../../test/autosave';
+import { holdChartLock } from '../../test/chart-lock';
 import {
   openRentsPublish,
   publishButton,
+  publishElsewhere,
   publishFromCard,
   republishButton,
   serverPublication,
@@ -105,4 +107,25 @@ test('Publish pressed while an edit waits to save publishes that edit', async ()
   await expect
     .element(studio.getByRole('banner').getByText('Unpublished changes'))
     .not.toBeInTheDocument();
+});
+
+test('a viewer cannot republish or take down a live chart', async () => {
+  const { studio, server } = await openRentsPublish({
+    before: async (server) => {
+      await publishElsewhere(server, 'rents', 1, 0);
+      await holdChartLock('rents');
+    },
+  });
+  await expect
+    .element(
+      studio.getByText(
+        'This chart is open for editing in another tab, so only that tab can publish it.',
+      ),
+    )
+    .toBeVisible();
+  await expect.element(republishButton(studio)).toBeDisabled();
+  await expect
+    .element(studio.getByRole('button', { name: 'Unpublish', exact: true }))
+    .toBeDisabled();
+  expect(await serverPublication(server)).toMatchObject({ published: true, version: 1 });
 });
