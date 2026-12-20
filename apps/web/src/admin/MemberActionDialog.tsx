@@ -79,10 +79,8 @@ export function MemberActionDialog({
             soon as you create it. Unsaved edits in their open tabs are kept and save after they
             sign in again.
           </p>
-          <p>
-            If email is configured, OpenStudio sends the link to {action.member.email}. It works
-            once, for 1 hour.
-          </p>
+          <p>The link works once, for 1 hour.</p>
+          <p>If email is configured, OpenStudio sends the link to {action.member.email}.</p>
         </>
       ) : (
         <>
