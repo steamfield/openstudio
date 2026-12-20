@@ -39,7 +39,11 @@ export function ChartOpening({ step, children }: { step: Step; children: ReactNo
           <OpeningChart step={step} />
         </div>
       )}
-      <div inert={visible} className="h-full peer-[:not([data-leaving])]:invisible">
+      <div
+        inert={visible}
+        aria-hidden={visible || undefined}
+        className="h-full peer-[:not([data-leaving])]:invisible"
+      >
         {children}
       </div>
     </Opening.Provider>

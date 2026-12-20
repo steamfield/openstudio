@@ -215,7 +215,7 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
                   actions={<Button href="#/">All charts</Button>}
                 />
               ) : (
-                <div key={placeHref(place)} className="fade-in flex flex-1 flex-col gap-4">
+                <div key={placeHref(place)} className="fade-in flex min-h-0 flex-1 flex-col gap-4">
                   <LibraryHeading
                     place={place}
                     current={current}
