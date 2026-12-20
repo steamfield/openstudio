@@ -1,13 +1,13 @@
 /** A width-only export starts in an empty host. Its height grows to fit the chart furniture. */
 import type { ChartLayout } from '@opendata-ai/openchart-core';
-import { facetMinHeight, legendGap } from '@opendata-ai/openchart-engine';
+import { legendGap } from '@opendata-ai/openchart-engine';
 
 // OpenChart's vanilla mount uses 400 pixels for the plot, axes and padding together.
 // The mounted and static implementations are checked against a downloaded PNG.
 const PLOT_HEIGHT = 400;
 
 function nextHeight(layout: ChartLayout, width: number): number {
-  const { chrome, metrics, facet } = layout;
+  const { chrome, metrics } = layout;
   let reserved = chrome.topHeight + chrome.bottomHeight;
   for (const legend of layout.legends ?? [layout.legend]) {
     if (legend?.position !== 'top') continue;
@@ -17,11 +17,8 @@ function nextHeight(layout: ChartLayout, width: number): number {
         : 'entries' in legend && legend.entries.length > 0;
     if (occupiesSpace) reserved += legend.bounds.height + legendGap(width);
   }
-  if (facet)
-    reserved += Math.max(
-      0,
-      facetMinHeight(facet.panels.length, facet.columns) - (PLOT_HEIGHT - reserved),
-    );
+  // A facet grid too tall for the budget needs nothing here: the engine grows it to its
+  // panel minimum and returns the figure at that height.
   // Chrome in grow mode reserves its own extra space in the rendered SVG.
   if (chrome.grownHeight !== undefined)
     reserved += (chrome.noteBandHeight ?? 0) - chrome.grownHeight;

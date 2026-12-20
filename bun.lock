@@ -295,9 +295,9 @@
     "@modelcontextprotocol/inspector": "2.20.0",
     "@modelcontextprotocol/server": "2.4.0",
     "@mswjs/interceptors": "0.45.15",
-    "@opendata-ai/openchart-core": "10.0.0-rc.1",
-    "@opendata-ai/openchart-engine": "10.0.0-rc.1",
-    "@opendata-ai/openchart-vanilla": "10.0.0-rc.1",
+    "@opendata-ai/openchart-core": "10.0.0-rc.2",
+    "@opendata-ai/openchart-engine": "10.0.0-rc.2",
+    "@opendata-ai/openchart-vanilla": "10.0.0-rc.2",
     "@opentelemetry/api": "1.10.0",
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
@@ -702,11 +702,11 @@
 
     "@open-draft/until": ["@open-draft/until@3.0.1", "", {}, "sha512-s7/9ELP4aP9YZtW7RJaa0Xf3RISaRH9+EFN18FtykJYRHGNrl8f9ymvoNXzjhrjmftFvkQudtuDU9RYhk0xs3A=="],
 
-    "@opendata-ai/openchart-core": ["@opendata-ai/openchart-core@10.0.0-rc.1", "", { "dependencies": { "d3-color": "^3.1.0", "d3-format": "^3.1.0", "d3-time-format": "^4.1.0" } }, "sha512-3ocnAGcYkl/p1JFH3e+lpZJyr97Qvq0h2Mw3V+WrdEVEtawfvtPV5hJ7qi/HIRNW+g+I/YeKYCX32mTVmeP7Tw=="],
+    "@opendata-ai/openchart-core": ["@opendata-ai/openchart-core@10.0.0-rc.2", "", { "dependencies": { "d3-color": "^3.1.0", "d3-format": "^3.1.0", "d3-time-format": "^4.1.0" } }, "sha512-lA9KcVoIdQHLEHi3BX//8NOBaFTKabXAHXRLAT8MSLK9s7NJ5uh2SeTiRriMfikFoZpjSYb1SCIKjh+y9+ybpQ=="],
 
-    "@opendata-ai/openchart-engine": ["@opendata-ai/openchart-engine@10.0.0-rc.1", "", { "dependencies": { "@opendata-ai/openchart-core": "10.0.0-rc.1", "@types/d3-scale": "^4.0.8", "@types/d3-shape": "^3.1.6", "@types/topojson-specification": "^1.0.5", "d3-array": "^3.2.0", "d3-format": "^3.1.2", "d3-geo": "^3.1.0", "d3-interpolate": "^3.0.0", "d3-sankey": "^0.12.3", "d3-scale": "^4.0.0", "d3-shape": "^3.2.0", "d3-time": "^3.1.0", "d3-time-format": "^4.1.0", "topojson-client": "^3.1.0", "topojson-server": "^3.0.1" } }, "sha512-U0FCPQfa08b3ZOZtqFKyQDKVrpkYAx8eNXBW2pr/L3xxu7CfAodFUz5S8875jrZqfXOepnl7h+IS4HISQ9+NbA=="],
+    "@opendata-ai/openchart-engine": ["@opendata-ai/openchart-engine@10.0.0-rc.2", "", { "dependencies": { "@opendata-ai/openchart-core": "10.0.0-rc.2", "@types/d3-scale": "^4.0.8", "@types/d3-shape": "^3.1.6", "@types/topojson-specification": "^1.0.5", "d3-array": "^3.2.0", "d3-format": "^3.1.2", "d3-geo": "^3.1.0", "d3-interpolate": "^3.0.0", "d3-sankey": "^0.12.3", "d3-scale": "^4.0.0", "d3-shape": "^3.2.0", "d3-time": "^3.1.0", "d3-time-format": "^4.1.0", "topojson-client": "^3.1.0", "topojson-server": "^3.0.1" } }, "sha512-1U1qPg86l2n3JUGo3Cbbu8TNXvlknCK5DUy09V9WneotL/QDsn+8ojSJ6oNXaQPl+INcMDwPpT+G644Sf9ctCg=="],
 
-    "@opendata-ai/openchart-vanilla": ["@opendata-ai/openchart-vanilla@10.0.0-rc.1", "", { "dependencies": { "@floating-ui/dom": "^1.7.6", "@opendata-ai/openchart-core": "10.0.0-rc.1", "@opendata-ai/openchart-engine": "10.0.0-rc.1", "d3-force": "^3.0.0", "d3-force-3d": "^3.0.6", "d3-interpolate": "^3.0.0", "d3-quadtree": "^3.0.1" }, "peerDependencies": { "3d-force-graph": ">=1.80.0", "@cf-wasm/resvg": "^0.4.0", "bidi-js": "^1.1.0", "buffer": "^6.0.3", "fontkit": "^3.0.0", "gifenc": ">=1.0.0", "three": ">=0.179 <1", "three-spritetext": ">=1.9.0", "unicode-properties": "^2.0.2" }, "optionalPeers": ["3d-force-graph", "@cf-wasm/resvg", "bidi-js", "buffer", "fontkit", "gifenc", "three", "three-spritetext", "unicode-properties"] }, "sha512-RJwoG/O4v3kdG2NayLkUYZnjjvOPAL07y8rVc+KQdw1lPp3sAVcWd9o2y4HcHQTy88zeX4GftGttMmhfChXabQ=="],
+    "@opendata-ai/openchart-vanilla": ["@opendata-ai/openchart-vanilla@10.0.0-rc.2", "", { "dependencies": { "@floating-ui/dom": "^1.7.6", "@opendata-ai/openchart-core": "10.0.0-rc.2", "@opendata-ai/openchart-engine": "10.0.0-rc.2", "d3-force": "^3.0.0", "d3-force-3d": "^3.0.6", "d3-interpolate": "^3.0.0", "d3-quadtree": "^3.0.1" }, "peerDependencies": { "3d-force-graph": ">=1.80.0", "@cf-wasm/resvg": "^0.4.0", "bidi-js": "^1.1.0", "buffer": "^6.0.3", "fontkit": "^3.0.0", "gifenc": ">=1.0.0", "three": ">=0.179 <1", "three-spritetext": ">=1.9.0", "unicode-properties": "^2.0.2" }, "optionalPeers": ["3d-force-graph", "@cf-wasm/resvg", "bidi-js", "buffer", "fontkit", "gifenc", "three", "three-spritetext", "unicode-properties"] }, "sha512-N41R4mVcZADpuMz/I5F2OmavemtjD57lrJL3enSkHY2aOgLTCmKb4r6jl1phVJrNw1UDwWMALezATIRGtPfG7Q=="],
 
     "@opendata-ai/openstudio": ["@opendata-ai/openstudio@workspace:apps/api"],
 
