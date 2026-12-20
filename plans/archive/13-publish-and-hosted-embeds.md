@@ -1,6 +1,6 @@
 # 13. Publish and hosted embeds
 
-> **Status:** Implemented on the [delivery branch](deliver-hosted-publishing.md), 20 December 2026. [Plan 28](28-publishing-to-cloudflare.md) defines storage and the optional demo. Restoring a draft from history belongs to plan 15.
+> **Status:** Implemented on the [delivery branch](../deliver-hosted-publishing.md), 20 December 2026. [Plan 28](../28-publishing-to-cloudflare.md) defines storage and the optional demo. Restoring a draft from history belongs to plan 15.
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 2 (a desk can run on it)
@@ -111,7 +111,7 @@ Authors expect one button, a code to copy, and that republishing updates the emb
 - [x] One server render path for every publish, whether it came from the editor, a data refresh or the API
 - [x] Only the columns and rows the chart uses are published (RFC 20), and the Publish card says what ships
 - [x] "Unpublished changes" state in the editor and library; Published and Draft badges
-- [x] Version list with view. Restore is deferred to [15](15-teams-and-collaboration.md).
+- [x] Version list with view. Restore is deferred to [15](../15-teams-and-collaboration.md).
 - [x] Per-chart options: data download, dark mode behavior, hide from search engines
 - [x] Published pages cannot use the editor's session: sandboxed when served from the same hostname, on their own hostname when one is configured
 - [x] Published charts keep the theme they were published with
@@ -155,7 +155,7 @@ Authors expect one button, a code to copy, and that republishing updates the emb
 
 ## Open questions
 
-- [ ] URL shape. Short random ids (`/c/8fK2p/`) are stable and unguessable. Title slugs are readable but change. Recommendation: random id with an optional slug suffix that is ignored for routing.
+- [x] The server assigns a random public ID. The link stays the same when the chart title changes.
 - [ ] Should Publish require all error-level checks to pass, as a workspace setting? Some desks would want that.
 
 ## Handoff

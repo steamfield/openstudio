@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import type { AccountsApi } from '../../accounts/api';
-import { takedownChange } from '../../accounts/takedown';
+import { reviewVersion, takedownChange } from '../../accounts/takedown';
 import { useChartStore } from '../../app/StoreProvider';
 import { libraryFailureDetail } from '../../charts/library-failure';
 import { Button, Dialog, Notice, Working } from '../../ui';
@@ -31,13 +31,12 @@ function useTakedowns(api: AccountsApi, onUnpublished: () => void) {
       try {
         await api.publishing.unpublish(id, summary.version);
       } catch (cause) {
-        const message = takedownChange(cause);
-        if (!message) throw cause;
+        if (!takedownChange(cause)) throw cause;
         const { charts } = await api.publishing.list();
         const latest = charts.find((chart) => chart.chartId === id && chart.published);
         if (latest) {
           setUpdated((rows) => new Map(rows).set(id, { id, title: latest.title, summary: latest }));
-          mark(id, { kind: 'failed', message });
+          mark(id, { kind: 'failed', message: reviewVersion(latest.version) });
           return;
         }
       }

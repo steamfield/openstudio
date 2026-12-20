@@ -6,17 +6,17 @@ A newsroom can run OpenStudio in Docker, invite members, sign in with an organiz
 
 ## What to work on next
 
-Finish verifying the optional demo and object storage before opening the demo to visitors. **Live data is the next product milestone.** It can use the same publishing path as a manual correction.
+Verify the optional public deployment before opening the demo to visitors. **Live data is the next product milestone.** It can use the same publishing path as a manual correction.
 
 | Order | Plan | Next delivery |
 | --- | --- | --- |
-| 1 | [13 · Hosted embeds](13-publish-and-hosted-embeds.md) · [28 · Storage and demo](28-publishing-to-cloudflare.md#phases) | The editor, versioned reader, takedown and member requests are implemented. Finish the demo handoff and operator checks. |
+| 1 | [28 · Storage and demo](28-publishing-to-cloudflare.md#phases) | The editor, versioned reader, takedown and member requests are implemented. Finish the demo handoff and operator checks. |
 | 2 | [14 · Live data](14-live-data.md) | Refresh from a spreadsheet or CSV URL. Keep the last good version online if a refresh fails. |
 | 3 | [22 · Datawrapper import](22-import-from-datawrapper.md) | Import a desk’s existing charts and report which settings need attention. |
 | 4 | [15 · Teams and collaboration](15-teams-and-collaboration.md) | Build sharing permissions, roles, locking and history on the existing library and projects. |
 | 5 | [16 · API, CLI and MCP](16-api-and-automation.md) | Extend the existing local server and MCP tools with the public API, automation CLI and remote publishing workflow. |
 
-Plans 13 and 28 share a [delivery record](deliver-hosted-publishing.md). The [access and account boards](design/mocks/AccountPublishing.dc.html) accompany [Publish](design/mocks/PublishHosted.dc.html). A public rollout needs a hostname and a decision about who pays for public reads.
+[Plan 13](archive/13-publish-and-hosted-embeds.md) and plan 28 share a [delivery record](deliver-hosted-publishing.md). The [access and account boards](design/mocks/AccountPublishing.dc.html) accompany [Publish](design/mocks/PublishHosted.dc.html). A public rollout needs a hostname and a decision about who pays for public reads.
 
 ## Other open work
 
@@ -32,7 +32,7 @@ Phase 3 includes [17 · Stories and scrollytelling](17-stories-and-scrollytellin
 
 ## Recent deliveries
 
-- **20 December, delivery branch** · [Self-hosted accounts](archive/12-self-hosted-server.md) now support optional organization sign-in and SMTP. Passwords and manual links still work without either service.
+- **20 December, delivery branch** · [Self-hosted accounts](archive/12-self-hosted-server.md) now support optional organization sign-in and SMTP. Passwords and manual links still work without either service. [Hosted embeds](archive/13-publish-and-hosted-embeds.md) include version links, correction and takedown.
 
 - **19 December** · [Library and projects](archive/32-library-and-projects/delivery.md) passed browser and Docker acceptance checks. Search, filing, project navigation, bulk actions, Trash and first-run examples are available. Chart and table previews followed in `f4955868`.
 - **17–19 December** · The assistant gained [follow-up fixes](archive/assistant-followups.md), [usage and progress](archive/assistant-usage.md) and [chart review](archive/assistant-chart-review.md). [Social sizes and per-size edits](archive/deliver-social-sizes.md) shipped. The [friction tracker](archive/friction-improvements/README.md#progress-and-next-work) closed all 36 findings.

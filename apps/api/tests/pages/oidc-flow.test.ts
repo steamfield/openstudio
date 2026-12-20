@@ -340,6 +340,23 @@ test('a provider that fails discovery leaves the password form', async () => {
   });
 });
 
+test('a provider that never answers discovery leaves the password form', async () => {
+  const held = Promise.withResolvers<void>();
+  const o = await organization({ provider: { delayDiscovery: held.promise } });
+  try {
+    expect(await refusal(await o.post('/sign-in/oidc'))).toEqual({
+      ...EXPIRED,
+      status: 503,
+      title: 'Your organization&#39;s sign-in isn&#39;t responding',
+      message: `Try again in a few minutes. ${PASSWORD_INSTEAD}`,
+      cookies: [],
+    });
+  } finally {
+    held.resolve();
+  }
+  expect((await o.post('/sign-in/oidc')).status).toBe(303);
+}, 10000);
+
 test('plain HTTP to any origin but the loopback issuer is never contacted', async () => {
   const o = await organization({
     provider: {

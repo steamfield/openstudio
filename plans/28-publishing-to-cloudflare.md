@@ -13,9 +13,9 @@
 
 A signed-in member of a self-hosted OpenStudio presses Publish and gets a stable public link and an embed code, the way Datawrapper's Publish & Embed step works. Republishing corrects every page that embeds the chart.
 
-The server builds the published files itself and writes them through a storage adapter. The adapter is either the server's own disk (the default for any Docker install) or Cloudflare R2. With R2, published charts are served from Cloudflare's edge for free and stay up when the server is down.
+The server builds the reader files and saves them on disk by default. A separate S3-compatible bucket can keep the reader available while the editor is offline. The [hosting guide](../deploy/publishing/README.md) covers direct Docker hosting, generic S3 storage and the Cloudflare R2 shortcut. Cache purge and the [static demo router](../deploy/publishing/demo.md) are independent options.
 
-The public demo becomes one of these installs. It runs on the `prod-local` box behind a Cloudflare Tunnel, in accounts mode, and stays at studio.steamfield.io: the editor's files remain free static assets, and a small Worker sends only the server's paths to the box. Signed out, the editor is today's browser-only editor. Signed in, it uses the demo server's library. Publishing needs an account, which visitors get through a request-access flow that you approve.
+The proposed public demo keeps the static editor and the private accounts server on one origin. Signed-out visitors edit in the browser. Members can copy a browser chart to the server and publish it. A reverse proxy can route member requests to Docker on `prod-local`. The optional Cloudflare setup uses a Worker and Tunnel.
 
 ## Decisions taken (2026-12-11, by the user)
 
@@ -122,7 +122,7 @@ The Publish button. Signed in on a server with publishing on, it publishes. Sign
 - Not email. Requests and invites work through links.
 - Not search-indexed on the demo. The publish host sends `noindex`; a self-hosted desk can turn that off.
 - Not reader analytics, scheduled publishing or private links (RFC 13's Won't list).
-- Not paid infrastructure. The box is already running, and R2, the Tunnel and the cache are free at this size. Every metered limit is guarded by the server and fails closed.
+- No new paid infrastructure by default. The server limits storage and writes. Public reads on an external bucket can still incur charges.
 
 ## Research
 
@@ -143,16 +143,16 @@ Authors expect Datawrapper's loop. Desks expect to choose where published files 
 
 ### Must have (v1)
 
-- [ ] Publish, Republish and Unpublish for members of an accounts-mode server
-- [ ] One server build path: the server builds every published version from the stored project, with `embedDocument`, `shippedData`, `imageSpec`, OpenChart's static PNG renderer and the theme store's fonts
-- [ ] A stable public URL per chart, with numbered versions behind it; embed codes never contain a version
-- [ ] A standalone page with title, description and social image, and embed codes for responsive, iframe and image link
-- [ ] Each version pins its runtime hash, and runtimes are never deleted
-- [ ] A `PublishStorage` adapter with two implementations: the server's disk (default) and S3-compatible storage (R2)
-- [ ] Publish records in SQLite, never in the project file or `ChartMeta`. Republish is conditional on the expected version
-- [ ] "Unpublished changes", plus Published and Draft badges
-- [ ] An admin list of published charts with Unpublish, which purges the cache when R2 and a purge token are configured
-- [ ] A per-member daily publish quota, a server storage cap, and a publishing on/off setting
+- [x] Publish, Republish and Unpublish for members of an accounts-mode server
+- [x] One server build path: the server builds every published version from the stored project, with `embedDocument`, `shippedData`, `imageSpec`, OpenChart's static PNG renderer and the theme store's fonts
+- [x] A stable public URL per chart, with numbered versions behind it; embed codes never contain a version
+- [x] A standalone page with title, description and social image, and embed codes for responsive, iframe and image link
+- [x] Each version pins its runtime hash, and runtimes are never deleted
+- [x] A `PublishStorage` adapter with two implementations: the server's disk (default) and S3-compatible storage (R2)
+- [x] Publish records in SQLite, never in the project file or `ChartMeta`. Republish is conditional on the expected version
+- [x] "Unpublished changes", plus Published and Draft badges
+- [x] An admin list of published charts with Unpublish, which purges the cache when R2 and a purge token are configured
+- [x] A per-member daily publish quota, a server storage cap, and a publishing on/off setting
 - [ ] Request access: the form, the request page, the admin's Requests tab, approve-to-invite, and the signed-out account card
 - [ ] Signed-in or signed-out at runtime: the editor asks the server who it is instead of reading a tag in the page, so one static editor build serves both
 - [ ] "Move to my account" for charts made signed out, in one step on the same origin
@@ -160,7 +160,7 @@ Authors expect Datawrapper's loop. Desks expect to choose where published files 
 
 ### Should have
 
-- [ ] A version list with view links (RFC 13); restoring a version as the working draft follows in RFC 15's history
+- [x] A version list with view links (RFC 13); restoring a version as the working draft follows in RFC 15's history
 - [ ] An oEmbed endpoint
 - [ ] Publishing from the MCP server and the API, through the same build path
 - [ ] An SVG image link
@@ -297,7 +297,7 @@ When a zone token is configured, Unpublish purges every key of the chart through
 
 ### Cost guards
 
-Cloudflare has no spending cap for R2. Budget alerts only notify, and spending limits cover only Workers and Durable Objects. So the server enforces the limits itself and refuses before anything could bill. Only approved members can write, which removes the scripted-flood case the anonymous design had to defend against.
+Cloudflare has no spending cap for R2. Budget alerts only notify, and spending limits cover only Workers and Durable Objects. The server limits uploads, but cannot guarantee a zero bill. Takedowns remain available at the limit. Only approved members can write, which removes the scripted-flood case the anonymous design had to defend against.
 
 | Guard | Default | Protects |
 | --- | --- | --- |
@@ -321,7 +321,7 @@ The only Worker is the router on studio.steamfield.io, which handles members' an
 
 ### The demo deployment
 
-The demo runs on `prod-local` from `deploy/compose.yaml`, in accounts mode:
+For the proposed Cloudflare deployment, run the demo on `prod-local` from `deploy/compose.yaml` in accounts mode. The private test deployment uses disk and has no public tunnel.
 
 - Published files go through the S3 adapter, with R2 keys scoped to one bucket.
 - The Cloudflare purge token is scoped to the zone.

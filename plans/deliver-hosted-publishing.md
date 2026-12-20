@@ -10,7 +10,7 @@ Worktree setup: `bun install --frozen-lockfile`.
 
 ## Spec
 
-Finish [12](archive/technical/12-self-hosted-server.md#phases) and deliver [13](13-publish-and-hosted-embeds.md) through [28](28-publishing-to-cloudflare.md). Preserve the requirements, tests and error table in 28. All setup is opt-in outside accounts mode. The first installation uses an isolated loopback Docker service on prod-local with disk storage. No change to production DNS, public routing, paid infrastructure or external email during tests.
+Finish [12](archive/technical/12-self-hosted-server.md#phases) and deliver [13](archive/13-publish-and-hosted-embeds.md) through [28](28-publishing-to-cloudflare.md). Preserve the requirements, tests and error table in 28. All setup is opt-in outside accounts mode. The first installation uses an isolated loopback Docker service on prod-local with disk storage. No change to production DNS, public routing, paid infrastructure or external email during tests.
 
 - SMTP delivers admin invitations and resets when configured. Link-only installs keep their HTTP contracts. Request approvals never send email.
 - OIDC uses a trusted, operator-configured provider, enabled by an admin. Sign in existing members only, with verified email and durable issuer/subject binding. Keep passwords available. No open registration or SAML.
@@ -89,7 +89,7 @@ Test cases: each lane below names its edge cases. The scaffold pins the public c
 
 #### Lane c brief
 
-- Goal: build reader files and fingerprints with the pure public contract in packages/core/src/published-folder.ts. Read plans/28-publishing-to-cloudflare.md lines 197–297 and plans/13-publish-and-hosted-embeds.md Must have. No I/O. Preserve the defaults of the download, preview and existing snippets exactly.
+- Goal: build reader files and fingerprints with the pure public contract in packages/core/src/published-folder.ts. Read plans/28-publishing-to-cloudflare.md lines 197–297 and plans/archive/13-publish-and-hosted-embeds.md Must have. No I/O. Preserve the defaults of the download, preview and existing snippets exactly.
 - Interface: implement publishedVersion and publishedFingerprint as scaffolded. Add publishedLayout for the public keys. Shared runtime keys runtime/<hash>/<file> stripping any leading runtime/ in manifest paths. Shared bundled fonts fonts/<bundledHash>.woff2. Uploaded font files, fonts CSS, optional CSV and fallback under c/<publicId>/v/<n>/. Also copy fallback.png and embed.js under c/<publicId>/ so stable snippets never contain a version. Stable index.html and numbered page point at numbered assets and the pinned shared runtime. Return files including MIME types and cache class. Use the absolute base given to you. No nested page URL based on the chart title. Include a static unavailablePage(height) with the exact plan message and responsive height reporting, no untrusted executable content.
 - Behavior and entry points: extend embedFolder, use embedDocument, shippedData().getTheData, injected CSV, spec.width or DEFAULT_EMBED_WIDTH. Include escaped title, description, social and noindex metadata, optional demo report link and branding in #openstudio-embed surviving runtime mount and height updates, image fallback with alt and accessible HTML fallback for tables. Avoid inline executable script on public pages. Ensure responsive loader works inside sandbox with opaque origin. Flag loader changes to integrator if needed. Keep publishedFingerprint synchronous and compact over saved reader inputs ignoring incidental metadata, runtime, bundled boundary attachment and preview dimensions. Exclude raw source, assistant and editor state.
 - Invalid inputs and tests: reject unsafe keys, ensure escaping of titles, neutralize font CSS injection, keep CSV off when disabled, private columns and region keys absent, exercise table, map, runtime pinning and changed fingerprints through public functions. Add coverage in published-pages.test.ts. No change to existing tests.
@@ -253,5 +253,7 @@ Demo: request access, approve, sign in, copy a browser chart with fonts, publish
 - Verified disk and an independent S3-compatible server with no Cloudflare settings. After the editor stopped, the bucket served the page and assets. After restart, republishing kept the public address and takedown removed both numbered editions. Forcing a disk URL broke this check.
 
 - Phase 3 review. Accepted both findings. A republish requires a fresh decision in the admin, library and editor. A peer takedown lets the library continue deletion. Require a configured origin secret for loopback peers too, since a local proxy relays external requests. Only health is exempt. All four new browser cases and the loopback test failed before these corrections.
+
+- Review recheck. A peer may publish again between a 404 and the follow-up read. Display the live version returned by the fresh read. The real-server race test failed before the correction. The sign-in test with an unresponsive issuer also failed without the timeout and passed with the five-second limit, including the retry after discovery recovers.
 
 ## Follow-ups

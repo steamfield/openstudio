@@ -4,7 +4,12 @@ import { openStore } from '../../store/open-store';
 import { SAMPLE_TITLE } from '../../test/document-menu';
 import { accountsServer } from '../../test/local-server';
 import { network } from '../../test/network/browser';
-import { refuseRequests, STUDIO_V1 } from '../../test/network/studio-server';
+import {
+  forwardToServer,
+  localRoute,
+  refuseRequests,
+  STUDIO_V1,
+} from '../../test/network/studio-server';
 import { renderStudio } from '../../test/studio';
 import { isLive, publishChart, savePublished } from './publication.test-support';
 
@@ -161,7 +166,7 @@ test('deleting a project into Trash is held while one of its charts is live', as
   expect((await store.projects.list()).map(({ name }) => name)).toEqual(['Housing']);
 });
 
-test.each(['republished', 'unpublished'])(
+test.each(['republished', 'unpublished', 'restored'])(
   'a chart %s during deletion is checked again',
   async (change) => {
     const server = await accountsServer();
@@ -173,8 +178,27 @@ test.each(['republished', 'unpublished'])(
     const takeDown = dialog.getByRole('button', { name: 'Unpublish Household rents' });
     await expect.element(takeDown).toBeVisible();
     const remove = dialog.getByRole('button', { name: 'Delete chart' });
-    if (change === 'republished') {
-      await publishChart(server, 'rents', revision, 1);
+    if (change !== 'republished') {
+      const result = await server.request('/charts/rents/publish?expectedVersion=1', {
+        method: 'DELETE',
+      });
+      expect(result.status).toBe(200);
+    }
+    if (change === 'restored') {
+      network.use(
+        localRoute(
+          'DELETE',
+          (path) => path === `${STUDIO_V1}/charts/rents/publish`,
+          async ({ request }) => {
+            const reply = await forwardToServer(request);
+            if (reply.status === 404) await publishChart(server, 'rents', revision, 1);
+            return reply;
+          },
+        ),
+      );
+    }
+    if (change !== 'unpublished') {
+      if (change === 'republished') await publishChart(server, 'rents', revision, 1);
       await takeDown.click();
       await expect
         .element(
@@ -183,11 +207,6 @@ test.each(['republished', 'unpublished'])(
         .toBeVisible();
       await expect.element(remove).toBeDisabled();
       expect(await isLive(server, 'rents')).toBe(true);
-    } else {
-      const result = await server.request('/charts/rents/publish?expectedVersion=1', {
-        method: 'DELETE',
-      });
-      expect(result.status).toBe(200);
     }
     await takeDown.click();
     await expect.element(remove).toBeEnabled();
