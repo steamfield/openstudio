@@ -1,6 +1,6 @@
 # 13. Publish and hosted embeds
 
-> **Status:** Implemented on the [delivery branch](../deliver-hosted-publishing.md), 20 December 2026. [Plan 28](../28-publishing-to-cloudflare.md) defines storage and the optional demo. Restoring a draft from history belongs to plan 15.
+> **Status:** Implemented in the [local merge](deliver-hosted-publishing.md), 20 December 2026. [Plan 28](../28-publishing-to-cloudflare.md) defines storage and the optional demo. Restoring a draft from history belongs to plan 15.
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 2 (a desk can run on it)

@@ -1,6 +1,6 @@
 # RFC 12 technical design: self-hosted server
 
-> **Status:** Phases 1–5 shipped 8 December 2026 in [eleven delivery phases](../deliver-self-hosted.md). Phase 6 is complete on the [hosted publishing branch](../../deliver-hosted-publishing.md), 20 December 2026.
+> **Status:** Phases 1–5 shipped 8 December 2026 in [eleven delivery phases](../deliver-self-hosted.md). Phase 6 is complete in the [hosted publishing merge](../deliver-hosted-publishing.md), 20 December 2026.
 > **Product plan:** [12 Self-hosted server](../12-self-hosted-server.md)
 > **Design boards:** The five original boards were approved 8 December 2026. The Interface section describes setup, sign-in, members, assistant settings and system administration.
 > **Depends on:** RFC 26 (done: the published image and public URL mode, which this turns into accounts), RFC 16 local mode (done: the server, the file store, the HTTP store), RFC 10 (done: `ThemeStore`), RFC 19 (done: the adapters the proxy reuses). No engine work.

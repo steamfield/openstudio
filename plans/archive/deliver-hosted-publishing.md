@@ -8,9 +8,11 @@ Gate: `bun run gate`. Filtered tests: `bun test apps/api/tests/<path>` and `bun 
 Runner: plain commands and rr for remote verification.
 Worktree setup: `bun install --frozen-lockfile`.
 
+Completed 20 December 2026 in local merge `d3e958df`.
+
 ## Spec
 
-Finish [12](archive/technical/12-self-hosted-server.md#phases) and deliver [13](archive/13-publish-and-hosted-embeds.md) through [28](28-publishing-to-cloudflare.md). Preserve the requirements, tests and error table in 28. All setup is opt-in outside accounts mode. The first installation uses an isolated loopback Docker service on prod-local with disk storage. No change to production DNS, public routing, paid infrastructure or external email during tests.
+Finish [12](technical/12-self-hosted-server.md#phases) and deliver [13](13-publish-and-hosted-embeds.md) through [28](../28-publishing-to-cloudflare.md). Preserve the requirements, tests and error table in 28. All setup is opt-in outside accounts mode. The first installation uses an isolated loopback Docker service on prod-local with disk storage. No change to production DNS, public routing, paid infrastructure or external email during tests.
 
 - SMTP delivers admin invitations and resets when configured. Link-only installs keep their HTTP contracts. Request approvals never send email.
 - OIDC uses a trusted, operator-configured provider, enabled by an admin. Sign in existing members only, with verified email and durable issuer/subject binding. Keep passwords available. No open registration or SAML.
@@ -276,6 +278,8 @@ Demo: request access, approve, sign in, copy a browser chart with fonts, publish
 
 - Linux verification. The concurrent six-shard run failed under load. Twelve affected files passed separately at the original 512 MiB Node heap setting (107 tests). Shard 4 hit its Node heap ceiling and passed all 2,133 tests with a temporary 768 MiB ceiling. The shard 1 rerun passed 160 files before competing with another project's Playwright run. The remaining four files passed in a local Linux container using development React. All cases passed across runs. The concurrent invocation remains red.
 - The direct SSH rerun bypassed runner scheduling. Use the lock-aware retry in docs/testing.md. The shared account crossed its 14 GiB reclaim threshold without hitting its 16 GiB hard limit. No host limits changed. The private application container used about 158 MiB at idle.
+
+- On the private prod-local service, signed in, published a fresh sample, republished it with noindex and checked the reader. Fixed a clipped code selector and verified all three formats in image `0f435efe`. After takedown the stable page showed the unavailable notice and both editions returned 404. A fresh restore verified eight charts and all 60 stored publication files.
 
 ## Follow-ups
 

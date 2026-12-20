@@ -16,8 +16,8 @@ These records describe what shipped and how it was checked. Earlier proposals, e
 | [08 · Maps](08-maps.md) | [RFC 08](technical/08-maps.md) | [Choropleth and symbol maps](deliver-maps.md) |
 | [09 · Tables](09-tables.md) | In the sprint | [Tables](sprint-tables.md) |
 | [10 · Themes and branding](10-themes-and-branding.md) | [RFC 10](technical/10-themes-and-branding.md) | [Themes, locale and dark mode](sprint-themes.md) |
-| [12 · Self-hosted server](12-self-hosted-server.md) | [RFC 12](technical/12-self-hosted-server.md) | [Accounts, backups and assistant proxy](deliver-self-hosted.md) and [OIDC and SMTP](../deliver-hosted-publishing.md) |
-| [13 · Hosted embeds](13-publish-and-hosted-embeds.md) | [Storage and demo](../28-publishing-to-cloudflare.md) | [Publishing and corrections](../deliver-hosted-publishing.md) |
+| [12 · Self-hosted server](12-self-hosted-server.md) | [RFC 12](technical/12-self-hosted-server.md) | [Accounts, backups and assistant proxy](deliver-self-hosted.md) and [OIDC and SMTP](deliver-hosted-publishing.md) |
+| [13 · Hosted embeds](13-publish-and-hosted-embeds.md) | [Storage and demo](../28-publishing-to-cloudflare.md) | [Publishing and corrections](deliver-hosted-publishing.md) |
 | [19 · Assistant](19-ai-assistant.md) | [RFC 19](technical/19-ai-assistant.md) | [Initial release](sprint-assistant.md), [follow-ups](assistant-followups.md), [usage](assistant-usage.md) and [chart review](assistant-chart-review.md) |
 | [24 · OpenData discovery](24-opendata-data-discovery.md) | In the product plan | [Discovery](deliver-opendata-discovery.md) and [new chart](sprint-new-chart.md) |
 | [25 · Derived data](25-derived-data.md) | [RFC 25](technical/25-derived-data.md) | [Derived data](deliver-derived-data.md) |

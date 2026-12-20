@@ -1,6 +1,6 @@
 # OpenStudio roadmap
 
-Updated 20 December 2026 on the [hosted publishing branch](deliver-hosted-publishing.md). [Completed plans and delivery records](archive/README.md) · [Original roadmap and research](archive/roadmap-2026-12-19.md)
+Updated 20 December 2026 in the [hosted publishing merge](archive/deliver-hosted-publishing.md). [Completed plans and delivery records](archive/README.md) · [Original roadmap and research](archive/roadmap-2026-12-19.md)
 
 A newsroom can run OpenStudio in Docker, invite members, sign in with an organization and publish a chart at a stable address. Corrections keep the same embed code. The default installation serves reader files from disk. No cloud account is required.
 
@@ -16,7 +16,7 @@ Verify the optional public deployment before opening the demo to visitors. **Liv
 | 4 | [15 · Teams and collaboration](15-teams-and-collaboration.md) | Build sharing permissions, roles, locking and history on the existing library and projects. |
 | 5 | [16 · API, CLI and MCP](16-api-and-automation.md) | Extend the existing local server and MCP tools with the public API, automation CLI and remote publishing workflow. |
 
-[Plan 13](archive/13-publish-and-hosted-embeds.md) and plan 28 share a [delivery record](deliver-hosted-publishing.md). The [access and account boards](design/mocks/AccountPublishing.dc.html) accompany [Publish](design/mocks/PublishHosted.dc.html). A public rollout needs a hostname and a decision about who pays for public reads.
+[Plan 13](archive/13-publish-and-hosted-embeds.md) and plan 28 share a [delivery record](archive/deliver-hosted-publishing.md). The [access and account boards](design/mocks/AccountPublishing.dc.html) accompany [Publish](design/mocks/PublishHosted.dc.html). A public rollout needs a hostname and a decision about who pays for public reads.
 
 ## Other open work
 
@@ -32,7 +32,7 @@ Phase 3 includes [17 · Stories and scrollytelling](17-stories-and-scrollytellin
 
 ## Recent deliveries
 
-- **20 December, delivery branch** · [Self-hosted accounts](archive/12-self-hosted-server.md) now support optional organization sign-in and SMTP. Passwords and manual links still work without either service. [Hosted embeds](archive/13-publish-and-hosted-embeds.md) include version links, correction and takedown.
+- **20 December, local main** · [Self-hosted accounts](archive/12-self-hosted-server.md) now support optional organization sign-in and SMTP. Passwords and manual links still work without either service. [Hosted embeds](archive/13-publish-and-hosted-embeds.md) include version links, correction and takedown.
 
 - **19 December** · [Library and projects](archive/32-library-and-projects/delivery.md) passed browser and Docker acceptance checks. Search, filing, project navigation, bulk actions, Trash and first-run examples are available. Chart and table previews followed in `f4955868`.
 - **17–19 December** · The assistant gained [follow-up fixes](archive/assistant-followups.md), [usage and progress](archive/assistant-usage.md) and [chart review](archive/assistant-chart-review.md). [Social sizes and per-size edits](archive/deliver-social-sizes.md) shipped. The [friction tracker](archive/friction-improvements/README.md#progress-and-next-work) closed all 36 findings.

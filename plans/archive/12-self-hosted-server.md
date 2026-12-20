@@ -1,6 +1,6 @@
 # 12. Self-hosted server
 
-> **Status:** Complete on the hosted publishing branch, 20 December 2026. [Accounts and backups](deliver-self-hosted.md) covered phases 1–5. [Organization sign-in and email](../deliver-hosted-publishing.md) complete phase 6.
+> **Status:** Complete on local main, 20 December 2026. [Accounts and backups](deliver-self-hosted.md) covered phases 1–5. [Organization sign-in and email](deliver-hosted-publishing.md) complete phase 6.
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 2 (a desk can run on it)

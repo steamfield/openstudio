@@ -1,6 +1,6 @@
 # 28. Publishing to Cloudflare, and the public demo on a self-hosted server
 
-> **Status:** [Private deployment tested](deliver-hosted-publishing.md), 20 December 2026. Disk is the default. Any compatible path-style S3 service can store files. Cloudflare R2, cache purge and the demo Worker are separate options. The public rollout is pending.
+> **Status:** [Private deployment tested](archive/deliver-hosted-publishing.md), 20 December 2026. Disk is the default. Any compatible path-style S3 service can store files. Cloudflare R2, cache purge and the demo Worker are separate options. The public rollout is pending.
 > **Author:** Riley Hilliard
 > **Date:** 2026-12-11
 > **Phase:** 2 (a desk can run on it)
