@@ -16,7 +16,7 @@ export class PublicationStorageError extends Error {
   override name = 'PublicationStorageError';
 }
 
-/** Server-only settings for one bucket and, optionally, the zone that serves it. */
+/** Server-only settings for one path-style S3 bucket. */
 export interface BucketSettings {
   endpoint: string;
   region: string;

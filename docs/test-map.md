@@ -224,5 +224,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | Folder | Covers |
 | --- | --- |
 | `e2e` | Playwright against the built editor: journeys and browser boundaries (accounts, assistant, backup, embed, library, local mode, maps, themes, two tabs, uploads). Helpers in `e2e/support`. |
+| `deploy/edge` | The optional demo router, including missing secrets and origin forwarding. |
+| `deploy/publishing` | A real S3-compatible service on loopback, through the storage contract and server lifecycle. |
 | `scripts` | The deploy assembly, the Vitest duration sequencer, the timing report and this layout check. |
 | `.claude/hooks` | The guard that asks before a branch switch in the primary checkout. |

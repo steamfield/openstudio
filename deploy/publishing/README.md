@@ -116,7 +116,8 @@ serve from disk.
 
 Run `bash deploy/publishing/check-storage.sh` with Bun and Node installed. The script
 installs a pinned S3 test server in a temporary directory and runs the same contract
-as the disk adapter on loopback. It never reads a real bucket. The normal server suite
+as the disk adapter on loopback. It checks that the reader works while the editor is down,
+then republishes and takes both versions down after a restart. The normal server suite
 also checks request signatures, metadata, refusal handling and timeouts.
 
 For a shared public demo, see the [optional routing and operations guide](demo.md).

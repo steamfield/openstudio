@@ -162,16 +162,17 @@ Test cases: exercise the real server and app. The following briefs supplement re
 - Done when: bun test apps/api/tests/accounts/r2.test.ts apps/api/tests/accounts/object-storage.test.ts apps/api/tests/accounts/cache-purge.test.ts and bun run typecheck pass.
 
 ### Phase 4: Connect the static demo and transfer a browser chart
+Scaffold: 0098b9c0fb453bbfe439b7890f31ae22996b24c2
 
 Depends on: phase 3
 Demo: request access, approve, sign in, copy a browser chart with fonts, publish and sign out. Probe the isolated Docker service from prod-local.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/store/, apps/web/src/charts/, apps/web/src/themes/theme-events.ts, apps/web/src/app/, apps/web/src/editor/EditorNotice.tsx, apps/web/src/editor/autosave.ts, apps/web/src/editor/EditorProvider.tsx, apps/web/src/test/chart-lock.ts | store/server-tag.ts | apps/web/src/store/demo.browser.test.tsx | opus | pending | | Switch libraries without mixing them |
-| b | M | apps/web/src/library/, apps/web/src/themes/transfer.ts | charts/library-actions.ts | apps/web/src/library/demo-transfer.browser.test.tsx | opus | pending | | A member can copy a local chart with fonts |
-| c | M | apps/web/src/admin/, apps/web/src/accounts/api.ts, apps/web/src/editor/TopBar.tsx, apps/web/src/editor/TopBar-demo.browser.test.tsx, apps/web/src/steps/publish/ | admin/MembersPage.tsx | apps/web/src/admin/requests.browser.test.tsx | opus | pending | | Signed-out card and Requests work |
-| d | M | deploy/edge/, wrangler.jsonc, apps/site/e2e/, apps/site/playwright.routes.config.ts | apps/api/src/guards.ts | deploy/edge/router.test.ts | opus | pending | | Only server routes reach the protected origin |
+| a | M | apps/web/src/store/, apps/web/src/charts/, apps/web/src/themes/theme-events.ts, apps/web/src/app/, apps/web/src/editor/EditorNotice.tsx, apps/web/src/editor/autosave.ts, apps/web/src/editor/EditorProvider.tsx, apps/web/src/test/chart-lock.ts | store/server-tag.ts | apps/web/src/store/demo.browser.test.tsx | opus | running | deliver/hosted-publishing-4a | Switch libraries without mixing them |
+| b | M | apps/web/src/library/, apps/web/src/themes/transfer.ts | charts/library-actions.ts | apps/web/src/library/demo-transfer.browser.test.tsx | opus | running | deliver/hosted-publishing-4b | A member can copy a local chart with fonts |
+| c | M | apps/web/src/admin/, apps/web/src/accounts/api.ts, apps/web/src/editor/TopBar.tsx, apps/web/src/editor/TopBar-demo.browser.test.tsx, apps/web/src/steps/publish/ | admin/MembersPage.tsx | apps/web/src/admin/requests.browser.test.tsx | opus | running | deliver/hosted-publishing-4c | Signed-out card and Requests work |
+| d | M | deploy/edge/, wrangler.jsonc, apps/site/e2e/, apps/site/playwright.routes.config.ts | apps/api/src/guards.ts | deploy/edge/router.test.ts | opus | running | deliver/hosted-publishing-4d | Only server routes reach the protected origin |
 
 #### Lane a brief
 
@@ -248,5 +249,7 @@ Demo: request access, approve, sign in, copy a browser chart with fonts, publish
 
 - The built-editor article test exposed a second asset root spelling on macOS. Resolve the embed root before the containment check, like the editor route. Chromium now checks two widths and the opaque origin. Relaxing the sandbox failed the origin assertion.
 - Operator requirement, 20 December. Cloudflare is optional. Keep ordinary accounts installs on disk. Use S3-compatible endpoint, bucket, region and credentials for remote files with an R2 account shortcut. Separate cache invalidation from storage. The static demo router is not part of any ordinary installation.
+
+- Verified disk and an independent S3-compatible server with no Cloudflare settings. After the editor stopped, the bucket served the page and assets. After restart, republishing kept the public address and takedown removed both numbered editions. Forcing a disk URL broke this check.
 
 ## Follow-ups

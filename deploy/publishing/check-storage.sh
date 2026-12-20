@@ -17,8 +17,8 @@ const server = new S3rver({
 async function check() {
   const { port } = await server.run();
   try {
-    const test = spawn('bun', ['test', 'bucket.test.ts'], {
-      stdio: 'inherit', env: { ...process.env, TEST_PORT: String(port) },
+    const test = spawn('bun', ['test', process.env.STUDIO_ROOT + '/deploy/publishing/bucket.test.ts'], {
+      cwd: process.env.STUDIO_ROOT, stdio: 'inherit', env: { ...process.env, TEST_PORT: String(port) },
     });
     process.exitCode = await new Promise((resolve, reject) => {
       test.on('error', reject);
@@ -30,12 +30,4 @@ async function check() {
 }
 check().catch(error => { console.error(error); process.exitCode = 1; });
 SERVER
-cat > bucket.test.ts <<'TEST'
-const { describePublishStorage } = await import(process.env.STUDIO_ROOT + '/apps/api/tests/accounts/publish-storage-contract.ts');
-const { s3Publications } = await import(process.env.STUDIO_ROOT + '/apps/api/src/publish/s3.ts');
-describePublishStorage(async () => s3Publications({
-  endpoint: 'http://127.0.0.1:' + process.env.TEST_PORT, region: 'us-east-1',
-  bucket: 'reader', accessKeyId: 'S3RVER', secretAccessKey: 'S3RVER',
-}));
-TEST
 STUDIO_ROOT="$root" node start.cjs
