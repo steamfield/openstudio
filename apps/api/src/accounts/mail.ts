@@ -1,7 +1,7 @@
 /** Delivers one-time links only through the operator's configured SMTP relay. */
 import { createTransport } from 'nodemailer';
-import { mailbox, type SmtpSettings } from '../cli/mail';
 import type { Logger } from '../logging';
+import { mailbox, type SmtpSettings } from './mail-settings';
 
 /** The address and expiration come from a committed invitation or reset. */
 export interface LinkMessage {

@@ -3,9 +3,10 @@
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
+import type { SmtpSettings } from '../accounts/mail-settings';
 import { LOG_LEVELS, type LogLevel } from '../logging';
 import { type PublicSite, PublicUrlError, parsePublicUrl } from '../public-url';
-import { type SmtpSettings, smtpSettings } from './mail';
+import { smtpSettings } from './mail';
 
 /** The validated settings for one local command. */
 export interface LocalArgs {

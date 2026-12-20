@@ -48,10 +48,12 @@ it('a failed reset email still ends access and returns a usable link for the cor
   expect(await f.deps.sessions.resolve(new Headers({ cookie: browser.cookie }))).toBeNull();
 });
 
-it('invalid or unauthorized invitations never reach the transport', async () => {
+it('invalid or unauthorized invitations and resets never reach the transport', async () => {
   const send = (email: string) => f.request('/admin/invites', 'POST', { email, role: 'member' });
   expect((await send('broken')).status).toBe(400);
+  expect((await f.request('/admin/members/missing/reset', 'POST')).status).toBe(404);
   f.actAs(await addMember(f.deps, { name: 'Bea', email: 'bea@example.org' }));
+  expect((await f.request(`/admin/members/${f.admin.id}/reset`, 'POST')).status).toBe(403);
   expect((await send('sam@example.org')).status).toBe(403);
   expect(outbox).toEqual([]);
 });

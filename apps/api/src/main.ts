@@ -180,7 +180,9 @@ async function main(
     await rm(backupKeyPath(args.folder), { force: true });
     const folder = await realpath(args.folder);
     logs = await openLogFiles(folder, { level: args.logLevel ?? 'info', now: Date.now });
-    const secrets: string[] = args.accounts ? [args.accounts.secret] : [];
+    const secrets = [args.accounts?.secret, args.accounts?.smtp?.auth?.pass].filter(
+      (value): value is string => Boolean(value),
+    );
     const logger = processLogger(logs, secrets);
     failureLogs = logs;
     failureLogger = logger;

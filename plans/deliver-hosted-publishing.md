@@ -114,4 +114,6 @@ Demo: request access, approve, sign in, copy a browser chart with fonts, publish
 - Lane 1 review. Added a real STARTTLS refusal and bad-recipient test, verified red and green. Reset success now names the address. The failure log allows only fixed reason codes. The result dialog retains the original link-only copy. Before submission the forms explain both possibilities because the server only reports delivery status after creating a link. The scaffold installed openid-client for the next phase.
 - Verified successful and refused delivery with a local TLS relay. Verified a loopback-only accounts container on prod-local. The local gate hit the existing disk warning at 91% use. Run the distributed gate for clean disk-space conditions.
 
+- Phase 1 integration. Fixed the two gate failures. Retained the expiry sentence in its own paragraph and included the SMTP parser in the configuration reference check. Addressed all four phase findings. Whole-app tests now create real reset and invite links, exercise an unreachable relay and add only the success field on the real HTTP response. Dropping the invitation delivery or naming the wrong reset recipient failed them. The route test catches unauthorized and missing reset targets, the process logger also redacts the relay password, and mailbox rules belong to accounts.
+
 ## Follow-ups
