@@ -188,7 +188,7 @@ export async function embedAsset(source: AssetSource, name: string): Promise<Uin
     if (!response.ok) throw new Error('Missing development embed asset.');
     return new Uint8Array(await response.arrayBuffer());
   }
-  const file = 'dir' in source ? await safeFile(source.dir, path) : undefined;
+  const file = 'dir' in source ? await safeFile(await realpath(source.dir), path) : undefined;
   const bytes = 'embedded' in source ? source.embedded.get(path) : file && (await readFile(file));
   if (!bytes) throw new Error('Missing embed asset.');
   return bytes;
