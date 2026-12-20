@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Vitest as CI runs it (.github/workflows/ci.yml): six shards at two workers each.
-# The shards run at once, so a many-core host such as the rr Linux box gives each
-# one roughly a CI runner's share of the CPU instead of running them one by one.
-# Prints each failing shard's log and exits non-zero if any shard failed.
+# Keep CI's duration split and two workers per shard. Three slots share one host.
+# Recycle the Vitest server between the editor browser tests and the other projects.
 set -u
 shards=6
+slots=3
 logs=$(mktemp -d)
 trap 'kill 0 2>/dev/null' INT TERM
 trap 'rm -rf "$logs"' EXIT
@@ -38,28 +37,41 @@ JS
   ) || exit $?
   mapfile -t cpu_sets <<< "$shard_cpu_sets"
 fi
-for shard in $(seq 1 "$shards"); do
-  react_dev=''
-  if [ "$shard" -eq 1 ]; then react_dev=1; fi
-  # A non-empty fallback also works under macOS's Bash 3 with `set -u`.
-  runner=(env)
-  if [ "${#cpu_sets[@]}" -gt 0 ]; then
-    runner=(taskset --cpu-list "${cpu_sets[$((shard - 1))]}")
-  fi
-  # Six Vite module graphs share the rr host's 14 GiB memory soft limit. Collect each Node
-  # heap before the host starts reclaiming memory from every shard's browser at once.
-  MALLOC_ARENA_MAX=2 NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=512" VITEST_REACT_DEV="$react_dev" "${runner[@]}" bun run test --shard="$shard/$shards" --maxWorkers=2 >"$logs/$shard.log" 2>&1 &
+export MALLOC_ARENA_MAX=2
+export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=512"
+
+run_slot() {
+  local slot=$1 shard pass failed=0
+  export OPENSTUDIO_VITEST_SLOT="$slot"
+  for ((shard=slot; shard<=shards; shard+=slots)); do
+    export VITEST_REACT_DEV=''
+    if [ "$shard" -eq 1 ]; then export VITEST_REACT_DEV=1; fi
+    # A non-empty fallback also works under macOS's Bash 3 with `set -u`.
+    runner=(env)
+    if [ "${#cpu_sets[@]}" -gt 0 ]; then
+      runner=(taskset --cpu-list "${cpu_sets[$((shard - 1))]}")
+    fi
+    for pass in editor rest; do
+      log="$logs/$shard-$pass.log"
+      if OPENSTUDIO_VITEST_PASS="$pass" "${runner[@]}" bun run test --shard="$shard/$shards" --maxWorkers=2 >"$log" 2>&1; then
+        echo "shard $shard/$shards $pass passed: $(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E '^ *Tests ' | tail -1 | tr -s ' ')"
+      else
+        failed=1
+        echo "shard $shard/$shards $pass failed:"
+        cat "$log"
+      fi
+    done
+  done
+  return "$failed"
+}
+
+for ((slot=1; slot<=slots; slot++)); do
+  run_slot "$slot" &
   pids+=("$!")
 done
 
 status=0
-for shard in $(seq 1 "$shards"); do
-  if wait "${pids[$((shard - 1))]}"; then
-    echo "shard $shard/$shards passed: $(sed 's/\x1b\[[0-9;]*m//g' "$logs/$shard.log" | grep -E '^ *Tests ' | tail -1 | tr -s ' ')"
-  else
-    status=1
-    echo "shard $shard/$shards failed:"
-    cat "$logs/$shard.log"
-  fi
+for pid in "${pids[@]}"; do
+  wait "$pid" || status=1
 done
 exit "$status"

@@ -4,8 +4,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { durationsFromReports, parseReport } from './refresh-vitest-durations';
+import { browserCacheDir } from './vitest-browser-memory';
 import {
   DURATIONS_PATH,
+  filesForPass,
   loadDurations,
   partitionByDuration,
   type RecordedDurations,
@@ -39,6 +41,60 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(scratch, { recursive: true, force: true });
+});
+
+describe('shared runner cache directories', () => {
+  const original = process.env.OPENSTUDIO_VITEST_SLOT;
+  afterEach(() => {
+    if (original === undefined) delete process.env.OPENSTUDIO_VITEST_SLOT;
+    else process.env.OPENSTUDIO_VITEST_SLOT = original;
+  });
+
+  test('concurrent slots keep distinct caches under the project’s usual directory', () => {
+    delete process.env.OPENSTUDIO_VITEST_SLOT;
+    expect(browserCacheDir()).toBe('node_modules/.vite');
+    expect(browserCacheDir('.vite/react-production')).toBe('.vite/react-production');
+    process.env.OPENSTUDIO_VITEST_SLOT = '1';
+    expect(browserCacheDir()).toBe('node_modules/.vite/slot-1');
+    process.env.OPENSTUDIO_VITEST_SLOT = '2';
+    expect(browserCacheDir()).toBe('node_modules/.vite/slot-2');
+    expect(browserCacheDir('.vite/react-production')).toBe('.vite/react-production/slot-2');
+  });
+
+  test('a slot cannot supply a path', () => {
+    process.env.OPENSTUDIO_VITEST_SLOT = '1/../../other';
+    expect(() => browserCacheDir()).toThrow('Invalid Vitest runner slot.');
+  });
+});
+
+test('the two runner passes cover exactly the selected shard, preserving order', () => {
+  const files = [
+    spec('web-node', 'apps/web/src/first.test.ts'),
+    spec('web-browser (chromium)', 'apps/web/src/page.browser.test.tsx'),
+    spec('site-browser (chromium)', 'apps/site/src/home.browser.test.tsx'),
+    spec('web-browser (chromium)', 'apps/web/src/edit.browser.test.tsx'),
+  ];
+  expect(
+    labels([
+      filesForPass(files, 'editor'),
+      filesForPass(files, 'rest'),
+      filesForPass(files, undefined),
+    ]),
+  ).toEqual([
+    [
+      'web-browser (chromium) apps/web/src/page.browser.test.tsx',
+      'web-browser (chromium) apps/web/src/edit.browser.test.tsx',
+    ],
+    [
+      'web-node apps/web/src/first.test.ts',
+      'site-browser (chromium) apps/site/src/home.browser.test.tsx',
+    ],
+    labels([files])[0],
+  ]);
+});
+
+test('a misspelled pass fails instead of silently skipping a group', () => {
+  expect(() => filesForPass([], 'editro')).toThrow('Unknown Vitest pass: editro');
 });
 
 describe('partitionByDuration', () => {

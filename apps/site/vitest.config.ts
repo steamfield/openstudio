@@ -3,7 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { playwright } from '@vitest/browser-playwright';
 import { getViteConfig } from 'astro/config';
 import { defineProject } from 'vitest/config';
-import { browserMemoryCommands } from '../../scripts/vitest-browser-memory';
+import { browserCacheDir, browserMemoryCommands } from '../../scripts/vitest-browser-memory';
 
 /**
  * Browser tests that hold or fail a module request through the page's DevTools session. Files
@@ -28,6 +28,7 @@ function browserProject(
 ) {
   return defineProject({
     root: import.meta.dirname,
+    cacheDir: browserCacheDir(),
     // Pre-bundled up front, so Vite doesn't find them mid-run, re-optimize and reload the page under a test.
     optimizeDeps: {
       include: [
@@ -58,7 +59,7 @@ function browserProject(
       browser: {
         commands: browserMemoryCommands,
         enabled: true,
-        // Match the editor's renderer budget when all six CI shards share the Linux host.
+        // Match the editor's renderer budget when shards share the Linux host.
         provider: playwright({
           actionTimeout: 5_000,
           launchOptions: { args: ['--js-flags=--max-old-space-size=512'] },

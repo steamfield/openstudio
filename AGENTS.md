@@ -21,7 +21,7 @@ Work whose goal is how something looks or feels (landing demos, docs walkthrough
 | `bun run typecheck` | `tsc --noEmit`, then `tsc -p apps/api --noEmit` |
 | `bun run test` | Every Vitest project |
 | `bun run test -- <path>` | One test file; `--project web-browser` (or core, geography, mount, embed, library, web-node) for one project |
-| `rr vitest-ci` | Vitest as CI runs it (six shards at two workers), all six at once on the Linux rr host; `scripts/vitest-ci-shards.sh` runs the same anywhere |
+| `rr vitest-ci` | CI’s six Vitest shards, three at a time with two workers each on Linux. `scripts/vitest-ci-shards.sh` runs the same split locally |
 | `bun run test:server` | `bun test` over `apps/api` (never Vitest), without the release and Docker suites |
 | `bun run test:embed-build` | `bun test` over `packages/embed/test`: builds the embed folder and checks its manifest, hashes and gzip budgets; in the gate |
 | `bun run report:timings` | Measures the store-list and data-grid timings and prints them; reports, never fails on a number |

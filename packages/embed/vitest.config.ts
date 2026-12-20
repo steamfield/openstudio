@@ -1,7 +1,9 @@
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
+import { browserCacheDir } from '../../scripts/vitest-browser-memory';
 
 export default defineConfig({
+  cacheDir: browserCacheDir(),
   root: import.meta.dirname,
   test: {
     name: 'embed',

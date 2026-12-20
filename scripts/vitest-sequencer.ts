@@ -174,10 +174,21 @@ function compareStableKey<S extends ShardableSpec>(a: WeightedSpec<S>, b: Weight
 }
 
 /**
+ * Selects one process's files after the CI split, so the two passes reproduce the same shard.
+ * @throws {Error} When the runner requests an unknown pass.
+ */
+export function filesForPass<S extends ShardableSpec>(files: S[], pass: string | undefined): S[] {
+  if (pass === undefined) return files;
+  if (pass !== 'editor' && pass !== 'rest') throw new Error(`Unknown Vitest pass: ${pass}`);
+  const editor = pass === 'editor';
+  return files.filter((file) => (file.project.name === 'web-browser (chromium)') === editor);
+}
+
+/**
  * Vitest's sequencer with duration-balanced shards. Set it as `test.sequence.sequencer` in the
  * root config; `sort()` is `BaseSequencer`'s.
  *
- * @throws {Error} From `shard()` when the durations file exists but is unreadable or malformed.
+ * @throws {Error} From `shard()` for unreadable or malformed durations or an unknown runner pass.
  */
 export class DurationSequencer extends BaseSequencer {
   override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
@@ -185,6 +196,6 @@ export class DurationSequencer extends BaseSequencer {
     // Vitest calls shard() only with --shard set; without it every file runs.
     if (!shard) return files;
     const shards = partitionByDuration(files, loadDurations(DURATIONS_PATH), root, shard.count);
-    return shards[shard.index - 1];
+    return filesForPass(shards[shard.index - 1], process.env.OPENSTUDIO_VITEST_PASS);
   }
 }

@@ -3,7 +3,7 @@ import { playwright } from '@vitest/browser-playwright';
 import type { UserConfig } from 'vite';
 import { defineConfig, defineProject, mergeConfig } from 'vitest/config';
 import type { BrowserCommand } from 'vitest/node';
-import { browserMemoryCommands } from '../../scripts/vitest-browser-memory';
+import { browserCacheDir, browserMemoryCommands } from '../../scripts/vitest-browser-memory';
 import { localServerCommands, localServerProxy } from './src/test/local-server-commands';
 import vite from './vite.config';
 
@@ -21,9 +21,10 @@ const PRODUCTION_NODE_ENV = { 'process.env.NODE_ENV': JSON.stringify('production
 function reactBuild(environment: NodeJS.ProcessEnv): UserConfig {
   // Each mode prebundles React differently, so each keeps its own optimizer cache; one shared
   // cache would be rebuilt on every switch, and two runs in different modes would overwrite it.
-  if (environment[REACT_DEV_VARIABLE] === '1') return { cacheDir: '.vite/react-development' };
+  if (environment[REACT_DEV_VARIABLE] === '1')
+    return { cacheDir: browserCacheDir('.vite/react-development') };
   return {
-    cacheDir: '.vite/react-production',
+    cacheDir: browserCacheDir('.vite/react-production'),
     // Source modules and prebundled dependencies each read NODE_ENV through their own define,
     // and Vite picks the JSX dev runtime from its mode, which Vitest keeps at "test".
     define: PRODUCTION_NODE_ENV,
