@@ -267,6 +267,9 @@ Demo: request access, approve, sign in, copy a browser chart with fonts, publish
 - Rejected the claim that a failed change check displays only Published. PublicationStatus already adds “changes not checked”. A new browser test failed when the suffix was removed.
 - Final reader review. Verify forced dark PNG output and footer position during playback. Report unknown font families by name. Share the saved width rule across server, reader and download. Strengthen the invalid ID test and HTTP request and response checks. The new assertions caught the corresponding mutations.
 
+- Fix review confirmed the reviewed changes and found two more issues. A damaged upload no longer blocks publication if a later theme or a bundled font supplies the family. The fallback test failed before this correction. Removed the test-only edition size option. Real saved chart and map fixtures now expand past 50 MB in the reader. Both HTTP tests failed when the limit was doubled.
+- Private deployment exercise. A browser with no session made no profile requests. A second session approved the visitor, who claimed an invitation, copied a browser chart, published, signed out and reopened the original. Sign in from that chart opened the member library. The separate self-hosted Docker trial covered a correction, a cross-origin embed, a takedown and a restore from a live backup.
+
 ## Follow-ups
 
 - Before inviting public traffic, choose a hostname and storage budget, then verify the live proxy, cache, purge and usage. The private trial used Docker over SSH, a local Worker and an independent S3 test server. Do the five-person publishing exercise in plan 28.

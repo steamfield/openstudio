@@ -12,8 +12,6 @@ export interface ReaderBuild extends Omit<RenderInputs, 'runtime'> {
   assets: AssetSource;
   base: string;
   reportUrl?: string;
-  /** Maximum bytes for one numbered edition, excluding shared files. */
-  maxVersionBytes?: number;
 }
 
 /** Load the build on demand so a server with no publish traffic never reads the runtime.
@@ -52,7 +50,7 @@ export async function buildPublication(
       (sum, file) => sum + (file.cache === 'version' ? sizeOf(file) : 0),
       0,
     );
-    if (total > (source.maxVersionBytes ?? 50_000_000))
+    if (total > 50_000_000)
       throw new PublishRefusedError(
         'publish_size',
         project.geography

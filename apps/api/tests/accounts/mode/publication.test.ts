@@ -120,9 +120,12 @@ test('admin switch and malformed preconditions stop publication before rendering
 test.each(['chart', 'map'])(
   'refuses a %s beyond its edition size limit before uploading',
   async (kind) => {
-    f.reader.maxVersionBytes = 1;
     const project =
       kind === 'map' ? chartProject('choropleth', { seed: 3, geography: 'us-states' }) : f.project;
+    // This fits in a saved project. The reader includes the description in its metadata,
+    // fallback and inline document, pushing the numbered edition past 50 MB.
+    delete project.spec.chrome?.subtitle;
+    project.spec.a11y = { description: 'A'.repeat(10_100_000) };
     const saved = await f.store.put({ meta: f.meta, body: serializeProject(project) });
     const response = await f.publish(0, saved.revision);
     const { error } = await response.json();

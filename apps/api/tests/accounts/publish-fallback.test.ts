@@ -188,6 +188,19 @@ test('an uploaded face whose file is gone refuses the publish instead of changin
   expect((refused as ThemeAssetMissingError).assetIds).toEqual([assetId]);
 });
 
+test('a missing replacement file still allows the bundled family to publish', async () => {
+  const { store, assetId } = await storeWithUpload('Roboto', 'Lora-Variable.woff2');
+  const lost: ThemeStore = {
+    ...store,
+    getAsset: async (id) => (id === assetId ? null : store.getAsset(id)),
+  };
+  const built = await publish(chartIn('Roboto'), lost);
+  expect(faces(built.fonts).map(({ family, bundledHash }) => [family, bundledHash])).toEqual([
+    ['Inter', INTER_HASH],
+    ['Roboto', sha256(await fontFile('Roboto-Variable.woff2'))],
+  ]);
+});
+
 test('a family no stored theme has and none bundled refuses the publish', async () => {
   const refused = await publish(chartIn('Herald Sans')).catch((error: unknown) => error);
   expect(refused).toMatchObject({

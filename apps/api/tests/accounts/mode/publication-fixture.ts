@@ -117,7 +117,6 @@ export async function fixture() {
     store,
     project,
     readerGet,
-    reader,
     limits,
     logs,
     embedded,

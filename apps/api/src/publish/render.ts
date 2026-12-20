@@ -62,12 +62,13 @@ export async function renderPublish(
     reserved: RESERVED_UPLOAD_FAMILIES,
     bundled: inputs.bundled.map(({ family }) => family),
   });
-  if (uploaded.missingAssets.length) throw new ThemeAssetMissingError(uploaded.missingAssets);
-  if (uploaded.missingFamilies.length)
+  if (uploaded.missingFamilies.length) {
+    if (uploaded.missingAssets.length) throw new ThemeAssetMissingError(uploaded.missingAssets);
     throw new PublishRefusedError(
       'publish_render',
       `The server has no font for ${uploaded.missingFamilies.join(', ')}. Upload the font or choose another family before publishing.`,
     );
+  }
   const { catalog, always } = bundledCatalog(inputs.bundled);
   const bundled = bundledFaces(chart.spec, uploaded.fonts, catalog, always);
   const fallback = await renderFallback(chart.spec, {
