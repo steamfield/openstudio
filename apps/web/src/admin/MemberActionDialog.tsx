@@ -50,7 +50,7 @@ export function MemberActionDialog({
         label="Reset link"
         url={link.url}
         delivery={link.delivery}
-        recipient={first}
+        recipient={link.delivery === 'sent' ? action.member.email : first}
         message={`This is the only time it is shown. It works once and expires ${expiryLabel(link.expiresAt, Date.now())}.`}
         onDone={() => onClose(true)}
       />

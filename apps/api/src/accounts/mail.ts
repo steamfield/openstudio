@@ -49,11 +49,30 @@ export function createLinkMailer(
       });
       return 'sent';
     } catch (error) {
-      logger.warn(
-        { kind, aborted: error instanceof Error && error.name === 'AbortError' },
-        'Could not confirm account link delivery',
-      );
+      logger.warn({ kind, reason: relayFailure(error) }, 'Could not confirm account link delivery');
       return 'failed';
     }
   };
+}
+
+/** Only stable categories may leave the transport. Relay text can echo credentials and links. */
+function relayFailure(error: unknown): string {
+  if (
+    error instanceof Error &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    [
+      'EAUTH',
+      'ETLS',
+      'EABORT',
+      'ECONNECTION',
+      'EDNS',
+      'ETIMEDOUT',
+      'ESOCKET',
+      'EENVELOPE',
+      'EMESSAGE',
+    ].includes(error.code)
+  )
+    return error.code;
+  return 'SMTP';
 }
