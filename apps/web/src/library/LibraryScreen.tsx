@@ -4,15 +4,17 @@ import type { ChartMeta } from '@openstudio/library/types';
 import { useEffect, useState } from 'react';
 import { useAccount, useAccountsApi } from '../accounts/use-account';
 import { formatAppRoute } from '../app/routes';
-import { useChartStore } from '../app/StoreProvider';
+import { useChartStore, useThemeStore } from '../app/StoreProvider';
 import type { RecentLibraryAddition } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
+import { demoEnabled } from '../store/demo-mode';
 import { Button, Notice } from '../ui';
 import { AboutLink } from './AboutLink';
 import { AccountMenu } from './account-menu/AccountMenu';
 import { BackupNotice } from './BackupNotice';
 import { BackupStrip } from './BackupStrip';
 import { ChartList } from './ChartList';
+import { BrowserCharts } from './demo/BrowserCharts';
 import { FirstRun } from './FirstRun';
 import { FolderProblemsNotice } from './FolderProblemsNotice';
 import { LibraryFeedback } from './LibraryFeedback';
@@ -42,6 +44,8 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
   const { store, unavailableReason, migrationProblem, location: where } = useChartStore();
   const account = useAccount();
   const me = account.status === 'ready' ? account.me : undefined;
+  const { themes } = useThemeStore();
+  const demo = demoEnabled();
   const { charts, projects, loadFailed, projectFailed, refresh, indexing, indexFailed } =
     useLibraryCharts(store);
   const api = useAccountsApi();
@@ -112,6 +116,7 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
               New chart
             </Button>
           )}
+          {demo && where.kind === 'browser' && <Button href="/sign-in">Sign in</Button>}
           {where.kind === 'server' && <AccountMenu />}
         </div>
       </LibraryTopBar>
@@ -234,6 +239,11 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
                   />
                 </>
               ))}
+            {ready && demo && where.kind === 'server' && me && (
+              <BrowserCharts
+                destination={{ side: { charts: store, themes }, location: where, memberId: me.id }}
+              />
+            )}
             {indexing && (
               <p className="type-caption text-muted">
                 Updating previews and search for older charts. {indexing.done} of {indexing.total}{' '}
