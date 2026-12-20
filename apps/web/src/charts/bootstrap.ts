@@ -3,6 +3,7 @@
 import { createHttpThemeStore } from '@openstudio/library/http-theme-store';
 import { served } from '@openstudio/library/location';
 import type { ChartStore } from '@openstudio/library/types';
+import { memberHint } from '../store/demo-mode';
 import { openStore } from '../store/open-store';
 import { openThemeStore } from '../store/open-theme-store';
 import { readDocumentServerTag } from '../store/server-tag';
@@ -76,12 +77,16 @@ async function prepareLibrary(
 /**
  * Opens the library, migrates drafts and purges expired deletions.
  * `migrationProblem` is set when a saved draft could not be moved into the library.
+ * @throws DemoSessionUnavailableError when a remembered demo sign-in cannot be confirmed.
  * @throws Error when an injected opener or clock fails.
  */
 export async function bootstrapLibrary(deps: BootstrapDeps = {}) {
   const options = { onVersionChange: deps.onVersionChange, onFolderChange: deps.onFolderChange };
   const openingCharts = (deps.openStore ?? openStore)(undefined, options);
-  const [opened, browserThemes] = readDocumentServerTag().present
+  // A page that names no server and remembers no demo sign-in can only open the browser's
+  // themes, so they open alongside the charts. Otherwise the opened charts decide.
+  const browserOnly = !readDocumentServerTag().present && !memberHint();
+  const [opened, browserThemes] = !browserOnly
     ? [await openingCharts, null]
     : await Promise.all([
         openingCharts,
