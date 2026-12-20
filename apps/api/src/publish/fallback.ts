@@ -14,22 +14,20 @@ import { ProjectFormatError } from '@openstudio/core/errors';
 import { exportFrame } from '@openstudio/core/export-frame';
 import {
   DEFAULT_IMAGE_OPTIONS,
-  imageSpec,
   largestScale,
   MAX_CANVAS_AREA,
 } from '@openstudio/core/export-options';
 import { measureFor } from '@openstudio/core/render-report/measure';
 import { svgBounds } from '@openstudio/core/render-report/svg-bounds';
 import { type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
-import { TableImageSizeError, verifyTableImage } from '@openstudio/core/table/static-image';
-
-type TableSpec = NonNullable<ReturnType<typeof tableOf>>;
+import {
+  TableImageSizeError,
+  tableExcerpt,
+  verifyTableImage,
+} from '@openstudio/core/table/static-image';
 
 /** The largest fallback PNG a published version may carry. */
 export const MAX_FALLBACK_BYTES = 10 * 1024 * 1024;
-
-/** Rows a table excerpt shows, the same first page the editor's excerpt draws. */
-const EXCERPT_ROWS = 5;
 
 /** How the fallback is drawn: its CSS width, dark or light, and every face the reader gets. */
 export interface FallbackOptions {
@@ -67,33 +65,9 @@ export async function renderFallback(
     // Either the row count or the drawn height can rule out the whole table.
     const table = tableOf(spec);
     if (!table || !(error instanceof TableImageSizeError)) throw error;
-    const { excerpt, excerptSpec, drawnRows } = tableExcerpt(table);
-    return {
-      ...(await drawFallback({ spec: excerptSpec, width: options.width, drawnRows }, options)),
-      excerpt,
-    };
+    const { excerpt, frame } = tableExcerpt(table, options.width);
+    return { ...(await drawFallback(frame, options)), excerpt };
   }
-}
-
-/** The first sorted page of a table, its subtitle saying how much of the table it shows. */
-function tableExcerpt(table: TableSpec) {
-  const shown = Math.min(EXCERPT_ROWS, table.data.length);
-  const excerpt = `Excerpt showing ${shown} of ${table.data.length} rows.${table.totalRow ? ' Totals omitted.' : ''}`;
-  const subtitle = table.chrome?.subtitle;
-  const text = typeof subtitle === 'string' ? subtitle : subtitle?.text;
-  const framed = imageSpec(table, DEFAULT_IMAGE_OPTIONS) as TableSpec;
-  // The static renderer draws only page 0 of a paginated table, sorted, with no page controls.
-  return {
-    excerpt,
-    drawnRows: shown,
-    excerptSpec: {
-      ...framed,
-      search: false,
-      totalRow: false,
-      pagination: { pageSize: EXCERPT_ROWS },
-      chrome: { ...framed.chrome, subtitle: text ? `${excerpt} ${text}` : excerpt },
-    },
-  };
 }
 
 async function drawFallback(
@@ -142,10 +116,5 @@ function layoutBounds(spec: SupportedSpec, frame: DrawingFrame, options: Fallbac
   });
   const table = tableOf(spec);
   if (!table) return svgBounds(svg);
-  // The check counts drawn rows against the data, so an excerpt is checked against its page.
-  const drawn =
-    frame.drawnRows === undefined
-      ? table
-      : { ...table, data: table.data.slice(0, frame.drawnRows) };
-  return verifyTableImage(drawn, frame.width, svg);
+  return verifyTableImage(table, frame.width, svg, frame.drawnRows);
 }

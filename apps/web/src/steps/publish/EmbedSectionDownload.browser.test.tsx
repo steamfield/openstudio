@@ -194,20 +194,27 @@ test('A table fallback decodes at twice the reference width and reflects all pag
   png.close();
 });
 
-// 500 rows exceed the preflight budget. 330 relaxed rows fit the estimate but not the measured SVG.
-for (const rows of [500, 330]) {
-  test(`A ${rows}-row table embeds every row but labels a sorted, totals-free fallback`, async () => {
-    const table = tableSpec(
-      Array.from({ length: rows }, (_, index) => ({ Stop: `Route ${index}`, Trips: index })),
-      {
-        chrome: { title: 'Rates & growth' },
-        pagination: { pageSize: 3 },
-        search: true,
-        totalRow: true,
-        sort: { column: 'Trips', direction: 'desc' },
-        density: 'relaxed',
-      },
-    );
+// Comparing digests keeps a mismatch from diffing tens of thousands of PNG bytes.
+async function pngDigest(bytes: Uint8Array) {
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes)));
+}
+
+// 1,000 rows exceed the preflight budget. 330 relaxed rows fit the estimate but not the measured SVG.
+for (const rows of [1000, 330]) {
+  test(`A ${rows}-row table embeds every row and keeps the full bar scale in its sorted excerpt`, async () => {
+    const data = Array.from({ length: rows }, (_, index) => {
+      const rank = rows - index;
+      return { Rank: rank, Score: rank <= 5 ? rank * 10 : Math.max(rank, 51) };
+    });
+    const table = tableSpec(data, {
+      chrome: { title: 'Rates & growth', subtitle: 'Annual scores' },
+      columns: [{ key: 'Rank' }, { key: 'Score', bar: {} }],
+      pagination: { pageSize: 3 },
+      search: true,
+      totalRow: true,
+      sort: { column: 'Rank', direction: 'asc' },
+      density: 'relaxed',
+    });
     const studio = await renderStudio({ hash: '#/publish', project: newProject(table) });
     await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
     const files = await folder(studio);
@@ -218,14 +225,16 @@ for (const rows of [500, 330]) {
     );
     const image = html.querySelector('img');
     const excerpt = `Excerpt showing 5 of ${rows} rows. Totals omitted.`;
-    expect(image?.alt).toBe(`${excerpt} Rates & growth`);
-    // Render just the expected rows to check what readers without scripts actually see.
+    expect(image?.alt).toBe(`${excerpt} Rates & growth. Annual scores`);
+    // The reference has exactly five rows and an explicit maximum from the last rank.
+    // With an excerpt-only scale the fifth bar would fill its cell.
     const expected = await withImage(
       {
         ...table,
-        data: table.data.slice(-5).reverse(),
+        data: [10, 20, 30, 40, 50].map((Score, index) => ({ Rank: index + 1, Score })),
+        columns: [{ key: 'Rank' }, { key: 'Score', bar: { maxValue: rows } }],
         totalRow: false,
-        chrome: { title: 'Rates & growth', subtitle: excerpt },
+        chrome: { title: 'Rates & growth', subtitle: `${excerpt} Annual scores` },
         pagination: false,
         search: false,
       },
@@ -239,7 +248,7 @@ for (const rows of [500, 330]) {
         return new Uint8Array(await png.arrayBuffer());
       },
     );
-    expect(files['rates-growth/fallback.png']).toEqual(expected);
+    expect(await pngDigest(files['rates-growth/fallback.png'])).toEqual(await pngDigest(expected));
     await pressChoice(studio, 'Code', 'Iframe');
     await expect
       .element(embed(studio).getByRole('region', { name: 'Embed code' }))

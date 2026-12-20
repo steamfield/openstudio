@@ -8,6 +8,7 @@ import { UNATTACHED_TOPOLOGY } from '@openstudio/core/geography/types';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import type { StudioProject } from '@openstudio/core/project';
 import { chartProject } from '@openstudio/core/test/generate/charts';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { timeSeriesTable } from '@openstudio/core/test/generate/tables-series';
 import { themeFixture } from '@openstudio/core/test/generate/themes';
 import { createMemoryThemeStore } from '@openstudio/library/memory-theme-store';
@@ -231,6 +232,35 @@ test('a fallback too large for 2x within the canvas area is drawn at 1x', async 
 const inter = bundled
   .filter(({ family }) => family === 'Inter')
   .map(({ family, weight, data }) => ({ family, weight, data }));
+
+test('the published excerpt scales its sorted bars against scores beyond the first page', async () => {
+  const table = tableSpec(
+    Array.from({ length: 1000 }, (_, index) => ({ Rank: 1000 - index, Score: 1000 - index })),
+    {
+      columns: [{ key: 'Rank' }, { key: 'Score', bar: {} }],
+      sort: { column: 'Rank', direction: 'asc' },
+      chrome: { subtitle: { text: 'Annual scores' } },
+      totalRow: true,
+    },
+  );
+  const options = { width: 640, darkMode: 'off' as const, fonts: inter };
+  const actual = await renderFallback(table, options);
+  const excerpt = 'Excerpt showing 5 of 1000 rows. Totals omitted.';
+  const reference = tableSpec(
+    [1, 2, 3, 4, 5].map((rank) => ({ Rank: rank, Score: rank })),
+    {
+      columns: [{ key: 'Rank' }, { key: 'Score', bar: { maxValue: 1000 } }],
+      sort: { column: 'Rank', direction: 'asc' },
+      chrome: { subtitle: `${excerpt} Annual scores` },
+    },
+  );
+  const expected = await renderFallback(reference, options);
+  expect({ ...actual, bytes: sha256(actual.bytes) }).toEqual({
+    ...expected,
+    bytes: sha256(expected.bytes),
+    excerpt,
+  });
+});
 
 test('a PNG over the file cap at 2x is drawn again at 1x', async () => {
   const spec = chartProject('bar', { seed: 4, rows: 4 }).spec;

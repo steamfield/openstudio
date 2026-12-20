@@ -1,5 +1,4 @@
 /** Fetches the standalone runtime and packages the published chart with its fallback. */
-import { compileTable } from '@opendata-ai/openchart-engine';
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import type { EmbedDocument } from '@openstudio/core/embed-document';
 import {
@@ -19,7 +18,7 @@ import {
 import type { StudioProject } from '@openstudio/core/project';
 import { shippedData } from '@openstudio/core/shipped-data';
 import { type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
-import { TableImageSizeError } from '@openstudio/core/table/static-image';
+import { TableImageSizeError, tableExcerpt } from '@openstudio/core/table/static-image';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { bundledFaces } from '@openstudio/library/published-fonts';
 import type { ThemeStore } from '@openstudio/library/theme-types';
@@ -27,7 +26,7 @@ import { strToU8, type Zippable, zip } from 'fflate';
 import { downloadBlob } from '../../shared/download';
 import { BUNDLED_CHART_FONTS, INTER_FONT } from '../../themes/fonts';
 import { themeAssets } from '../../themes/theme-library';
-import { type ImageReader, type ImageRender, withImage } from './image-export';
+import { drawFrame, type ImageReader, type ImageRender, withImage } from './image-export';
 
 /** Bundled faces by lowercase family; "Inter Variable" shares Inter's file. */
 const BUNDLED_CATALOG: ReadonlyMap<string, readonly (typeof INTER_FONT)[]> = new Map(
@@ -68,28 +67,9 @@ async function withEmbedFallback<T>(
     const table = tableOf(spec);
     if (!table || !(error instanceof TableImageSizeError)) throw error;
     signal.throwIfAborted();
-    // Let OpenChart resolve the saved (or default bar) sort. Compile just one small page.
-    const page = compileTable(
-      structuredClone({ ...table, search: false, totalRow: false, pagination: { pageSize: 5 } }),
-      { width, height: 400 },
-    );
-    const data = page.rows.map((row) => row.data);
-    const excerpt = `Excerpt showing ${data.length} of ${table.data.length} rows.${table.totalRow ? ' Totals omitted.' : ''}`;
-    const subtitle = table.chrome?.subtitle;
-    const text = typeof subtitle === 'string' ? subtitle : subtitle?.text;
-    const fallback = {
-      ...table,
-      data,
-      totalRow: false,
-      chrome: { ...table.chrome, subtitle: text ? `${excerpt} ${text}` : excerpt },
-    };
-    return withImage(
-      fallback,
-      DEFAULT_IMAGE_OPTIONS,
-      width,
-      signal,
-      render,
-      (mounted, active, size) => read(mounted, active, size, excerpt),
+    const { excerpt, frame } = tableExcerpt(table, Math.round(width));
+    return drawFrame(frame, signal, render, (mounted, active, size) =>
+      read(mounted, active, size, excerpt),
     );
   }
 }
