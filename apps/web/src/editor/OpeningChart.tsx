@@ -1,6 +1,6 @@
 /** A chart route can take several reads, including the boundaries for a saved map. */
 import type { ReactNode } from 'react';
-import { Opening, useOpeningExit, useOpeningStep, useOpeningSteps } from '../app/Opening';
+import { OpeningFrame } from '../app/Opening';
 import type { Step } from '../app/routes';
 import { Brand, StudioActivity } from '../shared/Brand';
 import { LoadingPlaceholder, Skeleton } from '../ui';
@@ -29,25 +29,7 @@ function Settings({ left }: { left: boolean }) {
 /** On a direct link, keep the document's opening mark. Inside the app, draw
  * the editor behind its own frame and leave its library link usable. */
 export function ChartOpening({ step, children }: { step: Step; children: ReactNode }) {
-  const { hold, waiting } = useOpeningSteps();
-  const workspace = useOpeningStep(waiting);
-  const { visible, ref } = useOpeningExit(waiting && !workspace);
-  return (
-    <Opening.Provider value={hold}>
-      {visible && (
-        <div ref={ref} className="peer loading-transition absolute inset-0 z-10 bg-canvas">
-          <OpeningChart step={step} />
-        </div>
-      )}
-      <div
-        inert={visible}
-        aria-hidden={visible || undefined}
-        className="h-full peer-[:not([data-leaving])]:invisible"
-      >
-        {children}
-      </div>
-    </Opening.Provider>
-  );
+  return <OpeningFrame placeholder={<OpeningChart step={step} />}>{children}</OpeningFrame>;
 }
 
 /** Layout shared by chart navigation and the redirect from a legacy editor URL. */

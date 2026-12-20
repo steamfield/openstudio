@@ -8,7 +8,12 @@ import { http } from 'msw';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { demoMember, demoPage } from '../test/demo';
 import { network } from '../test/network/browser';
-import { forwardToServer, localRoute, recordStudioExchanges } from '../test/network/studio-server';
+import {
+  forwardToServer,
+  holdStudioRequest,
+  localRoute,
+  recordStudioExchanges,
+} from '../test/network/studio-server';
 import { renderStudio } from '../test/studio';
 import { ME_PATH, SERVER_NOT_ANSWERING, versionMismatch } from './demo-session';
 
@@ -101,7 +106,28 @@ test('Retry asks the server again and opens the member library it confirms', asy
     network.use(http.get(ME_PATH, () => new Response(null, { status: 503 }), { once: true }));
   });
   await expect.element(studio.getByText(STOPPED_TITLE, { exact: true })).toBeVisible();
+  const member = Promise.withResolvers<void>();
+  const projects = Promise.withResolvers<void>();
+  const requested = Promise.withResolvers<void>();
+  onTestFinished(() => {
+    member.resolve();
+    projects.resolve();
+  });
+  network.use(
+    holdStudioRequest('/me', member.promise),
+    holdStudioRequest('/projects', projects.promise, { onHeld: () => requested.resolve() }),
+  );
+  const opening = studio.getByRole('status', { name: 'Opening your charts' });
   await studio.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect.element(opening).toBeVisible();
+  member.resolve();
+  await requested.promise;
+  await expect.element(opening).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Ada', exact: true }))
+    .not.toBeInTheDocument();
+  projects.resolve();
+  await expect.element(opening).not.toBeInTheDocument();
   await expect.element(studio.getByRole('button', { name: 'Ada', exact: true })).toBeVisible();
   expect(sent()).toEqual([503, 200]);
 });

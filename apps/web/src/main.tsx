@@ -4,8 +4,10 @@ import { createRoot } from 'react-dom/client';
 import '@opendata-ai/openchart-core/styles.css';
 import './styles/app.css';
 import { App } from './app/App';
-import { Workspace } from './app/Opening';
+import { OpeningFrame, Workspace } from './app/Opening';
 import { installPreloadReload } from './app/preload-reload';
+
+import { StoreOpening } from './app/StoreProvider';
 
 installPreloadReload(window);
 
@@ -18,6 +20,8 @@ if (root)
         <App />
       </Workspace>
     ) : (
-      <App />
+      <OpeningFrame placeholder={<StoreOpening />}>
+        <App />
+      </OpeningFrame>
     ),
   );

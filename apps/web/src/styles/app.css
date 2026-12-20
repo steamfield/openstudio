@@ -222,78 +222,145 @@
   visibility: hidden;
 }
 
-@keyframes studio-page {
-  from {
-    opacity: 0;
-    transform: translate(2px, -2px);
+/* The upper cells roll off either side of the base. The lower pair dip
+ * in place. Every flight starts and ends in the same compressed pose. */
+@keyframes studio-drop {
+  0% {
+    translate: 0 0;
+    animation-timing-function: ease-out;
+  }
+  42% {
+    translate: var(--edge) var(--lift);
+    rotate: var(--tilt);
+    animation-timing-function: var(--fall);
+  }
+  92% {
+    scale: 1;
+  }
+  100% {
+    translate: var(--contact);
+    scale: var(--squash);
   }
 }
 
-/* The logo's cells fan out, lift in sequence, then land back on the square. */
-@keyframes studio-settle {
+@keyframes studio-hop {
   0%,
-  12%,
-  88%,
   100% {
-    transform: none;
+    translate: var(--contact);
+    scale: var(--squash);
+    animation-timing-function: var(--rise);
   }
-  36% {
-    transform: translate(var(--spread), var(--lift)) rotate(var(--turn));
+  10%,
+  93% {
+    scale: 1;
   }
-  51% {
-    transform: translate(var(--spread), var(--floor)) rotate(0deg);
+  50% {
+    translate: var(--lane) calc(var(--floor) - var(--height));
+    rotate: var(--tilt);
+    animation-timing-function: var(--fall);
   }
-  60% {
-    transform: translate(var(--spread), var(--bounce));
+}
+
+/* The final impulse takes the outside pair up and over the inside pair.
+ * Two progressively smaller rebounds absorb the landing. */
+@keyframes studio-home {
+  0% {
+    translate: var(--contact);
+    scale: var(--squash);
+    animation-timing-function: var(--rise);
   }
-  69% {
-    transform: translate(var(--spread), var(--floor));
+  8%,
+  60%,
+  71%,
+  83%,
+  91% {
+    scale: 1;
+  }
+  40% {
+    translate: calc(var(--lane) * 0.52) var(--apex);
+    rotate: var(--tilt);
+    animation-timing-function: var(--fall);
+  }
+  64% {
+    translate: 0 0;
+    rotate: 0deg;
+    scale: 1.07 0.87;
+    animation-timing-function: var(--rise);
+  }
+  75% {
+    translate: 0 -0.9px;
+    animation-timing-function: var(--fall);
+  }
+  86% {
+    translate: 0 0;
+    scale: 1.025 0.95;
+    animation-timing-function: var(--rise);
+  }
+  93% {
+    translate: 0 -0.2px;
+    animation-timing-function: var(--fall);
+  }
+  100% {
+    translate: 0 0;
+    scale: 1;
   }
 }
 
 @layer components {
   @media (prefers-reduced-motion: no-preference) {
     .studio-activity > * {
+      /* Quadratic flight curves from the navigation mark. */
+      --rise: cubic-bezier(0.33, 0.67, 0.67, 1);
+      --fall: cubic-bezier(0.33, 0, 0.67, 0.33);
+      --lane: 0px;
+      --floor: 0px;
+      --edge: 0px;
+      --lift: 0px;
+      --apex: -1.8px;
+      --return: 560ms;
+      --contact: var(--lane) var(--floor);
+      --squash: 1.07 0.86;
       transform-box: fill-box;
-      transform-origin: center;
-      animation: studio-settle calc(4 * var(--duration)) ease-in-out var(--duration-fast) backwards;
+      transform-origin: center bottom;
+      animation:
+        studio-drop var(--drop) var(--duration-fast) backwards,
+        studio-hop var(--flight) calc(var(--duration-fast) + var(--drop)) infinite forwards;
+    }
+    .studio-activity > :nth-child(-n + 2) {
+      --floor: 7px;
+      --edge: calc(var(--lane) * 0.8);
+      --lift: -1.6px;
+      --apex: -4px;
+      --return: 960ms;
     }
     .studio-activity > :nth-child(1) {
-      --spread: -10px;
-      --lift: -5px;
-      --floor: 7px;
-      --bounce: 4px;
-      --turn: -45deg;
+      --lane: -8px;
+      --tilt: -17deg;
+      --drop: 560ms;
+      --height: 6.8px;
+      --flight: 720ms;
     }
     .studio-activity > :nth-child(2) {
-      --spread: 10px;
-      --lift: -2px;
-      --floor: 7px;
-      --bounce: 5px;
-      --turn: 0deg;
-      animation-delay: var(--duration);
+      --lane: 8px;
+      --tilt: 0deg;
+      --drop: 680ms;
+      --height: 8px;
+      --flight: 780ms;
     }
     .studio-activity > :nth-child(3) {
-      --spread: -1px;
-      --lift: -9px;
-      --floor: 0px;
-      --bounce: -3px;
-      --turn: 60deg;
-      animation-delay: var(--duration-slow);
+      --tilt: -9deg;
+      --drop: 360ms;
+      --height: 4.8px;
+      --flight: 600ms;
     }
     .studio-activity > :nth-child(4) {
-      --spread: 1px;
-      --lift: -7px;
-      --floor: 0px;
-      --bounce: -2px;
-      --turn: -60deg;
-      animation-delay: calc(2 * var(--duration-fast));
+      --tilt: 11deg;
+      --drop: 460ms;
+      --height: 5.7px;
+      --flight: 660ms;
     }
-    .studio-activity > :nth-child(5) {
-      animation: studio-page var(--duration-slow) var(--ease) calc(4 * var(--duration)) backwards;
-    }
-    .opening-label {
-      animation: placeholder-pulse calc(2 * var(--pulse)) ease-in-out var(--pulse) infinite;
+    .studio-activity > [data-home] {
+      animation: studio-home var(--return) both;
     }
   }
 }

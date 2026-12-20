@@ -12,8 +12,8 @@ import { Brand, StudioActivity } from '../shared/Brand';
 import { forgetMember } from '../store/demo-mode';
 import { DemoSessionUnavailableError } from '../store/demo-session';
 import { enterLibrary } from '../store/library-scope';
-import { Button, Notice, useLoadingTransition } from '../ui';
-import { useOpeningStep } from './Opening';
+import { Button, Notice } from '../ui';
+import { OpeningFrame, useOpeningStep } from './Opening';
 
 type LibraryStore = Awaited<ReturnType<typeof bootstrapLibrary>> & {
   /** Who this page's private data searches belong to; null when that cannot be verified. */
@@ -65,6 +65,20 @@ function AccountUnavailable({
         <Button onPress={onContinueSignedOut}>Continue signed out</Button>
       </div>
     </main>
+  );
+}
+
+/** Standalone opening frame for a retry or a document without the initial mark. */
+export function StoreOpening() {
+  return (
+    <div className="grid h-full grid-rows-[auto_1fr]">
+      <div className="flex h-topbar items-center gap-4 border-b border-line-strong px-4">
+        <Brand />
+      </div>
+      <div className="grid place-items-center">
+        <StudioActivity label="Opening your charts" />
+      </div>
+    </div>
   );
 }
 
@@ -148,8 +162,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, [library]);
   const pending = !library && !failed && !sessionProblem;
-  const workspace = useOpeningStep(pending);
-  const startup = useLoadingTransition(pending && !workspace);
+  useOpeningStep(pending);
   const content = failed ? (
     <LibraryUnavailable />
   ) : sessionProblem ? (
@@ -161,15 +174,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         reopen();
       }}
     />
-  ) : startup.visible ? (
-    <div className="grid h-full grid-rows-[auto_1fr]">
-      <div className="flex h-topbar items-center border-b border-line-strong px-4">
-        <Brand />
-      </div>
-      <div {...startup.props} className="loading-transition grid place-items-center">
-        <StudioActivity label="Opening your charts" />
-      </div>
-    </div>
   ) : !library ? null : (
     <StoreContext.Provider value={library}>{children}</StoreContext.Provider>
   );
@@ -193,7 +197,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           />
         </section>
       )}
-      <div className="relative min-h-0 flex-1 overflow-auto">{content}</div>
+      <div className="relative min-h-0 flex-1 overflow-auto">
+        {attempt > 0 ? (
+          <OpeningFrame pending={pending} placeholder={<StoreOpening />}>
+            {content}
+          </OpeningFrame>
+        ) : (
+          content
+        )}
+      </div>
     </div>
   );
 }

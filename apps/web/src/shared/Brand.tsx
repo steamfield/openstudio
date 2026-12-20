@@ -41,15 +41,14 @@ function MarkShapes({ animate }: { animate: boolean }) {
   );
 }
 
-/** The mark's four shapes spread into a sequence and settle back into the logo. */
+/** The cells bounce independently until the opening frame brings them home. */
 export function StudioActivity({ label }: { label: string }) {
   return (
     <output aria-label={label} className="type-caption grid justify-items-center gap-2 text-muted">
-      <svg viewBox="-12 -4 40 24" aria-hidden="true" className="studio-activity h-18 w-30 text-ink">
+      <svg viewBox="-14 -2 40 24" aria-hidden="true" className="studio-activity h-18 w-30">
         <MarkShapes animate={false} />
-        <path className="fill-current" d="M4 0h12v2H4zM14 2h2v10h-2z" />
       </svg>
-      <span className="opening-label">{label}</span>
+      <span>{label}</span>
     </output>
   );
 }

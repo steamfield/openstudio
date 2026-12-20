@@ -11,7 +11,7 @@ import {
 
 type Hold = () => () => void;
 /** The active workspace or chart frame collects holds from its destination. */
-export const Opening = createContext<Hold | null>(null);
+const Opening = createContext<Hold | null>(null);
 
 /** A handoff (store to library, session to preview) releases and takes a hold in one commit.
  * Unmounting a failed or superseded screen releases its hold too.
@@ -26,7 +26,7 @@ export function useOpeningStep(pending: boolean): boolean {
 }
 
 /** Wait for the first commit before deciding that a screen has no work to do. */
-export function useOpeningSteps() {
+function useOpeningSteps() {
   const [count, setCount] = useState<number | null>(null);
   useLayoutEffect(() => setCount((n) => n ?? 0), []);
   const hold = useCallback(() => {
@@ -36,9 +36,32 @@ export function useOpeningSteps() {
   return { hold, waiting: count !== 0 };
 }
 
-/** Finish the logo's single entrance, then fade the placeholder. A fast read that
- * beats the entrance delay skips both. Cancelling motion also releases the screen. */
-export function useOpeningExit<T extends HTMLElement = HTMLDivElement>(
+function bounce(cell: Element) {
+  return cell
+    .getAnimations()
+    .find((motion) => motion instanceof CSSAnimation && motion.animationName === 'studio-hop');
+}
+
+/** Each cell changes course on its next impact. If the initial drop is
+ * still underway, its first landing is already the start of the return. */
+async function settleMark(mark: Element, current: () => boolean) {
+  const cells = Array.from(mark.children);
+  await Promise.all(
+    cells.map(async (cell) => {
+      const hop = bounce(cell);
+      if (!hop?.effect) return;
+      const pass = hop.effect.getComputedTiming().currentIteration;
+      hop.effect.updateTiming({ iterations: pass == null ? 0 : pass + 1 });
+      await Promise.allSettled([hop.finished]);
+      if (!current()) return;
+      cell.setAttribute('data-home', '');
+      await Promise.allSettled(cell.getAnimations().map((motion) => motion.finished));
+    }),
+  );
+}
+
+/** Skip both the bounce and the fade if the destination beats the entrance delay. */
+function useOpeningExit<T extends HTMLElement = HTMLDivElement>(
   pending: boolean,
   initial: T | null = null,
 ) {
@@ -48,6 +71,11 @@ export function useOpeningExit<T extends HTMLElement = HTMLDivElement>(
     const frame = ref.current;
     if (pending) {
       frame?.removeAttribute('data-leaving');
+      const mark = frame?.querySelector('.studio-activity');
+      for (const cell of mark?.children ?? []) {
+        cell.removeAttribute('data-home');
+        bounce(cell)?.effect?.updateTiming({ iterations: Infinity });
+      }
       setShown(true);
       return;
     }
@@ -58,8 +86,7 @@ export function useOpeningExit<T extends HTMLElement = HTMLDivElement>(
     let current = true;
     async function finish(node: HTMLElement) {
       const mark = node.querySelector('.studio-activity');
-      const entrance = mark?.getAnimations({ subtree: true }) ?? [];
-      await Promise.allSettled(entrance.map((motion) => motion.finished));
+      if (mark) await settleMark(mark, () => current);
       if (!current) return;
       node.setAttribute('data-leaving', '');
       await Promise.allSettled(node.getAnimations().map((motion) => motion.finished));
@@ -71,6 +98,38 @@ export function useOpeningExit<T extends HTMLElement = HTMLDivElement>(
     };
   }, [pending]);
   return { ref, visible: pending || shown };
+}
+
+/** Mount the destination under its opening frame so its own reads and
+ * first draw finish before the fade. A parent frame already covers direct links. */
+export function OpeningFrame({
+  pending = false,
+  placeholder,
+  children,
+}: {
+  pending?: boolean;
+  placeholder: ReactNode;
+  children: ReactNode;
+}) {
+  const parent = useContext(Opening);
+  const { hold, waiting } = useOpeningSteps();
+  const { visible, ref } = useOpeningExit(!parent && (pending || waiting));
+  return (
+    <Opening.Provider value={visible ? hold : parent}>
+      {visible && (
+        <div ref={ref} className="peer loading-transition absolute inset-0 z-10 bg-canvas">
+          {placeholder}
+        </div>
+      )}
+      <div
+        inert={visible}
+        aria-hidden={visible || undefined}
+        className="h-full peer-[:not([data-leaving])]:invisible"
+      >
+        {children}
+      </div>
+    </Opening.Provider>
+  );
 }
 
 /** The document owns this mark so downloading React never interrupts its entrance. */
