@@ -35,6 +35,8 @@ export interface PreviewProps {
    * the selection the click made, and null when that selection ends.
    */
   onMarkSelect?: (datum: DataRow | null) => void;
+  /** Called after a chart, map or table has drawn. */
+  onReady?: () => void;
   /** Receives the chart layout after each successful draw, including resize and replay. */
   onDrawn?: (layout: ChartLayout) => void;
   /** The controlled chart part; null clears the previously controlled selection. */

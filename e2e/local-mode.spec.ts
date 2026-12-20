@@ -8,13 +8,79 @@ import { folderOf } from './support/embed';
 import { bytesOf, choose, downloadOf, textOf } from './support/fixtures';
 import { decodePng } from './support/table-export';
 import { openEditor } from './support/shell';
-import { chooseLibraryAction, createSampleChart, openExamples, renameOpenChart } from './support/library';
+import { chooseLibraryAction, createSampleChart, libraryChart, openExamples, renameOpenChart, SAMPLE_TITLE } from './support/library';
 import { goToTab } from './support/steps';
 import { commitRenameWithoutSaveWait, expectChartTitle, pauseTimers } from './support/tabs';
 import { expect, test } from './support/local';
 
 // Every case below crosses a browser boundary: reload/files, foreign origin,
 // independent browser contexts, or a real server process restart.
+/** Hold one response across a real document navigation or dynamic import. */
+async function holdRequest(page: Page, pattern: RegExp) {
+  const release = Promise.withResolvers<void>();
+  const requested = Promise.withResolvers<void>();
+  await page.route(pattern, async (route) => {
+    requested.resolve();
+    await release.promise;
+    await route.continue();
+  }, { times: 1 });
+  return { requested: requested.promise, release: release.resolve };
+}
+
+const renderer = /\/assets\/chart-[\w-]+\.js$/;
+
+test('a direct chart link keeps the workspace logo through the first draw', async ({ page }) => {
+  const id = await createSampleChart(page);
+  // With no entrance motion, only the unfinished draw can keep the workspace open.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('about:blank');
+  const chunk = await holdRequest(page, renderer);
+  const opening = page.getByRole('main').getByRole('status', { name: 'Opening workspace' });
+  const preview = page.getByRole('region', { name: 'Chart preview', exact: true });
+  try {
+    await page.goto(`/#/chart/${id}/visualize/refine`, { waitUntil: 'commit' });
+    await chunk.requested;
+    await expect(opening).toBeVisible();
+    await expect(opening.getByRole('img', { name: 'OpenStudio' })).toBeVisible();
+    await expect(preview).toBeHidden();
+  } finally {
+    chunk.release();
+  }
+  await expect(preview.getByRole('img', { name: /chart showing/ }).first()).toBeVisible();
+  await expect(opening).not.toBeAttached();
+});
+
+test('a cold library opens into its list and keeps the chart frame until the renderer arrives', async ({ page }) => {
+  await createSampleChart(page);
+  await page.goto('about:blank');
+  const projects = await holdRequest(page, /\/v1\/projects$/);
+  const workspace = page.getByRole('main').getByRole('status', { name: 'Opening workspace' });
+  try {
+    await page.goto('/#/examples', { waitUntil: 'commit' });
+    await projects.requested;
+    await expect(workspace).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Examples' })).toBeHidden();
+  } finally {
+    projects.release();
+  }
+  const chart = libraryChart(page, SAMPLE_TITLE);
+  await expect(chart).toBeVisible();
+  await expect(workspace).not.toBeAttached();
+  const chunk = await holdRequest(page, renderer);
+  const opening = page.getByRole('status', { name: 'Opening chart' });
+  const preview = page.getByRole('region', { name: 'Chart preview', exact: true });
+  try {
+    await chart.click();
+    await chunk.requested;
+    await expect(opening).toBeVisible();
+    await expect(preview).toBeHidden();
+  } finally {
+    chunk.release();
+  }
+  await expect(preview.getByRole('img', { name: /chart showing/ }).first()).toBeVisible();
+  await expect(opening).not.toBeAttached();
+});
+
 test('a chart created in the editor survives reload as a complete pretty file', async ({
   page,
   local,

@@ -45,10 +45,11 @@ function MarkShapes({ animate }: { animate: boolean }) {
 export function StudioActivity({ label }: { label: string }) {
   return (
     <output aria-label={label} className="type-caption grid justify-items-center gap-2 text-muted">
-      <svg viewBox="-14 -4 40 24" aria-hidden="true" className="studio-activity h-12 w-20">
+      <svg viewBox="-12 -4 40 24" aria-hidden="true" className="studio-activity h-18 w-30 text-ink">
         <MarkShapes animate={false} />
+        <path className="fill-current" d="M4 0h12v2H4zM14 2h2v10h-2z" />
       </svg>
-      {label}
+      <span className="opening-label">{label}</span>
     </output>
   );
 }

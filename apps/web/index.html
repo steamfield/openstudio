@@ -13,23 +13,26 @@
     <title>OpenStudio · OpenChart authoring demo</title>
   </head>
   <body>
-    <div id="root">
-      <!-- The stylesheet can arrive well before the editor bundle. React takes over this bar. -->
-      <div class="loading-transition flex h-topbar items-center gap-4 border-b border-line-strong bg-canvas px-4">
-        <div class="type-body-large flex items-center gap-2 tracking-brand text-ink">
-          <img src="./favicon.svg" alt="" width="16" height="16" />
-          <span class="font-bold">OpenStudio</span>
-        </div>
-        <output class="type-caption flex items-center gap-2 text-muted">
-          <span aria-hidden="true" class="flex gap-1">
-            <span class="pulse-dot size-1 bg-current"></span>
-            <span class="pulse-dot size-1 bg-current"></span>
-            <span class="pulse-dot size-1 bg-current"></span>
-          </span>
-          Opening workspace
-        </output>
+    <!-- Keep this same mark on screen until the first destination has drawn. -->
+    <div id="workspace-opening" class="loading-transition fixed inset-0 z-10 grid grid-rows-[auto_1fr] bg-canvas text-ink">
+      <div class="type-body-large flex h-topbar items-center gap-2 border-b border-line-strong px-4 tracking-brand">
+        <img src="./favicon.svg" alt="" width="16" height="16" />
+        <span class="font-bold">OpenStudio</span>
       </div>
+      <main class="grid place-items-center">
+        <output aria-label="Opening workspace" class="type-body grid justify-items-center gap-3 text-muted">
+          <svg role="img" aria-label="OpenStudio" viewBox="-12 -4 40 24" class="studio-activity h-24 w-40 text-ink">
+            <path class="fill-brand-bar" d="M0 4h5v5H0z" />
+            <circle class="fill-brand-point" cx="9.5" cy="6.5" r="2.5" />
+            <path class="fill-brand-arc" d="M0 11a5 5 0 0 1 5 5H0z" />
+            <path class="fill-brand-area" d="M7 16l5-5v5z" />
+            <path class="fill-current" d="M4 0h12v2H4zM14 2h2v10h-2z" />
+          </svg>
+          <span class="opening-label">Opening workspace</span>
+        </output>
+      </main>
     </div>
+    <div id="root" inert></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

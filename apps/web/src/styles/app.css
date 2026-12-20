@@ -217,6 +217,18 @@
   }
 }
 
+/* The destination must keep its real dimensions for OpenChart's first draw. */
+#workspace-opening:not([data-leaving]) + #root {
+  visibility: hidden;
+}
+
+@keyframes studio-page {
+  from {
+    opacity: 0;
+    transform: translate(2px, -2px);
+  }
+}
+
 /* The logo's cells fan out, lift in sequence, then land back on the square. */
 @keyframes studio-settle {
   0%,
@@ -244,7 +256,7 @@
     .studio-activity > * {
       transform-box: fill-box;
       transform-origin: center;
-      animation: studio-settle calc(2 * var(--pulse)) ease-in-out infinite;
+      animation: studio-settle calc(4 * var(--duration)) ease-in-out var(--duration-fast) backwards;
     }
     .studio-activity > :nth-child(1) {
       --spread: -10px;
@@ -259,7 +271,7 @@
       --floor: 7px;
       --bounce: 5px;
       --turn: 0deg;
-      animation-delay: var(--duration-fast);
+      animation-delay: var(--duration);
     }
     .studio-activity > :nth-child(3) {
       --spread: -1px;
@@ -267,7 +279,7 @@
       --floor: 0px;
       --bounce: -3px;
       --turn: 60deg;
-      animation-delay: calc(2 * var(--duration-fast));
+      animation-delay: var(--duration-slow);
     }
     .studio-activity > :nth-child(4) {
       --spread: 1px;
@@ -275,7 +287,13 @@
       --floor: 0px;
       --bounce: -2px;
       --turn: -60deg;
-      animation-delay: calc(3 * var(--duration-fast));
+      animation-delay: calc(2 * var(--duration-fast));
+    }
+    .studio-activity > :nth-child(5) {
+      animation: studio-page var(--duration-slow) var(--ease) calc(4 * var(--duration)) backwards;
+    }
+    .opening-label {
+      animation: placeholder-pulse calc(2 * var(--pulse)) ease-in-out var(--pulse) infinite;
     }
   }
 }

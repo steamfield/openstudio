@@ -187,6 +187,7 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
       onError: (message) => setError(message ?? ''),
       onDrawn({ layout }) {
         const current = latest.current;
+        current.onReady?.();
         current.synchronizeSelection();
         const renderer = layout
           ? { kind: 'chart' as const, instance: { layout } }

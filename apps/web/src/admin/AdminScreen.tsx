@@ -31,7 +31,7 @@ export function AdminScreen({ tab }: { tab: AdminTab }) {
     <>
       <LibraryTopBar>
         <div className="ml-auto">
-          <AccountMenu />
+          <AccountMenu account={account} />
         </div>
       </LibraryTopBar>
       <main className="mx-auto grid w-full max-w-5xl gap-4 px-8 py-8">

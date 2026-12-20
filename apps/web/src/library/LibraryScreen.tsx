@@ -3,6 +3,7 @@ import { StoreFolderChangedError } from '@openstudio/library/errors';
 import type { ChartMeta } from '@openstudio/library/types';
 import { useEffect, useState } from 'react';
 import { useAccount, useAccountsApi } from '../accounts/use-account';
+import { useOpeningStep } from '../app/Opening';
 import { formatAppRoute } from '../app/routes';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
 import type { RecentLibraryAddition } from '../charts/library-actions';
@@ -100,12 +101,10 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
   const onlyRecent = Boolean(added.length && filtered && filtered === recent.addition);
   const missing = typeof place === 'object' && charts && !current;
   const waitingForMember = where.kind === 'server' && account.status === 'loading';
-  const loading =
-    !loadFailed &&
-    !projectFailed &&
-    (!charts || (waitingForMember && (place === 'mine' || place === 'examples')));
-  const opening = useLoadingTransition(loading);
-  const ready = charts && !loadFailed && !opening.visible;
+  const loading = !loadFailed && !projectFailed && (!charts || waitingForMember);
+  const workspace = useOpeningStep(loading);
+  const opening = useLoadingTransition(loading && !workspace);
+  const ready = charts && !loadFailed && !loading && !opening.visible;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <LibraryTopBar>
@@ -124,7 +123,7 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
             </Button>
           )}
           {demo && where.kind === 'browser' && <Button href="/sign-in">Sign in</Button>}
-          {where.kind === 'server' && <AccountMenu />}
+          {where.kind === 'server' && <AccountMenu account={account} />}
         </div>
       </LibraryTopBar>
       <div className="grid min-h-0 flex-1 grid-cols-[240px_minmax(0,1fr)] max-lg:grid-cols-[196px_minmax(0,1fr)]">
@@ -216,7 +215,7 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
                   actions={<Button href="#/">All charts</Button>}
                 />
               ) : (
-                <>
+                <div key={placeHref(place)} className="fade-in flex flex-1 flex-col gap-4">
                   <LibraryHeading
                     place={place}
                     current={current}
@@ -230,7 +229,6 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
                     controls={controls}
                   />
                   <ChartList
-                    key={placeHref(place)}
                     place={place}
                     charts={all}
                     projects={projects}
@@ -253,7 +251,7 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
                       location.hash = '#/';
                     }}
                   />
-                </>
+                </div>
               ))}
             {ready && demo && where.kind === 'server' && me && (
               <BrowserCharts

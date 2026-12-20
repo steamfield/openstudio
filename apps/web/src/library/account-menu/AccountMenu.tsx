@@ -1,6 +1,6 @@
 /** Provides the signed-in member's account actions in library and admin top bars. */
 import { useEffect, useState } from 'react';
-import { useAccount, useAccountsApi } from '../../accounts/use-account';
+import { type AccountState, useAccountsApi } from '../../accounts/use-account';
 import { ADMIN_TAB_LABELS, ADMIN_TABS } from '../../app/routes';
 import { forgetPendingSearches } from '../../opendata/pending-request';
 import { demoEnabled, forgetMember } from '../../store/demo-mode';
@@ -12,8 +12,7 @@ import { TokensDialog } from './TokensDialog';
 /** Renders account actions once the member profile is available.
  * @throws Error when called outside StoreProvider.
  */
-export function AccountMenu() {
-  const account = useAccount();
+export function AccountMenu({ account }: { account: AccountState }) {
   const api = useAccountsApi();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutProblem, setSignOutProblem] = useState<string>();
@@ -89,16 +88,16 @@ export function AccountMenu() {
           </Button>
         }
         header={
-          <div className="type-body grid gap-1">
+          <div className="type-body grid w-72 gap-1 wrap-anywhere">
             <p className="type-body-strong text-ink">{me.name}</p>
             <p className="text-muted">{me.email}</p>
             <p className="type-caption text-muted">
               {me.role === 'admin' ? 'Admin' : 'Member'} of {me.workspace}
             </p>
-            <AssistantUsage api={api} />
           </div>
         }
         sections={sections}
+        footer={<AssistantUsage api={api} />}
       />
       {dialog === 'tokens' && <TokensDialog api={api} onClose={() => setDialog(null)} />}
       {dialog === 'password' && (

@@ -51,6 +51,8 @@ export interface MenuSection {
 export interface MenuProps {
   /** Read-only content above the items, separated by a line rule. */
   header?: ReactNode;
+  /** Supplemental information that can arrive without moving actions. */
+  footer?: ReactNode;
   /** The popover's alignment against its trigger. */
   placement?: 'bottom start' | 'bottom end';
   /** The menu's accessible name, such as the chart's title. */
@@ -119,7 +121,14 @@ function MenuSectionGroup({ section }: { section: MenuSection }) {
 }
 
 /** A menu of actions opened from a trigger. */
-export function Menu({ label, trigger, sections, header, placement = 'bottom start' }: MenuProps) {
+export function Menu({
+  label,
+  trigger,
+  sections,
+  header,
+  footer,
+  placement = 'bottom start',
+}: MenuProps) {
   const labelId = useId();
   // MenuTrigger labels the menu by its trigger; a hidden label of its own wins
   // over that, because an `aria-label` alone loses to `aria-labelledby`.
@@ -139,6 +148,7 @@ export function Menu({ label, trigger, sections, header, placement = 'bottom sta
             </Fragment>
           ))}
         </AriaMenu>
+        {footer}
       </Popover>
     </MenuTrigger>
   );

@@ -4,6 +4,7 @@ import { needsGeography } from '@openstudio/core/geography/reference';
 import { type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
 import { darkModeOf } from '@openstudio/core/theme/dark-mode';
 import { type JSX, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useOpeningStep } from '../app/Opening';
 import { classes } from '../ui';
 import { CanvasToolbar } from './CanvasToolbar';
 import { NoDataScreen } from './canvas/NoDataScreen';
@@ -165,6 +166,10 @@ function Paper({
       if (frame !== null) cancelAnimationFrame(frame);
     };
   }, [paperRef, isHidden, dispatch]);
+  const waitingFor = needsGeography(state.history.present);
+  // Data intentionally has no renderer. A notice is also a complete first view.
+  const [awaitingDraw, setAwaitingDraw] = useState(!isHidden && hasData && !waitingFor);
+  useOpeningStep(awaitingDraw && !isHidden && hasData && !state.renderError && !waitingFor);
   const shownSpec = useShownValue(currentSpec, isHidden);
   const shownPreview = useShownValue(currentPreview, isHidden);
   const darkMode = useShownValue(darkModeOf(state.history.present), isHidden) ?? 'off';
@@ -198,7 +203,8 @@ function Paper({
             onReview={(diagnostics) => dispatch({ type: 'diagnosticsChanged', diagnostics })}
             spec={previewSpec}
             draftHeight={draftHeight}
-            waitingFor={needsGeography(state.history.present)}
+            waitingFor={waitingFor}
+            onReady={awaitingDraw ? () => setAwaitingDraw(false) : undefined}
             darkMode={darkMode}
             editSource={spec}
             replay={state.replay}

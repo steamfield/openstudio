@@ -22,17 +22,16 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useOpeningStep } from '../app/Opening';
 import { chartHash, type EditorRoute } from '../app/routes';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
 import type { ThemeAssets } from '../themes/theme-library';
-import { useLoadingStage, useLoadingTransition } from '../ui';
 import { AuthoringDrafts } from './AuthoringDrafts';
 import { useAutosave } from './autosave';
 import type { PreviewHandle, SupportedSpec } from './canvas/Preview';
 import { type CommandDeps, createCommands, type EditorCommands } from './commands/commands';
 import { type PendingOffer, useFindDataRequest } from './find-data-request';
 import { useFirstSuggestion } from './first-suggestion';
-import { OpeningChart } from './OpeningChart';
 import { openLibrary, useOpenChart } from './open-chart';
 import { SocialLossDialog } from './SocialLossDialog';
 import { useUndoKeys } from './shortcuts';
@@ -238,7 +237,11 @@ function editorStateForRoute(): EditorState {
  * Owns the editor's state: the reducer, chart restore, autosave and the undo
  * keys, with the authoring drafts around its children.
  */
-export function EditorProvider({ chartId, route, children }: EditorProviderProps): JSX.Element {
+export function EditorProvider({
+  chartId,
+  route,
+  children,
+}: EditorProviderProps): JSX.Element | null {
   const [state, setState] = useState(editorStateForRoute);
   // The reducer runs here rather than in React so latestState always holds the dispatched
   // state: commands can run several operations before React renders, and leave-save reads
@@ -389,9 +392,8 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     takeOver,
     publishing,
   };
-  const opening = useLoadingTransition(!session);
-  useLoadingStage(opening.visible);
-  if (opening.visible) return <OpeningChart step={route.name} transition={opening.props} />;
+  useOpeningStep(!session);
+  if (!session) return null;
   return (
     <EditorContext.Provider value={api}>
       <AuthoringDrafts source={state.history.present.source}>{children}</AuthoringDrafts>

@@ -13,6 +13,7 @@ import { forgetMember } from '../store/demo-mode';
 import { DemoSessionUnavailableError } from '../store/demo-session';
 import { enterLibrary } from '../store/library-scope';
 import { Button, Notice, useLoadingTransition } from '../ui';
+import { useOpeningStep } from './Opening';
 
 type LibraryStore = Awaited<ReturnType<typeof bootstrapLibrary>> & {
   /** Who this page's private data searches belong to; null when that cannot be verified. */
@@ -68,7 +69,7 @@ function AccountUnavailable({
 }
 
 /** Opens the library before mounting its screens or the editor. */
-export function StoreProvider({ children, opening }: { children: ReactNode; opening?: ReactNode }) {
+export function StoreProvider({ children }: { children: ReactNode }) {
   const [library, setLibrary] = useState<LibraryStore | null>(null);
   const [updatedElsewhere, setUpdatedElsewhere] = useState(false);
   const [folderChanged, setFolderChanged] = useState(false);
@@ -146,8 +147,9 @@ export function StoreProvider({ children, opening }: { children: ReactNode; open
       fetch: globalThis.fetch.bind(globalThis),
     });
   }, [library]);
-  // Direct chart links have the same editor frame on both sides of bootstrap.
-  const startup = useLoadingTransition(!library && !opening && !failed && !sessionProblem);
+  const pending = !library && !failed && !sessionProblem;
+  const workspace = useOpeningStep(pending);
+  const startup = useLoadingTransition(pending && !workspace);
   const content = failed ? (
     <LibraryUnavailable />
   ) : sessionProblem ? (
@@ -168,9 +170,7 @@ export function StoreProvider({ children, opening }: { children: ReactNode; open
         <StudioActivity label="Opening your charts" />
       </div>
     </div>
-  ) : !library ? (
-    opening
-  ) : (
+  ) : !library ? null : (
     <StoreContext.Provider value={library}>{children}</StoreContext.Provider>
   );
   return (

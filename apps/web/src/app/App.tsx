@@ -5,7 +5,7 @@ import { AdminScreen } from '../admin/AdminScreen';
 import { onFolderChanged } from '../charts/library-events';
 import { startPresence } from '../charts/presence';
 import { EditorProvider } from '../editor/EditorProvider';
-import { OpeningChart } from '../editor/OpeningChart';
+import { ChartOpening, OpeningChart } from '../editor/OpeningChart';
 import { Shell } from '../editor/Shell';
 import { FindDataScreen } from '../library/FindDataScreen';
 import { LibraryScreen } from '../library/LibraryScreen';
@@ -15,8 +15,8 @@ import { openLibraryChart } from '../library/useLibraryActions';
 import type { DatasetSearchCache } from '../opendata/use-dataset-search';
 import { Specimen } from '../specimen/Specimen';
 import { ThemeEditorScreen } from '../theme-editor/ThemeEditorScreen';
-import { LoadingSequence } from '../ui';
 import { requestLeave } from './leave-guard';
+import { useOpeningStep } from './Opening';
 import { RecoveryBoundary } from './RecoveryBoundary';
 import { RouteBoundary } from './RouteBoundary';
 import { type AppRoute, chartHash, type EditorRoute, parseAppRoute } from './routes';
@@ -70,7 +70,8 @@ function LegacyRoute({ route }: { route: EditorRoute }) {
       active = false;
     };
   }, [route, store]);
-  return <OpeningChart step={route.name} />;
+  const workspace = useOpeningStep(true);
+  return workspace ? null : <OpeningChart step={route.name} />;
 }
 
 function FolderPresence({ route }: { route: AppRoute }) {
@@ -164,9 +165,11 @@ function LibraryRoute({
     case 'chart':
       return (
         <RecoveryBoundary key={route.id}>
-          <EditorProvider key={route.id} chartId={route.id} route={route.route}>
-            <Shell />
-          </EditorProvider>
+          <ChartOpening step={route.route.name}>
+            <EditorProvider key={route.id} chartId={route.id} route={route.route}>
+              <Shell />
+            </EditorProvider>
+          </ChartOpening>
         </RecoveryBoundary>
       );
   }
@@ -183,17 +186,14 @@ export function App() {
       </RouteBoundary>
     );
   }
-  const chart = route.name === 'chart' || route.name === 'legacy';
   return (
-    <LoadingSequence active={chart}>
-      <StoreProvider opening={chart ? <OpeningChart step={route.route.name} /> : undefined}>
-        <FolderPresence route={route} />
-        <QuickSwitcher route={route}>
-          <RouteBoundary key={route.name === 'new' ? `new/${route.view ?? ''}` : route.name}>
-            <LibraryRoute route={route} searchCache={searchCache.current} />
-          </RouteBoundary>
-        </QuickSwitcher>
-      </StoreProvider>
-    </LoadingSequence>
+    <StoreProvider>
+      <FolderPresence route={route} />
+      <QuickSwitcher route={route}>
+        <RouteBoundary key={route.name === 'new' ? `new/${route.view ?? ''}` : route.name}>
+          <LibraryRoute route={route} searchCache={searchCache.current} />
+        </RouteBoundary>
+      </QuickSwitcher>
+    </StoreProvider>
   );
 }
