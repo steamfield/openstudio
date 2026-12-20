@@ -14,9 +14,8 @@ import {
 } from './project-format/column-meta';
 import { isPlainObject } from './project-format/fields';
 import { parseEnvelope } from './project-format/parse';
-import { compactProjectText, MAX_PROJECT_BYTES } from './project-format/saved-text';
+import { MAX_PROJECT_BYTES, serializeProjectWithSize } from './project-format/saved-text';
 import type { StudioProjectV2 } from './project-format/types';
-import { APP_VERSION } from './project-format/version';
 import { type Preparation, stepsFromPreparation } from './recipe/legacy';
 import { reshapesRows } from './recipe/order';
 import { runRecipe } from './recipe/run';
@@ -29,7 +28,10 @@ export { newProject } from './project-format/new-project';
 export {
   MAX_PROJECT_BYTES,
   projectFileText,
+  projectFileWithSize,
+  type SerializedProject,
   savedFormatVersion,
+  serializeProjectWithSize,
 } from './project-format/saved-text';
 export { validateProjectSpec } from './project-format/validate-spec';
 export type { Preparation } from './recipe/legacy';
@@ -46,10 +48,7 @@ export type StudioProject = StudioProjectV2;
  * @throws TypeError when a project value cannot be serialized as JSON.
  */
 export function serializeProject(project: StudioProject): string {
-  return compactProjectText(
-    { ...project, writtenBy: APP_VERSION },
-    'This project exceeds 20 MB. Reduce the source data before saving.',
-  );
+  return serializeProjectWithSize(project).body;
 }
 
 /**

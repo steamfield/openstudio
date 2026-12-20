@@ -125,6 +125,8 @@ export interface DrawingFrame {
   width: number;
   /** Left to the rendered content when absent. */
   height?: number;
+  /** Expected rows for an embed excerpt. Other images must show the complete table. */
+  drawnRows?: number;
 }
 
 /**
@@ -147,7 +149,8 @@ export function drawFrame<T>(
     frame,
     signal,
     render,
-    (mounted, active) => imageDimensions(mounted, frame.spec, frame.width, active, render.fonts),
+    (mounted, active) =>
+      imageDimensions(mounted, frame.spec, frame.width, active, render.fonts, frame.drawnRows),
     read,
   );
 }
@@ -234,6 +237,7 @@ async function imageDimensions(
   width: number,
   signal: AbortSignal,
   fonts: ThemeAssetFont[] = [],
+  drawnRows?: number,
 ): Promise<ImageMeasurement> {
   const table = tableOf(spec);
   if (!table) return mounted.size();
@@ -244,7 +248,8 @@ async function imageDimensions(
   });
   signal.throwIfAborted();
   const contents = typeof exported === 'string' ? exported : await exported.text();
-  const bounds = verifyTableImage(table, width, contents);
+  const bounds = verifyTableImage(table, width, contents, drawnRows);
+  if (drawnRows !== undefined) return bounds;
   return {
     width: bounds.width,
     height: bounds.height,

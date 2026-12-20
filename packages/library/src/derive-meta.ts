@@ -49,6 +49,8 @@ export function deriveMeta(
     };
   }
   return {
+    // Parsing can expand prepared rows beyond the save limit. Measure that project too,
+    // but report the bytes of the original file.
     ...withThumbnail(recordFor(project, previous, now), thumbnailFor(project.spec)),
     id,
     bytes,

@@ -6,7 +6,12 @@
 
 import { ProjectFormatError } from '@openstudio/core/errors';
 import { applyOperation } from '@openstudio/core/operations/apply';
-import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
+import {
+  parseProject,
+  type StudioProject,
+  serializeProject,
+  serializeProjectWithSize,
+} from '@openstudio/core/project';
 import { newChartMeta, recordFor, withThumbnail } from '@openstudio/library/chart-record';
 import { ChartNotFoundError } from '@openstudio/library/errors';
 import type { StoreLocation } from '@openstudio/library/location';
@@ -61,14 +66,14 @@ function withTitle(project: StudioProject, title: string, now: number): StudioPr
   return renamed.project;
 }
 
-function putNewChart(store: ChartStore, project: StudioProject, meta: ChartMeta) {
-  return store.put({ meta, body: serializeProject(project) }, { expectedRevision: null });
+function putNewChart(store: ChartStore, body: string, meta: ChartMeta) {
+  return store.put({ meta, body }, { expectedRevision: null });
 }
 
 /**
  * Stores a project as a new chart with its thumbnail, without telling other tabs, for callers
  * that create many charts and announce once at the end.
- * @throws Error or TypeError when the project cannot be serialized within the size limit.
+ * @throws ImportRefusedError or TypeError when the project cannot be serialized within the size limit.
  * @throws StaleWriteError if the generated id already exists.
  * @throws StoreFullError or StoreUnavailableError if the store cannot save the chart.
  */
@@ -77,24 +82,26 @@ export function insertChart(
   project: StudioProject,
   now: number,
 ): Promise<ChartMeta> {
-  return putNewChart(store, project, newChartMeta(project, now));
+  const { body, bytes } = serializeProjectWithSize(project);
+  return putNewChart(store, body, newChartMeta(project, now, bytes));
 }
 
 /** A lost reply can leave an already committed copy. Never overwrite that chart on retry. */
 async function copyOnce(store: ChartStore, project: StudioProject, now: number, id: string) {
   const existing = await store.get(id);
+  const { body, bytes } = serializeProjectWithSize(project);
   if (
     existing &&
     existing.meta.deletedAt === undefined &&
-    serializeProject(parseProject(existing.body)) === serializeProject(project)
+    serializeProject(parseProject(existing.body)) === body
   )
     return existing.meta;
-  return putNewChart(store, project, { ...newChartMeta(project, now), id });
+  return putNewChart(store, body, { ...newChartMeta(project, now, bytes), id });
 }
 
 /**
  * Creates a chart from a project, with its thumbnail, and announces it to other tabs.
- * @throws Error or TypeError when the project cannot be serialized within the size limit.
+ * @throws ImportRefusedError or TypeError when the project cannot be serialized within the size limit.
  * @throws StaleWriteError if the generated id already exists.
  * @throws StoreFullError or StoreUnavailableError if the store cannot save the chart.
  * @throws ProjectError when the destination is invalid before the save.
@@ -241,9 +248,10 @@ export async function duplicateChart(
 ): Promise<ChartMeta> {
   const record = await readLiveChart(store, id);
   const copy = readProject(record);
-  const meta = withThumbnail(recordFor(copy, null, now), record.meta.thumbnail ?? null);
+  const { body, bytes } = serializeProjectWithSize(copy);
+  const meta = withThumbnail(recordFor(copy, null, now, bytes), record.meta.thumbnail ?? null);
   const projectId = await activeProjectOf(store, record.meta);
-  const created = await putNewChart(store, copy, meta);
+  const created = await putNewChart(store, body, meta);
   announceChartWrite(created.id, created.revision, location);
   reportLibraryDuplication(store, created.id);
   return projectId === undefined ? created : fileNewChart(store, location, created, projectId);
@@ -268,11 +276,9 @@ export async function renameChart(
   await assertUnlockedElsewhere(id);
   const record = await readLiveChart(store, id);
   const project = withTitle(readProject(record), title, now);
-  const meta = { ...record.meta, ...recordFor(project, record.meta, now) };
-  const saved = await store.put(
-    { meta, body: serializeProject(project) },
-    { expectedRevision: record.meta.revision },
-  );
+  const { body, bytes } = serializeProjectWithSize(project);
+  const meta = { ...record.meta, ...recordFor(project, record.meta, now, bytes) };
+  const saved = await store.put({ meta, body }, { expectedRevision: record.meta.revision });
   announceChartWrite(id, saved.revision, location);
   return saved;
 }

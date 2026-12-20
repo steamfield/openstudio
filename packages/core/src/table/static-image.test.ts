@@ -76,6 +76,12 @@ test('refuses the old one-page drawing instead of shipping a partial image', () 
   const svg = renderStaticSVG(structuredClone(table), { width: 800 });
   expect(() => verifyTableImage(table, 800, svg)).toThrow(ProjectFormatError);
 });
+test('refuses a drawing with more rows than the fallback promised', () => {
+  const svg = renderStaticSVG({ ...structuredClone(table), pagination: false }, { width: 800 });
+  expect(() => verifyTableImage(table, 800, svg, 1)).toThrow(
+    'The image does not show the expected rows and columns. Choose a wider size or download the reader CSV.',
+  );
+});
 test('refuses a full-height drawing missing a promised column', () => {
   const svg = renderStaticSVG({ ...structuredClone(table), pagination: false }, { width: 320 });
   expect(() => verifyTableImage(table, 800, svg)).toThrow(ProjectFormatError);

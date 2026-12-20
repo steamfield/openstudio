@@ -1,13 +1,15 @@
-import { expect, it } from 'bun:test';
+import { expect, it, onTestFinished } from 'bun:test';
 import { ImportRefusedError } from '@openstudio/core/errors';
-import { MAX_PROJECT_BYTES } from '@openstudio/core/project';
+import { MAX_PROJECT_BYTES, newProject } from '@openstudio/core/project';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { StoreFullError } from '@openstudio/library/errors';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import type { ChartStore } from '@openstudio/library/types';
 import { ErrorEnvelope } from '../../src/errors';
+import { createFileStore } from '../../src/file-store/file-store';
 import { testApp } from '../helpers/app';
+import { tempFolder } from '../helpers/temp-folder';
 
 const path = '/_studio/v1/charts/chart-1';
 const body = chartFixture().body;
@@ -166,6 +168,33 @@ it.each([MAX_PROJECT_BYTES + 1, MAX_PROJECT_BYTES + 65_537])(
     await failure(await app.request(path, put({}, 'x'.repeat(bytes))), 413, {
       code: 'payload_too_large',
       message: 'Choose a Studio project smaller than 20 MB.',
+    });
+    expect(await store.list({ includeDeleted: true })).toEqual([]);
+  },
+);
+
+it.each(['memory', 'file'])(
+  'refuses a small upload whose prepared rows exceed 20 MB in the %s store',
+  async (kind) => {
+    const folder =
+      kind === 'file'
+        ? await createFileStore(tempFolder('studio-prepared-size-'), { now: () => 100 })
+        : undefined;
+    if (folder) onTestFinished(() => folder.close());
+    const { app, store } = testApp({ store: folder });
+    const table = newProject({
+      type: 'table',
+      columns: [{ key: 'Notes' }],
+      data: [{ Notes: 'Old' }],
+    });
+    const text = JSON.stringify({ ...table, source: [{ Notes: 'x'.repeat(10_000_001) }] });
+    const response = await app.request(path, put({}, text));
+    await failure(response, 413, {
+      code: 'payload_too_large',
+      message:
+        kind === 'memory'
+          ? 'This project exceeds 20 MB. Reduce the source data before saving.'
+          : 'Choose a Studio project smaller than 20 MB.',
     });
     expect(await store.list({ includeDeleted: true })).toEqual([]);
   },

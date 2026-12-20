@@ -3,7 +3,7 @@ import { expect, onTestFinished, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { echo, renderSpecimen } from '../test/specimen';
-import { Select } from './index';
+import { Combobox, Field, Select } from './index';
 
 test('Select chooses by keyboard type-ahead and returns focus', async () => {
   const { studio, block } = await renderSpecimen('Select');
@@ -22,6 +22,53 @@ test('Select chooses by keyboard type-ahead and returns focus', async () => {
   await expect.element(trigger).toHaveFocus();
   await expect.element(echo(block, 'Measure')).toMatchTextContent(/^note$/);
 });
+
+test.each([
+  { control: 'Select', Picker: Select, role: 'button' },
+  { control: 'Combobox', Picker: Combobox, role: 'combobox' },
+] as const)(
+  '$control retains a disabled selection until another option is chosen',
+  async ({ Picker, role }) => {
+    onTestFinished(cleanup);
+    function SortOrder() {
+      const [value, setValue] = useState('custom');
+      return (
+        <Field label="Sort order">
+          <Picker
+            label="Sort order"
+            value={value}
+            options={[
+              { value: 'custom', label: 'Custom order', meta: 'Saved', isDisabled: true },
+              { value: 'ascending', label: 'Ascending', meta: 'A–Z' },
+            ]}
+            onChange={setValue}
+          />
+        </Field>
+      );
+    }
+    const view = await render(<SortOrder />);
+    const trigger = view.getByRole(role, { name: /Sort order/ });
+    await trigger.click();
+    const listbox = page.getByRole('listbox');
+    const retained = listbox.getByRole('option', { name: 'Custom order', selected: true });
+    await expect.element(retained).toBeVisible();
+    await expect.element(retained).toBeDisabled();
+    // The decorative check takes space after the note only on an enabled selection.
+    const rightEdge = (note: string) =>
+      listbox.getByText(note).element().getBoundingClientRect().right;
+    expect(rightEdge('Saved')).toBe(rightEdge('A–Z'));
+
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await expect.element(listbox).not.toBeInTheDocument();
+    if (role === 'combobox') await expect.element(trigger).toHaveValue('Ascending');
+    else await expect.element(trigger).toHaveTextContent('Ascending');
+    await userEvent.keyboard('{ArrowDown}');
+    await expect
+      .element(listbox.getByRole('option', { name: 'Ascending', selected: true }))
+      .toBeVisible();
+    expect(rightEdge('Saved')).toBeGreaterThan(rightEdge('A–Z'));
+  },
+);
 
 async function renderCombobox() {
   const { studio, block } = await renderSpecimen('Combobox');

@@ -1,7 +1,12 @@
 /** Opens stored charts and serializes the writes from one editor. */
 
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
-import { type StudioProject, serializeProject } from '@openstudio/core/project';
+import {
+  type SerializedProject,
+  type StudioProject,
+  serializeProject,
+  serializeProjectWithSize,
+} from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import type { ChartPerson } from '@openstudio/library/chart-person';
@@ -263,6 +268,7 @@ export function createChartSession(
   async function resolveConflict(
     project: StudioProject,
     assistant?: AssistantRecord | null,
+    body?: string,
   ): Promise<SaveResult> {
     try {
       const record = await store.get(id);
@@ -271,7 +277,7 @@ export function createChartSession(
       const chart = readChart(record);
       if (
         chart.status === 'ready' &&
-        serializeProject(chart.project) === serializeProject(project)
+        serializeProject(chart.project) === (body ?? serializeProject(project))
       ) {
         if (
           assistant !== undefined &&
@@ -297,6 +303,7 @@ export function createChartSession(
   ): Promise<SaveResult> {
     let assistant = requested;
     let meta: ChartMeta;
+    let serialized: SerializedProject | undefined;
     try {
       const live = await readLiveMeta(store, id, overwrite, location);
       if ('failure' in live) return { status: 'failed', message: live.failure };
@@ -305,19 +312,25 @@ export function createChartSession(
       const current = live.meta;
       if (!overwrite && current.revision !== revision) return resolveConflict(project, requested);
 
-      const body = serializeProject(project);
+      serialized = serializeProjectWithSize(project);
+      const { body, bytes } = serialized;
       // The HTTP store ignores caller metadata and derives it from the body.
       const nextMeta =
         store.kind === 'http'
           ? current
-          : withThumbnail(recordFor(project, current, deps.now()), renderThumbnail(project.spec));
+          : withThumbnail(
+              recordFor(project, current, deps.now(), bytes),
+              renderThumbnail(project.spec),
+            );
       meta = await store.put(
         { meta: nextMeta, body, ...(assistant === undefined ? {} : { assistant }) },
         { expectedRevision: overwrite ? (overwriteRevision ?? current.revision) : revision },
       );
     } catch (error) {
       const failed = saveFailure(error, location);
-      return failed.status === 'conflict' ? resolveConflict(project, requested) : failed;
+      return failed.status === 'conflict'
+        ? resolveConflict(project, requested, serialized?.body)
+        : failed;
     }
     revision = meta.revision;
     if (assistant !== undefined) storeHasAssistant = assistant !== null;

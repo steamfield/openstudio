@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import { withoutBundledGeometry } from '@openstudio/core/geography/reference';
-import { parseProject, projectFileText } from '@openstudio/core/project';
+import { parseProject, projectFileWithSize } from '@openstudio/core/project';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import { isChartId } from '@openstudio/library/chart-id';
 import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
@@ -680,8 +680,7 @@ class DiskStore implements FileStore {
         record.assistant == null ? record.assistant : parseAssistantRecord(record.assistant);
       // A bundled map is written without its boundaries or matched keys, whoever sends the body.
       const project = withoutBundledGeometry(parseProject(record.body));
-      const body = projectFileText(project);
-      const bytes = new TextEncoder().encode(body).length;
+      const { body, bytes } = projectFileWithSize(project);
       await this.refuseCaseCollision(id);
       const previous = await this.refresh(id, expectedRevision !== undefined);
       if (
@@ -690,9 +689,11 @@ class DiskStore implements FileStore {
       )
         throw new StaleWriteError('The chart changed before it could be saved.', previous);
       const meta = {
-        ...withThumbnail(recordFor(project, previous, this.now()), thumbnailFor(project.spec)),
+        ...withThumbnail(
+          recordFor(project, previous, this.now(), bytes),
+          thumbnailFor(project.spec),
+        ),
         id,
-        bytes,
       };
       meta.revision = (previous?.revision ?? this.removedRevisions.get(id) ?? 0) + 1;
       if (previous?.deletedAt !== undefined) meta.deletedAt = previous.deletedAt;
