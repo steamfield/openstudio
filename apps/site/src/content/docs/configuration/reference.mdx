@@ -42,6 +42,19 @@ An option wins over its variable, and an empty variable counts as unset.
 | `OPENSTUDIO_OIDC_ISSUER` | Accounts mode | HTTPS issuer from your identity provider. Leave all three OIDC settings empty for password-only sign-in. |
 | `OPENSTUDIO_OIDC_CLIENT_ID` | Accounts mode | Client ID of the web application registered with that provider. |
 | `OPENSTUDIO_OIDC_CLIENT_SECRET` | Accounts mode | Client secret for that registration. Keep this on the server. |
+| `OPENSTUDIO_EDITOR_PATH` | Accounts mode | Set to `/app/` only for the static demo. This turns on public access requests and the handoff from sign-in to the static editor. |
+| `OPENSTUDIO_ORIGIN_SECRET` | Accounts mode | Shared secret for an origin behind the routing Worker. Use at least 32 random URL-safe characters. Keep it different from the account secret. |
+| `OPENSTUDIO_PUBLISH_DAILY` | Accounts mode | Successful editions per member per UTC day. Defaults to 50. |
+| `OPENSTUDIO_PUBLISH_BYTES` | Accounts mode | Total stored bytes for publications. Defaults to 8,000,000,000. |
+| `OPENSTUDIO_PUBLISH_WRITES` | Accounts mode | Object writes per UTC month. Defaults to 800,000. Takedowns remain available. |
+| `OPENSTUDIO_PUBLISH_URL` | Accounts mode | HTTPS origin for the bucket’s public files. Use a different host from the editor and the storage endpoint. |
+| `OPENSTUDIO_R2_ENDPOINT` | Accounts mode | HTTPS S3 API origin for a dedicated publication bucket. Leave all bucket settings unset to publish on disk. |
+| `OPENSTUDIO_R2_REGION` | Accounts mode | Signing region. Defaults to `auto` for Cloudflare R2. |
+| `OPENSTUDIO_R2_BUCKET` | Accounts mode | Name of the dedicated bucket. |
+| `OPENSTUDIO_R2_ACCESS_KEY_ID` | Accounts mode | Access key ID scoped to this bucket. |
+| `OPENSTUDIO_R2_SECRET_ACCESS_KEY` | Accounts mode | Secret for that key. Keep it on the server. |
+| `OPENSTUDIO_CF_ZONE_ID` | Accounts mode | Optional Cloudflare zone ID for purging cached files on unpublish. Set with the purge token. |
+| `OPENSTUDIO_CF_PURGE_TOKEN` | Accounts mode | API token with Cache Purge permission for that zone only. |
 | `OPENSTUDIO_SMTP_HOST` | Accounts mode | Hostname of the outgoing mail server. |
 | `OPENSTUDIO_SMTP_FROM` | Accounts mode | One plain sender address. Set both to email invitations and reset links. Copy the link from Members if delivery can’t be confirmed. |
 | `OPENSTUDIO_SMTP_PORT` | Accounts mode | Defaults to 587. Uses TLS on 465 and requires STARTTLS on other ports. |

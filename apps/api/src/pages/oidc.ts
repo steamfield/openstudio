@@ -24,7 +24,7 @@ import {
   createSignInAttempts,
 } from '../accounts/oidc/state';
 import { chartLanding, type Fields, signInPage } from './credentials';
-import { document, escapeHtml } from './document';
+import { landingPage } from './landing';
 
 /** A refusal the sign-in page shows in place of a session. */
 interface Refusal {
@@ -120,7 +120,7 @@ export function organizationSignIn(deps: AccountsDeps): OrganizationSignIn {
       if ('status' in member) return refuse(c, deps, member, attempt.landing);
       for (const cookie of member.headers.getSetCookie())
         c.header('Set-Cookie', cookie, { append: true });
-      return landingPage(c, attempt.landing);
+      return landingPage(c, deps, attempt.landing);
     },
   };
 }
@@ -216,16 +216,5 @@ function refuse(c: Context, deps: AccountsDeps, refusal: Refusal, landing = '/')
     issue: { title: refusal.title, message: refusal.message },
     status: refusal.status,
     values: { next: landing.slice(1) },
-  });
-}
-
-/**
- * A 200 page that opens the landing path. The provider brought the browser here cross-site, so a
- * redirect would arrive without the new SameSite=Strict session cookie; a navigation started by
- * this same-origin page carries it.
- */
-function landingPage(c: Context, landing: string): Response {
-  return document(c, 'Signing you in', {
-    content: `<p class="lede">You're signed in. <a id="continue" href="${escapeHtml(landing)}">Continue to OpenStudio</a></p><script>location.replace(document.getElementById('continue').href);</script>`,
   });
 }

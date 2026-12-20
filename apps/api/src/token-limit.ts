@@ -2,7 +2,7 @@
 import type { Context } from 'hono';
 import type { Site } from './public-url';
 import type { AppEnv } from './router';
-import { tokenDigest } from './token';
+import { matchesToken, tokenDigest } from './token';
 
 /** A fixed one-minute budget starting at an address's first failed token check. */
 export interface TokenLimit {
@@ -44,6 +44,15 @@ export function createTokenLimit(
 
 /** Uses the nearest forwarded client only when the configured proxy is trusted. */
 export function clientAddress(c: Context<AppEnv>, site: Site | undefined): string {
+  if (site?.originSecret) {
+    const visitor = c.req.header('x-openstudio-client-ip');
+    if (
+      visitor &&
+      matchesToken(c.req.header('x-openstudio-origin'), Buffer.from(site.originSecret))
+    )
+      return visitor;
+    return c.env?.remoteAddress ?? 'in-process';
+  }
   if (site?.trustProxy) {
     const forwarded = c.req
       .header('x-forwarded-for')

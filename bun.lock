@@ -47,6 +47,7 @@
         "@openstudio/geography": "workspace:*",
         "@openstudio/library": "workspace:*",
         "@types/bun": "catalog:",
+        "aws4fetch": "catalog:",
         "better-auth": "catalog:",
         "bidi-js": "catalog:",
         "buffer": "catalog:",
@@ -312,6 +313,7 @@
     "@types/topojson-specification": "1.0.5",
     "@vitest/browser-playwright": "5.1.2",
     "ajv": "8.20.0",
+    "aws4fetch": "1.0.20",
     "better-auth": "1.7.30",
     "bidi-js": "1.1.0",
     "buffer": "6.0.3",
@@ -1057,6 +1059,8 @@
     "atomically": ["atomically@2.1.1", "", { "dependencies": { "stubborn-fs": "^2.0.0", "when-exit": "^2.1.4" } }, "sha512-P4w9o2dqARji6P7MHprklbfiArZAWvo07yW7qs3pdljb3BWr12FIB7W+p0zJiuiVsUpRO0iZn1kFFcpPegg0tQ=="],
 
     "auto-bind": ["auto-bind@5.0.1", "", {}, "sha512-ooviqdwwgfIfNmDwo94wlshcdzfO64XV0Cg6oDsDYBJfITDz1EngD2z7DkbvCWn+XIMsIqW27sEVF6qcpJrRcg=="],
+
+    "aws4fetch": ["aws4fetch@1.0.20", "", {}, "sha512-/djoAN709iY65ETD6LKCtyyEI04XIBP5xVvfmNxsEP0uJB5tyaGBztSryRr4HqMStr9R06PisQE7m9zDTXKu6g=="],
 
     "axe-core": ["axe-core@4.14.1", "", {}, "sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ=="],
 

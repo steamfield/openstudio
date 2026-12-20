@@ -65,6 +65,7 @@
   ],
   "catalog": {
     "nodemailer": "10.6.8",
+    "aws4fetch": "1.0.20",
     "openid-client": "6.9.1",
     "better-auth": "1.7.30",
     "kysely": "0.29.9",

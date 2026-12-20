@@ -24,6 +24,7 @@ export interface ProviderOptions {
   metadata?: (issuer: string) => Record<string, unknown>;
   /** Status for the discovery document; 200 unless set. */
   discoveryStatus?: number;
+  delayDiscovery?: Promise<void>;
   /** Runs while the token request is in progress, before the response is sent. */
   duringToken?: () => void;
 }
@@ -56,10 +57,12 @@ export function startProvider(options: ProviderOptions): TestProvider {
     port: 0,
     async fetch(request): Promise<Response> {
       const url = new URL(request.url);
-      if (url.pathname === '/.well-known/openid-configuration')
+      if (url.pathname === '/.well-known/openid-configuration') {
+        await options.delayDiscovery;
         return Response.json(discovery(issuer, options), {
           status: options.discoveryStatus ?? 200,
         });
+      }
       if (url.pathname === '/jwks') return Response.json({ keys: [jwk] });
       if (url.pathname === '/authorize') return authorizeEndpoint(url, options, codes, next);
       if (url.pathname === '/token') {

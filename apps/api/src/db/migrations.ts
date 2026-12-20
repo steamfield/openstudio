@@ -109,4 +109,15 @@ export const MIGRATIONS: readonly Migration[] = [
       db.run(PUBLICATION_SCHEMA);
     },
   },
+  {
+    name: 'access-requests',
+    up(db) {
+      db.run(`CREATE TABLE access_request (
+      id TEXT PRIMARY KEY, tokenHash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, email TEXT NOT NULL,
+      organization TEXT NOT NULL, note TEXT NOT NULL, status TEXT NOT NULL,
+      inviteId TEXT, createdAt INTEGER NOT NULL, decidedAt INTEGER, decidedBy TEXT
+    );
+    CREATE INDEX request_status ON access_request(status,createdAt);`);
+    },
+  },
 ];

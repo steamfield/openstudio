@@ -9,7 +9,7 @@ export const VISUALIZE_TABS = ['chart-type', 'refine', 'annotate', 'layout'] as 
 export type VisualizeTab = (typeof VISUALIZE_TABS)[number];
 
 /** The admin destinations in display order. */
-export const ADMIN_TABS = ['members', 'sign-in', 'assistant', 'system'] as const;
+export const ADMIN_TABS = ['members', 'published', 'sign-in', 'assistant', 'system'] as const;
 
 /** A destination in the admin area. */
 export type AdminTab = (typeof ADMIN_TABS)[number];
@@ -17,6 +17,7 @@ export type AdminTab = (typeof ADMIN_TABS)[number];
 /** The visible name of each admin destination. */
 export const ADMIN_TAB_LABELS = {
   members: 'Members',
+  published: 'Published',
   'sign-in': 'Sign-in',
   assistant: 'Assistant',
   system: 'System',

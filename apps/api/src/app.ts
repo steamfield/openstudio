@@ -311,7 +311,7 @@ function mountResourceRoutes(
   mountEventRoutes(app, options, presence, dependencies.streams);
   if (options.mode === 'accounts' && options.accounts) {
     if (dependencies.publish) app.route('/_studio/v1', publishRoutes(dependencies.publish));
-    app.route('/_studio/v1', accountRoutes(options.accounts));
+    app.route('/_studio/v1', accountRoutes(options.accounts, options.version));
     app.route('/_studio/v1', adminRoutes(options.accounts));
     app.route('/_studio/v1', assistantSettingsRoutes(options.accounts));
     app.route(
@@ -437,7 +437,15 @@ function mountAssetRoutes(
   if (options.mode === 'accounts' && options.accounts) {
     app.route('/', accountPages(options.accounts));
     // Unimplemented or unknown account pages must never fall through to the editor.
-    for (const path of ['/setup', '/sign-in', '/invite/*', '/reset/*'])
+    for (const path of [
+      '/setup',
+      '/sign-in',
+      '/sign-in/*',
+      '/invite/*',
+      '/reset/*',
+      '/request-access',
+      '/request/*',
+    ])
       app.all(path, (c) => c.json(envelope(new AppError('not_found'), c.get('requestId')), 404));
   } else if (options.site)
     app.route('/', signInRoutes({ token: options.token, checkToken, site: options.site, limit }));

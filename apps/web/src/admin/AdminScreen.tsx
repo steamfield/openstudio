@@ -1,4 +1,4 @@
-/** Renders the server admin shell and its Members, Sign-in, Assistant and System destinations. */
+/** Renders the server admin shell and its Members, Published, Sign-in, Assistant and System destinations. */
 import { useEffect } from 'react';
 import { useAccount, useAccountsApi } from '../accounts/use-account';
 import { ADMIN_TAB_LABELS, ADMIN_TABS, type AdminTab, formatAppRoute } from '../app/routes';
@@ -8,6 +8,7 @@ import { LibraryTopBar } from '../library/LibraryTopBar';
 import { Tab, TabList, TabPanel, Tabs } from '../ui';
 import { AssistantPage } from './assistant/AssistantPage';
 import { MembersPage } from './MembersPage';
+import { PublishedPage } from './PublishedPage';
 import { SignInPage } from './SignInPage';
 import { DiskBanner } from './system/DiskBanner';
 import { SystemPage } from './system/SystemPage';
@@ -51,6 +52,9 @@ export function AdminScreen({ tab }: { tab: AdminTab }) {
           </TabList>
           <TabPanel id="members">
             <MembersPage api={api} me={account.status === 'ready' ? account.me.id : null} />
+          </TabPanel>
+          <TabPanel id="published">
+            <PublishedPage api={api} />
           </TabPanel>
           <TabPanel id="sign-in">
             <SignInPage api={api} />

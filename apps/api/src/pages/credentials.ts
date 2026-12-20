@@ -5,6 +5,7 @@ import { AccountInputError } from '../accounts/input';
 import { signInSettings } from '../accounts/oidc/settings';
 import { completeSetup, SetupCodeError, SetupDoneError, workspaceName } from '../accounts/setup';
 import { document, escapeHtml, type FormState, field, formMessage } from './document';
+import { landingPage } from './landing';
 import { SETUP_SCRIPT, SIGN_IN_SCRIPT } from './scripts';
 
 /** The string fields read at the form boundary; missing fields are empty strings. */
@@ -113,7 +114,8 @@ export async function passwordSignIn(
   if (result.kind === 'wait') return waitPage(c, deps, values, result.retryAfterSeconds);
   for (const cookie of result.headers.getSetCookie())
     c.header('Set-Cookie', cookie, { append: true });
-  return c.redirect(chartLanding(values.next ?? ''), 303);
+  const landing = chartLanding(values.next ?? '');
+  return deps.site.editorPath ? landingPage(c, deps, landing) : c.redirect(landing, 303);
 }
 
 /**

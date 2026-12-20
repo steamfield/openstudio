@@ -38,6 +38,7 @@
     "unicode-properties": "catalog:",
     "buffer": "catalog:",
     "nodemailer": "catalog:",
+    "aws4fetch": "catalog:",
     "openid-client": "catalog:",
     "better-auth": "catalog:",
     "kysely": "catalog:"

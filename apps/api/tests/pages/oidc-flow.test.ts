@@ -435,3 +435,19 @@ test('the password fallback keeps the safe chart after discovery and callback re
       '<input id="next" name="next" type="hidden" value="#/charts/abc">',
     );
 });
+
+test('a silent discovery endpoint times out and releases the browser to the password form', async () => {
+  const discovery = Promise.withResolvers<void>();
+  const o = await organization({ provider: { delayDiscovery: discovery.promise } });
+  try {
+    expect(await refusal(await o.post('/sign-in/oidc'))).toEqual({
+      ...EXPIRED,
+      status: 503,
+      title: 'Your organization&#39;s sign-in isn&#39;t responding',
+      message: `Try again in a few minutes. ${PASSWORD_INSTEAD}`,
+      cookies: [],
+    });
+  } finally {
+    discovery.resolve();
+  }
+}, 10000);

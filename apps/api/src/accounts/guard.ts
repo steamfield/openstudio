@@ -27,7 +27,7 @@ export function accountsGuard(deps: AccountsDeps): MiddlewareHandler<AppEnv> {
     }
     if (backupRequest(deps, c)) return next();
     if (path === '/setup') return c.redirect('/sign-in', 303);
-    if (publicPage(path, c.req.method)) return next();
+    if (publicPage(path, c.req.method, Boolean(deps.site.editorPath))) return next();
     if (mcpPath(path)) return agentRequest(deps, c, next);
     return browserRequest(deps, c, next);
   };
@@ -98,7 +98,8 @@ function agentRequest(deps: AccountsDeps, c: Context<AppEnv>, next: () => Promis
 }
 
 /** Identifies account pages that do not require a browser session; before setup none are. */
-function publicPage(path: string, method: string): boolean {
+function publicPage(path: string, method: string, demo: boolean): boolean {
+  if (demo && (path === '/request-access' || /^\/request\/[^/]+$/.test(path))) return true;
   return (
     path === '/sign-in' ||
     path === '/sign-in/oidc' ||

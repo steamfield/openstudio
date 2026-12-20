@@ -13,6 +13,7 @@ import {
 } from '../accounts/users';
 import { errorResponse, NotFoundError } from '../errors';
 import { createRouter } from '../router';
+import { accessRoutes } from './access-requests';
 import {
   adminRefusals,
   adminTargetRefusals,
@@ -146,6 +147,7 @@ const deleteInvite = createRoute({
 export function adminRoutes(deps: AccountsDeps) {
   const router = createRouter();
   router.use('/admin/*', requireAdmin());
+  if (deps.site.editorPath) router.route('/', accessRoutes(deps));
   router.route('/', signInRoutes(deps));
   router.route('/', memberRoutes(deps));
   router.route('/', resetRoutes(deps));

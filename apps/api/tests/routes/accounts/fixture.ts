@@ -23,7 +23,7 @@ export async function fixture() {
     c.set('member', actor);
     await next();
   });
-  app.route('/_studio/v1', accountRoutes(deps));
+  app.route('/_studio/v1', accountRoutes(deps, 'test'));
   app.route('/_studio/v1', adminRoutes(deps));
   app.doc31('/openapi.json', { openapi: '3.1.0', info: { title: 'Accounts', version: 'test' } });
   installErrorHandlers(app, createLogger('silent'));

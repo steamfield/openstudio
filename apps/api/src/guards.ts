@@ -5,6 +5,7 @@ import { apiPath, HEALTH_PATH, mcpPath, studioPath } from './paths';
 import type { Site } from './public-url';
 import type { AppEnv } from './router';
 import { signInPage } from './sign-in';
+import { matchesToken } from './token';
 import { clientAddress, type TokenLimit } from './token-limit';
 
 function loopbackHost(host: string | undefined) {
@@ -22,7 +23,7 @@ function escapeHtml(text: string): string {
 }
 
 /** Accepts loopback or the configured public Host, then canonicalizes the transport. */
-export function hostGuard(site?: Site): MiddlewareHandler {
+export function hostGuard(site?: Site): MiddlewareHandler<AppEnv> {
   if (site) return publicHostGuard(site);
   return async (c, next) => {
     const match = loopbackHost(c.req.header('host'));
@@ -38,8 +39,16 @@ export function hostGuard(site?: Site): MiddlewareHandler {
   };
 }
 
-function publicHostGuard(site: Site): MiddlewareHandler {
+function publicHostGuard(site: Site): MiddlewareHandler<AppEnv> {
+  const expected = site.originSecret && Buffer.from(site.originSecret);
   return async (c, next) => {
+    if (
+      expected &&
+      c.req.path !== HEALTH_PATH &&
+      !localPeer(c.env?.remoteAddress) &&
+      !matchesToken(c.req.header('x-openstudio-origin'), expected)
+    )
+      return c.body(null, 403);
     const host = c.req.header('host');
     if (!loopbackHost(host) && host?.toLowerCase() !== site.host.toLowerCase())
       return c.html(
@@ -52,6 +61,10 @@ function publicHostGuard(site: Site): MiddlewareHandler {
     }
     await next();
   };
+}
+
+function localPeer(address: string | undefined) {
+  return address === '::1' || address === '127.0.0.1' || address === '::ffff:127.0.0.1';
 }
 
 /** Refuses blocked public clients before origin and credential checks, except for health. */

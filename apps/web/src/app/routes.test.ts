@@ -44,6 +44,7 @@ const routes: [string, AppRoute][] = [
   ],
   ['#/specimen', { name: 'specimen' }],
   ['#/admin/members', { name: 'admin', tab: 'members' }],
+  ['#/admin/published', { name: 'admin', tab: 'published' }],
   ['#/admin/sign-in', { name: 'admin', tab: 'sign-in' }],
   ['#/admin/assistant', { name: 'admin', tab: 'assistant' }],
   ['#/admin/system', { name: 'admin', tab: 'system' }],
@@ -185,6 +186,7 @@ describe('routes', () => {
   it('names the admin tabs in display order', () => {
     expect(ADMIN_TABS.map((tab) => ADMIN_TAB_LABELS[tab])).toEqual([
       'Members',
+      'Published',
       'Sign-in',
       'Assistant',
       'System',

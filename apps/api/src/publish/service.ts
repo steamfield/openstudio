@@ -35,9 +35,11 @@ import {
   retainedVersions,
 } from './records';
 import type { PublishStorage } from './storage';
+import { publicationWriter } from './writer';
 
 export interface PublishOptions {
   storage: PublishStorage;
+  writer?: ReturnType<typeof publicationWriter>;
   reader: ReaderBuild;
   limits?: typeof defaultLimits;
 }
@@ -51,7 +53,8 @@ interface Dependencies extends PublishOptions {
 /** The file store already holds a process-wide folder lock. Serialize async edits within it. */
 export function createPublishing(deps: Dependencies) {
   const { db } = deps.accounts;
-  const write = publicationQueue(deps);
+  const writer = deps.writer ?? publicationWriter();
+  const write = publicationQueue(deps, writer);
   return {
     async status(id: string, actor: Member) {
       const row = publication(db, id);
@@ -73,7 +76,7 @@ export function createPublishing(deps: Dependencies) {
     unpublish: (id: string, actor: Member, version: number) =>
       write((state) => takedown(state, id, actor, version)),
     deleteChart: (id: string, remove: () => Promise<void>) =>
-      write(async () => {
+      writer.hold(async () => {
         if (publication(db, id)?.published) throw new PublishRefusedError('publish_live');
         await remove();
       }),
@@ -165,11 +168,10 @@ async function takedown(state: PublicationStore, id: string, actor: Member, vers
   return publicationStatus(db, id, actor);
 }
 
-function publicationQueue(deps: Dependencies) {
+function publicationQueue(deps: Dependencies, writer: ReturnType<typeof publicationWriter>) {
   const { db, clock } = deps.accounts;
-  let tail = Promise.resolve();
   function write<T>(work: (state: PublicationStore) => Promise<T>) {
-    const task = tail.then(async () => {
+    return writer.hold(async () => {
       const state = {
         db,
         now: clock.now(),
@@ -185,12 +187,6 @@ function publicationQueue(deps: Dependencies) {
         throw new PublishRefusedError('publish_failed', undefined, { cause: error });
       }
     });
-    // Only the queue continuation absorbs rejection. The caller still receives the task's error.
-    tail = task.then(
-      () => {},
-      () => {},
-    );
-    return task;
   }
   return write;
 }

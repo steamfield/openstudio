@@ -41,6 +41,8 @@ import { createLogger, type Logger } from './logging';
 import { createRenderDeps } from './mcp/render';
 import type { Site } from './public-url';
 import { recoverFiles } from './publish/journal';
+import { r2Publications } from './publish/r2';
+import { publicationWriter } from './publish/writer';
 import { purgeExpiredCharts } from './retention';
 import { startServer } from './server';
 import { readDiskSpace, storageWarning } from './system';
@@ -157,21 +159,27 @@ async function localServices(
   args: LocalArgs,
   folder: string,
   accounts: AccountsDeps | undefined,
-  options: Pick<AppOptions, 'assets' | 'themes'>,
+  options: Pick<AppOptions, 'assets' | 'themes'> & { writer: ReturnType<typeof publicationWriter> },
 ) {
   if (!accounts || !options.themes) return { mcp: await localMcp(args) };
   const bundled = await bundledFaces();
   const geography = createServerGeography();
-  const storage = diskPublications(folder);
+  const publishing = args.accounts?.publishing;
+  const storage = publishing?.bucket ? r2Publications(publishing.bucket) : diskPublications(folder);
   await recoverFiles({ db: accounts.db, storage });
   const reader = {
     bundled,
     geography,
     assets: options.assets,
     themes: options.themes,
-    base: `${accounts.site.origin}/p/`,
+    base: publishing?.bucket?.base ?? `${accounts.site.origin}/p/`,
+    reportUrl: publishing?.reportUrl,
   };
-  return { geography, mcp: await localMcp(args, bundled), publishing: { storage, reader } };
+  return {
+    geography,
+    mcp: await localMcp(args, bundled),
+    publishing: { writer: options.writer, storage, reader, limits: publishing?.limits },
+  };
 }
 
 interface ServerRuntime {
@@ -213,6 +221,10 @@ async function main(
       args.accounts?.secret,
       args.accounts?.smtp?.auth?.pass,
       args.accounts?.oidc?.clientSecret,
+      args.accounts?.publishing?.originSecret,
+      args.accounts?.publishing?.bucket?.secretAccessKey,
+      args.accounts?.publishing?.bucket?.accessKeyId,
+      args.accounts?.publishing?.bucket?.purge?.token,
     ].filter((value): value is string => Boolean(value));
     const logger = processLogger(logs, secrets);
     failureLogs = logs;
@@ -227,7 +239,12 @@ async function main(
     const token = await localToken(args, folder);
     if (token) secrets.push(token);
     const site = args.publicUrl
-      ? { ...args.publicUrl, trustProxy: args.trustProxy === true }
+      ? {
+          ...args.publicUrl,
+          trustProxy: args.trustProxy === true,
+          editorPath: args.accounts?.publishing?.editorPath,
+          originSecret: args.accounts?.publishing?.originSecret,
+        }
       : undefined;
     let accountStart: Parameters<typeof startLines>[0]['accounts'];
     if (args.accounts && site && db) {
@@ -259,10 +276,19 @@ async function main(
     const assets: AppOptions['assets'] =
       args.devProxy === undefined ? localAssets(embedded) : { devProxy: args.devProxy };
     if ('dir' in assets) await checkAssets(assets.dir);
+    const publications = publicationWriter();
     const app = createApp({
       ...(accounts ? { mode: 'accounts', accounts } : { mode: 'local', now }),
       themes,
-      operations: operationsDependencies(args, { folder, db, store, themes, logger, now }),
+      operations: operationsDependencies(args, {
+        folder,
+        db,
+        store,
+        themes,
+        logger,
+        now,
+        publications,
+      }),
       folder,
       folderLabel: process.env.OPENSTUDIO_FOLDER_LABEL,
       token,
@@ -273,7 +299,7 @@ async function main(
       store,
       logger,
       events: { signal: events.signal },
-      ...(await localServices(args, folder, accounts, { assets, themes })),
+      ...(await localServices(args, folder, accounts, { assets, themes, writer: publications })),
     });
     const activeStore = store;
     const activeLogs = logs;
@@ -419,12 +445,14 @@ function operationsDependencies(
     db,
     store,
     themes,
+    publications,
     logger,
     now,
   }: {
     folder: string;
     db: Database | undefined;
     store: FileStore;
+    publications: ReturnType<typeof publicationWriter>;
     themes: FileThemeStore | undefined;
     logger: Logger;
     now: () => number;
@@ -447,6 +475,7 @@ function operationsDependencies(
           directory,
           db: db ?? null,
           store,
+          publications,
           themes,
           now,
           version: APP_VERSION,
