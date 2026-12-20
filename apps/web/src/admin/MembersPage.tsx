@@ -1,7 +1,9 @@
-/** Coordinates member lists, filters and the admin action dialogs. */
+/** Coordinates member lists, filters and the admin action dialogs, and the demo's Requests tab. */
 import { useRef, useState } from 'react';
 import type { AccountsApi } from '../accounts/api';
-import { Button, Notice } from '../ui';
+import { demoEnabled } from '../app/demo';
+import { Button, Notice, Tab, TabList, TabPanel, Tabs } from '../ui';
+import { AccessRequests } from './AccessRequests';
 import { CreateInviteDialog } from './CreateInviteDialog';
 import { type MemberAction, MemberActionDialog } from './MemberActionDialog';
 import { MemberFilters, NoMatchingMembers } from './MemberFilters';
@@ -10,8 +12,33 @@ import { matchesMemberFilter, type RoleFilter } from './member-filter';
 import { OpenInvites } from './OpenInvites';
 import { useMembers } from './use-members';
 
-/** Loads Members from the server and keeps the filters across action refreshes. */
+/**
+ * The Members tab. On the demo it splits into People and the access Requests queue, which
+ * ordinary installs have no route for.
+ */
 export function MembersPage({ api, me }: { api: AccountsApi; me: string | null }) {
+  const [view, setView] = useState<'people' | 'requests'>('people');
+  if (!demoEnabled()) return <MemberList api={api} me={me} />;
+  return (
+    <Tabs value={view} onChange={setView}>
+      <TabList aria-label="Members">
+        <Tab id="people">People</Tab>
+        <Tab id="requests">Requests</Tab>
+      </TabList>
+      <TabPanel id="people">
+        <MemberList api={api} me={me} />
+      </TabPanel>
+      <TabPanel id="requests">
+        <div className="pt-6">
+          <AccessRequests api={api} />
+        </div>
+      </TabPanel>
+    </Tabs>
+  );
+}
+
+/** Loads Members from the server and keeps the filters across action refreshes. */
+function MemberList({ api, me }: { api: AccountsApi; me: string | null }) {
   const { data, error, refresh, failure, act } = useMembers(api);
   const [query, setQuery] = useState('');
   const [role, setRole] = useState<RoleFilter>('all');

@@ -155,6 +155,43 @@ function isSignInSettings(value: unknown): value is SignInSettings {
   );
 }
 
+/** A visitor's pending demo access request as an admin sees it. It never carries the private token. */
+export interface AccessRequest {
+  id: string;
+  name: string;
+  email: string;
+  organization: string;
+  note: string;
+  createdAt: number;
+  status: 'pending';
+}
+
+/** An admin's answer to an access request. */
+export type AccessDecision = 'approve' | 'decline';
+
+const DECIDED_STATUS = { approve: 'approved', decline: 'declined' } as const;
+
+/** Accepts only a complete pending request, so a malformed row can't be shown or decided. */
+function isAccessRequest(value: unknown): value is AccessRequest {
+  return (
+    isPlainObject(value) &&
+    typeof value.id === 'string' &&
+    typeof value.name === 'string' &&
+    typeof value.email === 'string' &&
+    typeof value.organization === 'string' &&
+    typeof value.note === 'string' &&
+    typeof value.createdAt === 'number' &&
+    Number.isFinite(value.createdAt) &&
+    value.status === 'pending'
+  );
+}
+
+/** Keeps only the fields an admin may see, dropping anything else the answer carried. */
+function accessRequestFields(request: AccessRequest): AccessRequest {
+  const { id, name, email, organization, note, createdAt } = request;
+  return { id, name, email, organization, note, createdAt, status: 'pending' };
+}
+
 /** An expected account refusal, with the server's message and optional field. */
 export class AccountError extends Error {
   override name = 'AccountError';
@@ -269,6 +306,34 @@ export function createAccountsApi(options: {
     return body;
   }
 
+  /** Reads the demo's pending access requests, oldest first.
+   * @throws AccountError, access or transport failures, or StoreUnavailableError for an unreadable answer.
+   */
+  async function listAccessRequests(): Promise<AccessRequest[]> {
+    const body = await request<unknown>('/admin/access-requests');
+    if (
+      !isPlainObject(body) ||
+      !Array.isArray(body.requests) ||
+      !body.requests.every(isAccessRequest)
+    )
+      throw new StoreUnavailableError(UNAVAILABLE);
+    return body.requests.map(accessRequestFields);
+  }
+
+  /** Records an approval or decline and checks the server recorded that same decision.
+   * @throws AccountError when the request is unknown (`not_found`) or already decided (`conflict`).
+   * @throws SignedOutError, ForbiddenError or transport failures.
+   * @throws StoreUnavailableError when the answer is unreadable or names another request or decision.
+   */
+  async function decideAccessRequest(id: string, decision: AccessDecision): Promise<void> {
+    const body = await request<unknown>(
+      `/admin/access-requests/${encodeURIComponent(id)}/${decision}`,
+      'POST',
+    );
+    if (!isPlainObject(body) || body.id !== id || body.status !== DECIDED_STATUS[decision])
+      throw new StoreUnavailableError(UNAVAILABLE);
+  }
+
   const memberPath = (id: string) => `/admin/members/${encodeURIComponent(id)}`;
   return {
     publishing: createHttpPublishing(options),
@@ -328,6 +393,8 @@ export function createAccountsApi(options: {
     createInvite: (input: { email: string; role: Role }) =>
       request<CreatedLink & { invite: AccountLink }>('/admin/invites', 'POST', input),
     revokeInvite: (id: string) => empty(`/admin/invites/${encodeURIComponent(id)}`, 'DELETE'),
+    listAccessRequests,
+    decideAccessRequest,
   };
 }
 
