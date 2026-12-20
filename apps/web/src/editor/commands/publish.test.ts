@@ -1,13 +1,16 @@
+import { ProjectFormatError } from '@openstudio/core/errors';
 import { publishedFingerprint } from '@openstudio/core/published-folder';
 import { pastedProject } from '@openstudio/core/test/generate/projects';
 import { dataTable } from '@openstudio/core/test/generate/tables-custom';
-import { StaleWriteError, StoreUnavailableError } from '@openstudio/library/errors';
+import { StaleWriteError, StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
 import {
   PublishRefusedError,
   type PublishStatus,
   StaleVersionError,
 } from '@openstudio/library/publishing';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
+import { ThemeAssetMissingError } from '@openstudio/library/theme-errors';
+import { errorFor, statusFor } from '@openstudio/library/wire';
 import { describe, expect, it, vi } from 'vitest';
 import { publicationBadge, publishFailure, publishingMessage } from './publish';
 
@@ -89,6 +92,40 @@ describe('publishFailure', () => {
     expect(publishFailure(new PublishRefusedError('publish_size'))).toEqual({
       kind: 'failed',
       message: 'The chart is too large to publish.',
+    });
+  });
+
+  it.each([
+    {
+      reason: 'an oversized fallback image',
+      error: new ProjectFormatError(
+        'This chart is too large to publish: its fallback image is over 10 MB. Make the chart smaller.',
+      ),
+      message:
+        'This chart is too large to publish: its fallback image is over 10 MB. Make the chart smaller.',
+    },
+    {
+      reason: 'a missing uploaded font',
+      error: new ThemeAssetMissingError(['headline-font']),
+      message: 'This theme uses a font file that is no longer stored. Upload the font again.',
+    },
+    {
+      reason: 'a full store',
+      error: new StoreFullError('The chart folder is full. Free some space and try again.'),
+      message: 'The chart folder is full. Free some space and try again.',
+    },
+  ])('shows the server’s remedy for $reason after a wire round trip', ({ error, message }) => {
+    const wire = statusFor(error, { conditional: true });
+    if (!wire) throw new Error('Expected a typed server refusal.', { cause: error });
+
+    const { status, ...failure } = wire;
+    const body: unknown = JSON.parse(
+      JSON.stringify({ error: { ...failure, requestId: 'request-1' } }),
+    );
+
+    expect(publishFailure(errorFor(status, body))).toEqual({
+      kind: 'failed',
+      message,
     });
   });
 });

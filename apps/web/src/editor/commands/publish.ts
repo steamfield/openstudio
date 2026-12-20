@@ -3,22 +3,12 @@
  * revision this tab acknowledged, what the top bar says about the publication, and the sentence
  * a failed publish or takedown shows.
  */
-import { EmbedRefusedError } from '@openstudio/core/embed-document';
-import { GeographyLoadError, ImportRefusedError } from '@openstudio/core/errors';
 import type { StudioProject } from '@openstudio/core/project';
 import { publishedFingerprint } from '@openstudio/core/published-folder';
-import {
-  ChartNotFoundError,
-  ForbiddenError,
-  StaleWriteError,
-  StoreUnavailableError,
-} from '@openstudio/library/errors';
-import {
-  PublishRefusedError,
-  type PublishStatus,
-  StaleVersionError,
-} from '@openstudio/library/publishing';
+import { StaleWriteError, StoreUnavailableError } from '@openstudio/library/errors';
+import { type PublishStatus, StaleVersionError } from '@openstudio/library/publishing';
 import type { ChartMeta } from '@openstudio/library/types';
+import { statusFor } from '@openstudio/library/wire';
 import type { PublishingClient } from '../../accounts/use-publication';
 
 /** What the top bar shows beside the save state; null when the live version matches. */
@@ -48,25 +38,14 @@ export type PublishFailure =
 const DELETED = 'This chart was deleted, so it cannot be published.';
 const FIXED_FAILURE = 'The server did not finish. Try again.';
 
-/** Refusals whose message was written for an author and is shown as is. */
-function hasAuthorMessage(error: unknown): error is Error {
-  return (
-    error instanceof PublishRefusedError ||
-    error instanceof EmbedRefusedError ||
-    error instanceof GeographyLoadError ||
-    error instanceof ImportRefusedError ||
-    error instanceof ForbiddenError ||
-    error instanceof ChartNotFoundError ||
-    error instanceof StoreUnavailableError
-  );
-}
-
 /**
  * The sentence for a failed publishing request: the server's or the store's own words when they
  * were written for an author, else a fixed sentence, with the unexpected error logged.
  */
 export function publishingMessage(error: unknown): string {
-  if (hasAuthorMessage(error)) return error.message;
+  if (error instanceof StoreUnavailableError) return error.message;
+  const refusal = statusFor(error, { conditional: true });
+  if (refusal) return refusal.message;
   console.error('Could not reach the chart’s publication.', error);
   return FIXED_FAILURE;
 }
