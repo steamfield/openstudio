@@ -86,7 +86,7 @@ test('a signed-out refresh after a successful backup keeps sections and shows on
       .getByRole('heading')
       .elements()
       .map((heading) => heading.textContent),
-  ).toEqual(['Version', 'Address', 'Storage', 'Backups', 'Health']);
+  ).toEqual(['Version', 'Address', 'Storage', 'Publishing', 'Backups', 'Health']);
   expect(
     studio
       .getByRole('alert')
