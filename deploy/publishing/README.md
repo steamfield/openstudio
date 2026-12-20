@@ -7,8 +7,8 @@ changes a live account.
 
 | File | Phase | What it does |
 | --- | --- | --- |
-| `rules/cache.json` | `http_request_cache_settings` | Caches every object on the hostname, HTML included, for as long as the bucket's `Cache-Control` says, and leaves the query string out of the cache key |
-| `rules/rewrite.json` | `http_request_transform` | Serves `index.html` for `/c/<id>/` and `/c/<id>/v/<n>/`, since R2 has no index document |
+| `rules/cache.json` | `http_request_cache_settings` | Caches every object on the hostname, HTML included, for as long as the bucket's `Cache-Control` says |
+| `rules/rewrite.json` | `http_request_transform` | Strips query parameters before caching and serves `index.html` for `/c/<id>/` and `/c/<id>/v/<n>/`, since R2 has no index document |
 | `rules/response-headers.json` | `http_response_headers_transform` | Sets the content security policy, `nosniff`, `Referrer-Policy`, `Cross-Origin-Resource-Policy: cross-origin` and `X-Robots-Tag: noindex` on every response, and `Access-Control-Allow-Origin: *` on `runtime/` and `fonts/` |
 
 Cache lifetimes come from the objects, not from the rules: the server writes each object's
@@ -49,14 +49,21 @@ and prints one line per mismatch.
 
 ## Free plan limits
 
-Everything above works on the free plan, with these limits:
+Use a dedicated R2 Standard bucket. Disable public access through r2.dev. Set
+`OPENSTUDIO_R2_ENDPOINT` to the account S3 origin, `OPENSTUDIO_R2_BUCKET` to the bucket name,
+`OPENSTUDIO_R2_ACCESS_KEY_ID` and `OPENSTUDIO_R2_SECRET_ACCESS_KEY` to a bucket-scoped
+read/write key, and `OPENSTUDIO_PUBLISH_URL` to the HTTPS custom domain. Set
+`OPENSTUDIO_CF_ZONE_ID` and `OPENSTUDIO_CF_PURGE_TOKEN` together to purge on takedown.
+Use this configuration before publishing. A change of storage needs a separate migration.
 
-- Cache Rules can't set a TTL by status code there, so a 404 is cached only as R2's own headers
-  allow. Requests for distinct missing paths reach R2 as Class B reads.
-- Purge by URL takes at most 30 URLs per call, and the server batches to that size. Purge calls
-  are also rate limited per zone, so unpublishing many charts at once can see refusals, which the
-  server reports instead of dropping.
-- If the dashboard refuses the cache key's query-string setting on the zone's plan, leave it out:
-  charts read their URL parameters in the browser, so a query string only splits the cache.
-- The free plan's single rate-limiting rule is not part of these files. Add it to the hostname by
-  hand if reads of missing paths become a cost.
+The [URL rewrite rules](https://developers.cloudflare.com/rules/transform/url-rewrite/reference/parameters/)
+drop the query string before cache lookup. The browser still sees display parameters.
+The server batches 30 URLs per call, below the [single-file purge limit](https://developers.cloudflare.com/cache/how-to/purge-cache/).
+A failed purge stays in the journal for the next publication or restart.
+
+The default 8 GB and 800,000 reserved writes leave headroom under the
+[R2 Standard monthly allowances](https://developers.cloudflare.com/r2/pricing/). Other buckets
+and manual writes also count. Reads above 10 million Class B operations cost $0.36 per million.
+Public misses are outside the server's controls. Monitor the account and consider a zone rate
+limit on the reader host. For no metered bucket traffic, leave all bucket variables empty and
+serve from disk.

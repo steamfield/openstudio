@@ -68,6 +68,19 @@ services:
       OPENSTUDIO_SMTP_FROM: ${OPENSTUDIO_SMTP_FROM:-}
       OPENSTUDIO_SMTP_USER: ${OPENSTUDIO_SMTP_USER:-}
       OPENSTUDIO_SMTP_PASSWORD: ${OPENSTUDIO_SMTP_PASSWORD:-}
+      OPENSTUDIO_EDITOR_PATH: ${OPENSTUDIO_EDITOR_PATH:-}
+      OPENSTUDIO_ORIGIN_SECRET: ${OPENSTUDIO_ORIGIN_SECRET:-}
+      OPENSTUDIO_PUBLISH_DAILY: ${OPENSTUDIO_PUBLISH_DAILY:-}
+      OPENSTUDIO_PUBLISH_BYTES: ${OPENSTUDIO_PUBLISH_BYTES:-}
+      OPENSTUDIO_PUBLISH_WRITES: ${OPENSTUDIO_PUBLISH_WRITES:-}
+      OPENSTUDIO_PUBLISH_URL: ${OPENSTUDIO_PUBLISH_URL:-}
+      OPENSTUDIO_R2_ENDPOINT: ${OPENSTUDIO_R2_ENDPOINT:-}
+      OPENSTUDIO_R2_REGION: ${OPENSTUDIO_R2_REGION:-}
+      OPENSTUDIO_R2_BUCKET: ${OPENSTUDIO_R2_BUCKET:-}
+      OPENSTUDIO_R2_ACCESS_KEY_ID: ${OPENSTUDIO_R2_ACCESS_KEY_ID:-}
+      OPENSTUDIO_R2_SECRET_ACCESS_KEY: ${OPENSTUDIO_R2_SECRET_ACCESS_KEY:-}
+      OPENSTUDIO_CF_ZONE_ID: ${OPENSTUDIO_CF_ZONE_ID:-}
+      OPENSTUDIO_CF_PURGE_TOKEN: ${OPENSTUDIO_CF_PURGE_TOKEN:-}
       OPENSTUDIO_LOG_LEVEL: ${OPENSTUDIO_LOG_LEVEL:-}
 
   caddy:
@@ -129,6 +142,33 @@ OPENSTUDIO_TRUST_PROXY=1
 Start with `docker compose --profile proxy up -d`. Read the setup code from `docker compose logs openstudio` or `./data/.openstudio/setup-code`, then open `/setup` at the public URL and create the first admin. Members sign in at `/sign-in`.
 
 To invite a colleague, open **Members** from the account menu and press **Create invite link**. Enter their email and role, press **Create link**, then copy the link and share it privately. With SMTP configured, the server also emails the link. Each member can open **Agent tokens** from the account menu, create a token and copy it for their MCP client. Tokens start with `os_` and are shown once.
+
+## Publish a chart
+
+Members can publish from the Publish step. Review the data and fonts first. Anyone with the
+address can read the chart, its older versions and any CSV you include. Hiding a page from
+search engines does not make it private. Republish keeps the same address and embed code.
+The server keeps the latest 20 versions. The publisher or an administrator can unpublish
+before moving a chart to Trash. An administrator can also take a chart down from Published,
+or turn off new publications in System. A cached copy can outlast a takedown.
+
+The default reader address starts with your public URL and `/p/`. Keep this path public
+and preserve its response headers, including the sandbox policy. The server writes the
+files under `.openstudio/published` and backs them up with the chart folder. Leave bucket
+and demo settings empty for this setup. See the [configuration reference](/docs/configuration/reference/)
+for publication limits, organization sign-in and optional invitation mail.
+
+To use a dedicated bucket and a separate reader hostname, follow the
+[object storage instructions](https://github.com/steamfield/openstudio/tree/main/deploy/publishing)
+before the first publication. Back up that bucket separately. Changing backends does not
+copy existing objects or change addresses in published pages.
+
+## Report a chart
+
+For a chart hosted by the OpenStudio demo, [report a published chart](https://github.com/steamfield/openstudio/issues/new?template=report-a-published-chart.yml).
+Issues are public. For suspected illegal content or private information, contact the maintainer
+directly. Do not post a link, screenshot or personal details in an issue.
+For another installation, contact its administrator.
 
 ## Connect an agent
 

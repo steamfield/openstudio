@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { PublishedFile } from '@openstudio/core/published-folder';
 import { PublishRefusedError } from '@openstudio/library/publishing';
 import { diskPublications } from '../../src/file-store/publications';
+import { createLogger } from '../../src/logging';
 import { commitFiles, recoverFiles, stageFiles } from '../../src/publish/journal';
 import { accountsDeps } from '../helpers/accounts';
 
@@ -105,4 +106,18 @@ test('pending cleanup remains retryable until deletion and purge complete', asyn
     [key, version.key],
   ]);
   expect(await state.storage.read(key)).toEqual(new TextEncoder().encode('new'));
+});
+
+test('startup cannot accept traffic with an interrupted page while rollback fails', async () => {
+  await save([stable]);
+  const state = objects();
+  await stageFiles(state, [replacement], null);
+  await state.storage.put(replacement);
+  state.storage.put = async () => {
+    throw new Error('storage offline');
+  };
+  await expect(recoverFiles(state, createLogger('error'))).rejects.toThrow('storage offline');
+  const next = objects();
+  await recoverFiles(next, createLogger('error'));
+  expect(await next.storage.read(key)).toEqual(new TextEncoder().encode('old'));
 });

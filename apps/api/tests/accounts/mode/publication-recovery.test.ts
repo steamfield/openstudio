@@ -1,6 +1,7 @@
 /** Faults at the object boundary must not make a client guess which version is live. */
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { serializeProject } from '@openstudio/core/project';
+import { purgeUrls } from '../../../src/publish/purge';
 import { fixture, result } from './publication-fixture';
 
 let f: Awaited<ReturnType<typeof fixture>>;
@@ -97,7 +98,11 @@ test('pending purge and deletion do not block takedown, republication or the rep
   expect(taken).toMatchObject({ published: false, versions: [] });
   expect((await f.readerGet(first.versions[0].url)).status).toBe(404);
   expect(f.logs).toContainEqual(
-    expect.objectContaining({ level: 'warn', msg: 'Publication cleanup is pending' }),
+    expect.objectContaining({
+      level: 'warn',
+      kind: 'Error',
+      msg: 'Publication cleanup is pending',
+    }),
   );
   f.restart();
   const second = await result(await f.publish(1));
@@ -124,3 +129,26 @@ test('the twenty newest numbered editions remain readable and the shared runtime
     await (await f.readerGet(`${f.site.origin}/p/runtime/${f.runtime}/runtime.js`)).text(),
   ).toBe('runtime/runtime.js');
 }, 30000);
+
+test('takedown purges every edition and both forms of the reader URL', async () => {
+  const first = await result(await f.publish(0));
+  const urls: string[] = [];
+  f.storage.purge = async (keys) => {
+    urls.push(...purgeUrls(`${f.site.origin}/p/`, keys));
+  };
+  await result(await f.request(`${f.path}?expectedVersion=1`, f.admin, { method: 'DELETE' }));
+  expect(urls.sort()).toEqual(
+    [
+      '',
+      'index.html',
+      'embed.js',
+      'fallback.png',
+      'v/1/',
+      'v/1/index.html',
+      'v/1/fallback.png',
+      'v/1/fonts/fonts.css',
+    ]
+      .map((path) => first.url + path)
+      .sort(),
+  );
+});

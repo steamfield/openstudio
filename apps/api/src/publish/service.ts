@@ -15,7 +15,7 @@ import type { Member } from '../accounts/types';
 import type { Logger } from '../logging';
 import type { RouteStore } from '../routes/charts';
 import { buildPublication, type ReaderBuild } from './build';
-import { commitFiles, type PublicationStore, retryCleanup, rollback, stageFiles } from './journal';
+import { commitFiles, type PublicationStore, recoverFiles, rollback, stageFiles } from './journal';
 import { defaultLimits } from './quota';
 import {
   editionKeys,
@@ -158,7 +158,7 @@ async function takedown(state: PublicationStore, id: string, actor: Member, vers
   const files = await stageFiles(state, [page], null);
   await storage.put(page);
   const remove = [...editionKeys(pinned), `${prefix}fallback.png`];
-  const purge = [...remove, page.key, prefix, `${prefix}embed.js`];
+  const purge = [...remove, page.key, `${prefix}embed.js`];
   commitFiles(state, files, { remove, purge, record: () => recordTakedown(db, id) });
   return publicationStatus(db, id, actor);
 }
@@ -176,10 +176,14 @@ function publicationQueue(deps: Dependencies, writer: ReturnType<typeof publicat
       try {
         await rollback(state);
         const result = await work(state);
-        await retryCleanup(state, deps.logger);
+        await recoverFiles(state, deps.logger);
         return result;
       } catch (error) {
-        await retryCleanup(state, deps.logger);
+        try {
+          await rollback(state);
+        } catch (cause) {
+          throw new PublishRefusedError('publish_failed', undefined, { cause });
+        }
         if (statusFor(error, { conditional: true })) throw error;
         throw new PublishRefusedError('publish_failed', undefined, { cause: error });
       }

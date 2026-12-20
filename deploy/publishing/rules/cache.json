@@ -2,16 +2,13 @@
   "phase": "http_request_cache_settings",
   "rules": [
     {
-      "description": "Publications: cache every object, by the bucket's Cache-Control, without the query string",
+      "description": "Publications: cache every object, by the bucket's Cache-Control",
       "expression": "(http.host eq \"cdn.steamfield.io\")",
       "action": "set_cache_settings",
       "action_parameters": {
         "cache": true,
         "edge_ttl": { "mode": "respect_origin" },
-        "browser_ttl": { "mode": "respect_origin" },
-        "cache_key": {
-          "custom_key": { "query_string": { "exclude": { "all": true } } }
-        }
+        "browser_ttl": { "mode": "respect_origin" }
       }
     }
   ]

@@ -166,8 +166,18 @@ export async function rollback({ db, storage }: Recovery) {
 /** Drain the undo log, then retire files and invalidate the cache.
  * @throws Storage failures. Unfinished work remains in the journal.
  */
-export async function recoverFiles(state: Recovery) {
+export async function recoverFiles(state: Recovery, logger?: Logger) {
   await rollback(state);
+  try {
+    await cleanup(state);
+  } catch (error) {
+    if (!logger) throw error;
+    const kind = error instanceof Error ? error.name : 'Unknown';
+    logger.warn({ operation: 'publication_cleanup', kind }, 'Publication cleanup is pending');
+  }
+}
+
+async function cleanup(state: Recovery) {
   const { db, storage } = state;
   const rows = db
     .prepare<JournalEntry>(
@@ -190,16 +200,5 @@ export async function recoverFiles(state: Recovery) {
     if (!storage.purge) throw new Error('Cache purge is no longer configured');
     await storage.purge(purge);
     db.run("DELETE FROM publish_journal WHERE action='purge'");
-  }
-}
-
-/** Never turn an already committed edition into a refusal. Retry failed maintenance on the
- * next publication or restart. Only uncommitted writes block a later edition.
- */
-export async function retryCleanup(state: Recovery, logger: Logger) {
-  try {
-    await recoverFiles(state);
-  } catch {
-    logger.warn({ operation: 'publication_cleanup' }, 'Publication cleanup is pending');
   }
 }

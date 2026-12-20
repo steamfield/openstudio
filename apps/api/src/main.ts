@@ -40,7 +40,7 @@ import { openLogFiles } from './log-files';
 import { createLogger, type Logger } from './logging';
 import { createRenderDeps } from './mcp/render';
 import type { Site } from './public-url';
-import { retryCleanup } from './publish/journal';
+import { recoverFiles } from './publish/journal';
 import { r2Publications } from './publish/r2';
 import { publicationWriter } from './publish/writer';
 import { purgeExpiredCharts } from './retention';
@@ -169,7 +169,7 @@ async function localServices(
   const geography = createServerGeography();
   const publishing = args.accounts?.publishing;
   const storage = publishing?.bucket ? r2Publications(publishing.bucket) : diskPublications(folder);
-  await retryCleanup({ db: accounts.db, storage }, options.logger);
+  await recoverFiles({ db: accounts.db, storage }, options.logger);
   const reader = {
     bundled,
     geography,

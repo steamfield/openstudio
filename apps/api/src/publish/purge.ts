@@ -7,7 +7,7 @@ import { checkKey } from './storage';
 /** Cloudflare's API root. Tests pass a loopback root in its place. */
 export const CLOUDFLARE_API = 'https://api.cloudflare.com/client/v4/';
 
-/** URLs per purge call. 30 is the per-request limit on every plan below Enterprise. */
+/** URLs per purge call. Keep requests below Cloudflare’s single-file purge limit. */
 export const PURGE_BATCH_SIZE = 30;
 
 const PURGE_TIMEOUT_MS = 15_000;
