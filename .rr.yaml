@@ -39,7 +39,7 @@ tasks:
   # CI has a host per shard. Here three slots share a 14 GiB reclaim threshold.
   # Each slot starts a fresh Vitest process for the editor browser tests in its shard.
   vitest-ci:
-    description: CI's six Vitest shards on prod, three at a time with two workers each
+    description: CI's nine Vitest shards on prod, three at a time with one worker each
     run: bun install --frozen-lockfile && bash scripts/vitest-ci-shards.sh
     hosts: [prod]
 

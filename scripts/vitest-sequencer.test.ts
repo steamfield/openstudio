@@ -214,35 +214,48 @@ describe('partitionByDuration', () => {
     expect(shards).toEqual([['core a.test.ts'], ['core b.test.ts'], [], [], [], []]);
   });
 
-  test('six shards reserve capacity for development React only on editor browser files', () => {
-    // With seven equally expensive files the seventh would normally go to shard one.
-    const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+  test('nine shards reserve capacity for development React only on editor browser files', () => {
+    // With ten equally expensive files the tenth would normally go to shard one.
+    const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'];
     function assignments(project: string) {
       const specs = files.map((path) => spec(project, path));
       const durations = { [project]: Object.fromEntries(files.map((path) => [path, 100])) };
-      return partitionByDuration(specs, durations, ROOT, 6).map((shard) =>
+      return partitionByDuration(specs, durations, ROOT, 9).map((shard) =>
         shard.map((item) => item.moduleId.slice(ROOT.length + 1)),
       );
     }
 
     expect(assignments('web-browser (chromium)')).toEqual([
       ['a'],
-      ['b', 'g'],
+      ['b', 'j'],
       ['c'],
       ['d'],
       ['e'],
       ['f'],
+      ['g'],
+      ['h'],
+      ['i'],
     ]);
-    expect(assignments('core')).toEqual([['a', 'g'], ['b'], ['c'], ['d'], ['e'], ['f']]);
+    expect(assignments('core')).toEqual([
+      ['a', 'j'],
+      ['b'],
+      ['c'],
+      ['d'],
+      ['e'],
+      ['f'],
+      ['g'],
+      ['h'],
+      ['i'],
+    ]);
   });
 
-  test('keeps the checked-in durations within 15% across six shards', () => {
+  test('keeps the checked-in durations within 15% across nine shards', () => {
     const durations = loadDurations(DURATIONS_PATH);
     const specs = Object.entries(durations).flatMap(([project, files]) =>
       Object.keys(files).map((path) => spec(project, path)),
     );
 
-    const totals = partitionByDuration(specs, durations, ROOT, 6).map((shard) =>
+    const totals = partitionByDuration(specs, durations, ROOT, 9).map((shard) =>
       shard.reduce((sum, item) => {
         const path = item.moduleId.slice(ROOT.length + 1);
         return sum + durations[item.project.name][path];

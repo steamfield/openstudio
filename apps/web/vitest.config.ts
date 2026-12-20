@@ -78,7 +78,7 @@ export const projects = [
         include: ['src/**/*.browser.test.tsx'],
         setupFiles: ['../../scripts/vitest-browser-memory-setup.ts', 'src/test/browser-setup.ts'],
         // expect.poll and expect.element give up after 1 s by default. CI runs the suite in
-        // six shards on small Linux runners, where an autosave or a render behind a wait
+        // shards on small Linux runners, where an autosave or a render behind a wait
         // passes that while the rr hosts never do. A failing wait still fails at 5 s.
         expect: { poll: { timeout: 5_000 } },
         // A whole test on CI's runners takes about three times what it does on the rr hosts:
