@@ -10,7 +10,7 @@ Verify the optional public deployment before opening the demo to visitors. **Liv
 
 | Order | Plan | Next delivery |
 | --- | --- | --- |
-| 1 | [28 · Storage and demo](28-publishing-to-cloudflare.md#phases) | The editor, versioned reader, takedown and member requests are implemented. Finish the demo handoff and operator checks. |
+| 1 | [28 · Storage and demo](28-publishing-to-cloudflare.md#phases) | The private Docker trial passed through access approval, chart transfer, publishing and sign-out. Verify the public host, cost and onboarding before launch. |
 | 2 | [14 · Live data](14-live-data.md) | Refresh from a spreadsheet or CSV URL. Keep the last good version online if a refresh fails. |
 | 3 | [22 · Datawrapper import](22-import-from-datawrapper.md) | Import a desk’s existing charts and report which settings need attention. |
 | 4 | [15 · Teams and collaboration](15-teams-and-collaboration.md) | Build sharing permissions, roles, locking and history on the existing library and projects. |

@@ -261,4 +261,13 @@ Demo: request access, approve, sign in, copy a browser chart with fonts, publish
 
 - The Worker only forwards allowlisted paths. The router review found no blockers. Added a safe log of the failure class, split the forwarding suite and included all deployment TypeScript in lint and typecheck. The local forwarding check failed when the log was absent.
 
+- Final accounts review. Check both complete mail messages and a second administrator's approval, invitation and withdrawal. Share the origin and backup credential checks and document the OIDC settings. The TLS sink also checked the actual messages.
+- Final publishing review. Exercise the version byte limit for a chart and a map, daily quota, missing index during takedown, pending purge after configuration removal and disk reads during a swap. Keep prior disk bytes visible until commit. Check revision and publishing availability after immutable uploads and before switching stable objects. A save after that point counts as the next correction. Extract the inventory and setting writes.
+- Final demo review. A signed-out editor link now opens the account library after sign-in. This supersedes the chart hash in the brief because the browser chart belongs to a different store. Keep the transfer destination through retries while the list is open and check the stored body after a lost reply. Close temporary stores when leaving or retrying the list. Report how many declines succeeded before an interruption.
+- Rejected the claim that a failed change check displays only Published. PublicationStatus already adds “changes not checked”. A new browser test failed when the suffix was removed.
+- Final reader review. Verify forced dark PNG output and footer position during playback. Report unknown font families by name. Share the saved width rule across server, reader and download. Strengthen the invalid ID test and HTTP request and response checks. The new assertions caught the corresponding mutations.
+
 ## Follow-ups
+
+- Before inviting public traffic, choose a hostname and storage budget, then verify the live proxy, cache, purge and usage. The private trial used Docker over SSH, a local Worker and an independent S3 test server. Do the five-person publishing exercise in plan 28.
+- Draft restoration belongs to plan 15. Keep oEmbed, SVG links and publishing through the automation API for later work.

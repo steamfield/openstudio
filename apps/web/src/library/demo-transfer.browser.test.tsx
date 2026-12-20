@@ -36,3 +36,24 @@ test('copying a browser chart gives the member a new id and leaves the original 
   expect(JSON.parse(record.body)).toEqual(JSON.parse(chart?.body ?? 'null'));
   expect(await store.get(source.id)).toEqual(chart);
 });
+
+test('the demo sign-in landing offers a browser chart without automatically copying it', async () => {
+  let member!: Awaited<ReturnType<typeof demoMember>>;
+  const studio = await renderStudio({
+    hash: '#/',
+    beforeMount: async () => {
+      member = await demoMember();
+    },
+  });
+  await expect
+    .element(
+      studio
+        .getByRole('list', { name: 'Charts in this browser' })
+        .getByRole('button', { name: 'Move to my account' }),
+    )
+    .toBeEnabled();
+  expect((await member.listCharts()).charts).toEqual([]);
+  await expect
+    .element(studio.getByText('That chart is not on the server.'))
+    .not.toBeInTheDocument();
+});

@@ -8,7 +8,7 @@ import { addRequest, MAX_PENDING_REQUESTS, RETENTION_MS } from '../../src/access
 import { INVITE_MS } from '../../src/accounts/links';
 import { createApp } from '../../src/app';
 import { createLogger } from '../../src/logging';
-import { accountsDeps, PASSWORD, setUp, signIn } from '../helpers/accounts';
+import { accountsDeps, addMember, PASSWORD, setUp, signIn } from '../helpers/accounts';
 
 const opened: ReturnType<typeof accountsDeps>[] = [];
 afterEach(() => {
@@ -449,4 +449,25 @@ test('a limited claim stays on the approved private page and issues no invite', 
   expect(limited.main).toContain(remember(path));
   expect(limited.main).toContain('Create your account');
   expect(stored(f).invites).toEqual([]);
+});
+
+test('removing the second administrator who approved a request withdraws their open invite', async () => {
+  const f = await demo();
+  const approver = await addMember(f.deps, {
+    name: 'Zoe',
+    email: 'zoe@example.org',
+    role: 'admin',
+  });
+  const path = await requested(f);
+  const { requests } = await (await f.admin('/admin/access-requests')).json();
+  const id = requests[0].id;
+  expect(
+    (await f.admin(`/admin/access-requests/${id}/approve`, 'POST', approver.email)).status,
+  ).toBe(200);
+  expect(f.deps.db.prepare('SELECT decidedBy FROM access_request WHERE id=?').get(id)).toEqual({
+    decidedBy: approver.id,
+  });
+  expect((await f.post(path)).status).toBe(303);
+  expect((await f.admin(`/admin/members/${approver.id}`, 'DELETE')).status).toBe(204);
+  expect((await page(await f.get(path))).main).toBe(withdrawnMain(path));
 });

@@ -6,7 +6,6 @@
  */
 import { type EmbedDocument, embedDocument } from './embed-document';
 import {
-  DEFAULT_EMBED_WIDTH,
   type EmbedFolderInput,
   type EmbedFont,
   type EmbedManifest,
@@ -14,6 +13,7 @@ import {
   embedHeight,
   embedSnippets,
   escapeHTML,
+  publishedWidth,
 } from './embed-folder';
 import type { StudioProject } from './project';
 import {
@@ -112,8 +112,7 @@ function fallbackHTML(chart: EmbedDocument): string | undefined {
 /** The folder embedFolder builds for this version, with every reference absolute. */
 function versionFolder(project: StudioProject, input: VersionInput, layout: PublishedLayout) {
   const url = `${input.base}${layout.chart}`;
-  const { spec } = project;
-  const width = ('width' in spec ? spec.width : undefined) ?? DEFAULT_EMBED_WIDTH;
+  const width = publishedWidth(project.spec);
   const chart = embedDocument(project, { runtime: input.manifest.runtime, width });
   const shipped = shippedData(project);
   const absolute = (path: string) => `${input.base}${placement(path, input, layout).key}`;

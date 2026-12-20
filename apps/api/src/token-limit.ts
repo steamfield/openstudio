@@ -1,8 +1,9 @@
 /** Per-client wrong-token budgets shared by the public editor and API. */
 import type { Context } from 'hono';
+import { routedByOrigin } from './origin';
 import type { Site } from './public-url';
 import type { AppEnv } from './router';
-import { matchesToken, tokenDigest } from './token';
+import { tokenDigest } from './token';
 
 /** A fixed one-minute budget starting at an address's first failed token check. */
 export interface TokenLimit {
@@ -46,11 +47,7 @@ export function createTokenLimit(
 export function clientAddress(c: Context<AppEnv>, site: Site | undefined): string {
   if (site?.originSecret) {
     const visitor = c.req.header('x-openstudio-client-ip');
-    if (
-      visitor &&
-      matchesToken(c.req.header('x-openstudio-origin'), Buffer.from(site.originSecret))
-    )
-      return visitor;
+    if (visitor && routedByOrigin(c, site)) return visitor;
     return c.env?.remoteAddress ?? 'in-process';
   }
   if (site?.trustProxy) {

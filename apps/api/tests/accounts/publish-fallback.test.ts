@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import { UNATTACHED_TOPOLOGY } from '@openstudio/core/geography/types';
+import { applyOperation } from '@openstudio/core/operations/apply';
 import type { StudioProject } from '@openstudio/core/project';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { timeSeriesTable } from '@openstudio/core/test/generate/tables-series';
@@ -189,7 +190,12 @@ test('an uploaded face whose file is gone refuses the publish instead of changin
 
 test('a family no stored theme has and none bundled refuses the publish', async () => {
   const refused = await publish(chartIn('Herald Sans')).catch((error: unknown) => error);
-  expect(refused).toBeInstanceOf(ThemeAssetMissingError);
+  expect(refused).toMatchObject({
+    name: 'PublishRefusedError',
+    reason: 'publish_render',
+    message:
+      'The server has no font for Herald Sans. Upload the font or choose another family before publishing.',
+  });
 });
 
 test('a fallback over the canvas area at 1x is refused', async () => {
@@ -234,4 +240,18 @@ test('a PNG over the file cap at 1x is refused', async () => {
     maxBytes: 1024,
   }).catch((error: unknown) => error);
   expect(refused).toBeInstanceOf(ProjectFormatError);
+});
+
+test('forcing dark mode changes the published PNG, not its size', async () => {
+  const light = chartProject('bar', { seed: 4, rows: 4 });
+  const edited = applyOperation(
+    light,
+    { name: 'theme.setDarkMode', input: { mode: 'force' } },
+    { now: () => 0, newId: () => 'id' },
+  );
+  if (!edited.ok) throw new Error(edited.message);
+  const original = (await publish(light)).fallback;
+  const dark = (await publish(edited.project)).fallback;
+  expect([dark.width, dark.height]).toEqual([original.width, original.height]);
+  expect(sha256(dark.bytes)).not.toBe(sha256(original.bytes));
 });

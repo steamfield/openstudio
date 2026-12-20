@@ -5,7 +5,7 @@ import { StaleVersionError } from '@openstudio/library/publishing';
 import type { LinkClock } from '../accounts/links';
 import type { Member } from '../accounts/types';
 import type { SqlDatabase } from '../db/sqlite';
-import { sizeOf } from './journal';
+import { sizeOf } from './inventory';
 
 type Row = Omit<PublicationSummary, 'published' | 'noindex' | 'url'> & {
   publicId: string;
@@ -27,10 +27,19 @@ export function publishingEnabled(db: SqlDatabase) {
   );
 }
 
+/** Pause or resume new editions without taking public pages down. */
+export function setPublishingEnabled(db: SqlDatabase, enabled: boolean) {
+  db.prepare("INSERT OR REPLACE INTO setting(key,value) VALUES ('publish.enabled',?)").run(
+    enabled ? '1' : '0',
+  );
+}
+
+/** The latest publication pointer, including any previous takedown. */
 export function publication(db: SqlDatabase, id: string) {
   return db.prepare<Row>('SELECT * FROM chart_publish WHERE chartId=?').get(id);
 }
 
+/** Retained editions, newest first. */
 export function editions(db: SqlDatabase, id: string) {
   return db
     .prepare<Edition>(
@@ -39,6 +48,7 @@ export function editions(db: SqlDatabase, id: string) {
     .all(id);
 }
 
+/** Object keys belonging exclusively to these editions. */
 export function editionKeys(rows: Edition[]): string[] {
   return rows.flatMap((row) => JSON.parse(row.keys) as string[]);
 }
@@ -69,6 +79,7 @@ export function publishedCharts(db: SqlDatabase) {
     .map(summary);
 }
 
+/** Reader links and action permissions for this chart and member. */
 export function publicationStatus(
   db: SqlDatabase,
   chartId: string,

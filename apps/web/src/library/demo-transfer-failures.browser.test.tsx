@@ -3,7 +3,7 @@ import { HttpResponse, http } from 'msw';
 import { expect, test } from 'vitest';
 import { LIBRARY_DB, LIBRARY_VERSION } from '../store/open-store';
 import { network } from '../test/network/browser';
-import { STUDIO_V1 } from '../test/network/studio-server';
+import { forwardToServer, STUDIO_V1 } from '../test/network/studio-server';
 import { seedDamagedChart } from '../test/storage';
 import { BROWSER_TITLE, signedInDemo } from './demo-transfer.test-support';
 
@@ -107,4 +107,43 @@ test('a browser library from a newer OpenStudio is explained and nothing is offe
   await expect
     .element(area.getByRole('button', { name: 'Move to my account' }))
     .not.toBeInTheDocument();
+});
+
+test('a new browser revision can be copied again when the member returns to the library', async () => {
+  const { studio, source, browser, copies } = await signedInDemo();
+  const move = studio.getByRole('button', { name: 'Move to my account', exact: true });
+  await move.click();
+  await expect.element(studio.getByText('Moved', { exact: true })).toBeVisible();
+  const chart = await browser.get(source.id);
+  if (!chart) throw new Error('The browser chart is missing.');
+  await browser.put(chart, { expectedRevision: source.revision });
+  location.hash = '#/new';
+  await expect
+    .element(studio.getByRole('button', { name: 'Change over time', exact: true }))
+    .toBeVisible();
+  location.hash = '#/';
+  await expect.element(move).toBeEnabled();
+  expect((await copies()).map((c) => c.title)).toEqual([BROWSER_TITLE]);
+});
+
+test('retrying after the server saved a copy but lost its answer does not create a second chart', async () => {
+  const { studio, copies } = await signedInDemo();
+  network.use(
+    http.put(
+      `${STUDIO_V1}/charts/:id`,
+      async ({ request }) => {
+        await forwardToServer(request);
+        return HttpResponse.json({}, { status: 503 });
+      },
+      { once: true },
+    ),
+  );
+  await studio.getByRole('button', { name: 'Move to my account', exact: true }).click();
+  const retry = studio.getByRole('alert').getByRole('button', { name: 'Try again' });
+  await expect.element(retry).toBeEnabled();
+  const [copy] = await copies();
+  expect(copy.title).toBe(BROWSER_TITLE);
+  await retry.click();
+  await expect.element(studio.getByText('Moved', { exact: true })).toBeVisible();
+  expect(await copies()).toEqual([copy]);
 });

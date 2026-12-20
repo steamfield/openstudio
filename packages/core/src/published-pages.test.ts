@@ -298,7 +298,7 @@ describe('publishedVersion', () => {
   });
 
   it.each([
-    ['a public id with a slash', { publicId: '../abcdefg' }],
+    ['a public id with a slash', { publicId: 'abcd/efghj' }],
     ['a short public id', { publicId: 'abc' }],
     ['version zero', { version: 0 }],
     ['a fractional version', { version: 1.5 }],

@@ -115,7 +115,12 @@ test('pending purge and deletion do not block takedown, republication or the rep
     await f.storage.read(`${new URL(first.versions[0].url).pathname.slice(3)}index.html`),
   ).toBeNull();
   delete f.storage.purge;
+  f.logs.length = 0;
   expect((await result(await f.publish(3))).version).toBe(4);
+  expect((await result(await f.publish(4))).version).toBe(5);
+  expect(f.logs.map((record) => record.msg)).toEqual([
+    'Cache purge disabled. Cached files will expire normally.',
+  ]);
 });
 
 test('the twenty newest numbered editions remain readable and the shared runtime is retained', async () => {
@@ -151,4 +156,46 @@ test('takedown purges every edition and both forms of the reader URL', async () 
       .map((path) => first.url + path)
       .sort(),
   );
+});
+
+test('a missing stable index cannot prevent takedown of the numbered files', async () => {
+  const first = await result(await f.publish(0));
+  const key = `${new URL(first.url ?? '').pathname.slice(3)}index.html`;
+  await f.storage.remove(key);
+  const down = await result(
+    await f.request(`${f.path}?expectedVersion=1`, f.admin, { method: 'DELETE' }),
+  );
+  expect(down).toMatchObject({ published: false, versions: [] });
+  expect((await f.readerGet(first.versions[0].url)).status).toBe(404);
+  expect(await (await f.readerGet(first.url ?? '')).text()).toContain('no longer available');
+});
+
+test('disk readers see the committed edition until all its replacements are public', async () => {
+  const first = await result(await f.publish(0));
+  const live = first.url ?? '';
+  const before = await (await f.readerGet(live)).text();
+  const put = f.storage.put;
+  let during = '';
+  f.storage.put = async (file) => {
+    await put(file);
+    if (file.cache === 'stable' && file.key.endsWith('index.html'))
+      during = await (await f.readerGet(live)).text();
+  };
+  const second = await result(await f.publish(1));
+  expect(during === before).toBe(true);
+  expect(await (await f.readerGet(live)).text()).toEqual(
+    await (await f.readerGet(second.versions[0].url)).text(),
+  );
+});
+
+test('a save during the final swap cannot strand a visible index without its files', async () => {
+  await f.publish(0);
+  const put = f.storage.put;
+  f.storage.put = async (file) => {
+    await put(file);
+    if (file.cache === 'stable' && file.key.endsWith('/index.html')) await edit();
+  };
+  const live = await result(await f.publish(1));
+  expect([live.version, (await f.readerGet(live.versions[0].url)).status]).toEqual([2, 200]);
+  expect(await result(await f.request(f.path))).toEqual({ ...live, changed: true });
 });

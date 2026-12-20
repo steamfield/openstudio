@@ -1,12 +1,11 @@
 /** Host, credential, CSRF and response-header rules for local and public editors. */
 import type { MiddlewareHandler } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
-import { backupAuthorization } from './accounts/guard';
+import { backupAuthorization, routedByOrigin } from './origin';
 import { apiPath, HEALTH_PATH, mcpPath, studioPath } from './paths';
 import type { Site } from './public-url';
 import type { AppEnv } from './router';
 import { signInPage } from './sign-in';
-import { matchesToken } from './token';
 import { clientAddress, type TokenLimit } from './token-limit';
 
 function loopbackHost(host: string | undefined) {
@@ -41,12 +40,11 @@ export function hostGuard(site?: Site, backupKey?: string): MiddlewareHandler<Ap
 }
 
 function publicHostGuard(site: Site, backupKey?: string): MiddlewareHandler<AppEnv> {
-  const expected = site.originSecret && Buffer.from(site.originSecret);
   return async (c, next) => {
     if (
-      expected &&
+      site.originSecret &&
       c.req.path !== HEALTH_PATH &&
-      !matchesToken(c.req.header('x-openstudio-origin'), expected) &&
+      !routedByOrigin(c, site) &&
       backupAuthorization(c, backupKey) !== 'valid'
     )
       return c.body(null, 403);

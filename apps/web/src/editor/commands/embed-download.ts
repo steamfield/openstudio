@@ -3,7 +3,6 @@ import { compileTable } from '@opendata-ai/openchart-engine';
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import type { EmbedDocument } from '@openstudio/core/embed-document';
 import {
-  DEFAULT_EMBED_WIDTH,
   type EmbedFolder,
   type EmbedFolderInput,
   type EmbedFont,
@@ -34,14 +33,6 @@ import { type ImageReader, type ImageRender, withImage } from './image-export';
 const BUNDLED_CATALOG: ReadonlyMap<string, readonly (typeof INTER_FONT)[]> = new Map(
   Object.entries(BUNDLED_CHART_FONTS).map(([family, face]) => [family.toLowerCase(), [face]]),
 );
-
-/**
- * The width Download embed and a server publish both draw at: the chart's saved width, else the
- * embed default. A table has no saved width.
- */
-export function publishedWidth(spec: SupportedSpec): number {
-  return ('width' in spec ? spec.width : undefined) ?? DEFAULT_EMBED_WIDTH;
-}
 
 /** The editor's own runtime, resolved from its base so subpath deployments work too. */
 export function embedAssetURL(path: string): string {

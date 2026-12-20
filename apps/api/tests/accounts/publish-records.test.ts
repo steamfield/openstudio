@@ -4,7 +4,6 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PublishedFile } from '@openstudio/core/published-folder';
-import { PublishRefusedError } from '@openstudio/library/publishing';
 import { diskPublications } from '../../src/file-store/publications';
 import { createLogger } from '../../src/logging';
 import { commitFiles, recoverFiles, stageFiles } from '../../src/publish/journal';
@@ -73,7 +72,9 @@ test('quota, total stored bytes and reserved monthly writes stop a new edition b
     stageFiles({ ...state, limits: { ...limits, writes: 1 } }, [version], 'ada'),
   ).rejects.toMatchObject({ reason: 'publish_writes' });
   await save([version]);
-  await expect(stageFiles(state, [replacement], 'ada')).rejects.toBeInstanceOf(PublishRefusedError);
+  await expect(stageFiles(state, [replacement], 'ada')).rejects.toMatchObject({
+    reason: 'publish_quota',
+  });
   expect(
     await stageFiles(
       { ...state, now: now + 86400000, limits: { daily: 1, bytes: 6, writes: 2 } },

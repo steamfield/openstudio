@@ -5,13 +5,15 @@ import { publishedVersion } from '@openstudio/core/published-folder';
 import { PublishRefusedError } from '@openstudio/library/publishing';
 import { statusFor } from '@openstudio/library/wire';
 import { type AssetSource, embedAsset } from '../assets';
-import { sizeOf } from './journal';
+import { sizeOf } from './inventory';
 import { type RenderInputs, renderPublish } from './render';
 
 export interface ReaderBuild extends Omit<RenderInputs, 'runtime'> {
   assets: AssetSource;
   base: string;
   reportUrl?: string;
+  /** Maximum bytes for one numbered edition, excluding shared files. */
+  maxVersionBytes?: number;
 }
 
 /** Load the build on demand so a server with no publish traffic never reads the runtime.
@@ -50,7 +52,7 @@ export async function buildPublication(
       (sum, file) => sum + (file.cache === 'version' ? sizeOf(file) : 0),
       0,
     );
-    if (total > 50_000_000)
+    if (total > (source.maxVersionBytes ?? 50_000_000))
       throw new PublishRefusedError(
         'publish_size',
         project.geography

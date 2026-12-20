@@ -11,12 +11,16 @@ function usage(db: SqlDatabase, account: string, period: string) {
   );
 }
 
+/** Charge a reservation or release its unused rollback allowance. */
 export function spend(db: SqlDatabase, account: string, period: string, n: number) {
   db.prepare(
     'INSERT INTO publish_usage VALUES (?,?,?) ON CONFLICT(account,period) DO UPDATE SET used=used+excluded.used',
   ).run(account, period, n);
 }
 
+/** Reserve writes and check the current member and storage allowances.
+ * @throws {PublishRefusedError} When a new edition exceeds any allowance.
+ */
 export function reserve(
   { db, now, limits }: { db: SqlDatabase; now: number; limits: typeof defaultLimits },
   files: { key: string; bytes: number; replaces: number | undefined }[],

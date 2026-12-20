@@ -1,7 +1,9 @@
+import { HttpResponse, http } from 'msw';
 /** The accounts library's Status column: Draft, Published and Unpublished changes. */
 import { expect, test } from 'vitest';
 import { SAMPLE_TITLE } from '../../test/document-menu';
 import { accountsServer } from '../../test/local-server';
+import { network } from '../../test/network/browser';
 import { renderStudio } from '../../test/studio';
 import { editChart, savePublished } from './publication.test-support';
 
@@ -40,4 +42,17 @@ test('an edit to a published chart turns Published into Unpublished changes', as
   await studio.getByRole('link', { name: 'Created by me' }).click();
   const changed = list.getByRole('listitem').filter({ hasText: 'Household rents, revised' });
   await expect.element(changed.getByText('Unpublished changes', { exact: true })).toBeVisible();
+});
+
+test('a failed change check does not claim that local changes are published', async () => {
+  const server = await accountsServer();
+  await savePublished(server, 'rents', 'Household rents');
+  network.use(
+    http.get('/_studio/v1/charts/rents/publish', () => HttpResponse.json({}, { status: 503 })),
+  );
+  const studio = await renderStudio({ hash: '#/' });
+  const row = studio.getByRole('listitem').filter({ hasText: 'Household rents' });
+  await expect
+    .element(row.getByText('Published, changes not checked', { exact: true }))
+    .toBeVisible();
 });

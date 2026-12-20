@@ -28,6 +28,7 @@ import {
   recordEdition,
   recordTakedown,
   retainedVersions,
+  setPublishingEnabled,
 } from './records';
 import type { PublishStorage } from './storage';
 import { publicationWriter } from './writer';
@@ -45,7 +46,12 @@ interface Dependencies extends PublishOptions {
   logger: Logger;
 }
 
-/** The file store already holds a process-wide folder lock. Serialize async edits within it. */
+/**
+ * Serialize publications, takedowns and chart removal under the server folder lock.
+ * Writes reject stale revisions and versions with StaleWriteError or StaleVersionError.
+ * ForbiddenError and ChartNotFoundError cover access and missing charts. PublishRefusedError
+ * covers rendering, quotas, storage and a delete of a live chart (publish_live).
+ */
 export function createPublishing(deps: Dependencies) {
   const { db } = deps.accounts;
   const writer = deps.writer ?? publicationWriter();
@@ -61,9 +67,7 @@ export function createPublishing(deps: Dependencies) {
     },
     list: () => ({ enabled: publishingEnabled(db), charts: publishedCharts(db) }),
     configure(enabled: boolean) {
-      db.prepare("INSERT OR REPLACE INTO setting(key,value) VALUES ('publish.enabled',?)").run(
-        enabled ? '1' : '0',
-      );
+      setPublishingEnabled(db, enabled);
       return { enabled };
     },
     publish: (id: string, actor: Member, revision: number, input: PublishInput) =>
@@ -116,9 +120,9 @@ async function publish(
   for (const file of files) if (file.cache !== 'stable') await storage.put(file);
   await ensureRevision(deps.store, id, revision);
   if (!publishingEnabled(db)) throw new PublishRefusedError('publish_off');
+  // An external reader can see the index immediately. A later save belongs to the next
+  // correction and must not roll back the assets that the new index already references.
   for (const file of files) if (file.cache === 'stable') await storage.put(file);
-  await ensureRevision(deps.store, id, revision);
-  if (!publishingEnabled(db)) throw new PublishRefusedError('publish_off');
   const remove = editionKeys(editions(db, id).slice(retainedVersions - 1));
   commitFiles(state, files, {
     remove,

@@ -2,7 +2,7 @@
 import type { MiddlewareHandler } from 'hono';
 import type { SqlDatabase } from '../db/sqlite';
 import type { AppEnv } from '../router';
-import { storedFile } from './journal';
+import { committedBytes, storedFile } from './inventory';
 import { type PublishStorage, publicationCache } from './storage';
 
 /** Only the runtime in this installation may execute. The sandbox gives it a null origin. */
@@ -17,7 +17,8 @@ export function publicFiles(
     const key = raw.endsWith('/') ? `${raw}index.html` : raw;
     const object = storedFile(db, key);
     if (!object) return c.body(null, 404);
-    const bytes = await storage.read(key);
+    const file = await storage.read(key);
+    const bytes = object.cache === 'stable' ? committedBytes(db, key, file) : file;
     if (!bytes) return c.body(null, 404);
     const runtime = `${base}runtime/`;
     const policy = [

@@ -89,9 +89,12 @@ export function useAccessRequests(api: AccountsApi) {
             : `Declined ${requests.length} requests.`,
       });
     } catch (cause) {
+      const problem = isStaleDecision(cause) ? STALE_DECISION : adminFailure(cause);
       setOutcome({
         tone: 'failed',
-        message: isStaleDecision(cause) ? STALE_DECISION : adminFailure(cause),
+        message: decidedCount
+          ? `Declined ${decidedCount} of ${requests.length} requests. ${problem}`
+          : problem,
       });
       // Nothing changed on the server, so the rows on screen are still right and stay pressable.
       if (!isStaleDecision(cause) && decidedCount === 0) return;

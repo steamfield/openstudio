@@ -238,7 +238,7 @@ export function createIndexedDbThemeStore(db: IDBDatabase): ThemeStore {
  */
 export async function openThemeStore(
   factory?: IDBFactory,
-  options?: { onVersionChange?: () => void },
+  options?: { onVersionChange?: () => void; signal?: AbortSignal },
 ): Promise<{ themes: ThemeStore; themesUnavailableReason: string | null }> {
   let reason = UNAVAILABLE;
   try {
@@ -282,6 +282,8 @@ export async function openThemeStore(
         }).catch((cause: unknown) => {
           console.warn('This browser could not clear abandoned theme uploads.', cause);
         });
+        if (options?.signal?.aborted) db.close();
+        else options?.signal?.addEventListener('abort', () => db.close(), { once: true });
         return { themes: createIndexedDbThemeStore(unwrap(db)), themesUnavailableReason: null };
       }
     }

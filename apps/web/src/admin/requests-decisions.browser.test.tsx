@@ -178,3 +178,26 @@ test('an ordinary install keeps Members without a Requests tab', async () => {
     .element(studio.getByRole('tab', { name: 'Requests', exact: true }))
     .not.toBeInTheDocument();
 });
+
+test('Decline all reports partial progress when the next decision fails', async () => {
+  await demoMember(true);
+  const seeded = seedAccessRequests([BEA, CAL]);
+  network.use(
+    http.post(`/_studio/v1/admin/access-requests/${CAL.id}/decline`, () =>
+      HttpResponse.json({}, { status: 503 }),
+    ),
+  );
+  const studio = await openRequests();
+  await studio.getByRole('button', { name: 'Decline all', exact: true }).click();
+  await studio
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Decline all', exact: true })
+    .click();
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent(
+      'Declined 1 of 2 requests. OpenStudio could not complete the request. Try again, or reload the page.',
+    );
+  expect(seeded.decisions()).toEqual([{ id: BEA.id, decision: 'decline' }]);
+  await expect.element(studio.getByRole('button', { name: `Approve ${CAL.name}` })).toBeEnabled();
+});

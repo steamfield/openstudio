@@ -142,7 +142,7 @@ export async function openStore(
 /** Open the local library independently, including while the active library is on a server. */
 export async function openBrowserStore(
   factory?: IDBFactory,
-  options?: { onVersionChange?: () => void },
+  options?: { onVersionChange?: () => void; signal?: AbortSignal },
 ): Promise<{ store: ChartStore; unavailableReason: string | null; location: StoreLocation }> {
   let unavailableReason = UNAVAILABLE;
   try {
@@ -154,6 +154,8 @@ export async function openBrowserStore(
           db.close();
           options?.onVersionChange?.();
         });
+        if (options?.signal?.aborted) db.close();
+        else options?.signal?.addEventListener('abort', () => db.close(), { once: true });
         return {
           store: createIndexedDbStore(db),
           unavailableReason: null,

@@ -68,7 +68,12 @@ function status(value: unknown): PublishStatus {
   return validStatus(value) ? value : invalid();
 }
 
-/** A new publication starts at expectedVersion zero. Removal also checks the observed version. */
+/**
+ * A new publication starts at expectedVersion zero. Removal also checks the observed version.
+ * The returned methods reject malformed replies with StoreUnavailableError. Writes propagate
+ * PublishRefusedError, StaleVersionError, StaleWriteError and render refusals from the server,
+ * including EmbedRefusedError and GeographyLoadError. The client never retries a publish refusal.
+ */
 export function createHttpPublishing(options: {
   base: string;
   fetch: typeof fetch;

@@ -2,6 +2,7 @@
 import type { PublishedFile } from '@openstudio/core/published-folder';
 import { inTransaction, type SqlDatabase } from '../db/sqlite';
 import type { Logger } from '../logging';
+import { sizeOf, storedFile } from './inventory';
 import { type defaultLimits, reserve, spend } from './quota';
 import type { PublishStorage } from './storage';
 
@@ -12,26 +13,12 @@ export interface PublicationStore {
   limits: typeof defaultLimits;
 }
 
-type Stored = { key: string; cache: PublishedFile['cache']; contentType: string; bytes: number };
 type JournalEntry = {
   key: string;
   action: 'remove' | 'restore' | 'retire' | 'purge';
   previous: Uint8Array | null;
   contentType: string | null;
 };
-
-/** Only objects in the committed inventory can be read from the public route. */
-export function storedFile(db: SqlDatabase, key: string) {
-  return db
-    .prepare<Stored>("SELECT * FROM publish_object WHERE key=? AND cache!='retired'")
-    .get(key);
-}
-
-export function sizeOf(file: PublishedFile) {
-  return typeof file.contents === 'string'
-    ? new TextEncoder().encode(file.contents).length
-    : file.contents.byteLength;
-}
 
 /** Snapshot only overwritten objects. Every other new key is removed on rollback.
  * @throws {PublishRefusedError} If a quota would be exceeded.
@@ -54,7 +41,6 @@ export async function stageFiles(
     const old = storedFile(db, file.key);
     if (old && file.cache !== 'stable') throw new Error('Publication key already committed');
     const previous = old ? await storage.read(file.key) : null;
-    if (old && !previous) throw new Error('Missing previous publication');
     undo.push({
       key: file.key,
       action: previous ? 'restore' : 'remove',
@@ -169,7 +155,7 @@ export async function rollback({ db, storage }: Recovery) {
 export async function recoverFiles(state: Recovery, logger?: Logger) {
   await rollback(state);
   try {
-    await cleanup(state);
+    await cleanup(state, logger);
   } catch (error) {
     if (!logger) throw error;
     const kind = error instanceof Error ? error.name : 'Unknown';
@@ -177,7 +163,7 @@ export async function recoverFiles(state: Recovery, logger?: Logger) {
   }
 }
 
-async function cleanup(state: Recovery) {
+async function cleanup(state: Recovery, logger?: Logger) {
   const { db, storage } = state;
   const rows = db
     .prepare<JournalEntry>(
@@ -197,8 +183,13 @@ async function cleanup(state: Recovery) {
     });
   }
   if (purge.length) {
-    if (!storage.purge) throw new Error('Cache purge is no longer configured');
-    await storage.purge(purge);
+    if (storage.purge) await storage.purge(purge);
+    else if (logger)
+      logger.warn(
+        { operation: 'publication_cleanup' },
+        'Cache purge disabled. Cached files will expire normally.',
+      );
+    else throw new Error('Cache purge is no longer configured');
     db.run("DELETE FROM publish_journal WHERE action='purge'");
   }
 }

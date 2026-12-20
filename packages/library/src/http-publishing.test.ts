@@ -1,5 +1,6 @@
 /** A refused publication must never silently retry as a CSRF failure. */
 import { network } from '@openstudio/test-network/node';
+import { logRequests } from '@openstudio/test-network/request-log';
 import { studioRoute } from '@openstudio/test-network/studio';
 import { expect, it } from 'vitest';
 import { StoreUnavailableError } from './errors';
@@ -19,16 +20,9 @@ function client() {
   });
 }
 it('sends the saved revision and publication version and preserves a publishing-off refusal', async () => {
-  const requests: unknown[] = [];
+  const log = logRequests(network, (url) => url.origin === origin);
   network.use(
-    studioRoute(origin, async ({ request }) => {
-      requests.push([
-        request.method,
-        request.url,
-        request.headers.get('if-match'),
-        request.headers.get('x-openstudio-token'),
-        await request.json(),
-      ]);
+    studioRoute(origin, () => {
       return Response.json(
         { error: { code: 'publish_off', message: 'Publishing is off.' } },
         { status: 403 },
@@ -42,22 +36,33 @@ it('sends the saved revision and publication version and preserves a publishing-
     reason: 'publish_off',
     message: 'Publishing is off.',
   });
-  expect(requests).toEqual([
-    [
-      'POST',
-      `${origin}/_studio/v1/charts/chart-1/publish`,
-      '"3"',
-      'token',
-      { expectedVersion: 1, noindex: true },
-    ],
+  expect(await log.sent()).toEqual([
+    {
+      method: 'POST',
+      url: `${origin}/_studio/v1/charts/chart-1/publish`,
+      headers: {
+        accept: '*/*',
+        'cache-control': 'no-cache',
+        origin,
+        pragma: 'no-cache',
+        'if-match': '"3"',
+        'x-openstudio-token': 'token',
+        'content-type': 'application/json',
+      },
+      body: { expectedVersion: 1, noindex: true },
+    },
   ]);
 });
-it('refuses partial list and status responses before an editor can render them', async () => {
-  network.use(
-    studioRoute(origin, () =>
-      Response.json({ published: true, enabled: true, charts: [{ chartId: 'x' }] }),
-    ),
-  );
-  await expect(client().status('x')).rejects.toBeInstanceOf(StoreUnavailableError);
-  await expect(client().list()).rejects.toBeInstanceOf(StoreUnavailableError);
-});
+it.each(['status', 'list'] as const)(
+  'refuses a partial %s response before rendering it',
+  async (method) => {
+    network.use(
+      studioRoute(origin, () =>
+        Response.json({ published: true, enabled: true, charts: [{ chartId: 'x' }] }),
+      ),
+    );
+    await expect(
+      method === 'status' ? client().status('x') : client().list(),
+    ).rejects.toBeInstanceOf(StoreUnavailableError);
+  },
+);

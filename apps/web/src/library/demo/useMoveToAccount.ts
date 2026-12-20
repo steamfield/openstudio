@@ -29,6 +29,7 @@ export function useMoveToAccount(to: MoveDestination) {
   const [failure, setFailure] = useState<MoveFailure | null>(null);
   const [last, setLast] = useState<MovedChart | null>(null);
   // State updates land after the next render, so a second press in the same frame checks this.
+  const destinations = useRef(new Map<string, string>());
   const running = useRef(new Set<string>());
 
   function setRunning(chartId: string, on: boolean) {
@@ -42,7 +43,14 @@ export function useMoveToAccount(to: MoveDestination) {
     setRunning(chartId, true);
     setFailure(null);
     try {
-      const moved = await moveChartToAccount(from, to.side, chartId, to.location, Date.now());
+      const moved = await moveChartToAccount(
+        from,
+        to.side,
+        chartId,
+        to.location,
+        Date.now(),
+        destinations.current,
+      );
       setMarks((current) =>
         addMovedMark(host, to.memberId, current, chartId, moved.sourceRevision),
       );

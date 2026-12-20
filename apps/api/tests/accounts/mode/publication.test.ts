@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { serializeProject } from '@openstudio/core/project';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import type { Browser } from '../../helpers/accounts';
 import { fixture, result } from './publication-fixture';
 
@@ -114,4 +115,41 @@ test('admin switch and malformed preconditions stop publication before rendering
   const response = await f.publish(0);
   expect([response.status, (await response.json()).error.code]).toEqual([403, 'publish_off']);
   expect(await (await f.request('/published')).json()).toEqual({ enabled: false, charts: [] });
+});
+
+test.each(['chart', 'map'])(
+  'refuses a %s beyond its edition size limit before uploading',
+  async (kind) => {
+    f.reader.maxVersionBytes = 1;
+    const project =
+      kind === 'map' ? chartProject('choropleth', { seed: 3, geography: 'us-states' }) : f.project;
+    const saved = await f.store.put({ meta: f.meta, body: serializeProject(project) });
+    const response = await f.publish(0, saved.revision);
+    const { error } = await response.json();
+    expect([response.status, error?.code, error?.message]).toEqual([
+      413,
+      'publish_size',
+      kind === 'map'
+        ? 'This map exceeds the 50 MB publication limit. Simplify the boundaries or reduce the data.'
+        : 'This chart exceeds the 50 MB publication limit. Reduce its data or fonts.',
+    ]);
+    expect(await result(await f.request(f.path))).toMatchObject({
+      published: false,
+      version: 0,
+      versions: [],
+    });
+  },
+);
+
+test('the daily allowance includes its last edition and then preserves that live edition', async () => {
+  f.limits.daily = 1;
+  const first = await result(await f.publish(0));
+  const response = await f.publish(1);
+  const { error } = await response.json();
+  expect([response.status, error?.code, error?.message]).toEqual([
+    429,
+    'publish_quota',
+    "You've reached today's publishing limit on this server.",
+  ]);
+  expect(await result(await f.request(f.path))).toEqual(first);
 });

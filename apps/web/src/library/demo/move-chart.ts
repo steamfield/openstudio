@@ -9,8 +9,8 @@ import { ChartNotFoundError } from '@openstudio/library/errors';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import type { ChartMeta, ChartRecord, ChartStore } from '@openstudio/library/types';
-import { insertChart } from '../../charts/library-actions';
-import { announceChartWrite } from '../../charts/library-events';
+import { createChart } from '../../charts/library-actions';
+
 import { type ThemeTransfer, transferChartTheme } from '../../themes/transfer';
 
 /** Where a chart is copied from or to: its chart store and the theme store beside it. */
@@ -57,10 +57,14 @@ export async function moveChartToAccount(
   id: string,
   location: StoreLocation,
   now: number,
+  destinations: Map<string, string>,
 ): Promise<MovedChart> {
   const { record, project } = await readBrowserChart(from.charts, id);
   const theme = await transferChartTheme(from.themes, to.themes, project);
-  const copy = await insertChart(to.charts, project, now);
-  announceChartWrite(copy.id, copy.revision, location);
+  const key = `${id}:${record.meta.revision}`;
+  const target = destinations.get(key) ?? crypto.randomUUID();
+  destinations.set(key, target);
+  const copy = await createChart(to.charts, project, now, location, undefined, target);
+  destinations.delete(key);
   return { copy, sourceRevision: record.meta.revision, theme };
 }

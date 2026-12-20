@@ -14,6 +14,17 @@ export interface LinkMessage {
 /** A failed send leaves the link valid for manual delivery. */
 export type LinkMailer = (message: LinkMessage) => Promise<'sent' | 'failed'>;
 
+/** Compose the one-time message from the committed URL and its actual deadline. */
+export function linkMessage(from: string, { kind, to, url, expiresAt }: LinkMessage) {
+  const subject = kind === 'invite' ? 'Join OpenStudio' : 'Reset your OpenStudio password';
+  return {
+    from,
+    to,
+    subject,
+    text: `${subject}\n\n${url}\n\nThis link works once and expires ${new Date(expiresAt).toUTCString()}.`,
+  };
+}
+
 /** Connect only on send. Never retry an uncertain SMTP acceptance or log a relay response. */
 export function createLinkMailer(
   settings: SmtpSettings | undefined,
@@ -38,13 +49,9 @@ export function createLinkMailer(
       logger.warn({ kind }, 'Account link requires manual delivery to this address');
       return 'failed';
     }
-    const subject = kind === 'invite' ? 'Join OpenStudio' : 'Reset your OpenStudio password';
     try {
       await transport.sendMail({
-        from,
-        to,
-        subject,
-        text: `${subject}\n\n${url}\n\nThis link works once and expires ${new Date(expiresAt).toUTCString()}.`,
+        ...linkMessage(from, { kind, to, url, expiresAt }),
         signal: AbortSignal.timeout(10000),
       });
       return 'sent';

@@ -18,6 +18,14 @@ export function embedSlug(project: StudioProject): string {
 /** The reference width when a caller has no preview width. */
 export const DEFAULT_EMBED_WIDTH = 640;
 
+/**
+ * The width Download embed and a server publish both draw at: the chart's saved width, else the
+ * embed default. A table has no saved width.
+ */
+export function publishedWidth(spec: StudioProject['spec']): number {
+  return ('width' in spec ? spec.width : undefined) ?? DEFAULT_EMBED_WIDTH;
+}
+
 /** The runtime build's `files.json`. */
 export interface EmbedManifest {
   /** sha256 of runtime/ and the stylesheet. */

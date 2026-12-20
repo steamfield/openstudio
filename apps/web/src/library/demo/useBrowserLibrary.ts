@@ -16,11 +16,12 @@ export type BrowserLibrary =
   | { status: 'failed' }
   | { status: 'ready'; side: LibrarySide; charts: ChartMeta[] };
 
-async function openBrowserLibrary(): Promise<BrowserLibrary> {
+async function openBrowserLibrary(signal: AbortSignal): Promise<BrowserLibrary> {
   const [{ store, unavailableReason }, { themes, themesUnavailableReason }] = await Promise.all([
-    openBrowserStore(),
-    openThemeStore(),
+    openBrowserStore(undefined, { signal }),
+    openThemeStore(undefined, { signal }),
   ]);
+  signal.throwIfAborted();
   const reason = unavailableReason ?? themesUnavailableReason;
   if (reason !== null) return { status: 'unavailable', reason };
   const charts = (await store.list()).filter((chart) => chart.deletedAt === undefined);
@@ -30,23 +31,26 @@ async function openBrowserLibrary(): Promise<BrowserLibrary> {
 /** Loads the browser's charts on mount, and again after `reload` for Try again. */
 export function useBrowserLibrary() {
   const [library, setLibrary] = useState<BrowserLibrary>({ status: 'loading' });
-  const loading = library.status === 'loading';
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!loading) return;
-    let active = true;
-    void openBrowserLibrary().then(
+    void attempt;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void openBrowserLibrary(signal).then(
       (opened) => {
-        if (active) setLibrary(opened);
+        if (!signal.aborted) setLibrary(opened);
       },
       (cause: unknown) => {
+        if (signal.aborted) return;
         console.error('Could not read the charts in this browser.', cause);
-        if (active) setLibrary({ status: 'failed' });
+        setLibrary({ status: 'failed' });
       },
     );
-    return () => {
-      active = false;
-    };
-  }, [loading]);
-  const reload = useCallback(() => setLibrary({ status: 'loading' }), []);
+    return () => controller.abort();
+  }, [attempt]);
+  const reload = useCallback(() => {
+    setLibrary({ status: 'loading' });
+    setAttempt((n) => n + 1);
+  }, []);
   return { library, reload };
 }

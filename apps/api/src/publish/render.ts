@@ -5,10 +5,9 @@
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import type { StaticFont } from '@opendata-ai/openchart-vanilla/static-png';
 import { embedDocument } from '@openstudio/core/embed-document';
-import { DEFAULT_EMBED_WIDTH } from '@openstudio/core/embed-folder';
+import { publishedWidth } from '@openstudio/core/embed-folder';
 import type { StudioProject } from '@openstudio/core/project';
 import type { VersionInput } from '@openstudio/core/published-folder';
-import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import {
   bundledFaces,
@@ -16,6 +15,7 @@ import {
   type UploadedFace,
   uploadedFaces,
 } from '@openstudio/library/published-fonts';
+import { PublishRefusedError } from '@openstudio/library/publishing';
 import { ThemeAssetMissingError } from '@openstudio/library/theme-errors';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import type { FONT_FACES } from '../fonts';
@@ -43,8 +43,8 @@ const DEFAULT_FAMILY = 'Inter';
  * Prepare the reader projection and static fallback using the saved project. The project passed in
  * is never changed; a bundled map is attached on a copy.
  *
- * @throws {ThemeAssetMissingError} When a family the theme names has no stored face and no
- * bundled one, rather than drawing it in another font.
+ * @throws {ThemeAssetMissingError} When a stored theme has lost an uploaded file.
+ * @throws {PublishRefusedError} When a family is neither bundled nor available from the theme.
  * @throws {EmbedRefusedError} When the published columns omit one the chart reads.
  * @throws {ProjectFormatError} For a map that cannot be attached, a broken recipe, or a fallback
  * over the canvas area or file cap.
@@ -62,7 +62,12 @@ export async function renderPublish(
     reserved: RESERVED_UPLOAD_FAMILIES,
     bundled: inputs.bundled.map(({ family }) => family),
   });
-  if (uploaded.missingFamilies.length) throw new ThemeAssetMissingError(uploaded.missingAssets);
+  if (uploaded.missingAssets.length) throw new ThemeAssetMissingError(uploaded.missingAssets);
+  if (uploaded.missingFamilies.length)
+    throw new PublishRefusedError(
+      'publish_render',
+      `The server has no font for ${uploaded.missingFamilies.join(', ')}. Upload the font or choose another family before publishing.`,
+    );
   const { catalog, always } = bundledCatalog(inputs.bundled);
   const bundled = bundledFaces(chart.spec, uploaded.fonts, catalog, always);
   const fallback = await renderFallback(chart.spec, {
@@ -76,11 +81,6 @@ export async function renderPublish(
     fallback,
     csv: (getTheData) => exportCSV(getTheData.rows),
   };
-}
-
-/** The saved width, else the embed default; Download embed uses the same rule. */
-function publishedWidth(spec: SupportedSpec): number {
-  return ('width' in spec ? spec.width : undefined) ?? DEFAULT_EMBED_WIDTH;
 }
 
 /**

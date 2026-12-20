@@ -1,7 +1,8 @@
 /** Guards accounts requests with setup state, browser sessions and agent tokens. */
-import { createHash, timingSafeEqual } from 'node:crypto';
+
 import type { Context, MiddlewareHandler } from 'hono';
 import { AppError } from '../errors';
+import { backupAuthorization } from '../origin';
 import { HEALTH_PATH, mcpPath, studioPath } from '../paths';
 import type { AppEnv } from '../router';
 import { resolveAgentToken } from './agent-tokens';
@@ -36,24 +37,6 @@ export function accountsGuard(deps: AccountsDeps): MiddlewareHandler<AppEnv> {
     if (mcpPath(path)) return agentRequest(deps, c, next);
     return browserRequest(deps, c, next);
   };
-}
-
-/** Only the running server's private CLI credential can authorize a direct snapshot request. */
-export function backupAuthorization(c: Context<AppEnv>, key: string | undefined) {
-  if (c.req.path !== '/_studio/v1/backups' || c.req.method !== 'POST') return 'absent';
-  const authorization = c.req.header('authorization');
-  if (!authorization || !/^Bearer(?:\s|$)/i.test(authorization)) return 'absent';
-  const bearer = authorization.match(/^Bearer (\S+)$/i)?.[1];
-  if (
-    !key ||
-    !bearer ||
-    !timingSafeEqual(
-      createHash('sha256').update(key).digest(),
-      createHash('sha256').update(bearer).digest(),
-    )
-  )
-    return 'invalid';
-  return 'valid';
 }
 
 /** Resolves one unambiguous browser session and checks writes before entering the routes.

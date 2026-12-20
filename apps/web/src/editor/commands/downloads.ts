@@ -2,6 +2,7 @@
 
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import { EmbedRefusedError, embedDocument } from '@openstudio/core/embed-document';
+import { publishedWidth } from '@openstudio/core/embed-folder';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import {
   IMAGE_FORMAT_LABELS,
@@ -19,7 +20,7 @@ import {
   selectSpec,
 } from '../state/selectors';
 import type { CommandDeps } from './commands';
-import { downloadEmbed, publishedWidth } from './embed-download';
+import { downloadEmbed } from './embed-download';
 import { downloadImageFile, ImageTooLargeError } from './image-export';
 import { openTestEmbed, TestEmbedBlockedError } from './test-embed';
 

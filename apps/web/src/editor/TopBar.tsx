@@ -69,17 +69,13 @@ function StepLink({ step }: { step: Step }): JSX.Element {
   );
 }
 
-/**
- * Sign in for a signed-out demo visitor. The sign-in page reads the hash and lands back on it;
- * `chartHash` encodes the id, so the hash is always a plain chart path.
- */
+/** Browser ids have no meaning in the member library. Sign in to its transfer list. */
 function DemoSignIn(): JSX.Element | null {
   const { location } = useChartStore();
-  const { chartId, route } = useEditor();
   if (!demoEnabled() || location.kind === 'server') return null;
   return (
     <a
-      href={`/sign-in${chartHash(chartId, route)}`}
+      href="/sign-in"
       className="type-body-strong text-ink-2 hover:text-ink hover:underline focus-visible:focus-ring"
     >
       Sign in

@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { demoMember, demoPage } from '../test/demo';
 import { renderStudio } from '../test/studio';
 
-test('a signed-out demo visitor can sign in and come back to the same chart and step', async () => {
+test('a signed-out demo visitor can sign in to the library without sending a browser chart id', async () => {
   demoPage();
   const studio = await renderStudio({ hash: '#/publish' });
   const banner = studio.getByRole('banner');
@@ -12,7 +12,7 @@ test('a signed-out demo visitor can sign in and come back to the same chart and 
   expect(chart).toBeTruthy();
   await expect
     .element(banner.getByRole('link', { name: 'Sign in', exact: true }))
-    .toHaveAttribute('href', `/sign-in#/chart/${chart}/publish`);
+    .toHaveAttribute('href', '/sign-in');
 });
 
 test('a browser-only install without the demo has no Sign in link', async () => {

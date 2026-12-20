@@ -13,6 +13,8 @@ import { diskPublications } from '../../../src/file-store/publications';
 import { FONT_FACES } from '../../../src/fonts';
 import { createServerGeography } from '../../../src/geography';
 import { createLogger } from '../../../src/logging';
+import type { ReaderBuild } from '../../../src/publish/build';
+import { defaultLimits } from '../../../src/publish/quota';
 import { accountsDeps, addMember, type Browser, setUp, signIn } from '../../helpers/accounts';
 
 export async function fixture() {
@@ -53,7 +55,8 @@ export async function fixture() {
     ),
   );
   const assets = { embedded };
-  const reader = {
+  const limits = { ...defaultLimits };
+  const reader: ReaderBuild = {
     base: `${site.origin}/p/`,
     assets,
     geography: createServerGeography(),
@@ -80,7 +83,7 @@ export async function fixture() {
           logs.push(JSON.parse(line));
         },
       }),
-      publishing: { reader, storage },
+      publishing: { reader, storage, limits },
     });
   let app = start();
   const request = (url: string, who: Browser = member, init: RequestInit = {}) =>
@@ -114,6 +117,8 @@ export async function fixture() {
     store,
     project,
     readerGet,
+    reader,
+    limits,
     logs,
     embedded,
     storage,

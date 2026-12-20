@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
-import { createLinkMailer } from '../../../src/accounts/mail';
+import { createLinkMailer, linkMessage } from '../../../src/accounts/mail';
 import { createLogger } from '../../../src/logging';
 
 test('refuses recipient lists and injected headers before SMTP and redacts the relay refusal', async () => {
@@ -62,3 +62,21 @@ test('refuses recipient lists and injected headers before SMTP and redacts the r
     );
   }
 });
+
+test.each(['invite', 'reset'] as const)(
+  'the %s email names the destination, single-use link and its UTC deadline',
+  (kind) => {
+    const from = 'desk@example.org';
+    const to = 'bea@example.org';
+    const url = `https://studio.example.org/${kind}/one-time-code`;
+    const subject = kind === 'invite' ? 'Join OpenStudio' : 'Reset your OpenStudio password';
+    expect(linkMessage(from, { kind, to, url, expiresAt: Date.UTC(2026, 11, 20, 16, 30) })).toEqual(
+      {
+        from,
+        to,
+        subject,
+        text: `${subject}\n\n${url}\n\nThis link works once and expires Sun, 20 Dec 2026 16:30:00 GMT.`,
+      },
+    );
+  },
+);

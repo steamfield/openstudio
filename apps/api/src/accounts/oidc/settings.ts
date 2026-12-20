@@ -2,12 +2,14 @@
 import { BadRequestError } from '../../errors';
 import type { AccountsDeps } from '../deps';
 
+/** Operator credentials for a single trusted identity provider. */
 export interface OidcSettings {
   issuer: string;
   clientId: string;
   clientSecret: string;
 }
 
+/** The exact callback path registered with the configured issuer. */
 export const CALLBACK_PATH = '/sign-in/oidc/callback';
 
 /** A changed registration needs explicit approval. A secret rotation does not. */
@@ -27,7 +29,8 @@ export function signInSettings(deps: AccountsDeps) {
   };
 }
 
-/** @throws {BadRequestError} When no operator has configured a provider. */
+/** Change the enabled registration and return the new public settings.
+ * @throws {BadRequestError} When no operator has configured a provider. */
 export function setSignInEnabled(deps: AccountsDeps, enabled: boolean) {
   const id = registration(deps);
   if (enabled && !id)

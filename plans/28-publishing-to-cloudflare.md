@@ -1,6 +1,6 @@
 # 28. Publishing to Cloudflare, and the public demo on a self-hosted server
 
-> **Status:** [Implementation in progress](deliver-hosted-publishing.md), 20 December 2026. Disk is the default. Any compatible path-style S3 service can store files. Cloudflare R2, cache purge and the demo Worker are separate options. The public rollout is pending.
+> **Status:** [Private deployment tested](deliver-hosted-publishing.md), 20 December 2026. Disk is the default. Any compatible path-style S3 service can store files. Cloudflare R2, cache purge and the demo Worker are separate options. The public rollout is pending.
 > **Author:** Riley Hilliard
 > **Date:** 2026-12-11
 > **Phase:** 2 (a desk can run on it)
@@ -153,10 +153,11 @@ Authors expect Datawrapper's loop. Desks expect to choose where published files 
 - [x] "Unpublished changes", plus Published and Draft badges
 - [x] An admin list of published charts with Unpublish, which purges the cache when R2 and a purge token are configured
 - [x] A per-member daily publish quota, a server storage cap, and a publishing on/off setting
-- [ ] Request access: the form, the request page, the admin's Requests tab, approve-to-invite, and the signed-out account card
-- [ ] Signed-in or signed-out at runtime: the editor asks the server who it is instead of reading a tag in the page, so one static editor build serves both
-- [ ] "Move to my account" for charts made signed out, in one step on the same origin
-- [ ] The routing Worker for studio.steamfield.io, and the demo deployed on `prod-local` behind a Cloudflare Tunnel, publishing to R2 at `cdn.steamfield.io`, with a runbook
+- [x] Request access: the form, the request page, the admin's Requests tab, approve-to-invite, and the signed-out account card
+- [x] Signed-in or signed-out at runtime: the editor asks the server who it is instead of reading a tag in the page, so one static editor build serves both
+- [x] "Move to my account" for charts made signed out, in one step on the same origin
+- [x] Optional routing Worker, private Docker trial on `prod-local` and [operator runbook](../deploy/publishing/demo.md)
+- [ ] Deploy and verify the public host and measure usage. The proposed Cloudflare setup uses a Tunnel and R2 at `cdn.steamfield.io`.
 
 ### Should have
 
@@ -454,7 +455,7 @@ Checked against Cloudflare's docs on 2026-12-11. Re-check before phase 2 and onc
 | Purge by URL is available on the free plan at the rate unpublishes need | Medium | Phase 2 |
 | A Worker on the Free plan can pass through the editor's long-lived events stream from the origin without being cut off | Medium | Phase 3 spike. If not, the events stream gets its own path that reconnects, which it already does after a drop |
 | `run_worker_first` with a path list runs the Worker only for those paths, leaving every other request a free static asset | High | Phase 3, read from the Workers analytics after a day of traffic |
-| Bun's S3 client works against R2 for put, delete and content types | High | Phase 2: run the contract suite against R2 itself, once |
+| The S3 adapter works against R2 for put, delete and content types | High | Phase 2: run the contract suite against R2 itself, once |
 | Evaluators accept waiting for approval | Medium | Watch how long requests stay pending. If it's long, decide whether to open sign-up |
 
 | Risk | Likelihood | Impact | Mitigation |
