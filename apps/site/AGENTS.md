@@ -1,6 +1,6 @@
 # OpenStudio site
 
-The marketing and documentation site at https://studio.steamfield.io: the landing page at `/`, guides under `/docs/`, the blog at `/blog/` with an RSS feed, and search over docs and posts. The editor itself is `apps/web`; from phase 4 of `plans/deliver-landing-site.md` it is served from `/app/` on the same host. Built with Astro 7, static React islands and Tailwind 4. The site began as a copy of the OpenChart site and keeps its structure.
+The marketing and documentation site at https://studio.steamfield.io: the landing page at `/`, guides under `/docs/`, the blog at `/blog/` with an RSS feed, and search over docs and posts. The editor itself is `apps/web`; from phase 4 of `plans/archive/deliver-landing-site.md` it is served from `/app/` on the same host. Built with Astro 7, static React islands and Tailwind 4. The site began as a copy of the OpenChart site and keeps its structure.
 
 Repository-wide rules still apply: the root `AGENTS.md`, `.claude/rules/testing.md` and `DESIGN.md` (its Site section covers this app).
 

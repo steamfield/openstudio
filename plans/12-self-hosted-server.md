@@ -1,13 +1,13 @@
 # 12. Self-hosted server
 
-> **Status:** DRAFT
+> **Status:** RFC phases 1–5 merged 8 December 2026. [Accounts delivery](archive/deliver-self-hosted.md) is complete. Phase 6 covers OIDC and SMTP.
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 2 (a desk can run on it)
 > **Depends on:** 03 (store interface), 20 (shared project package). Blocks 13, 14, 15, 16, 22, and RFC 19's server mode (organization keys and the model allowlist).
 > **Size:** L (cut down from XL: one shared library, no offline sync)
-> **Technical RFC:** [technical/12-self-hosted-server.md](technical/12-self-hosted-server.md) (DRAFT 2026-12-08)
-> **Design boards:** none yet on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z). Add boards there before interface work starts.
+> **Technical RFC:** [Self-hosted server](technical/12-self-hosted-server.md#phases)
+> **Design boards:** The original five boards were approved 8 December. The Sign-in admin page belongs to phase 6.
 
 ## TL;DR
 

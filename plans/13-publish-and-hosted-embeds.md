@@ -1,6 +1,6 @@
 # 13. Publish and hosted embeds
 
-> **Status:** DRAFT
+> **Status:** Ready for execution planning. [Plan 28](28-publishing-to-cloudflare.md) is the technical design and records the hosting decisions. Start with disk-backed publishing in accounts mode.
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 2 (a desk can run on it)

@@ -96,7 +96,7 @@ Bun does not intercept requests through MSW. In `apps/api/tests`, declare each m
 
 Wall-clock timings (the median list time in `apps/web/src/store/capacity.test.ts`, the frame rate in `e2e/data-grid.spec.ts`) depend on the runner, so they report and do not gate, as bundle size does. Tests keep the functional assertions beside them.
 
-Add a Playwright case only when it needs a reload, a second tab, a real download or upload, deployment wiring, or layout measurements such as overflow at a specific viewport. Test editor interactions in Vitest at a laptop viewport. Name the boundary in the migration lane's brief. [Phase 7 plan](../plans/sprint-operations-library.md#phase-7-tests-on-the-trophy-runs-between-phases-2-and-3)
+Add a Playwright case only when it needs a reload, a second tab, a real download or upload, deployment wiring, or layout measurements such as overflow at a specific viewport. Test editor interactions in Vitest at a laptop viewport. Name the boundary in the migration lane's brief. [Phase 7 plan](../plans/archive/sprint-operations-library.md#phase-7-tests-on-the-trophy-runs-between-phases-2-and-3)
 
 - `studio.spec.ts` keeps the import, correction, recommendation, edit, undo, reload and export journey and map PNG export. Invalid imports live in `import-dialog.browser.test.tsx`.
 - `library.spec.ts` covers chart reloads, migration (including a damaged legacy recovery), Delete and Undo across reload.

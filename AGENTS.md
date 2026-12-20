@@ -5,7 +5,7 @@ Before writing or changing any test, read `.claude/rules/testing.md` and follow 
 Source layout and import direction: `docs/architecture.md`. The editor is in `apps/web`,
 the pure domain in `packages/core`, and cross-package imports use package names.
 Run the root scripts from the worktree root. Vitest covers core, assistant, library, geography, mount, embed, site, site-browser, site-browser-network (the site's request-holding tests, one file at a time), web-node and web-browser.
-Local mode's server is in `apps/api` (Hono on Bun, tested with `bun test`); `plans/technical/16-local-mode.md` is its RFC. Its MCP endpoint: `docs/mcp-architecture.md` (design), `apps/api/docs/mcp.md` (dev loop), `docs/agents.md` (for authors).
+Local mode's server is in `apps/api` (Hono on Bun, tested with `bun test`); `plans/archive/technical/16-local-mode.md` is its RFC. Its MCP endpoint: `docs/mcp-architecture.md` (design), `apps/api/docs/mcp.md` (dev loop), `docs/agents.md` (for authors).
 How to add an operation, recipe or chart type: `docs/authoring.md`. Visual rules: `DESIGN.md`.
 
 Sessions, sprint landing branches included, work in `.claude/worktrees/<name>` (`git worktree add .claude/worktrees/<name> -b <branch> main`, then `bun install --frozen-lockfile`). The primary checkout stays on main, and merges to main happen there (`.claude/hooks/guard-primary-checkout.sh` asks before a branch switch in it).

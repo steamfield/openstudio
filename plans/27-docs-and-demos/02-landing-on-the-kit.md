@@ -3,7 +3,7 @@
 > **Status:** BUILT (2026-12-06) on `feat/demo-kit`: every island on the kit and registered, main's phone rework ported, parity captured against main `3b3cc0d` in `baseline/`. Lands on main after the full gate.
 > **Product plan:** [README.md](README.md). **Previous:** [01-demo-kit.md](01-demo-kit.md). **Next:** [03-docs-platform.md](03-docs-platform.md).
 
-The eight landing islands move onto the kit with no change a reader can see. They keep following `plans/deliver-landing-site.md`, "Motion: demos that play themselves" (L105-155):
+The eight landing islands move onto the kit with no change a reader can see. They keep following `plans/archive/deliver-landing-site.md`, "Motion: demos that play themselves" (L105-155):
 
 - play once when half in view
 - the reader's first input takes over
@@ -11,7 +11,7 @@ The eight landing islands move onto the kit with no change a reader can see. The
 - no cursor on a coarse pointer
 - the server-rendered end state under reduced motion
 
-The fixes in `plans/sprint-landing-polish.md` also stay: no layout jump on reset, and a redraw on every typed key.
+The fixes in `plans/archive/sprint-landing-polish.md` also stay: no layout jump on reset, and a redraw on every typed key.
 
 ## Baseline, before any change
 

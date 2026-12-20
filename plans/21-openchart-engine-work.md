@@ -1,6 +1,8 @@
 # 21. OpenChart engine work
 
-> **Status:** ONGOING. Items land in OpenChart ahead of each consuming spec; RFC 09's plan carries table selection, table SVG and date formats as its phase 2. Engine bugs found so far: tryopendata/openchart#140 to #142, #146 to #148, #151 to #158. Fixed and closed: #140 to #142 (9.2.3), #146 to #148, #151, #153 (9.4.0), #154 (9.5.0) and #156 (9.6.1); OpenStudio uses 9.6.1 from 2026-11-30. Open: #152 (pins on a folded line collide across series), #155 (WebKit table export parity), #157 (edit-session selection has no accessible selected state) and #158 (a table re-renders on height-only resizes, which closes an open row disclosure; OpenStudio works around it with `autoResize: false` and a width-only resize). The RFC 06/07 engine items (sprint-refine-annotate phases 2 and 4) shipped in 9.4.0 to 9.6.0. The technical RFCs added the items under "Added by the technical RFCs"
+> **Status:** Ongoing. OpenStudio pins OpenChart 10.0.0-rc.2 as of 19 December 2026. Check the current engine before scheduling work from earlier versions.
+
+> **Original tracking notes (November 2026).** Items land in OpenChart ahead of each consuming spec; RFC 09's plan carries table selection, table SVG and date formats as its phase 2. Engine bugs found so far: tryopendata/openchart#140 to #142, #146 to #148, #151 to #158. Fixed and closed: #140 to #142 (9.2.3), #146 to #148, #151, #153 (9.4.0), #154 (9.5.0) and #156 (9.6.1); OpenStudio uses 9.6.1 from 2026-11-30. Open: #152 (pins on a folded line collide across series), #155 (WebKit table export parity), #157 (edit-session selection has no accessible selected state) and #158 (a table re-renders on height-only resizes, which closes an open row disclosure; OpenStudio works around it with `autoResize: false` and a width-only resize). The RFC 06/07 engine items (sprint-refine-annotate phases 2 and 4) shipped in 9.4.0 to 9.6.0. The technical RFCs added the items under "Added by the technical RFCs"
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 0 onward (starts in the foundation phase and runs ahead of each consuming spec)
@@ -72,8 +74,8 @@ The work, in the order the other specs need it:
 | Static rendering for Sankey and graph | 13, 16, 18 | RFC 18 |
 | Hierarchy layouts: treemap first, then sunburst and circle packing | 18 | RFC 18 |
 | Verify ordinary chart updates against the 9.17.0 baseline and fill transition gaps in [23](23-animated-chart-changes.md) | 23, 29 | Only the line, axis and annotation subset gates 29 |
-| [#210](https://github.com/tryopendata/openchart/issues/210) landed in 9.18.0 with the portable spec in OpenChart core and resolution of views, domains and point anchors in the headless engine ([29](29-timed-chart-sequences.md#where-the-work-belongs)) | 29, 17 | Step previews and reports |
-| OpenChart vanilla 9.18.0 drives the intro, axis motion and annotation exits from one clock ([#210](https://github.com/tryopendata/openchart/issues/210)). Verify exact durations and seeking back after completion ([29](29-timed-chart-sequences.md#what-works-today)) | 29 | Timed line chart |
+| [#210](https://github.com/tryopendata/openchart/issues/210) landed in 9.18.0 with the portable spec in OpenChart core and resolution of views, domains and point anchors in the headless engine ([29](archive/29-timed-chart-sequences.md#where-the-work-belongs)) | 29, 17 | Step previews and reports |
+| OpenChart vanilla 9.18.0 drives the intro, axis motion and annotation exits from one clock ([#210](https://github.com/tryopendata/openchart/issues/210)). Verify exact durations and seeking back after completion ([29](archive/29-timed-chart-sequences.md#what-works-today)) | 29 | Timed line chart |
 | Confirm reader-driven jumps reach each independent target in [17](17-stories-and-scrollytelling.md), including reverse scroll | 17 | Story formats |
 
 #### Entry point
@@ -150,10 +152,10 @@ The technical RFCs for 05, 06, 07, 10 and 11 checked their engine needs against 
 
 | Item | Priority | Needed by |
 | --- | --- | --- |
-| Placement tools in edit mode (arm Text, Range or Line; the engine takes the click, drag, keyboard or touch and emits one `add` through `onEdit`) | Must | [RFC 07](technical/07-annotations-and-text.md) phase 4 |
+| Placement tools in edit mode (arm Text, Range or Line; the engine takes the click, drag, keyboard or touch and emits one `add` through `onEdit`) | Must | [RFC 07](archive/technical/07-annotations-and-text.md) phase 4 |
 | Per-note "hide on phones" | Must | RFC 07 |
 | `a11y.description` on `TableSpec` and `GeoMapSpec` | Must | RFC 07, RFC 11 (alt text on table and map images) |
-| Locale widened: a top-level `locale` on every spec kind, a `ThemeConfig.locale` default, a list of supported tags, and a locale argument on `buildD3Formatter` and `buildTemporalFormatter` | Must (extends the locale item above) | [RFC 10](technical/10-themes-and-branding.md), [RFC 06](technical/06-refine-controls.md) |
+| Locale widened: a top-level `locale` on every spec kind, a `ThemeConfig.locale` default, a list of supported tags, and a locale argument on `buildD3Formatter` and `buildTemporalFormatter` | Must (extends the locale item above) | [RFC 10](archive/technical/10-themes-and-branding.md), [RFC 06](archive/technical/06-refine-controls.md) |
 | Logo shape: `ThemeConfig.logo: { src, position, height }`, data-URI PNG or SVG only, drawn as `<image href>` | Must (shapes the logo item above) | RFC 10 |
 | Explicit `fonts` export option, and escaping the family name in exported SVG | Must | RFC 10; tryopendata/openchart#147, #148 |
 | E1: one-sided axis domain | Must | RFC 06 |
@@ -167,7 +169,7 @@ The technical RFCs for 05, 06, 07, 10 and 11 checked their engine needs against 
 | Theme-level source prefix, header and footer text alignment, light and dark pairs for sequential and diverging palettes | Should | RFC 10 |
 | A diagnostic naming notes dropped for an out-of-domain anchor; a tooltip title slot; italic and links in note text | Should | RFC 07 |
 | Value labels on highlighted series only; `tickStep`; affixes on pie labels | Should | RFC 06 |
-| Arc `innerRadius` honors its value | Bug | [RFC 05](technical/05-chart-catalog.md), RFC 06 hole size; tryopendata/openchart#146 |
+| Arc `innerRadius` honors its value | Bug | [RFC 05](archive/technical/05-chart-catalog.md), RFC 06 hole size; tryopendata/openchart#146 |
 
 ## Success criteria
 

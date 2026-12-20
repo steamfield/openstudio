@@ -1,13 +1,13 @@
 # 16. API, CLI and MCP
 
-> **Status:** DRAFT
+> **Status:** Local mode and MCP shipped 1–2 December 2026. Accounts mode added member tokens. The public API, automation CLI and remote publishing work remain open.
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 1 for local mode, 2 for the multi-user API and remote MCP
 > **Depends on:** 20 (operations), 03 (store interface). The local mode shell ships first (since 2026-11-30 the assistant holds its key in the browser, so RFC 19 no longer waits on it); the MCP tools follow the assistant and use its evaluation set; the multi-user API and remote MCP also need 12 and 13.
-> **Technical RFC:** [local mode](technical/16-local-mode.md) (phase 1 part only; DRAFT 2026-11-30)
+> **Technical RFC:** [Local mode and MCP](archive/technical/16-local-mode.md)
 > **Size:** L
-> **Execution plan:** [sprint-local-mode.md](sprint-local-mode.md) (local mode only)
+> **Execution plan:** [Local mode](archive/sprint-local-mode.md) and [MCP](archive/sprint-mcp.md)
 > **Design boards:** `LocalMode` on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z) (local mode). The connection, token and tool-result screens get boards before that interface work starts.
 
 ## TL;DR

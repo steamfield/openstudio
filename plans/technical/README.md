@@ -2,7 +2,7 @@
 
 Each product plan in `plans/NN-*.md` says what to build and why. Its technical RFC lives here under the same number and name. The RFC says how the change fits this codebase: modules, the project format and operations it touches, engine work, error handling, tests, and the phases a `ce:deliver` plan turns into lanes. The execution plan (`plans/sprint-*.md`) is written from the RFC when work starts.
 
-The product plan links to its RFC in its header, and the RFC links back. `plans/README.md` lists all three documents for every spec.
+The product plan links to its RFC in its header, and the RFC links back. The [roadmap](../README.md) tracks active plans. The [archive](../archive/README.md) links completed specs, RFCs and delivery records.
 
 ## Template
 
@@ -27,13 +27,13 @@ What exists today that this builds on or replaces, with paths.
 ### Modules and boundaries
 Where the code goes, per docs/architecture.md, and what each new module may import.
 ### Project format and operations
-Fields added inside format version 2 (the version never bumps), new operations with their inputs, refusals and labels.
+Saved format version, migration and validation rules, new operations with their inputs, refusals and labels.
 ### Engine work
 What OpenChart already does (cite types) and what must land there first (RFC 21 item or new issue).
 ### Interface
 Components, their states, and the boards they follow. DESIGN.md rules that apply.
 ### Errors
-Each failure: expected refusal, unexpected failure or standing condition, and the one surface it shows on (see plans/error-handling-brief.md for the model).
+Each failure: expected refusal, unexpected failure or standing condition, and the one surface it shows on (see plans/archive/error-handling-brief.md for the model).
 
 ## Testing
 Which behaviors get browser tests, node tests, and the Playwright boundary cases, per .claude/rules/testing.md.

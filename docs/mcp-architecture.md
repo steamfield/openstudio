@@ -2,7 +2,7 @@
 
 The MCP endpoint is a route inside local mode's Hono server, not a separate service. A tool call is one HTTP POST to `/mcp` that builds a fresh MCP server, runs one tool against the same file store the editor uses, and answers with text and usually a picture. The editor learns about the change through the events stream it already listens to, so an agent's write reaches the open tab the same way a write from another tab or an outside text editor does.
 
-What an author sees is in [Working with an agent](agents.md). How to change the code and debug it is in [MCP development](../apps/api/docs/mcp.md). The decisions and their history are in [plans/sprint-mcp.md](../plans/sprint-mcp.md) and RFC 16 ([plans/technical/16-local-mode.md](../plans/technical/16-local-mode.md)), phase 3.
+What an author sees is in [Working with an agent](agents.md). How to change the code and debug it is in [MCP development](../apps/api/docs/mcp.md). The decisions and their history are in [plans/archive/sprint-mcp.md](../plans/archive/sprint-mcp.md) and RFC 16 ([plans/archive/technical/16-local-mode.md](../plans/archive/technical/16-local-mode.md)), phase 3.
 
 ## A write, end to end
 

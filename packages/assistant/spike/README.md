@@ -140,7 +140,7 @@ Native ids remain in the page's request display; replacement is for downloads on
 Opaque reasoning signatures are retained. Object URLs are revoked after a delay.
 No browser storage, analytics or product entry point is used; reload clears memory.
 
-In [RFC 19](../../../plans/technical/19-ai-assistant.md), add one **phase 0 results
+In [RFC 19](../../../plans/archive/technical/19-ai-assistant.md), add one **phase 0 results
 row per provider** under **Provider access, verified**. Record date, browser/version,
 origin, model, SDK/fetch mode, pass/fail, status/message, tool result, both stop
 reasons, final answer, and any SDK loss/conversion. Include OpenRouter-to-Claude and
