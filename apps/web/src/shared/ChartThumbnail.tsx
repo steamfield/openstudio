@@ -37,7 +37,11 @@ const STEP_OPACITY: Record<Step, number> = { low: 0.35, middle: 0.65 };
 const DOTS =
   'M18 38a3 3 0 1 0 .01 0z M34 28a3 3 0 1 0 .01 0z M50 32a3 3 0 1 0 .01 0z M62 16a3 3 0 1 0 .01 0z';
 const WORLD =
-  'M8 18L22 15L33 22L27 31L19 27L15 39L10 35ZM42 18L50 12L60 18L72 16L86 24L79 32L64 28L56 38L44 34L38 25Z';
+  'M3 14L9 10L16 12L21 9L29 12L31 16L25 18L27 21L21 23L18 28L22 32L16 29L11 22L12 16L6 18Z ' +
+  'M26 8L37 6L33 13L29 14Z M22 30L29 31L35 35L32 40L28 43L25 50L23 44L24 39L20 35Z ' +
+  'M39 22L43 18L41 16L47 11L48 16L55 13L62 14L67 10L80 13L85 16L78 18L73 25L70 23L67 30L63 26L59 32L56 26L52 28L49 23L45 21Z ' +
+  'M40 24L47 23L52 29L56 29L52 34L51 39L46 44L44 36L38 33L37 28Z M54 41L56 37L56 40Z ' +
+  'M66 33L73 35L74 37L68 36Z M70 40L77 37L81 43L78 46L74 44L68 45Z M85 45L82 49L83 46Z';
 
 const SHAPES: Record<ThumbnailKind, readonly Shape[]> = {
   bar: [{ d: 'M10 10h50v8H10z M10 24h66v8H10z M10 38h34v8H10z', paint: 'fill' }],
@@ -103,7 +107,14 @@ const SHAPES: Record<ThumbnailKind, readonly Shape[]> = {
       paint: 'fill',
     },
   ],
-  table: [{ d: 'M10 12h68 M10 24h68 M10 36h68 M10 48h44', paint: 'stroke' }],
+  table: [
+    { d: 'M8 8H80V16H8Z', paint: 'fill', step: 'middle' },
+    { d: 'M8 16H80 M8 27H80 M8 38H80 M8 49H80', paint: 'stroke', step: 'low' },
+    {
+      d: 'M10 21h19 M45 21h10 M69 21h9 M10 32h14 M43 32h12 M66 32h12 M10 43h22 M48 43h7 M68 43h10',
+      paint: 'stroke',
+    },
+  ],
   map: [{ d: WORLD, paint: 'fill' }],
   choropleth: [
     { d: 'M12 12L40 10L42 28L14 30Z M46 32L72 34L68 48L44 48Z', paint: 'fill', step: 'low' },
@@ -218,6 +229,7 @@ export function ChartThumbnail({ kind, colored = false }: ChartThumbnailProps): 
             fill="none"
             stroke="currentColor"
             strokeWidth={strokeWidth(kind)}
+            strokeOpacity={shape.step && STEP_OPACITY[shape.step]}
             className={className}
           />
         );

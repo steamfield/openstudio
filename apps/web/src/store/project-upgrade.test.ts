@@ -3,7 +3,8 @@ import 'fake-indexeddb/auto';
 import { parseProject } from '@openstudio/core/project';
 import { StaleWriteError, StoreFullError } from '@openstudio/library/errors';
 import { searchFields } from '@openstudio/library/search-fields';
-import { chartFixture } from '@openstudio/library/test/chart-fixtures';
+import { chartFixture, pendingChartFixture } from '@openstudio/library/test/chart-fixtures';
+import { thumbnailFor } from '@openstudio/library/thumbnail';
 import type { ChartMeta, ChartRecord, ChartStore } from '@openstudio/library/types';
 import { wrap } from 'idb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -114,6 +115,29 @@ describe('browser library schema upgrade', () => {
 });
 
 describe('browser search backfill', () => {
+  it('replaces old previews once without touching revisions, edit times, bodies or waiting tables', async () => {
+    const factory = new IDBFactory();
+    const legacy = chartFixture('legacy', {
+      updatedAt: 400,
+      revision: 3,
+      thumbnail: '<svg viewBox="0 0 128 80"/>',
+    });
+    const waiting = pendingChartFixture('waiting');
+    const thumbnail = thumbnailFor(parseProject(legacy.body).spec);
+    expect(thumbnail).toContain('viewBox="0 0 560 350"');
+    await versionOneLibrary(factory, [legacy, waiting]);
+    const store = await browserStore(factory);
+    expect(await backfill(store)).toEqual([
+      [0, 1],
+      [1, 1],
+    ]);
+    expect(await stored(store)).toEqual([
+      { ...legacy, meta: { ...legacy.meta, thumbnail } },
+      waiting,
+    ]);
+    expect(await backfill(store)).toEqual([]);
+  });
+
   it('fills older readable rows, Trash included, without editing revisions, bodies or filing', async () => {
     const factory = new IDBFactory();
     const current = { ...indexed(olderRow('current')), updatedAt: 50 };

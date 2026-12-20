@@ -224,13 +224,13 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
             ))}
           {indexing && (
             <p className="type-caption text-muted">
-              Reading older charts so search can cover their notes and columns: {indexing.done} of{' '}
-              {indexing.total} done. Titles are already searchable.
+              Updating previews and search for older charts. {indexing.done} of {indexing.total}{' '}
+              done.
             </p>
           )}
           {indexFailed && (
             <p className="type-caption text-warning">
-              Some older charts are searchable by title only. Reload to try again.
+              Some previews or search results may be incomplete. Reload to try again.
             </p>
           )}
           <ProjectDialogs controls={controls} />
