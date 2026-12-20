@@ -1,7 +1,7 @@
 import { network } from '@openstudio/test-network/node';
 import { studioRoute } from '@openstudio/test-network/studio';
 /** Exercises the HTTP chart store: credential retry, folder changes, unreadable responses and accounts access refusals. */
-import { expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { chartFixture } from '../test/chart-fixtures';
 import {
   FOLDER_CHANGED_MESSAGE,
@@ -121,6 +121,78 @@ it.each([200, 502])(
     });
   },
 );
+
+it('keeps the last good folder warnings when a chart list has malformed search columns', async () => {
+  const { meta } = chartFixture();
+  const older = { ...meta, search: undefined };
+  const invalid = { ...meta, search: { ...meta.search, columns: 'Year' } };
+  const { store } = setup([
+    Response.json({ charts: [older], misnamed: ['old.json'] }),
+    Response.json({ charts: [older, invalid], misnamed: ['new.json'] }),
+  ]);
+  expect(await store.list()).toEqual([older]);
+  await expect(store.list()).rejects.toMatchObject({
+    name: 'StoreUnavailableError',
+    message: 'OpenStudio could not read the chart list. Reload the page and try again.',
+  });
+  expect(store.folderProblems()).toEqual(['old.json']);
+});
+
+it('refuses non-text file names in a chart list', async () => {
+  const { store } = setup([Response.json({ charts: [], misnamed: [null] })]);
+  await expect(store.list()).rejects.toMatchObject({
+    name: 'StoreUnavailableError',
+    message: 'OpenStudio could not read the chart list. Reload the page and try again.',
+  });
+});
+
+describe('chart responses', () => {
+  const record = chartFixture();
+  const invalidMeta = { ...record.meta, search: { ...record.meta.search, source: 42 } };
+  const otherMeta = { ...record.meta, id: 'another-chart' };
+
+  it.each([
+    ['malformed metadata', { ...record, meta: invalidMeta }],
+    ['the wrong chart', { ...record, meta: otherMeta }],
+    ['a missing body', { meta: record.meta }],
+    ['a null record', null],
+  ])('refuses %s before reading private assistant state', async (_, response) => {
+    const { store, requests } = setup([Response.json(response), Response.json(null)]);
+    await expect(store.get(record.meta.id)).rejects.toMatchObject({
+      name: 'StoreUnavailableError',
+      message: 'OpenStudio could not read the chart. Reload the page and try again.',
+    });
+    expect(requests).toEqual(['https://studio.example.org/_studio/v1/charts/chart-1']);
+  });
+
+  const invalidReplies = [
+    ['malformed metadata', invalidMeta],
+    ['another chart’s metadata', otherMeta],
+  ] as const;
+
+  it.each(invalidReplies)('refuses %s on a metadata read', async (_, response) => {
+    const { store } = setup([Response.json(response)]);
+    await expect(store.getMeta(record.meta.id)).rejects.toMatchObject({
+      name: 'StoreUnavailableError',
+      message: 'OpenStudio could not read the chart metadata. Reload the page and try again.',
+    });
+  });
+
+  it.each(invalidReplies)(
+    'refuses %s before clearing private assistant state on save',
+    async (_, response) => {
+      const { store, requests } = setup([
+        Response.json(response),
+        new Response(null, { status: 204 }),
+      ]);
+      await expect(store.put({ ...record, assistant: null })).rejects.toMatchObject({
+        name: 'StoreUnavailableError',
+        message: 'OpenStudio could not read the chart metadata. Reload the page and try again.',
+      });
+      expect(requests).toEqual(['https://studio.example.org/_studio/v1/charts/chart-1']);
+    },
+  );
+});
 
 it('refuses to open the chart when its assistant GET fails, so a later save cannot clear the record', async () => {
   const record = chartFixture();

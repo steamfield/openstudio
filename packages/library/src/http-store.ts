@@ -1,5 +1,6 @@
 /** Adapts chart and private assistant HTTP resources to the library store contract. */
 
+import { isPlainObject, isStringList } from '@openstudio/core/project-format/fields';
 import {
   type AssistantRecord,
   AssistantRecordError,
@@ -9,6 +10,7 @@ import { ChartNotFoundError, StoreUnavailableError } from './errors';
 import { createHttpProjects } from './http-projects';
 import { createServedRequest, type StoreToken } from './served-request';
 import type { ChartMeta, ChartRecord, ChartStore } from './types';
+import { isChartMeta } from './wire';
 
 /** Preserves the chart store's credential type import path. */
 export type { StoreToken } from './served-request';
@@ -29,6 +31,17 @@ export function createHttpStore(
   let problems: string[] = [];
 
   const chartPath = (id: string) => `/charts/${encodeURIComponent(id)}`;
+
+  async function readMeta(response: Response, id: string): Promise<ChartMeta> {
+    const meta = await readJson<unknown>(response);
+    if (!isChartMeta(meta) || meta.id !== id)
+      throw new StoreUnavailableError(
+        'OpenStudio could not read the chart metadata. Reload the page and try again.',
+        { cause: { status: response.status, body: meta } },
+      );
+    return meta;
+  }
+
   async function getAssistant(id: string): Promise<AssistantRecord | null> {
     const assistant = await readJson<unknown>(await request(`${chartPath(id)}/assistant`));
     return assistant === null ? null : parseAssistantRecord(assistant);
@@ -48,8 +61,13 @@ export function createHttpStore(
     folderProblems: () => [...problems],
     async list({ includeDeleted } = {}) {
       const response = await request(`/charts${includeDeleted ? '?includeDeleted=1' : ''}`);
-      const page = await readJson<{ charts: ChartMeta[]; misnamed: string[] } | null>(response);
-      if (!page || !Array.isArray(page.charts) || !Array.isArray(page.misnamed))
+      const page = await readJson<unknown>(response);
+      if (
+        !isPlainObject(page) ||
+        !Array.isArray(page.charts) ||
+        !page.charts.every(isChartMeta) ||
+        !isStringList(page.misnamed)
+      )
         throw new StoreUnavailableError(
           'OpenStudio could not read the chart list. Reload the page and try again.',
           { cause: { status: response.status, body: page } },
@@ -59,7 +77,18 @@ export function createHttpStore(
     },
     async get(id): Promise<ChartRecord | null> {
       try {
-        const record = await readJson<ChartRecord>(await request(chartPath(id)));
+        const response = await request(chartPath(id));
+        const record = await readJson<unknown>(response);
+        if (
+          !isPlainObject(record) ||
+          !isChartMeta(record.meta) ||
+          record.meta.id !== id ||
+          typeof record.body !== 'string'
+        )
+          throw new StoreUnavailableError(
+            'OpenStudio could not read the chart. Reload the page and try again.',
+            { cause: { status: response.status, id } },
+          );
         let assistant: AssistantRecord | null = null;
         try {
           assistant = await getAssistant(id);
@@ -83,7 +112,7 @@ export function createHttpStore(
     },
     async getMeta(id): Promise<ChartMeta | null> {
       try {
-        return await readJson<ChartMeta>(await request(`${chartPath(id)}/meta`));
+        return await readMeta(await request(`${chartPath(id)}/meta`), id);
       } catch (error) {
         if (error instanceof ChartNotFoundError) return null;
         throw error;
@@ -95,7 +124,7 @@ export function createHttpStore(
       const headers = new Headers({ 'Content-Type': 'text/plain' });
       if (expectedRevision === null) headers.set('If-None-Match', '*');
       else headers.set('If-Match', expectedRevision === undefined ? '*' : `"${expectedRevision}"`);
-      const meta = await readJson<ChartMeta>(
+      const meta = await readMeta(
         await request(chartPath(record.meta.id), {
           method: 'PUT',
           headers,
@@ -104,6 +133,7 @@ export function createHttpStore(
             ? { keepalive: true }
             : {}),
         }),
+        record.meta.id,
       );
       if (assistant !== undefined) await putAssistant(record.meta.id, assistant);
       return meta;

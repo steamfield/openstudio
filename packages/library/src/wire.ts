@@ -6,7 +6,7 @@ import {
   ImportRefusedError,
   ProjectFormatError,
 } from '@openstudio/core/errors';
-import { isPlainObject } from '@openstudio/core/project-format/fields';
+import { isPlainObject, isStringList } from '@openstudio/core/project-format/fields';
 import { ThemeFormatError } from '@openstudio/core/theme/parse';
 import { AssistantRecordError } from './assistant-record';
 import { isChartPerson } from './chart-person';
@@ -125,7 +125,19 @@ export function statusFor(error: unknown, request: { conditional: boolean }): Wi
   return null;
 }
 
-function isChartMeta(value: unknown): value is ChartMeta {
+function validSearch(value: unknown): boolean {
+  return (
+    isPlainObject(value) &&
+    typeof value.description === 'string' &&
+    typeof value.notes === 'string' &&
+    typeof value.source === 'string' &&
+    typeof value.byline === 'string' &&
+    isStringList(value.columns)
+  );
+}
+
+/** Checks chart metadata on both successful responses and stale-write refusals. */
+export function isChartMeta(value: unknown): value is ChartMeta {
   if (!isPlainObject(value)) return false;
   return (
     typeof value.id === 'string' &&
@@ -139,6 +151,7 @@ function isChartMeta(value: unknown): value is ChartMeta {
     ['statusReason', 'thumbnail', 'themeId', 'projectId'].every(
       (key) => value[key] === undefined || typeof value[key] === 'string',
     ) &&
+    (value.search === undefined || validSearch(value.search)) &&
     (value.pendingData === undefined || typeof value.pendingData === 'boolean') &&
     (value.deletedAt === undefined || typeof value.deletedAt === 'number') &&
     (value.createdBy === undefined || isChartPerson(value.createdBy)) &&

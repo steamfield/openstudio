@@ -331,6 +331,26 @@ it('rebuilds a 412 with the creator and last editor on its current chart', () =>
   });
 });
 
+const search = chartFixture().meta.search;
+it.each([
+  ['null', null],
+  ['missing fields', {}],
+  ['description', { ...search, description: 2 }],
+  ['notes', { ...search, notes: null }],
+  ['source', { ...search, source: false }],
+  ['byline', { ...search, byline: [] }],
+  ['column name', { ...search, columns: ['Year', 42] }],
+])('refuses a conflict with malformed chart search data: %s', (_, search) => {
+  const current = { ...chartFixture().meta, search };
+  const body = { error: { code: 'precondition_failed', message: 'Changed.', current } };
+  const error = errorFor(412, body);
+  expect(error).toBeInstanceOf(StoreUnavailableError);
+  expect({ message: error.message, cause: error.cause }).toEqual({
+    message: 'OpenStudio could not complete the request. Try again, or reload the page.',
+    cause: { status: 412, body },
+  });
+});
+
 it.each(
   ['createdBy', 'updatedBy'].flatMap((field) =>
     [null, [], {}, { id: 1 }, { id: 'ada' }, { id: 'ada', name: 1 }].map((person) => ({
