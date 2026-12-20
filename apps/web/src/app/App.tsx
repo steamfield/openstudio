@@ -78,6 +78,12 @@ function FolderPresence({ route }: { route: AppRoute }) {
   const latestRoute = useRef(route);
   latestRoute.current = route;
   const presence = useRef<ReturnType<typeof startPresence> | null>(null);
+  // Report changes to an existing session first. A new session sends its own
+  // initial report in startPresence, including on a direct chart link.
+  useEffect(() => {
+    latestRoute.current = route;
+    presence.current?.report();
+  }, [route]);
   useEffect(() => {
     if (!served(library.location) || !library.token) return;
     let active = true;
@@ -130,10 +136,6 @@ function FolderPresence({ route }: { route: AppRoute }) {
       handle.stop();
     };
   }, [library]);
-  useEffect(() => {
-    latestRoute.current = route;
-    presence.current?.report();
-  }, [route]);
   return null;
 }
 

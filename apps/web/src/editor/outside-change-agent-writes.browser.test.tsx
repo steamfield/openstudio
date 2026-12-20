@@ -238,13 +238,11 @@ test('presence follows routes, visibility and the visible heartbeat', async () =
     .poll(() => reports.at(-1))
     .toEqual({ tab: expect.any(String), chart: id, visible: true });
   const tab = reports.at(-1)?.tab;
-  const before = [...reports];
+  const initial = { tab, chart: id, visible: true };
   await vi.advanceTimersByTimeAsync(19_999 - (Date.now() - sentAt[0]));
-  expect(reports).toEqual(before);
+  expect(reports).toEqual([initial]);
   await vi.advanceTimersByTimeAsync(1);
-  await expect
-    .poll(() => reports.slice(before.length))
-    .toEqual([{ tab, chart: id, visible: true }]);
+  await expect.poll(() => reports).toEqual([initial, initial]);
   const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
   onTestFinished(() => visibility.mockRestore());
   document.dispatchEvent(new Event('visibilitychange'));
