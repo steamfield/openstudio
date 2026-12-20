@@ -19,7 +19,7 @@ import {
   selectSpec,
 } from '../state/selectors';
 import type { CommandDeps } from './commands';
-import { downloadEmbed } from './embed-download';
+import { downloadEmbed, publishedWidth } from './embed-download';
 import { downloadImageFile, ImageTooLargeError } from './image-export';
 import { openTestEmbed, TestEmbedBlockedError } from './test-embed';
 
@@ -136,7 +136,9 @@ export async function reportExport(
 
 /** Downloads the published chart folder through the shared export lifecycle. */
 export function downloadCurrentEmbed(deps: CommandDeps): Promise<ExportFailure | undefined> {
-  const { history, width } = deps.getState();
+  const { history } = deps.getState();
+  // A publish has no preview to read, so both draw at the saved width.
+  const width = publishedWidth(history.present.spec);
   return reportExport(
     deps,
     () => {
