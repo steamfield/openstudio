@@ -106,7 +106,7 @@ export function thumbnailFor(spec: SupportedSpec, size?: ThumbnailSize): string 
   }
 }
 
-/** Older libraries stored 128×80 plots and never rendered tables. */
+/** Older libraries stored 128x80 plots and never rendered tables. */
 export function needsThumbnail(meta: ChartMeta): boolean {
   if (meta.status !== 'ok' || meta.pendingData) return false;
   return meta.thumbnail === undefined
