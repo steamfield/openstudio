@@ -1,7 +1,7 @@
 /** The dock opens and can be dismissed before the assistant bundle arrives. */
 import type { ReactNode, Ref } from 'react';
 import { useLayoutPrefs, writeLayout } from '../editor/state/browser-settings';
-import { Button, LoadingPlaceholder, Menu, Working } from '../ui';
+import { Button, LoadingPlaceholder, Menu, useLoadingStage, Working } from '../ui';
 
 /** Keep the heading, status and close button in place while the session connects. */
 export function AssistantFrame({
@@ -71,8 +71,9 @@ export function AssistantFrame({
 
 /** A reserved text area until either the saved conversation or setup is ready. */
 export function AssistantPlaceholder({ leaving = false }: { leaving?: boolean }) {
+  const stage = useLoadingStage();
   return (
-    <div className="loading-transition p-3" data-leaving={leaving || undefined}>
+    <div {...stage} className="loading-transition p-3" data-leaving={leaving || undefined}>
       <LoadingPlaceholder layout="text" />
     </div>
   );

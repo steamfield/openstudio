@@ -1,14 +1,73 @@
 /** Layouts for content we can anticipate. One Working status describes the whole wait. */
-import { useLayoutEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  type TransitionEvent,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { classes } from './classes';
 import { Skeleton } from './Skeleton';
 import { Working } from './Working';
+
+const Sequence = createContext<{
+  painted: boolean;
+  setPainted: (value: boolean) => void;
+} | null>(null);
+
+/** Carry a visible placeholder across a change of owner, such as a lazy import resolving. */
+export function LoadingSequence({ active, children }: { active: boolean; children: ReactNode }) {
+  const [painted, setPainted] = useState(false);
+  // Leaving mid-request also ends the sequence, even if its final stage never mounts.
+  if (!active && painted) setPainted(false);
+  return (
+    <Sequence.Provider value={active ? { painted, setPainted } : null}>
+      {children}
+    </Sequence.Provider>
+  );
+}
+
+/** Earlier stages mark the first visible entrance. The final stage resets it once ready. */
+export function useLoadingStage(visible = true) {
+  const sequence = useContext(Sequence);
+  const setPainted = sequence?.setPainted;
+  useLayoutEffect(() => {
+    if (!visible) setPainted?.(false);
+  }, [visible, setPainted]);
+  return {
+    'data-continuing': sequence?.painted || undefined,
+    onTransitionStart(event: TransitionEvent<HTMLDivElement>) {
+      if (
+        event.target === event.currentTarget &&
+        event.nativeEvent.propertyName === 'opacity' &&
+        !event.currentTarget.inert
+      )
+        setPainted?.(true);
+    },
+  };
+}
+
+/** Attach to the element with the loading-transition utility. */
+export interface LoadingTransitionProps {
+  ref: RefObject<HTMLDivElement | null>;
+  inert: boolean;
+  'data-leaving'?: boolean;
+}
+
+/** The placeholder remains visible until its exit finishes. */
+export interface LoadingTransition {
+  visible: boolean;
+  props: LoadingTransitionProps;
+}
 
 /**
  * Keep only a painted placeholder for its exit. CSS starts no transition for a fast
  * response, hidden tab panel or reduced motion. A new request supersedes the exit.
  */
-export function useLoadingTransition(pending: boolean) {
+export function useLoadingTransition(pending: boolean): LoadingTransition {
   const ref = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(pending);
   useLayoutEffect(() => {
@@ -119,7 +178,7 @@ export interface LoadingProps {
   label: string;
   layout?: LoadingLayout;
   className?: string;
-  transition?: ReturnType<typeof useLoadingTransition>['props'];
+  transition?: LoadingTransitionProps;
 }
 
 /** A single live status and a decorative preview, or just the status for an unknown result. */

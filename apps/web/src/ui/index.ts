@@ -30,6 +30,10 @@ export {
   type LoadingLayout,
   LoadingPlaceholder,
   type LoadingProps,
+  LoadingSequence,
+  type LoadingTransition,
+  type LoadingTransitionProps,
+  useLoadingStage,
   useLoadingTransition,
 } from './Loading';
 export { Menu, type MenuItem, type MenuProps, type MenuSection } from './Menu';

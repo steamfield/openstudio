@@ -1,7 +1,7 @@
 /** A chart route can take several reads, including the boundaries for a saved map. */
 import type { Step } from '../app/routes';
 import { Brand, StudioActivity } from '../shared/Brand';
-import { LoadingPlaceholder, Skeleton, type useLoadingTransition } from '../ui';
+import { LoadingPlaceholder, type LoadingTransitionProps, Skeleton, useLoadingStage } from '../ui';
 import { frameLayout } from './layout';
 import { useLayoutPrefs } from './state/browser-settings';
 import { useFrameWidth } from './useFrameWidth';
@@ -30,8 +30,9 @@ export function OpeningChart({
   transition,
 }: {
   step: Step;
-  transition?: ReturnType<typeof useLoadingTransition>['props'];
+  transition?: LoadingTransitionProps;
 }) {
+  const stage = useLoadingStage();
   const layout = frameLayout({
     prefs: useLayoutPrefs(),
     frameWidth: useFrameWidth(),
@@ -46,6 +47,7 @@ export function OpeningChart({
         <Skeleton className="h-3 w-48" />
       </div>
       <div
+        {...stage}
         {...transition}
         className={`loading-transition grid min-h-0 ${data ? 'grid-cols-desk' : ''}`}
         style={{ gridTemplateColumns: data ? undefined : layout.template }}

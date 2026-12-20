@@ -11,7 +11,7 @@ import { useEditor } from '../editor/EditorProvider';
 import { partAfterHistory } from '../editor/state/selection';
 import { hasSourceColumns } from '../editor/state/source-data';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
-import { Button, Loading, Notice, useLoadingTransition, Working } from '../ui';
+import { Button, Loading, Notice, useLoadingStage, useLoadingTransition, Working } from '../ui';
 import { AssistantFrame, AssistantPlaceholder } from './AssistantFrame';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
@@ -154,6 +154,7 @@ export default function AssistantPanel({
   const pendingConnection = view.restoring || signIn.finishing;
   const connection = useLoadingTransition(pendingConnection);
   const connecting = connection.visible;
+  const stage = useLoadingStage(connecting);
   const hasTranscript = view.transcript.entries.length > 0;
   const [staleChange, setStaleChange] = useState<{
     replyId: string;
@@ -292,7 +293,7 @@ export default function AssistantPanel({
       onClose={onClose}
       status={
         connecting ? (
-          <div {...connection.props} className="loading-transition">
+          <div {...stage} {...connection.props} className="loading-transition">
             <Working label="Connecting" />
           </div>
         ) : (

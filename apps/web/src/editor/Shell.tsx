@@ -12,7 +12,7 @@ import { readSessionItem } from '../shared/session-storage';
 import { DataStep, ImportDialog } from '../steps/data';
 import { FixPreviewDialog, PublishStep } from '../steps/publish';
 import { VisualizeStep } from '../steps/visualize';
-import { classes, Splitter } from '../ui';
+import { classes, LoadingSequence, Splitter } from '../ui';
 import { onOutsideReload } from './autosave';
 import { Canvas } from './Canvas';
 import { changeSection } from './change-section';
@@ -149,11 +149,13 @@ function AssistantDock({
       className={classes('min-h-0 min-w-0 row-start-3 overflow-auto bg-canvas', edgeRule(place))}
     >
       {loaded && (
-        <LazySurface
-          fallback={<OpeningAssistant onClose={onClose} />}
-          load={loadPanel}
-          props={{ onClose, isOpen: open, inspectorShown }}
-        />
+        <LoadingSequence active={open}>
+          <LazySurface
+            fallback={<OpeningAssistant onClose={onClose} />}
+            load={loadPanel}
+            props={{ onClose, isOpen: open, inspectorShown }}
+          />
+        </LoadingSequence>
       )}
     </div>
   );

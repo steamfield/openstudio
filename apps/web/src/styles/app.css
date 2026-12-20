@@ -284,8 +284,10 @@
 @utility loading-transition {
   @media (prefers-reduced-motion: no-preference) {
     transition: opacity var(--duration) var(--ease) var(--duration-fast);
-    @starting-style {
-      opacity: 0;
+    &:not([data-continuing]) {
+      @starting-style {
+        opacity: 0;
+      }
     }
     &[data-leaving] {
       opacity: 0;

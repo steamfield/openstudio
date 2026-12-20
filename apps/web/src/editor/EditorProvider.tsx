@@ -25,7 +25,7 @@ import {
 import { chartHash, type EditorRoute } from '../app/routes';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
 import type { ThemeAssets } from '../themes/theme-library';
-import { useLoadingTransition } from '../ui';
+import { useLoadingStage, useLoadingTransition } from '../ui';
 import { AuthoringDrafts } from './AuthoringDrafts';
 import { useAutosave } from './autosave';
 import type { PreviewHandle, SupportedSpec } from './canvas/Preview';
@@ -390,6 +390,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     publishing,
   };
   const opening = useLoadingTransition(!session);
+  useLoadingStage(opening.visible);
   if (opening.visible) return <OpeningChart step={route.name} transition={opening.props} />;
   return (
     <EditorContext.Provider value={api}>

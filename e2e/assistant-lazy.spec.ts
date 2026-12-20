@@ -38,8 +38,22 @@ test('chart load defers the panel chunk and opening it does not fetch an SDK', a
   expect(
     (await Promise.all(scripts)).filter((body) => SDK_CODE.test(body)),
   ).toEqual([]);
-  await page.getByRole('button', { name: 'Assistant', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Assistant', exact: true })).toBeVisible();
+  const release = Promise.withResolvers<void>();
+  await page.route(PANEL_CHUNK, async (route) => {
+    await release.promise;
+    await route.continue();
+  });
+  const panel = page.getByRole('region', { name: 'Assistant', exact: true });
+  const opening = panel.getByRole('status', { name: 'Opening assistant' });
+  try {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+    await expect(opening).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Close the assistant' })).toBeEnabled();
+  } finally {
+    release.resolve();
+  }
+  await expect(opening).not.toBeAttached();
+  await expect(panel).toBeVisible();
   await expect(page.getByRole('button', { name: 'Use an endpoint', exact: true })).toBeVisible();
   expect(requested.filter((url) => SDK_CHUNK.test(url))).toEqual([]);
   expect(requested.filter((url) => PANEL_CHUNK.test(url))).toEqual([

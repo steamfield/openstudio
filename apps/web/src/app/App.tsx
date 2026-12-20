@@ -15,6 +15,7 @@ import { openLibraryChart } from '../library/useLibraryActions';
 import type { DatasetSearchCache } from '../opendata/use-dataset-search';
 import { Specimen } from '../specimen/Specimen';
 import { ThemeEditorScreen } from '../theme-editor/ThemeEditorScreen';
+import { LoadingSequence } from '../ui';
 import { requestLeave } from './leave-guard';
 import { RecoveryBoundary } from './RecoveryBoundary';
 import { RouteBoundary } from './RouteBoundary';
@@ -180,20 +181,17 @@ export function App() {
       </RouteBoundary>
     );
   }
+  const chart = route.name === 'chart' || route.name === 'legacy';
   return (
-    <StoreProvider
-      opening={
-        route.name === 'chart' || route.name === 'legacy' ? (
-          <OpeningChart step={route.route.name} />
-        ) : undefined
-      }
-    >
-      <FolderPresence route={route} />
-      <QuickSwitcher route={route}>
-        <RouteBoundary key={route.name === 'new' ? `new/${route.view ?? ''}` : route.name}>
-          <LibraryRoute route={route} searchCache={searchCache.current} />
-        </RouteBoundary>
-      </QuickSwitcher>
-    </StoreProvider>
+    <LoadingSequence active={chart}>
+      <StoreProvider opening={chart ? <OpeningChart step={route.route.name} /> : undefined}>
+        <FolderPresence route={route} />
+        <QuickSwitcher route={route}>
+          <RouteBoundary key={route.name === 'new' ? `new/${route.view ?? ''}` : route.name}>
+            <LibraryRoute route={route} searchCache={searchCache.current} />
+          </RouteBoundary>
+        </QuickSwitcher>
+      </StoreProvider>
+    </LoadingSequence>
   );
 }

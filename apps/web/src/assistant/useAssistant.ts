@@ -66,8 +66,11 @@ export function useAssistant(isOpen = true): { view: AssistantView; session: Ass
     });
   });
 
+  // The first render still sees the session's pre-restore snapshot.
+  const [starting, setStarting] = useState(true);
   useLayoutEffect(() => {
     void session.restore();
+    setStarting(false);
   }, [session]);
 
   const wasOpen = useRef(isOpen);
@@ -93,5 +96,5 @@ export function useAssistant(isOpen = true): { view: AssistantView; session: Ass
   }, [session, history, access, assistant, editor.state.findDataRequest]);
 
   const view = useSyncExternalStore(session.subscribe, session.view);
-  return { view, session };
+  return { view: starting ? { ...view, restoring: true } : view, session };
 }
