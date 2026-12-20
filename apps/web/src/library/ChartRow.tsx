@@ -6,6 +6,8 @@ import type { RecentLibraryAddition } from '../charts/library-actions';
 import { Button, Checkbox, Menu } from '../ui';
 import { ChartThumb } from './ChartThumb';
 import { createdLabel, editTime, libraryChartHash, rowEditedLabel } from './library-list';
+import { usePublicationContext } from './publication/PublicationContext';
+import { PublicationStatus } from './publication/PublicationStatus';
 import type { LibraryMatch } from './query';
 import { distinctTitle } from './title-collisions';
 import type { useChartSelection } from './useChartSelection';
@@ -159,12 +161,15 @@ function ChartTitle({ chart, shortId, recent, match, actions }: RowProps) {
 }
 
 function Status({ chart }: { chart: ChartMeta }) {
+  const publications = usePublicationContext();
   if (chart.status !== 'ok')
     return (
       <span className="type-caption text-danger">
         {chart.status === 'newer' ? 'Newer version' : 'Damaged'}
       </span>
     );
+  if (publications && !chart.pendingData)
+    return <PublicationStatus chart={chart} publications={publications} />;
   return (
     <span className="type-caption flex items-center gap-1.5 text-ink-2">
       <span aria-hidden="true" className="size-1.5 shrink-0 border border-ink-2" />

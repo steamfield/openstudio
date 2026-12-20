@@ -4,6 +4,7 @@ import { Notice, Working } from '../../ui';
 import { AddressSection } from './AddressSection';
 import { BackupsSection } from './BackupsSection';
 import { HealthSection } from './HealthSection';
+import { PublishingSection } from './PublishingSection';
 import { StorageSection } from './StorageSection';
 import { SystemSection } from './SystemSection';
 import type { useSystemStatus } from './use-system-status';
@@ -24,6 +25,7 @@ export function SystemPage({
       </SystemSection>
       <AddressSection url={value.url} />
       <StorageSection storage={value.storage} />
+      <PublishingSection api={api} />
       <BackupsSection api={api} backups={value.backups} reload={reload} />
       <HealthSection status={value} />
     </div>
