@@ -91,17 +91,18 @@ export function organizationSignIn(deps: AccountsDeps): OrganizationSignIn {
   const secure = deps.site.secure;
   return {
     async start(c, fields) {
+      const landing = chartLanding(fields.next ?? '');
       const settings = enabledSettings(deps);
-      if (!settings) return refuse(c, deps, REFUSALS.off);
+      if (!settings) return refuse(c, deps, REFUSALS.off, landing);
       const checks = { state: random(), nonce: random(), codeVerifier: random() };
       const url = await authorizationUrl(providers(settings), redirectUri(deps), checks);
-      if (!url) return refuse(c, deps, REFUSALS.unavailable);
-      if (!enabledSettings(deps)) return refuse(c, deps, REFUSALS.off);
+      if (!url) return refuse(c, deps, REFUSALS.unavailable, landing);
+      if (!enabledSettings(deps)) return refuse(c, deps, REFUSALS.off, landing);
       const binding = random();
       attempts.begin(checks.state, binding, {
         codeVerifier: checks.codeVerifier,
         nonce: checks.nonce,
-        landing: chartLanding(fields.next ?? ''),
+        landing,
       });
       c.header('Set-Cookie', attemptCookie(secure, binding), { append: true });
       return c.redirect(url.href, 303);
@@ -109,14 +110,14 @@ export function organizationSignIn(deps: AccountsDeps): OrganizationSignIn {
     async callback(c) {
       c.header('Set-Cookie', clearedAttemptCookie(secure), { append: true });
       const settings = enabledSettings(deps);
-      if (!settings) return refuse(c, deps, REFUSALS.off);
       const state = c.req.query('state');
       const binding = getCookie(c, attemptCookieName(secure));
       const attempt = state ? attempts.take(state, binding) : null;
+      if (!settings) return refuse(c, deps, REFUSALS.off, attempt?.landing);
       if (!state || !attempt) return refuse(c, deps, REFUSALS.expired);
       const callbackUrl = new URL(`${CALLBACK_PATH}${new URL(c.req.url).search}`, deps.site.origin);
       const member = await memberFor(deps, providers(settings), callbackUrl, { state, ...attempt });
-      if ('status' in member) return refuse(c, deps, member);
+      if ('status' in member) return refuse(c, deps, member, attempt.landing);
       for (const cookie of member.headers.getSetCookie())
         c.header('Set-Cookie', cookie, { append: true });
       return landingPage(c, attempt.landing);
@@ -210,10 +211,11 @@ function refusalFor(match: Exclude<MemberMatch, { kind: 'member' }>): Refusal {
  * Shows the sign-in page with a fixed refusal.
  * @throws Database errors when the page details cannot be read.
  */
-function refuse(c: Context, deps: AccountsDeps, refusal: Refusal): Response {
+function refuse(c: Context, deps: AccountsDeps, refusal: Refusal, landing = '/'): Response {
   return signInPage(c, deps, {
     issue: { title: refusal.title, message: refusal.message },
     status: refusal.status,
+    values: { next: landing.slice(1) },
   });
 }
 

@@ -7,6 +7,7 @@ import type {
 } from '@openstudio/assistant/proxy-wire';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { StoreUnavailableError } from '@openstudio/library/errors';
+import { createHttpPublishing } from '@openstudio/library/http-publishing';
 import { createServedRequest, type StoreToken } from '@openstudio/library/served-request';
 import { isUsage, type MemberUsage } from './usage';
 
@@ -270,6 +271,7 @@ export function createAccountsApi(options: {
 
   const memberPath = (id: string) => `/admin/members/${encodeURIComponent(id)}`;
   return {
+    publishing: createHttpPublishing(options),
     systemStatus: () => request<SystemStatus>('/admin/system'),
     takeBackup: () => request<Backup>('/backups', 'POST'),
     assistantConfig: () => request<OrganizationAssistant>('/assistant'),

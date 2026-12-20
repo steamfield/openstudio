@@ -73,14 +73,7 @@ export const BUNDLED_CHART_FONTS: Readonly<Record<string, BundledChartFont>> = {
   ...Object.fromEntries(CATALOG.map(({ face }) => [face.family, face])),
 };
 export const BUNDLED_CHART_FAMILIES: readonly string[] = Object.keys(BUNDLED_CHART_FONTS);
-/** The families an upload can't take: the Clarity and Broadsheet fonts built-in themes rely on. A theme's own faces of any other bundled family replace the bundled face. */
-export const RESERVED_UPLOAD_FAMILIES: readonly string[] = [
-  'Inter Variable',
-  'Inter',
-  // Only the registered name is bundled. Older uploads can use the shorter name.
-  'Schibsted Grotesk Variable',
-  'Source Serif 4',
-];
+export { RESERVED_UPLOAD_FAMILIES } from '@openstudio/library/published-fonts';
 /** The Font and Title font options. */
 export const CHART_FONT_CHOICES: readonly ChartFontChoice[] = CATALOG.map(
   ({ face, kind, stack }) => ({ label: face.family, stack, kind }),

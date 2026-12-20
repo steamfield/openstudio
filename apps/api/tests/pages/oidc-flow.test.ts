@@ -401,3 +401,37 @@ test('the whole accounts app lets a signed-out browser through both pages only a
   expect(await landed.text()).toContain('<a id="continue" href="/">');
   deps.db.close();
 });
+
+test('organization sign-in skips a vanished member but surfaces session storage failure', async () => {
+  const o = await organization();
+  expect(await o.deps.sessions.startSession('no-such-id')).toBeNull();
+  const member = await addMember(o.deps, { name: 'Bo', email: 'bo@example.org' });
+  o.deps.db.prepare('DROP TABLE session').run();
+  await expect(o.deps.sessions.startSession(member.id)).rejects.toThrow();
+});
+
+test('disabling during discovery stops the redirect without an attempt cookie', async () => {
+  let disable = () => {};
+  const o = await organization({
+    provider: {
+      metadata: () => {
+        disable();
+        return {};
+      },
+    },
+  });
+  disable = () => setSignInEnabled(o.deps, false);
+  expect(await refusal(await o.post('/sign-in/oidc'))).toEqual({ ...OFF, cookies: [] });
+});
+
+test('the password fallback keeps the safe chart after discovery and callback refusals', async () => {
+  const down = await organization({ provider: { discoveryStatus: 500 } });
+  const o = await organization();
+  for (const response of [
+    await down.post('/sign-in/oidc', { next: '#/charts/abc' }),
+    await signInAs(o, { ...ADA, email_verified: false }, '#/charts/abc'),
+  ])
+    expect(await response.text()).toContain(
+      '<input id="next" name="next" type="hidden" value="#/charts/abc">',
+    );
+});

@@ -124,13 +124,13 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | Folder | Covers |
 | --- | --- |
 | `apps/api/src` | Error and logging helpers beside their source. |
-| `apps/api/tests/accounts` | Accounts mode's clock through server startup, purge, backups and MCP, streams, stream pruning and the shared fixture. |
+| `apps/api/tests/accounts` | Publication rendering, storage and recovery, SMTP delivery and accounts mode's clock through server startup, purge, backups and MCP, streams, stream pruning and the shared fixture. |
 | `apps/api/tests/accounts/attribution` | Attributed chart writes: authors, the attributed store, assistant records, events, maps, pruning and purge races. |
-| `apps/api/tests/accounts/config` | Accounts configuration: the database, start lines and the process. |
+| `apps/api/tests/accounts/config` | Accounts configuration: SMTP, OpenID Connect, the database, start lines and the process. |
 | `apps/api/tests/accounts/identity` | Users, sessions, setup, password rules, backoff and input checks. |
 | `apps/api/tests/accounts/links` | Invite links, invite revocation and agent tokens. |
 | `apps/api/tests/accounts/member-scope` | What a member's MCP tools can reach. |
-| `apps/api/tests/accounts/mode` | The server in accounts mode: charts, events, the guard, routes, pages, OpenAPI, MCP links, sign-out and logging. |
+| `apps/api/tests/accounts/mode` | The server in accounts mode: charts, publishing, public reader headers, events, the guard, routes, pages, OpenAPI, MCP links, sign-out and logging. |
 | `apps/api/tests/assistant-proxy` | The assistant proxy's keyring and usage week. |
 | `apps/api/tests/assistant-proxy/settings` | Proxy settings: access, catalogs, keys, limits, policy, requests and validation. |
 | `apps/api/tests/assistant-proxy/turn` | A proxied turn: streams, lifecycle, concurrency, refusals, error logging, usage limits and reports. |
@@ -150,7 +150,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/api/tests/local-mode` | Local mode: guards, assets, the dev proxy and the token flag. |
 | `apps/api/tests/logs` | Log files: requests, rotation and arguments. |
 | `apps/api/tests/mcp` | The MCP server: chart tools (`chart-tools-*`), pinned chart copies (`duplicate-chart-*`), change tools, maps (`map-*`, `uploaded-*`), rendering, transport, guards, budgets and protocol versions. |
-| `apps/api/tests/pages` | The server-rendered pages: sign-in, setup, invite, reset, fonts and styles. |
+| `apps/api/tests/pages` | The server-rendered pages: password and organization sign-in with a local identity provider, setup, invite, reset, fonts and styles. |
 | `apps/api/tests/presence` | Who has a chart open: the route, member scope and the presence list. |
 | `apps/api/tests/public-mode` | Public mode: config, startup, sign-in and rate limits. |
 | `apps/api/tests/release` | The packed npm package and binaries (outside the gate, `bun run test:release`). |

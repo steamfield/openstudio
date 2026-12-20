@@ -21,9 +21,4 @@ export function checkKey(key: string): void {
     throw new Error('Invalid publication key');
 }
 
-/** Stable links refresh in a minute. Numbered pages may be removed, unlike shared runtimes. */
-export const publicationCache = {
-  stable: 'public, max-age=60',
-  version: 'public, max-age=86400',
-  shared: 'public, max-age=31536000, immutable',
-} as const;
+export { PUBLISHED_CACHE_CONTROL as publicationCache } from '@openstudio/core/published-layout';

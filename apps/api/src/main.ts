@@ -31,13 +31,16 @@ import { localToken } from './cli/local-token';
 import { NewerDatabaseError } from './db/migrate';
 import type { FileStore } from './file-store/file-store';
 import { type FolderLock, FolderLockedError, takeFolderLock } from './file-store/folder-lock';
+import { diskPublications } from './file-store/publications';
 import { watchCharts } from './file-store/watch';
 import { FONT_FACES } from './fonts';
+import { createServerGeography } from './geography';
 import { openAccountsThemeStore, openLocalStore } from './local-store';
 import { openLogFiles } from './log-files';
 import { createLogger, type Logger } from './logging';
 import { createRenderDeps } from './mcp/render';
 import type { Site } from './public-url';
+import { recoverFiles } from './publish/journal';
 import { purgeExpiredCharts } from './retention';
 import { startServer } from './server';
 import { readDiskSpace, storageWarning } from './system';
@@ -128,21 +131,47 @@ function processLogger(logs: Awaited<ReturnType<typeof openLogFiles>>, secrets: 
 /** Loads MCP render dependencies when the selected server mode permits agent access.
  * @throws Filesystem errors when the rendering fonts cannot be read.
  */
-async function localMcp(args: LocalArgs): Promise<AppOptions['mcp']> {
+async function bundledFaces() {
+  return Promise.all(
+    FONT_FACES.map(async (face) => ({
+      ...face,
+      data: await readFile(resolve(import.meta.dirname, face.path)),
+    })),
+  );
+}
+async function localMcp(
+  args: LocalArgs,
+  bundled?: Awaited<ReturnType<typeof bundledFaces>>,
+): Promise<AppOptions['mcp']> {
   if (process.env.OPENSTUDIO_DOCKER === '1' && !args.token && !args.accounts) return undefined;
   return {
     newId: randomUUID,
     origin: mcpOrigin(args),
-    render: createRenderDeps(
-      await Promise.all(
-        FONT_FACES.map(async (face) => ({
-          ...face,
-          data: await readFile(resolve(import.meta.dirname, face.path)),
-        })),
-      ),
-    ),
+    render: createRenderDeps(bundled ?? (await bundledFaces())),
     logArgs: args.logMcpArgs,
   };
+}
+
+/** Load the shared assets and repair any interrupted publication before accepting traffic. */
+async function localServices(
+  args: LocalArgs,
+  folder: string,
+  accounts: AccountsDeps | undefined,
+  options: Pick<AppOptions, 'assets' | 'themes'>,
+) {
+  if (!accounts || !options.themes) return { mcp: await localMcp(args) };
+  const bundled = await bundledFaces();
+  const geography = createServerGeography();
+  const storage = diskPublications(folder);
+  await recoverFiles({ db: accounts.db, storage });
+  const reader = {
+    bundled,
+    geography,
+    assets: options.assets,
+    themes: options.themes,
+    base: `${accounts.site.origin}/p/`,
+  };
+  return { geography, mcp: await localMcp(args, bundled), publishing: { storage, reader } };
 }
 
 interface ServerRuntime {
@@ -244,7 +273,7 @@ async function main(
       store,
       logger,
       events: { signal: events.signal },
-      mcp: await localMcp(args),
+      ...(await localServices(args, folder, accounts, { assets, themes })),
     });
     const activeStore = store;
     const activeLogs = logs;

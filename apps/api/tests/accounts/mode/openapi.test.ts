@@ -89,7 +89,7 @@ test('accounts OpenAPI documents every path and the account guard refusals', asy
     '/_studio/v1/charts/{id}': {
       get: ['200', '404', '500'],
       put: ['200', '400', '404', '409', '412', '413', '422', '500', '507'],
-      delete: ['204', '400', '404', '500', '507'],
+      delete: ['204', '400', '404', '409', '500', '507'],
     },
     '/_studio/v1/charts/{id}/assistant': {
       get: ['200', '404', '500'],
