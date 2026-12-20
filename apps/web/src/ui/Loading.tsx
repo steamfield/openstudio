@@ -39,7 +39,7 @@ export function useLoadingStage(visible = true) {
   }, [visible, setPainted]);
   return {
     'data-continuing': sequence?.painted || undefined,
-    onTransitionStart(event: TransitionEvent<HTMLDivElement>) {
+    onTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
       if (
         event.target === event.currentTarget &&
         event.nativeEvent.propertyName === 'opacity' &&
@@ -72,6 +72,9 @@ export function useLoadingTransition(pending: boolean): LoadingTransition {
   const [shown, setShown] = useState(pending);
   useLayoutEffect(() => {
     if (pending) {
+      // A fast restore can finish before the next paint. Establish the inherited
+      // opacity now so the new owner can still fade the visible placeholder out.
+      if (ref.current?.hasAttribute('data-continuing')) void getComputedStyle(ref.current).opacity;
       setShown(true);
       return;
     }
