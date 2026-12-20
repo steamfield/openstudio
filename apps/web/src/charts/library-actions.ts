@@ -80,6 +80,18 @@ export function insertChart(
   return putNewChart(store, project, newChartMeta(project, now));
 }
 
+/** A lost reply can leave an already committed copy. Never overwrite that chart on retry. */
+async function copyOnce(store: ChartStore, project: StudioProject, now: number, id: string) {
+  const existing = await store.get(id);
+  if (
+    existing &&
+    existing.meta.deletedAt === undefined &&
+    serializeProject(parseProject(existing.body)) === serializeProject(project)
+  )
+    return existing.meta;
+  return putNewChart(store, project, { ...newChartMeta(project, now), id });
+}
+
 /**
  * Creates a chart from a project, with its thumbnail, and announces it to other tabs.
  * @throws Error or TypeError when the project cannot be serialized within the size limit.
@@ -94,9 +106,12 @@ export async function createChart(
   now: number,
   location: StoreLocation,
   projectId?: string,
+  transferId?: string,
 ): Promise<ChartMeta> {
   if (projectId !== undefined) await assertDestination(store, projectId);
-  const created = await insertChart(store, project, now);
+  const created = transferId
+    ? await copyOnce(store, project, now, transferId)
+    : await insertChart(store, project, now);
   announceChartWrite(created.id, created.revision, location);
   return projectId === undefined ? created : fileNewChart(store, location, created, projectId);
 }

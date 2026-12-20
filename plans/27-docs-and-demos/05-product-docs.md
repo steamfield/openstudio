@@ -1,6 +1,6 @@
 # 27 Phases 5 to 7: product docs
 
-> **Status:** PLANNED (2026-12-05). Phase 5 starts after phase 3. Phases 6 and 7 follow in order. Sizes: phase 5 L, phase 6 L, phase 7 S.
+> **Status:** Built 6–7 December 2026. See the [data](../archive/sprint-docs-setup-and-data/README.md) and [chart, style and sharing](../archive/sprint-docs-chart-style-share/README.md) sprints.
 > **Product plan:** [README.md](README.md). **Platform:** [03-docs-platform.md](03-docs-platform.md). **Walkthroughs:** [walkthrough-catalog.md](walkthrough-catalog.md). **Writing:** [writing-guide.md](writing-guide.md). **URLs:** [content-inventory.md](content-inventory.md). **Experience:** [experience.md](experience.md).
 
 These are the "Use OpenStudio" pages, written in ce:writer's Educator voice for a reporter who makes a chart a few times a week and doesn't write code. Every page has a walkthrough or a capture sequence. Data comes first because it's the first thing a new author does and the place they get stuck.

@@ -130,3 +130,16 @@ The server holds its own sets. `createApp` builds one `ServerGeography` (`create
 ## Tests
 
 Node tests (`*.test.ts`) sit beside the module they test. Browser tests (`*.browser.test.tsx`) sit beside the screen they drive. See `docs/testing.md`.
+
+## Hosting published charts
+
+An accounts server can publish on its own. The CLI validates the optional storage and
+cache settings before opening the database. In `apps/api/src/main.ts`, `localServices`
+selects disk or a path-style S3 bucket, then optionally adds cache invalidation with
+`withCachePurge`. R2 is a shortcut for the endpoint and region of the same S3 adapter.
+
+The publication service works through `PublishStorage` in `apps/api/src/publish/storage.ts`.
+It owns versioning, quota, rollback and cleanup for both destinations. The disk reader
+serves only recorded public keys under `/p/`. A bucket has a separate reader origin
+and keeps serving when the editor stops. The optional demo router is independent of
+that choice. See [Hosting published charts](../deploy/publishing/README.md).

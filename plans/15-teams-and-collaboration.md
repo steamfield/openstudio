@@ -1,6 +1,6 @@
 # 15. Teams and collaboration
 
-> **Status:** DRAFT
+> **Status:** Draft. [Library and projects](archive/32-library-and-projects/delivery.md) shipped 19 December 2026. Reuse its project catalogue and filing model when planning sharing, roles, locks and history.
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 2 (a desk can run on it)

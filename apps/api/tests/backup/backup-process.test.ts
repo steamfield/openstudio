@@ -40,101 +40,124 @@ async function fixture(accounts: boolean) {
   return { folder, assets, env };
 }
 
-test('running accounts CLI writes a private redacted key, backs up through HTTP, then removes it', async () => {
-  const { folder, env } = await fixture(true);
-  await mkdir(join(folder, 'charts'));
-  await writeFile(join(folder, 'charts/budget.studio.json'), chartFixture('budget').body);
-  const server = await harness.startLocal(
-    (port) => [
-      process.execPath,
-      'src/main.ts',
-      'local',
-      folder,
-      '--port',
-      String(port),
-      '--public-url',
-      `http://127.0.0.1:${port}`,
-      '--no-open',
-      '--log-level',
-      'debug',
-    ],
-    API,
-    env,
-  );
-  const origin = `http://127.0.0.1:${server.port}`;
-  const keyPath = join(folder, '.openstudio/backup-key');
-  const key = JSON.parse(await readFile(keyPath, 'utf8'));
-  expect({ mode: (await stat(keyPath)).mode & 0o777, credentials: key }).toEqual({
-    mode: 0o600,
-    credentials: { url: origin, origin, key: expect.stringMatching(/^[a-f0-9]{64}$/) },
-  });
-  const code = await readFile(join(folder, '.openstudio/setup-code'), 'utf8');
-  const setup = await fetch(`${origin}/setup`, {
-    method: 'POST',
-    redirect: 'manual',
-    headers: { origin },
-    body: new URLSearchParams({
-      code,
-      name: 'Ada',
-      email: 'ada@example.org',
-      password: PASSWORD,
-      workspace: 'Metro Desk',
-    }),
-  });
-  expect([setup.status, setup.headers.get('location')]).toEqual([303, '/']);
-  await setup.text();
-  const health = await fetch(`${origin}/_studio/v1/health`, {
-    headers: { 'x-request-id': key.key },
-  });
-  expect([health.status, await health.json()]).toEqual([200, { version: APP_VERSION }]);
-  const backedUp = await harness.command([process.execPath, 'src/main.ts', 'backup', folder], API, {
-    ...env,
-    OPENSTUDIO_BACKUP_DIR: 'relative',
-  });
-  const names = await readdir(env.OPENSTUDIO_BACKUP_DIR);
-  expect(names).toEqual([expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z$/)]);
-  const path = join(env.OPENSTUDIO_BACKUP_DIR, names[0]);
-  expect(backedUp).toEqual({
-    status: 0,
-    stdout: `Backed up 1 chart to ${path}\nRestore it with: openstudio restore ${path} <empty folder>\n`,
-    stderr: '',
-  });
-  expect((await readManifest(path))?.charts).toBe(1);
-  server.child.kill('SIGTERM');
-  expect(await server.exited).toBe(0);
-  expect({ key: existsSync(keyPath), lock: existsSync(join(folder, '.openstudio/lock')) }).toEqual({
-    key: false,
-    lock: false,
-  });
-  const log = await readFile(join(folder, '.openstudio/logs/server.log'), 'utf8');
-  expect(log.includes(key.key)).toBe(false);
-  const records: { [key: string]: unknown; msg: string; requestId?: string }[] = log
-    .trim()
-    .split('\n')
-    .map((line) => JSON.parse(line));
-  expect(records.filter((record) => record.msg === 'backup taken')).toEqual([
-    {
-      time: expect.any(String),
-      level: 'info',
-      msg: 'backup taken',
-      name: names[0],
-      charts: 1,
-      bytes: expect.any(Number),
-    },
-  ]);
-  expect(records.filter((record) => record.requestId === '[redacted]')).toEqual([
-    {
-      time: expect.any(String),
-      level: 'debug',
-      msg: 'request',
-      requestId: '[redacted]',
-      method: 'GET',
-      route: '/_studio/v1/health',
-      status: 200,
-      durationMs: expect.any(Number),
-    },
-  ]);
-});
+test.each(['', 'private-router-key-for-backup-process-tests'])(
+  'running accounts CLI backs up through HTTP and removes its private key with origin guard %s',
+  async (secret) => {
+    const { folder, env } = await fixture(true);
+    const routed: Record<string, string> = secret ? { 'x-openstudio-origin': secret } : {};
+    await mkdir(join(folder, 'charts'));
+    await writeFile(join(folder, 'charts/budget.studio.json'), chartFixture('budget').body);
+    const server = await harness.startLocal(
+      (port) => [
+        process.execPath,
+        'src/main.ts',
+        'local',
+        folder,
+        '--port',
+        String(port),
+        '--public-url',
+        `http://127.0.0.1:${port}`,
+        '--no-open',
+        '--log-level',
+        'debug',
+      ],
+      API,
+      { ...env, OPENSTUDIO_ORIGIN_SECRET: secret },
+    );
+    const origin = `http://127.0.0.1:${server.port}`;
+    const keyPath = join(folder, '.openstudio/backup-key');
+    const key = JSON.parse(await readFile(keyPath, 'utf8'));
+    expect({ mode: (await stat(keyPath)).mode & 0o777, credentials: key }).toEqual({
+      mode: 0o600,
+      credentials: { url: origin, origin, key: expect.stringMatching(/^[a-f0-9]{64}$/) },
+    });
+    const code = await readFile(join(folder, '.openstudio/setup-code'), 'utf8');
+    const setup = await fetch(`${origin}/setup`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { origin, ...routed },
+      body: new URLSearchParams({
+        code,
+        name: 'Ada',
+        email: 'ada@example.org',
+        password: PASSWORD,
+        workspace: 'Metro Desk',
+      }),
+    });
+    expect([setup.status, setup.headers.get('location')]).toEqual([303, '/']);
+    await setup.text();
+    const health = await fetch(`${origin}/_studio/v1/health`, {
+      headers: { 'x-request-id': key.key },
+    });
+    expect([health.status, await health.json()]).toEqual([200, { version: APP_VERSION }]);
+    if (secret) {
+      const headers = { origin, authorization: `Bearer ${key.key}` };
+      const denied = await Promise.all([
+        fetch(`${origin}/sign-in`, { headers }),
+        fetch(`${origin}/_studio/v1/backups`, {
+          headers: { origin, authorization: 'Bearer wrong' },
+          method: 'POST',
+        }),
+        fetch(`${origin}/_studio/v1/backups`, { headers }),
+      ]);
+      expect(denied.map((r) => r.status)).toEqual([403, 403, 403]);
+    }
+    const backedUp = await harness.command(
+      [process.execPath, 'src/main.ts', 'backup', folder],
+      API,
+      {
+        ...env,
+        OPENSTUDIO_BACKUP_DIR: 'relative',
+      },
+    );
+    const names = await readdir(env.OPENSTUDIO_BACKUP_DIR);
+    expect(names).toEqual([expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z$/)]);
+    const path = join(env.OPENSTUDIO_BACKUP_DIR, names[0]);
+    expect(backedUp).toEqual({
+      status: 0,
+      stdout: `Backed up 1 chart to ${path}\nRestore it with: openstudio restore ${path} <empty folder>\n`,
+      stderr: '',
+    });
+    expect((await readManifest(path))?.charts).toBe(1);
+    server.child.kill('SIGTERM');
+    expect(await server.exited).toBe(0);
+    expect({
+      key: existsSync(keyPath),
+      lock: existsSync(join(folder, '.openstudio/lock')),
+    }).toEqual({
+      key: false,
+      lock: false,
+    });
+    const log = await readFile(join(folder, '.openstudio/logs/server.log'), 'utf8');
+    expect(log.includes(key.key)).toBe(false);
+    const records: { [key: string]: unknown; msg: string; requestId?: string }[] = log
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    expect(records.filter((record) => record.msg === 'backup taken')).toEqual([
+      {
+        time: expect.any(String),
+        level: 'info',
+        msg: 'backup taken',
+        name: names[0],
+        charts: 1,
+        bytes: expect.any(Number),
+      },
+    ]);
+    expect(records.filter((record) => record.requestId === '[redacted]')).toEqual([
+      {
+        time: expect.any(String),
+        level: 'debug',
+        msg: 'request',
+        requestId: '[redacted]',
+        method: 'GET',
+        route: '/_studio/v1/health',
+        status: 200,
+        durationMs: expect.any(Number),
+      },
+    ]);
+  },
+);
 
 test('running local mode has no backup key and backup prints the unsupported-server refusal', async () => {
   const { folder, env } = await fixture(false);

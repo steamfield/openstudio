@@ -1,6 +1,6 @@
 # 17. Stories and scrollytelling
 
-> **Status:** DRAFT, aligned with [timed sequences](29-timed-chart-sequences.md) on 2026-12-14
+> **Status:** DRAFT, aligned with [timed sequences](archive/29-timed-chart-sequences.md) on 2026-12-14
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 3 (beyond Datawrapper)
@@ -10,7 +10,7 @@
 
 ## TL;DR
 
-Let readers move through a chart with Next, Previous or scroll. Each step has a caption and a target view. [Plan 29](29-timed-chart-sequences.md) supplies the shared steps and timed playback. This plan adds reader navigation, captions and page layout. [Plan 23](23-animated-chart-changes.md) covers how OpenChart animates ordinary updates.
+Let readers move through a chart with Next, Previous or scroll. Each step has a caption and a target view. [Plan 29](archive/29-timed-chart-sequences.md) supplies the shared steps and timed playback. This plan adds reader navigation, captions and page layout. [Plan 23](23-animated-chart-changes.md) covers how OpenChart animates ordinary updates.
 
 ## Problem
 
@@ -43,7 +43,7 @@ When my chart has more than one thing to say, I want to walk readers through it 
 
 ### Core experience
 
-On a supported chart, open **Steps** below the canvas. Choose **Slideshow** or **Scrolling story**. Start with the settled intro, then add, duplicate, reorder or delete steps as in [29](29-timed-chart-sequences.md). Write captions beside the selected view. Editing **Base chart** changes every view that follows the edited setting.
+On a supported chart, open **Steps** below the canvas. Choose **Slideshow** or **Scrolling story**. Start with the settled intro, then add, duplicate, reorder or delete steps as in [29](archive/29-timed-chart-sequences.md). Write captions beside the selected view. Editing **Base chart** changes every view that follows the edited setting.
 
 Story formats extend the available view controls with highlight, category filters and a reveal through a date. Each step stores typed differences from the base. Copy the preceding view when adding a step. Selecting an existing step always shows the same target, including after a jump backwards.
 
@@ -79,7 +79,7 @@ Use **Steps** in the canvas toolbar. The same strip opens for a timed chart and 
 - Not a slide tool. No free-form layouts, images or text slides in v1.
 - Not a page builder. A story is one chart with steps.
 - Not video. Export to video or GIF is a Should.
-- Audio narration is deferred. Timed playback belongs to [29](29-timed-chart-sequences.md).
+- Audio narration is deferred. Timed playback belongs to [29](archive/29-timed-chart-sequences.md).
 
 ## Research
 
@@ -158,9 +158,9 @@ Authors who know Flourish expect "capture this state as a slide". The model wort
 **Scope:** the Must have list above; the Won't have list is the boundary.
 **Success criteria:** authoring time, no developer, reader performance, robust base edits, fallbacks (targets in the table above).
 
-Start with the shared `project.sequence` in [29](29-timed-chart-sequences.md). Keep the existing reserved `story` array opaque. Add captions keyed to the reserved `intro` ID and subsequent step IDs and extend the view schema with the story controls. Let the same operations, inspector and assistant edit them.
+Start with the shared `project.sequence` in [29](archive/29-timed-chart-sequences.md). Keep the existing reserved `story` array opaque. Add captions keyed to the reserved `intro` ID and subsequent step IDs and extend the view schema with the story controls. Let the same operations, inspector and assistant edit them.
 
-The [division of work in 29](29-timed-chart-sequences.md#where-the-work-belongs) also applies here. Studio owns the captions and page layout. Map the index from `createScrollDriver` to the stable step ID and let OpenChart resolve and draw that view. Verify jumps in both directions against the resolved target, especially when a previous view hid a series. Never pass base-relative overrides straight to cumulative `StoryStep.spec`. Load reader navigation and pinned layout only for story output. Keep the temporary preview year separate from a saved time cutoff.
+The [division of work in 29](archive/29-timed-chart-sequences.md#where-the-work-belongs) also applies here. Studio owns the captions and page layout. Map the index from `createScrollDriver` to the stable step ID and let OpenChart resolve and draw that view. Verify jumps in both directions against the resolved target, especially when a previous view hid a series. Never pass base-relative overrides straight to cumulative `StoryStep.spec`. Load reader navigation and pinned layout only for story output. Keep the temporary preview year separate from a saved time cutoff.
 
 Technical constraints: story code must not add weight to ordinary chart embeds.
 

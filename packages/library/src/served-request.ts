@@ -40,7 +40,11 @@ async function checkAccess(response: Response): Promise<void> {
       { cause },
     );
   }
-  if (isPlainObject(body) && isPlainObject(body.error) && body.error.code === 'forbidden')
+  if (
+    isPlainObject(body) &&
+    isPlainObject(body.error) &&
+    (body.error.code === 'forbidden' || body.error.code === 'publish_off')
+  )
     throw errorFor(403, body);
 }
 

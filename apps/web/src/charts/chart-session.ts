@@ -74,6 +74,11 @@ export interface ChartSession {
    * A stopped attempt retains that revision; null clears the assistant record, undefined keeps it.
    */
   overwrite(project: StudioProject, assistant?: AssistantRecord | null): Promise<SaveResult>;
+  /**
+   * The store revision this tab last saved or reloaded: the one its open project was acknowledged
+   * at once no save is pending. Publishing names it so the server builds exactly what this tab saw.
+   */
+  revision(): number;
 }
 
 /** The save notice's sentence: a refusal's or store failure's own message, else a fixed one. */
@@ -388,5 +393,6 @@ export function createChartSession(
     },
     save: (project, assistant) => queue(project, false, assistant),
     overwrite: (project, assistant) => queue(project, true, assistant),
+    revision: () => revision,
   };
 }

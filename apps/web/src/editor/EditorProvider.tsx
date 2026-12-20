@@ -56,6 +56,7 @@ import {
   initialEditorState,
 } from './state/state';
 import { useChartLock } from './useChartLock';
+import { type Publishing, usePublishing } from './usePublishing';
 import { useRouteMemory } from './useRouteMemory';
 import { useThemeFonts } from './useThemeFonts';
 
@@ -135,6 +136,8 @@ export interface EditorApi extends EditorCommands {
   commandDeps: CommandDeps;
   /** Flushes the owning tab if possible, steals the edit lock and reloads the chart. */
   takeOver(): Promise<void>;
+  /** The chart's publication on an accounts server, with Publish and Unpublish. */
+  publishing: Publishing;
 }
 
 const EditorContext = createContext<EditorApi | null>(null);
@@ -211,6 +214,17 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
   };
 }
 
+/**
+ * On an accounts server that allows publishing, Publish takes the primary from the image
+ * download, so the Publish step still has one primary button.
+ */
+function publishingIsPrimary(primary: PrimaryAction, publishing: Publishing): PrimaryAction {
+  const { state } = publishing;
+  return primary === 'export' && state.status === 'ready' && state.publication.enabled
+    ? 'publish'
+    : primary;
+}
+
 function editorStateForRoute(): EditorState {
   const initial = initialEditorState();
   return history.state?.visualizeTab === 'chart-type'
@@ -272,6 +286,16 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     pendingWrite,
   });
   useUndoKeys(latestState, dispatch);
+  const publishing = usePublishing({
+    chartId,
+    session,
+    location: storeLocation,
+    project: state.history.present,
+    access: state.access,
+    latestState,
+    dispatch,
+    flush,
+  });
   const exportController = useRef<AbortController | null>(null);
   const chartExports = useMemo(
     () => ({
@@ -346,6 +370,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
   const api: EditorApi = {
     ...commands,
     ...derived,
+    primaryAction: publishingIsPrimary(derived.primaryAction, publishing),
     pendingSearch,
     state,
     dispatch,
@@ -360,6 +385,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     reviewRecipeRef,
     commandDeps,
     takeOver,
+    publishing,
   };
   if (!session) return <p className="type-body">Opening your charts</p>;
   return (

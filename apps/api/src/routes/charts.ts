@@ -13,6 +13,7 @@ import type { Member } from '../accounts/types';
 import type { Attribution } from '../attribution/attribution';
 import { BadRequestError, errorResponse } from '../errors';
 import type { AgentEdit } from '../file-store/agent-edits';
+import type { Publishing } from '../publish/service';
 import { type AppEnv, createRouter } from '../router';
 import { AssistantRecordSchema, ChartMetaSchema } from '../schemas/charts';
 import { lastAgentEditRoutes } from './last-agent-edit';
@@ -167,6 +168,7 @@ const remove = createRoute({
   responses: {
     204: { description: 'Chart soft deleted' },
     400: errorResponse('Invalid deletion time'),
+    409: errorResponse('Unpublish first'),
     ...failure,
     507: errorResponse('Store is full'),
   },
@@ -256,7 +258,12 @@ export type RouteStore = ChartStore &
 /** Builds chart routes with shared parsing, revision checks and error envelopes. */
 export function chartRoutes(
   store: RouteStore,
-  options: { now: () => number; requireRevision?: boolean; attribution?: Attribution },
+  options: {
+    now: () => number;
+    requireRevision?: boolean;
+    attribution?: Attribution;
+    publishing?: Publishing;
+  },
 ): OpenAPIHono<AppEnv> {
   function requestStore(member: Member | null) {
     return options.attribution && member ? options.attribution.storeFor(store, member.id) : store;
@@ -318,7 +325,10 @@ export function chartRoutes(
     })
     .openapi(remove, async (c) => {
       const s = requestStore(c.get('member'));
-      await s.delete(chartId(c.req.valid('param').id), c.req.valid('query').at);
+      const id = chartId(c.req.valid('param').id);
+      const discard = () => s.delete(id, c.req.valid('query').at);
+      if (options.publishing) await options.publishing.deleteChart(id, discard);
+      else await discard();
       return c.body(null, 204);
     })
     .openapi(restore, async (c) => {

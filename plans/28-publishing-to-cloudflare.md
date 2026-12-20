@@ -1,21 +1,21 @@
 # 28. Publishing to Cloudflare, and the public demo on a self-hosted server
 
-> **Status:** READY FOR EXECUTION PLANNING (2026-12-11). Rewritten after the user's decisions (below) and reviewed twice by `ce:devils-advocate`, with both reviews folded in. Before interface lanes start it still needs the three design boards listed below. The first draft designed an anonymous publish Worker for the browser-only demo; `ce:devils-advocate` reviewed it against the code the same day, and the findings that still apply are folded in here (see Review notes). The anonymous design is kept, condensed, under "Deferred: anonymous publishing".
+> **Status:** [Private deployment tested](deliver-hosted-publishing.md), 20 December 2026. Disk is the default. Any compatible path-style S3 service can store files. Cloudflare R2, cache purge and the demo Worker are separate options. The public rollout is pending.
 > **Author:** Riley Hilliard
 > **Date:** 2026-12-11
 > **Phase:** 2 (a desk can run on it)
 > **Depends on:** 11 (done: `embedDocument`, `embedFolder`, the embed runtime), 12 (done: accounts mode, invites, the admin area, SQLite), 21 (done: browser-free PNG). This is the technical design for RFC 13's server publishing, plus Cloudflare R2 storage and the demo deployment.
 > **Size:** L
-> **Design boards:** `PublishHosted` on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z) (local mirror `plans/design/mocks/PublishHosted.dc.html`) covers Publish on a server. New boards are needed before the interface lanes: `RequestAccess` (the form and the request page), `AdminRequests` (the admin's list), and a `Publish` variant for the browser-only editor that says publishing needs an account.
+> **Design boards:** [Server publishing](design/mocks/PublishHosted.dc.html) and [sign-in and access requests](design/mocks/AccountPublishing.dc.html).
 > **Written against:** main at `7bc1cb96`, OpenChart 9.16.1. Cloudflare limits checked on 2026-12-11.
 
 ## TL;DR
 
 A signed-in member of a self-hosted OpenStudio presses Publish and gets a stable public link and an embed code, the way Datawrapper's Publish & Embed step works. Republishing corrects every page that embeds the chart.
 
-The server builds the published files itself and writes them through a storage adapter. The adapter is either the server's own disk (the default for any Docker install) or Cloudflare R2. With R2, published charts are served from Cloudflare's edge for free and stay up when the server is down.
+The server builds the reader files and saves them on disk by default. A separate S3-compatible bucket can keep the reader available while the editor is offline. The [hosting guide](../deploy/publishing/README.md) covers direct Docker hosting, generic S3 storage and the Cloudflare R2 shortcut. Cache purge and the [static demo router](../deploy/publishing/demo.md) are independent options.
 
-The public demo becomes one of these installs. It runs on the `prod-local` box behind a Cloudflare Tunnel, in accounts mode, and stays at studio.steamfield.io: the editor's files remain free static assets, and a small Worker sends only the server's paths to the box. Signed out, the editor is today's browser-only editor. Signed in, it uses the demo server's library. Publishing needs an account, which visitors get through a request-access flow that you approve.
+The proposed public demo keeps the static editor and the private accounts server on one origin. Signed-out visitors edit in the browser. Members can copy a browser chart to the server and publish it. A reverse proxy can route member requests to Docker on `prod-local`. The optional Cloudflare setup uses a Worker and Tunnel.
 
 ## Decisions taken (2026-12-11, by the user)
 
@@ -122,7 +122,7 @@ The Publish button. Signed in on a server with publishing on, it publishes. Sign
 - Not email. Requests and invites work through links.
 - Not search-indexed on the demo. The publish host sends `noindex`; a self-hosted desk can turn that off.
 - Not reader analytics, scheduled publishing or private links (RFC 13's Won't list).
-- Not paid infrastructure. The box is already running, and R2, the Tunnel and the cache are free at this size. Every metered limit is guarded by the server and fails closed.
+- No new paid infrastructure by default. The server limits storage and writes. Public reads on an external bucket can still incur charges.
 
 ## Research
 
@@ -143,24 +143,25 @@ Authors expect Datawrapper's loop. Desks expect to choose where published files 
 
 ### Must have (v1)
 
-- [ ] Publish, Republish and Unpublish for members of an accounts-mode server
-- [ ] One server build path: the server builds every published version from the stored project, with `embedDocument`, `shippedData`, `imageSpec`, OpenChart's static PNG renderer and the theme store's fonts
-- [ ] A stable public URL per chart, with numbered versions behind it; embed codes never contain a version
-- [ ] A standalone page with title, description and social image, and embed codes for responsive, iframe and image link
-- [ ] Each version pins its runtime hash, and runtimes are never deleted
-- [ ] A `PublishStorage` adapter with two implementations: the server's disk (default) and S3-compatible storage (R2)
-- [ ] Publish records in SQLite, never in the project file or `ChartMeta`. Republish is conditional on the expected version
-- [ ] "Unpublished changes", plus Published and Draft badges
-- [ ] An admin list of published charts with Unpublish, which purges the cache when R2 and a purge token are configured
-- [ ] A per-member daily publish quota, a server storage cap, and a publishing on/off setting
-- [ ] Request access: the form, the request page, the admin's Requests tab, approve-to-invite, and the signed-out account card
-- [ ] Signed-in or signed-out at runtime: the editor asks the server who it is instead of reading a tag in the page, so one static editor build serves both
-- [ ] "Move to my account" for charts made signed out, in one step on the same origin
-- [ ] The routing Worker for studio.steamfield.io, and the demo deployed on `prod-local` behind a Cloudflare Tunnel, publishing to R2 at `cdn.steamfield.io`, with a runbook
+- [x] Publish, Republish and Unpublish for members of an accounts-mode server
+- [x] One server build path: the server builds every published version from the stored project, with `embedDocument`, `shippedData`, `imageSpec`, OpenChart's static PNG renderer and the theme store's fonts
+- [x] A stable public URL per chart, with numbered versions behind it; embed codes never contain a version
+- [x] A standalone page with title, description and social image, and embed codes for responsive, iframe and image link
+- [x] Each version pins its runtime hash, and runtimes are never deleted
+- [x] A `PublishStorage` adapter with two implementations: the server's disk (default) and S3-compatible storage (R2)
+- [x] Publish records in SQLite, never in the project file or `ChartMeta`. Republish is conditional on the expected version
+- [x] "Unpublished changes", plus Published and Draft badges
+- [x] An admin list of published charts with Unpublish, which purges the cache when R2 and a purge token are configured
+- [x] A per-member daily publish quota, a server storage cap, and a publishing on/off setting
+- [x] Request access: the form, the request page, the admin's Requests tab, approve-to-invite, and the signed-out account card
+- [x] Signed-in or signed-out at runtime: the editor asks the server who it is instead of reading a tag in the page, so one static editor build serves both
+- [x] "Move to my account" for charts made signed out, in one step on the same origin
+- [x] Optional routing Worker, private Docker trial on `prod-local` and [operator runbook](../deploy/publishing/demo.md)
+- [ ] Deploy and verify the public host and measure usage. The proposed Cloudflare setup uses a Tunnel and R2 at `cdn.steamfield.io`.
 
 ### Should have
 
-- [ ] A version list with view links (RFC 13); restoring a version as the working draft follows in RFC 15's history
+- [x] A version list with view links (RFC 13); restoring a version as the working draft follows in RFC 15's history
 - [ ] An oEmbed endpoint
 - [ ] Publishing from the MCP server and the API, through the same build path
 - [ ] An SVG image link
@@ -297,7 +298,7 @@ When a zone token is configured, Unpublish purges every key of the chart through
 
 ### Cost guards
 
-Cloudflare has no spending cap for R2. Budget alerts only notify, and spending limits cover only Workers and Durable Objects. So the server enforces the limits itself and refuses before anything could bill. Only approved members can write, which removes the scripted-flood case the anonymous design had to defend against.
+Cloudflare has no spending cap for R2. Budget alerts only notify, and spending limits cover only Workers and Durable Objects. The server limits uploads, but cannot guarantee a zero bill. Takedowns remain available at the limit. Only approved members can write, which removes the scripted-flood case the anonymous design had to defend against.
 
 | Guard | Default | Protects |
 | --- | --- | --- |
@@ -321,7 +322,7 @@ The only Worker is the router on studio.steamfield.io, which handles members' an
 
 ### The demo deployment
 
-The demo runs on `prod-local` from `deploy/compose.yaml`, in accounts mode:
+For the proposed Cloudflare deployment, run the demo on `prod-local` from `deploy/compose.yaml` in accounts mode. The private test deployment uses disk and has no public tunnel.
 
 - Published files go through the S3 adapter, with R2 keys scoped to one bucket.
 - The Cloudflare purge token is scoped to the zone.
@@ -334,7 +335,7 @@ studio.steamfield.io stays one Workers deploy and gains a script. The root `wran
 
 The Worker forwards each request to the Tunnel's origin hostname, and the setup has five parts:
 
-- A secret header. The Worker adds it, and `apps/api` checks it first, so the origin hostname refuses requests that didn't come through the Worker. Loopback requests and `/_studio/v1/health` are exempt, so Docker's health check (`Dockerfile:22-23`) still works.
+- A secret header. The Worker adds it, and `apps/api` checks it first, so the origin hostname refuses requests that didn't come through the Worker. Only `/_studio/v1/health` is exempt, even behind a loopback proxy, so Docker's health check (`Dockerfile:22-23`) still works.
 - The Host header. The server's Host check compares the raw `Host` header and ignores forwarded headers (`guards.ts:41-55`), and a Worker `fetch` to the origin sends the origin's name. The cloudflared ingress therefore sets `originRequest.httpHostHeader: studio.steamfield.io`, so the server sees its public host. The public URL is `https://studio.steamfield.io`, and the `__Host-` cookie with `SameSite=Strict` and the Origin check on writes apply as on a direct install.
 - The visitor's address. With `trustProxy`, the server takes the last `X-Forwarded-For` entry (`token-limit.ts:46-55`), which behind the Worker and the Tunnel is a proxy, so every visitor would share one sign-in and request budget. The Worker copies `CF-Connecting-IP` into its own header, and the server reads that header only after the secret checks out.
 - The full path list. Besides the routes above: `POST /sign-out`, which the account menu calls (`library/account-menu/AccountMenu.tsx:29`), and `/_pages/*`, where the server's pages load their fonts (`pages/styles.ts:6-18`).
@@ -418,7 +419,7 @@ Each phase is usable on its own.
    - Contents: the S3 adapter, the runtime upload, purge, the zone rules in the repo, and docs for a desk using its own bucket.
    - Demo: stop the container, and published charts still load.
 3. The public demo.
-   - Server changes: CSRF and version in `me`; the secret header with the health and loopback exemption; the client-address header; `OPENSTUDIO_EDITOR_PATH`; `/request-access` and `/request/*` as public pages; lazy invite creation.
+   - Server changes: CSRF and version in `me`; the secret header with only the health exemption; the client-address header; `OPENSTUDIO_EDITOR_PATH`; `/request-access` and `/request/*` as public pages; lazy invite creation.
    - Editor changes: the signed-in hint and the runtime switch; `refreshToken` and the theme store through `me`; namespaced channels and locks; the version check; "Move to my account" through import, with its theme and fonts.
    - Also: request access, the signed-out account card, the routing Worker (with `/sign-out` and `/_pages/*` in its list) and its tests, the Tunnel with `httpHostHeader`, the compose setup on `prod-local`, and the runbook.
    - It opens with a spike: the Worker passing the events stream through on Free.
@@ -454,7 +455,7 @@ Checked against Cloudflare's docs on 2026-12-11. Re-check before phase 2 and onc
 | Purge by URL is available on the free plan at the rate unpublishes need | Medium | Phase 2 |
 | A Worker on the Free plan can pass through the editor's long-lived events stream from the origin without being cut off | Medium | Phase 3 spike. If not, the events stream gets its own path that reconnects, which it already does after a drop |
 | `run_worker_first` with a path list runs the Worker only for those paths, leaving every other request a free static asset | High | Phase 3, read from the Workers analytics after a day of traffic |
-| Bun's S3 client works against R2 for put, delete and content types | High | Phase 2: run the contract suite against R2 itself, once |
+| The S3 adapter works against R2 for put, delete and content types | High | Phase 2: run the contract suite against R2 itself, once |
 | Evaluators accept waiting for approval | Medium | Watch how long requests stay pending. If it's long, decide whether to open sign-up |
 
 | Risk | Likelihood | Impact | Mitigation |

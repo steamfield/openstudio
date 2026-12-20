@@ -172,3 +172,24 @@ function endToEndHeaders(source: Headers): Headers {
   }
   return headers;
 }
+
+/** Read only the server's own build, without editor tag injection or an SPA fallback.
+ * @throws When a required runtime file is missing, malformed or unreadable.
+ */
+export async function embedAsset(source: AssetSource, name: string): Promise<Uint8Array> {
+  if (!/^(?:files\.json|embed\.js|runtime\/(?:[\w-]+\/)*[\w.-]+)$/.test(name))
+    throw new Error('Unexpected embed file.');
+  const path = `/embed/${name}`;
+  if ('devProxy' in source) {
+    const response = await fetch(new URL(path, source.devProxy), {
+      redirect: 'error',
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw new Error('Missing development embed asset.');
+    return new Uint8Array(await response.arrayBuffer());
+  }
+  const file = 'dir' in source ? await safeFile(await realpath(source.dir), path) : undefined;
+  const bytes = 'embedded' in source ? source.embedded.get(path) : file && (await readFile(file));
+  if (!bytes) throw new Error('Missing embed asset.');
+  return bytes;
+}

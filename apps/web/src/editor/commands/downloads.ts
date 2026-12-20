@@ -2,6 +2,7 @@
 
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import { EmbedRefusedError, embedDocument } from '@openstudio/core/embed-document';
+import { publishedWidth } from '@openstudio/core/embed-folder';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import {
   IMAGE_FORMAT_LABELS,
@@ -136,7 +137,9 @@ export async function reportExport(
 
 /** Downloads the published chart folder through the shared export lifecycle. */
 export function downloadCurrentEmbed(deps: CommandDeps): Promise<ExportFailure | undefined> {
-  const { history, width } = deps.getState();
+  const { history } = deps.getState();
+  // A publish has no preview to read, so both draw at the saved width.
+  const width = publishedWidth(history.present.spec);
   return reportExport(
     deps,
     () => {

@@ -73,6 +73,7 @@ export function createBackups(options: {
   db: SqlDatabase | null;
   store: Holdable | null;
   themes?: Holdable;
+  publications?: Holdable;
   now: () => number;
   version: string;
   fs?: BackupFs;
@@ -90,7 +91,8 @@ export function createBackups(options: {
           return takeSnapshot(options);
         };
         const work = () => (options.themes ? options.themes.hold(snapshot) : snapshot());
-        return await (options.store ? options.store.hold(work) : work());
+        const holdStores = () => (options.store ? options.store.hold(work) : work());
+        return await (options.publications ? options.publications.hold(holdStores) : holdStores());
       } finally {
         running = false;
       }

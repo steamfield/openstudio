@@ -1,13 +1,24 @@
 /** Parses CLI flags and supplied environment settings into validated server configuration. */
+
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
+import type { SmtpSettings } from '../accounts/mail-settings';
+import type { OidcSettings } from '../accounts/oidc/settings';
 import { LOG_LEVELS, type LogLevel } from '../logging';
 import { type PublicSite, PublicUrlError, parsePublicUrl } from '../public-url';
+import { smtpSettings } from './mail';
+import { oidcSettings } from './oidc';
+import { type PublishingSettings, publishingSettings } from './publishing';
 
 /** The validated settings for one local command. */
 export interface LocalArgs {
-  accounts?: { secret: string };
+  accounts?: {
+    secret: string;
+    smtp?: SmtpSettings;
+    oidc?: OidcSettings;
+    publishing?: PublishingSettings;
+  };
   backupDir?: string;
   folder: string;
   port: number;
@@ -140,7 +151,26 @@ function accountsOptions(
     throw new UsageError(
       'Accounts mode needs an https:// public URL, or http://127.0.0.1 or http://localhost to try it on one machine.',
     );
-  return { secret };
+  return accountServices(env, site, secret);
+}
+
+function accountServices(
+  env: Record<string, string | undefined>,
+  site: PublicSite,
+  secret: string,
+) {
+  const smtp = smtpSettings(env);
+  if (typeof smtp === 'string') throw new UsageError(smtp);
+  const oidc = oidcSettings(env, site);
+  if (typeof oidc === 'string') throw new UsageError(oidc);
+  const publishing = publishingSettings(env, site);
+  if (typeof publishing === 'string') throw new UsageError(publishing);
+  return {
+    secret,
+    ...(publishing ? { publishing } : {}),
+    ...(smtp ? { smtp } : {}),
+    ...(oidc ? { oidc } : {}),
+  };
 }
 
 /**

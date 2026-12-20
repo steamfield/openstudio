@@ -8,6 +8,9 @@ import { startEventsStream } from '../charts/events-stream';
 import { announceFolderChanged, onFolderChanged, onLibraryChange } from '../charts/library-events';
 import { openSessionOwner, type SessionOwner } from '../opendata/pending-owner';
 import { forgetPendingRequest, forgetPendingSearches } from '../opendata/pending-request';
+import { forgetMember } from '../store/demo-mode';
+import { DemoSessionUnavailableError } from '../store/demo-session';
+import { enterLibrary } from '../store/library-scope';
 import { Button, Notice } from '../ui';
 
 type LibraryStore = Awaited<ReturnType<typeof bootstrapLibrary>> & {
@@ -16,6 +19,10 @@ type LibraryStore = Awaited<ReturnType<typeof bootstrapLibrary>> & {
 };
 
 const StoreContext = createContext<LibraryStore | null>(null);
+
+/** A served account library found another member signed in when it refreshed its credential. */
+const MEMBER_CHANGED_MESSAGE =
+  'Someone else signed in on this browser. Reload the page to see their charts.';
 
 /** The full-page message for a library that could not be opened at all. */
 function LibraryUnavailable() {
@@ -27,6 +34,34 @@ function LibraryUnavailable() {
       <Button variant="primary" onPress={() => location.reload()}>
         Reload
       </Button>
+    </main>
+  );
+}
+
+/**
+ * The demo's stopped state: a remembered sign-in the server neither confirmed nor refused. The
+ * page opens no library until the person retries or chooses the browser's library.
+ */
+function AccountUnavailable({
+  problem,
+  onRetry,
+  onContinueSignedOut,
+}: {
+  problem: string;
+  onRetry: () => void;
+  onContinueSignedOut: () => void;
+}) {
+  return (
+    <main className="type-body mx-auto grid max-w-160 justify-items-start gap-4 px-4 py-8">
+      <Notice tone="warning" isLive={false} title="Your account could not be opened">
+        {problem} Try again, or continue signed out to work on charts kept in this browser.
+      </Notice>
+      <div className="flex gap-2">
+        <Button variant="primary" onPress={onRetry}>
+          Retry
+        </Button>
+        <Button onPress={onContinueSignedOut}>Continue signed out</Button>
+      </div>
     </main>
   );
 }
@@ -45,13 +80,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
   );
   useEffect(() => {
-    // Delete and restore both invalidate the draft, even when another tab did it.
+    // Delete and restore both invalidate the draft, even when another tab did it. Listening
+    // waits for the library, whose location names the channel.
+    if (!library) return;
     return onLibraryChange((id, revision) => {
       if (revision === null) forgetPendingRequest(id);
     });
-  }, []);
+  }, [library]);
   const [failed, setFailed] = useState(false);
+  const [sessionProblem, setSessionProblem] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    // Each attempt, Retry's included, asks the server anew.
+    void attempt;
     let active = true;
     // A new window can inherit its opener's sessionStorage. A reload stays in the same tab.
     const navigation = performance.getEntriesByType('navigation')[0] as
@@ -73,18 +114,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       })
       .then(
         (result) => {
-          if (active) setLibrary(result);
+          if (!active) return;
+          enterLibrary(result.location);
+          setLibrary(result);
         },
-        // A guard: openStore falls back to memory and later steps are caught, so no known state gets here.
         (cause: unknown) => {
+          if (!active) return;
+          if (cause instanceof DemoSessionUnavailableError) {
+            setSessionProblem(cause.message);
+            return;
+          }
+          // A guard: openStore falls back to memory and later steps are caught, so no other known state gets here.
           console.error('Could not open the chart library.', cause);
-          if (active) setFailed(true);
+          setFailed(true);
         },
       );
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
+  const reopen = () => {
+    setSessionProblem(null);
+    setAttempt((count) => count + 1);
+  };
   useEffect(() => {
     if (!library || !served(library.location) || !library.token) return;
     return startEventsStream({
@@ -95,6 +147,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [library]);
   const content = failed ? (
     <LibraryUnavailable />
+  ) : sessionProblem ? (
+    <AccountUnavailable
+      problem={sessionProblem}
+      onRetry={reopen}
+      onContinueSignedOut={() => {
+        forgetMember();
+        reopen();
+      }}
+    />
   ) : !library ? (
     <p className="type-body">Opening your charts</p>
   ) : (
@@ -104,7 +165,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     <div className="flex h-screen min-w-0 flex-col bg-canvas type-body text-ink">
       {folderChanged && (
         <section aria-label="Application notice" className="shrink-0 bg-canvas px-4">
-          <Notice isLive={false} title={FOLDER_CHANGED_MESSAGE} />
+          <Notice
+            isLive={false}
+            title={
+              library?.location.kind === 'server' ? MEMBER_CHANGED_MESSAGE : FOLDER_CHANGED_MESSAGE
+            }
+          />
         </section>
       )}
       {updatedElsewhere && (

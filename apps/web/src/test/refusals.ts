@@ -1,4 +1,5 @@
 /** Supplies instances of the exported core, store and theme refusal classes. */
+import { EmbedRefusedError } from '@openstudio/core/embed-document';
 import {
   CellReadError,
   GeographyLoadError,
@@ -17,6 +18,7 @@ import {
   StoreStoppedError,
   StoreUnavailableError,
 } from '@openstudio/library/errors';
+import { PublishRefusedError, StaleVersionError } from '@openstudio/library/publishing';
 import {
   StaleThemeError,
   ThemeAssetMissingError,
@@ -29,6 +31,9 @@ export const refusals = {
   ProjectFormatError: new ProjectFormatError('The project is invalid.'),
   CellReadError: new CellReadError('The cell is invalid.'),
   ImportRefusedError: new ImportRefusedError('The import is too large.'),
+  PublishRefusedError: new PublishRefusedError('publish_off'),
+  StaleVersionError: new StaleVersionError(2),
+  EmbedRefusedError: new EmbedRefusedError('Region'),
   GeographyLoadError: new GeographyLoadError('US states'),
   StoreFullError: new StoreFullError('No space.'),
   StaleWriteError: new StaleWriteError('The chart changed.', null),

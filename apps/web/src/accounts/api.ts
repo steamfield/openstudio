@@ -7,6 +7,7 @@ import type {
 } from '@openstudio/assistant/proxy-wire';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { StoreUnavailableError } from '@openstudio/library/errors';
+import { createHttpPublishing } from '@openstudio/library/http-publishing';
 import { createServedRequest, type StoreToken } from '@openstudio/library/served-request';
 import { isUsage, type MemberUsage } from './usage';
 
@@ -39,6 +40,13 @@ export interface MemberSummary {
   role: Role;
   createdAt: number;
   lastActiveAt: number | null;
+}
+
+/** A new link is returned even if its email could not be confirmed. */
+export interface CreatedLink {
+  url: string;
+  expiresAt: number;
+  delivery?: 'sent' | 'failed';
 }
 
 /** Public metadata for a one-time invite or password reset. */
@@ -126,6 +134,62 @@ export interface WorkspaceAssistantUsage {
     current: boolean;
     limitSource: 'member' | 'default';
   })[];
+}
+
+/** Organization sign-in as the server reports it. It never carries the client secret. */
+export interface SignInSettings {
+  enabled: boolean;
+  /** The configured OpenID Connect issuer, or null when the operator configured none. */
+  issuer: string | null;
+  /** The redirect address to register with the provider. */
+  callback: string;
+}
+
+/** Accepts only a complete sign-in settings answer, so a partial one can't turn a switch on. */
+function isSignInSettings(value: unknown): value is SignInSettings {
+  return (
+    isPlainObject(value) &&
+    typeof value.enabled === 'boolean' &&
+    (value.issuer === null || typeof value.issuer === 'string') &&
+    typeof value.callback === 'string'
+  );
+}
+
+/** A visitor's pending demo access request as an admin sees it. It never carries the private token. */
+export interface AccessRequest {
+  id: string;
+  name: string;
+  email: string;
+  organization: string;
+  note: string;
+  createdAt: number;
+  status: 'pending';
+}
+
+/** An admin's answer to an access request. */
+export type AccessDecision = 'approve' | 'decline';
+
+const DECIDED_STATUS = { approve: 'approved', decline: 'declined' } as const;
+
+/** Accepts only a complete pending request, so a malformed row can't be shown or decided. */
+function isAccessRequest(value: unknown): value is AccessRequest {
+  return (
+    isPlainObject(value) &&
+    typeof value.id === 'string' &&
+    typeof value.name === 'string' &&
+    typeof value.email === 'string' &&
+    typeof value.organization === 'string' &&
+    typeof value.note === 'string' &&
+    typeof value.createdAt === 'number' &&
+    Number.isFinite(value.createdAt) &&
+    value.status === 'pending'
+  );
+}
+
+/** Keeps only the fields an admin may see, dropping anything else the answer carried. */
+function accessRequestFields(request: AccessRequest): AccessRequest {
+  const { id, name, email, organization, note, createdAt } = request;
+  return { id, name, email, organization, note, createdAt, status: 'pending' };
 }
 
 /** An expected account refusal, with the server's message and optional field. */
@@ -230,8 +294,49 @@ export function createAccountsApi(options: {
     return body;
   }
 
+  /** Reads or changes organization sign-in and checks the answer's shape.
+   * @throws AccountError, access or transport failures, or StoreUnavailableError for an unreadable answer.
+   */
+  async function signInSettings(enabled?: boolean): Promise<SignInSettings> {
+    const body =
+      enabled === undefined
+        ? await request<unknown>('/admin/sign-in')
+        : await request<unknown>('/admin/sign-in', 'PUT', { enabled });
+    if (!isSignInSettings(body)) throw new StoreUnavailableError(UNAVAILABLE);
+    return body;
+  }
+
+  /** Reads the demo's pending access requests, oldest first.
+   * @throws AccountError, access or transport failures, or StoreUnavailableError for an unreadable answer.
+   */
+  async function listAccessRequests(): Promise<AccessRequest[]> {
+    const body = await request<unknown>('/admin/access-requests');
+    if (
+      !isPlainObject(body) ||
+      !Array.isArray(body.requests) ||
+      !body.requests.every(isAccessRequest)
+    )
+      throw new StoreUnavailableError(UNAVAILABLE);
+    return body.requests.map(accessRequestFields);
+  }
+
+  /** Records an approval or decline and checks the server recorded that same decision.
+   * @throws AccountError when the request is unknown (`not_found`) or already decided (`conflict`).
+   * @throws SignedOutError, ForbiddenError or transport failures.
+   * @throws StoreUnavailableError when the answer is unreadable or names another request or decision.
+   */
+  async function decideAccessRequest(id: string, decision: AccessDecision): Promise<void> {
+    const body = await request<unknown>(
+      `/admin/access-requests/${encodeURIComponent(id)}/${decision}`,
+      'POST',
+    );
+    if (!isPlainObject(body) || body.id !== id || body.status !== DECIDED_STATUS[decision])
+      throw new StoreUnavailableError(UNAVAILABLE);
+  }
+
   const memberPath = (id: string) => `/admin/members/${encodeURIComponent(id)}`;
   return {
+    publishing: createHttpPublishing(options),
     systemStatus: () => request<SystemStatus>('/admin/system'),
     takeBackup: () => request<Backup>('/backups', 'POST'),
     assistantConfig: () => request<OrganizationAssistant>('/assistant'),
@@ -266,6 +371,8 @@ export function createAccountsApi(options: {
       request<WorkspaceAssistantUsage>(
         `/admin/assistant/usage${week === undefined ? '' : `?week=${encodeURIComponent(week)}`}`,
       ),
+    signInSettings: () => signInSettings(),
+    setSignInEnabled: (enabled: boolean) => signInSettings(enabled),
     me: () => request<AccountProfile>('/me'),
     changePassword: (input: { current: string; next: string }) =>
       empty('/me/password', 'POST', input),
@@ -281,16 +388,13 @@ export function createAccountsApi(options: {
         { role },
       ),
     removeMember: (id: string) => empty(memberPath(id), 'DELETE'),
-    createReset: (id: string) =>
-      request<{ url: string; expiresAt: number }>(`${memberPath(id)}/reset`, 'POST'),
+    createReset: (id: string) => request<CreatedLink>(`${memberPath(id)}/reset`, 'POST'),
     listInvites: () => request<AccountLink[]>('/admin/invites'),
     createInvite: (input: { email: string; role: Role }) =>
-      request<{ url: string; expiresAt: number; invite: AccountLink }>(
-        '/admin/invites',
-        'POST',
-        input,
-      ),
+      request<CreatedLink & { invite: AccountLink }>('/admin/invites', 'POST', input),
     revokeInvite: (id: string) => empty(`/admin/invites/${encodeURIComponent(id)}`, 'DELETE'),
+    listAccessRequests,
+    decideAccessRequest,
   };
 }
 

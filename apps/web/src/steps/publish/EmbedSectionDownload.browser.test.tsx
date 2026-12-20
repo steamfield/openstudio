@@ -108,7 +108,7 @@ for (const kind of ['chart', 'map'] as const) {
           : 'Rates & growth',
       spec: expectedSpec,
       darkMode: 'off',
-      width: 768,
+      width: 640,
       getTheData: false,
     });
     await expect
@@ -131,7 +131,7 @@ for (const kind of ['chart', 'map'] as const) {
 
 async function liveHeight(table: TableSpec) {
   const host = document.createElement('div');
-  host.style.width = '768px';
+  host.style.width = '640px';
   host.className = 'studio-chart font-chart';
   document.body.append(host);
   const mounted = mountVisualization(host, structuredClone(table), {
@@ -168,13 +168,13 @@ test('A table fallback decodes at twice the reference width and reflects all pag
   const png = await createImageBitmap(
     new Blob([new Uint8Array(files['rates-growth/fallback.png'])], { type: 'image/png' }),
   );
-  expect(png.width).toBe(1536);
-  expect(image?.getAttribute('width')).toBe('768');
+  expect(png.width).toBe(1280);
+  expect(image?.getAttribute('width')).toBe('640');
   expect(Number(image?.getAttribute('height'))).toBe(Math.ceil(png.height / 2));
   const allRows = await withImage(
     { ...table, pagination: false },
     DEFAULT_IMAGE_OPTIONS,
-    768,
+    640,
     new AbortController().signal,
     { darkMode: 'off' },
     async (mounted) => {
@@ -230,7 +230,7 @@ for (const rows of [500, 330]) {
         search: false,
       },
       DEFAULT_IMAGE_OPTIONS,
-      768,
+      640,
       new AbortController().signal,
       { darkMode: 'off' },
       async (mounted) => {
@@ -258,7 +258,7 @@ test('Initial table export keeps every row when pagination is off', async () => 
   const texts = await withImage(
     spec,
     DEFAULT_IMAGE_OPTIONS,
-    768,
+    640,
     new AbortController().signal,
     { darkMode: 'off' },
     async (mounted) => {
@@ -342,7 +342,7 @@ test('An unpublished column the chart reads refuses Download embed and Test loca
 
 test('A tall unpaginated fallback drops to 1x while keeping its reference CSS width', async () => {
   const table: TableSpec = tableSpec(
-    Array.from({ length: 160 }, (_, index) => ({ Name: `Row ${index}` })),
+    Array.from({ length: 200 }, (_, index) => ({ Name: `Row ${index}` })),
     {
       chrome: { title: 'Rates & growth' },
       columns: [{ key: 'Name' }],
@@ -367,11 +367,11 @@ test('A tall unpaginated fallback drops to 1x while keeping its reference CSS wi
     cssWidth: Number(img?.getAttribute('width')),
     cssHeight: Number(img?.getAttribute('height')),
   }).toEqual({
-    rasterWidth: 768,
-    cssWidth: 768,
+    rasterWidth: 640,
+    cssWidth: 640,
     cssHeight: Math.ceil(
       (
-        await measureImage(table, DEFAULT_IMAGE_OPTIONS, 768, new AbortController().signal, {
+        await measureImage(table, DEFAULT_IMAGE_OPTIONS, 640, new AbortController().signal, {
           darkMode: 'off',
         })
       ).height,

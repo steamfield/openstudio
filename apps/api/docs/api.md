@@ -86,6 +86,29 @@ Routes throw store failures. `app.onError` uses `statusFor` to write the shared
 sentence. Full stores return 507; project limits return 413 with the core sentence.
 Unexpected failures return the fixed 500 sentence and log their class and stack once.
 
+## Publishing in accounts mode
+
+These routes use the same `/_studio/v1` prefix, member session and CSRF rules as chart writes.
+They never accept rendered HTML or the editor's current project in a publish request.
+
+| Method and path                                 | Result                                                                                                                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /published`                                | The server switch and summaries for all live charts                                                                                                          |
+| `GET /charts/{id}/publish`                      | Current version (zero before first publish), link, snippets, publisher, changed state, permissions and retained version links                                |
+| `POST /charts/{id}/publish`                     | Send `If-Match: "7"` for saved chart revision 7 and JSON such as `{"expectedVersion":2,"noindex":true}` to replace public version 2. Returns the new status. |
+| `DELETE /charts/{id}/publish?expectedVersion=3` | The publisher or an admin can take down version 3, including when publishing is off. Returns the unpublished status.                                         |
+| `GET /admin/published`                          | Administrator view of live publications                                                                                                                      |
+| `PUT /admin/published`                          | An administrator sets `{"enabled":false}` to pause new publications and corrections. Existing pages stay public.                                             |
+
+A 412 means the chart revision changed. A 409 means the public version changed. Read the
+current status before choosing whether to replace it. A lost response may have followed a
+successful commit, so never retry a publish automatically. Taking down a chart preserves
+its stable address and version counter. Publication is independent of draft autosave.
+
+The disk backend serves only committed objects with GET and HEAD under `/p/`. Those reads
+are public. The static reader runs in an opaque sandbox. A separate object host serves files
+directly when a bucket is configured.
+
 ## Project operations
 
 Projects group charts in the library without changing chart bodies or revisions. The same token, Origin and accounts session rules as the chart routes apply. Request bodies are strict JSON: an unknown field, such as `id`, `createdBy` or `visibility`, returns 400, so a client can never choose a project's identity or owner.

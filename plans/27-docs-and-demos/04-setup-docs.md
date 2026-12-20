@@ -1,7 +1,7 @@
 # 27 Phase 4: setup docs
 
-> **Status:** PLANNED (2026-12-05). Starts once phase 3's lane a (the layout) lands. Can run alongside phase 5. Size S to M.
-> **Product plan:** [README.md](README.md). **Writing:** [writing-guide.md](writing-guide.md) (Engineer). **Related:** [plan 26, Docker image on GHCR](../26-docker-image-and-self-hosting.md), [technical/16-local-mode.md](../technical/16-local-mode.md), `docs/local-mode.md`, `docs/agents.md`.
+> **Status:** Built 6 December 2026. See the [setup and data sprint](../archive/sprint-docs-setup-and-data/README.md).
+> **Product plan:** [README.md](README.md). **Writing:** [writing-guide.md](writing-guide.md) (Engineer). **Related:** [plan 26, Docker image on GHCR](../archive/26-docker-image-and-self-hosting.md), [technical/16-local-mode.md](../archive/technical/16-local-mode.md), `docs/local-mode.md`, `docs/agents.md`.
 
 These are the "Run OpenStudio" pages, written for a newsroom developer standing up an instance. They describe what works today (D4). That means building from a clone, because no npm package, binary or image has been published: there is no `v*` tag, and `apps/api/package.json` is private.
 
@@ -91,7 +91,7 @@ The repo doc stays the source. It gains:
 
 ### Security model (`local-mode/security-model`)
 
-From `plans/technical/16-local-mode.md` L109-119, rewritten for an operator deciding whether it's safe to run:
+From `plans/archive/technical/16-local-mode.md` L109-119, rewritten for an operator deciding whether it's safe to run:
 
 - it listens on loopback only
 - the Host check, which returns 421

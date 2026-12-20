@@ -23,7 +23,7 @@ test('the configuration reference lists exactly the options local mode accepts',
 test('the reference lists exactly the server environment variables', async () => {
   const [reference, ...sources] = await Promise.all([
     readFile(REFERENCE, 'utf8'),
-    ...['main.ts', 'cli/args.ts'].map((file) =>
+    ...['main.ts', 'cli/args.ts', 'cli/mail.ts', 'cli/oidc.ts', 'cli/publishing.ts'].map((file) =>
       readFile(resolve(import.meta.dirname, '../../src', file), 'utf8'),
     ),
   ]);
@@ -31,10 +31,10 @@ test('the reference lists exactly the server environment variables', async () =>
     reference.indexOf('## Environment variables'),
     reference.indexOf('## Commands'),
   );
-  const documented = [...table.matchAll(/^\| `(OPENSTUDIO_[A-Z_]+)` \|/gm)].map(
+  const documented = [...table.matchAll(/^\| `(OPENSTUDIO_[A-Z0-9_]+)` \|/gm)].map(
     (match) => match[1],
   );
-  const read = [...sources.join('\n').matchAll(/(?:process\.)?env\.(OPENSTUDIO_[A-Z_]+)/g)].map(
+  const read = [...sources.join('\n').matchAll(/(?:process\.)?env\.(OPENSTUDIO_[A-Z0-9_]+)/g)].map(
     (match) => match[1],
   );
   expect(documented.toSorted()).toEqual([...new Set([...read, 'OPENSTUDIO_DOCKER'])].toSorted());

@@ -51,6 +51,7 @@ export interface LinkFields {
 /** A temporary server owned by its caller's finalizer. */
 export interface LocalServer extends ServerTag {
   accounts?: Accounts;
+  readonly demo?: boolean;
   /** Credentials of members created through setup or this fixture's invite helper. */
   accountMembers: Map<string, { email: string; password: string }>;
   /** Signs in a fixture member over HTTP and reads the real page's CSRF value.
@@ -214,6 +215,9 @@ export async function startLocalServer(
     return {
       accounts,
       accountMembers,
+      get demo() {
+        return spawnEnv.OPENSTUDIO_EDITOR_PATH === '/app/';
+      },
       async signIn(email) {
         const credentials = accountMembers.get(email);
         if (!credentials) throw new Error(`No fixture member has email ${email}.`);
@@ -271,7 +275,11 @@ async function accountForm(
     body: new URLSearchParams(fields),
     redirect: 'manual',
   });
-  if (response.status !== 303)
+  const demoLanding =
+    response.status === 200 &&
+    response.headers.getSetCookie().length > 0 &&
+    (await response.clone().text()).includes('id="continue" href="/app/');
+  if (response.status !== 303 && !demoLanding)
     throw new Error(`${path} returned ${response.status}: ${await response.text()}`);
   return response;
 }
@@ -405,7 +413,8 @@ export async function addAccountMember(server: LocalServer, member: AddedMember)
     const { url }: { url: string } = await response.json();
     const password = server.accounts.member.password;
     const result = await useAccountLink(server, url, { name: member.name, password });
-    if (result.status !== 303) throw new Error(`Invite acceptance returned ${result.status}.`);
+    if (result.status !== (server.demo ? 200 : 303))
+      throw new Error(`Invite acceptance returned ${result.status}.`);
     const credentials = { email: member.email, password };
     server.accountMembers.set(member.email, credentials);
     return credentials;

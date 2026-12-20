@@ -1,0 +1,19 @@
+{
+  "phase": "http_request_transform",
+  "rules": [
+    {
+      "description": "Publications: ignore client-side display parameters at the origin and in cache",
+      "expression": "(http.host eq \"cdn.steamfield.io\" and http.request.uri.query ne \"\")",
+      "action": "rewrite",
+      "action_parameters": { "uri": { "query": { "value": "" } } }
+    },
+    {
+      "description": "Publications: a chart or version directory serves its index.html, since R2 has no index document",
+      "expression": "(http.host eq \"cdn.steamfield.io\" and starts_with(http.request.uri.path, \"/c/\") and ends_with(http.request.uri.path, \"/\"))",
+      "action": "rewrite",
+      "action_parameters": {
+        "uri": { "path": { "expression": "concat(http.request.uri.path, \"index.html\")" } }
+      }
+    }
+  ]
+}

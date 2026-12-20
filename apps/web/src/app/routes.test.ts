@@ -3,6 +3,8 @@ import { chartPath } from '@openstudio/library/chart-link';
 import { recordFor } from '@openstudio/library/chart-record';
 import { describe, expect, it } from 'vitest';
 import {
+  ADMIN_TAB_LABELS,
+  ADMIN_TABS,
   type AppRoute,
   chartHash,
   DEFAULT_ROUTE,
@@ -42,6 +44,8 @@ const routes: [string, AppRoute][] = [
   ],
   ['#/specimen', { name: 'specimen' }],
   ['#/admin/members', { name: 'admin', tab: 'members' }],
+  ['#/admin/published', { name: 'admin', tab: 'published' }],
+  ['#/admin/sign-in', { name: 'admin', tab: 'sign-in' }],
   ['#/admin/assistant', { name: 'admin', tab: 'assistant' }],
   ['#/admin/system', { name: 'admin', tab: 'system' }],
   ['#/data', { name: 'legacy', route: { name: 'data' } }],
@@ -177,6 +181,16 @@ describe('routes', () => {
     `#/chart/${'x'.repeat(65)}/data`,
   ])('opens the library for "%s"', (hash) => {
     expect(parseAppRoute(hash)).toEqual({ name: 'library' });
+  });
+
+  it('names the admin tabs in display order', () => {
+    expect(ADMIN_TABS.map((tab) => ADMIN_TAB_LABELS[tab])).toEqual([
+      'Members',
+      'Published',
+      'Sign-in',
+      'Assistant',
+      'System',
+    ]);
   });
 
   it('opens Visualize on the last tab and the other steps without one', () => {

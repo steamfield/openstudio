@@ -1,6 +1,7 @@
 /** Host, credential, CSRF and response-header rules for local and public editors. */
 import type { MiddlewareHandler } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
+import { backupAuthorization, routedByOrigin } from './origin';
 import { apiPath, HEALTH_PATH, mcpPath, studioPath } from './paths';
 import type { Site } from './public-url';
 import type { AppEnv } from './router';
@@ -22,8 +23,8 @@ function escapeHtml(text: string): string {
 }
 
 /** Accepts loopback or the configured public Host, then canonicalizes the transport. */
-export function hostGuard(site?: Site): MiddlewareHandler {
-  if (site) return publicHostGuard(site);
+export function hostGuard(site?: Site, backupKey?: string): MiddlewareHandler<AppEnv> {
+  if (site) return publicHostGuard(site, backupKey);
   return async (c, next) => {
     const match = loopbackHost(c.req.header('host'));
     if (!match) return c.body(null, 421);
@@ -38,8 +39,15 @@ export function hostGuard(site?: Site): MiddlewareHandler {
   };
 }
 
-function publicHostGuard(site: Site): MiddlewareHandler {
+function publicHostGuard(site: Site, backupKey?: string): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
+    if (
+      site.originSecret &&
+      c.req.path !== HEALTH_PATH &&
+      !routedByOrigin(c, site) &&
+      backupAuthorization(c, backupKey) !== 'valid'
+    )
+      return c.body(null, 403);
     const host = c.req.header('host');
     if (!loopbackHost(host) && host?.toLowerCase() !== site.host.toLowerCase())
       return c.html(

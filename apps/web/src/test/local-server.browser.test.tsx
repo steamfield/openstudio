@@ -301,3 +301,17 @@ it('shows the Meter specimen at empty, partial and full shares', async () => {
     await expect.element(studio.getByText(`${value}% used`, { exact: true })).toBeVisible();
   }
 });
+
+it('an editor on the demo can fetch its account session without reading a server page', async () => {
+  const server = await accountsServer({ env: { OPENSTUDIO_EDITOR_PATH: '/app/' } });
+  const response = await server.request('/me');
+  expect(await response.json()).toMatchObject({
+    name: 'Ada',
+    email: 'ada@example.org',
+    role: 'admin',
+    workspace: 'Metro Desk',
+    csrf: server.token,
+    version: server.version,
+  });
+  expect(response.headers.get('cache-control')).toContain('no-store');
+});

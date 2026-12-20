@@ -17,6 +17,7 @@ import {
 } from '@openstudio/core/theme/files';
 import { parseTheme, ThemeFormatError } from '@openstudio/core/theme/parse';
 import type { StudioTheme } from '@openstudio/core/theme/types';
+import { type UploadedFace, uploadedFaces } from '@openstudio/library/published-fonts';
 import {
   StaleThemeError,
   ThemeAssetMissingError,
@@ -389,78 +390,33 @@ export async function exportThemeFile(
     bytes: new TextEncoder().encode(JSON.stringify({ ...theme, fonts }, null, 2)),
   };
 }
-export interface ThemeAssetFont {
-  family: string;
-  weight: string;
-  style: 'normal' | 'italic';
-  bytes: Uint8Array;
-}
+/** An uploaded face with its file; the same shape the server publishes. */
+export type ThemeAssetFont = UploadedFace;
 export interface ThemeAssets {
   fonts: ThemeAssetFont[];
   missingFamilies: string[];
 }
-/** Finding 18: for each themeFamilies(spec.theme) not in RESERVED_UPLOAD_FAMILIES, every face of that family from one stored ok theme
- * (the ref'd theme first, then the latest updatedAt), so a theme's own faces replace a bundled family of the same name.
- * Unresolved families go to missingFamilies, except bundled ones, which fall back to the bundled face. Never rejects: on a store failure, one console.error and no fonts. */
+/** Finding 18: the stored faces for each family the chart's theme names, through the shared
+ * `uploadedFaces` with this editor's reserved and bundled families. Unresolved families go to
+ * missingFamilies, except bundled ones, which fall back to the bundled face. Never rejects: on a
+ * store failure, one console.error and no fonts. */
 export async function themeAssets(store: ThemeStore, project: StudioProject): Promise<ThemeAssets> {
-  const reserved = new Set(RESERVED_UPLOAD_FAMILIES.map((family) => family.toLowerCase()));
-  const bundled = new Set(BUNDLED_CHART_FAMILIES.map((family) => family.toLowerCase()));
-  const families = themeFamilies(project.spec.theme).filter(
-    (family) => !reserved.has(family.toLowerCase()),
-  );
-  if (!families.length) return { fonts: [], missingFamilies: [] };
   try {
-    const records = (await store.list())
-      .filter(({ meta }) => meta.status === 'ok')
-      .sort((a, b) => {
-        const ref = project.theme?.ref?.id;
-        return (
-          Number(b.meta.id === ref) - Number(a.meta.id === ref) ||
-          b.meta.updatedAt - a.meta.updatedAt ||
-          a.meta.id.localeCompare(b.meta.id)
-        );
-      });
-    const themes = records.flatMap(({ meta, body }) => {
-      try {
-        return [parseTheme(JSON.parse(body))];
-      } catch (cause) {
-        warnUnreadable(meta.id, 'damaged', cause);
-        return [];
-      }
+    const found = await uploadedFaces(store, project, {
+      reserved: RESERVED_UPLOAD_FAMILIES,
+      bundled: BUNDLED_CHART_FAMILIES,
     });
-    const fonts: ThemeAssetFont[] = [];
-    const missingFamilies: string[] = [];
-    for (const family of families) {
-      let resolved = false;
-      for (const theme of themes) {
-        const faces = theme.fonts.filter(
-          (font) => font.family.toLowerCase() === family.toLowerCase(),
-        );
-        if (!faces.length) continue;
-        const files = await Promise.all(faces.map((font) => store.getAsset(font.assetId)));
-        if (files.some((file) => file === null)) continue;
-        const loaded = await Promise.all(
-          faces.map(async (font, index) => {
-            const file = files[index];
-            if (!file) throw new ThemeAssetMissingError([font.assetId]);
-            return {
-              family: font.family,
-              weight: font.weight,
-              style: font.style,
-              bytes: new Uint8Array(await file.arrayBuffer()),
-            };
-          }),
-        );
-        fonts.push(...loaded);
-        resolved = true;
-        break;
-      }
-      if (!resolved && !bundled.has(family.toLowerCase())) missingFamilies.push(family);
-    }
-    return { fonts, missingFamilies };
+    for (const { id, cause } of found.damagedThemes) warnUnreadable(id, 'damaged', cause);
+    return { fonts: found.fonts, missingFamilies: found.missingFamilies };
   } catch (cause) {
     console.error('This browser could not load theme fonts.', cause);
-    return { fonts: [], missingFamilies: families };
+    const reserved = new Set(RESERVED_UPLOAD_FAMILIES.map((family) => family.toLowerCase()));
+    return {
+      fonts: [],
+      missingFamilies: themeFamilies(project.spec.theme).filter(
+        (family) => !reserved.has(family.toLowerCase()),
+      ),
+    };
   }
 }
 /** Live ok charts per themeId. */

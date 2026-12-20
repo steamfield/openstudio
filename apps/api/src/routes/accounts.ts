@@ -23,6 +23,8 @@ const profile = z
     email: z.string(),
     role: z.enum(['admin', 'member']),
     workspace: z.string().nullable(),
+    csrf: z.string().optional(),
+    version: z.string().optional(),
   })
   .openapi('AccountProfile');
 const tokenInfo = z
@@ -135,9 +137,9 @@ const deleteToken = createRoute({
  * Builds account endpoints; the accounts guard supplies the request member.
  * @throws Typed account, input and not-found refusals, or database and authentication failures.
  */
-export function accountRoutes(deps: AccountsDeps) {
+export function accountRoutes(deps: AccountsDeps, version: string) {
   const router = createRouter();
-  router.route('/', profileRoutes(deps));
+  router.route('/', profileRoutes(deps, version));
   router.route('/', passwordRoutes(deps));
   router.route('/', tokenRoutes(deps));
   return router;
@@ -146,11 +148,16 @@ export function accountRoutes(deps: AccountsDeps) {
 /** Builds current-profile reads and renames.
  * @throws Typed account refusals or database and authentication failures.
  */
-function profileRoutes(deps: AccountsDeps) {
+function profileRoutes(deps: AccountsDeps, version: string) {
   const router = createRouter();
-  router.openapi(get, (c) =>
-    c.json({ ...currentMember(deps, c.get('member')?.id), workspace: workspaceName(deps.db) }, 200),
-  );
+  router.openapi(get, (c) => {
+    c.header('Cache-Control', 'private, no-store');
+    const demo = deps.site.editorPath ? { csrf: c.get('session')?.csrf, version } : {};
+    return c.json(
+      { ...currentMember(deps, c.get('member')?.id), workspace: workspaceName(deps.db), ...demo },
+      200,
+    );
+  });
   router.openapi(rename, (c) => {
     const member = currentMember(deps, c.get('member')?.id);
     return c.json(

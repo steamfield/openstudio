@@ -21,6 +21,8 @@ interface StudioOptions {
   hash?: string;
   project?: StudioProject;
   empty?: boolean;
+  /** Change the page or server between seeding browser data and opening the app. */
+  beforeMount?: () => void | Promise<void>;
   charts?: StudioProject[];
   themes?: {
     stored?: StudioTheme[];
@@ -57,6 +59,7 @@ export async function renderStudio({
   store: storeMode,
   hash,
   empty = false,
+  beforeMount,
   // Existing-library tests start with one chart unless a first-run journey asks for none.
   project = newProject(structuredClone(revenueSpec)),
   charts = [],
@@ -106,6 +109,7 @@ export async function renderStudio({
   if (window.innerWidth !== viewport.width || window.innerHeight !== viewport.height)
     await page.viewport(viewport.width, viewport.height);
 
+  await beforeMount?.();
   const studio = await render(<App />);
   await waitForMountedApp(studio);
   await document.fonts.ready;

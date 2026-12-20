@@ -86,7 +86,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | Folder | Covers |
 | --- | --- |
 | `apps/web/src/accounts` | The accounts API client, the signed-in account hook and the accounts server's sessions and proxy isolation. |
-| `apps/web/src/admin` | Member and invite administration. |
+| `apps/web/src/admin` | Members, invitations, access requests, organization sign-in and publication controls. |
 | `apps/web/src/admin/assistant/settings` | Admin assistant settings: catalogs, keys, model allowances, policy refusals. |
 | `apps/web/src/admin/assistant/usage` | Assistant usage views, limits and refusals. |
 | `apps/web/src/admin/system` | The system admin screen: storage sizes, backup refresh and refusals. |
@@ -100,11 +100,12 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/web/src/editor/state` | The editor reducer (Node): document, UI and saving, assistant, per-chart reset, personal size persistence, boundaries attached, selectors and source data. |
 | `apps/web/src/library` | The library and new-chart screens, project filing, search and filters, selection, Trash, the quick switcher, backup of projects and themes, OpenData snapshot review, import links, public titles, same-title copies, thumbnails, notices and locked charts. |
 | `apps/web/src/library/account-menu` | The account menu: password, tokens and assistant usage. |
+| `apps/web/src/library/publication` | Library publication status and the unpublish-before-delete guard. |
 | `apps/web/src/opendata` | The OpenData client and host tools (Node, `client-*`, `tools-*`), Find public data (`find-data-screen-*`, `find-data-search-*`), connecting and sandbox links. |
 | `apps/web/src/steps` | The shared text field and field options used by every step. |
 | `apps/web/src/steps/data` | The Data step: import dialog, xlsx, paste, the grid, columns, the recipe and its wording, filters, stacking, cell errors, refusals and waiting controls. |
 | `apps/web/src/steps/data/grid` | Grid selection. |
-| `apps/web/src/steps/publish` | The Publish step: Embed (`EmbedSection*`), Image (`ImageSection*`), Get the data, checks and alt text, export errors, uploaded fonts and fixing with the assistant. |
+| `apps/web/src/steps/publish` | The Publish step: hosted publication, corrections, reader links, takedowns, Embed (`EmbedSection*`), Image (`ImageSection*`), Get the data, checks and alt text, export errors, uploaded fonts and fixing with the assistant. |
 | `apps/web/src/steps/visualize/annotate` | The Annotate tab: notes, placement tools, tooltips, text and source. |
 | `apps/web/src/steps/visualize` | Switching Visualize tabs after scrolling the inspector. |
 | `apps/web/src/steps/visualize/chart-type` | The Chart type tab: the gallery, Columns and Values, the geography picker, uploaded boundaries and the symbol-map picker. |
@@ -124,13 +125,13 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | Folder | Covers |
 | --- | --- |
 | `apps/api/src` | Error and logging helpers beside their source. |
-| `apps/api/tests/accounts` | Accounts mode's clock through server startup, purge, backups and MCP, streams, stream pruning and the shared fixture. |
+| `apps/api/tests/accounts` | Publication rendering, disk and S3 storage, cache purge and recovery, SMTP delivery and accounts mode's clock through server startup, purge, backups and MCP, streams, stream pruning and the shared fixture. |
 | `apps/api/tests/accounts/attribution` | Attributed chart writes: authors, the attributed store, assistant records, events, maps, pruning and purge races. |
-| `apps/api/tests/accounts/config` | Accounts configuration: the database, start lines and the process. |
+| `apps/api/tests/accounts/config` | Accounts configuration: SMTP, OpenID Connect, the database, start lines and the process. |
 | `apps/api/tests/accounts/identity` | Users, sessions, setup, password rules, backoff and input checks. |
 | `apps/api/tests/accounts/links` | Invite links, invite revocation and agent tokens. |
 | `apps/api/tests/accounts/member-scope` | What a member's MCP tools can reach. |
-| `apps/api/tests/accounts/mode` | The server in accounts mode: charts, events, the guard, routes, pages, OpenAPI, MCP links, sign-out and logging. |
+| `apps/api/tests/accounts/mode` | The server in accounts mode: charts, publishing, public reader headers, events, the guard, routes, pages, OpenAPI, MCP links, sign-out and logging. |
 | `apps/api/tests/assistant-proxy` | The assistant proxy's keyring and usage week. |
 | `apps/api/tests/assistant-proxy/settings` | Proxy settings: access, catalogs, keys, limits, policy, requests and validation. |
 | `apps/api/tests/assistant-proxy/turn` | A proxied turn: streams, lifecycle, concurrency, refusals, error logging, usage limits and reports. |
@@ -150,7 +151,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/api/tests/local-mode` | Local mode: guards, assets, the dev proxy and the token flag. |
 | `apps/api/tests/logs` | Log files: requests, rotation and arguments. |
 | `apps/api/tests/mcp` | The MCP server: chart tools (`chart-tools-*`), pinned chart copies (`duplicate-chart-*`), change tools, maps (`map-*`, `uploaded-*`), rendering, transport, guards, budgets and protocol versions. |
-| `apps/api/tests/pages` | The server-rendered pages: sign-in, setup, invite, reset, fonts and styles. |
+| `apps/api/tests/pages` | The server-rendered pages: password and organization sign-in with a local identity provider, setup, invite, reset, demo access requests, fonts and styles. |
 | `apps/api/tests/presence` | Who has a chart open: the route, member scope and the presence list. |
 | `apps/api/tests/public-mode` | Public mode: config, startup, sign-in and rate limits. |
 | `apps/api/tests/release` | The packed npm package and binaries (outside the gate, `bun run test:release`). |
@@ -223,5 +224,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | Folder | Covers |
 | --- | --- |
 | `e2e` | Playwright against the built editor: journeys and browser boundaries (accounts, assistant, backup, embed, library, local mode, maps, themes, two tabs, uploads). Helpers in `e2e/support`. |
+| `deploy/edge` | The optional demo router, including missing secrets and origin forwarding. |
+| `deploy/publishing` | A real S3-compatible service on loopback, through the storage contract and server lifecycle. |
 | `scripts` | The deploy assembly, the Vitest duration sequencer, the timing report and this layout check. |
 | `.claude/hooks` | The guard that asks before a branch switch in the primary checkout. |

@@ -1,0 +1,58 @@
+import { HttpResponse, http } from 'msw';
+/** The accounts library's Status column: Draft, Published and Unpublished changes. */
+import { expect, test } from 'vitest';
+import { SAMPLE_TITLE } from '../../test/document-menu';
+import { accountsServer } from '../../test/local-server';
+import { network } from '../../test/network/browser';
+import { renderStudio } from '../../test/studio';
+import { editChart, savePublished } from './publication.test-support';
+
+test('the library tells a draft, a published chart and one with unpublished changes apart', async () => {
+  const server = await accountsServer({ as: 'member' });
+  await savePublished(server, 'rents', 'Household rents');
+  const revision = await savePublished(server, 'wages', 'Weekly wages');
+  await editChart(server, 'wages', revision, 'Weekly wages, revised');
+  const studio = await renderStudio({ hash: '#/' });
+  const list = studio.getByRole('list', { name: 'Charts' });
+  const row = (title: string) => list.getByRole('listitem').filter({ hasText: title });
+  await expect
+    .element(row('Household rents').getByText('Published', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(row('Weekly wages, revised').getByText('Unpublished changes', { exact: true }))
+    .toBeVisible();
+  await expect.element(row(SAMPLE_TITLE).getByText('Draft', { exact: true })).toBeVisible();
+  await expect
+    .element(row('Household rents').getByText('Unpublished changes'))
+    .not.toBeInTheDocument();
+  await expect
+    .element(row('Weekly wages, revised').getByText('Published', { exact: true }))
+    .not.toBeInTheDocument();
+});
+
+test('an edit to a published chart turns Published into Unpublished changes', async () => {
+  const server = await accountsServer({ as: 'member' });
+  const revision = await savePublished(server, 'rents', 'Household rents');
+  const studio = await renderStudio({ hash: '#/' });
+  const list = studio.getByRole('list', { name: 'Charts' });
+  const published = list.getByRole('listitem').filter({ hasText: 'Household rents' });
+  await expect.element(published.getByText('Published', { exact: true })).toBeVisible();
+  await editChart(server, 'rents', revision, 'Household rents, revised');
+  // Another tab's save reaches this library through the Library button's reload of the list.
+  await studio.getByRole('link', { name: 'Created by me' }).click();
+  const changed = list.getByRole('listitem').filter({ hasText: 'Household rents, revised' });
+  await expect.element(changed.getByText('Unpublished changes', { exact: true })).toBeVisible();
+});
+
+test('a failed change check does not claim that local changes are published', async () => {
+  const server = await accountsServer();
+  await savePublished(server, 'rents', 'Household rents');
+  network.use(
+    http.get('/_studio/v1/charts/rents/publish', () => HttpResponse.json({}, { status: 503 })),
+  );
+  const studio = await renderStudio({ hash: '#/' });
+  const row = studio.getByRole('listitem').filter({ hasText: 'Household rents' });
+  await expect
+    .element(row.getByText('Published, changes not checked', { exact: true }))
+    .toBeVisible();
+});

@@ -177,3 +177,22 @@ describe('assembleDeploy', () => {
     expect(readTree(siteDist)).toEqual(siteWithApp);
   });
 });
+
+test('only an opt-in demo build marks the static editor for account discovery', () => {
+  writeTree(siteDist, SITE_BUILD);
+  const original = '<html><head><title>OpenStudio</title></head><body></body></html>';
+  writeTree(webDist, { ...EDITOR_BUILD, 'index.html': original });
+  assembleDeploy({ siteDist, webDist, demo: true });
+  expect(readTree(siteDist)['app/index.html']).toBe(
+    '<html><head><title>OpenStudio</title><meta name="openstudio-demo" content="/app/"></head><body></body></html>',
+  );
+  expect(readTree(webDist)['index.html']).toBe(original);
+  expect(readTree(siteDist)['index.html']).toBe(SITE_BUILD['index.html']);
+});
+
+test('an opted-in editor needs a head for the demo setting', () => {
+  writeTree(siteDist, SITE_BUILD);
+  writeTree(webDist, EDITOR_BUILD);
+  expect(() => assembleDeploy({ siteDist, webDist, demo: true })).toThrow(AssembleDeployError);
+  expect(readTree(siteDist)).toEqual(SITE_BUILD);
+});

@@ -1,12 +1,14 @@
 /** Guards accounts requests with setup state, browser sessions and agent tokens. */
-import { createHash, timingSafeEqual } from 'node:crypto';
+
 import type { Context, MiddlewareHandler } from 'hono';
 import { AppError } from '../errors';
+import { backupAuthorization } from '../origin';
 import { HEALTH_PATH, mcpPath, studioPath } from '../paths';
 import type { AppEnv } from '../router';
 import { resolveAgentToken } from './agent-tokens';
 import { sessionCookieName } from './auth';
 import type { AccountsDeps } from './deps';
+import { CALLBACK_PATH } from './oidc/settings';
 import { needsSetup } from './setup';
 
 /** Builds the accounts guard.
@@ -24,33 +26,17 @@ export function accountsGuard(deps: AccountsDeps): MiddlewareHandler<AppEnv> {
     if (needsSetup(deps.db)) {
       return beforeSetup(c, next);
     }
-    if (backupRequest(deps, c)) return next();
+    const backup = backupAuthorization(c, deps.backupKey);
+    if (backup === 'invalid') throw new AppError('signed_out');
+    if (backup === 'valid') {
+      c.set('backupKey', true);
+      return next();
+    }
     if (path === '/setup') return c.redirect('/sign-in', 303);
-    if (publicPage(path, c.req.method)) return next();
+    if (publicPage(path, c.req.method, Boolean(deps.site.editorPath))) return next();
     if (mcpPath(path)) return agentRequest(deps, c, next);
     return browserRequest(deps, c, next);
   };
-}
-
-/** Authenticates a bearer only on the live snapshot endpoint.
- * @throws {AppError} When that endpoint receives an invalid bearer.
- */
-function backupRequest(deps: AccountsDeps, c: Context<AppEnv>): boolean {
-  if (c.req.path !== '/_studio/v1/backups' || c.req.method !== 'POST') return false;
-  const authorization = c.req.header('authorization');
-  if (!authorization || !/^Bearer(?:\s|$)/i.test(authorization)) return false;
-  const bearer = authorization.match(/^Bearer (\S+)$/i)?.[1];
-  if (
-    !deps.backupKey ||
-    !bearer ||
-    !timingSafeEqual(
-      createHash('sha256').update(deps.backupKey).digest(),
-      createHash('sha256').update(bearer).digest(),
-    )
-  )
-    throw new AppError('signed_out');
-  c.set('backupKey', true);
-  return true;
 }
 
 /** Resolves one unambiguous browser session and checks writes before entering the routes.
@@ -96,10 +82,13 @@ function agentRequest(deps: AccountsDeps, c: Context<AppEnv>, next: () => Promis
   return next();
 }
 
-/** Identifies account pages that do not require a browser session. */
-function publicPage(path: string, method: string): boolean {
+/** Identifies account pages that do not require a browser session; before setup none are. */
+function publicPage(path: string, method: string, demo: boolean): boolean {
+  if (demo && (path === '/request-access' || /^\/request\/[^/]+$/.test(path))) return true;
   return (
     path === '/sign-in' ||
+    path === '/sign-in/oidc' ||
+    path === CALLBACK_PATH ||
     path.startsWith('/invite/') ||
     path.startsWith('/reset/') ||
     (method === 'GET' && path.startsWith('/_pages/fonts/'))

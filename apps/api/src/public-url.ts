@@ -13,6 +13,9 @@ export interface PublicSite {
 /** A public site plus whether to believe a reverse proxy's forwarded headers. */
 export interface Site extends PublicSite {
   trustProxy: boolean;
+  /** Present only on the public demo, whose static editor lives outside the server. */
+  editorPath?: '/app/';
+  originSecret?: string;
 }
 
 /** A public URL that isn't a bare http or https origin. */

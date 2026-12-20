@@ -1,0 +1,15 @@
+{
+  "phase": "http_request_cache_settings",
+  "rules": [
+    {
+      "description": "Publications: cache every object, by the bucket's Cache-Control",
+      "expression": "(http.host eq \"cdn.steamfield.io\")",
+      "action": "set_cache_settings",
+      "action_parameters": {
+        "cache": true,
+        "edge_ttl": { "mode": "respect_origin" },
+        "browser_ttl": { "mode": "respect_origin" }
+      }
+    }
+  ]
+}

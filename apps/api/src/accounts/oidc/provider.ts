@@ -1,0 +1,202 @@
+/**
+ * Talks to the operator's OpenID Connect provider through openid-client: discovery on first use,
+ * the authorization URL with PKCE, state and nonce, and the code exchange whose ID token must be
+ * signed by the provider's keys, issued by the configured issuer and addressed to this client.
+ * Plain HTTP is allowed only for a loopback issuer, and then only to that issuer's own origin.
+ */
+import * as client from 'openid-client';
+import type { OidcSettings } from './settings';
+
+/** Seconds allowed for each request to the provider, discovery included. */
+export const PROVIDER_TIMEOUT_SECONDS = 5;
+
+/** The provider could not be reached or described itself unusably. */
+export class OidcUnavailableError extends Error {
+  constructor(options: { cause: unknown }) {
+    super('The identity provider is unavailable.', options);
+    this.name = 'OidcUnavailableError';
+  }
+}
+
+/** The provider's answer failed a protocol or token check. */
+export class OidcRejectedError extends Error {
+  constructor(options: { cause: unknown }) {
+    super('The identity provider response was rejected.', options);
+    this.name = 'OidcRejectedError';
+  }
+}
+
+/** What a verified ID token says about the person. */
+export interface VerifiedIdentity {
+  issuer: string;
+  subject: string;
+  /** Present only when the token carries a string email. */
+  email: string | null;
+  /** True only when the token's `email_verified` claim is exactly `true`. */
+  emailVerified: boolean;
+}
+
+/** Values the browser's attempt holds and the callback must match. */
+export interface AttemptChecks {
+  state: string;
+  nonce: string;
+  codeVerifier: string;
+}
+
+/** One provider registration, discovered on first use and then reused. */
+export interface OidcProvider {
+  /**
+   * Builds the URL that sends the browser to the provider.
+   * @throws {OidcUnavailableError} When discovery fails or the endpoint is not allowed.
+   */
+  authorizationUrl(redirectUri: string, checks: AttemptChecks): Promise<URL>;
+  /**
+   * Exchanges the callback's code and verifies the ID token.
+   * @throws {OidcUnavailableError} When the provider cannot be reached in time.
+   * @throws {OidcRejectedError} When the response or token fails any check.
+   */
+  verify(callbackUrl: URL, checks: AttemptChecks): Promise<VerifiedIdentity>;
+}
+
+/** Creates the provider client for `settings`, without contacting the provider yet. */
+export function createOidcProvider(settings: OidcSettings): OidcProvider {
+  let discovered: Promise<client.Configuration> | null = null;
+  const configuration = () => {
+    discovered ??= discover(settings).catch((error: unknown) => {
+      discovered = null;
+      throw new OidcUnavailableError({ cause: error });
+    });
+    return discovered;
+  };
+  return {
+    async authorizationUrl(redirectUri, checks) {
+      const config = await configuration();
+      return client.buildAuthorizationUrl(config, {
+        redirect_uri: redirectUri,
+        scope: 'openid email',
+        response_type: 'code',
+        state: checks.state,
+        nonce: checks.nonce,
+        code_challenge: await client.calculatePKCECodeChallenge(checks.codeVerifier),
+        code_challenge_method: 'S256',
+      });
+    },
+    async verify(callbackUrl, checks) {
+      const config = await configuration();
+      const tokens = await exchange(config, callbackUrl, checks);
+      return identityOf(tokens.claims());
+    },
+  };
+}
+
+/**
+ * Fetches the provider's metadata with signature checks on and outbound URLs restricted.
+ * @throws Network, timeout and metadata errors from openid-client, or {@link InsecureUrlError}.
+ */
+async function discover(settings: OidcSettings): Promise<client.Configuration> {
+  const issuer = new URL(settings.issuer);
+  const insecure = issuer.protocol === 'http:' && isLoopback(issuer.hostname);
+  const execute = [client.enableNonRepudiationChecks];
+  if (insecure) execute.push(client.allowInsecureRequests);
+  const config = await client.discovery(
+    issuer,
+    settings.clientId,
+    settings.clientSecret,
+    undefined,
+    {
+      execute,
+      timeout: PROVIDER_TIMEOUT_SECONDS,
+      [client.customFetch]: (url, options) => {
+        assertAllowed(new URL(url), issuer);
+        return fetch(url, options as RequestInit);
+      },
+    },
+  );
+  const authorization = config.serverMetadata().authorization_endpoint;
+  if (!authorization) throw new InsecureUrlError('no authorization endpoint');
+  assertAllowed(new URL(authorization), issuer);
+  return config;
+}
+
+/**
+ * Runs the code grant, sorting failures into unreachable and rejected.
+ * @throws {OidcUnavailableError} When the request fails to complete.
+ * @throws {OidcRejectedError} When openid-client refuses the response.
+ */
+async function exchange(config: client.Configuration, callbackUrl: URL, checks: AttemptChecks) {
+  try {
+    return await client.authorizationCodeGrant(config, callbackUrl, {
+      pkceCodeVerifier: checks.codeVerifier,
+      expectedState: checks.state,
+      expectedNonce: checks.nonce,
+      idTokenExpected: true,
+    });
+  } catch (error) {
+    if (isTransportFailure(error)) throw new OidcUnavailableError({ cause: error });
+    if (isProtocolFailure(error)) throw new OidcRejectedError({ cause: error });
+    throw error;
+  }
+}
+
+/**
+ * Projects the ID token claims the sign-in uses.
+ * @throws {OidcRejectedError} When the grant returned no ID token.
+ */
+function identityOf(claims: client.IDToken | undefined): VerifiedIdentity {
+  if (!claims) throw new OidcRejectedError({ cause: new Error('no ID token') });
+  return {
+    issuer: claims.iss,
+    subject: claims.sub,
+    email: typeof claims.email === 'string' ? claims.email : null,
+    emailVerified: claims.email_verified === true,
+  };
+}
+
+/** A provider URL that this server will not contact or send a browser to. */
+class InsecureUrlError extends Error {
+  constructor(detail: string) {
+    super(`Refused a provider URL: ${detail}.`);
+    this.name = 'InsecureUrlError';
+  }
+}
+
+/**
+ * Allows HTTPS anywhere and plain HTTP only on a loopback issuer's own origin.
+ * @throws {InsecureUrlError} For any other URL.
+ */
+function assertAllowed(url: URL, issuer: URL): void {
+  if (url.protocol === 'https:') return;
+  if (url.protocol === 'http:' && issuer.protocol === 'http:' && url.origin === issuer.origin)
+    return;
+  throw new InsecureUrlError(`${url.protocol} ${url.host}`);
+}
+
+/** The loopback names the command line accepts for a development issuer. */
+function isLoopback(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '127.0.0.1';
+}
+
+/**
+ * A failed or timed-out request, or a refused outbound URL. openid-client passes fetch's
+ * TypeError through, reports timeouts as coded ClientErrors and wraps anything else, such as
+ * our refusal from `customFetch`, in a ClientError whose cause is the original.
+ */
+function isTransportFailure(error: unknown): boolean {
+  if (error instanceof TypeError) return true;
+  if (!(error instanceof client.ClientError)) return false;
+  return (
+    error.code === 'OAUTH_TIMEOUT' ||
+    error.code === 'OAUTH_ABORT' ||
+    error.cause instanceof InsecureUrlError
+  );
+}
+
+/** An error openid-client raises for a response that fails its checks. */
+function isProtocolFailure(error: unknown): boolean {
+  return (
+    error instanceof client.ClientError ||
+    error instanceof client.ResponseBodyError ||
+    error instanceof client.AuthorizationResponseError ||
+    error instanceof client.WWWAuthenticateChallengeError
+  );
+}

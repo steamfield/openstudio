@@ -13,7 +13,7 @@
     "build:deploy": "STUDIO_CSP_SCRIPT_SRC=https://studio.steamfield.io/app/ VITE_STUDIO_SITE_URL=/ bun run --cwd apps/web build && bun run --cwd apps/site build && bun scripts/assemble-deploy.ts",
     "preview": "bun run --cwd apps/web preview",
     "typecheck": "tsc --noEmit && tsc -p apps/api --noEmit",
-    "lint": "biome check apps packages",
+    "lint": "biome check apps packages deploy",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "docs:captures": "DOCS_CAPTURES=1 playwright test e2e/docs-captures.spec.ts --project studio-desktop",
@@ -24,7 +24,7 @@
     "test:release": "bun test apps/api/tests/release",
     "test:docker": "bun test apps/api/tests/docker",
     "check:site": "bun run --cwd apps/site check",
-    "test:site": "bun test scripts/assemble-deploy.test.ts scripts/vitest-sequencer.test.ts scripts/report-timings.test.ts scripts/test-layout.test.ts && WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe bun run build:deploy && bun run --cwd apps/site e2e && bunx playwright test -c apps/site/playwright.routes.config.ts",
+    "test:site": "bun test deploy/edge/ scripts/assemble-deploy.test.ts scripts/vitest-sequencer.test.ts scripts/report-timings.test.ts scripts/test-layout.test.ts && WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe bun run build:deploy && bun run --cwd apps/site e2e && bunx playwright test -c apps/site/playwright.routes.config.ts",
     "gate": "bun run lint && bun run typecheck && bun run check:site && bun run test && bun run test:server && bun run test:embed-build && bun run test:e2e && bun run test:site"
   },
   "devDependencies": {
@@ -64,6 +64,9 @@
     "packages/*"
   ],
   "catalog": {
+    "nodemailer": "10.6.8",
+    "aws4fetch": "1.0.20",
+    "openid-client": "6.9.1",
     "better-auth": "1.7.30",
     "kysely": "0.29.9",
     "@modelcontextprotocol/server": "2.4.0",

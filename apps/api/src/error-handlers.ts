@@ -1,5 +1,6 @@
 /** Installs the API's shared refusal envelopes and unexpected-failure logging. */
 import type { OpenAPIHono } from '@hono/zod-openapi';
+import { PublishRefusedError } from '@openstudio/library/publishing';
 import { statusFor } from '@openstudio/library/wire';
 import { accountFailure } from './accounts/http-errors';
 import { assistantFailure } from './assistant-proxy/errors';
@@ -18,6 +19,8 @@ export function installErrorHandlers(app: OpenAPIHono<AppEnv>, logger: Logger): 
         c.req.header('If-Match') !== undefined || c.req.header('If-None-Match') !== undefined,
     });
     if (wire) {
+      if (error instanceof PublishRefusedError && error.cause)
+        logger.error({ requestId: c.get('requestId'), reason: error.reason }, 'Publication failed');
       const { status, ...failure } = wire;
       return c.json({ error: { ...failure, requestId: c.get('requestId') } }, status);
     }

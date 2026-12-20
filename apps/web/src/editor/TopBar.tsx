@@ -1,10 +1,13 @@
 /**
- * The editor's top bar, with links between steps and back to the chart library.
+ * The editor's top bar, with links between steps and back to the chart library, and on the
+ * signed-out demo a Sign in link that returns to this chart.
  */
 
 import type { JSX, RefObject } from 'react';
 import { chartHash, STEP_LABELS, STEPS, type Step, stepRoute } from '../app/routes';
+import { useChartStore } from '../app/StoreProvider';
 import { Brand } from '../shared/Brand';
+import { demoEnabled } from '../store/demo-mode';
 import { Badge, Button, Menu } from '../ui';
 import { DocumentMenu } from './DocumentMenu';
 import { useEditor } from './EditorProvider';
@@ -34,6 +37,21 @@ function SaveState(): JSX.Element {
   );
 }
 
+/**
+ * Whether the chart is published, on an accounts server: "Not published" or "Unpublished
+ * changes", and nothing while the live version matches. Plain text, not a live region, so the
+ * save badge stays the bar's one status.
+ */
+function PublicationState(): JSX.Element | null {
+  const { publishing } = useEditor();
+  if (!publishing.badge) return null;
+  return (
+    <Badge tone={publishing.badge === 'Unpublished changes' ? 'warning' : 'neutral'}>
+      {publishing.badge}
+    </Badge>
+  );
+}
+
 /** One step's anchor; Publish carries the failed-check count in its text and name. */
 function StepLink({ step }: { step: Step }): JSX.Element {
   const { chartId, route, state, failedChecks } = useEditor();
@@ -47,6 +65,20 @@ function StepLink({ step }: { step: Step }): JSX.Element {
     >
       {STEP_LABELS[step]}
       {showsChecks && <span className="type-caption">{selectCheckCount(failedChecks)}</span>}
+    </a>
+  );
+}
+
+/** Browser ids have no meaning in the member library. Sign in to its transfer list. */
+function DemoSignIn(): JSX.Element | null {
+  const { location } = useChartStore();
+  if (!demoEnabled() || location.kind === 'server') return null;
+  return (
+    <a
+      href="/sign-in"
+      className="type-body-strong text-ink-2 hover:text-ink hover:underline focus-visible:focus-ring"
+    >
+      Sign in
     </a>
   );
 }
@@ -128,6 +160,7 @@ export function TopBar({
           <DocumentMenu origin={origin} />
         </div>
         <SaveState />
+        <PublicationState />
       </div>
       <nav aria-label="Steps" className="flex gap-6 self-stretch mx-auto">
         {STEPS.map((step) => (
@@ -153,6 +186,7 @@ export function TopBar({
         Inspector
       </Button>
       <ArrangePanelsMenu prefs={prefs} />
+      <DemoSignIn />
     </header>
   );
 }

@@ -18,7 +18,8 @@ import { createChartSession } from '../charts/chart-session';
 import { migrateLegacyDraft } from '../charts/legacy-migration';
 import { indexedStore } from '../test/indexed-store';
 import { LEGACY_DRAFT_KEY, LIBRARY_MARKER_KEY, legacyStorage } from '../test/legacy-storage';
-import { LIBRARY_DB, openStore } from './open-store';
+import { LIBRARY_DB, openBrowserStore, openStore } from './open-store';
+import { openThemeStore } from './open-theme-store';
 
 it('opens the browser library when the page has no server tag', async () => {
   const opened = await openStore(new IDBFactory());
@@ -450,4 +451,17 @@ describe('library startup races and storage failure recovery', () => {
       expect(warn.mock.calls[0]?.[1]).toBe(failure);
     },
   );
+});
+
+it('releases both temporary browser stores when the transfer list closes', async () => {
+  const factory = new IDBFactory();
+  const controller = new AbortController();
+  const options = { signal: controller.signal };
+  const { store } = await openBrowserStore(factory, options);
+  const { themes } = await openThemeStore(factory, options);
+  expect(await store.list()).toEqual([]);
+  expect(await themes.list()).toEqual([]);
+  controller.abort();
+  await expect(store.list()).rejects.toMatchObject({ name: 'StoreUnavailableError' });
+  await expect(themes.list()).rejects.toMatchObject({ name: 'StoreUnavailableError' });
 });

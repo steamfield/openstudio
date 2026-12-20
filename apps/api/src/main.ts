@@ -15,6 +15,7 @@ import {
   openAccountsDatabase,
 } from './accounts/bootstrap';
 import type { AccountsDeps } from './accounts/deps';
+import { createLinkMailer } from './accounts/mail';
 import { type AppOptions, createApp, type OperationsDeps } from './app';
 import type { AssetSource } from './assets';
 import { createAttribution } from './attribution/attribution';
@@ -30,13 +31,19 @@ import { localToken } from './cli/local-token';
 import { NewerDatabaseError } from './db/migrate';
 import type { FileStore } from './file-store/file-store';
 import { type FolderLock, FolderLockedError, takeFolderLock } from './file-store/folder-lock';
+import { diskPublications } from './file-store/publications';
 import { watchCharts } from './file-store/watch';
 import { FONT_FACES } from './fonts';
+import { createServerGeography } from './geography';
 import { openAccountsThemeStore, openLocalStore } from './local-store';
 import { openLogFiles } from './log-files';
 import { createLogger, type Logger } from './logging';
 import { createRenderDeps } from './mcp/render';
 import type { Site } from './public-url';
+import { recoverFiles } from './publish/journal';
+import { withCachePurge } from './publish/purge';
+import { s3Publications } from './publish/s3';
+import { publicationWriter } from './publish/writer';
 import { purgeExpiredCharts } from './retention';
 import { startServer } from './server';
 import { readDiskSpace, storageWarning } from './system';
@@ -127,20 +134,57 @@ function processLogger(logs: Awaited<ReturnType<typeof openLogFiles>>, secrets: 
 /** Loads MCP render dependencies when the selected server mode permits agent access.
  * @throws Filesystem errors when the rendering fonts cannot be read.
  */
-async function localMcp(args: LocalArgs): Promise<AppOptions['mcp']> {
+async function bundledFaces() {
+  return Promise.all(
+    FONT_FACES.map(async (face) => ({
+      ...face,
+      data: await readFile(resolve(import.meta.dirname, face.path)),
+    })),
+  );
+}
+async function localMcp(
+  args: LocalArgs,
+  bundled?: Awaited<ReturnType<typeof bundledFaces>>,
+): Promise<AppOptions['mcp']> {
   if (process.env.OPENSTUDIO_DOCKER === '1' && !args.token && !args.accounts) return undefined;
   return {
     newId: randomUUID,
     origin: mcpOrigin(args),
-    render: createRenderDeps(
-      await Promise.all(
-        FONT_FACES.map(async (face) => ({
-          ...face,
-          data: await readFile(resolve(import.meta.dirname, face.path)),
-        })),
-      ),
-    ),
+    render: createRenderDeps(bundled ?? (await bundledFaces())),
     logArgs: args.logMcpArgs,
+  };
+}
+
+/** Load the shared assets and repair any interrupted publication before accepting traffic. */
+async function localServices(
+  args: LocalArgs,
+  folder: string,
+  accounts: AccountsDeps | undefined,
+  options: Pick<AppOptions, 'assets' | 'themes'> & {
+    logger: Logger;
+    writer: ReturnType<typeof publicationWriter>;
+  },
+) {
+  if (!accounts || !options.themes) return { mcp: await localMcp(args) };
+  const bundled = await bundledFaces();
+  const geography = createServerGeography();
+  const publishing = args.accounts?.publishing;
+  const base = publishing?.bucket?.base ?? `${accounts.site.origin}/p/`;
+  const files = publishing?.bucket ? s3Publications(publishing.bucket) : diskPublications(folder);
+  const storage = withCachePurge(files, base, publishing?.purge);
+  await recoverFiles({ db: accounts.db, storage }, options.logger);
+  const reader = {
+    bundled,
+    geography,
+    assets: options.assets,
+    themes: options.themes,
+    base,
+    reportUrl: publishing?.reportUrl,
+  };
+  return {
+    geography,
+    mcp: await localMcp(args, bundled),
+    publishing: { writer: options.writer, storage, reader, limits: publishing?.limits },
   };
 }
 
@@ -179,7 +223,15 @@ async function main(
     await rm(backupKeyPath(args.folder), { force: true });
     const folder = await realpath(args.folder);
     logs = await openLogFiles(folder, { level: args.logLevel ?? 'info', now: Date.now });
-    const secrets: string[] = args.accounts ? [args.accounts.secret] : [];
+    const secrets = [
+      args.accounts?.secret,
+      args.accounts?.smtp?.auth?.pass,
+      args.accounts?.oidc?.clientSecret,
+      args.accounts?.publishing?.originSecret,
+      args.accounts?.publishing?.bucket?.secretAccessKey,
+      args.accounts?.publishing?.bucket?.accessKeyId,
+      args.accounts?.publishing?.purge?.token,
+    ].filter((value): value is string => Boolean(value));
     const logger = processLogger(logs, secrets);
     failureLogs = logs;
     failureLogger = logger;
@@ -193,7 +245,12 @@ async function main(
     const token = await localToken(args, folder);
     if (token) secrets.push(token);
     const site = args.publicUrl
-      ? { ...args.publicUrl, trustProxy: args.trustProxy === true }
+      ? {
+          ...args.publicUrl,
+          trustProxy: args.trustProxy === true,
+          editorPath: args.accounts?.publishing?.editorPath,
+          originSecret: args.accounts?.publishing?.originSecret,
+        }
       : undefined;
     let accountStart: Parameters<typeof startLines>[0]['accounts'];
     if (args.accounts && site && db) {
@@ -213,6 +270,8 @@ async function main(
         fontDirectory: import.meta.dirname,
         now: runtime.now,
       });
+      accounts.oidc = args.accounts.oidc;
+      accounts.mail = createLinkMailer(args.accounts.smtp, logger);
       accounts.backupKey = randomBytes(32).toString('hex');
       secrets.push(accounts.backupKey);
       accountStart = await accountsStartState(accounts, secrets);
@@ -223,10 +282,19 @@ async function main(
     const assets: AppOptions['assets'] =
       args.devProxy === undefined ? localAssets(embedded) : { devProxy: args.devProxy };
     if ('dir' in assets) await checkAssets(assets.dir);
+    const publications = publicationWriter();
     const app = createApp({
       ...(accounts ? { mode: 'accounts', accounts } : { mode: 'local', now }),
       themes,
-      operations: operationsDependencies(args, { folder, db, store, themes, logger, now }),
+      operations: operationsDependencies(args, {
+        folder,
+        db,
+        store,
+        themes,
+        logger,
+        now,
+        publications,
+      }),
       folder,
       folderLabel: process.env.OPENSTUDIO_FOLDER_LABEL,
       token,
@@ -237,7 +305,12 @@ async function main(
       store,
       logger,
       events: { signal: events.signal },
-      mcp: await localMcp(args),
+      ...(await localServices(args, folder, accounts, {
+        assets,
+        themes,
+        logger,
+        writer: publications,
+      })),
     });
     const activeStore = store;
     const activeLogs = logs;
@@ -383,12 +456,14 @@ function operationsDependencies(
     db,
     store,
     themes,
+    publications,
     logger,
     now,
   }: {
     folder: string;
     db: Database | undefined;
     store: FileStore;
+    publications: ReturnType<typeof publicationWriter>;
     themes: FileThemeStore | undefined;
     logger: Logger;
     now: () => number;
@@ -411,6 +486,7 @@ function operationsDependencies(
           directory,
           db: db ?? null,
           store,
+          publications,
           themes,
           now,
           version: APP_VERSION,

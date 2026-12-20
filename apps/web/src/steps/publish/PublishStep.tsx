@@ -6,6 +6,7 @@ import { Button, type SectionProps } from '../../ui';
 import { ChecksSection } from './ChecksSection';
 import { EmbedSection } from './EmbedSection';
 import { FontNotice } from './FontNotice';
+import { HostedSection } from './HostedSection';
 import { ImageSection } from './ImageSection';
 import { SocialDownload } from './SocialImageControls';
 
@@ -50,6 +51,7 @@ export function PublishStep(): JSX.Element {
           ))}
         </nav>
         <FontNotice />
+        <HostedSection publication={publication} />
         <ImageSection
           footer={footer}
           focusRequest={destination === 'Image' ? focusRequest : undefined}

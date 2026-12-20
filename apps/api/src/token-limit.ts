@@ -1,5 +1,6 @@
 /** Per-client wrong-token budgets shared by the public editor and API. */
 import type { Context } from 'hono';
+import { routedByOrigin } from './origin';
 import type { Site } from './public-url';
 import type { AppEnv } from './router';
 import { tokenDigest } from './token';
@@ -44,6 +45,11 @@ export function createTokenLimit(
 
 /** Uses the nearest forwarded client only when the configured proxy is trusted. */
 export function clientAddress(c: Context<AppEnv>, site: Site | undefined): string {
+  if (site?.originSecret) {
+    const visitor = c.req.header('x-openstudio-client-ip');
+    if (visitor && routedByOrigin(c, site)) return visitor;
+    return c.env?.remoteAddress ?? 'in-process';
+  }
   if (site?.trustProxy) {
     const forwarded = c.req
       .header('x-forwarded-for')

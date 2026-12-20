@@ -19,6 +19,8 @@ The gate is `bun run gate`: lint, typecheck, the site check, all Vitest projects
 
 `rr vitest-ci` reproduces CI’s six shards at two workers on the Linux host. `scripts/vitest-ci-shards.sh` limits V8 old space to 512 MiB per Node process and glibc to two allocation arenas per process. On Linux each shard inherits a CPU affinity of up to three allowed CPUs, so native compiler pools size themselves to its share. The runner deals one CPU per shard on each pass to spread the hybrid host’s low-power cores across shards. The editor and site browser projects also budget 512 MiB of V8 old space per Chromium renderer. Before each browser file, `scripts/vitest-browser-memory-setup.ts` asks Playwright to collect discarded pages: Vitest reuses renderers, and completed editor trees otherwise accumulate until Chromium’s next collection. Tests keep the same workers, isolation, inputs and deadlines.
 
+For a focused Linux retry, keep the runner lock by using `rr run --host prod "bun install --frozen-lockfile && bun run test -- apps/web/src/library/demo-transfer-failures.browser.test.tsx --maxWorkers=2"`. Substitute the affected test path. A test started directly over SSH bypasses scheduling and can overlap another project's browser workers. If the host is busy, wait for the lock or use a local Linux container. A Node heap failure applies to one process. Check which test was running and whether it also fails alone before changing memory limits.
+
 ## Fixtures
 
 Tests that need a table, a chart project or a seeded editor take them from the generator in `packages/core/test/generate/` (Faker, English US) instead of writing literals. Import it by package name, for example `@openstudio/core/test/generate/charts`. There is no barrel file. It has three layers, each built from the one below:
@@ -96,7 +98,7 @@ Bun does not intercept requests through MSW. In `apps/api/tests`, declare each m
 
 Wall-clock timings (the median list time in `apps/web/src/store/capacity.test.ts`, the frame rate in `e2e/data-grid.spec.ts`) depend on the runner, so they report and do not gate, as bundle size does. Tests keep the functional assertions beside them.
 
-Add a Playwright case only when it needs a reload, a second tab, a real download or upload, deployment wiring, or layout measurements such as overflow at a specific viewport. Test editor interactions in Vitest at a laptop viewport. Name the boundary in the migration lane's brief. [Phase 7 plan](../plans/sprint-operations-library.md#phase-7-tests-on-the-trophy-runs-between-phases-2-and-3)
+Add a Playwright case only when it needs a reload, a second tab, a real download or upload, deployment wiring, or layout measurements such as overflow at a specific viewport. Test editor interactions in Vitest at a laptop viewport. Name the boundary in the migration lane's brief. [Phase 7 plan](../plans/archive/sprint-operations-library.md#phase-7-tests-on-the-trophy-runs-between-phases-2-and-3)
 
 - `studio.spec.ts` keeps the import, correction, recommendation, edit, undo, reload and export journey and map PNG export. Invalid imports live in `import-dialog.browser.test.tsx`.
 - `library.spec.ts` covers chart reloads, migration (including a damaged legacy recovery), Delete and Undo across reload.
@@ -112,3 +114,10 @@ Add a Playwright case only when it needs a reload, a second tab, a real download
 - `theme-files.spec.ts` keeps the SVG download measured in a font-free page. Backup themes/default and both restored font files live in `backup-themes.browser.test.tsx`.
 
 Set `STUDIO_TEST_PORT` to an unused port when running Playwright. `studio-desktop` runs the existing static-build cases in Chromium. `bunx playwright test --project local-desktop` runs `local-mode.spec.ts`, `accounts.spec.ts`, `account-pages.spec.ts`, `account-menu.spec.ts`, `backup.spec.ts`, `two-tabs.spec.ts`, and only the import/correction/reload/export journey tagged `@local-store` in `studio.spec.ts` against a fresh local server per test. `library.spec.ts` stays out because it covers IndexedDB migration and storage; `embed.spec.ts` covers the static embed files, served identically in local mode. Global setup builds editor assets once into a run-owned temporary folder, builds the server bundle once into its `server/main.js`, and removes the temporary folder at teardown. The paths reach workers through `OPENSTUDIO_TEST_ASSETS` and `OPENSTUDIO_TEST_SERVER`. The fixture in `e2e/support/local.ts` starts that run-owned server bundle with `bun <entry> local …`, supplies `baseURL`, passes that assets folder through `OPENSTUDIO_ASSETS`, and stops the server and removes its chart folder in a finalizer. It writes neither `apps/api/dist` nor the static server's `apps/web/dist`. Selecting only this project does not start the static web server. Both projects also run with `STUDIO_TEST_BASE_PATH=/openstudio/`; local mode serves at its root and ignores that static deployment prefix. The HTTP helpers read the page's server token when present; `backdateLibraryChart` remains IndexedDB-only because local metadata timestamps come from the server clock.
+
+## Publishing to a bucket
+
+Run `bash deploy/publishing/check-storage.sh` to test the S3 adapter and the accounts
+server together. It installs a temporary loopback object server, publishes a chart,
+reads its files with the editor stopped, restarts the editor, republishes and takes
+both versions down. It needs Bun, Node and npm. It uses no cloud account.

@@ -1,4 +1,5 @@
 /** Accounts boundaries over the built editor, real sessions and the shared server library. */
+import { createServer } from "node:http";
 import type { Page } from '@playwright/test';
 import { expect, test } from './support/accounts';
 import { createLibraryChart, createSampleChart, libraryChart, openExamples, renameOpenChart, SAMPLE_TITLE } from './support/library';
@@ -147,3 +148,44 @@ for (const exit of ['Sign out', 'Session replacement'] as const) {
     await expect(page.getByRole('button', { name: 'Import data', exact: true })).toBeVisible();
   });
 }
+
+// Boundary: the actual public loader and module run in a sandbox on a different origin.
+test('a published chart draws and resizes inside an article without a member session', async ({
+  page, browser, context, accounts,
+}) => {
+  await accounts.signIn(context, accounts.accounts.admin.email);
+  const id = await createSampleChart(page);
+  await page.goto(`${accounts.origin}/#/chart/${id}/publish`);
+  await page.getByRole('button', { name: 'Publish chart', exact: true }).click();
+  const code = page.getByRole('region', { name: 'Embed code', exact: true });
+  await expect(code).toContainText('data-openstudio');
+  const snippet = await code.textContent();
+  const article = createServer((_request, response) => {
+    response.setHeader('Content-Type', 'text/html; charset=utf-8');
+    response.end(`<!doctype html><style>body{margin:0}</style><article>${snippet}</article>`);
+  });
+  const visitor = await browser.newContext({ viewport: { width: 540, height: 800 } });
+  try {
+    await new Promise<void>((resolve,reject) => {
+      article.on('error',reject);
+      article.listen(0,'127.0.0.1',resolve);
+    });
+    const address = article.address();
+    if (!address || typeof address === 'string') throw new Error('Missing article port');
+    const reader = await visitor.newPage();
+    await reader.goto(`http://127.0.0.1:${address.port}/`);
+    const frame = reader.frameLocator('iframe');
+    await expect(frame.getByText(SAMPLE_TITLE, {exact:true}).first()).toBeVisible();
+    const chart = frame.locator('#openstudio-embed svg').first();
+    await expect(chart).toBeVisible();
+    expect(await chart.evaluate(() => self.origin)).toBe('null');
+    await expect(reader.locator('iframe')).toHaveCSS('width','540px');
+    await reader.setViewportSize({width:360,height:800});
+    await expect(reader.locator('iframe')).toHaveCSS('width','360px');
+    await expect.poll(() => chart.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(360);
+    await expect(frame.getByText('Made with OpenStudio')).toBeVisible();
+  } finally {
+    await visitor.close();
+    article.close();
+  }
+});

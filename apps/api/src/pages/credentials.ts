@@ -2,8 +2,10 @@
 import type { Context } from 'hono';
 import type { AccountsDeps } from '../accounts/deps';
 import { AccountInputError } from '../accounts/input';
+import { signInSettings } from '../accounts/oidc/settings';
 import { completeSetup, SetupCodeError, SetupDoneError, workspaceName } from '../accounts/setup';
 import { document, escapeHtml, type FormState, field, formMessage } from './document';
+import { landingPage } from './landing';
 import { SETUP_SCRIPT, SIGN_IN_SCRIPT } from './scripts';
 
 /** The string fields read at the form boundary; missing fields are empty strings. */
@@ -18,16 +20,36 @@ export function setupPage(c: Context, state: FormState = {}): Response {
   });
 }
 
-/** Shows password sign-in, with one script that preserves a chart link's hash.
+/** Shows password sign-in, with one script that preserves a chart link's hash, and organization
+ * sign-in below it while an admin has it turned on.
  * @throws Database errors when the workspace cannot be read.
  */
 export function signInPage(c: Context, deps: AccountsDeps, state: FormState = {}): Response {
   const { values = {}, issue, status = 200, retryAfterSeconds } = state;
   const workspace = workspaceName(deps.db) ?? 'OpenStudio';
   return document(c, `Sign in to ${workspace}`, {
-    content: `<p class="lede">OpenStudio on ${escapeHtml(deps.site.host)}</p>${formMessage(issue)}<form method="post" action="/sign-in">${field('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, issue)}${field('password', 'Password', { type: 'password', autocomplete: 'current-password', value: '' }, issue)}<input id="next" name="next" type="hidden" value="${escapeHtml(values.next ?? '')}"><div class="actions"><button type="submit">Sign in</button>${retryAfterSeconds !== undefined ? `<span class="action-status" id="countdown" data-retry-after="${retryAfterSeconds}" role="status"></span>` : ''}</div></form><p class="help footer">Forgot your password? Ask an admin for a reset link.</p>${SIGN_IN_SCRIPT}`,
+    content: `<p class="lede">OpenStudio on ${escapeHtml(deps.site.host)}</p>${formMessage(issue)}<form method="post" action="/sign-in">${field('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, issue)}${field('password', 'Password', { type: 'password', autocomplete: 'current-password', value: '' }, issue)}<input id="next" name="next" type="hidden" value="${escapeHtml(values.next ?? '')}"><div class="actions"><button type="submit">Sign in</button>${retryAfterSeconds !== undefined ? `<span class="action-status" id="countdown" data-retry-after="${retryAfterSeconds}" role="status"></span>` : ''}</div></form>${organizationControl(deps, values.next ?? '')}<p class="help footer">Forgot your password? Ask an admin for a reset link.</p>${SIGN_IN_SCRIPT}${organizationScript(deps)}`,
     status,
   });
+}
+
+/** Whether the configured provider is the one an admin turned on.
+ * @throws Database errors when the setting cannot be read.
+ */
+function organizationEnabled(deps: AccountsDeps): boolean {
+  return deps.oidc !== undefined && signInSettings(deps).enabled;
+}
+
+/** The organization sign-in form, carrying the same chart hash as the password form. */
+function organizationControl(deps: AccountsDeps, next: string): string {
+  if (!organizationEnabled(deps)) return '';
+  return `<hr><form method="post" action="/sign-in/oidc"><input id="organization-next" name="next" type="hidden" value="${escapeHtml(next)}"><div class="actions"><button type="submit">Sign in with your organization</button></div></form>`;
+}
+
+/** Copies a chart link's hash into the organization form, as the password script does. */
+function organizationScript(deps: AccountsDeps): string {
+  if (!organizationEnabled(deps)) return '';
+  return `<script>if (location.hash) document.getElementById('organization-next').value = location.hash;</script>`;
 }
 
 /** Completes setup and signs in the new admin, or reports a typed field refusal.
@@ -92,12 +114,20 @@ export async function passwordSignIn(
   if (result.kind === 'wait') return waitPage(c, deps, values, result.retryAfterSeconds);
   for (const cookie of result.headers.getSetCookie())
     c.header('Set-Cookie', cookie, { append: true });
-  const next = values.next ?? '';
+  const landing = chartLanding(values.next ?? '');
+  return deps.site.editorPath ? landingPage(c, deps, landing) : c.redirect(landing, 303);
+}
+
+/**
+ * The same-origin path to open after signing in: `/` plus a submitted chart hash such as
+ * `#/charts/abc`, or plain `/` when the value is anything else.
+ */
+export function chartLanding(next: string): string {
   const hashPath = next.startsWith('#/') && !next.slice(1).includes('#');
   const hasControl = Array.from(next).some(
     (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
   );
-  return c.redirect(hashPath && !hasControl ? `/${next}` : '/', 303);
+  return hashPath && !hasControl ? `/${next}` : '/';
 }
 
 /** Keeps a countdown finite and within the server's maximum password delay. */

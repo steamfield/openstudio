@@ -6,6 +6,13 @@ import { type Fixture, fixture, refusal, success } from './fixture';
 
 const missingId = '0'.repeat(32);
 const routes = [
+  { path: '/admin/sign-in', method: 'GET', operation: 'getSignInSettings' },
+  {
+    path: '/admin/sign-in',
+    method: 'PUT',
+    operation: 'setSignInEnabled',
+    body: { enabled: false },
+  },
   { path: '/me', method: 'GET', operation: 'getMe' },
   { path: '/me', method: 'PUT', operation: 'renameMe', body: { name: 'New' } },
   {

@@ -1,13 +1,20 @@
-/** Opens the library database or supplies a page-local store with an explanation. */
+/** Opens the active chart library: a served one the page names, or the browser's own. */
 
-import { StoreFolderChangedError } from '@openstudio/library/errors';
 import { createHttpStore, type StoreToken } from '@openstudio/library/http-store';
-import type { StoreLocation } from '@openstudio/library/location';
+import type { ServerTag, StoreLocation } from '@openstudio/library/location';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import type { ChartStore } from '@openstudio/library/types';
 import { wrap } from 'idb';
+import { forgetMember, memberHint } from './demo-mode';
+import {
+  type DemoSession,
+  DemoSessionUnavailableError,
+  fetchDemoSession,
+  refreshDemoToken,
+} from './demo-session';
 import { CATALOGUE_STORE } from './indexed-projects';
 import { createIndexedDbStore } from './indexeddb-store';
+import { createServedToken } from './served-token';
 import { readDocumentServerTag, refreshServerTag } from './server-tag';
 
 /** Database shared by the library and browser harness. */
@@ -59,9 +66,50 @@ async function openDatabase(factory: IDBFactory) {
   }
 }
 
+function servedLibrary(tag: ServerTag, token: StoreToken) {
+  return {
+    store: createHttpStore(globalThis.location.origin, {
+      fetch: globalThis.fetch.bind(globalThis),
+      token,
+    }),
+    token,
+    unavailableReason: null,
+    location:
+      tag.mode === 'accounts'
+        ? ({ kind: 'server', host: tag.folder } as const)
+        : ({ kind: 'folder', path: tag.folder } as const),
+  };
+}
+
+function injectedToken(tag: ServerTag, onFolderChange?: () => void): StoreToken {
+  const fetch = globalThis.fetch.bind(globalThis);
+  return createServedToken(
+    tag.token,
+    async (signal) => {
+      const refreshed = await refreshServerTag(tag.folder, fetch, signal);
+      if (refreshed.status === 'ready') return { status: 'ready', token: refreshed.tag.token };
+      return { status: refreshed.status === 'different-folder' ? 'changed' : 'unavailable' };
+    },
+    onFolderChange,
+  );
+}
+
+function demoToken(session: DemoSession & { status: 'member' }, onChange?: () => void) {
+  const fetch = globalThis.fetch.bind(globalThis);
+  return createServedToken(
+    session.tag.token,
+    (signal) => refreshDemoToken(session.member.id, fetch, signal),
+    onChange,
+  );
+}
+
 /**
- * Opens the browser's chart store, falling back to memory if it cannot open. `onVersionChange`
- * runs after the database closes for another tab's upgrade.
+ * Opens the library this page names: the injected server tag's, the demo server's after
+ * `GET /me` confirms a remembered sign-in, or the browser's, falling back to memory if it cannot
+ * open. `onVersionChange` runs after the database closes for another tab's upgrade, and
+ * `onFolderChange` when a served library turns out to belong to another folder or member.
+ * @throws DemoSessionUnavailableError when a remembered demo sign-in cannot be confirmed or
+ * refused, so the page stops instead of opening a different library.
  */
 export async function openStore(
   factory?: IDBFactory,
@@ -80,50 +128,22 @@ export async function openStore(
         unavailableReason: 'OpenStudio sent a page it could not read. Reload the page.',
         location: { kind: 'browser' },
       };
-    const fetch = globalThis.fetch.bind(globalThis);
-    let value = tag.token;
-    let changedFolder = false;
-    let refreshing: Promise<string | null> | undefined;
-    const token: StoreToken = {
-      currentToken() {
-        if (changedFolder) throw new StoreFolderChangedError();
-        return value;
-      },
-      async refreshToken(rejected, signal) {
-        signal?.throwIfAborted();
-        if (changedFolder) throw new StoreFolderChangedError();
-        if (value !== rejected) return value;
-        const pending = (refreshing ??= (async () => {
-          const refreshed = await refreshServerTag(tag.folder, fetch, signal);
-          if (refreshed.status === 'different-folder') {
-            changedFolder = true;
-            options?.onFolderChange?.();
-            throw new StoreFolderChangedError();
-          }
-          if (refreshed.status !== 'ready') return null;
-          value = refreshed.tag.token;
-          return value;
-        })());
-        try {
-          return await pending;
-        } finally {
-          if (refreshing === pending) refreshing = undefined;
-        }
-      },
-    };
-    return {
-      store: createHttpStore(globalThis.location.origin, {
-        fetch,
-        token,
-      }),
-      token,
-      unavailableReason: null,
-      location:
-        tag.mode === 'accounts'
-          ? { kind: 'server', host: tag.folder }
-          : { kind: 'folder', path: tag.folder },
-    };
+    return servedLibrary(tag, injectedToken(tag, options?.onFolderChange));
   }
+  if (!memberHint()) return openBrowserStore(factory, options);
+  const session = await fetchDemoSession(globalThis.fetch.bind(globalThis));
+  if (session.status === 'unavailable') throw new DemoSessionUnavailableError(session.reason);
+  if (session.status === 'member')
+    return servedLibrary(session.tag, demoToken(session, options?.onFolderChange));
+  forgetMember();
+  return openBrowserStore(factory, options);
+}
+
+/** Open the local library independently, including while the active library is on a server. */
+export async function openBrowserStore(
+  factory?: IDBFactory,
+  options?: { onVersionChange?: () => void; signal?: AbortSignal },
+): Promise<{ store: ChartStore; unavailableReason: string | null; location: StoreLocation }> {
   let unavailableReason = UNAVAILABLE;
   try {
     factory ??= globalThis.indexedDB;
@@ -134,6 +154,8 @@ export async function openStore(
           db.close();
           options?.onVersionChange?.();
         });
+        if (options?.signal?.aborted) db.close();
+        else options?.signal?.addEventListener('abort', () => db.close(), { once: true });
         return {
           store: createIndexedDbStore(db),
           unavailableReason: null,

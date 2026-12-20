@@ -35,6 +35,11 @@ export interface Sessions {
    * @throws Authentication, database and hashing errors other than credential mismatches.
    */
   signIn(input: { email: string; password: string }): Promise<SignInResult>;
+  /** Starts a session for a member another check already authenticated, such as organization
+   * sign-in; null when the member no longer exists. `headers` carry the new session's Set-Cookie.
+   * @throws Authentication and database errors when the session cannot be created.
+   */
+  startSession(userId: string): Promise<{ member: Member; headers: Headers } | null>;
   /** The request's session, or null when it has none or it ended.
    * @throws Authentication and database errors when the check cannot complete.
    */
@@ -68,6 +73,7 @@ export function createSessions(deps: {
   };
   return {
     signIn: (input) => signIn(deps.auth, deps.backoff, input, inFlight),
+    startSession: (userId) => startSession(deps.auth, userId),
     resolve: (headers) => resolve(deps, changed, headers, startedAt),
     async signOut(headers) {
       const current = await deps.auth.api.getSession({ headers, returnHeaders: true });
@@ -133,6 +139,25 @@ async function checkCredentials(
     ) {
       return { kind: 'mismatch' };
     }
+    throw error;
+  }
+}
+
+/** Creates the session through the server-only Better Auth endpoint.
+ * @throws Authentication and database errors other than a missing member.
+ */
+async function startSession(
+  auth: Auth,
+  userId: string,
+): Promise<{ member: Member; headers: Headers } | null> {
+  try {
+    const { response, headers } = await auth.api.createMemberSession({
+      body: { userId },
+      returnHeaders: true,
+    });
+    return { member: sessionMember(response.user), headers };
+  } catch (error) {
+    if (error instanceof APIError && error.body?.code === 'NO_MEMBER') return null;
     throw error;
   }
 }

@@ -1,0 +1,20 @@
+name: Report a published chart
+description: Ask an administrator to review a chart on the OpenStudio demo.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. For suspected illegal content or private information, contact the maintainer directly instead. Never post links to illegal content, screenshots or personal details here.
+  - type: input
+    id: chart
+    attributes:
+      label: Public chart ID
+      description: Enter only the ID after /c/ in the chart address.
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: What should the administrator review?
+    validations:
+      required: true

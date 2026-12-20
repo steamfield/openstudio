@@ -60,6 +60,28 @@ services:
       OPENSTUDIO_TOKEN: ${OPENSTUDIO_TOKEN:-}
       OPENSTUDIO_TRUST_PROXY: ${OPENSTUDIO_TRUST_PROXY:-0}
       OPENSTUDIO_BACKUP_DIR: ${OPENSTUDIO_BACKUP_DIR:-}
+      OPENSTUDIO_OIDC_ISSUER: ${OPENSTUDIO_OIDC_ISSUER:-}
+      OPENSTUDIO_OIDC_CLIENT_ID: ${OPENSTUDIO_OIDC_CLIENT_ID:-}
+      OPENSTUDIO_OIDC_CLIENT_SECRET: ${OPENSTUDIO_OIDC_CLIENT_SECRET:-}
+      OPENSTUDIO_SMTP_HOST: ${OPENSTUDIO_SMTP_HOST:-}
+      OPENSTUDIO_SMTP_PORT: ${OPENSTUDIO_SMTP_PORT:-}
+      OPENSTUDIO_SMTP_FROM: ${OPENSTUDIO_SMTP_FROM:-}
+      OPENSTUDIO_SMTP_USER: ${OPENSTUDIO_SMTP_USER:-}
+      OPENSTUDIO_SMTP_PASSWORD: ${OPENSTUDIO_SMTP_PASSWORD:-}
+      OPENSTUDIO_EDITOR_PATH: ${OPENSTUDIO_EDITOR_PATH:-}
+      OPENSTUDIO_ORIGIN_SECRET: ${OPENSTUDIO_ORIGIN_SECRET:-}
+      OPENSTUDIO_PUBLISH_DAILY: ${OPENSTUDIO_PUBLISH_DAILY:-}
+      OPENSTUDIO_PUBLISH_BYTES: ${OPENSTUDIO_PUBLISH_BYTES:-}
+      OPENSTUDIO_PUBLISH_WRITES: ${OPENSTUDIO_PUBLISH_WRITES:-}
+      OPENSTUDIO_PUBLISH_URL: ${OPENSTUDIO_PUBLISH_URL:-}
+      OPENSTUDIO_R2_ACCOUNT_ID: ${OPENSTUDIO_R2_ACCOUNT_ID:-}
+      OPENSTUDIO_S3_ENDPOINT: ${OPENSTUDIO_S3_ENDPOINT:-}
+      OPENSTUDIO_S3_REGION: ${OPENSTUDIO_S3_REGION:-}
+      OPENSTUDIO_S3_BUCKET: ${OPENSTUDIO_S3_BUCKET:-}
+      OPENSTUDIO_S3_ACCESS_KEY_ID: ${OPENSTUDIO_S3_ACCESS_KEY_ID:-}
+      OPENSTUDIO_S3_SECRET_ACCESS_KEY: ${OPENSTUDIO_S3_SECRET_ACCESS_KEY:-}
+      OPENSTUDIO_CF_ZONE_ID: ${OPENSTUDIO_CF_ZONE_ID:-}
+      OPENSTUDIO_CF_PURGE_TOKEN: ${OPENSTUDIO_CF_PURGE_TOKEN:-}
       OPENSTUDIO_LOG_LEVEL: ${OPENSTUDIO_LOG_LEVEL:-}
 
   caddy:
@@ -120,7 +142,37 @@ OPENSTUDIO_TRUST_PROXY=1
 
 Start with `docker compose --profile proxy up -d`. Read the setup code from `docker compose logs openstudio` or `./data/.openstudio/setup-code`, then open `/setup` at the public URL and create the first admin. Members sign in at `/sign-in`.
 
-To invite a colleague, open **Members** from the account menu and press **Create invite link**. Enter their email and role, press **Create link**, then copy and send the link yourself. Each member can open **Agent tokens** from the account menu, create a token and copy it for their MCP client. Tokens start with `os_` and are shown once.
+To invite a colleague, open **Members** from the account menu and press **Create invite link**. Enter their email and role, press **Create link**, then copy the link and share it privately. With SMTP configured, the server also emails the link. Each member can open **Agent tokens** from the account menu, create a token and copy it for their MCP client. Tokens start with `os_` and are shown once.
+
+## Publish a chart
+
+Members can publish from the Publish step. Review the data and fonts first. Anyone with the
+address can read the chart, its older versions and any CSV you include. Hiding a page from
+search engines does not make it private. Republish keeps the same address and embed code.
+The server keeps the latest 20 versions. The publisher or an administrator can unpublish
+before moving a chart to Trash. An administrator can also take a chart down from Published,
+or turn off new publications in System. A cached copy can outlast a takedown.
+
+The default reader address starts with your public URL and `/p/`. Keep this path public
+and preserve its response headers, including the sandbox policy. The server writes the
+files under `.openstudio/published` and backs them up with the chart folder. Leave bucket
+and demo settings empty for this setup. See the [configuration reference](/docs/configuration/reference/)
+for publication limits, organization sign-in and optional invitation mail.
+
+Cloudflare is optional. For a separate reader host, choose a path-style S3-compatible bucket
+and set its endpoint, region, bucket, credentials and public reader URL. With Cloudflare R2,
+you can use `OPENSTUDIO_R2_ACCOUNT_ID` in place of the endpoint and region. Purging
+through Cloudflare is a separate choice for either storage backend. Follow the
+[object storage instructions](https://github.com/steamfield/openstudio/tree/main/deploy/publishing)
+before the first publication. Back up that bucket separately. Changing backends does not
+copy existing objects or change addresses in published pages.
+
+## Report a chart
+
+For a chart hosted by the OpenStudio demo, [report a published chart](https://github.com/steamfield/openstudio/issues/new?template=report-a-published-chart.yml).
+Issues are public. For suspected illegal content or private information, contact the maintainer
+directly. Do not post a link, screenshot or personal details in an issue.
+For another installation, contact its administrator.
 
 ## Connect an agent
 
@@ -184,6 +236,10 @@ Flags take precedence over the corresponding server variables. An empty variable
 | `OPENSTUDIO_BACKUP_DIR` | Absolute backup destination outside `charts/` and `.openstudio/`; defaults to `<folder>/backups`. |
 | `OPENSTUDIO_TOKEN` | Shared token, at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`. Enables token mode even without a public URL; use the printed Sign in line, with your token in place of its placeholder. If unset, the folder token is used or generated. |
 | `OPENSTUDIO_TRUST_PROXY` | Set to `1` behind Caddy or another proxy to trust forwarded headers; `0` is the default. Requires a public URL. |
+| `OPENSTUDIO_OIDC_ISSUER`, `OPENSTUDIO_OIDC_CLIENT_ID`, `OPENSTUDIO_OIDC_CLIENT_SECRET` | Optional organization sign-in. Set all three and restart. Register the callback URL shown under Admin → Sign-in, then turn on organization sign-in there. |
+| `OPENSTUDIO_SMTP_HOST`, `OPENSTUDIO_SMTP_FROM` | Set both to enable invitation and password reset mail in accounts mode. Use a hostname and one plain sender address. |
+| `OPENSTUDIO_SMTP_PORT` | Defaults to 587. Port 465 uses implicit TLS. Other ports require STARTTLS. |
+| `OPENSTUDIO_SMTP_USER`, `OPENSTUDIO_SMTP_PASSWORD` | Set both for an authenticated relay. Keep credentials private. |
 | `OPENSTUDIO_LOG_LEVEL` | Server file log level; defaults to `info`. |
 | `OPENSTUDIO_VERSION` | Compose image tag; defaults to `0.1`. |
 | `OPENSTUDIO_PORT` | Host port in Compose; defaults to `6170`. The container still uses `6170`. |

@@ -8,7 +8,7 @@
 
 ## TL;DR
 
-When an author or assistant edits a chart, animate the change so the author can follow it. This plan covers a single update, including undo and redo. [Timed sequences](29-timed-chart-sequences.md) and [reader-driven stories](17-stories-and-scrollytelling.md) reuse the engine's transition work. They own their own navigation and timing. Ordinary edits never create steps.
+When an author or assistant edits a chart, animate the change so the author can follow it. This plan covers a single update, including undo and redo. [Timed sequences](archive/29-timed-chart-sequences.md) and [reader-driven stories](17-stories-and-scrollytelling.md) reuse the engine's transition work. They own their own navigation and timing. Ordinary edits never create steps.
 
 ## Problem
 
@@ -20,7 +20,7 @@ An overlay in OpenStudio that crossfades a snapshot of the old chart was conside
 
 - `AnimationSpec` has enter, update and exit phases, presets, springs and stagger. Eligibility depends on the spec, layout, motion preferences and mark budget. The default update cap is 500 in SVG and 20,000 in canvas mode.
 - In `packages/vanilla/src/transition/`, `gate.ts` checks geometry, color and annotation changes. `chrome-tweens.ts` builds color, axis tick, gridline and annotation tweens. Added annotations fade in. Removed annotations disappear immediately. Verify each case below against this baseline before scheduling work.
-- `beginManualUpdate` can step an eligible transition. [Plan 29](29-timed-chart-sequences.md) needs repeatable sampling in both directions, including entry and exit. Implement shared fixes once upstream. Ordinary updates keep the exit delay in `updateTimeline`. Only [authored sequences](29-timed-chart-sequences.md#what-works-today) must fit every exit inside the duration the author chose.
+- `beginManualUpdate` can step an eligible transition. [Plan 29](archive/29-timed-chart-sequences.md) needs repeatable sampling in both directions, including entry and exit. Implement shared fixes once upstream. Ordinary updates keep the exit delay in `updateTimeline`. Only [authored sequences](archive/29-timed-chart-sequences.md#what-works-today) must fit every exit inside the duration the author chose.
 - Static images and server pictures are settled renders. OpenChart also has separate animated export APIs.
 
 ## Target behavior and remaining verification

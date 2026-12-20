@@ -5,72 +5,15 @@
  * folder under wrangler dev (playwright.routes.config.ts), which no Vitest test reaches:
  * Workers' header and redirect rules, its 404 handling and the browser's own CSP.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { type APIRequestContext, expect, type Page, type Response } from '@playwright/test';
+import { expect, type Page, type Response } from '@playwright/test';
 import { samplePostPages } from './posts';
-import { test as base } from './test';
+import { ORIGIN, test } from './routes.test-support';
 
-const ORIGIN = 'https://studio.steamfield.io';
 const LOCAL_MODE = '/docs/local-mode/overview/';
 // The first published post, undefined while every post is still a draft.
 const { post: POST } = samplePostPages();
 const EDITOR_POLICY =
   "script-src https://studio.steamfield.io/app/; worker-src https://studio.steamfield.io/app/ blob:; object-src 'none'; base-uri 'self'; form-action 'none'";
-
-/**
- * The analytics hosts the build allows in connect-src: the origins there besides the site
- * and GitHub. Production builds with a key, so the routes run against one too.
- */
-const ANALYTICS_HOSTS = (() => {
-  const home = readFileSync(join(import.meta.dirname, '../dist/index.html'), 'utf8');
-  const sources = home.match(/connect-src ([^;"]*)/)?.[1]?.split(' ') ?? [];
-  const hosts = sources.filter((source) => !["'self'", 'https://api.github.com'].includes(source));
-  if (hosts.length === 0) {
-    throw new Error(
-      'dist/index.html allows no analytics host. Build as production does: WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe bun run build:deploy.',
-    );
-  }
-  return hosts;
-})();
-
-/**
- * `test` with the analytics host stubbed: `analytics` lists every request a page sent it.
- * `deploy` sends requests straight to the local server; Playwright's own `request` resolves
- * studio.steamfield.io through DNS rather than the browser's host rule, so it would reach
- * the real host.
- */
-const test = base.extend<{ analytics: string[]; deploy: APIRequestContext }>({
-  deploy: async ({ playwright }, use) => {
-    const server = test.info().config.webServer?.url;
-    if (!server) throw new Error('playwright.routes.config.ts starts no web server to request.');
-    const deploy = await playwright.request.newContext({
-      baseURL: server,
-      ignoreHTTPSErrors: true,
-    });
-    await use(deploy);
-    await deploy.dispose();
-  },
-  analytics: [
-    async ({ context }, use) => {
-      const sent: string[] = [];
-      for (const host of ANALYTICS_HOSTS) {
-        await context.route(`${host}/**`, (route) => {
-          sent.push(`${route.request().method()} ${route.request().url()}`);
-          return route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            headers: { 'access-control-allow-origin': ORIGIN },
-            body: '{}',
-          });
-        });
-      }
-      await use(sent);
-    },
-    // Every test, so no page here reaches the real analytics host.
-    { auto: true },
-  ],
-});
 
 /** The response headers this deploy sets, with `undefined` for each one that is absent. */
 function securityHeaders(response: Response | null) {

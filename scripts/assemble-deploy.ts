@@ -6,7 +6,7 @@
  *
  * Run by `bun run build:deploy` after both builds: `bun scripts/assemble-deploy.ts`.
  */
-import { cpSync, existsSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 /** The editor's place in the deployed folder, and so its URL path (`/app/`). */
@@ -24,6 +24,8 @@ export class AssembleDeployError extends Error {
 export interface DeployInputs {
   siteDist: string;
   webDist: string;
+  /** The site and its invitation-only accounts origin have been connected. */
+  demo?: boolean;
 }
 
 /** Refuses a build folder that is missing or has no `index.html` (an unfinished build). */
@@ -40,7 +42,7 @@ function requireBuild(label: string, dir: string): void {
  * root-only `_headers` and `_redirects`.
  * @throws {AssembleDeployError} When either build is missing, or the site's build already has an `app` entry.
  */
-export function assembleDeploy({ siteDist, webDist }: DeployInputs): void {
+export function assembleDeploy({ siteDist, webDist, demo }: DeployInputs): void {
   requireBuild('site', siteDist);
   requireBuild('editor', webDist);
   const target = join(siteDist, EDITOR_DIR);
@@ -49,17 +51,25 @@ export function assembleDeploy({ siteDist, webDist }: DeployInputs): void {
       `${target} already exists, so the editor would be copied over it. The site must not publish anything at /${EDITOR_DIR}/; rebuild the site to clear an earlier assembly.`,
     );
   }
+  const html = demo ? readFileSync(join(webDist, 'index.html'), 'utf8') : undefined;
+  if (demo && !html?.includes('</head>'))
+    throw new AssembleDeployError('The demo editor index needs a closing head tag.');
   cpSync(webDist, target, {
     recursive: true,
     filter: (source) => !ROOT_ONLY_FILES.has(relative(webDist, source)),
   });
+  if (html)
+    writeFileSync(
+      join(target, 'index.html'),
+      html.replace('</head>', '<meta name="openstudio-demo" content="/app/"></head>'),
+    );
 }
 
 if (import.meta.main) {
   const root = resolve(import.meta.dirname, '..');
   const inputs = { siteDist: join(root, 'apps/site/dist'), webDist: join(root, 'apps/web/dist') };
   try {
-    assembleDeploy(inputs);
+    assembleDeploy({ ...inputs, demo: process.env.OPENSTUDIO_DEMO === '1' });
     console.log(`Assembled the deploy: ${inputs.siteDist}, with the editor in ${EDITOR_DIR}/`);
   } catch (error) {
     if (!(error instanceof AssembleDeployError)) throw error;

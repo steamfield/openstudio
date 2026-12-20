@@ -4,6 +4,7 @@
  */
 
 import { z } from '@hono/zod-openapi';
+import { publishRefusals } from '@openstudio/library/publishing';
 import { HTTPException } from 'hono/http-exception';
 import { ChartMetaSchema } from './schemas/charts';
 import { ThemeMetaSchema } from './schemas/themes';
@@ -13,6 +14,10 @@ import { ThemeMetaSchema } from './schemas/themes';
  * same status. Messages here are fallbacks; store failures carry their own safe sentence.
  */
 export const errorTable = {
+  ...publishRefusals,
+  stale_version: { status: 409, message: 'The published version has changed.' },
+  embed_refused: { status: 422, message: 'Check the published columns.' },
+  geography_load: { status: 503, message: 'The map boundaries could not be loaded.' },
   assistant_off: {
     status: 409,
     message: 'The assistant is turned off for this workspace. Ask an admin to turn it on.',
@@ -113,6 +118,9 @@ export const ErrorEnvelope = z
       message: z.string(),
       requestId: z.string(),
       issues: z.array(IssueSchema).optional(),
+      setName: z.string().optional(),
+      column: z.string().optional(),
+      version: z.number().int().nonnegative().optional(),
       current: z.union([ChartMetaSchema, ThemeMetaSchema]).nullable().optional(),
       assetIds: z.array(z.string()).optional(),
       id: z.string().optional(),

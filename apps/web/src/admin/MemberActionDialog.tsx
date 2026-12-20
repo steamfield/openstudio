@@ -1,6 +1,6 @@
 /** Confirms member removal or reset and presents newly issued reset links. */
 import { useState } from 'react';
-import type { AccountsApi, MemberSummary } from '../accounts/api';
+import type { AccountsApi, CreatedLink, MemberSummary } from '../accounts/api';
 import { Button, Dialog, Notice } from '../ui';
 import { LinkDialog } from './LinkDialog';
 import { expiryLabel } from './member-times';
@@ -25,7 +25,7 @@ export function MemberActionDialog({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [link, setLink] = useState<{ url: string; expiresAt: number } | null>(null);
+  const [link, setLink] = useState<CreatedLink | null>(null);
   const first = action.member.name.split(/\s+/)[0];
   const reset = action.kind === 'reset';
   const confirm = async () => {
@@ -49,7 +49,9 @@ export function MemberActionDialog({
         title={`Reset link for ${first}`}
         label="Reset link"
         url={link.url}
-        message={`Send it to ${first} yourself. This is the only time it is shown. It works once and expires ${expiryLabel(link.expiresAt, Date.now())}.`}
+        delivery={link.delivery}
+        recipient={link.delivery === 'sent' ? action.member.email : first}
+        message={`This is the only time it is shown. It works once and expires ${expiryLabel(link.expiresAt, Date.now())}.`}
         onDone={() => onClose(true)}
       />
     );
@@ -78,6 +80,7 @@ export function MemberActionDialog({
             sign in again.
           </p>
           <p>The link works once, for 1 hour.</p>
+          <p>If email is configured, OpenStudio sends the link to {action.member.email}.</p>
         </>
       ) : (
         <>

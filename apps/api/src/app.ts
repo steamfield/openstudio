@@ -25,6 +25,8 @@ import { type McpDeps, mcpRoutes } from './mcp/server';
 import { accountPages } from './pages';
 import { createPresence, type Presence } from './presence';
 import type { Site } from './public-url';
+import { publicFiles } from './publish/serve';
+import { createPublishing, type Publishing, type PublishOptions } from './publish/service';
 import { type AppEnv, createRouter } from './router';
 import { accountRoutes } from './routes/accounts';
 import { adminRoutes } from './routes/admin';
@@ -37,6 +39,7 @@ import { type ChartEventSource, type EventOptions, eventRoutes } from './routes/
 import { healthRoutes } from './routes/health';
 import { presenceRoutes } from './routes/presence';
 import { projectRoutes } from './routes/projects';
+import { publishRoutes } from './routes/publish';
 import { systemRoutes } from './routes/system';
 import { themeRoutes } from './routes/themes';
 import { signInGuard, signInRoutes } from './sign-in';
@@ -90,6 +93,7 @@ export interface AppOptions {
   >;
   /** The MCP tools' bundled boundary sets; one per server, loading with `loadGeography` unless given. */
   geography?: ServerGeography;
+  publishing?: PublishOptions;
   /** Public mode: the one host to answer besides loopback, and the origin for every generated URL. */
   site?: Site;
 }
@@ -126,14 +130,29 @@ export function createApp(options: AppOptions) {
 
   app.use(requestId({ limitLength: 128 }));
   app.use(requestLogger(logger));
-  app.use(securityHeaders());
+  const publish =
+    accounts && options.publishing
+      ? createPublishing({ ...options.publishing, accounts, logger, store: options.store })
+      : undefined;
+  const headers = securityHeaders();
+  app.use((c, next) => (publish && c.req.path.startsWith('/p/') ? next() : headers(c, next)));
   app.use(refusalLogger(logger, options.site));
-  app.use(hostGuard(options.site));
+  app.use(hostGuard(options.site, accounts?.backupKey));
+  if (accounts && options.publishing) {
+    const { storage, reader } = options.publishing;
+    app.use(
+      '/p/*',
+      reader.base === `${accounts.site.origin}/p/`
+        ? publicFiles(accounts.db, storage, reader.base)
+        : async (c) => c.body(null, 404),
+    );
+  }
   installAuthentication(app, options, { accounts, checkToken, tokenRequired, limit });
   app.use(requestBodyLimit(options));
 
   const derivedOptions = { ...options, accounts };
   mountResourceRoutes(app, derivedOptions, {
+    publish,
     now,
     presence,
     logger,
@@ -270,6 +289,7 @@ function mountResourceRoutes(
     logger: Logger;
     tokenRequired: boolean;
     streams?: StreamRegistry;
+    publish?: Publishing;
     attribution?: Attribution;
   },
 ): void {
@@ -278,6 +298,7 @@ function mountResourceRoutes(
   app.route(
     '/_studio/v1',
     chartRoutes(options.store, {
+      publishing: dependencies.publish,
       now: dependencies.now,
       attribution: dependencies.attribution,
       requireRevision: options.mode === 'accounts',
@@ -289,7 +310,8 @@ function mountResourceRoutes(
   app.route('/_studio/v1', presenceRoutes(presence));
   mountEventRoutes(app, options, presence, dependencies.streams);
   if (options.mode === 'accounts' && options.accounts) {
-    app.route('/_studio/v1', accountRoutes(options.accounts));
+    if (dependencies.publish) app.route('/_studio/v1', publishRoutes(dependencies.publish));
+    app.route('/_studio/v1', accountRoutes(options.accounts, options.version));
     app.route('/_studio/v1', adminRoutes(options.accounts));
     app.route('/_studio/v1', assistantSettingsRoutes(options.accounts));
     app.route(
@@ -415,7 +437,15 @@ function mountAssetRoutes(
   if (options.mode === 'accounts' && options.accounts) {
     app.route('/', accountPages(options.accounts));
     // Unimplemented or unknown account pages must never fall through to the editor.
-    for (const path of ['/setup', '/sign-in', '/invite/*', '/reset/*'])
+    for (const path of [
+      '/setup',
+      '/sign-in',
+      '/sign-in/*',
+      '/invite/*',
+      '/reset/*',
+      '/request-access',
+      '/request/*',
+    ])
       app.all(path, (c) => c.json(envelope(new AppError('not_found'), c.get('requestId')), 404));
   } else if (options.site)
     app.route('/', signInRoutes({ token: options.token, checkToken, site: options.site, limit }));

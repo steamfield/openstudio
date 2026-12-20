@@ -235,7 +235,7 @@ For an entrance effect on a Bar or another chart, use `layout.setMotion` with a 
 
 If the chart has a sequence, preserve its IDs and use `sequence.edit` for timing. Replacing it with `sequence.set` needs `replace: true`. Use `sequence.remove` only to discard the whole sequence and its temporary notes.
 
-For a new sequence, pass the [version 1 example](../plans/29-timed-chart-sequences.md#the-proposed-spec) as `input.sequence` to `sequence.set`. Each step starts from the base chart. Repeat the filter and fitted Y domain when zooming to keep the same line isolated. An empty step spec restores the base. Times are absolute milliseconds from playback start.
+For a new sequence, pass the [version 1 example](../plans/archive/29-timed-chart-sequences.md#the-proposed-spec) as `input.sequence` to `sequence.set`. Each step starts from the base chart. Repeat the filter and fitted Y domain when zooming to keep the same line isolated. An empty step spec restores the base. Times are absolute milliseconds from playback start.
 
 In a full `read_chart` response, `inChart` means the column is present in prepared data. Use **Publication** to review the ordered fields and row count for the Publish CSV, embed and optional **Get the data** CSV. Only the author can change these settings. A configured download with no current columns gives readers no link. If a list says “incomplete”, check Publish before confirming the full set of fields. The summary omits protected names and limits each list to 20 names of up to 100 characters each.
 
