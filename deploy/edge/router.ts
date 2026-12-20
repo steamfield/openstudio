@@ -34,9 +34,9 @@ async function forwardToOrigin(request: Request, env: RouterEnv): Promise<Respon
   try {
     const upstream = await fetch(originRequest(request, settings, address));
     return visitorResponse(upstream, new URL(request.url).pathname);
-  } catch {
-    // A dropped connection or an unreachable origin. The error can name the origin, which is
-    // private, so it is neither returned nor logged.
+  } catch (error) {
+    // Exception messages and stacks can contain private capability URLs.
+    console.error('OpenStudio origin request failed', error instanceof Error ? error.name : typeof error);
     return refusal(503);
   }
 }

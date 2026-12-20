@@ -3,7 +3,7 @@
  * visitor gets back, and what is refused before anything is sent. The ASSETS binding is
  * Cloudflare's, so it is faked; the origin is a real HTTP server.
  */
-import { afterAll, beforeEach, expect, test } from 'bun:test';
+import { afterAll, beforeEach, expect, spyOn, test } from 'bun:test';
 import router, { type RouterEnv } from './router';
 
 interface Received {
@@ -244,12 +244,16 @@ test('the events stream passes its first event through while it stays open', asy
 });
 
 test('an origin that cannot be reached is a 503 that names nothing and is not cached', async () => {
+  const log=spyOn(console,'error').mockImplementation(()=>{});
+  try {
   const response = await router.fetch(
     visit('/_studio/v1/me'),
     deploy({ OPENSTUDIO_ORIGIN: `http://127.0.0.1:${closedPort}` }),
   );
 
   expect(await answer(response)).toEqual({ status: 503, cache: 'no-store', body: '' });
+  expect(log.mock.calls).toEqual([['OpenStudio origin request failed',expect.stringMatching(/^[A-Za-z]+$/)]]);
+  }finally{ log.mockRestore(); }
 });
 
 test('a request without a usable visitor address is refused before it reaches the origin', async () => {

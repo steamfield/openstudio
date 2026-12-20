@@ -70,7 +70,7 @@ function wranglerServer(serverPort: number, vars: string[]) {
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: 'routes.spec.ts',
+  testMatch: ['routes.spec.ts', 'routes-forwarding.spec.ts'],
   outputDir: './test-results/routes',
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
