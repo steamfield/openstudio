@@ -11,7 +11,7 @@ Follow the Phase 2 order below. The accounts release covered RFC 12 phases 1–5
 | Order | Plan | Next delivery |
 | --- | --- | --- |
 | 1 | [12 · Self-hosted server](12-self-hosted-server.md) · [RFC phase 6](technical/12-self-hosted-server.md#phases) | Add OIDC sign-in, the Sign-in admin page and SMTP for invitations and password resets. Keep link-based setup available. |
-| 2 | [13 · Publish and hosted embeds](13-publish-and-hosted-embeds.md) · [28 · Technical design](28-publishing-to-cloudflare.md#phases) | Write the execution plan. Ship publish, republish and unpublish on a self-hosted server with disk storage and stable URLs. Then add R2 storage, followed by the invitation-only public demo. |
+| 2 | [13 · Publish and hosted embeds](13-publish-and-hosted-embeds.md) · [28 · Technical design](28-publishing-to-cloudflare.md#phases) | Follow the [delivery plan](deliver-hosted-publishing.md). Ship publish, republish and unpublish on a self-hosted server with disk storage and stable URLs. Then add R2 storage, followed by the invitation-only public demo. |
 | 3 | [14 · Live data](14-live-data.md) | Refresh from a spreadsheet or CSV URL. Keep the last good version online if a refresh fails. |
 | 4 | [22 · Datawrapper import](22-import-from-datawrapper.md) | Import a desk’s existing charts and report which settings need attention. |
 | 5 | [15 · Teams and collaboration](15-teams-and-collaboration.md) | Build sharing permissions, roles, locking and history on the existing library and projects. |

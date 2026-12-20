@@ -37,6 +37,8 @@
     "bidi-js": "catalog:",
     "unicode-properties": "catalog:",
     "buffer": "catalog:",
+    "nodemailer": "catalog:",
+    "openid-client": "catalog:",
     "better-auth": "catalog:",
     "kysely": "catalog:"
   },

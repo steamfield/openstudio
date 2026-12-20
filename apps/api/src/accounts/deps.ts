@@ -5,6 +5,7 @@ import type { Site } from '../public-url';
 import type { Auth } from './auth';
 import type { Backoff } from './backoff';
 import type { LinkClock } from './links';
+import type { LinkMailer } from './mail';
 import type { Sessions } from './sessions';
 import type { SetupCodeFile } from './setup';
 
@@ -13,6 +14,7 @@ export interface AccountsDeps {
   /** Public account-page fonts keyed by their source file names. */
   pageFonts: ReadonlyMap<string, Uint8Array>;
   assistant: AssistantDeps;
+  mail?: LinkMailer;
   backupKey?: string;
   db: SqlDatabase;
   auth: Auth;

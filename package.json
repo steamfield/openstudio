@@ -64,6 +64,8 @@
     "packages/*"
   ],
   "catalog": {
+    "nodemailer": "10.6.8",
+    "openid-client": "6.9.1",
     "better-auth": "1.7.30",
     "kysely": "0.29.9",
     "@modelcontextprotocol/server": "2.4.0",
