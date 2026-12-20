@@ -19,7 +19,7 @@ export const FOOTER_ATTRIBUTE = 'data-openstudio-footer';
 const MAX_PANEL_HEIGHT = 10_000;
 
 /** Rules for the footer and the table fallback, added to the page's stylesheet. */
-export const PUBLISHED_PAGE_CSS = `#openstudio-embed footer{box-sizing:border-box;height:${FOOTER_HEIGHT}px;padding:4px 12px;font:11px/16px Inter,sans-serif;color:#6b6b6b;text-align:right}#openstudio-embed footer a{color:inherit}#openstudio-embed table{border-collapse:collapse;font:14px/1.4 Inter,sans-serif;margin:12px}#openstudio-embed caption{text-align:left;font-weight:600;padding-bottom:8px}#openstudio-embed th,#openstudio-embed td{padding:4px 8px;border-bottom:1px solid #ddd;text-align:left}`;
+export const PUBLISHED_PAGE_CSS = `#openstudio-embed footer{box-sizing:border-box;height:${FOOTER_HEIGHT}px;padding:4px 12px;font:.6875rem/1rem Inter,sans-serif;color:GrayText;text-align:right}#openstudio-embed footer a{color:inherit}#openstudio-embed table{border-collapse:collapse;font:.875rem/1.4 Inter,sans-serif;margin:12px}#openstudio-embed caption{text-align:left;font-weight:600;padding-bottom:8px}#openstudio-embed th,#openstudio-embed td{padding:4px 8px;border-bottom:1px solid ButtonBorder;text-align:left}`;
 
 /**
  * The footer under a public chart: the product's name and, on an install that takes reports, a
@@ -65,7 +65,7 @@ export function unavailablePage(height: number, runtimeEntry: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>${UNAVAILABLE_MESSAGE}</title>
-<style>body{margin:0}#openstudio-embed{box-sizing:border-box;height:${Math.ceil(height)}px;display:flex;align-items:center;justify-content:center;padding:16px;font:14px/1.4 Inter,sans-serif;color:#6b6b6b;background:#f5f5f5}</style>
+<style>body{margin:0}#openstudio-embed{box-sizing:border-box;height:${Math.ceil(height)}px;display:flex;align-items:center;justify-content:center;padding:16px;font:.875rem/1.4 Inter,sans-serif;color:GrayText;background:Canvas}</style>
 </head>
 <body>
 <div id="openstudio-embed"><p>${UNAVAILABLE_MESSAGE}</p></div>

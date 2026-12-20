@@ -104,45 +104,71 @@ Test cases: each lane below names its edge cases. The scaffold pins the public c
 - Mutations: strip uploaded face, force a fixed width. Check failures and restore.
 - Done when: bun test apps/api/tests/accounts/publish and bun run test -- packages/library/src/published-fonts apps/web/src/editor/commands/embed plus bun run typecheck pass.
 
-### Phase 3: Store published versions safely on disk
+### Phase 3: Publish from the editor, review requests and support an optional bucket
 
 Depends on: phase 2
-Demo: compare a chart, table and bundled map with a downloaded embed and inspect reader data and fallback images.
+Demo: Publish and correct a chart from the editor. Inspect both versions, take the live chart down as an admin, request an invitation, compare the disk and object backends.
+
+Test cases: exercise the real server and app. The following briefs supplement read-only cases. Follow DESIGN.md, plans/design/mocks/PublishHosted.dc.html, AccountPublishing.dc.html and the test rules. Add feature-named tests in owned folders. Build on 28's error and test tables and 13's Must have. The disk service and HTTP client are complete. The shared surfaces are AccountsApi.publishing, packages/library/src/publishing.ts, and Site.editorPath for the demo. The integrator owns server config, registration, migration 7, routing the server behind the Worker, admin tab registration, documentation and live storage verification.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| c | M | apps/api/src/publish/disk.ts, apps/api/src/publish/records.ts | db/sqlite.ts | apps/api/tests/accounts/publish-storage.test.ts | opus | pending | | Quotas and safe file storage survive restart |
+| a | M | apps/web/src/editor/, apps/web/src/steps/publish/, apps/web/src/charts/chart-session.ts, apps/web/src/accounts/use-publication.ts | packages/library/src/http-publishing.ts, apps/web/src/editor/autosave.ts | apps/web/src/steps/publish/hosted.browser.test.tsx | opus | pending | | Publish shows real links, states and failures |
+| b | M | apps/web/src/library/, apps/web/src/admin/PublishedPage.tsx, apps/web/src/admin/published-actions.browser.test.tsx, apps/web/src/admin/system/, apps/web/src/charts/library-actions.ts | packages/library/src/http-publishing.ts, apps/web/src/admin/SignInPage.tsx | apps/web/src/admin/published.browser.test.tsx | opus | pending | | Manage published charts and delete safely |
+| c | M | apps/api/src/access-requests/, apps/api/src/pages/access.ts, apps/api/src/pages/index.ts, apps/api/src/routes/access-requests.ts, apps/api/tests/pages/request-decisions.test.ts, apps/api/tests/routes/accounts/request-admin.test.ts | apps/api/src/accounts/links.ts, apps/api/src/db/migrations.ts | apps/api/tests/pages/access-requests.test.ts | opus | pending | | Approve, decline and redeem a private request |
+| d | M | apps/api/src/publish/r2.ts, apps/api/src/publish/purge.ts, apps/api/tests/accounts/object-storage.test.ts, apps/api/tests/accounts/cache-purge.test.ts, deploy/publishing/ | apps/api/src/publish/storage.ts, apps/api/tests/accounts/publish-storage-contract.ts | apps/api/tests/accounts/r2.test.ts | opus | pending | | S3 storage honors the contract and purge is bounded |
 
-### Phase 4: Publish and correct on disk
+#### Lane a brief
+
+- Goal: implement the accounts-mode Publish card and editor top bar state per plans 28 and 13. Use the real signed-in app with accountsServer and renderStudio. The server serves /embed/ from the Vite dev proxy in tests. If the test harness needs a change outside your files report it immediately. Do not change other lanes' files or the read-only scaffold.
+- Interface: useAccountsApi()?.publishing.status(id), publish(id,revision,{expectedVersion,noindex}), unpublish(id,version). Use @openstudio/core/published-folder publishedFingerprint on the current saved-form project. API URLs and snippets are from the server. No changes to the saved project or ChartMeta. Reuse the existing checks, Get the data and dark mode options. Show what is shared and the hide-from-search option. Demo noindex forced by server. No browser-only account card in this phase.
+- Behavior: accounts only, hidden when disabled, above Image and Embed. Use Publish then Republish, Unpublish with confirmation when permitted, first-publication visibility warning, progress, busy, success, retryable failure, exact server refusal text when safe, version and view links, all three snippets with copy (responsive default), link, named time, fixed-height change notice where appropriate. No version restoration yet. Avoid duplicate publication and misleading success. Keep current state after failures and refresh on stale version. Do not allow disabled, viewer, stale or conflict actions.
+- Entry points: PublishStep, editor provider or commands, TopBar, chart changes, undo, save, remote writes and chart switching. Flush autosave and obtain this tab's acknowledged revision, never fetch latest meta as a shortcut. A 412 must show the normal conflict notice. Avoid stale results across charts or async edits. All buttons including the separate top bar step must be accessible. Preserve the existing chart controls and library boundary.
+- Invalid inputs and tests: test successful publish, republish and takedown, copy, toggles, changed state, a pending save, stale version and revision, a server failure with retry and disabled publishing through the real app. No mock of our modules.
+- Mutations: skip flush, send wrong version, keep a stale badge. Verify failures and restore.
+- Done when: bun run test -- apps/web/src/steps/publish/hosted apps/web/src/editor/commands/publish apps/web/src/editor/TopBar and bun run typecheck pass.
+
+#### Lane b brief
+
+- Goal: show published state in the library, keep live charts out of Trash, and give admins the Published tab plus a publishing on/off switch on System. See plans 28 and 13 and design mocks. The admin route and tab are registered. Do not edit the read-only scaffold tests.
+- Interface: useAccountsApi()?.publishing.list() supplies summaries of live charts, list(true) for admins. status(id) includes changed computed on the server, plus canUnpublish. unpublish(id,version) and configure(enabled). Use the returned publisher, title, public link, date and version. Do not fetch full chart files for library badges. Compare a local body if already present, otherwise request a status only for visible published rows, refresh on revision changes. No schema changes.
+- Behavior: Draft, Published and Unpublished changes in the accounts library. Avoid text or controls in browser and folder mode. Explain and require unpublish before deletion (single or bulk, including clear examples) with no accidental partial deletes. The publisher and admins may confirm unpublish, others get clear guidance, failures stay visible. Server rejects any attempt to delete a live chart. Admin can unpublish even a manually removed file. Accessible empty, busy, failure, retry and disabled states. The switch waits for server success. Keep takedown available when publishing is off.
+- Entry points: ChartRow, ChartList or LibraryScreen, selection and chart item deletion, list changes and app refreshes, PublishedPage and SystemPage. No change to chart meta.
+- Invalid inputs and tests: cover live and changed statuses, single and batch deletion, takedown by admin, switch persistence and failed request. Use real signed-in browser app, real chartFixture() bodies and server.request. Tests in owned files other than scaffold.
+- Mutations: suppress list, omit confirmation, reverse toggle. Verify failures and restore.
+- Done when: bun run test -- apps/web/src/admin/published apps/web/src/library/LibraryAccounts apps/web/src/library/publication apps/web/src/admin/system and bun run typecheck pass.
+
+#### Lane c brief
+
+- Goal: demo-only access requests, with approval by an authenticated administrator and a private requester status page. Plans/28-publishing-to-cloudflare.md lines 79-89 and 236-265. The scaffold mounts accessRoutes under adminRoutes only when deps.site.editorPath is /app/, opens the public page paths in the guard only then, and creates access_request. Use the existing form boundary on both POSTs. Leave ordinary installs unchanged.
+- Interface: GET and POST /request-access, GET and POST /request/:token outside the guard after setup. Form fields name, email, organization, note and honeypot website. Redirect to /request/<random token> on success. Remember only the validated private path in localStorage key openstudio:access-request on the private page. GET /admin/access-requests returns {requests:[{id,name,email,organization,note,createdAt,status}]} pending only. POST /admin/access-requests/{id}/approve or /decline with no body returns {id,status} (approved or declined). Follow createRoute conventions, use requireAdmin already mounted. Authenticated writes require CSRF.
+- Behavior: escape user data, validate lengths/email/name, 500 pending server cap, form budget, honeypot, no tokens in logs, no-referrer and no-store. Hash request token with sha256Hex. No mail at any stage. Show Pending, Declined or Approved and a Create your account action. Approve records the decision only. POST from a private approved page mints a single RFC 12 invite with role member via createInvite, redirects to /invite/:code. Keep only hashes. Reissue only after expiry, prevent duplicate or reused redemption including after revocation or consumption. Declined and expired requests and PII deleted after 30 days, periodic cleanup on access. Retain no permanent authorizing tokens. Preserve accessible page conventions.
+- Entry points: pages/index.ts and access.ts, routes/access-requests.ts, separate domain storage module under access-requests. Test through the real accounts app and SQLite including an unauthorized admin action, unauthenticated pages, setup guard and rate limit. No changes to credentials or invite page needed.
+- Invalid inputs and tests: bad token, empty/oversized fields, honeypot, disallowed origin, non-admin, duplicate action, expiry, cap, revocation and consumed link. No external requests.
+- Mutations: ignore status or issue invite on approval, allow bad origin, bypass duplicate prevention. Verify failures and restore.
+- Done when: bun test apps/api/tests/pages apps/api/tests/routes/accounts and bun run typecheck pass. Review: lane, granting an invite.
+
+#### Lane d brief
+
+- Goal: optional R2 adapter and purge for approved installations per plans/28-publishing-to-cloudflare.md lines 265-320. Use aws4fetch (already installed) with explicit S3 region, path style endpoint/bucket/key, no retries. No bucket listing. See scaffold types and read-only test. Integrator owns main and CLI and runs the external storage exercise separately. No real service activation, credentials, Docker or SSH.
+- Interface: implement r2Publications(settings) returning PublishStorage. Use checkKey and publicationCache for every request. Send Content-Type and Cache-Control metadata per file (R2 supports cache-control). Test with a loopback local HTTP listener accepting S3 object requests and checking signed headers and bytes, run describePublishStorage against it. Use safe typed or generic errors without raw storage text, secrets or query strings. DELETE missing is success, GET missing null. Bound calls with AbortSignal.timeout and refuse redirects. Only HTTP loopback for tests. Keep endpoint/credentials server-only.
+- Behavior: optional purge(keys) via separate purge module, zone-scoped Cloudflare API purge by URL batches with absolute URLs including chart directory URLs, respect response success and avoid dropping partial failures. Omit when not configured. Integrator handles journal and env. Under deploy/publishing/ add reproducible zone rule settings (not mutations of a live account) plus read-only verification command for stable and version rewrites, CSP, nosniff, CORP, font/module CORS, noindex, cache headers and 404. Mention any free-tier limitations. No zone-wide overwrites. No paid rules required.
+- Entry points: object writes, reads, removal and optional purge. No Node or Bun global in src/publish. No new dependencies.
+- Invalid inputs and tests: invalid key, refusal/timeout, redirect, purge refusal and split batches. Test against real loopback or network boundary only. Do not contact a remote bucket.
+- Mutations: ignore failed response, drop cache header or omit purge batch. Verify failures and restore.
+- Done when: bun test apps/api/tests/accounts/r2.test.ts apps/api/tests/accounts/object-storage.test.ts apps/api/tests/accounts/cache-purge.test.ts and bun run typecheck pass.
+
+### Phase 4: Connect the static demo and transfer a browser chart
 
 Depends on: phase 3
-Demo: Publish from the editor, republish to the same URL, unpublish from admin and restore. Check after restart.
-
-| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/publish/service.ts, apps/api/src/routes/publish.ts, apps/api/src/publish/serve.ts | app.ts | apps/api/tests/accounts/publish.test.ts | opus | pending | | Conditional version and file writes recover after failure |
-| b | M | apps/web/src/editor/commands/publish.ts, apps/web/src/steps/publish/HostedPublish.tsx | PublishStep.tsx | apps/web/src/steps/publish/hosted.browser.test.tsx | opus | pending | | Editor shows status, snippets and recoverable failures |
-| c | M | apps/web/src/admin/PublishedPage.tsx, apps/web/src/library/ | AdminScreen.tsx | apps/web/src/admin/published.browser.test.tsx | opus | pending | | Badges, takedown and controls work |
-
-### Phase 5: Serve published files from optional R2 storage
-
-Depends on: phase 4
-Demo: exercise the S3 adapter against a local compatible service, including purge and cost limits with the origin stopped.
-
-| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/publish/r2.ts, apps/api/src/publish/purge.ts, deploy/publishing/ | publish/service.ts | apps/api/tests/accounts/r2.test.ts | opus | pending | | R2 is opt-in, bounded and documented |
-
-### Phase 6: Approve requests and connect the demo
-
-Depends on: phase 5
 Demo: request access, approve, sign in, copy a browser chart with fonts, publish and sign out. Probe the isolated Docker service from prod-local.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/access-requests/, apps/api/src/routes/access-requests.ts, apps/web/src/admin/Requests.tsx | pages/link-pages.ts | apps/api/tests/pages/access-requests.test.ts | opus | pending | | Requests become one-time invites |
-| b | M | apps/web/src/store/, apps/web/src/charts/, apps/web/src/themes/theme-events.ts | store/server-tag.ts | apps/web/src/store/demo.browser.test.tsx | opus | pending | | Switching libraries preserves both copies and isolates events |
-| c | M | deploy/edge/, wrangler.jsonc, apps/api/src/guards.ts, apps/api/src/token-limit.ts | accounts/guard.ts | apps/site/e2e/ | opus | pending | | Only server routes reach the protected origin |
+| a | M | apps/web/src/store/, apps/web/src/charts/, apps/web/src/themes/theme-events.ts, apps/web/src/app/ | store/server-tag.ts | apps/web/src/store/demo.browser.test.tsx | opus | pending | | Switch libraries without mixing them |
+| b | M | apps/web/src/library/, apps/web/src/themes/transfer.ts | charts/library-actions.ts | apps/web/src/library/demo-transfer.browser.test.tsx | opus | pending | | A member can copy a local chart with fonts |
+| c | M | apps/web/src/admin/, apps/web/src/accounts/api.ts, apps/web/src/editor/TopBar.tsx, apps/web/src/steps/publish/ | admin/MembersPage.tsx | apps/web/src/admin/requests.browser.test.tsx | opus | pending | | Signed-out card and Requests work |
+| d | M | deploy/edge/, wrangler.jsonc, apps/site/e2e/, apps/site/playwright.routes.config.ts | apps/api/src/guards.ts | apps/site/e2e/ | opus | pending | | Only server routes reach the protected origin |
 
 ## Log
 
@@ -159,8 +185,14 @@ Demo: request access, approve, sign in, copy a browser chart with fonts, publish
 
 - The fix review confirmed all four SMTP corrections. Moved the two mail cases alongside member actions and checked the complete expiry text. Both failed when the sentence was suppressed. Independent pure page generation and fallback rendering now run alongside sign-in so the rendering spike informs the disk phase.
 
-## Follow-ups
+
 
 - Phase 2 integration. Start disk storage and HTTP publishing inline while the renderers are in progress, so phase 3 can use real publication routes. The folder lock and an in-process queue serialize writers. A durable undo journal protects stable objects. The service records the previous version before spending quota, swaps the stable index last and commits the new inventory with its cleanup list. The transport recognizes publish_off as a typed refusal and never retries it.
 - Organization sign-in review. Added coverage for a disappearing member, session storage failure and a disable during discovery. Preserved a validated chart hash on refused sign-ins. The timeout is bounded by openid-client. A non-answering issuer needs an integration check. Trust the ID token for first verified email only. A known state is consumed even with the wrong cookie.
 - Accepted the admin's server-confirmed toggle and retry on failed read. Added the malformed-response and expired-session cases. Reader pages use the stable canonical address, versioned social image, a sandbox and CORS on public resources. The unavailable panel loads its own pinned runtime. Shared fallback font resolution now lives in the library. Updated the download cases for 640 px by default and kept the oversized table large enough to exercise its 1x fallback.
+
+- Desktop QA. The accounts container on prod-local saved two editions (0.36 and 0.26 seconds) under the same public address. Chromium rendered the corrected chart from an article on another origin. Its iframe resized to 540 × 567 with an opaque origin. All publication files were served without authentication.
+- Phase 2 verification. Fixed the end-to-end PNG width, the reader CSS and the lists of checked reader calls and refusal types. The desktop disk warning and another job’s lock required rerunning the server tests on m1-mini and Vitest shard 2 locally. The embed build passed all five checks.
+- Phase 3 folds in requests and optional bucket storage. Keep demo UI and router integration in phase 4. Plan 28 moves draft restoration to plan 15. Keep the version list here. User approval is still needed before merging to main or making public routing and billing changes.
+
+## Follow-ups

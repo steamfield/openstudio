@@ -1,9 +1,12 @@
 /** Pins the exported theme and library classifiers against every exported refusal class. */
+
+import * as embedErrors from '@openstudio/core/embed-document';
 import * as coreErrors from '@openstudio/core/errors';
 import * as fontErrors from '@openstudio/core/theme/files';
 import * as formatErrors from '@openstudio/core/theme/parse';
 import * as storeErrors from '@openstudio/library/errors';
 import type { StoreLocation } from '@openstudio/library/location';
+import * as publishErrors from '@openstudio/library/publishing';
 import * as themeErrors from '@openstudio/library/theme-errors';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { libraryFailureDetail } from '../charts/library-failure';
@@ -31,7 +34,11 @@ const outcomes = {
   ProjectFormatError: { theme: 'generic', library: 'message' },
   CellReadError: { theme: 'generic', library: 'message' },
   ImportRefusedError: { theme: 'message', library: 'message' },
-  GeographyLoadError: { theme: 'generic', library: 'generic' },
+  GeographyLoadError: { theme: 'generic', library: 'message' },
+  PublishRefusedError: { theme: 'generic', library: 'message' },
+  StaleVersionError: { theme: 'generic', library: 'message' },
+  EmbedRefusedError: { theme: 'generic', library: 'message' },
+
   StoreFullError: { theme: 'full', library: 'full' },
   StaleWriteError: { theme: 'generic', library: 'conflict' },
   StoreUnavailableError: { theme: 'unavailable', library: 'unavailable' },
@@ -100,7 +107,15 @@ function expectedLibraryWords(location: StoreLocation) {
 }
 
 it('every exported refusal class has its own named instance and classifier row', () => {
-  const exports = [coreErrors, storeErrors, themeErrors, fontErrors, formatErrors];
+  const exports = [
+    coreErrors,
+    publishErrors,
+    embedErrors,
+    storeErrors,
+    themeErrors,
+    fontErrors,
+    formatErrors,
+  ];
   const classes = exports.flatMap((module) =>
     Object.entries(module).filter(
       ([, value]) => typeof value === 'function' && value.prototype instanceof Error,

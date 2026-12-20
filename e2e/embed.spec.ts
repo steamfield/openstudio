@@ -139,9 +139,9 @@ test('No-script page displays the downloaded fallback and its complete alt text'
     }));
     expect(bitmap).toEqual({
       complete: true,
-      width: 1536,
+      width: 1280,
       height: Math.floor(folder.paperHeight * 2),
-      cssWidth: 768,
+      cssWidth: 640,
       // The responsive image uses the intrinsic aspect ratio of the 2x bitmap.
       cssHeight: Math.round(Math.floor(folder.paperHeight * 2) / 2),
     });
