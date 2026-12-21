@@ -7,7 +7,8 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { CHROME_KEYS, type ChartRef, refLabel } from '../chart-ref';
 import {
-  ANNOTATION_APPEND_PATH,
+  annotationEditChart,
+  appendsAnnotation,
   applyCanvasEdit,
   elementFromEdit,
   readEditTransaction,
@@ -22,6 +23,7 @@ import {
   noteAxes,
   noteLabel,
   readAnnotationRef,
+  readRangePattern,
   requireChart,
 } from './annotation-input';
 import {
@@ -60,6 +62,7 @@ export interface RangeNoteDraft {
   axis: 'x' | 'y';
   start: string;
   end: string;
+  fillPattern?: 'none' | 'hatch';
   x?: string;
   y?: string;
   text: string;
@@ -87,6 +90,7 @@ export function annotationFrom(chart: ChartSpec, draft: AnnotationDraft, id: str
       [`${draft.axis}1`]: first,
       [`${draft.axis}2`]: last,
       label: draft.text,
+      ...(draft.fillPattern && { fillPattern: draft.fillPattern }),
     };
   }
   if (draft.kind === 'text') {
@@ -103,7 +107,6 @@ export function annotationFrom(chart: ChartSpec, draft: AnnotationDraft, id: str
     type: 'refline',
     [draft.axis]: anchorOf(chart, draft.axis, draft[draft.axis] ?? ''),
     label: draft.text,
-    style: 'dashed',
   };
 }
 
@@ -129,6 +132,7 @@ function readAxisDraft(input: unknown, kind: 'refline' | 'range'): AnnotationDra
       axis,
       start: readString(input, ['draft', 'start']),
       end: readString(input, ['draft', 'end']),
+      fillPattern: readOptional(input, ['draft', 'fillPattern'], readRangePattern),
       text: readString(input, ['draft', 'text']),
     };
   return {
@@ -140,8 +144,10 @@ function readAxisDraft(input: unknown, kind: 'refline' | 'range'): AnnotationDra
 }
 
 function readDraft(input: unknown): AnnotationDraft {
-  readObject(input, 'draft');
+  const draft = readObject(input, 'draft');
   const kind = readOneOf(input, ['draft', 'kind'], ['text', 'range', 'refline']);
+  if (kind !== 'range' && draft.fillPattern !== undefined)
+    throw new OperationInputError('“draft.fillPattern” applies to ranges.');
   return kind === 'text' ? readTextDraft(input) : readAxisDraft(input, kind);
 }
 
@@ -150,9 +156,10 @@ function canvasLabel(
   transaction: EditTransaction,
   project: StudioProject,
 ): string {
-  const part = refLabel(target, project);
   const first = transaction.ops[0];
-  if (first.path === ANNOTATION_APPEND_PATH) {
+  const chart = requireChart(project);
+  const part = refLabel(target, { ...project, spec: annotationEditChart(chart, first.path) });
+  if (appendsAnnotation(first.path)) {
     const { value } = first;
     if (isPlainObject(value)) {
       if (value.type === 'text' && typeof value.text === 'string')
@@ -164,7 +171,6 @@ function canvasLabel(
       if (value.type === 'refline') return `Add a line at ${value.x ?? value.y}`;
     }
   }
-  const chart = requireChart(project);
   if (
     transaction.ops.some(
       (edit) => edit.op === 'remove' && elementFromEdit(chart, edit)?.path === edit.path,

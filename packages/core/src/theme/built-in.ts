@@ -111,11 +111,11 @@ const SHARED_CONFIG: ThemeConfig = {
       dark: '#a1a1aa',
     },
     annotationLabel: {
-      light: '#333333',
+      light: '#27272a',
       dark: '#d1d5db',
     },
     annotationMuted: {
-      light: '#6b7280',
+      light: '#52525b',
       dark: '#9ca3af',
     },
     muted: {
@@ -123,16 +123,16 @@ const SHARED_CONFIG: ThemeConfig = {
       dark: '#52525b',
     },
     annotationLeader: {
-      light: '#8f8f8f',
+      light: '#85858a',
       dark: '#9aa0a6',
     },
     annotationRule: {
-      light: '#888888',
+      light: '#6b6b70',
       dark: '#9ca3af',
     },
     annotationRangeFill: {
-      light: '#f0c040',
-      dark: '#f0c040',
+      light: '#09090b',
+      dark: '#fafafa',
     },
     annotationMarkerFill: {
       light: '#ffffff',

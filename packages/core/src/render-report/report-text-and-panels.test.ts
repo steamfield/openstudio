@@ -35,7 +35,7 @@ x axis: "North"
 y axis: "0", "2", "4", "6", "8", "10", "12"
 Series "Series" #123456: 1 marks; labels 1 drawn, 0 hidden
 Legend: none
-Annotation 0: "Target"; x 580, y 154, 35 x 16 px
+Annotation 0: "Target"; x 584, y 152, 35 x 16 px
 Checks: none
 
 Palette flags:
@@ -299,3 +299,16 @@ it.each(['legend', 'both', 'facet'] as const)(
     ).toEqual(['Legend: "Amazon", "Apple", "Alphabet", "Microsoft", "Meta"']);
   },
 );
+
+it('reports only the notes drawn from the compact list', () => {
+  const spec: ChartSpec = {
+    ...structuredClone(revenueSpec),
+    annotations: [{ type: 'refline', y: 200, label: 'Full label' }],
+    overrides: { compact: { annotations: [{ type: 'refline', y: 300, label: 'Short' }] } },
+  };
+  const phone = { ...size, width: 330 };
+  const layout = compileChart(structuredClone(spec), phone);
+  expect(renderReport(newProject(spec), [phone]).sizes[0].annotations).toEqual([
+    { index: 0, text: 'Short', drawn: layout.annotations[0].bounds },
+  ]);
+});

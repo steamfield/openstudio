@@ -3,6 +3,7 @@
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import { markOf } from './chart-type';
+import { groupsRows } from './chart-types/build-base';
 import { columnsFold } from './chart-types/columns-fold';
 import { assertCompositionObservations, encodingRows } from './composition';
 import { ProjectFormatError } from './errors';
@@ -80,7 +81,8 @@ function withPreparedRows(
   const identity = shape.identity;
   if (!('type' in spec)) {
     spec.encoding = { ...spec.encoding };
-    if (identity && !columnsFold(spec)) spec.encoding.key = { field: identity, type: 'nominal' };
+    if (identity && !groupsRows(spec) && !columnsFold(spec))
+      spec.encoding.key = { field: identity, type: 'nominal' };
     else delete spec.encoding.key;
     return spec;
   }

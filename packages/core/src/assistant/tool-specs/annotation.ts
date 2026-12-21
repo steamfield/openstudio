@@ -34,8 +34,22 @@ function lineDraft(on: 'x' | 'y'): JsonSchema {
     additionalProperties: false,
   };
 }
+const fillPattern: JsonSchema = {
+  type: 'string',
+  enum: ['none', 'hatch'],
+  description: 'For ranges only. Use hatch for diagonal stripes or none for a flat tint.',
+};
 const rangeDraft: JsonSchema = {
-  properties: { kind: { const: 'range' }, axis, start: text, end: text, text, x: text, y: text },
+  properties: {
+    kind: { const: 'range' },
+    axis,
+    start: text,
+    end: text,
+    text,
+    fillPattern,
+    x: text,
+    y: text,
+  },
   required: ['kind', 'axis', 'start', 'end', 'text'],
   additionalProperties: false,
 };
@@ -56,13 +70,14 @@ const changeFields: Readonly<Record<string, JsonSchema>> = {
     type: 'string',
     enum: ['show', 'notes', 'hide'],
     description:
-      'On phones, show keeps the note on the chart, notes lets it move below, and hide omits it.',
+      'On phones, show keeps the note on the chart, notes lets a text note move below, and hide omits it.',
   },
   color: {
     anyOf: [hexColor, { const: '' }],
     description:
       'A hex color for the band of a range, the rule of a line or the text of a note; empty returns to the theme color. Pick from the chart palette to fit the theme.',
   },
+  fillPattern,
   opacity: {
     type: 'number',
     minimum: 0,
@@ -95,7 +110,16 @@ export const annotationToolSpecs: ToolSpecs = {
         { draft: { kind: 'text', axis: 'x', x: '2024', y: '10', text: 'Peak' } },
         { draft: { kind: 'refline', axis: 'x', x: '2021-03-01', text: 'Launch' } },
         { draft: { kind: 'refline', axis: 'y', x: '', y: '10', text: '' } },
-        { draft: { kind: 'range', axis: 'x', start: '2020', end: '2024', text: '' } },
+        {
+          draft: {
+            kind: 'range',
+            axis: 'x',
+            start: '2020',
+            end: '2024',
+            text: '',
+            fillPattern: 'hatch',
+          },
+        },
         { draft: { kind: 'range', axis: 'x', x: '', y: '', text: '', start: '2020', end: '2024' } },
       ],
       rejected: [
@@ -129,7 +153,7 @@ export const annotationToolSpecs: ToolSpecs = {
   },
   'annotation.update': {
     description:
-      'Edit a note by annotation:id ref or its object form with at least one change, using string anchors in axis data units (dates as ISO text) and empty text or label to clear prose. Text and connector apply to text notes, label to lines and ranges, x and y to text notes or vertical and horizontal lines respectively, x1/x2 to x-ranges and y1/y2 to y-ranges; phone chooses show, notes below the chart, or hide; color styles any note and opacity a range.',
+      'Edit a note by annotation:id ref or its object form with at least one change, using string anchors in axis data units (dates as ISO text) and empty text or label to clear prose. Text and connector apply to text notes, label to lines and ranges, x and y to text notes or vertical and horizontal lines respectively, x1/x2 to x-ranges and y1/y2 to y-ranges; phone chooses show, notes below the chart (text only), or hide. Color styles any note. Opacity and fillPattern style a range.',
     input: {
       type: 'object',
       additionalProperties: false,
@@ -151,7 +175,10 @@ export const annotationToolSpecs: ToolSpecs = {
       accepted: [
         { ref: 'annotation:note-1', changes: { text: 'Peak', x: '2024', connector: false } },
         { ref: { kind: 'annotation', id: 'note-2' }, changes: { phone: 'hide' } },
-        { ref: 'annotation:recession', changes: { color: '#3d6fe0', opacity: 0.12 } },
+        {
+          ref: 'annotation:recession',
+          changes: { color: '#3d6fe0', opacity: 0.12, fillPattern: 'hatch' },
+        },
       ],
       rejected: [
         { ref: 'annotation:note-1', changes: 'Peak' },

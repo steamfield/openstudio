@@ -9,7 +9,7 @@ import { readAssignment } from '../chart-types/assign';
 import { chartTypeDef } from '../chart-types/registry';
 import { CompositionError } from '../composition';
 import { REGION_KEY_FIELD } from '../geography/types';
-import { newProject, type StudioProject, updateSpec } from '../project';
+import { newProject, prepareProject, type StudioProject, updateSpec } from '../project';
 import { mapOf } from '../spec-kind';
 import { applyOperation } from './apply';
 import type { OperationName } from './types';
@@ -27,6 +27,60 @@ describe('Chart type operations', () => {
       'Change chart type to Line',
     );
   });
+  it('keeps row identity in the source and leaves row tooltips off histogram bins', () => {
+    const project = newProject({
+      ...rates,
+      encoding: {
+        ...rates.encoding,
+        key: { field: 'Year', type: 'nominal' },
+        tooltip: [{ field: 'Region', type: 'nominal' }],
+      },
+    });
+    const result = run(project, 'chartType.choose', {
+      type: 'histogram',
+      assignment: { values: ['Rate'] },
+    });
+    const expected = {
+      ...project,
+      chartType: 'histogram',
+      spec: {
+        mark: 'histogram',
+        data: rates.data,
+        chrome: rates.chrome,
+        encoding: { x: rates.encoding.y },
+        responsive: { preserveEnd: true, labelSummary: true },
+      },
+    };
+    expect(result).toEqual({
+      ok: true,
+      project: expected,
+      label: 'Change chart type to Histogram',
+    });
+    if (!result.ok) throw new Error(result.message);
+    const prepared = prepareProject(result.project, []);
+    expect(prepared).toEqual(expected);
+    const restored = run(prepared, 'chartType.choose', {
+      type: 'line',
+      assignment: { labels: ['Year'], values: ['Rate'] },
+    });
+    expect(restored).toEqual({
+      ok: true,
+      label: 'Change chart type to Line',
+      project: {
+        ...project,
+        spec: {
+          ...rates,
+          encoding: {
+            key: { field: 'Year', type: 'nominal' },
+            x: { field: 'Year', type: 'temporal' },
+            y: rates.encoding.y,
+          },
+          responsive: { preserveEnd: true, labelSummary: true },
+        },
+      },
+    });
+  });
+
   it('keeps the current roles when choosing Grouped bar', () => {
     const project = newProject(revenueSpec);
     const result = run(project, 'chartType.choose', { type: 'grouped-bar' });

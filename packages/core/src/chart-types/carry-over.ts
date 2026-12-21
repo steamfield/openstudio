@@ -12,7 +12,7 @@ import type { OperationName } from '../operations/types';
 import { chartOf, type SupportedSpec } from '../spec-kind';
 import { barRotation } from './bar-rotation';
 import { chartTypeMetadata } from './metadata';
-import { seriesField } from './shape';
+import { markOf, seriesField } from './shape';
 
 /**
  * Keeps accessibility, tooltip fields, annotations that fit the new axes, colors for remaining values,
@@ -43,7 +43,8 @@ export function carryOver(previous: SupportedSpec, next: SupportedSpec): Support
   else delete carried.description;
   carried.encoding = { ...(rotation?.encoding ?? chart.encoding) };
   const fields = new Set(encodingFields(next));
-  const tooltip = before?.encoding.tooltip;
+  // Histogram bins have no source-row fields for the tooltip.
+  const tooltip = markOf(chart) === 'histogram' ? undefined : before?.encoding.tooltip;
   const channels = Array.isArray(tooltip) ? tooltip : tooltip ? [tooltip] : [];
   const keptTooltip = channels.filter(({ field }) => fields.has(field));
   if (keptTooltip.length) carried.encoding.tooltip = keptTooltip;

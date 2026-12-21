@@ -1,11 +1,6 @@
 /** Derivation rules and near misses, exercised through authored specs. */
 
-import {
-  type ChartSpec,
-  type Encoding,
-  type EncodingChannel,
-  isChartSpec,
-} from '@opendata-ai/openchart-core';
+import type { ChartSpec, Encoding, EncodingChannel } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';
 import { dataTable } from '../../test/generate/tables-custom';
@@ -27,8 +22,8 @@ function chart(mark: ChartSpec['mark'], encoding: Encoding = horizontal): ChartS
     encoding,
     data: dataTable([{ region: 'West', amount: 12, group: 'A' }]).rows,
   };
-  if (!isChartSpec(spec)) throw new Error('Expected a chart fixture.');
-  return spec;
+  // Includes incomplete mark/channel pairs that the gallery must classify before validation.
+  return spec as ChartSpec;
 }
 
 describe('Bars', () => {

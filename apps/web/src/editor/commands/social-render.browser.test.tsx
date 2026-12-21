@@ -285,6 +285,8 @@ const crowded: ChartSpec = {
   annotations: Array.from({ length: 8 }, (_, index) => ({
     type: 'text' as const,
     id: `note-${index}`,
+    // Pin the first callout inline while its crowded neighbours may become numbered notes.
+    responsive: index !== 0,
     x: '2024-01-01',
     y: 600 + index * 5,
     text: `A long note number ${index} that crowds`,

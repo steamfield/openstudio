@@ -84,3 +84,15 @@ test('axis clicks open Refine except during placement and y2 or Publish clicks r
       ...(tab === 'annotate' ? {} : { tab: 'annotate' }),
     });
 });
+
+test('does not open base settings for a compact note with the same id', () => {
+  const small = { ...spec.annotations[0], text: 'Short' };
+  expect(
+    routeSelection(
+      { type: 'annotation', id: 'peak', index: 0, path: '/overrides/compact/annotations/0' },
+      { ...spec, overrides: { compact: { annotations: [small] } } },
+      { name: 'visualize', tab: 'refine' },
+      true,
+    ),
+  ).toBeNull();
+});

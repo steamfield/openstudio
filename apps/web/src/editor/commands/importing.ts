@@ -12,7 +12,7 @@ import { isJsonDocument, newChartFromText, tableProject } from '@openstudio/core
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { OperationResult } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject, validateProjectSpec } from '@openstudio/core/project';
-import { isSupported, type SupportedSpec } from '@openstudio/core/spec-kind';
+import { type SupportedSpec, supportedSpec } from '@openstudio/core/spec-kind';
 import type { CommandDeps, ImportOptions } from './commands';
 import type { ProjectBuilder } from './start-chart';
 
@@ -83,13 +83,13 @@ function parseJson(text: string): unknown {
 function parseJsonSpec(text: string): SupportedSpec {
   checkImportSize(text);
   const result = validateProjectSpec(parseJson(text));
-  if (!result.valid || !result.normalized)
+  if (!result.valid)
     throw new ProjectFormatError(result.errors.map((error) => error.message).join('\n'));
-  if (!isSupported(result.normalized))
-    throw new ProjectFormatError('Studio supports charts, maps, and tables.');
-  if (result.normalized.data.length > MAX_IMPORT_ROWS)
+  const spec = supportedSpec(result);
+  if (!spec) throw new ProjectFormatError('Studio supports charts, maps, and tables.');
+  if (spec.data.length > MAX_IMPORT_ROWS)
     throw new ImportRefusedError('Studio accepts up to 20,000 rows.');
-  return result.normalized;
+  return spec;
 }
 
 /**

@@ -14,13 +14,6 @@ import {
 import { sameJson } from '../document';
 import { isPlainObject } from './fields';
 
-/** A saved spec after its safe repairs, with the validation of the repaired copy. */
-export interface SavedSpec {
-  /** The input itself when it needed no repair, otherwise a repaired copy. */
-  spec: unknown;
-  validation: ValidationResult;
-}
-
 /** The types OpenChart 10 requires on a map's join, place and flow channels, which v9 inferred. */
 const MAP_CHANNEL_TYPES: ReadonlyMap<string, 'nominal' | 'quantitative'> = new Map([
   ['/encoding/key/type', 'nominal'],
@@ -177,15 +170,15 @@ function upgradedFromV8(spec: unknown): unknown {
  * top-level credit moved to a free `chrome.source` (OpenChart's `migrateSpecV9`, without
  * `stripUnknown`). Redundant facet options and empty palettes from Studio 9 are repaired. Other fields stay as written and invalid options are reported. `input` itself is never changed.
  */
-export function readSavedSpec(input: unknown, source: SpecSource): SavedSpec {
+export function readSavedSpec(input: unknown, source: SpecSource): ValidationResult {
   const first = validateSpec(input);
-  if (first.valid) return { spec: input, validation: first };
+  if (first.valid) return first;
 
   let spec = input;
   let upgradedV8 = false;
   if (suggestsV8(first)) {
     const upgraded = upgradedFromV8(spec);
-    if (upgraded === undefined) return { spec: input, validation: first };
+    if (upgraded === undefined) return first;
     spec = upgraded;
     upgradedV8 = true;
   }
@@ -193,13 +186,12 @@ export function readSavedSpec(input: unknown, source: SpecSource): SavedSpec {
   const reported = spec === input ? first : validateSpec(spec);
   const repaired = repairReported(copy, reported.errors, source);
   const migrated = migrateSpecV9(copy);
-  if (!upgradedV8 && !repaired && migrated.repairs.length === 0)
-    return { spec: input, validation: first };
+  if (!upgradedV8 && !repaired && migrated.repairs.length === 0) return first;
 
-  return { spec: migrated.spec, validation: validateSpec(migrated.spec) };
+  return validateSpec(migrated.spec);
 }
 
 /** Validate a spec, upgrading and repairing documents saved for an earlier OpenChart. */
 export function validateProjectSpec(input: unknown): ValidationResult {
-  return readSavedSpec(input, 'standalone').validation;
+  return readSavedSpec(input, 'standalone');
 }

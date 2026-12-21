@@ -41,7 +41,9 @@ export function measureAnnotateTargets(
   const middle = points[Math.floor((points.length - 1) / 2)];
   const last = points.at(-1);
   const note = noteId
-    ? svg.querySelector(`.oc-annotation-text[data-annotation-id="${CSS.escape(noteId)}"]`)
+    ? svg.querySelector(
+        `.oc-annotation-text[data-annotation-id="${CSS.escape(noteId)}"] .oc-annotation-label`,
+      )
     : null;
   return {
     line: middle ? boxAroundPoint(root, svg, middle, pointSize) : undefined,

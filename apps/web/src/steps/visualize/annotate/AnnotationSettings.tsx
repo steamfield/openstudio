@@ -10,6 +10,7 @@ import { DraftTextField } from '../../DraftTextField';
 type AnchorKey = 'x' | 'y' | 'x1' | 'x2' | 'y1' | 'y2';
 type Changes = Partial<Record<AnchorKey | 'text' | 'label', string>> & {
   connector?: boolean;
+  fillPattern?: 'none' | 'hatch';
   phone?: 'show' | 'notes' | 'hide';
 };
 type Anchor = { key: AnchorKey; label: string; value: string };
@@ -58,7 +59,12 @@ function useNoteEdit(id: string) {
 type NoteEdit = ReturnType<typeof useNoteEdit>;
 
 function NoteStyleFields({ note, commit, message }: { note: Annotation } & NoteEdit) {
-  const phone = note.responsive === 'hide' ? 'hide' : note.responsive === false ? 'show' : 'notes';
+  const phone =
+    note.responsive === 'hide'
+      ? 'hide'
+      : note.type !== 'text' || note.responsive === false
+        ? 'show'
+        : 'notes';
   const help = {
     show: 'The note stays on the chart at every width.',
     notes:
@@ -76,13 +82,26 @@ function NoteStyleFields({ note, commit, message }: { note: Annotation } & NoteE
           />
         </Field>
       )}
+      {note.type === 'range' && (
+        <Field label="" layout="stack" error={message('fillPattern')}>
+          <Checkbox
+            label="Use diagonal stripes"
+            value={note.fillPattern === 'hatch'}
+            onChange={(checked) =>
+              commit('fillPattern', { fillPattern: checked ? 'hatch' : 'none' })
+            }
+          />
+        </Field>
+      )}
       <Field label="On phones" layout="stack" error={message('phone')} help={help[phone]}>
         <Select
           label="On phones"
           value={phone}
           options={[
             { value: 'show', label: 'Keep on the chart' },
-            { value: 'notes', label: 'Move to the numbered list' },
+            ...(note.type === 'text'
+              ? [{ value: 'notes' as const, label: 'Move to the numbered list' }]
+              : []),
             { value: 'hide', label: 'Hide on phones' },
           ]}
           onChange={(value) => commit('phone', { phone: value })}

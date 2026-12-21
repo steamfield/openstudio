@@ -2,7 +2,7 @@ import { sameRows } from '../document';
 import { type StudioProject, updateSpec } from '../project';
 import { checkSource } from '../project-format/parse';
 import { validateProjectSpec } from '../project-format/validate-spec';
-import { isSupported, type SupportedSpec } from '../spec-kind';
+import { type SupportedSpec, supportedSpec } from '../spec-kind';
 import { callInput, defineOperation, readObject, readRows, readString } from './define';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
@@ -26,16 +26,17 @@ function rename(project: StudioProject, title: string): StudioProject {
 }
 
 /**
- * The supported spec at `input.spec`, normalized by OpenChart.
+ * The supported spec at `input.spec`, validated by OpenChart.
  * @throws {OperationInputError} When the spec or its rows are malformed or fail validation.
  */
 function readSpec(input: unknown): SupportedSpec {
   const spec = readObject(input, 'spec');
   readRows(input, ['spec', 'data']);
-  const { normalized, errors } = validateProjectSpec(spec);
-  if (normalized && isSupported(normalized)) return normalized;
+  const result = validateProjectSpec(spec);
+  const supported = supportedSpec(result);
+  if (supported) return supported;
   const reason =
-    errors.map(({ message }) => message).join('\n') || 'Choose a chart, map, or table.';
+    result.errors.map(({ message }) => message).join('\n') || 'Choose a chart, map, or table.';
   throw new OperationInputError(`“spec” is invalid. ${reason}`);
 }
 

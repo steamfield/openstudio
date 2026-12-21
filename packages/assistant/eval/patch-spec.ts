@@ -5,7 +5,7 @@ import { messageOf } from '@openstudio/core/errors';
 import { OperationInputError } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
-import { isSupported } from '@openstudio/core/spec-kind';
+import { supportedSpec } from '@openstudio/core/spec-kind';
 
 /** Raw spec tool used only as the evaluation's patch baseline. */
 export const PATCH_TOOL: AssistantTool = {
@@ -122,9 +122,9 @@ export function patchSpec(project: StudioProject, input: unknown): StudioProject
     () => {
       if (!validation.valid)
         throw new OperationInputError(validation.errors.map((error) => error.message).join('\n'));
-      if (!validation.normalized || !isSupported(validation.normalized))
-        throw new OperationInputError('patches must produce a chart, table, or map.');
-      return { ...project, spec: validation.normalized };
+      const candidate = supportedSpec(validation);
+      if (!candidate) throw new OperationInputError('patches must produce a chart, table, or map.');
+      return { ...project, spec: candidate };
     },
   );
 }

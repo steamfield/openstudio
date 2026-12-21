@@ -6,9 +6,9 @@
  */
 import type { EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
 import { type ChartRef, formatRef, refFromElement } from './chart-ref';
-import { ANNOTATION_APPEND_PATH } from './edit';
+import { annotationEditChart, appendsAnnotation } from './edit';
 import type { TypedOperationCall } from './operations/registry';
-import type { SupportedSpec } from './spec-kind';
+import { chartOf, type SupportedSpec } from './spec-kind';
 
 /** The `canvas.edit` call, typed so the editor's controls can run it. */
 export type CanvasEditCall = Extract<TypedOperationCall, { name: 'canvas.edit' }>;
@@ -29,10 +29,15 @@ export function canvasEditCall(
   transaction: EditTransaction,
   newId: () => string,
 ): CanvasEdit | null {
-  const appended = element.type === 'annotation' && element.path === ANNOTATION_APPEND_PATH;
+  const appended = element.type === 'annotation' && appendsAnnotation(element.path);
+  const chart = chartOf(spec);
+  const source =
+    chart && element.type === 'annotation' && element.path
+      ? annotationEditChart(chart, element.path)
+      : spec;
   const target: ChartRef | null = appended
     ? { kind: 'annotation', id: newId() }
-    : refFromElement(element, spec);
+    : refFromElement(element, source);
   if (!target) return null;
   return {
     call: { name: 'canvas.edit', input: { target: formatRef(target), transaction } },

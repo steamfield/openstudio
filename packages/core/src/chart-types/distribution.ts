@@ -2,7 +2,7 @@
 
 import type { Encoding } from '@opendata-ai/openchart-core';
 import { assertCompositionObservations, encodingRows } from '../composition';
-import { chartBase, keyEncoding, requireRole, roleChannel } from './build-base';
+import { chartBase, requireRole, roleChannel } from './build-base';
 import { chartTypeMetadata } from './metadata';
 import type { ChartTypeBehavior } from './types';
 
@@ -18,7 +18,6 @@ export const distributionBehaviors: Record<'histogram', ChartTypeBehavior> = {
       const def = chartTypeMetadata('histogram')!;
       const values = requireRole(def, spec, assignment, 'values');
       const encoding = {
-        ...keyEncoding(spec),
         x: { ...roleChannel(spec, values), type: 'quantitative' },
       } satisfies Encoding;
       assertCompositionObservations('histogram', encoding, encodingRows(spec));

@@ -134,12 +134,12 @@ test('missing categories are omitted from the list and manual-order validation',
   expectDomain(ordered, ['B', 'A']);
 });
 
-test('value-sort sugar resolves before calculated values are available', () => {
+test('value sorting uses the calculated values on the plotted rows', () => {
   const chart = bars();
   chart.transform = [{ calculate: { op: '*', field: 'value', value: 2 }, as: 'calculated' }];
   chart.encoding.x = { field: 'calculated', type: 'quantitative' };
   chart.encoding.y = { field: 'category', type: 'nominal', sort: '-x' };
-  expectDomain(chart, ['A', 'B', 'C']);
+  expectDomain(chart, ['B', 'A', 'C']);
 });
 
 test('field-based sorts use the engine aggregate and default sum', () => {
@@ -171,4 +171,18 @@ test('data order still reads categories after filtering the plotted rows', () =>
   const chart = bars();
   chart.transform = [{ filter: { field: 'value', gt: 3 } }];
   expectDomain(chart, ['A', 'B']);
+});
+
+test('manual sorting excludes categories removed by a filter', () => {
+  const chart = bars();
+  chart.transform = [{ filter: { field: 'value', gt: 3 } }];
+  chart.encoding.y!.sort = ['C', 'B'];
+  expectDomain(chart, ['B', 'A']);
+});
+
+test('distinct sorting ranks categories by their different plotted values', () => {
+  const chart = bars();
+  chart.data.push({ category: 'B', value: 5 });
+  chart.encoding.y!.sort = { field: 'value', order: 'descending', op: 'distinct' };
+  expectDomain(chart, ['B', 'A', 'C']);
 });

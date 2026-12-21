@@ -49,7 +49,7 @@ test.each([
       ? { id: expect.any(String), type: 'text', x: anchors[0], y: 300, text }
       : kind === 'Range'
         ? { id: expect.any(String), type: 'range', x1: anchors[0], x2: anchors[1], label: text }
-        : { id: expect.any(String), type: 'refline', y: 300, label: text, style: 'dashed' };
+        : { id: expect.any(String), type: 'refline', y: 300, label: text };
   expect(notes).toEqual([expected]);
 });
 test('pie Range replaces anchors and Add with the reason and adds nothing', async () => {
@@ -207,18 +207,20 @@ test('phone preset moves one responsive note below the chart until Keep on the c
     .getByText('Phone', { exact: true })
     .click();
   const chart = preview(studio);
-  await expect.element(chart.getByText('1', { exact: true })).toBeVisible();
-  await expect.element(chart.getByText('Peak', { exact: true })).not.toBeInTheDocument();
+  const footnote = chart
+    .getByRole('list', { name: 'Annotation notes, in source order' })
+    .getByRole('listitem', { name: '1. Peak', exact: true });
+  await expect.element(footnote.getByText('Peak', { exact: true })).toBeVisible();
+  await expect.element(footnote.getByText('1', { exact: true })).toBeVisible();
+  const markers = chart.getByText('1', { exact: true });
   await expect
-    .element(
-      chart
-        .getByRole('list', { name: 'Annotation notes, in source order' })
-        .getByRole('listitem', { name: '1. Peak', exact: true }),
-    )
-    .toBeVisible();
+    .poll(() => markers.elements().map((marker) => marker.textContent))
+    .toEqual(['1', '1']);
+  await expect.element(chart.getByText('Later', { exact: true })).toBeVisible();
   await annotationRow(studio, 'Later').click();
   await select(studio, /On phones/, 'Keep on the chart');
   for (const text of ['Peak', 'Later'])
     await expect.element(chart.getByText(text, { exact: true })).toBeVisible();
-  await expect.element(chart.getByText('1', { exact: true })).not.toBeInTheDocument();
+  await expect.element(footnote).not.toBeInTheDocument();
+  await expect.element(markers).not.toBeInTheDocument();
 });

@@ -3,6 +3,7 @@
 import type { ChartSpec, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { applyOk } from '../../test/fixtures/operation-assertions';
+import { rates } from '../../test/fixtures/phase-3-projects';
 import { thrownBy } from '../../test/fixtures/thrown-and-frozen';
 import { v1Fixture } from '../../test/fixtures/v1-fixtures';
 import { chartProject } from '../../test/generate/charts';
@@ -76,8 +77,7 @@ describe('a chart saved for OpenChart 9', () => {
     // OpenChart 8 read a pie's angle from y.
     const old = { ...v9Chart(spec), encoding: { ...encoding, y: theta } };
     const result = validateProjectSpec(old);
-    expect(result.errors).toEqual([]);
-    expect(result.normalized).toEqual(validateProjectSpec(spec).normalized);
+    expect(result).toEqual({ valid: true, errors: [], spec });
   });
 
   it.each([
@@ -253,4 +253,14 @@ it('restores the default palette for empty v9 shorthand without dropping fonts',
   expect(parseProject(JSON.stringify(old)).spec).toEqual(
     parseProject(JSON.stringify({ ...spec, theme: { fonts } })).spec,
   );
+});
+
+it('opens wrapped rows without writing inferred types or renderer defaults into the project', () => {
+  const { data } = rates;
+  const encoding = { x: { field: 'Year' }, y: { field: 'Rate' } };
+  const spec = { mark: 'line', encoding, data };
+  const wrapped = { ...spec, data: { values: data } };
+  const project = parseProject(JSON.stringify(wrapped));
+  expect({ spec: project.spec, source: project.source }).toEqual({ spec, source: data });
+  expect(parseProject(serializeProject(project))).toEqual(project);
 });

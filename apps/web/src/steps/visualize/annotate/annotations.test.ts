@@ -44,13 +44,12 @@ describe('annotations', () => {
     );
   });
 
-  it('draws a dashed reference line at a numeric value', () => {
+  it('leaves numeric reference line styling to the engine', () => {
     expect(annotationFrom(revenueSpec, { ...blank, y: '400' }, 'a1')).toEqual({
       id: 'a1',
       type: 'refline',
       y: 400,
       label: 'Target',
-      style: 'dashed',
     });
   });
 
@@ -61,7 +60,6 @@ describe('annotations', () => {
       type: 'refline',
       x: '2021-01-01',
       label: 'Launch',
-      style: 'dashed',
     });
   });
 

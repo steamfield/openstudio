@@ -1,15 +1,21 @@
 /** Writes the Columns fold after authored transforms when Values need their outputs. */
 import type { ChartSpec, FoldTransform } from '@opendata-ai/openchart-core';
 import { columnsFold } from '../chart-types/columns-fold';
+import { transformReads } from '../recipe/transforms';
 import { chartOf, type SupportedSpec } from '../spec-kind';
 
 /**
- * Whether a Value is absent from the rows the authored transforms start from.
+ * Fold after authored transforms when they produce a Value or still need its wide input.
  * @throws Never.
  */
 export function needsColumnsFold(spec: SupportedSpec, columns: readonly string[]): boolean {
   const available = new Set(spec.data.flatMap(Object.keys));
-  return columns.some((column) => !available.has(column));
+  return (
+    columns.some((column) => !available.has(column)) ||
+    !!chartOf(spec)?.transform?.some((step) =>
+      transformReads(step, 'transform').some(({ field, used }) => used && columns.includes(field)),
+    )
+  );
 }
 
 /**

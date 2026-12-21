@@ -5,6 +5,7 @@ import { CompositionError, encodingFields, fieldChannel } from '../composition';
 import { keyedOnRegions } from '../geography/predicates';
 import { REGION_KEY_FIELD } from '../geography/types';
 import { chartOf, type SupportedSpec, tableOf } from '../spec-kind';
+import { markOf } from './shape';
 import type { ChartTypeDef, ColumnAssignment, RoleId } from './types';
 
 /** The data and document settings kept by every chart build, with compose's responsive defaults. */
@@ -93,8 +94,25 @@ export function rowKeyOf(spec: SupportedSpec): string | undefined {
   );
 }
 
-/** The row key channel every chart build spreads into its encoding, or an empty object. */
+function groupsByTransform(chart: ChartSpec | null): boolean {
+  return !!chart?.transform?.some((step) => 'density' in step || 'aggregate' in step);
+}
+
+/** Bins, density samples and grouped observations do not identify one source row. */
+export function groupsRows(spec: SupportedSpec): boolean {
+  const chart = chartOf(spec);
+  if (!chart) return false;
+  const mark = markOf(chart);
+  return (
+    mark === 'histogram' ||
+    mark === 'density' ||
+    groupsByTransform(chart) ||
+    !!(chart.encoding.x?.aggregate || chart.encoding.y?.aggregate)
+  );
+}
+
+/** A row key for marks that still represent individual observations. */
 export function keyEncoding(spec: SupportedSpec): Pick<Encoding, 'key'> {
-  const field = rowKeyOf(spec);
+  const field = groupsByTransform(chartOf(spec)) ? undefined : rowKeyOf(spec);
   return field ? { key: { field, type: 'nominal' } } : {};
 }

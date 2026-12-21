@@ -3,8 +3,13 @@ import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
 import type { ChartRef } from '../chart-ref';
 import type { StudioProject } from '../project';
 import { chartOf } from '../spec-kind';
-import { readRef } from './define';
+import { type FieldPath, readOneOf, readRef } from './define';
 import { OperationInputError, OperationRefusedError } from './types';
+
+/** Reads the fill pattern shared by range creation and updates. @throws OperationInputError for unknown patterns. */
+export function readRangePattern(input: unknown, field: FieldPath) {
+  return readOneOf(input, field, ['none', 'hatch']);
+}
 
 /** Validates numeric or temporal range endpoints. @throws OperationInputError When a date is invalid or the endpoints do not increase. */
 export function checkRangeOrder(

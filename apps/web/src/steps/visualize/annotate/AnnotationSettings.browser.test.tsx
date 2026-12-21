@@ -116,3 +116,29 @@ describe('refused anchors and chart-specific placement help', () => {
       .toBeVisible();
   });
 });
+
+test('a range can use diagonal stripes and stays inline by default', async () => {
+  const range = { id: 'band', type: 'range', y1: 100, y2: 300, label: 'Band' } as const;
+  const studio = await renderStudio({ hash, project: annotatedProject([range]) });
+  await annotationRow(studio, 'Band').click();
+  const settings = studio.getByRole('group', { name: 'Selected note' });
+  await settings.getByText('Use diagonal stripes', { exact: true }).click();
+  await expect
+    .element(settings.getByRole('checkbox', { name: 'Use diagonal stripes' }))
+    .toBeChecked();
+  await expectUndo(studio, 'Add stripes to the note “Band”');
+  expect((await readChartDocument(studio)).annotations).toEqual([
+    { ...range, fillPattern: 'hatch' },
+  ]);
+  await settings.getByRole('button', { name: /On phones/ }).click();
+  await expect.element(studio.getByRole('listbox')).toBeVisible();
+  expect(
+    studio
+      .getByRole('option')
+      .elements()
+      .map((option) => option.textContent),
+  ).toEqual(['Keep on the chart', 'Hide on phones']);
+  await studio.userEvent.keyboard('{Escape}');
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect((await readChartDocument(studio)).annotations).toEqual([range]);
+});

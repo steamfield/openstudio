@@ -1,5 +1,5 @@
 /** Edge cases for assignment preservation, string keys and refusal precedence. */
-import { type ChartSpec, type Encoding, isChartSpec } from '@opendata-ai/openchart-core';
+import type { ChartSpec, Encoding } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { dataTable, tableSpec } from '../../test/generate/tables-custom';
 import { encodingRows } from '../composition';
@@ -36,8 +36,8 @@ function chart(mark: ChartSpec['mark'], encoding: Encoding): ChartSpec {
     encoding,
     data: dataTable([{ region: 'West', amount: 4, end: 8, series: 'A' }]).rows,
   };
-  if (!isChartSpec(spec)) throw new Error('Invalid chart fixture');
-  return spec;
+  // Includes incomplete mark/channel pairs that the gallery must classify before validation.
+  return spec as ChartSpec;
 }
 
 function definitionEdge(id: GalleryTypeId) {

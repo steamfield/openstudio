@@ -2,6 +2,7 @@
 
 import type { DataRow, VizSpec } from '@opendata-ai/openchart-core';
 import { deriveChartType } from './chart-type';
+import { groupsRows } from './chart-types/build-base';
 import { columnsFold } from './chart-types/columns-fold';
 import { checkImportSize } from './document';
 import { ImportRefusedError, ProjectFormatError } from './errors';
@@ -123,9 +124,9 @@ export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject
         ]
       : project.sourceColumns;
   const sourceFields = reshaped ? project.sourceFields : spec.fields;
-  // A fold repeats each source row, so its visualization key cannot replace the source identity.
+  // A folded or grouped mark cannot supply the source identity.
   const sourceKey =
-    reshaped || columnsFold(spec)
+    reshaped || groupsRows(spec) || columnsFold(spec)
       ? project.sourceKey
       : 'type' in spec
         ? spec.type === 'table'

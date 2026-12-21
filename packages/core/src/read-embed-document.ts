@@ -4,7 +4,7 @@ import { validateSequence } from '@opendata-ai/openchart-engine';
 import type { EmbedDocument } from './embed-document';
 import { isPlainObject } from './project-format/fields';
 import { validateProjectSpec } from './project-format/validate-spec';
-import { isSupported } from './spec-kind';
+import { supportedSpec } from './spec-kind';
 
 /**
  * Parses an embed document from the page's inline JSON.
@@ -27,10 +27,11 @@ export function readEmbedDocument(json: string): EmbedDocument {
   const sequence = value.sequence === undefined ? undefined : validateSequence(value.sequence);
   if (sequence && !sequence.ok)
     throw new Error(`Invalid embed sequence. ${sequence.diagnostics[0].message}`);
-  const { normalized, errors } = validateProjectSpec(value.spec);
+  const result = validateProjectSpec(value.spec);
+  const { errors } = result;
   if (errors[0]) throw new Error(`Invalid embed spec at "${errors[0].path}": ${errors[0].message}`);
-  if (!normalized || !isSupported(normalized))
-    throw new Error('Invalid embed spec: expected a chart, table or map.');
+  const spec = supportedSpec(result);
+  if (!spec) throw new Error('Invalid embed spec: expected a chart, table or map.');
   if (typeof value.runtime !== 'string')
     throw new Error('Invalid embed field "runtime": expected a string.');
   if (typeof value.title !== 'string')
@@ -49,7 +50,7 @@ export function readEmbedDocument(json: string): EmbedDocument {
     runtime: value.runtime,
     title: value.title,
     alt: value.alt,
-    spec: normalized,
+    spec,
     ...(sequence ? { sequence: sequence.value } : {}),
     darkMode: value.darkMode,
     width: value.width,

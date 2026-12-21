@@ -2,6 +2,7 @@
 import {
   type Annotation,
   applyEditTransaction,
+  type Breakpoint,
   type ChartSpec,
   type EditOp,
   type EditTransaction,
@@ -13,6 +14,24 @@ import { isPlainObject } from './project-format/fields';
 
 /** The pointer OpenChart emits when the author adds a note on the canvas. @throws Never. */
 export const ANNOTATION_APPEND_PATH = '/annotations/-';
+
+const NOTE_PATH = /^(?:\/overrides\/(compact|medium|full))?\/annotations\/(0|[1-9]\d*|-$)(?=\/|$)/;
+
+function annotationBreakpoint(path: string): Breakpoint | undefined {
+  return NOTE_PATH.exec(path)?.[1] as Breakpoint | undefined;
+}
+
+/** Resolve a canvas edit against the list that OpenChart drew. Keep the original edit paths. */
+export function annotationEditChart(chart: ChartSpec, path: string): ChartSpec {
+  const breakpoint = annotationBreakpoint(path);
+  if (!breakpoint) return chart;
+  return { ...chart, annotations: chart.overrides?.[breakpoint]?.annotations };
+}
+
+/** Whether the pointer adds a new note to the base or a breakpoint's annotation list. */
+export function appendsAnnotation(path: string | undefined): boolean {
+  return path !== undefined && NOTE_PATH.exec(path)?.[2] === '-';
+}
 
 function isExpectation(input: unknown): boolean {
   return (
@@ -54,16 +73,17 @@ export function readEditTransaction(input: unknown): EditTransaction {
 /** Identify the edited chart element from a source pointer emitted by OpenChart. @throws Never. */
 export function elementFromEdit(chart: ChartSpec, edit: EditOp): ElementRef | null {
   const { path } = edit;
-  if (path === ANNOTATION_APPEND_PATH && edit.op === 'add')
-    return { type: 'annotation', index: chart.annotations?.length ?? 0, path };
-  const annotation = /^\/annotations\/(0|[1-9]\d*)(?:\/|$)/.exec(path);
-  if (annotation) {
-    const index = Number(annotation[1]);
+  const notes = annotationEditChart(chart, path).annotations;
+  if (appendsAnnotation(path) && edit.op === 'add')
+    return { type: 'annotation', index: notes?.length ?? 0, path };
+  const annotation = NOTE_PATH.exec(path);
+  if (annotation && annotation[2] !== '-') {
+    const index = Number(annotation[2]);
     return {
       type: 'annotation',
       index,
-      id: edit.expect?.id ?? chart.annotations?.[index]?.id,
-      path: `/annotations/${annotation[1]}`,
+      id: edit.expect?.id ?? notes?.[index]?.id,
+      path: annotation[0],
     };
   }
   if (path === '/legend' || path.startsWith('/legend/')) return { type: 'legend', path: '/legend' };
@@ -72,9 +92,11 @@ export function elementFromEdit(chart: ChartSpec, edit: EditOp): ElementRef | nu
   return key ? { type: 'chrome', key, path: root } : null;
 }
 
-function canvasAnchor(chart: ChartSpec, axis: 'x' | 'y', value: unknown): unknown {
+function canvasAnchor(chart: ChartSpec, axis: 'x' | 'y', value: unknown, path: string): unknown {
+  const breakpoint = annotationBreakpoint(path);
+  const override = breakpoint && chart.overrides?.[breakpoint]?.encoding?.[axis];
   if (
-    chart.encoding[axis]?.type !== 'temporal' ||
+    (override?.type ?? chart.encoding[axis]?.type) !== 'temporal' ||
     typeof value !== 'number' ||
     !Number.isFinite(value)
   )
@@ -87,7 +109,7 @@ function canvasAnchor(chart: ChartSpec, axis: 'x' | 'y', value: unknown): unknow
 
 const ANCHOR_KEYS = ['x', 'y', 'x1', 'x2', 'y1', 'y2'];
 
-function placedAnnotation(chart: ChartSpec, value: unknown, id: string) {
+function placedAnnotation(chart: ChartSpec, value: unknown, id: string, path: string) {
   if (!isPlainObject(value) || !['text', 'range', 'refline'].includes(String(value.type)))
     throw new OperationRefusedError('Notes on the canvas are text, ranges or lines.');
   if (value.type === 'text' && (typeof value.text !== 'string' || !value.text.trim()))
@@ -95,14 +117,17 @@ function placedAnnotation(chart: ChartSpec, value: unknown, id: string) {
   const anchors = Object.fromEntries(
     Object.entries(value)
       .filter(([key]) => ANCHOR_KEYS.includes(key))
-      .map(([key, anchor]) => [key, canvasAnchor(chart, key.startsWith('x') ? 'x' : 'y', anchor)]),
+      .map(([key, anchor]) => [
+        key,
+        canvasAnchor(chart, key.startsWith('x') ? 'x' : 'y', anchor, path),
+      ]),
   );
   return { ...value, ...anchors, id };
 }
 
 function annotationEdit(chart: ChartSpec, edit: EditOp, id: string): EditOp {
-  if (edit.op === 'add' && edit.path === ANNOTATION_APPEND_PATH)
-    return { ...edit, value: placedAnnotation(chart, edit.value, id) };
+  if (edit.op === 'add' && appendsAnnotation(edit.path))
+    return { ...edit, value: placedAnnotation(chart, edit.value, id, edit.path) };
   const element = elementFromEdit(chart, edit);
   if (element?.type !== 'annotation' || !element.path) throw wrongTarget();
   if (edit.path === element.path && edit.op !== 'remove') throw wrongTarget();
@@ -112,7 +137,10 @@ function annotationEdit(chart: ChartSpec, edit: EditOp, id: string): EditOp {
     throw new OperationRefusedError('Annotation id changed; discard the stale edit.');
   const bound = { ...edit, expect: { ...edit.expect, id } };
   return edit.op !== 'remove' && ANCHOR_KEYS.includes(field)
-    ? { ...bound, value: canvasAnchor(chart, field.startsWith('x') ? 'x' : 'y', edit.value) }
+    ? {
+        ...bound,
+        value: canvasAnchor(chart, field.startsWith('x') ? 'x' : 'y', edit.value, edit.path),
+      }
     : bound;
 }
 
@@ -126,8 +154,14 @@ function targetElementEdit(
   transaction: EditTransaction,
 ): EditTransaction {
   if (target.kind === 'annotation') {
-    const matches = chart.annotations?.filter(({ id }) => id === target.id).length ?? 0;
-    if (transaction.ops.some(({ path }) => path === ANNOTATION_APPEND_PATH)) {
+    const path = transaction.ops[0].path;
+    const breakpoint = annotationBreakpoint(path);
+    const source = annotationEditChart(chart, path);
+    if (breakpoint && !source.annotations) throw wrongTarget();
+    if (transaction.ops.some((edit) => annotationBreakpoint(edit.path) !== breakpoint))
+      throw wrongTarget();
+    const matches = source.annotations?.filter(({ id }) => id === target.id).length ?? 0;
+    if (transaction.ops.some(({ path }) => appendsAnnotation(path))) {
       if (transaction.ops.length !== 1) throw wrongTarget();
       if (matches > 0) throw new OperationRefusedError(`A note already has the id “${target.id}”.`);
     }
@@ -199,7 +233,9 @@ export function applyCanvasEdit(
 ): ChartSpec {
   const edited = applyElementEdit(chart, targetElementEdit(chart, target, transaction));
   if (target.kind === 'annotation') {
-    const note = edited.annotations?.find(({ id }) => id === target.id);
+    const note = annotationEditChart(edited, transaction.ops[0].path).annotations?.find(
+      ({ id }) => id === target.id,
+    );
     if (note) checkAnnotation(note);
   }
   return edited;

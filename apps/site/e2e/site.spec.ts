@@ -132,7 +132,7 @@ test('the theme choice persists from the landing page to the docs', async ({ pag
     .getByRole('region', { name: landingCopy.headings.annotate })
     .getByText(NOTE_TEXT, { exact: true })
     .filter({ visible: true });
-  await expect(note).toHaveCSS('fill', 'rgb(51, 51, 51)');
+  await expect(note).toHaveCSS('fill', 'rgb(39, 39, 42)');
   const toggle = page.getByRole('button', { name: 'Dark theme' });
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');

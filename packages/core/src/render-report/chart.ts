@@ -10,7 +10,7 @@ import {
   wrapText,
 } from '@opendata-ai/openchart-core';
 import { compileChart, diagnoseChart } from '@opendata-ai/openchart-engine';
-import { unplacedAnnotationIds } from '../annotation-placement';
+import { annotationsForLayout, unplacedAnnotationIds } from '../annotation-placement';
 import type { MeasureText, ReportSize, SizeReport } from './report';
 
 export function chromeReport(chrome: ResolvedChrome, measure?: MeasureText): SizeReport['chrome'] {
@@ -140,7 +140,7 @@ function annotationReport(chart: ChartSpec, layout: ChartLayout): SizeReport['an
         context: panel.header.text,
       }))
     : [{ annotations: layout.annotations, context: undefined }];
-  return (chart.annotations ?? []).flatMap((annotation, index) =>
+  return annotationsForLayout(chart, layout).flatMap((annotation, index) =>
     sources.map((source) => {
       const resolved = source.annotations.find((item) => item.specIndex === index);
       const footnoteIndex =

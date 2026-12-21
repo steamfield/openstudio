@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { dataTable } from '../../test/generate/tables-custom';
 import { CompositionError, RepeatedObservationsError } from '../composition';
 import revenue from '../evaluation/fixtures/revenue.studio.json';
+import { parseEnvelope } from '../project-format/parse';
 import { barBehaviors } from './bars';
 import { deriveType } from './derive';
 import { chartTypeDef } from './registry';
@@ -115,7 +116,7 @@ describe('Bars', () => {
   });
 
   it('refuses repeated years without a series but builds grouped bars with company', () => {
-    const spec = revenue.spec;
+    const { spec } = parseEnvelope(revenue.spec);
     if (!isChartSpec(spec)) throw new Error('Expected revenue chart');
     const assignment = { labels: ['year'], values: ['revenue'] };
     expect(() => chartTypeDef('bar')?.build(spec, assignment)).toThrow(

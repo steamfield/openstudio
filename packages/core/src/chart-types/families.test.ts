@@ -7,6 +7,7 @@ import { CompositionError, RepeatedObservationsError } from '../composition';
 import revenue from '../evaluation/fixtures/revenue.studio.json';
 import revenueBars from '../evaluation/fixtures/revenue-bars.studio.json';
 import visits from '../evaluation/fixtures/visits.studio.json';
+import { parseEnvelope } from '../project-format/parse';
 import { isSupported, type SupportedSpec } from '../spec-kind';
 import { deriveType } from './derive';
 import { ASSIGNMENT_FIXTURES } from './fixtures.test-support';
@@ -83,7 +84,8 @@ describe('Existing fixtures', () => {
     ['revenue', revenue.spec, 'line'],
     ['revenue-bars', revenueBars.spec, 'grouped-column'],
     ['visits', visits.spec, 'line'],
-  ])('%s derives to %s', (_name, spec, expected) => {
+  ])('%s derives to %s', (_name, input, expected) => {
+    const { spec } = parseEnvelope(input);
     if (!isChartSpec(spec)) throw new Error('Expected a chart fixture');
     expect(deriveType(spec)).toBe(expected);
   });

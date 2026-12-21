@@ -226,6 +226,11 @@ it('keeps the text, line and range shapes of an annotation draft for Gemini', ()
           axis: { type: 'string', enum: ['x', 'y'] },
           start: anchor,
           end: anchor,
+          fillPattern: {
+            type: 'string',
+            enum: ['none', 'hatch'],
+            description: 'For ranges only. Use hatch for diagonal stripes or none for a flat tint.',
+          },
           text: anchor,
           x: anchor,
           y: anchor,

@@ -28,8 +28,9 @@ test('the highlighted summary draws only Renewables and gives the unused rows ba
   expect(drawings).toEqual([
     'table',
     { rows: all, plotHeight: 180.1 },
-    { rows: all, plotHeight: 180.1 },
-    { rows: [{ y: 424.4, text: 'Renewables · 14.8' }], plotHeight: 242.5 },
-    { rows: [{ y: 412, text: 'Renewables · 14.8' }], plotHeight: 205.95 },
+    // The narrow Pandemic range now reserves a label row above the plot.
+    { rows: all, plotHeight: 148.5 },
+    { rows: [{ y: 424.4, text: 'Renewables · 14.8' }], plotHeight: 210.9 },
+    { rows: [{ y: 412, text: 'Renewables · 14.8' }], plotHeight: 174.35 },
   ]);
 });

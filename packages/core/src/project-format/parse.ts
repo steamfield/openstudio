@@ -16,7 +16,7 @@ import { isStepKind } from '../recipe/kinds/types';
 import { checkStepOrder } from '../recipe/order';
 import type { RecipeStep } from '../recipe/types';
 import { sequenceProblem } from '../sequence';
-import { isSupported, type SupportedSpec } from '../spec-kind';
+import { type SupportedSpec, supportedSpec } from '../spec-kind';
 import { readAnnotationLists, withAnnotationIds } from './annotation-ids';
 import { checkColumnTotals } from './column-meta';
 import { checkProjectExtensions, isPlainObject, isPlainObjectList } from './fields';
@@ -82,17 +82,17 @@ function checkRecipe(recipe: unknown, writtenBy: string): void {
 }
 
 function checkedSpec(validation: ValidationResult): SupportedSpec {
-  const { valid, normalized, errors } = validation;
-  if (!valid || !normalized || !isSupported(normalized))
+  const spec = supportedSpec(validation);
+  if (!spec)
     throw new ProjectFormatError(
-      errors.map((error) => error.message).join('\n') ||
+      validation.errors.map((error) => error.message).join('\n') ||
         'Choose a valid chart, map, or table document.',
     );
-  if (!isPlainObjectList(normalized.data))
+  if (!isPlainObjectList(spec.data))
     throw new ProjectFormatError('The visualization rows are invalid.');
-  if (normalized.data.length > MAX_IMPORT_ROWS)
+  if (spec.data.length > MAX_IMPORT_ROWS)
     throw new ImportRefusedError('Studio accepts up to 20,000 rows.');
-  return normalized;
+  return spec;
 }
 
 /**
@@ -140,12 +140,12 @@ function checkV2Fields(
   // Keep the Studio refusal for known formats. Newer versions may use different flags.
   checkColumnTotals(savedTableColumns(project.spec));
   if (Array.isArray(project.sourceColumns)) checkColumnTotals(project.sourceColumns);
-  const saved = readSavedSpec(project.spec, 'project');
-  readAnnotationLists(checkedSpec(saved.validation));
+  const spec = checkedSpec(readSavedSpec(project.spec, 'project'));
+  readAnnotationLists(spec);
   checkSource(project);
   return {
     ...(project as Omit<StudioProjectV2, 'format' | 'version'>),
-    spec: saved.spec as SupportedSpec,
+    spec,
   };
 }
 

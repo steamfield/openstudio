@@ -139,7 +139,10 @@ export function buildColumnAssignment(
   const recipe =
     stack || previous ? withColumnsStack(project.recipe, folded ? null : stack) : project.recipe;
   const input = { ...project, spec: withoutColumnsFold(project.spec) };
-  const prepared = stack || previous || previousFold ? preparedForBuild(input, recipe) : input.spec;
+  const prepared =
+    stack || previous || previousFold || project.chartType === 'histogram'
+      ? preparedForBuild(input, recipe)
+      : input.spec;
   const spec = folded
     ? withColumnsFold(prepared, { fold: values, as: [stack.key, stack.value] })
     : prepared;

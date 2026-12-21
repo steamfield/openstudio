@@ -70,3 +70,15 @@ it.each(['hide', true] as const)(
     expect(layout.annotations.some(({ specIndex }) => specIndex === 0)).toBe(responsive === true);
   },
 );
+
+it('reports missing notes from the active override in place of the base list', () => {
+  const spec = notes();
+  spec.overrides = {
+    compact: {
+      annotations: [{ id: 'small', type: 'text', x: 'not-a-date', y: 200, text: 'Short' }],
+    },
+  };
+  expect(unplacedAnnotationIds(spec, compileChart(spec, { width: 330, height: 500 }))).toEqual([
+    'small',
+  ]);
+});

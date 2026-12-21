@@ -195,7 +195,7 @@ describe('the agents demo', () => {
           plotHeight: Number(svg.querySelector('clipPath rect')?.getAttribute('height')),
         };
       })
-      .toEqual({ svgHeight: 416, plotHeight: 181.5 });
+      .toEqual({ svgHeight: 416, plotHeight: 149.9 });
   });
 
   it('keeps the longest request fully wrapped above the chart while paused and crossing 1024px', async () => {

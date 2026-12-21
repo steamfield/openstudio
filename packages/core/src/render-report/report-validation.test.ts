@@ -32,11 +32,10 @@ it('returns validation problems for an invalid chart rather than throwing', () =
     ...structuredClone(revenueSpec),
     encoding: { ...revenueSpec.encoding, x: { field: 'missing', type: 'quantitative' } },
   } as ChartSpec;
-  const problems = validateSpec(spec).errors.map(({ message }) => message);
-  expect(problems).toHaveLength(2);
+  const message =
+    'Spec error: encoding.x.field "missing" does not exist in data. Available columns: year, revenue, company, id';
   const report = renderReport(newProject(spec), sizes);
-  expect(report.failure?.message).toBeTruthy();
-  expect(report.failure?.problems).toEqual(problems);
+  expect(report.failure).toEqual({ message, problems: [message] });
   expect(report.sizes).toEqual([]);
 });
 

@@ -11,6 +11,12 @@ export interface PartRoute {
   field?: string;
 }
 
+/** The inspector edits only the base list. An override may reuse any of its ids. */
+export function inspectorPart(element: ElementRef, spec: SupportedSpec): ChartRef | null {
+  if (element.type === 'annotation' && element.path?.startsWith('/overrides/')) return null;
+  return refFromElement(element, spec);
+}
+
 /** Opens the inspector that owns a part; pointer selections may also request its named input. @throws Never. */
 export function routeSelection(
   element: ElementRef,
@@ -20,7 +26,7 @@ export function routeSelection(
   placing = false,
 ): PartRoute | null {
   if (route.name !== 'visualize') return null;
-  const part = refFromElement(element, spec);
+  const part = inspectorPart(element, spec);
   if (!part || !['axis', 'series', 'legend', 'annotation', 'chrome'].includes(part.kind))
     return null;
   if (route.tab === 'annotate' && placing && part.kind === 'axis') return { part };

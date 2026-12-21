@@ -35,7 +35,7 @@ describe('Distribution', () => {
     expect(chart).toBeDefined();
     if (!chart) throw new Error('Expected a chart');
     expect(chart.mark).toEqual('histogram');
-    expect(chart.encoding).toEqual({ x: spec.encoding.y, key: spec.encoding.key });
+    expect(chart.encoding).toEqual({ x: spec.encoding.y });
     expect([
       chart.data,
       chart.fields,
@@ -66,7 +66,6 @@ describe('Distribution', () => {
     const chart = chartOf(distributionBehaviors.histogram.build(spec, { values: ['other'] }));
     expect(chart?.encoding).toEqual({
       x: { field: 'other', type: 'quantitative' },
-      key: spec.encoding.key,
     });
   });
 });

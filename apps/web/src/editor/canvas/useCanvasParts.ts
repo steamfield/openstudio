@@ -3,13 +3,14 @@ import type { EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
 import { unplacedAnnotationIds } from '@openstudio/core/annotation-placement';
 import { drawnTicksOf } from '@openstudio/core/axis-ticks';
 import { canvasEditCall } from '@openstudio/core/canvas-edit';
-import { elementFromRef, refFromElement } from '@openstudio/core/chart-ref';
+import { elementFromRef } from '@openstudio/core/chart-ref';
+import { ANNOTATION_APPEND_PATH } from '@openstudio/core/edit';
 import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 import { useEditor } from '../EditorProvider';
 import { markFromDatum } from '../state/selected-mark';
 import { samePart } from '../state/selection';
 import type { PreviewProps } from './preview-contract';
-import { routeSelection } from './selection-route';
+import { inspectorPart, routeSelection } from './selection-route';
 
 /** Applies canvas transactions and selects successfully appended notes. @throws Never. */
 export function useCanvasEdit(
@@ -26,7 +27,8 @@ export function useCanvasEdit(
       });
       return;
     }
-    if (apply(edit.call) && edit.appended) dispatch({ type: 'partSelected', part: edit.target });
+    if (apply(edit.call) && edit.appended && element.path === ANNOTATION_APPEND_PATH)
+      dispatch({ type: 'partSelected', part: edit.target });
   };
 }
 
@@ -39,7 +41,7 @@ export function useCanvasParts(
   return {
     selectedElement: state.selectedPart ? elementFromRef(state.selectedPart, spec) : null,
     onSelect(element, pointer) {
-      const part = refFromElement(element, spec);
+      const part = inspectorPart(element, spec);
       const selected = routeSelection(
         element,
         spec,
@@ -53,7 +55,7 @@ export function useCanvasParts(
         navigate({ name: 'visualize', tab: selected.tab });
     },
     onDeselect(element) {
-      const part = refFromElement(element, spec);
+      const part = inspectorPart(element, spec);
       if (part) dispatch({ type: 'partDeselected', part });
     },
     // A clicked bar or column keeps its series selected and offers its own actions on Refine.

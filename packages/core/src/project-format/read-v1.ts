@@ -10,7 +10,7 @@ import { ImportRefusedError, ProjectFormatError } from '../errors';
 import { checkedPreparedSpec } from '../prepare-spec';
 import { type Preparation, stepsFromPreparation } from '../recipe/legacy';
 import type { SummaryOp } from '../recipe/types';
-import { isSupported, type SupportedSpec } from '../spec-kind';
+import { type SupportedSpec, supportedSpec } from '../spec-kind';
 import { isPlainObject, isPlainObjectList, isStringList } from './fields';
 import { newProject } from './new-project';
 import { readSavedSpec } from './validate-spec';
@@ -69,13 +69,14 @@ function readPreparation(value: unknown): Preparation {
 export function parseV1Project(value: unknown): StudioProjectV1 {
   if (!isPlainObject(value) || value.format !== 'openchart-studio' || value.version !== 1)
     throw new ProjectFormatError('This Studio project version is not supported.');
-  const result = readSavedSpec(value.spec, 'project').validation;
-  if (!result.valid || !result.normalized || !isSupported(result.normalized))
+  const result = readSavedSpec(value.spec, 'project');
+  const spec = supportedSpec(result);
+  if (!spec)
     throw new ProjectFormatError(
       result.errors.map((error) => error.message).join('\n') ||
         'Choose a valid chart, map, or table document.',
     );
-  if (result.normalized.data.length > MAX_IMPORT_ROWS)
+  if (spec.data.length > MAX_IMPORT_ROWS)
     throw new ImportRefusedError('Studio accepts up to 20,000 rows.');
   const { source, sourceKey, sourceColumns, sourceFields } = value;
   if (!isPlainObjectList(source) || source.length > MAX_IMPORT_ROWS)
@@ -89,20 +90,15 @@ export function parseV1Project(value: unknown): StudioProjectV1 {
     fields: sourceFields,
     columns: sourceColumns ?? [],
   });
-  if (
-    !sourceSpec.valid ||
-    !sourceSpec.normalized ||
-    !('type' in sourceSpec.normalized) ||
-    sourceSpec.normalized.type !== 'table'
-  )
+  if (!sourceSpec.valid || sourceSpec.spec.type !== 'table')
     throw new ProjectFormatError('The project field metadata is invalid.');
   const sourceMetadata = {
     source,
     sourceKey,
-    sourceFields: sourceSpec.normalized.fields,
-    sourceColumns: sourceColumns == null ? undefined : sourceSpec.normalized.columns,
+    sourceFields: sourceSpec.spec.fields,
+    sourceColumns: sourceColumns == null ? undefined : sourceSpec.spec.columns,
   };
-  const project = { ...newProject(result.normalized), ...sourceMetadata };
+  const project = { ...newProject(spec), ...sourceMetadata };
   return {
     format: 'openchart-studio',
     version: 1,

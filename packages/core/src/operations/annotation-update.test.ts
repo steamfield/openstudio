@@ -355,3 +355,35 @@ it('omits description and tooltip keys when the previous chart has neither', () 
   const expected = { ...previous, a11y: previous.a11y, annotations: previous.annotations };
   expect(carryOver(previous, destination)).toStrictEqual(expected);
 });
+
+it('changes the range pattern without replacing its other styling', () => {
+  const band: Annotation = {
+    id: 'peak',
+    type: 'range',
+    y1: 0.2,
+    y2: 0.3,
+    fill: '#112233',
+    opacity: 0.2,
+  };
+  edit(
+    band,
+    { fillPattern: 'hatch' },
+    { ...band, fillPattern: 'hatch' },
+    'Add stripes to the note',
+  );
+  edit(
+    { ...band, fillPattern: 'hatch' },
+    { fillPattern: 'none' },
+    { ...band, fillPattern: 'none' },
+    'Remove stripes from the note',
+  );
+});
+it('refuses invalid patterns and unsupported note display choices', () => {
+  refuse(peak, { fillPattern: 2 }, '“changes.fillPattern” must be one of none, hatch; received 2.');
+  refuse(peak, { fillPattern: 'hatch' }, '“changes.fillPattern” applies to ranges.');
+  refuse(
+    { id: 'peak', type: 'refline', y: 0.2 },
+    { phone: 'notes' },
+    'Only text notes can move to the numbered list.',
+  );
+});

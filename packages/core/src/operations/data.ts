@@ -47,8 +47,8 @@ const SUMMARY_OPS = ['sum', 'mean', 'min', 'max', 'count'] as const;
 
 function readSourceFields(input: unknown, field: FieldPath): StudioProject['sourceFields'] {
   const fields = readObject(input, field);
-  const { normalized, errors } = validateSpec({ type: 'table', data: [{}], columns: [], fields });
-  if (normalized && 'type' in normalized && normalized.type === 'table') return normalized.fields;
+  const { spec, errors } = validateSpec({ type: 'table', data: [{}], columns: [], fields });
+  if (spec?.type === 'table') return spec.fields;
   throw new OperationInputError(
     `“sourceFields” contains invalid metadata. ${errors.map(({ message }) => message).join(' ')}`,
   );

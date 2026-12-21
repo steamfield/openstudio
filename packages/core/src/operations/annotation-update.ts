@@ -7,6 +7,7 @@ import {
   findNote,
   noteLabel,
   readAnnotationRef,
+  readRangePattern,
   requireChart,
 } from './annotation-input';
 import {
@@ -43,6 +44,7 @@ interface AnnotationChanges {
   color?: string;
   /** From 0 to 1. */
   opacity?: number;
+  fillPattern?: 'none' | 'hatch';
 }
 
 function readNoteColor(value: unknown, field: FieldPath): string {
@@ -80,12 +82,16 @@ function readChanges(input: unknown): AnnotationChanges {
   if (color !== undefined) changes.color = color;
   const opacity = readOptional(input, ['changes', 'opacity'], readOpacity);
   if (opacity !== undefined) changes.opacity = opacity;
+  const fillPattern = readOptional(input, ['changes', 'fillPattern'], readRangePattern);
+  if (fillPattern !== undefined) changes.fillPattern = fillPattern;
   if (!Object.keys(changes).length)
     throw new OperationInputError('“changes” must name at least one field to change.');
   return changes;
 }
 
 function checkFields(note: Annotation, changes: AnnotationChanges): void {
+  if (changes.phone === 'notes' && note.type !== 'text')
+    throw new OperationInputError('Only text notes can move to the numbered list.');
   const rules = [
     ['text', note.type === 'text', 'text notes'],
     ['label', note.type !== 'text', 'ranges and lines'],
@@ -106,6 +112,7 @@ function checkFields(note: Annotation, changes: AnnotationChanges): void {
     ['connector', note.type === 'text', 'text notes'],
     // OpenChart draws opacity only on a range's band.
     ['opacity', note.type === 'range', 'ranges'],
+    ['fillPattern', note.type === 'range', 'ranges'],
   ] as const;
   for (const [field, allowed, types] of rules) {
     if (changes[field] !== undefined && !allowed)
@@ -139,6 +146,8 @@ function applyChanges(chart: ChartSpec, note: Annotation, changes: AnnotationCha
     else updated[paint] = changes.color;
   }
   if (changes.opacity !== undefined) updated.opacity = changes.opacity;
+  if (updated.type === 'range' && changes.fillPattern !== undefined)
+    updated.fillPattern = changes.fillPattern;
   if (changes.phone === 'show') updated.responsive = false;
   else if (changes.phone === 'notes') delete updated.responsive;
   else if (changes.phone === 'hide') updated.responsive = 'hide';
@@ -157,6 +166,8 @@ function updateLabel(changes: AnnotationChanges, before: StudioProject, id: stri
   if (changes.phone === 'notes') return `Let ${name} move below the chart on phones`;
   if (changes.connector === true) return `Draw a connector for ${name}`;
   if (changes.connector === false) return `Remove the connector from ${name}`;
+  if (changes.fillPattern === 'hatch') return `Add stripes to ${name}`;
+  if (changes.fillPattern === 'none') return `Remove stripes from ${name}`;
   if (changes.color === '') return `Use the theme color for ${name}`;
   if (changes.color !== undefined) return `Set the color of ${name} to ${changes.color}`;
   if (changes.opacity !== undefined)

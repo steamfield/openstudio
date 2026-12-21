@@ -164,14 +164,29 @@ describe('calculated Values', () => {
   });
 
   it('switches between fold and recipe stack with exactly one representation', () => {
-    const source = values(values(), ['Sales', 'Profit']);
+    const chart = chartOf(calculatedChart().spec)!;
+    const wide = newProject({
+      ...chart,
+      data: chart.data.map((row, i) => ({ ...row, Cost: i + 1 })),
+    });
+    const dependent = values(values(wide), ['Sales', 'Profit']);
+    expectFold(dependent, ['Sales', 'Profit']);
+    expect(
+      encodingRows(dependent.spec).map((row) => [row['Series 2'], row['Value 2'], row.Margin]),
+    ).toEqual([
+      ['Sales', 10, 2],
+      ['Profit', 2, 2],
+      ['Sales', 20, 4],
+      ['Profit', 3, 4],
+    ]);
+    const source = values(dependent, ['Profit', 'Cost']);
     expect(chartOf(source.spec)?.transform).toEqual(authored);
     expect(source.recipe).toEqual([
       {
         id: 'phase-3-id',
         kind: 'stack',
         owner: 'columns',
-        columns: ['Sales', 'Profit'],
+        columns: ['Profit', 'Cost'],
         key: 'Series 2',
         value: 'Value 2',
       },

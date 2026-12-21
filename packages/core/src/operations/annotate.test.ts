@@ -4,6 +4,8 @@ import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-a
 import { rates } from '../../test/fixtures/phase-3-projects';
 import { refineProject } from '../../test/fixtures/refine-projects';
 import { branchBar } from '../../test/generate/branch-visits';
+import { canvasEditCall } from '../canvas-edit';
+import { elementFromEdit } from '../edit';
 import { newProject, updateSpec } from '../project';
 import { chartOf } from '../spec-kind';
 import type { AnnotationDraft } from './annotate';
@@ -132,6 +134,71 @@ describe('canvas transactions', () => {
     );
   });
 
+  it('moves only the compact callout and keeps its own undo label', () => {
+    const small = { ...peak, id: 'small', text: 'Short' };
+    const chart: ChartSpec = { ...annotated, overrides: { compact: { annotations: [small] } } };
+    const path = '/overrides/compact/annotations/0';
+    const guard = { id: 'small', type: 'text', text: 'Short' };
+    const offset = { dx: 18, dy: 30 };
+    const transaction: EditTransaction = {
+      ops: [
+        { op: 'set', path: `${path}/anchor`, value: 'right', expect: guard },
+        { op: 'set', path: `${path}/offset`, value: offset, expect: guard },
+        { op: 'set', path: `${path}/responsive`, value: false, expect: guard },
+      ],
+    };
+    const element = elementFromEdit(chart, transaction.ops[0]);
+    if (!element) throw new Error('Missing compact element');
+    const edit = canvasEditCall(chart, element, transaction, () => 'unused');
+    if (!edit) throw new Error('Missing compact edit');
+    const moved = { ...small, anchor: 'right' as const, offset, responsive: false };
+    expectEdit(
+      newProject(chart),
+      edit.call,
+      newProject({
+        ...chart,
+        overrides: { compact: { annotations: [moved] } },
+      }),
+      'Move the note “Short”',
+    );
+  });
+
+  it('appends a note only to the active override', () => {
+    const chart: ChartSpec = { ...annotated, overrides: { medium: { annotations: [] } } };
+    const note = { type: 'refline', y: 0 } as const;
+    const transaction: EditTransaction = {
+      ops: [{ op: 'add', path: '/overrides/medium/annotations/-', value: note }],
+    };
+    const element = elementFromEdit(chart, transaction.ops[0]);
+    if (!element) throw new Error('Missing medium element');
+    const edit = canvasEditCall(chart, element, transaction, () => 'new-line');
+    if (!edit) throw new Error('Missing medium edit');
+    expectEdit(
+      newProject(chart),
+      edit.call,
+      newProject({
+        ...chart,
+        overrides: { medium: { annotations: [{ ...note, id: 'new-line' }] } },
+      }),
+      'Add a line at 0',
+    );
+  });
+
+  it('refuses a transaction spanning two annotation lists even with matching ids', () => {
+    const start = newProject({ ...annotated, overrides: { full: { annotations: [peak] } } });
+    const transaction = {
+      ops: [
+        { op: 'set', path: '/annotations/1/text', value: 'Base' },
+        { op: 'set', path: '/overrides/full/annotations/0/text', value: 'Large' },
+      ],
+    };
+    expect(run(start, 'canvas.edit', { target: 'annotation:peak', transaction })).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: 'The edit must address the named part of the chart.',
+    });
+  });
+
   it('refuses a move when another note has replaced its target index', () => {
     const reordered: ChartSpec = { ...annotated, annotations: [peak, previous] };
     expect(
@@ -204,9 +271,7 @@ describe('alt text and range notes', () => {
       },
       updateSpec(project, {
         ...rates,
-        annotations: [
-          { id: 'phase-3-id', type: 'refline', y: 300, label: 'Target', style: 'dashed' },
-        ],
+        annotations: [{ id: 'phase-3-id', type: 'refline', y: 300, label: 'Target' }],
       }),
       'Add a line at 300',
     );
@@ -297,13 +362,13 @@ describe('text, line and range drafts', () => {
     [
       'a line on x without the unused y',
       { kind: 'refline', axis: 'x', x: '2021-03-01', text: 'Launch' },
-      { id: 'phase-3-id', type: 'refline', x: '2021-03-01', label: 'Launch', style: 'dashed' },
+      { id: 'phase-3-id', type: 'refline', x: '2021-03-01', label: 'Launch' },
       'Add a line at 2021-03-01',
     ],
     [
       'a range on y without the unused anchors',
-      { kind: 'range', axis: 'y', start: '100', end: '300', text: 'Band' },
-      { id: 'phase-3-id', type: 'range', y1: 100, y2: 300, label: 'Band' },
+      { kind: 'range', axis: 'y', start: '100', end: '300', text: 'Band', fillPattern: 'hatch' },
+      { id: 'phase-3-id', type: 'range', y1: 100, y2: 300, label: 'Band', fillPattern: 'hatch' },
       'Add the range “Band”',
     ],
   ] as const)('adds %s', (_name, draft, note, label) => {
@@ -317,6 +382,11 @@ describe('text, line and range drafts', () => {
   });
 
   it.each([
+    [
+      'an unknown range pattern',
+      { kind: 'range', axis: 'y', start: '100', end: '300', text: '', fillPattern: 'dots' },
+      '“draft.fillPattern” must be one of none, hatch; received "dots".',
+    ],
     [
       'a text note with an invalid axis',
       { kind: 'text', axis: 'z', x: '8700', y: 'Central', text: 'Lead' },
