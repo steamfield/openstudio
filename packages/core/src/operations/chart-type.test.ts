@@ -119,6 +119,48 @@ describe('Chart type operations', () => {
     });
   });
 
+  it('keeps the source key off a rebuilt chart that still aggregates its values', () => {
+    const data = dataTable([
+      { id: 'one', name: 'North', value: 2 },
+      { id: 'two', name: 'South', value: 4 },
+    ]).rows;
+    const name = { field: 'name', type: 'nominal' } as const;
+    const value = { field: 'value', type: 'quantitative' } as const;
+    const mean = { ...value, aggregate: 'mean' } as const;
+    const start = newProject({
+      mark: 'bar',
+      data,
+      encoding: { key: { field: 'id', type: 'nominal' }, x: value, y: name },
+    });
+    const grouped = { mark: 'bar', data, encoding: { x: mean, y: name } } as const;
+    const changed = run(start, 'document.replaceSpec', { spec: grouped });
+    expect(changed).toEqual({
+      ok: true,
+      label: 'Edit the JSON',
+      project: { ...start, spec: grouped },
+    });
+    if (!changed.ok) throw new Error(changed.message);
+    expect(
+      run(changed.project, 'chartType.choose', {
+        type: 'column',
+        assignment: { labels: ['name'], values: ['value'] },
+      }),
+    ).toEqual({
+      ok: true,
+      label: 'Change chart type to Column',
+      project: {
+        ...start,
+        chartType: 'column',
+        spec: {
+          mark: 'bar',
+          data,
+          encoding: { x: name, y: mean },
+          responsive: { preserveEnd: true, labelSummary: true },
+        },
+      },
+    });
+  });
+
   it('keeps the current roles when choosing Grouped bar', () => {
     const project = newProject(revenueSpec);
     const result = run(project, 'chartType.choose', { type: 'grouped-bar' });

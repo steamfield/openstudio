@@ -5,6 +5,7 @@ import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { expect, onTestFinished, test, vi } from 'vitest';
+import { annotationRow } from '../../../test/annotate-step';
 import { goToStep, goToTab } from '../../../test/data-step';
 import { expectUndo, readChartDocument } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
@@ -104,6 +105,9 @@ test('placing a line in the phone override leaves the base inspector alone', asy
     .getByRole('radiogroup', { name: 'Preview width' })
     .getByText('Phone', { exact: true })
     .click();
+  await annotationRow(studio, 'Peak').click();
+  const settings = studio.getByRole('group', { name: 'Selected note' });
+  await expect.element(settings).toBeVisible();
   await tools(studio).getByRole('button', { name: 'Line', exact: true }).click();
   await plotClick(studio);
   await expect.element(preview(studio).getByRole('textbox')).toHaveFocus();
@@ -117,9 +121,10 @@ test('placing a line in the phone override leaves the base inspector alone', asy
       },
     },
   });
+  await expect.element(annotationRow(studio, 'Peak')).toHaveAttribute('aria-selected', 'true');
   await expect
-    .element(studio.getByRole('group', { name: 'Selected note' }))
-    .not.toBeInTheDocument();
+    .element(settings.getByRole('textbox', { name: 'Text', exact: true }))
+    .toHaveValue('Peak');
 });
 
 test('Line click adds one refline', async () => {

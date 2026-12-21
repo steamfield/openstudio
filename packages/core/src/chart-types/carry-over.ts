@@ -11,6 +11,7 @@ import { encodingFields, encodingRows } from '../composition';
 import type { OperationName } from '../operations/types';
 import { chartOf, type SupportedSpec } from '../spec-kind';
 import { barRotation } from './bar-rotation';
+import { groupsRows } from './build-base';
 import { chartTypeMetadata } from './metadata';
 import { markOf, seriesField } from './shape';
 
@@ -42,6 +43,8 @@ export function carryOver(previous: SupportedSpec, next: SupportedSpec): Support
   if (before?.description !== undefined) carried.description = before.description;
   else delete carried.description;
   carried.encoding = { ...(rotation?.encoding ?? chart.encoding) };
+  // A rebuild can retain an inline aggregate even when the chart type changes.
+  if (groupsRows(carried)) delete carried.encoding.key;
   const fields = new Set(encodingFields(next));
   // Histogram bins have no source-row fields for the tooltip.
   const tooltip = markOf(chart) === 'histogram' ? undefined : before?.encoding.tooltip;
