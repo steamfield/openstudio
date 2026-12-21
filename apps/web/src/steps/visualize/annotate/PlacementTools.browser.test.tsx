@@ -1,3 +1,5 @@
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 /** Canvas tools arm, place one note, and disarm on Escape or navigation. */
 
@@ -90,6 +92,36 @@ test('Escape and leaving Annotate disarm Range without adding a note', async () 
   await goToTab(studio, 'Annotate');
   await expect.element(range).toHaveAttribute('aria-pressed', 'false');
 });
+test('placing a line in the phone override leaves the base inspector alone', async () => {
+  const base = { id: 'peak', type: 'text', x: '2022-01-01', y: 300, text: 'Peak' } as const;
+  const project = newProject({
+    ...structuredClone(revenueSpec),
+    annotations: [base],
+    overrides: { compact: { annotations: [] } },
+  });
+  const studio = await renderStudio({ hash: '#/visualize/annotate', project });
+  await studio
+    .getByRole('radiogroup', { name: 'Preview width' })
+    .getByText('Phone', { exact: true })
+    .click();
+  await tools(studio).getByRole('button', { name: 'Line', exact: true }).click();
+  await plotClick(studio);
+  await expect.element(preview(studio).getByRole('textbox')).toHaveFocus();
+  await studio.userEvent.keyboard('{Enter}');
+  const saved = await readChartDocument(studio);
+  expect({ base: saved.annotations, overrides: saved.overrides }).toEqual({
+    base: [base],
+    overrides: {
+      compact: {
+        annotations: [{ id: expect.any(String), type: 'refline', x: expect.any(String) }],
+      },
+    },
+  });
+  await expect
+    .element(studio.getByRole('group', { name: 'Selected note' }))
+    .not.toBeInTheDocument();
+});
+
 test('Line click adds one refline', async () => {
   const studio = await renderStudio({ hash: '#/visualize/annotate' });
   await expect.element(tools(studio)).toBeVisible();

@@ -6,15 +6,15 @@
  */
 import type { EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
 import { type ChartRef, formatRef, refFromElement } from './chart-ref';
-import { annotationEditChart, appendsAnnotation } from './edit';
+import { ANNOTATION_APPEND_PATH, annotationEditChart, appendsAnnotation } from './edit';
 import type { TypedOperationCall } from './operations/registry';
 import { chartOf, type SupportedSpec } from './spec-kind';
 
 /** The `canvas.edit` call, typed so the editor's controls can run it. */
 export type CanvasEditCall = Extract<TypedOperationCall, { name: 'canvas.edit' }>;
 
-/** The call to run, the part it targets, and whether it adds a new note. */
-export type CanvasEdit = { call: CanvasEditCall; target: ChartRef; appended: boolean };
+/** The call to run, the part it targets, and whether the base inspector can select a newly added note. */
+export type CanvasEdit = { call: CanvasEditCall; target: ChartRef; appendedToBase: boolean };
 
 /**
  * The `canvas.edit` call for `transaction`, reported on `element` of the
@@ -42,6 +42,6 @@ export function canvasEditCall(
   return {
     call: { name: 'canvas.edit', input: { target: formatRef(target), transaction } },
     target,
-    appended,
+    appendedToBase: appended && element.path === ANNOTATION_APPEND_PATH,
   };
 }

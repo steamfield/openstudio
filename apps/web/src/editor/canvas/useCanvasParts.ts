@@ -1,10 +1,9 @@
 /** Connects chart edits, selection and drawn notes to editor operations and state. */
-import type { EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
+import { type EditTransaction, type ElementRef, getBreakpoint } from '@opendata-ai/openchart-core';
 import { unplacedAnnotationIds } from '@openstudio/core/annotation-placement';
 import { drawnTicksOf } from '@openstudio/core/axis-ticks';
 import { canvasEditCall } from '@openstudio/core/canvas-edit';
 import { elementFromRef } from '@openstudio/core/chart-ref';
-import { ANNOTATION_APPEND_PATH } from '@openstudio/core/edit';
 import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 import { useEditor } from '../EditorProvider';
 import { markFromDatum } from '../state/selected-mark';
@@ -27,7 +26,7 @@ export function useCanvasEdit(
       });
       return;
     }
-    if (apply(edit.call) && edit.appended && element.path === ANNOTATION_APPEND_PATH)
+    if (apply(edit.call) && edit.appendedToBase)
       dispatch({ type: 'partSelected', part: edit.target });
   };
 }
@@ -49,7 +48,13 @@ export function useCanvasParts(
         pointer && !samePart(state.selectedPart, part),
         state.placementTool !== null,
       );
-      if (!selected) return;
+      if (!selected) {
+        // A replacement note has no base inspector. Close stale settings even if the
+        // previously selected part was absent from the drawing and sent no deselect.
+        if (element.type === 'annotation' && !part && state.selectedPart)
+          dispatch({ type: 'partDeselected', part: state.selectedPart });
+        return;
+      }
       dispatch({ type: 'partSelected', part: selected.part, field: selected.field });
       if (selected.tab && (route.name !== 'visualize' || route.tab !== selected.tab))
         navigate({ name: 'visualize', tab: selected.tab });
@@ -68,7 +73,10 @@ export function useCanvasParts(
     onDrawn(layout) {
       if (previewSpec === spec) dispatch({ type: 'ticksReported', ticks: drawnTicksOf(layout) });
       const chart = chartOf(spec);
-      const ids = previewSpec === spec && chart ? unplacedAnnotationIds(chart, layout) : [];
+      // The inspector lists only base notes. An override can reuse the same ids.
+      const replacement = chart?.overrides?.[getBreakpoint(layout.dimensions.width)]?.annotations;
+      const ids =
+        previewSpec === spec && chart && !replacement ? unplacedAnnotationIds(chart, layout) : [];
       dispatch({ type: 'placementReported', ids });
     },
   };

@@ -31,7 +31,7 @@ describe('canvasEditCall', () => {
     expect(edit).toEqual({
       call: { name: 'canvas.edit', input: { target: 'annotation:peak', transaction: move } },
       target: { kind: 'annotation', id: 'peak' },
-      appended: false,
+      appendedToBase: false,
     });
     expect(ids).toEqual([]);
   });
@@ -50,7 +50,24 @@ describe('canvasEditCall', () => {
     ).toEqual({
       call: { name: 'canvas.edit', input: { target: 'annotation:new-note', transaction: add } },
       target: { kind: 'annotation', id: 'new-note' },
-      appended: true,
+      appendedToBase: true,
+    });
+  });
+
+  test('a compact append gets a fresh id without selecting a base note', () => {
+    const path = '/overrides/compact/annotations/-';
+    const add: EditTransaction = { ops: [{ op: 'add', path, value: { type: 'refline', y: 0.3 } }] };
+    expect(
+      canvasEditCall(
+        { ...rates, overrides: { compact: { annotations: [] } } },
+        { type: 'annotation', index: 0, path },
+        add,
+        () => 'compact-note',
+      ),
+    ).toEqual({
+      call: { name: 'canvas.edit', input: { target: 'annotation:compact-note', transaction: add } },
+      target: { kind: 'annotation', id: 'compact-note' },
+      appendedToBase: false,
     });
   });
 

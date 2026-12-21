@@ -81,6 +81,44 @@ describe('Chart type operations', () => {
     });
   });
 
+  it('restores row identity when a density chart returns to individual observations', () => {
+    const key = { field: 'Year', type: 'nominal' } as const;
+    const start = newProject({ ...rates, encoding: { ...rates.encoding, key } });
+    const density = {
+      mark: 'density',
+      data: rates.data,
+      chrome: rates.chrome,
+      encoding: { x: rates.encoding.y },
+    } as const;
+    const changed = run(start, 'document.replaceSpec', { spec: density });
+    expect(changed).toEqual({
+      ok: true,
+      label: 'Edit the JSON',
+      project: { ...start, chartType: 'custom', spec: density },
+    });
+    if (!changed.ok) throw new Error(changed.message);
+    const restored = run(changed.project, 'chartType.choose', {
+      type: 'line',
+      assignment: { labels: ['Year'], values: ['Revenue'] },
+    });
+    expect(restored).toEqual({
+      ok: true,
+      label: 'Change chart type to Line',
+      project: {
+        ...start,
+        spec: {
+          ...rates,
+          encoding: {
+            key,
+            x: { field: 'Year', type: 'temporal' },
+            y: { field: 'Revenue', type: 'quantitative' },
+          },
+          responsive: { preserveEnd: true, labelSummary: true },
+        },
+      },
+    });
+  });
+
   it('keeps the current roles when choosing Grouped bar', () => {
     const project = newProject(revenueSpec);
     const result = run(project, 'chartType.choose', { type: 'grouped-bar' });

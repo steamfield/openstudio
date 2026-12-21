@@ -2,7 +2,7 @@
 import type { ChartSpec, FacetChannel } from '@opendata-ai/openchart-core';
 import { deriveChartType, markOf } from '../chart-type';
 import { checkAssignment, profileColumns, readAssignment } from '../chart-types/assign';
-import { groupChannel, keyEncoding } from '../chart-types/build-base';
+import { groupChannel, groupsRows, keyEncoding } from '../chart-types/build-base';
 import { carryOver } from '../chart-types/carry-over';
 import { columnsFold } from '../chart-types/columns-fold';
 import { chartTypeDef } from '../chart-types/registry';
@@ -140,7 +140,7 @@ export function buildColumnAssignment(
     stack || previous ? withColumnsStack(project.recipe, folded ? null : stack) : project.recipe;
   const input = { ...project, spec: withoutColumnsFold(project.spec) };
   const prepared =
-    stack || previous || previousFold || project.chartType === 'histogram'
+    stack || previous || previousFold || groupsRows(project.spec)
       ? preparedForBuild(input, recipe)
       : input.spec;
   const spec = folded

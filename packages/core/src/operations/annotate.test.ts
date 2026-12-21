@@ -163,6 +163,39 @@ describe('canvas transactions', () => {
     );
   });
 
+  it('converts a timestamp only when the active override makes the axis temporal', () => {
+    const chart: ChartSpec = {
+      ...rates,
+      encoding: { ...rates.encoding, x: { field: 'Year', type: 'ordinal' } },
+      overrides: { compact: { encoding: { x: { type: 'temporal' } }, annotations: [] } },
+    };
+    const time = Date.parse('2023-06-01');
+    const transaction: EditTransaction = {
+      ops: [
+        {
+          op: 'add',
+          path: '/overrides/compact/annotations/-',
+          value: { type: 'refline', x: time },
+        },
+      ],
+    };
+    const start = newProject(chart);
+    expectEdit(
+      start,
+      { name: 'canvas.edit', input: { target: 'annotation:launch', transaction } },
+      updateSpec(start, {
+        ...chart,
+        overrides: {
+          compact: {
+            encoding: { x: { type: 'temporal' } },
+            annotations: [{ id: 'launch', type: 'refline', x: '2023-06-01T00:00:00.000Z' }],
+          },
+        },
+      }),
+      `Add a line at ${time}`,
+    );
+  });
+
   it('appends a note only to the active override', () => {
     const chart: ChartSpec = { ...annotated, overrides: { medium: { annotations: [] } } };
     const note = { type: 'refline', y: 0 } as const;
@@ -382,6 +415,11 @@ describe('text, line and range drafts', () => {
   });
 
   it.each([
+    [
+      'a text note with a range pattern',
+      { kind: 'text', x: '8700', y: 'Central', text: 'Peak', fillPattern: 'hatch' },
+      '“draft.fillPattern” applies to ranges.',
+    ],
     [
       'an unknown range pattern',
       { kind: 'range', axis: 'y', start: '100', end: '300', text: '', fillPattern: 'dots' },

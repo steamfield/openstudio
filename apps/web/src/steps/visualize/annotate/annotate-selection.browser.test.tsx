@@ -109,3 +109,48 @@ describe('less common note selections and authored tooltip shapes', () => {
     await expect.element(items.nth(1)).toHaveAccessibleName('company');
   });
 });
+
+test('a missing compact note does not mark a base note with its id as missing', async () => {
+  const project = annotatedProject();
+  const chart = chartOf(project.spec);
+  if (!chart) throw new Error('Expected a chart');
+  chart.overrides = {
+    compact: {
+      annotations: [
+        { id: 'peak', type: 'text', x: 'not-a-date', y: 200, text: 'Short' },
+        { id: 'drawn', type: 'refline', y: 300, label: 'Target' },
+      ],
+    },
+  };
+  const studio = await renderStudio({ hash, project });
+  await studio
+    .getByRole('radiogroup', { name: 'Preview width' })
+    .getByText('Phone', { exact: true })
+    .click();
+  await expect.element(preview(studio).getByText('Target', { exact: true })).toBeVisible();
+  await expect.element(annotationRow(studio, 'Peak')).toHaveAccessibleName('Peak, Text');
+});
+
+test('selecting a compact callout closes the base note settings', async () => {
+  const project = annotatedProject();
+  const chart = chartOf(project.spec);
+  if (!chart) throw new Error('Expected a chart');
+  chart.overrides = {
+    compact: {
+      annotations: [{ id: 'peak', type: 'text', x: '2022-01-01', y: 300, text: 'Short' }],
+    },
+  };
+  const studio = await renderStudio({ hash, project });
+  await studio
+    .getByRole('radiogroup', { name: 'Preview width' })
+    .getByText('Phone', { exact: true })
+    .click();
+  const callout = preview(studio).getByText('Short', { exact: true });
+  await expect.element(callout).toBeVisible();
+  await annotationRow(studio, 'Later').click();
+  const settings = studio.getByRole('group', { name: 'Selected note' });
+  await expect.element(settings).toBeVisible();
+  await callout.click();
+  await expect.element(settings).not.toBeInTheDocument();
+  await expect.element(annotationRow(studio, 'Later')).toHaveAttribute('aria-selected', 'false');
+});
