@@ -101,7 +101,7 @@
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/d3-dsv": "3.0.7",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/topojson-client": "3.1.5",
     "@types/topojson-specification": "1.0.5",
     "@types/react": "19.3.3",
