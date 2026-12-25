@@ -117,7 +117,8 @@ function editorTokenGuard(
     const cookieName = `openstudio_token_${port}`;
     const query = c.req.query('token');
     if (query !== undefined && checkToken(query)) {
-      setCookie(c, cookieName, query, { httpOnly: true, sameSite: 'Strict', path: '/' });
+      // Lax, so a chart link on another site opens. Writes need the token header, not this cookie.
+      setCookie(c, cookieName, query, { httpOnly: true, sameSite: 'Lax', path: '/' });
       const url = new URL(c.req.url);
       url.search = '';
       return c.redirect(url.href, 303);

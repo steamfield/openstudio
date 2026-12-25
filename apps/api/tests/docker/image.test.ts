@@ -228,7 +228,7 @@ test('the token flag protects the container page and assets until the token link
     link.headers.get('location'),
     link.headers.get('set-cookie'),
     await link.text(),
-  ]).toEqual([303, `${origin}/`, `${cookie}; Path=/; HttpOnly; SameSite=Strict`, '']);
+  ]).toEqual([303, `${origin}/`, `${cookie}; Path=/; HttpOnly; SameSite=Lax`, '']);
   const response = await fetch(origin, { headers: { cookie } });
   expect([response.status, await response.text()]).toEqual([
     200,

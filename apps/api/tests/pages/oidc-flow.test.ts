@@ -10,7 +10,7 @@ import { removeMember } from '../../src/accounts/users';
 import { createApp } from '../../src/app';
 import { createLogger } from '../../src/logging';
 import { accountsDeps, addMember, setUp } from '../helpers/accounts';
-import { pages } from './fixtures';
+import { HELD, pages, runPageScripts, tabStorage } from './fixtures';
 import { type ProviderIdentity, type ProviderOptions, startProvider } from './oidc-provider';
 
 const CLIENT = { clientId: 'studio', clientSecret: 'client-secret-value' };
@@ -120,9 +120,10 @@ test('the sign-in page offers the organization next to passwords and carries a c
   expect(body).toContain(
     '</div></form><hr><form method="post" action="/sign-in/oidc"><input id="organization-next" name="next" type="hidden" value=""><div class="actions"><button type="submit">Sign in with your organization</button></div></form><p class="help footer">',
   );
-  expect(body).toEndWith(
-    "<script>if (location.hash) document.getElementById('organization-next').value = location.hash;</script></main></body></html>",
-  );
+  expect(runPageScripts(body, '#/charts/abc').next).toEqual({
+    next: '#/charts/abc',
+    'organization-next': '#/charts/abc',
+  });
 });
 
 test.each([
@@ -195,6 +196,44 @@ test.each([
     expect(ended).toBeNull();
   },
 );
+
+test('a chart link stays out of the organization sign-in and its refusals', async () => {
+  const o = await organization();
+  const link = `#/open?openchart=10&spec=${'x'.repeat(500_000)}`;
+  const tab = tabStorage();
+  const page = await (await o.get('/sign-in')).text();
+  const arrival = runPageScripts(page, link, tab);
+  expect({ next: arrival.next, held: arrival.held }).toEqual({
+    next: { next: '', 'organization-next': '' },
+    held: { [HELD]: link },
+  });
+  const start = await o.post('/sign-in/oidc', { next: arrival.next['organization-next'] ?? '' });
+  const location = start.headers.get('location') ?? '';
+  const cookie = start.headers.getSetCookie()[0]?.split(';')[0] ?? '';
+  expect(location.length).toBeLessThan(1_000);
+  const refused = await callback(
+    o,
+    await o.provider.authorize(location, { ...ADA, email_verified: false }),
+    cookie,
+  );
+  expect(runPageScripts(await refused.text(), '', tab)).toMatchObject({
+    next: { next: '', 'organization-next': '' },
+    held: { [HELD]: link },
+    opened: [],
+  });
+  expect(await (await signInAs(o, ADA)).text()).toContain('<a id="continue" href="/">');
+});
+
+test('an organization refusal keeps a link the browser would not hold at the empty link', async () => {
+  const o = await organization();
+  const page = await (await o.get('/sign-in')).text();
+  const { next } = runPageScripts(page, '#/open?spec=abc', tabStorage('write'));
+  expect(next).toEqual({ next: '#/open', 'organization-next': '#/open' });
+  const refused = await signInAs(o, { ...ADA, email_verified: false }, next['organization-next']);
+  expect(runPageScripts(await refused.text(), '').next).toEqual(next);
+  const landed = await signInAs(o, ADA, next['organization-next']);
+  expect(await landed.text()).toContain('<a id="continue" href="/#/open">');
+});
 
 test('an unsafe chart hash lands on the library instead', async () => {
   const o = await organization();
