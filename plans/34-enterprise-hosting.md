@@ -1,0 +1,201 @@
+# Plan: Hosting for an organization
+
+Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
+plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
+Started: 2026-12-25. Timebox: none. Landing branch: deliver/enterprise-hosting.
+Gate: `rr gate` (about 90s), plus `bun run test:docker` for phases that touch the image. Filtered tests: `bun test <path> -t '<name>'` (server), `bun run test -- <path>` (Vitest). Typecheck: `bun run typecheck`.
+Runner: plain commands for filtered tests.
+Worktree setup: `bun install --frozen-lockfile`.
+Suppressions: biome-ignore, @ts-expect-error, .skip, .only, test.fixme
+
+## Spec
+
+A newsroom's IT team can run OpenStudio for their staff with the tools they already use: their identity provider, a load balancer or Kubernetes, a secrets store, a log collector, and their own bucket and CDN. The same settings let the project run one isolated instance per enterprise customer without anyone pasting a setup code.
+
+Audit evidence (25 December 2026, published `0.1` and `edge` images): the default `0.1` image predates accounts and ignores `OPENSTUDIO_ACCOUNTS=1`; `/_studio/v1/health` answers 421 to any Host but the public one; a second container on the same folder takes the first one's lock and both run; sign-in needs `email_verified: true` in the ID token, which Entra ID doesn't document and Okta's docs put in UserInfo for the code flow; request logs only go to files; secrets only come from plain variables.
+
+Decisions by the user, 25 December 2026:
+
+- A hosted offer is one instance (container, volume, bucket, domain) per customer. No multi-tenant server. This changes the "no hosted service" line in plans 12 and 26.
+- A first organization sign-in creates a member when the verified email's domain is on the operator's list. Off unless set. Passwords can be turned off. No group-to-role mapping.
+- Kubernetes gets one tested single-replica manifest and docs. No Helm chart.
+- v0.2.0 is released after the merge is approved.
+
+In scope:
+
+- Health probes from any Host. Request logs on stdout in the image. An audit trail in the logs.
+- A folder lock that holds across containers.
+- `_FILE` variants for secrets. A start-up warning for `OPENSTUDIO_*` variables this version doesn't read.
+- Entra ID, Okta and Google sign-in; member creation by domain or open invite; organization-only sign-in; a session length cap; an unattended first admin.
+- S3 key prefix, a publication URL with a path, and AWS role credentials.
+- Scheduled backups with a retention count.
+- Kubernetes manifest, AWS publishing template, `.env.example`, docs for IT and agents, an operator runbook, the 0.2.0 version bump and changelog.
+
+Out of scope: multi-tenancy, Postgres, more than one replica, SAML, SCIM, LDAP, group mapping, a Helm chart, an audit screen (plan 15), a metrics endpoint, CloudFront or other CDN purge, moving existing publications between backends, billing or a customer control plane.
+
+Assumptions:
+
+- The audit trail is structured log lines, since these teams ship logs to a collector. Plan 15 keeps the screen.
+- An admin removing a member is final until someone invites them again, even when their domain is allowed.
+- Agent tokens keep working under organization-only sign-in. Removing the member ends them.
+
+Error model: every bad setting is a `UsageError` printed as one sentence naming the variable, exit 1, before the database opens. A held folder is a `FolderLockedError`, printed and exit 1. Sign-in refusals show the existing sign-in page with a fixed sentence and never the provider's text. Storage and credential failures stay `PublicationStorageError` with the cause, shown to authors as `publish_failed`. A failed scheduled backup is logged as an error and tried again at the next interval. An audit write follows the logger's rules and never fails the request.
+
+## Contracts (scaffold commit)
+
+    apps/api/src/
+      cli/environment.ts        resolves _FILE secrets; lists unread OPENSTUDIO_ variables
+      cli/admin.ts              validates the unattended admin settings (phase 2)
+      cli/oidc.ts               validates provider settings, including the new ones (phase 2)
+      file-store/folder-lock.ts claims, refreshes and releases the folder lock
+      accounts/oidc/provider.ts talks to the provider; returns a VerifiedIdentity
+      accounts/oidc/identity.ts matches, links or creates the member for an identity
+      accounts/removed.ts       remembers removed members so sign-in can't recreate them (phase 2)
+      accounts/first-admin.ts   creates the first admin from settings (phase 2)
+      publish/credentials.ts    supplies S3 credentials: static keys or the AWS chain (phase 3)
+      backup-schedule.ts        runs backups on an interval and prunes old ones (phase 3)
+      audit.ts                  the typed audit events and their one log line shape (phase 3)
+
+Phase 1 signatures:
+
+```ts
+// cli/environment.ts
+export const SECRET_SETTINGS: readonly string[];
+/** @throws {UsageError} both forms set, unreadable file, or empty file */
+export function withSecretFiles(env: Environment, readFile: (path: string) => string): Environment;
+/** Sorted names of non-empty OPENSTUDIO_ variables this version doesn't read. */
+export function unreadSettings(env: Environment): string[];
+
+// file-store/folder-lock.ts, added to LockOptions
+/** Told once when another process has replaced this owner's lock. */
+onLost?: () => void;
+/** Test seam and defaults: refresh every 5 s, call a foreign lock abandoned after 20 s unchanged. */
+heartbeatMs?: number; abandonedMs?: number;
+```
+
+## Phases
+
+### Phase 1: Runs safely behind a load balancer or orchestrator (MVP)
+
+Demo: `docker build` the image, then `curl -H 'Host: 10.0.0.1' .../_studio/v1/health` answers 200, `docker logs` shows request lines, a second container on the same folder exits 1, and `OPENSTUDIO_SECRET_FILE` starts accounts mode.
+Test cases:
+
+- Health answers 200 to a foreign Host, with `X-Forwarded-Proto: http` on an https site, and with an origin secret set. Every other path still answers 421 to a foreign Host. Local mode's Host rule is unchanged.
+- With `OPENSTUDIO_LOG_STDOUT=1` each request is one JSON line on stdout, a warning appears once across stdout and stderr, and secrets are redacted there. Unset or `0` keeps today's output. Any other value is refused.
+- A lock from another host that keeps changing is refused with a sentence naming that host; the owner's file is untouched. One that stays unchanged for the whole window is claimed. A clean release lets another host start at once.
+- Two hosts racing for one abandoned lock leave one owner.
+- A lock with our own hostname and pid but another owner id (two containers sharing a hostname, both pid 1) is watched like a foreign one: held while it is refreshed, claimed when it isn't.
+- An owner whose lock was replaced is told once and doesn't remove the new owner's lock. The server then exits 1 at once and leaves the new owner's lock and `backup-key` in place.
+- The live backup command in the same container still works while the lock is being refreshed.
+- Each secret setting is read from its `_FILE` path, with one trailing newline removed. Both forms, an unreadable file and an empty file are refused by name, without the contents. An empty `_FILE` counts as unset. A `_FILE` form of a setting that isn't secret is reported as unread.
+- A misspelled variable is named in one start-up warning and doesn't stop the server. Every variable the configuration reference documents for the server is known.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/api/src/guards.ts, apps/api/src/main.ts, apps/api/src/cli/args.ts, Dockerfile, apps/api/tests/public-mode/guards.test.ts, apps/api/tests/logs/log-stdout.test.ts, apps/api/tests/docker/public.test.ts | contracts, apps/api/src/logging.ts, apps/api/tests/logs/log-files.test-support.ts | | opus | pending | | health and stdout cases pass |
+| b | M | apps/api/src/file-store/folder-lock.ts, apps/api/tests/file-store/folder-lock.test.ts, apps/api/tests/file-store/folder-lock-hosts.test.ts, apps/api/tests/backup/command.test.ts, apps/api/tests/backup/backup-process.test.ts | contracts, apps/api/src/backup-command.ts | | opus | pending | | lock cases pass |
+| c | M | apps/api/src/cli/environment.ts, apps/api/tests/cli/environment.test.ts, apps/api/tests/cli/environment-process.test.ts, apps/site/src/content/docs/configuration/reference.mdx | contracts, apps/api/tests/accounts/config/accounts-config-process.test.ts | | opus | pending | | environment cases pass |
+
+#### Lane a brief
+
+- Goal: probes and log collectors work with the image's defaults.
+- Interface: `hostGuard` in guards.ts; `processLogger` in main.ts; `LocalArgs.logStdout?: true` parsed in args.ts from `OPENSTUDIO_LOG_STDOUT` (`1`, `0` or unset).
+- Behavior: `publicHostGuard` passes `HEALTH_PATH` on before the Host, origin-secret and https-redirect checks. With `logStdout`, the process logger writes every record at the configured level to stdout, redacted, and stops writing warnings to stderr so nothing is logged twice. Startup lines stay plain text. The Dockerfile sets `ENV OPENSTUDIO_LOG_STDOUT=1`.
+- Entry points: `publicHostGuard`, `limitGuard`, `tokenGuard`, `accountsGuard` (the last three already exempt health; confirm), `processLogger`, `logFailure`'s fallback (stays on stderr).
+- Invalid inputs: `OPENSTUDIO_LOG_STDOUT=yes` is refused with `Set OPENSTUDIO_LOG_STDOUT to 1 or 0.`
+- Mutations: exempting every `/_studio` path instead of health; redacting only the file streams; leaving the stderr stream on.
+- Decisions already made: health in local mode keeps the loopback Host rule. Health requests log at debug, as now.
+- Out of scope: a readiness route, metrics, log format options, compose.yaml.
+- Done when: `bun test apps/api/tests/public-mode apps/api/tests/logs apps/api/tests/cli` passes.
+
+#### Lane b brief
+
+- Goal: one writer per data folder, even when each container has its own hostname.
+- Interface: `takeFolderLock` with `onLost`, `heartbeatMs`, `abandonedMs`.
+- Behavior: the owner refreshes the lock file's mtime every `heartbeatMs` on an unref'd timer. A claimer that finds a lock from another hostname watches it; any change of mtime or text within `abandonedMs` means it is held: throw `FolderLockedError`, whose message for a foreign host is `Another OpenStudio on <host> is using this folder. Stop it first. Only one server can use a data folder.` Unchanged for the whole window means abandoned: reclaim through the existing guard, which must also recheck that mtime hasn't moved. Compare observed values only, never the file's time with this host's clock, since network volumes disagree. On each refresh the owner rereads the text; if it differs or the file is gone, stop refreshing and call `onLost` once. `release` stops the timer first.
+- Owner id: the lock text gains a random `id`, so two owners never write the same text. Same hostname with our own pid and another id is watched for the window instead of claimed at once. A lock without an `id` is an older version's and follows the same rules; it is never refreshed, so it can't be told from an abandoned one (the upgrade docs say to stop the old server first).
+- Server exit: the scaffold wires `onLost` in main.ts to print a sentence and `process.exit(1)` without `releaseFolder` or `forceExit`, both of which delete `backup-key`. Test it with a real process.
+- Entry points: `takeFolderLock`, `reclaimLock`, `release`, `refuseForeignLock` (the backup command keeps refusing foreign hosts at once), `checkFolderLockHost`.
+- Invalid inputs: a lock with no hostname, a non-string hostname or invalid JSON follows today's rules. A failed refresh other than a missing file is retried at the next beat.
+- Mutations: comparing mtime with `Date.now()`; skipping the recheck in the guard; `release` removing a lock that isn't ours; `onLost` firing every beat.
+- Decisions already made: same host with a different pid keeps today's process check. A container that was killed without a clean stop waits up to 20 s when it starts again.
+- Out of scope: flock, a database lock, leader election.
+- Done when: `bun test apps/api/tests/file-store apps/api/tests/backup` passes.
+
+#### Lane c brief
+
+- Goal: secrets can come from mounted files, and a setting this version ignores is visible at start.
+- Interface: `withSecretFiles`, `unreadSettings`, `SECRET_SETTINGS` as in the contracts. The scaffold wires both in main.ts.
+- Behavior: secret settings are `OPENSTUDIO_SECRET`, `_TOKEN`, `_OIDC_CLIENT_SECRET`, `_SMTP_PASSWORD`, `_ORIGIN_SECRET`, `_S3_ACCESS_KEY_ID`, `_S3_SECRET_ACCESS_KEY`, `_CF_PURGE_TOKEN`. `withSecretFiles` returns a new environment with the values filled in and the `_FILE` names removed. Messages: `Set OPENSTUDIO_SECRET or OPENSTUDIO_SECRET_FILE, not both.`, `Could not read OPENSTUDIO_SECRET_FILE at <path>.`, `OPENSTUDIO_SECRET_FILE at <path> is empty.` Add a "Secrets from files" section and `OPENSTUDIO_LOG_STDOUT` to the configuration reference.
+- Entry points: `main` and `runBackupCommand` both read the environment; backup needs no secret, so it only must not fail on a `_FILE` variable.
+- Invalid inputs: a directory path, a file with inner newlines (kept; the setting's own check refuses it), CRLF ending.
+- Mutations: trimming all whitespace; warning on empty variables; stopping the server on an unread variable.
+- Decisions already made: compose passes every variable, often empty, so empty means unset everywhere. Compose-only names (`OPENSTUDIO_VERSION`, `_PORT`, `_UID`, `_GID`) aren't passed to the container and count as unread.
+- Out of scope: secrets managers, reloading.
+- Done when: `bun test apps/api/tests/cli apps/api/tests/docs` passes.
+
+### Phase 2: Staff sign in with the organization's account
+
+Demo: against a local provider shaped like Entra ID and Okta, a new colleague signs in and appears under Members; with organization-only sign-in there is no password form and the first admin comes from settings.
+Depends on: phase 1
+
+Each phase's scaffold registers its new settings in `cli/environment.ts` (known names, and `SECRET_SETTINGS` for secrets), in main.ts's redaction list and in `cli/args.ts`. `OPENSTUDIO_ADMIN_PASSWORD` is a secret.
+
+Settings, validated in the scaffold: `OPENSTUDIO_OIDC_TRUST_EMAIL` (`1`: accept an email the provider sends with no `email_verified` claim), `OPENSTUDIO_OIDC_ALLOWED_DOMAINS` (comma-separated, exact match), `OPENSTUDIO_OIDC_ONLY` (`1`), `OPENSTUDIO_SESSION_HOURS` (1 to 720, an absolute cap), `OPENSTUDIO_ADMIN_EMAIL`, `OPENSTUDIO_ADMIN_PASSWORD`, `OPENSTUDIO_WORKSPACE`.
+
+Rules:
+
+- `email_verified: false` is always refused, whatever the settings. When the ID token has no email or no `email_verified`, read UserInfo, whose subject must match. Its `email_verified` counts only when its email equals the ID token's, or the ID token had none.
+- Order for an identity: linked subject, then a member with that verified email, then an unused unexpired invite for it (its role, and the invite is used up in the same transaction), then an allowed domain (role `member`), else refused. A removed email or subject is refused at the domain step only; an invite clears it.
+- Creating a member from an identity is a new synchronous `insertMember(db, …)` in `accounts/users.ts`, so the member, the link and the used invite commit in one `inTransaction`. `createMember` awaits Better Auth and needs a password, so it can't be used. Such a member has no `account` row; `setPassword` must create one when it is missing, so a later reset link works.
+- The scope gains `profile`, and `VerifiedIdentity` gains `name` (string or null). The member's name is that claim, else the email's local part, cut to 100 characters.
+- Two callbacks at once for one new person leave one member and two sessions.
+- Organization-only: provider settings are required and organization sign-in is on without the admin switch. The password form is gone and `POST /sign-in`, password change, reset links and setting a password through an invite are refused on the server. An invite page offers organization sign-in. Refusals in `pages/oidc.ts` drop "Sign in with your email and password instead" in this mode (lane a, reading `organizationOnly(deps)` from `accounts/oidc/settings.ts`, implemented in the scaffold). The first start in this mode ends every existing session, recorded in `setting` so later starts don't.
+- First admin: with no admin yet, `ADMIN_EMAIL` and `WORKSPACE` plus either `ADMIN_PASSWORD` or organization-only create the admin at start and no setup code is made. Once an admin exists these settings do nothing. Organization-only with no admin and no `ADMIN_EMAIL` is refused at start.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/api/src/accounts/oidc/provider.ts, apps/api/src/accounts/oidc/identity.ts, apps/api/src/accounts/removed.ts, apps/api/src/accounts/users.ts, apps/api/src/pages/oidc.ts, apps/api/tests/pages/oidc-provider.ts, apps/api/tests/pages/oidc-members.test.ts, apps/api/tests/pages/oidc-flow.test.ts, apps/api/tests/accounts/identity/users.test.ts | | | opus | pending | | |
+| b | M | apps/api/src/accounts/first-admin.ts, apps/api/src/accounts/bootstrap.ts, apps/api/src/accounts/auth.ts, apps/api/src/accounts/sessions.ts, apps/api/src/accounts/oidc/settings.ts, apps/api/src/pages/credentials.ts, apps/api/src/pages/link-pages.ts, apps/api/src/pages/index.ts, apps/api/src/routes/accounts.ts, apps/api/src/routes/admin.ts, apps/api/src/routes/sign-in.ts, apps/api/tests/accounts/identity/first-admin.test.ts, apps/api/tests/pages/organization-only.test.ts, apps/api/tests/accounts/identity/sessions.test.ts | | | opus | pending | | |
+| c | S | apps/web/src/admin/SignInPage.tsx, apps/web/src/admin/MemberMenu.tsx, apps/web/src/accounts/api.ts, apps/web/src/library/account-menu/, apps/web/src/admin/sign-in.browser.test.tsx, apps/web/src/admin/member-actions.browser.test.tsx | | | sonnet | pending | | |
+
+### Phase 3: Publishes to the organization's bucket and looks after itself
+
+Demo: publish through a prefix in a loopback S3 bucket with temporary credentials; a server with a short backup interval keeps the last two snapshots; signing in and publishing each write one audit line.
+Depends on: phase 2
+
+Settings: `OPENSTUDIO_S3_PREFIX`, `OPENSTUDIO_S3_AUTH` (`keys`, the default, or `aws` for the AWS provider chain), a path allowed in `OPENSTUDIO_PUBLISH_URL`, `OPENSTUDIO_BACKUP_HOURS`, `OPENSTUDIO_BACKUP_KEEP` (default 7).
+
+Rules:
+
+- Scheduled snapshots go in `<backup directory>/scheduled/` and only that folder is pruned, so the snapshot format doesn't change and manual snapshots are never deleted. The interval counts from the newest completed snapshot there, not from process start.
+- The storage location (disk, or endpoint, bucket and prefix) is recorded in `setting` with the first publication. A start with publications and a different location logs one warning naming both, then records the new one, because an unpublish would otherwise report success while the old file stays public.
+- Temporary AWS credentials and session tokens never reach a log line: storage errors carry only the action, key and status.
+- Audit lines go to their own `audit.log` and to stdout when that is on, whatever `OPENSTUDIO_LOG_LEVEL` says. `silent` included.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/api/src/publish/credentials.ts, apps/api/src/publish/s3.ts, apps/api/src/publish/service-url.ts, apps/api/src/cli/publishing.ts, apps/api/tests/accounts/s3.test.ts, apps/api/tests/accounts/s3-credentials.test.ts, apps/api/tests/accounts/config/publishing-config.test.ts, deploy/publishing/bucket.test.ts, deploy/publishing/check-storage.sh | | | opus | pending | | |
+| b | M | apps/api/src/backup-schedule.ts, apps/api/src/backup.ts, apps/api/src/backup-format.ts, apps/api/tests/backup/backup-schedule.test.ts | | | opus | pending | | |
+| c | M | apps/api/src/audit.ts, apps/api/src/pages/, apps/api/src/routes/, apps/api/src/publish/service.ts, apps/api/tests/accounts/mode/audit.test.ts | | | opus | pending | | |
+
+### Phase 4: An IT team or an agent can set it up from the docs
+
+Demo: a fresh agent given only the docs' Markdown sets up a team server; the manifest runs on a local k3s; `cfn-lint` passes on the AWS template.
+Depends on: phase 3
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | deploy/compose.yaml, deploy/.env.example, deploy/kubernetes/, deploy/aws/, deploy/publishing/README.md, apps/api/tests/deploy/ | | | opus | pending | | |
+| b | M | apps/site/src/content/docs/, apps/site/src/lib/docs.ts, apps/site/src/lib/docs.test.ts, docs/hosting-for-customers.md, README.md | | | opus | pending | | |
+
+Inline: version 0.2.0 in every workspace, CHANGELOG, docs/releasing.md, docs/test-map.md, plans/README.md, and a test that the compose default tag is the package's minor version.
+
+## Log
+
+- Plan critique, 25 December. All eight findings held and are folded in: member creation path, lock owner id, exit on a lost lock, snapshot retention, organization-only wording and sessions, setting registration, changed storage location, audit level.
+- Lanes write their own tests from the case lists instead of the scaffold. The user's standing rule is one review per phase and none per lane, so auth lanes carry no `review: lane`.
+
+## Follow-ups
+
+- CDN purge for CloudFront. The stable page is cached for one minute, so an unpublished embed goes away quickly; numbered versions can stay cached for a day.

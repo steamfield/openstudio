@@ -3,7 +3,7 @@
 import { Database } from 'bun:sqlite';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, rmSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -25,6 +25,7 @@ import { backupDirectory, backupKeyPath } from './backup-format';
 import { type LocalArgs, mcpOrigin, parseLocalArgs, UsageError } from './cli/args';
 import { editorUrl, startLines } from './cli/banner';
 import { checkAssets } from './cli/check-assets';
+import { unreadSettings, withSecretFiles } from './cli/environment';
 import { folderFailure } from './cli/folder-failure';
 import { helpPage } from './cli/help';
 import { localToken } from './cli/local-token';
@@ -203,7 +204,9 @@ async function main(
   embedded: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined,
   runtime: ServerRuntime,
 ): Promise<void> {
-  const args = parseLocalArgs(process.argv.slice(2), process.env);
+  const env = withSecretFiles(process.env, (path) => readFileSync(path, 'utf8'));
+  const args = parseLocalArgs(process.argv.slice(2), env);
+  warnUnreadSettings(env);
   let accounts: AccountsDeps | undefined;
   const now = () => accounts?.clock.now() ?? runtime.now();
 
@@ -211,6 +214,7 @@ async function main(
     pid: process.pid,
     hostname: hostname(),
     isRunning,
+    onLost: () => stopWithoutFolder(args.folder),
   }).catch((error: unknown) => folderFailure(args.folder, error));
   let logs: Awaited<ReturnType<typeof openLogFiles>> | undefined;
   let store: FileStore | undefined;
@@ -434,6 +438,23 @@ async function releaseFolder(lock: FolderLock, folder: string): Promise<void> {
   } finally {
     await lock.release();
   }
+}
+
+/** Names settings that have no effect, such as a typo or one from a newer version. */
+function warnUnreadSettings(env: Record<string, string | undefined>): void {
+  const names = unreadSettings(env);
+  if (names.length)
+    process.stderr.write(
+      `OpenStudio ${APP_VERSION} doesn't read ${names.join(', ')}. Check the spelling and the version.\n`,
+    );
+}
+
+/** Exits before another write. The lock and backup key now belong to the server that took them. */
+function stopWithoutFolder(folder: string): never {
+  process.stderr.write(
+    `Another OpenStudio took over ${folder}. Stopping so only one server writes to it.\n`,
+  );
+  process.exit(1);
 }
 
 /** Removes lifetime credentials before a forced shutdown exits. */

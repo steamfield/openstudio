@@ -26,6 +26,12 @@ type LockOptions = {
   fs?: FolderLockFs;
   now?: () => number;
   refuseForeignHost?: true;
+  /** Called once when another process has replaced this owner's lock. */
+  onLost?: () => void;
+  /** How often the owner refreshes the lock. */
+  heartbeatMs?: number;
+  /** How long a lock must stay unchanged before another host may claim it. */
+  abandonedMs?: number;
 };
 
 /** Refuses a lock owned by another running process. */
