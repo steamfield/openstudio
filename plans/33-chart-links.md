@@ -278,6 +278,7 @@ Phase 2 is merged, pushed and live on studio.steamfield.io before OpenData switc
 - 2026-12-25, final review (Opus): one `block`, in the OpenChart bump and not in links. rc.4 adds `stack: 'group'` and `'overlay'` for bars, and Studio read both as stacked. Fixed: `'group'` is grouped, and overlaid series are a custom chart, since no gallery type draws them.
 - 2026-12-25, fix review (Astra): grouped bars confirmed fixed. Rejected: overlaid bars with a `column` facet should be custom. Panels define split bars, which already keep that type for every other stack setting, and Refine shows no stack control for them.
 - 2026-12-25, first full gate on the finished branch: three failures, none in product code. The Playwright specs imported by path across workspaces, the docs page named OpenChart without linking it, and Firefox can't launch on one gate host (macOS there refuses it a profile folder). `rr gate` now runs Firefox as its own task on the hosts where it launches.
+- 2026-12-25, checks on the finished branch (`098bb6e9`): 10 of `rr gate`'s 11 tasks pass. The server tests ran on a laptop whose disk is 96% full, where the server logs a warning that 22 tests don't expect; all 2,497 pass on Linux, as do the 31 release tests. MCP conformance and the Docker tests pass.
 
 ## Follow-ups
 
