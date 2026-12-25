@@ -55,25 +55,32 @@ async function serving(listener: RequestListener, use: (port: number) => Promise
 /** Records what the browser sends and where it is redirected. Fragments are never sent. */
 function recordTraffic(context: BrowserContext) {
   const sent: { method: string; url: string; body: string }[] = [];
-  const redirects: string[] = [];
-  context.on('request', (request) =>
+  const headers: Promise<unknown>[] = [];
+  context.on('request', (request) => {
     sent.push({
       method: request.method(),
       url: request.url().split('#')[0],
       body: request.postData() ?? '',
-    }),
-  );
-  context.on('response', (response) => redirects.push(response.headers().location ?? ''));
-  return { sent, redirects };
+    });
+  });
+  // Read with the response, when the request's cookies are known. A cookie may be cleared again
+  // before the test ends, so each one is recorded as it is set.
+  context.on('response', (response) => {
+    if (response.request().isNavigationRequest())
+      headers.push(response.request().allHeaders(), response.headersArray());
+  });
+  return { sent, headers };
 }
 
-/** Checks that no request, redirect or cookie held any part of `payload`. */
+/** Checks that no request, page header, redirect or cookie held any part of `payload`. */
 async function expectUnsent(
   context: BrowserContext,
   traffic: ReturnType<typeof recordTraffic>,
   payload: string,
 ) {
-  const seen = JSON.stringify([traffic, await context.cookies()]);
+  const headers = await Promise.all(traffic.headers);
+  expect(headers.length).toBeGreaterThan(0);
+  const seen = JSON.stringify([traffic.sent, headers, await context.cookies()]);
   for (const part of [payload.slice(0, 40), payload.slice(-40)]) expect(seen).not.toContain(part);
 }
 

@@ -8,8 +8,11 @@ export const LINK_AFTER_SIGN_IN = 'openstudio:link-after-sign-in';
 
 const LINK_START = '#/open?';
 
-/** The hashes signing in lands on when it has no other destination. A bare `#` reads as empty. */
-const NO_DESTINATION = ['', '#/', '#/open'];
+/**
+ * The hashes signing in lands on when it has no other destination. A bare `#` reads as empty.
+ * `#/open` is a destination: it says the link was lost, so an earlier link must not take its place.
+ */
+const NO_DESTINATION = ['', '#/'];
 
 /**
  * Takes a held link and puts it in `target`'s address, when the page has no other destination.
