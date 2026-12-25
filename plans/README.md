@@ -25,6 +25,7 @@ Verify the optional public deployment before opening the demo to visitors. **Liv
 | [11 · Export and embed](11-export-and-embed-bundle.md) · [RFC](technical/11-export-and-embed-bundle.md#phases) | Downloads, dark mode and theme fonts shipped. Hosted tables include an HTML fallback. Downloaded tables still use PNG. Static HTML tables remain open. |
 | [21 · OpenChart engine](21-openchart-engine-work.md) and [23 · Animated changes](23-animated-chart-changes.md) | Land engine changes before their consumers. Check ordinary transitions against the installed OpenChart version. Timed playback shipped separately. |
 | [27 · Docs and demos](27-docs-and-demos/README.md) | All seven implementation phases landed. The five-tester session remains open. |
+| [33 · Open a chart from a link](33-chart-links.md) | Planned, in review. Lets OpenData and other sites open a chart in Studio for editing. |
 | [Blog articles](blog-seo-articles.md) | Eight published. Posts 2 and 4 remain drafts. |
 | [29 · Timed sequence follow-ups](archive/deliver-animation-sequences.md#follow-ups) | Timed line charts shipped. Author and reader studies, provider trials and a physical phone measurement remain open. |
 
