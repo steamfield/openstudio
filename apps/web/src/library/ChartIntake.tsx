@@ -9,7 +9,6 @@ import { withTheme } from '@openstudio/core/theme/chart-theme';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import { useEffect, useState } from 'react';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
-import { storeWords } from '../charts/store-words';
 import { type SheetChoice, useSheetChoice } from '../shared/SheetPicker';
 import { defaultTheme } from '../themes/theme-library';
 import { Notice } from '../ui';
@@ -18,6 +17,7 @@ import { EditorWidthNote } from './NewChartTopBar';
 import { importFormat, readChartImportFile, sheetProject } from './new-chart-import';
 import { PublicDataCard } from './PublicDataCard';
 import { SampleTiles } from './SampleTiles';
+import { SavedWhere } from './SavedWhere';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
 import { usePagePaste } from './use-page-paste';
 import { useStartChart } from './use-start-chart';
@@ -80,13 +80,11 @@ export function ChartIntake({ projectId, first = false }: ChartIntakeProps) {
   const [text, setText] = useState('');
   const hasDraft = Boolean(text.trim());
   const { themes } = useThemeStore();
-  const { location } = useChartStore();
   const projectName = useProjectName(projectId);
   const { unavailableReason, start, pending, failure } = useStartChart(projectId);
   const { chooseSheet, sheetPicker } = useSheetChoice();
   const { startFromPaste, review, dialog } = useStartFromPaste(start);
   usePagePaste(startFromPaste);
-  const words = storeWords(location);
   return (
     <>
       <header className="grid gap-1">
@@ -146,15 +144,7 @@ export function ChartIntake({ projectId, first = false }: ChartIntakeProps) {
           }
         />
       )}
-      {first && !unavailableReason && (
-        <p className="type-caption text-muted wrap-anywhere">
-          {location.kind === 'browser'
-            ? 'Charts are saved in this browser as you work. Back up your library before clearing browser data.'
-            : location.kind === 'server'
-              ? `Charts are saved on ${location.host} as you work. ${words.dataPrivacy}`
-              : `Charts are saved in ${location.path.replace(/\/$/, '')}/charts as you work. ${words.dataPrivacy}`}
-        </p>
-      )}
+      {first && <SavedWhere />}
       {sheetPicker}
       {dialog}
     </>

@@ -175,7 +175,7 @@ Test cases:
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/core/src/chart-link/, apps/site/e2e/routes.spec.ts | contracts, packages/core/src/new-chart.ts | | opus | merged | deliver/chart-links-1a | chart-link tests and typecheck pass |
-| b | M | apps/web/src/library/OpenLinkScreen.tsx, apps/web/src/library/OpenLinkScreen.browser.test.tsx, apps/web/src/library/open-link.ts, apps/web/src/library/use-start-chart.ts, apps/web/src/library/SavedWhere.tsx, apps/web/src/library/ChartIntake.tsx, e2e/open-link.spec.ts | contracts, apps/web/src/library/NewChartTopBar.tsx | | opus | running | deliver/chart-links-1b | screen tests and typecheck pass |
+| b | M | apps/web/src/library/OpenLinkScreen.tsx, apps/web/src/library/OpenLinkScreen.browser.test.tsx, apps/web/src/library/open-link.ts, apps/web/src/library/use-start-chart.ts, apps/web/src/library/SavedWhere.tsx, apps/web/src/library/ChartIntake.tsx, e2e/open-link.spec.ts | contracts, apps/web/src/library/NewChartTopBar.tsx | | opus | merged | deliver/chart-links-1b | screen tests and typecheck pass |
 
 #### Lane a brief
 
@@ -266,6 +266,7 @@ Phase 2 is merged, pushed and live on studio.steamfield.io before OpenData switc
 - 2026-12-25, scaffold: Playwright gains a `studio-firefox` project, and WebKit runs `open-link.spec.ts` too, because no configured project covered Firefox. CI and `rr gate` install it. The first form present decides, so an empty `spec` beside a `json` is an empty link.
 - 2026-12-25, lane 1/a accepted choices: the `json` fallback decodes one escaped character at a time, since a run such as `%22%FF` left the quote escaped; a failed cancel after the size limit still reports `too-large`; `openchart=` with no value is `version`. Lane review: no `block` findings, five follow-ups, all fixed before the merge.
 - 2026-12-25, OpenChart rc.4 gate: type errors only, in core and two site demos. All fixed.
+- 2026-12-25, lane 1/b accepted choices: `SavedWhere` draws nothing when the browser keeps no charts, since the standing notice covers it; link refusals are never logged, because their cause can quote the link; the reload case runs in Chromium only. `check-lane` flags that project filter, which the test rules allow. A thumbnail that fails to draw still warns in the reader's own console, as it does for every chart.
 
 ## Follow-ups
 

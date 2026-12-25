@@ -1,0 +1,77 @@
+/** Chart links across the browser's own boundaries: its address length limit and a real reload. */
+
+import { expect, type Page, test } from '@playwright/test';
+import { libraryChart, openLibrary } from './support/library';
+import { currentTab } from './support/steps';
+
+/** The longest link Studio supports, address included. */
+const SUPPORTED_LENGTH = 500_000;
+const TITLE = 'Life expectancy';
+
+/** A link's address on the server at `origin`, padded with `notes` text in one cell. */
+function linkAddress(origin: string, notes = ''): string {
+  const spec = {
+    mark: 'bar',
+    data: [
+      { country: 'Japan', years: 84.7, notes },
+      { country: 'Brazil', years: 75.8, notes: '' },
+    ],
+    encoding: {
+      x: { field: 'years', type: 'quantitative' },
+      y: { field: 'country', type: 'nominal' },
+    },
+    chrome: { title: TITLE },
+  };
+  return `${new URL('./', origin).href}#/open?openchart=10&json=${encodeURIComponent(JSON.stringify(spec))}`;
+}
+
+async function expectLinkedChart(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: TITLE, level: 1, exact: true })).toBeVisible();
+  const picture = page.getByRole('img', { name: 'Preview: Bar chart', exact: true });
+  await expect(picture).toBeVisible();
+  await expect
+    .poll(() => picture.evaluate((image) => (image as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+}
+
+/** Waits until the editor has the copy open on Refine, and returns its address. */
+async function editCopy(page: Page): Promise<string> {
+  await page.getByRole('button', { name: 'Edit chart', exact: true }).click();
+  await expect(page).toHaveURL(/#\/chart\/[^/]+\/visualize\/refine$/);
+  await expect(
+    page.getByRole('button', { name: `${TITLE}, document menu`, exact: true }),
+  ).toBeVisible();
+  return page.url();
+}
+
+test('a link of 500,000 characters opens its chart and leaves the address once edited', async ({
+  page,
+  baseURL,
+}) => {
+  const origin = baseURL ?? '';
+  const notes = 'x'.repeat(SUPPORTED_LENGTH - linkAddress(origin).length);
+  const address = linkAddress(origin, notes);
+  expect(address).toHaveLength(SUPPORTED_LENGTH);
+  await page.goto(address);
+  await expectLinkedChart(page);
+  expect(await page.evaluate(() => location.href.length)).toBe(SUPPORTED_LENGTH);
+  await editCopy(page);
+});
+
+test('a reload after creating stays on the chart, and the library holds one', async ({
+  page,
+  baseURL,
+}, info) => {
+  test.skip(info.project.name !== 'studio-desktop', 'A reload is the same in every engine.');
+  await page.goto(linkAddress(baseURL ?? ''));
+  await expectLinkedChart(page);
+  const chart = await editCopy(page);
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: `${TITLE}, document menu`, exact: true }),
+  ).toBeVisible();
+  expect(page.url()).toBe(chart);
+  expect(await currentTab(page)).toBe('Refine');
+  await openLibrary(page);
+  await expect(libraryChart(page, TITLE)).toHaveCount(1);
+});
