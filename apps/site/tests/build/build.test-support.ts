@@ -92,6 +92,7 @@ export const DOC_PAGES = [
   'docs/style/make-your-house-theme/index.html',
   'docs/share/export-an-image/index.html',
   'docs/share/embed-on-your-site/index.html',
+  'docs/share/open-from-a-link/index.html',
   'docs/assistant/ask-the-assistant/index.html',
   'docs/assistant/what-is-sent-where/index.html',
   'docs/get-started/what-openstudio-is/index.html',
