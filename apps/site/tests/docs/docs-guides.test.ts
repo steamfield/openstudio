@@ -32,6 +32,7 @@ const USE_PAGES: Record<string, string> = {
   'style/make-your-house-theme': 'Make your house theme',
   'share/export-an-image': 'Export an image',
   'share/embed-on-your-site': 'Embed it on your site',
+  'share/open-from-a-link': 'Open a chart from a link',
   'assistant/ask-the-assistant': 'Ask the assistant',
   'assistant/what-is-sent-where': 'What is sent where',
 };
