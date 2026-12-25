@@ -33,7 +33,7 @@ The spec is one OpenChart spec with its rows in `data`. Links carry nothing else
 
 When a link has more than one form, Studio reads `spec`, then `json`. It ignores parameters it does not know.
 
-One mistake is common enough to handle. `URLSearchParams` and Python's `urlencode` write a space as `+`, so when a `json` value starts with `%7B`, `+` is read as a space. A real plus is `%2B` in that encoding.
+One mistake is common enough to handle. `URLSearchParams` and Python's `urlencode` write a space as `+`, so when a `json` value starts with `%7B`, or with escaped whitespace or a byte-order mark before it, `+` is read as a space. A real plus is `%2B` in that encoding.
 
 A link may be up to 500,000 characters. That is the supported length, tested in Chromium, Firefox and WebKit, and the docs say so.
 
@@ -160,6 +160,8 @@ Fixture vectors live in `packages/core/test/fixtures/chart-links.json`: a docume
 
 ### Phase 1: Open a chart that is in the link (MVP)
 
+Scaffold: 1e5abeaa362752ee10dcd39e85d4476a5262749a
+Tag: 33-chart-links-phase-1
 Demo: `bun run dev`, open `/#/open?json=…` and `/#/open?spec=…` from the playground docs with the prefix changed, see the chart, press Edit chart, change its title, reload, and find one chart in the library.
 Test cases:
 - `readChartLink`: `openchart` as 9, 10, 11, `x` and missing, before each form; each form alone; `spec` before `json`; an unknown parameter before and after a form; `json` holding a raw `&` and `=`; standard base64 with `+`, `/` and `=`; `spec=` empty; no parameters; only parameters it does not know.
@@ -173,8 +175,8 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/chart-link/, apps/site/e2e/routes.spec.ts | contracts, packages/core/src/new-chart.ts | | opus | pending | | chart-link tests and typecheck pass |
-| b | M | apps/web/src/library/OpenLinkScreen.tsx, apps/web/src/library/OpenLinkScreen.browser.test.tsx, apps/web/src/library/open-link.ts, apps/web/src/library/use-start-chart.ts, apps/web/src/library/SavedWhere.tsx, apps/web/src/library/ChartIntake.tsx, e2e/open-link.spec.ts | contracts, apps/web/src/library/NewChartTopBar.tsx | | opus | pending | | screen tests and typecheck pass |
+| a | M | packages/core/src/chart-link/, apps/site/e2e/routes.spec.ts | contracts, packages/core/src/new-chart.ts | | opus | merged | deliver/chart-links-1a | chart-link tests and typecheck pass |
+| b | M | apps/web/src/library/OpenLinkScreen.tsx, apps/web/src/library/OpenLinkScreen.browser.test.tsx, apps/web/src/library/open-link.ts, apps/web/src/library/use-start-chart.ts, apps/web/src/library/SavedWhere.tsx, apps/web/src/library/ChartIntake.tsx, e2e/open-link.spec.ts | contracts, apps/web/src/library/NewChartTopBar.tsx | | opus | merged | deliver/chart-links-1b | screen tests and typecheck pass |
 
 #### Lane a brief
 
@@ -203,6 +205,8 @@ Test cases:
 
 ### Phase 2: Sign-in and the public contract
 
+Scaffold: d3ade46010c288f48029aae0d5f728e0e55830ac
+Tag: 33-chart-links-phase-2
 Demo: on a local accounts server, sign out, open a `spec` link, sign in and see the chart. Read the docs page and run its three recipes.
 Depends on: phase 1
 Test cases:
@@ -215,14 +219,42 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/pages/scripts.ts, apps/api/src/pages/credentials.ts, apps/api/src/sign-in.ts, apps/api/src/guards.ts, apps/api/tests/pages/sign-in.test.ts, apps/api/tests/pages/organization-sign-in.test.ts, apps/api/tests/pages/oidc-flow.test.ts, apps/api/tests/pages/fixtures.ts, apps/api/tests/public-mode/public-mode.test-support.ts, apps/web/src/app/link-after-sign-in.ts, apps/web/src/app/link-after-sign-in.browser.test.ts, apps/web/src/main.tsx, e2e/open-link-sign-in.spec.ts | contracts, apps/web/src/app/preload-reload.ts | | opus | pending | | sign-in tests and the Playwright spec pass |
-| b | S | apps/site/src/content/docs/share/open-from-a-link.mdx, apps/site/tests/docs/chart-link-recipes.test.ts, apps/site/tests/docs/docs-guides.test.ts, apps/site/tests/build/build.test-support.ts | contracts | | sonnet | pending | | recipe tests and check:site pass |
+| a | M | apps/api/src/pages/scripts.ts, apps/api/src/pages/credentials.ts, apps/api/src/sign-in.ts, apps/api/src/guards.ts, apps/api/tests/pages/sign-in.test.ts, apps/api/tests/pages/organization-sign-in.test.ts, apps/api/tests/pages/oidc-flow.test.ts, apps/api/tests/pages/fixtures.ts, apps/api/tests/pages/countdown.test.ts, apps/api/tests/public-mode/, apps/api/tests/local-mode/token-flag.test.ts, apps/api/tests/docker/image.test.ts, docs/local-mode.md, apps/web/src/app/link-after-sign-in.ts, apps/web/src/app/link-after-sign-in.browser.test.tsx, apps/web/src/main.tsx, e2e/open-link-sign-in.spec.ts, e2e/open-link.spec.ts | contracts, apps/web/src/app/preload-reload.ts | | opus | merged | deliver/chart-links-2a | sign-in tests and the Playwright specs pass |
+| b | S | apps/site/src/content/docs/share/open-from-a-link.mdx, apps/site/tests/docs/chart-link-recipes.test.ts, apps/site/tests/docs/docs-guides.test.ts, apps/site/tests/build/build.test-support.ts | contracts | | sonnet | merged | deliver/chart-links-2b | recipe tests and check:site pass |
 
-Lane a's approach: the sign-in pages' script writes a hash that starts with `#/open?` to `sessionStorage`, because `next` travels in a form body, a `Location` header and the organization sign-in state. It sets `next` to `#/open`, so someone whose browser refuses storage is told to open the link again. When Studio starts with an empty hash, `#/` or `#/open`, `resumeLinkAfterSignIn` takes the held link and puts it in the address before the first render. This works the same for passwords, organization sign-in and the public token page, which drops every hash today. Session storage stays in the tab and origin.
+Lane a's approach: the sign-in pages' script writes a hash that starts with `#/open?` to `sessionStorage`, because `next` travels in a form body, a `Location` header and the organization sign-in state. It sets `next` to `#/open`, so someone whose browser refuses storage is told to open the link again. When Studio starts with an empty hash or `#/`, `resumeLinkAfterSignIn` takes the held link and puts it in the address before the first render. This works the same for passwords, organization sign-in and the public token page, which drops every hash today. Session storage stays in the tab and origin.
 
 The session cookie is `SameSite=Strict` (`accounts/auth.ts`), so a signed-in member who clicks a link on another site reaches `/sign-in` as if signed out. After holding the link, the script does one `location.replace` to the editor's root. That navigation starts on Studio's own origin, so it carries the cookie, as `pages/landing.ts` already relies on. Someone who really is signed out comes back to `/sign-in` with no hash, so the script does nothing and the form shows. The local `--token` cookie in `guards.ts` is Strict too, and its refusal page has no script, so it becomes `Lax`, as the public token cookie is. Writes there need the token header, not the cookie.
 
-(Full briefs for phase 2 are written while phase 1 runs.)
+#### Lane a brief (sign-in)
+
+- Goal: a chart link opens after signing in, on every kind of server that asks for it, and for a member who is already signed in.
+- Interface: `resumeLinkAfterSignIn(target)` and `LINK_AFTER_SIGN_IN` in the contracts. `SIGN_IN_SCRIPT` needs the editor's root (`deps.site.editorPath ?? '/'`), so it becomes a function of it.
+- Behavior: as in "Lane a's approach" above.
+  - Accounts page, hash starts with `#/open?`: store it under `LINK_AFTER_SIGN_IN`, then `location.replace` to the editor's root, and do nothing else. If storing throws, set both `next` fields to `#/open` and leave the form up. Any other hash goes in `next` as it does today, in both forms.
+  - Token page (`apps/api/src/sign-in.ts`): served in place at the editor's address, and its cookie is Lax, so it stores the link and stays put. If storing throws, the link still has to end at `#/open` after signing in; giving the form's action the fragment `#/open` does that, since a redirect without a fragment inherits the request's.
+  - `resumeLinkAfterSignIn` always takes the held value out of storage. It puts it in the address with `history.replaceState` only when the current hash is empty, `#` or `#/` and the value starts with `#/open?`. Denied storage resumes nothing. `main.tsx` calls it before the first render.
+  - The local `--token` cookie becomes `SameSite=Lax`.
+- Entry points: `/sign-in` arrived at from the guard's 303 (which keeps the fragment), the same page rendered again by a wrong password, a wait, an address limit and an organization refusal; both forms on it; the organization callback's landing page; the token page at first visit, after a wrong token and when limited; a full reload of the editor. The editor's own links to `/sign-in` carry no hash and must keep reaching the form.
+- Invalid inputs: storage that throws on read or write; a held value that is not an open link; a hash of exactly `#/open`.
+- Mutations: put the link in `next`; skip the `location.replace`; leave the held link in storage after using it; resume over a `#/chart/<id>` address; set the cookie back to Strict.
+- Tests: page HTML and the scripts run in `node:vm` stay in `apps/api/tests/pages`, as the existing ones do; the resume cases in the browser test; `e2e/open-link-sign-in.spec.ts` for real cookies and redirects (boundary: another origin's page, SameSite, and form redirects). It clicks a link on a second origin. Because SameSite ignores ports, the second origin needs another site (`localhost` beside `127.0.0.1`), and the test first shows that the cookie is missing from that request. It records every request and checks none holds the payload. `e2e/open-link.spec.ts` gains a `spec` link through to an edited, reloaded chart on the built editor.
+- Decisions already made: `next` and `chartLanding` keep their rules; one held link per tab, the last one wins; no server route changes.
+- Out of scope: holding `#/chart` links the same way (Follow-ups), the session cookie's own SameSite.
+- Done when: `bun test apps/api/tests/pages apps/api/tests/public-mode apps/api/tests/local-mode/token-flag.test.ts`, the browser test, both Playwright specs and `bun run typecheck` pass.
+- Review: `lane`, because it changes sign-in.
+
+#### Lane b brief (docs)
+
+- Goal: a docs page a platform's developer or agent can build links from without reading our source.
+- Interface: `docs/share/open-from-a-link`, titled "Open a chart from a link", section `share`, order 3.
+- Behavior: the link's two forms and when to use each; `openchart=10`; what the person sees and that nothing is saved until they press Edit chart; limits (500,000 characters, 5 MB decoded, 20,000 rows) and what shortens links on the way (Electron on Windows, chat and mail apps); what a link can't carry; which charts Studio fully edits, and that others open with notes and size only; privacy (the fragment never reaches a server, but anyone with the link has the data); every refusal message with what to do; recipes for the browser, Node and Python under ten lines each. State the behavior of a self-hosted or older install.
+- Invalid inputs: none; it is a page.
+- Mutations: drop `openchart=10` from a recipe; change one character of an example payload; list a mark `deriveType` calls custom.
+- Tests: `chart-link-recipes.test.ts` lifts each recipe out of the page and runs it (Python through `python3`), and decodes the result and every example link with core's own modules to the page's example spec. The list of editable marks is compared with what `deriveType` names. The page is added to the two lists of docs pages.
+- Decisions already made: no walkthrough demo; example links use `https://studio.steamfield.io/app/`; plain wording per the site's other pages.
+- Out of scope: an npm package, a badge, Vega-Lite conversion.
+- Done when: the recipe test, `bun run check:site` and the site's docs tests pass.
 
 ## Release order
 
@@ -233,8 +265,30 @@ Phase 2 is merged, pushed and live on studio.steamfield.io before OpenData switc
 - 2026-12-25, plan critique (`devils-advocate`, two reviews: the contract, and what people experience). Every finding checked against the code and applied. The ones that changed the format: `openchart` from the first release, plain specs only, handling for `+`, and a supported length.
 - 2026-12-25, owner's decision: `src` is deferred. No platform needs it yet, and without it a link can't make the reader's browser fetch an address just by being opened.
 
+- 2026-12-25, owner's request at the start of the run: OpenChart moves to 10.0.0-rc.4 in its own commit before the scaffold.
+- 2026-12-25, scaffold: Playwright gains a `studio-firefox` project, and WebKit runs `open-link.spec.ts` too, because no configured project covered Firefox. CI and `rr gate` install it. The first form present decides, so an empty `spec` beside a `json` is an empty link.
+- 2026-12-25, lane 1/a accepted choices: the `json` fallback decodes one escaped character at a time, since a run such as `%22%FF` left the quote escaped; a failed cancel after the size limit still reports `too-large`; `openchart=` with no value is `version`. Lane review: no `block` findings, five follow-ups, all fixed before the merge.
+- 2026-12-25, OpenChart rc.4 gate: type errors only, in core and two site demos. All fixed.
+- 2026-12-25, lane 1/b accepted choices: `SavedWhere` draws nothing when the browser keeps no charts, since the standing notice covers it; link refusals are never logged, because their cause can quote the link; the reload case runs in Chromium only. `check-lane` flags that project filter, which the test rules allow. A thumbnail that fails to draw still warns in the reader's own console, as it does for every chart.
+- 2026-12-25, owner's request during the run: agent work is shared with Codex Astra. Astra reviews phase 1 and lane 2/a, and builds lane 2/b.
+- 2026-12-25, phase 1 review (Astra): two `block` findings, both missing tests (a damaged compressed link on the screen, and no picture requested before Edit chart), and a follow-up on when the library baseline is read. All three fixed. Rejected: parsing the JSON once by opening up `parseEnvelope`. `parseProject` takes text and is the one door every import uses, so a second parse of at most 5 MB keeps a link and an import refusing the same things.
+- 2026-12-25, lane 2/b accepted choices: a two-day rides chart as the page's example; the browser recipe is tested in Node, whose Blob, streams and `CompressionStream` are the same web APIs, and was run once in Chromium; the page also names the bar and arc shapes that open as custom charts.
+- 2026-12-25, lane 2/a accepted choices: one script fills both `next` fields; the token page also listens for a new hash, since a second link pasted there loads no page; a link that does not fit in storage clears an earlier one; denied storage logs a warning without the link.
+- 2026-12-25, lane 2/a review (Astra): one `block`, fixed. A bare `#/open` resumed an earlier held link, as this plan said it should; it is now a destination that says the link is empty. Also fixed: the privacy check reads page headers and every `Set-Cookie`, and the resume tests run in a real tab.
+- 2026-12-25, tried by hand: all 42 charts in OpenData's recorded Ask answers open from `spec` links (577 to 1,753 characters) and reach Refine as editable copies, with no console errors.
+- 2026-12-25, final review (Opus): one `block`, in the OpenChart bump and not in links. rc.4 adds `stack: 'group'` and `'overlay'` for bars, and Studio read both as stacked. Fixed: `'group'` is grouped, and overlaid series are a custom chart, since no gallery type draws them.
+- 2026-12-25, fix review (Astra): grouped bars confirmed fixed. Rejected: overlaid bars with a `column` facet should be custom. Panels define split bars, which already keep that type for every other stack setting, and Refine shows no stack control for them.
+- 2026-12-25, first full gate on the finished branch: three failures, none in product code. The Playwright specs imported by path across workspaces, the docs page named OpenChart without linking it, and Firefox can't launch on one gate host (macOS there refuses it a profile folder). `rr gate` now runs Firefox as its own task on the hosts where it launches.
+- 2026-12-25, checks on the finished branch (`098bb6e9`): 10 of `rr gate`'s 11 tasks pass. The server tests ran on a laptop whose disk is 96% full, where the server logs a warning that 22 tests don't expect; all 2,497 pass on Linux, as do the 31 release tests. MCP conformance and the Docker tests pass.
+- 2026-12-25, owner approved the merge to main and the push.
+
 ## Follow-ups
 
+- `AGGREGATES` in `recipe/transform-parse.ts` leaves out rc.4's `variancep`, `stdevp`, `sampleVariance` and `sampleStdev`, so the assistant and MCP tools can't ask for them. A chart that already uses one still opens. Offering them is a change to those tools' schemas, so it is its own piece of work.
+- Refine says "Low contrast, NaN:1 on the background" beside a bar color when the theme's background is OpenChart's default, `transparent`. It predates this plan, and a linked chart with its own bar color and no theme shows it.
+- When the browser denies session storage and an address passes the sign-in limit, the limit page drops `next`, so signing in later opens the library instead of the empty-link message. Chart links lose their place there too.
+- A link opened on a new server before `/setup` is finished is lost.
+- The OpenChart playground's `#json=` fallback leaves a quote escaped beside a byte that is not UTF-8 (`%22%FF`), which this codec fixes. File it on tryopendata/openchart.
 - `src`, a link that holds the address of a stored chart, when a platform has charts that do not fit in a link. Installs from before it ignore the parameter and say the link has no chart. It has to follow these rules:
   - The reader's browser fetches it. No Studio server ever does, and there is no proxy for sites that block cross-origin reads, since that would let a link aim Studio's server at private addresses.
   - Nothing is requested on arrival. The screen shows "Load chart from <host>" and waits for a press.

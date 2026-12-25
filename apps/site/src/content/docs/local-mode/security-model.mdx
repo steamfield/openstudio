@@ -26,7 +26,7 @@ The server strips CORS response headers and returns 405 for OPTIONS. Other origi
 
 ## Use a token for the editor and agents
 
-With `--token`, open the terminal's token link. A valid token sets an HttpOnly, SameSite=Strict session cookie and redirects to a URL without the token. Later page requests need that cookie. Without it, the page returns 401 and says “Open the link the terminal printed to use OpenStudio.” The cookie name includes the host port, though browsers send cookies by host rather than port.
+With `--token`, open the terminal's token link. A valid token sets an HttpOnly, SameSite=Lax session cookie and redirects to a URL without the token. Later page requests need that cookie. Without it, the page returns 401 and says “Open the link the terminal printed to use OpenStudio.” The cookie name includes the host port, though browsers send cookies by host rather than port.
 
 The token persists in `.openstudio/token`, with file permissions restricted to its owner. It is one shared secret, not an account. Anyone who can read it can connect.
 

@@ -49,7 +49,8 @@ export function useAxesLabelsSorting({
     waitForEntrance: false,
     interaction: 'select',
     onSelect: (part) => {
-      if (part.type === 'axis' && part.axis !== 'y2') setUi({ section: part.axis });
+      if (part.type === 'axis' && (part.axis === 'x' || part.axis === 'y'))
+        setUi({ section: part.axis });
     },
   });
   const { stageRef, boxes, measure } = useMeasuredStage(host, live.draws, readParts, {});

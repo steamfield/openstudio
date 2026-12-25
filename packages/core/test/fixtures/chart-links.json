@@ -1,0 +1,20 @@
+[
+  {
+    "name": "a bar chart",
+    "text": "{\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"value\",\"type\":\"quantitative\"},\"y\":{\"field\":\"country\",\"type\":\"nominal\"}},\"data\":[{\"country\":\"Japan\",\"value\":84.7},{\"country\":\"Brazil\",\"value\":75.8}],\"chrome\":{\"title\":\"Life expectancy\"}}",
+    "payloads": {
+      "playground": "Tc1BCsIwEEbhq8i_Dl0plixdijcQF2M61WA6qWFaGkvuLgWx3bzVB29GR-kFizslGLC42Hh5wM6YlrSeQwOLkcLAMNDcMyzeA4l6JfUjoxjkrXVxEE151RI7LxRQikFDSrDX-a8sztSTwPwett5Xx2K24JTo48MqjoeqLjcD90yx42WtXsNyuviWdzz17JTEZZTyBQ",
+      "node": "Tc1BCsIwEEbhq8i_Dl0plixdijcQF2M61WA6qWFaGkvuLgWx3bzVB29GR-kFizslGLC42Hh5wM6YlrSeQwOLkcLAMNDcMyzeA4l6JfUjoxjkrXVxEE151RI7LxRQikFDSrDX-a8sztSTwPwett5Xx2K24JTo48MqjoeqLjcD90yx42WtXsNyuviWdzz17JTEZZTyBQ",
+      "python": "Tc7BCsIwDIDhV5Gcy06Ko0eP4huIh9hlGuzSWbKxOvrudghul0DIB39m6DC-wMIdIxggcaFheYCdYVpGy-Sbch7RD1SApp7K-h5QlBWVR4JsIG2tC4NoTKuW0LGgh1xkg4pgr_NfWThjj1L0r2HrfXXMZgtOET_sV3E8VHW-GXDPGDpa0uUXv5Qu3NKOpp6corhUil8"
+    }
+  },
+  {
+    "name": "a line chart with accents and emoji",
+    "text": "{\"mark\":\"line\",\"encoding\":{\"x\":{\"field\":\"año\",\"type\":\"temporal\"},\"y\":{\"field\":\"café ☕\",\"type\":\"quantitative\"}},\"data\":[{\"año\":\"2024-01-01\",\"café ☕\":3},{\"año\":\"2025-01-01\",\"café ☕\":5}],\"chrome\":{\"title\":\"Más café, 100% + más 😀 日本\"}}",
+    "payloads": {
+      "playground": "bc4xCsIwGAXgq4QHTqaQVrvkDp5AHEKbarBtao1iKQEvIXYQxMFBcPEMvYlDZ48g0cEOLv_w-Hjvr5GJcgmOVOUSFDKPdKzyOXiNnTuJkmkMDtE-NChMVUhwGJkVuhQpLEXVZ5FI2ht5NoefXW1EbpQRRm0lrKWIhRHg0_rbyRGwYOwx32M-aK-Ajyztm_CfCe2MIlqUOpPuDaNM6jYn7WVNPowSn7EBGZLMRa9zsyfd8dqd7rD2DQ",
+      "node": "bc4xCsIwGAXgq4QHTqaQVrvkDp5AHEKbarBtao1iKQEvIXYQxMFBcPEMvYlDZ48g0cEOLv_w-Hjvr5GJcgmOVOUSFDKPdKzyOXiNnTuJkmkMDtE-NChMVUhwGJkVuhQpLEXVZ5FI2ht5NoefXW1EbpQRRm0lrKWIhRHg0_rbyRGwYOwx32M-aK-Ajyztm_CfCe2MIlqUOpPuDaNM6jYn7WVNPowSn7EBGZLMRa9zsyfd8dqd7rD2DQ",
+      "python": "q1bKTSzKVrJSysnMS1XSUUrNS85PycxLV7KqVqoAEWmZqTkpQPnEwxvzgfIllQWpQF5Jam5BflFijlKtjlIlsrLkxLTDKxUezZiKUFtYmphXklmSWJJZlqpUC9SQkliSqGQVXQ0x00rJyMDIRNfAEIiAmhAGWBnX6iCrMcWmxrQ2FsjPKMrPTQU5A2hPDshO38MLixXAynQUDA0MVBW0FXJBQh_mz2hQeDZ96bM5a4BOAQA"
+    }
+  }
+]

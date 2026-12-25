@@ -1,8 +1,15 @@
 /** Password sign-in pages, delays, redirect validation and session termination. */
 import { expect, test } from 'bun:test';
-import { runInNewContext } from 'node:vm';
 import { PASSWORD } from '../helpers/accounts';
-import { expectPage, expectSignedIn, pages, signInHtml } from './fixtures';
+import {
+  expectPage,
+  expectSignedIn,
+  HELD,
+  pages,
+  runPageScripts,
+  signInHtml,
+  tabStorage,
+} from './fixtures';
 
 const values = { email: 'ada@example.org', password: PASSWORD };
 const member = { name: 'Ada', email: 'ada@example.org', role: 'admin' as const };
@@ -119,19 +126,12 @@ test('a failed sign-in preserves the chart hash when the POST response has no ha
       message: 'Wrong email or password. Check both and try again.',
     }),
   );
-  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-    .map((match) => match[1])
-    .join('\n');
   for (const hash of ['', '#/charts/another']) {
-    const field = { value: next };
-    runInNewContext(script, {
-      document: { getElementById: (id: string) => (id === 'next' ? field : null) },
-      location: { hash },
-    });
-    expect(field).toEqual({ value: hash || next });
+    const { next: carried } = runPageScripts(html, hash);
+    expect(carried).toEqual({ next: hash || next });
     await expectSignedIn(
       f,
-      await f.post('/sign-in', { ...values, next: field.value }),
+      await f.post('/sign-in', { ...values, next: carried.next ?? '' }),
       `/${hash || next}`,
       member,
     );
@@ -152,4 +152,67 @@ test('the fourth mismatch keeps its status and starts the five-second countdown'
       message: 'Wrong email or password. Check both and try again.',
     }),
   );
+});
+
+const LINK = '#/open?openchart=10&spec=abc';
+
+test('a chart link is held in the tab and the page opens the editor once', async () => {
+  const f = await pages();
+  const html = await (await f.get('/sign-in')).text();
+  const tab = tabStorage();
+  tab.items.set(HELD, '#/open?spec=earlier');
+  const arrival = runPageScripts(html, LINK, tab);
+  expect({ next: arrival.next, held: arrival.held, opened: arrival.opened }).toEqual({
+    next: { next: '' },
+    held: { [HELD]: LINK },
+    opened: ['/'],
+  });
+  // Someone signed out comes back without a hash, and stays on the form.
+  const back = runPageScripts(html, '', tab);
+  expect({ next: back.next, held: back.held, opened: back.opened }).toEqual({
+    next: { next: '' },
+    held: { [HELD]: LINK },
+    opened: [],
+  });
+});
+
+test('on the demo a chart link opens the static editor at its own path', async () => {
+  const f = await pages();
+  f.deps.site.editorPath = '/app/';
+  const html = await (await f.get('/sign-in')).text();
+  expect(runPageScripts(html, LINK).opened).toEqual(['/app/']);
+});
+
+test.each(['access', 'write'] as const)(
+  'a link the browser refuses to hold (%s) signs in to the empty link',
+  async (refusal) => {
+    const f = await pages();
+    const tab = tabStorage(refusal);
+    if (refusal === 'write') tab.items.set(HELD, '#/open?spec=earlier');
+    const refused = runPageScripts(await (await f.get('/sign-in')).text(), LINK, tab);
+    expect({ next: refused.next, held: refused.held, opened: refused.opened }).toEqual({
+      next: { next: '#/open' },
+      held: {},
+      opened: [],
+    });
+    const wrong = await f.post('/sign-in', { ...values, password: 'wrong', next: '#/open' });
+    const again = runPageScripts(await wrong.text(), '', tab);
+    expect(again.next).toEqual({ next: '#/open' });
+    await expectSignedIn(
+      f,
+      await f.post('/sign-in', { ...values, ...again.next }),
+      '/#/open',
+      member,
+    );
+  },
+);
+
+test('a hash of exactly #/open is carried like any other', async () => {
+  const f = await pages();
+  const arrival = runPageScripts(await (await f.get('/sign-in')).text(), '#/open');
+  expect({ next: arrival.next, held: arrival.held, opened: arrival.opened }).toEqual({
+    next: { next: '#/open' },
+    held: {},
+    opened: [],
+  });
 });

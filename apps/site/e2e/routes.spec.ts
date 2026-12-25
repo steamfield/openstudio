@@ -144,6 +144,13 @@ test('an old find-data link keeps its search when forwarded to the editor', asyn
   await expect(page).toHaveURL(`${ORIGIN}/app/#/new/find?q=y`);
 });
 
+test('a chart link reaches the editor whole when forwarded', async ({ page }) => {
+  // Standard base64 and a second parameter: a script that parsed the hash would change these.
+  const link = '#/open?openchart=10&spec=a+b/c+==&from=ask%20page';
+  await page.goto(`/${link}`);
+  await expect(page).toHaveURL(`${ORIGIN}/app/${link}`);
+});
+
 test("a landing page anchor isn't mistaken for an editor link", async ({ page }) => {
   await page.goto('/#main');
 

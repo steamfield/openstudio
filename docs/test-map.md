@@ -19,6 +19,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | Feature | Node | Browser | Server (`bun test`) | Playwright |
 | --- | --- | --- | --- | --- |
 | Import, paste and reading cells | `packages/core/src/import`, `packages/core/src/reading`, `packages/core/src/table` | `apps/web/src/steps/data`, `apps/web/src/library` | | `e2e/studio.spec.ts`, `e2e/xlsx-upload.spec.ts` |
+| Opening a chart from a link | `packages/core/src/chart-link`, `apps/web/src/app` (`routes`) | `apps/web/src/library` (`OpenLinkScreen`), `apps/web/src/app` (`link-after-sign-in`) | `apps/api/tests/pages`, `apps/api/tests/public-mode` | `e2e/open-link.spec.ts`, `e2e/open-link-sign-in.spec.ts`, `apps/site/e2e/routes.spec.ts` |
 | Operations, the recipe and undo | `packages/core/src/operations`, `packages/core/src/recipe`, `packages/core/src/refine`, `packages/core/src` (history, project), `apps/web/src/editor/state` | `apps/web/src/editor`, `apps/web/src/editor/commands`, `apps/web/src/steps/data`, `apps/web/src/steps/visualize/*` | | |
 | Chart types and the gallery | `packages/core/src/chart-types` | `apps/web/src/steps/visualize/chart-type`, `apps/web/src/editor/canvas` | | |
 | Refine, Annotate and Layout | `packages/core/src` (`annual-continuity`), `packages/core/src/refine`, `packages/core/src/operations` (`refine-*`, `annotat*`, `axis-*`) | `apps/web/src/steps/visualize/refine`, `.../annotate`, `.../layout` | `apps/api/tests/mcp` (`chart-tools-annual`) | |
@@ -48,6 +49,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `packages/core/src` | Root modules: the project and its fidelity, history and undo, documents, new charts, prepare, embed documents, export options, shipped data, number formats, spec kinds, canvas edits, axis ticks, annotation placement, and `core-boundary` (core imports none of our packages). |
 | `packages/core/src/assistant` | The assistant's context, the `compute_rows` tool, figure checks, withheld columns, suggestions, find-data, the transcript and tool schemas. |
 | `packages/core/src/assistant/tool-specs` | Operation tool schemas for the refine and structure groups. |
+| `packages/core/src/chart-link` | Reading a chart out of a link: its parameters, both encodings, the size limit and every refusal. |
 | `packages/core/src/chart-types` | The chart-type registry, assignment, carry-over, derive, the gallery and suggestions, bars, lines, columns, choropleth (`maps-*`) and symbol maps (`symbol-map-*`). |
 | `packages/core/src/evaluation` | Assistant evaluation cases and their runner. |
 | `packages/core/src/geography` | Matching places to regions and Region id keys, map data checks (`data-checks-*`), coverage (`map-data`) and legend values (`colored-rows`), attaching and saving bundled boundaries (`reference-*`), the feature index and shipped keys. |
@@ -98,7 +100,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/web/src/editor/canvas` | The chart preview: zoom, resize, clicked marks, selection, focus, observations, the repeats banner, renderer identity and symbol names. |
 | `apps/web/src/editor/commands` | Running operations and commands: `one-path` (the single writer), the assistant call, boundary presses, image export of maps, embed maps, importing, repeat fixes and the seeded theme. |
 | `apps/web/src/editor/state` | The editor reducer (Node): document, UI and saving, assistant, per-chart reset, personal size persistence, boundaries attached, selectors and source data. |
-| `apps/web/src/library` | The library and new-chart screens, project filing, search and filters, selection, Trash, the quick switcher, backup of projects and themes, OpenData snapshot review, import links, public titles, same-title copies, thumbnails, notices and locked charts. |
+| `apps/web/src/library` | The library and new-chart screens, project filing, search and filters, selection, Trash, the quick switcher, backup of projects and themes, OpenData snapshot review, opening a chart from a link, import links, public titles, same-title copies, thumbnails, notices and locked charts. |
 | `apps/web/src/library/account-menu` | The account menu: password, tokens and assistant usage. |
 | `apps/web/src/library/publication` | Library publication status and the unpublish-before-delete guard. |
 | `apps/web/src/opendata` | The OpenData client and host tools (Node, `client-*`, `tools-*`), Find public data (`find-data-screen-*`, `find-data-search-*`), connecting and sandbox links. |
@@ -223,7 +225,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 
 | Folder | Covers |
 | --- | --- |
-| `e2e` | Playwright against the built editor: journeys and browser boundaries (accounts, assistant, backup, embed, library, local mode, maps, themes, two tabs, uploads). Helpers in `e2e/support`. |
+| `e2e` | Playwright against the built editor: journeys and browser boundaries (accounts, assistant, backup, chart links, embed, library, local mode, maps, themes, two tabs, uploads). Helpers in `e2e/support`. |
 | `deploy/edge` | The optional demo router, including missing secrets and origin forwarding. |
 | `deploy/publishing` | A real S3-compatible service on loopback, through the storage contract and server lifecycle. |
 | `scripts` | The deploy assembly, the Vitest duration sequencer and shared-host passes, the timing report and this layout check. |

@@ -10,6 +10,7 @@ import { Shell } from '../editor/Shell';
 import { FindDataScreen } from '../library/FindDataScreen';
 import { LibraryScreen } from '../library/LibraryScreen';
 import { NewChartScreen } from '../library/NewChartScreen';
+import { OpenLinkScreen } from '../library/OpenLinkScreen';
 import { QuickSwitcher } from '../library/QuickSwitcher';
 import { openLibraryChart } from '../library/useLibraryActions';
 import type { DatasetSearchCache } from '../opendata/use-dataset-search';
@@ -160,6 +161,8 @@ function LibraryRoute({
       ) : (
         <NewChartScreen projectId={route.projectId} />
       );
+    case 'open':
+      return <OpenLinkScreen parameters={route.parameters} />;
     case 'legacy':
       return <LegacyRoute route={route.route} />;
     case 'chart':
@@ -173,6 +176,13 @@ function LibraryRoute({
         </RecoveryBoundary>
       );
   }
+}
+
+/** What makes a route a new screen; a second chart link starts over rather than reusing the first. */
+function boundaryKey(route: AppRoute): string {
+  if (route.name === 'new') return `new/${route.view ?? ''}`;
+  if (route.name === 'open') return `open?${route.parameters}`;
+  return route.name;
 }
 
 /** Opens the requested library screen, chart, or specimen. */
@@ -190,7 +200,7 @@ export function App() {
     <StoreProvider>
       <FolderPresence route={route} />
       <QuickSwitcher route={route}>
-        <RouteBoundary key={route.name === 'new' ? `new/${route.view ?? ''}` : route.name}>
+        <RouteBoundary key={boundaryKey(route)}>
           <LibraryRoute route={route} searchCache={searchCache.current} />
         </RouteBoundary>
       </QuickSwitcher>

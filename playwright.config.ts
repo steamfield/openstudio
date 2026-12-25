@@ -46,7 +46,7 @@ if (!localOnly && !process.env.STUDIO_TEST_DIST) {
   process.env.STUDIO_TEST_DIST_OWNED = runFolder;
 }
 
-/** Exercises static artifacts in Chromium and CSP inheritance in WebKit. @throws Never. */
+/** Exercises static artifacts in Chromium, CSP inheritance in WebKit, and chart links in all three engines. @throws Never. */
 export default {
   testDir: './e2e',
   globalSetup:
@@ -74,19 +74,25 @@ export default {
         '**/accounts.spec.ts',
         '**/account-pages.spec.ts',
         '**/account-menu.spec.ts',
+        '**/open-link-sign-in.spec.ts',
         ...(process.env.DOCS_CAPTURES ? [] : ['**/docs-captures.spec.ts']),
       ],
       use: { browserName: 'chromium', viewport: { width: 1280, height: 900 } },
     },
     {
       name: 'studio-webkit',
-      testMatch: '**/assistant-csp.spec.ts',
+      testMatch: '**/{assistant-csp,open-link}.spec.ts',
       use: { browserName: 'webkit', viewport: { width: 1280, height: 900 } },
+    },
+    {
+      name: 'studio-firefox',
+      testMatch: '**/open-link.spec.ts',
+      use: { browserName: 'firefox', viewport: { width: 1280, height: 900 } },
     },
     {
       name: 'local-desktop',
       testMatch:
-        '**/{accounts,account-pages,account-menu,local-mode,studio,backup,two-tabs}.spec.ts',
+        '**/{accounts,account-pages,account-menu,open-link-sign-in,local-mode,studio,backup,two-tabs}.spec.ts',
       grep: /@local-store|^(?!.*studio\.spec\.ts)/,
       // Library covers IndexedDB migration/storage; embed covers the static embed files,
       // served identically in local mode.

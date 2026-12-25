@@ -1,6 +1,7 @@
 /** Shared-token sign-in pages, cookie attributes and form handling for a public site. */
 import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
+import { TOKEN_SIGN_IN_SCRIPT } from './pages/scripts';
 import { apiPath } from './paths';
 import type { Site } from './public-url';
 import { type AppEnv, createRouter } from './router';
@@ -30,7 +31,7 @@ function writeTokenCookie(c: Context, site: Site, token: string, clear = false):
   });
 }
 
-/** Renders the sign-in form with private caching and a same-origin form referrer. */
+/** Renders the sign-in form, which keeps a chart link, with private caching and a same-origin form referrer. */
 export function signInPage(c: Context, reason?: 'mismatch' | 'limited'): Response {
   const messages = {
     mismatch: `<p role="alert">That token doesn't match.</p>`,
@@ -40,7 +41,7 @@ export function signInPage(c: Context, reason?: 'mismatch' | 'limited'): Respons
   c.header('Referrer-Policy', 'same-origin');
   c.header('Cache-Control', 'no-store');
   return c.html(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in to OpenStudio</title></head><body><main><h1>Sign in to OpenStudio</h1>${message}<form method="post" action="/sign-in"><label for="token">Token</label><input id="token" name="token" type="password" autocomplete="current-password" required autofocus><button type="submit">Sign in</button></form><p>Ask the person who runs this server for the token.</p></main></body></html>`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in to OpenStudio</title></head><body><main><h1>Sign in to OpenStudio</h1>${message}<form method="post" action="/sign-in"><label for="token">Token</label><input id="token" name="token" type="password" autocomplete="current-password" required autofocus><button type="submit">Sign in</button></form><p>Ask the person who runs this server for the token.</p></main>${TOKEN_SIGN_IN_SCRIPT}</body></html>`,
     reason === 'limited' ? 429 : 401,
   );
 }

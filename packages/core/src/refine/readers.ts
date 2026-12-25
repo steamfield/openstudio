@@ -1,5 +1,6 @@
 /** Reads authored settings for Refine controls. */
 import type { AxisConfig, ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
+import { isUnstacked } from '../chart-types/shape';
 import type {
   withDataLabels,
   withEndpointLabels,
@@ -72,11 +73,8 @@ export function axisShownOf(channel: EncodingChannel): boolean {
 export function stackOf(chart: ChartSpec): 'stacked' | 'grouped' | 'percent' {
   const axis = valueAxisOf(chart);
   const stack = chart.encoding[axis]?.stack;
-  return stack === 'normalize'
-    ? 'percent'
-    : stack === null || stack === false
-      ? 'grouped'
-      : 'stacked';
+  if (stack === 'normalize') return 'percent';
+  return isUnstacked(stack) ? 'grouped' : 'stacked';
 }
 
 /** Reads category spacing as a rounded percentage. @throws Never. */

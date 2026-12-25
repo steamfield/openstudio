@@ -150,8 +150,10 @@ function annotationsOf(
 export function refFromElement(element: ElementRef, spec: SupportedSpec): ChartRef | null {
   switch (element.type) {
     case 'axis':
-      // Studio has no y2 axis section.
-      return element.axis === 'y2' ? null : { kind: 'axis', axis: element.axis };
+      // Studio has no section for a second x or y axis.
+      return element.axis === 'x2' || element.axis === 'y2'
+        ? null
+        : { kind: 'axis', axis: element.axis };
     case 'series':
       return element.series === null ? null : { kind: 'series', name: element.series };
     case 'annotation': {

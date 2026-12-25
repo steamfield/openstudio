@@ -1,11 +1,11 @@
-/** Creates a chart from a built project and opens it on Data, for the new-chart screens. */
+/** Creates a chart from a built project and opens it in the editor, for the new-chart screens. */
 
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import type { StudioProject } from '@openstudio/core/project';
 import { EXAMPLES_ID, ProjectError } from '@openstudio/library/projects';
 import { useEffect, useRef, useState } from 'react';
 import { showAppNotice } from '../app/notices';
-import { chartHash } from '../app/routes';
+import { chartHash, type EditorRoute } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
 import { ChartFilingError, createChart } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
@@ -20,6 +20,12 @@ export function isRefusal(cause: unknown): cause is Error {
     cause instanceof ImportRefusedError ||
     cause instanceof SyntaxError
   );
+}
+
+/** Goes to `hash`. With `replace` the page being left drops out of the address and history. */
+function goTo(hash: string, replace = false): void {
+  if (replace) location.replace(hash);
+  else location.hash = hash;
 }
 
 /** Saves new charts one at a time and reports the pending state and the last failure. */
@@ -47,6 +53,10 @@ export function useStartChart(projectId?: string) {
       firstSuggestion: boolean;
       example?: boolean;
       search?: FindDataRequest;
+      /** The step the chart opens on; Data unless given. */
+      open?: EditorRoute;
+      /** Puts the chart in place of the current history entry, for an address that should not stay. */
+      replace?: boolean;
     },
   ): Promise<string | undefined> {
     if (saving.current) return undefined;
@@ -70,14 +80,14 @@ export function useStartChart(projectId?: string) {
       if (location.hash === startingHash) {
         const { search, firstSuggestion } = options;
         if (search) keepOpeningSearch(pendingOwner, chart.id, project, search);
-        location.hash = chartHash(chart.id, { name: 'data' });
+        goTo(chartHash(chart.id, options.open ?? { name: 'data' }), options.replace);
         if (search) stageOpeningSearch(chart.id, search, pendingOwner);
         if (firstSuggestion) history.replaceState({ ...history.state, firstSuggestion: true }, '');
       }
       return undefined;
     } catch (cause) {
       if (cause instanceof ChartFilingError) {
-        if (location.hash === startingHash) location.hash = '#/';
+        if (location.hash === startingHash) goTo('#/', options.replace);
         showAppNotice({ message: cause.message });
         return undefined;
       }

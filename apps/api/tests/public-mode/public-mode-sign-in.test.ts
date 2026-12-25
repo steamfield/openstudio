@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
 import { parseProject } from '@openstudio/core/project';
 import type { Site } from '../../src/public-url';
+import { HELD, runPageScripts, tabStorage } from '../pages/fixtures';
 import {
   CLEARED,
   COOKIE,
@@ -345,3 +346,51 @@ test.each(['/a%0d%0aX:%20y', '/caf%C3%A9'])(
     ]);
   },
 );
+
+/** The token page as the server delivers it on a first visit. */
+async function tokenPage(send: Awaited<ReturnType<typeof publicApp>>['send']) {
+  return (await send('/')).text();
+}
+
+test('the token page holds a chart link in the tab, and a newer link replaces it', async () => {
+  const { send } = await publicApp();
+  const tab = tabStorage();
+  const visit = runPageScripts(await tokenPage(send), '#/open?spec=first', tab);
+  expect([visit.held, visit.form, visit.opened]).toEqual([
+    { [HELD]: '#/open?spec=first' },
+    { action: '/sign-in' },
+    [],
+  ]);
+  visit.changeHash('#/open?spec=second');
+  expect([Object.fromEntries(tab.items), visit.form]).toEqual([
+    { [HELD]: '#/open?spec=second' },
+    { action: '/sign-in' },
+  ]);
+});
+
+test.each(['access', 'write'] as const)(
+  'a token page that cannot hold a link (%s) ends at the empty link, also after a refusal',
+  async (refusal) => {
+    const { send } = await publicApp();
+    const visit = runPageScripts(await tokenPage(send), '#/open?spec=abc', tabStorage(refusal));
+    expect([visit.held, visit.form]).toEqual([{}, { action: '/sign-in#/open' }]);
+    const mismatch = await (await send('/sign-in', signIn('wrong'))).text();
+    for (let attempt = 0; attempt < 10; attempt++) await send(wrong(attempt));
+    const limited = await (await send('/sign-in', signIn(TOKEN))).text();
+    expect([mismatch, limited]).toEqual([MISMATCH, LIMITED]);
+    // A refused form's page keeps the fragment the form was sent to.
+    for (const html of [mismatch, limited]) {
+      const again = runPageScripts(html, '#/open', tabStorage(refusal));
+      expect([again.held, again.form]).toEqual([{}, { action: '/sign-in#/open' }]);
+    }
+  },
+);
+
+test('the token page leaves its form alone for any other hash', async () => {
+  const { send } = await publicApp();
+  const html = await tokenPage(send);
+  for (const hash of ['', '#/chart/abc']) {
+    const visit = runPageScripts(html, hash);
+    expect([visit.held, visit.form, visit.opened]).toEqual([{}, { action: '/sign-in' }, []]);
+  }
+});

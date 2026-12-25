@@ -8,6 +8,7 @@ import { serverTagHtml } from '../../src/assets';
 import { createLogger } from '../../src/logging';
 import type { Site } from '../../src/public-url';
 import type { LogRecord } from '../helpers/app';
+import { HOLD_LINK } from '../pages/fixtures';
 
 export const TOKEN = 'k'.repeat(40);
 
@@ -37,8 +38,17 @@ export const EDITOR = INDEX.replace(
 
 export const MINUTE = 60_000;
 
+/** Keeps a chart link in the tab, or has the form end at an empty link when it can't. */
+const TOKEN_SCRIPT = `<script>${HOLD_LINK}
+function keepLink() {
+  const { hash } = location;
+  if (hash === '#/open' || (hash.startsWith('#/open?') && !holdLink(hash))) document.querySelector('form').action = '/sign-in#/open';
+}
+keepLink();
+addEventListener('hashchange', keepLink);</script>`;
+
 export const page = (message = '') =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in to OpenStudio</title></head><body><main><h1>Sign in to OpenStudio</h1>${message}<form method="post" action="/sign-in"><label for="token">Token</label><input id="token" name="token" type="password" autocomplete="current-password" required autofocus><button type="submit">Sign in</button></form><p>Ask the person who runs this server for the token.</p></main></body></html>`;
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in to OpenStudio</title></head><body><main><h1>Sign in to OpenStudio</h1>${message}<form method="post" action="/sign-in"><label for="token">Token</label><input id="token" name="token" type="password" autocomplete="current-password" required autofocus><button type="submit">Sign in</button></form><p>Ask the person who runs this server for the token.</p></main>${TOKEN_SCRIPT}</body></html>`;
 
 export const SIGN_IN = page();
 

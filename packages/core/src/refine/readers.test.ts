@@ -12,6 +12,7 @@ import {
   axisConfigOf,
   dataLabelsValue,
   endpointLabelsValue,
+  stackOf,
   zeroBaselineValue,
 } from './readers';
 
@@ -46,6 +47,30 @@ it.each([undefined, null, false, { title: 'Value', grid: true }] as const)(
 function withLabels(endpointLabels: ChartSpec['endpointLabels']): ChartSpec {
   return { ...revenueSpec, endpointLabels };
 }
+
+it.each([
+  [undefined, 'stacked'],
+  [true, 'stacked'],
+  ['zero', 'stacked'],
+  ['center', 'stacked'],
+  ['normalize', 'percent'],
+  [null, 'grouped'],
+  [false, 'grouped'],
+  ['group', 'grouped'],
+  ['overlay', 'grouped'],
+] as const)('reads stack %s as %s', (stack, choice) => {
+  expect(
+    stackOf({
+      mark: 'bar',
+      data: [{ region: 'West', amount: 12 }],
+      encoding: {
+        x: { field: 'amount', type: 'quantitative', stack },
+        y: { field: 'region', type: 'nominal' },
+      },
+    }),
+  ).toBe(choice);
+});
+
 const measure: EncodingChannel = { field: 'revenue', type: 'quantitative' };
 describe('Refine readers', () => {
   it.each<[ChartSpec['endpointLabels'], string]>([

@@ -11,12 +11,14 @@ export function typeOfShape(shape: ChartShape): ChartTypeId {
   if (shape.kind === 'table') return 'table';
   if (shape.kind === 'map') return 'map';
   if (shape.mark === 'bar') {
+    const overlaid = shape.series && shape.overlaid;
     if (shape.orientation === 'horizontal') {
       if (shape.facet === 'column') return 'split-bars';
+      if (overlaid) return 'custom';
       if (shape.series) return shape.stacked ? 'stacked-bar' : 'grouped-bar';
       return 'bar';
     }
-    if (shape.orientation !== 'vertical' || shape.facet === 'column') return 'custom';
+    if (shape.orientation !== 'vertical' || shape.facet === 'column' || overlaid) return 'custom';
     if (shape.series) return shape.stacked ? 'stacked-column' : 'grouped-column';
     return 'column';
   }

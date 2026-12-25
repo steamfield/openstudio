@@ -6,7 +6,7 @@ import { signInSettings } from '../accounts/oidc/settings';
 import { completeSetup, SetupCodeError, SetupDoneError, workspaceName } from '../accounts/setup';
 import { document, escapeHtml, type FormState, field, formMessage } from './document';
 import { landingPage } from './landing';
-import { SETUP_SCRIPT, SIGN_IN_SCRIPT } from './scripts';
+import { SETUP_SCRIPT, signInScript } from './scripts';
 
 /** The string fields read at the form boundary; missing fields are empty strings. */
 export type Fields = Record<string, string>;
@@ -20,15 +20,15 @@ export function setupPage(c: Context, state: FormState = {}): Response {
   });
 }
 
-/** Shows password sign-in, with one script that preserves a chart link's hash, and organization
- * sign-in below it while an admin has it turned on.
+/** Shows password sign-in, with organization sign-in below it while an admin has it turned on. One
+ * script keeps the address's hash, or the chart in a link, for after signing in.
  * @throws Database errors when the workspace cannot be read.
  */
 export function signInPage(c: Context, deps: AccountsDeps, state: FormState = {}): Response {
   const { values = {}, issue, status = 200, retryAfterSeconds } = state;
   const workspace = workspaceName(deps.db) ?? 'OpenStudio';
   return document(c, `Sign in to ${workspace}`, {
-    content: `<p class="lede">OpenStudio on ${escapeHtml(deps.site.host)}</p>${formMessage(issue)}<form method="post" action="/sign-in">${field('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, issue)}${field('password', 'Password', { type: 'password', autocomplete: 'current-password', value: '' }, issue)}<input id="next" name="next" type="hidden" value="${escapeHtml(values.next ?? '')}"><div class="actions"><button type="submit">Sign in</button>${retryAfterSeconds !== undefined ? `<span class="action-status" id="countdown" data-retry-after="${retryAfterSeconds}" role="status"></span>` : ''}</div></form>${organizationControl(deps, values.next ?? '')}<p class="help footer">Forgot your password? Ask an admin for a reset link.</p>${SIGN_IN_SCRIPT}${organizationScript(deps)}`,
+    content: `<p class="lede">OpenStudio on ${escapeHtml(deps.site.host)}</p>${formMessage(issue)}<form method="post" action="/sign-in">${field('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, issue)}${field('password', 'Password', { type: 'password', autocomplete: 'current-password', value: '' }, issue)}<input id="next" name="next" type="hidden" value="${escapeHtml(values.next ?? '')}"><div class="actions"><button type="submit">Sign in</button>${retryAfterSeconds !== undefined ? `<span class="action-status" id="countdown" data-retry-after="${retryAfterSeconds}" role="status"></span>` : ''}</div></form>${organizationControl(deps, values.next ?? '')}<p class="help footer">Forgot your password? Ask an admin for a reset link.</p>${signInScript(deps.site.editorPath ?? '/')}`,
     status,
   });
 }
@@ -44,12 +44,6 @@ function organizationEnabled(deps: AccountsDeps): boolean {
 function organizationControl(deps: AccountsDeps, next: string): string {
   if (!organizationEnabled(deps)) return '';
   return `<hr><form method="post" action="/sign-in/oidc"><input id="organization-next" name="next" type="hidden" value="${escapeHtml(next)}"><div class="actions"><button type="submit">Sign in with your organization</button></div></form>`;
-}
-
-/** Copies a chart link's hash into the organization form, as the password script does. */
-function organizationScript(deps: AccountsDeps): string {
-  if (!organizationEnabled(deps)) return '';
-  return `<script>if (location.hash) document.getElementById('organization-next').value = location.hash;</script>`;
 }
 
 /** Completes setup and signs in the new admin, or reports a typed field refusal.

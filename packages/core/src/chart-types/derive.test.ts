@@ -14,6 +14,7 @@ const color = { field: 'group', type: 'nominal' } satisfies EncodingChannel;
 const horizontal: Encoding = { x: values, y: labels };
 const vertical: Encoding = { x: labels, y: values };
 const stacks = [undefined, true, 'zero', 'normalize', 'center', false, null] as const;
+const barStacks = [...stacks, 'group', 'overlay'] as const;
 
 function chart(mark: ChartSpec['mark'], encoding: Encoding = horizontal): ChartSpec {
   // Inference needs the original channels before the gallery assigns fields.
@@ -31,6 +32,9 @@ describe('Bars', () => {
     ['bar', horizontal],
     ['stacked-bar', { ...horizontal, color }],
     ['grouped-bar', { ...horizontal, x: { ...values, stack: null }, color }],
+    ['grouped-bar', { ...horizontal, x: { ...values, stack: 'group' }, color }],
+    ['custom', { ...horizontal, x: { ...values, stack: 'overlay' }, color }],
+    ['bar', { ...horizontal, x: { ...values, stack: 'overlay' } }],
     ['bar', { ...horizontal, color: labels }],
     ['bar', { ...horizontal, color: { value: 'black' }, detail: color }],
     ['custom', { x: values, y: values }],
@@ -41,7 +45,7 @@ describe('Bars', () => {
     },
   );
 
-  it.each(stacks)('column facets take precedence over stack %s', (stack) => {
+  it.each(barStacks)('column facets take precedence over stack %s', (stack) => {
     expect(
       deriveType(
         chart('bar', {
@@ -70,6 +74,8 @@ describe('Columns', () => {
     ['column', vertical],
     ['stacked-column', { ...vertical, color }],
     ['grouped-column', { ...vertical, y: { ...values, stack: false }, color }],
+    ['grouped-column', { ...vertical, y: { ...values, stack: 'group' }, color }],
+    ['custom', { ...vertical, y: { ...values, stack: 'overlay' }, color }],
     ['custom', { ...vertical, column: color }],
     ['custom', { ...vertical, color, column: color }],
     ['column', { x: { field: 'date', type: 'temporal' }, y: values }],
@@ -178,6 +184,7 @@ describe('Tables and maps', () => {
       orientation: 'other',
       series: false,
       stacked: false,
+      overlaid: false,
       facet: null,
       fullSweep: false,
       halfSweep: false,
@@ -199,6 +206,7 @@ describe('shape facts', () => {
       orientation: 'horizontal',
       series: true,
       stacked: false,
+      overlaid: false,
       facet: 'column',
       fullSweep: false,
       halfSweep: false,

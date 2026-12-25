@@ -7,6 +7,7 @@
     "./*": "./src/*.ts",
     "./samples/*": "./samples/*.ts",
     "./test/*": "./test/*.ts",
+    "./test/fixtures/chart-links.json": "./test/fixtures/chart-links.json",
     "./test/fixtures/v1/*": "./test/fixtures/v1/*",
     "./test/fixtures/spreadsheets/*": "./test/fixtures/spreadsheets/*"
   },

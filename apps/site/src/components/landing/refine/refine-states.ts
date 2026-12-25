@@ -75,7 +75,9 @@ export function elementFor(part: Part): ElementRef {
 export function partFrom(element: ElementRef): Part | null {
   if (element.type === 'chrome') return element.key === 'title' ? { kind: 'title' } : null;
   if (element.type === 'axis')
-    return element.axis === 'y2' ? null : { kind: 'axis', axis: element.axis };
+    return element.axis === 'x' || element.axis === 'y'
+      ? { kind: 'axis', axis: element.axis }
+      : null;
   if (element.type === 'series' && element.series !== null)
     return { kind: 'series', name: element.series };
   return null;

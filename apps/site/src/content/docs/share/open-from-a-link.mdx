@@ -1,0 +1,129 @@
+---
+title: Open a chart from a link
+description: Build a link that opens a chart in Studio with JavaScript, Node or Python.
+section: share
+order: 3
+updated: 2026-12-25
+---
+
+Copy this link into your browser to preview a column chart of rides on Monday and Tuesday. Studio saves nothing until you press **Edit chart**.
+
+```text
+https://studio.steamfield.io/app/#/open?openchart=10&spec=TYwxDgIxDAT_srUbqJD_QEeHKAzxIYs7B0IOEUX-OwIEumabmdmOScoFjKMUEJJUAe87kjQwttlBKJb0Dl6tg35gN-sCbOJAUD_lZH4GdzzfM5iOCfwpCLVdFQzPk7mMCEJbSt-rv3abxatVqfZQRMQL
+```
+
+## Make a link
+
+Each recipe prints a link to the same chart. Replace `spec` with one [OpenChart](https://openchart.steamfield.io) spec, with the rows in `data`. Anyone with the link can read every row and column, including fields the chart doesn't show.
+
+### Browser
+
+Run this in the browser console or a JavaScript module.
+
+```js
+const spec = {mark: "bar", data: [{day: "Mon", rides: 12}, {day: "Tue", rides: 18}],
+  encoding: {x: {field: "day", type: "nominal"}, y: {field: "rides", type: "quantitative"}}};
+const json = new Blob([JSON.stringify(spec)]);
+const compressed = json.stream().pipeThrough(new CompressionStream("deflate-raw"));
+const bytes = new Uint8Array(await new Response(compressed).arrayBuffer());
+const base64 = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(""));
+const payload = base64.replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+console.log("https://studio.steamfield.io/app/#/open?openchart=10&spec=" + payload);
+```
+
+### Node
+
+Save this as `link.mjs` and run `node link.mjs`.
+
+```js
+import { deflateRawSync } from "node:zlib";
+const spec = {mark: "bar", data: [{day: "Mon", rides: 12}, {day: "Tue", rides: 18}],
+  encoding: {x: {field: "day", type: "nominal"}, y: {field: "rides", type: "quantitative"}}};
+const payload = deflateRawSync(JSON.stringify(spec)).toString("base64url");
+console.log("https://studio.steamfield.io/app/#/open?openchart=10&spec=" + payload);
+```
+
+### Python
+
+Save this as `link.py` and run `python3 link.py`.
+
+```python
+import base64, json, zlib
+spec = {"mark": "bar", "data": [{"day": "Mon", "rides": 12}, {"day": "Tue", "rides": 18}],
+        "encoding": {"x": {"field": "day", "type": "nominal"}, "y": {"field": "rides", "type": "quantitative"}}}
+text = json.dumps(spec, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+encoder = zlib.compressobj(wbits=-15)
+compressed = encoder.compress(text) + encoder.flush()
+payload = base64.urlsafe_b64encode(compressed).decode("ascii").rstrip("=")
+print("https://studio.steamfield.io/app/#/open?openchart=10&spec=" + payload)
+```
+
+## Choose a link format
+
+Append one of these fragments to the editor address, including its trailing slash.
+
+| Fragment | When to use it | How to encode the value |
+| --- | --- | --- |
+| `#/open?openchart=10&spec=…` | Use this in an app or tool to keep links short. | Encode the JSON as UTF-8, compress it with raw DEFLATE (no zlib header), then encode the bytes as base64url. |
+| `#/open?openchart=10&json=…` | Use this by hand or when an agent can't run a compressor. | Percent-encode the JSON with `encodeURIComponent(JSON.stringify(spec))`. Put `json` last. Studio reads everything after `json=` as part of the spec. |
+
+Here's the same chart as a `json` link.
+
+```text
+https://studio.steamfield.io/app/#/open?openchart=10&json=%7B%22mark%22%3A%22bar%22%2C%22data%22%3A%5B%7B%22day%22%3A%22Mon%22%2C%22rides%22%3A12%7D%2C%7B%22day%22%3A%22Tue%22%2C%22rides%22%3A18%7D%5D%2C%22encoding%22%3A%7B%22x%22%3A%7B%22field%22%3A%22day%22%2C%22type%22%3A%22nominal%22%7D%2C%22y%22%3A%7B%22field%22%3A%22rides%22%2C%22type%22%3A%22quantitative%22%7D%7D%7D
+```
+
+Include `openchart=10`, the major version of [OpenChart](https://openchart.steamfield.io) the spec is written for. Studio checks it first. If you leave it out, Studio assumes version 10 or earlier and applies the same repairs as an import. It uses the first value of each parameter, prefers `spec` over `json` and ignores unknown parameters.
+
+Form encoders such as `URLSearchParams` and Python's `urlencode` write spaces as `+`. Studio reads them as spaces when the opening brace is encoded as `%7B`, even after encoded whitespace or a byte-order mark. Encode a literal plus as `%2B`.
+
+For a self-hosted or local install, replace `https://studio.steamfield.io/app/` with that editor's address. Each server's address is its own origin. An older install that doesn't recognize `#/open` opens its library. Update it or use the hosted editor.
+
+## What the person sees
+
+After any required sign-in, Studio shows the title, row count, source if present and where it will save the copy. It shows a still preview or a chart type icon when a preview is unavailable, including for maps. **Go to library** leaves without saving.
+
+**Edit chart** creates a new copy in that library and replaces the link in the address bar. Opening the link again and pressing **Edit chart** makes another copy. Edits stay in Studio. The chart keeps the styling in the spec. The reader's default theme doesn't override it.
+
+The browser never sends the fragment (everything after `#`) to the server. Studio reads the chart from the link without fetching it. Once the person presses **Edit chart**, Studio saves the copy and the editor can load images named in the spec.
+
+## What Studio can edit
+
+Studio has mark settings for `arc`, `area`, `bar`, `beeswarm`, `circle`, `histogram`, `line`, `lollipop`, `point` and `range`.
+
+- For `bar`, use a quantitative x-axis and a nonquantitative y-axis for horizontal bars. For vertical columns, use a nominal, ordinal or temporal x-axis and a quantitative y-axis. Only horizontal bars support a `column` facet for split bars. Series can be stacked, or side by side with `stack: "group"`. Overlaid bars (`stack: "overlay"`) open as custom charts.
+- For `arc`, use a full circle for a pie or donut, or a half circle with a positive `innerRadius` for an election donut.
+
+These charts and maps open in **Refine**. Tables open in **Chart type**. Other valid single charts open in **Annotate** as custom charts. You can add notes and change the size only.
+
+A link can't carry a Studio project, an OpenData chart result, CSV, a workbook or a live data source. It can't choose a destination project, tab or theme. Studio can't open layered charts, Sankey diagrams or graphs from a link.
+
+## Keep the link short
+
+Studio supports links up to 500,000 characters in Chromium, Firefox and WebKit. The decoded JSON can be up to 5 MB (5,000,000 UTF-8 bytes) with up to 20,000 rows. Compression shortens the address but doesn't change those two limits.
+
+Electron's `shell.openExternal` accepts up to 2,081 characters on Windows. Chat and mail apps can also cut links short. Offer a way to copy the whole link so people can paste it directly into the address bar.
+
+## If the chart doesn't open
+
+| What you see | What to do |
+| --- | --- |
+| "This link has no chart in it. Go back to where you found it and open it again." | Supply a nonempty `spec` or `json` value. Remove any empty `spec` before `json`. |
+| "This link is damaged or incomplete, often because an app cut it short. Copy the whole link and open it again." | Compare the pasted link with the original. Check for raw DEFLATE, base64url and UTF-8. |
+| "This link's chart is larger than 5 MB, the most Studio opens from a link." | Remove unused columns or summarize the rows before encoding. |
+| "This link does not hold a chart in JSON." | Encode one JSON object. Check for a cut-off value or extra parameters after `json`. |
+| "This chart was made for a newer [OpenChart](https://openchart.steamfield.io) than this Studio reads. Update Studio, or open the link in the hosted one." | Write the major version as a whole number using digits only. For a newer spec, choose a Studio version that supports it. |
+| "Links hold a single [OpenChart](https://openchart.steamfield.io) spec. Import this file from New chart instead." | Extract the spec from the project or chart result before building the link. |
+| "Studio edits single charts, tables and maps. This link holds a different kind of [OpenChart](https://openchart.steamfield.io) graphic." | Choose one supported graphic and include its rows. |
+| "Studio accepts up to 20,000 rows." | Filter or aggregate the rows before making the link. |
+| "Something went wrong while opening this link." | Reload Studio and try again. If it still fails, try importing the spec from **New chart**. |
+
+For an invalid spec, Studio shows the same messages as an import. Fix the fields named in the message and regenerate the link.
+
+| Import message | What to do |
+| --- | --- |
+| `Spec error: each item in "data" must be a plain object` or "The visualization rows are invalid." | Write each row as a JSON object with field names and values. |
+| "The total setting for “rides” must be true or false." or "A column’s total setting must be true or false." | Set the named table column's `total` to a boolean or leave it out. |
+| "Choose a valid chart, map, or table document." | Check the spec's `mark` or `type` and include the data it needs. |
+
+If you see **Could not create the chart**, the preview stays open. Follow the library's message, then press **Edit chart** again.

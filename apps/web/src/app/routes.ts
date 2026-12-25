@@ -31,6 +31,8 @@ export type EditorRoute =
 export type AppRoute =
   | { name: 'library'; place?: 'mine' | 'trash' | 'examples' | { projectId: string } }
   | { name: 'new'; view?: 'find'; q?: string; projectId?: string }
+  /** A chart in a link; `parameters` is everything after `#/open?`, undecoded. */
+  | { name: 'open'; parameters: string }
   | { name: 'specimen' }
   | { name: 'admin'; tab: AdminTab }
   | { name: 'themes'; id?: string; back?: string }
@@ -72,6 +74,9 @@ function findQuery(query: string | undefined): string | undefined {
 /** Parses a chart, app screen or legacy link. Unknown and malformed hashes open the library. */
 export function parseAppRoute(hash: string): AppRoute {
   if (!hash.startsWith('#/')) return { name: 'library' };
+  // First, because URLSearchParams would parse the whole chart and turn its `+` into spaces.
+  if (hash === '#/open') return { name: 'open', parameters: '' };
+  if (hash.startsWith('#/open?')) return { name: 'open', parameters: hash.slice('#/open?'.length) };
   const separator = hash.indexOf('?');
   const path = separator < 0 ? hash : hash.slice(0, separator);
   const query = separator < 0 ? undefined : hash.slice(separator + 1);
@@ -152,6 +157,8 @@ export function formatAppRoute(route: AppRoute): string {
       return formatRoute(route.route);
     case 'chart':
       return chartHash(route.id, route.route);
+    case 'open':
+      return `#/open${route.parameters ? `?${route.parameters}` : ''}`;
     case 'themes':
       return themesHash(route.id, route.back);
     case 'new': {
