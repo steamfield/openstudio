@@ -25,7 +25,7 @@ const SUPPORTED_LENGTH = 500_000;
 /** A link of the longest supported length, whose chart barely compresses. */
 function longestLink(origin: string): { hash: string; payload: string } {
   const spec = JSON.parse(chartLinks[0].text);
-  const noise = Array.from({ length: 11_200 }, (_, block) =>
+  const noise = Array.from({ length: 11_000 }, (_, block) =>
     createHash('sha256').update(String(block)).digest('base64'),
   ).join('');
   spec.data[0].notes = noise;
