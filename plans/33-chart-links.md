@@ -267,6 +267,8 @@ Phase 2 is merged, pushed and live on studio.steamfield.io before OpenData switc
 - 2026-12-25, lane 1/a accepted choices: the `json` fallback decodes one escaped character at a time, since a run such as `%22%FF` left the quote escaped; a failed cancel after the size limit still reports `too-large`; `openchart=` with no value is `version`. Lane review: no `block` findings, five follow-ups, all fixed before the merge.
 - 2026-12-25, OpenChart rc.4 gate: type errors only, in core and two site demos. All fixed.
 - 2026-12-25, lane 1/b accepted choices: `SavedWhere` draws nothing when the browser keeps no charts, since the standing notice covers it; link refusals are never logged, because their cause can quote the link; the reload case runs in Chromium only. `check-lane` flags that project filter, which the test rules allow. A thumbnail that fails to draw still warns in the reader's own console, as it does for every chart.
+- 2026-12-25, owner's request during the run: agent work is shared with Codex Astra. Astra reviews phase 1 and lane 2/a, and builds lane 2/b.
+- 2026-12-25, phase 1 review (Astra): two `block` findings, both missing tests (a damaged compressed link on the screen, and no picture requested before Edit chart), and a follow-up on when the library baseline is read. All three fixed. Rejected: parsing the JSON once by opening up `parseEnvelope`. `parseProject` takes text and is the one door every import uses, so a second parse of at most 5 MB keeps a link and an import refusing the same things.
 
 ## Follow-ups
 

@@ -2,6 +2,7 @@
 
 import { newProject } from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import chartLinks from '@openstudio/core/test/fixtures/chart-links.json';
 import { pointMap } from '@openstudio/core/test/fixtures/publication-map';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { themeFixture } from '@openstudio/core/test/generate/themes';
@@ -65,10 +66,37 @@ function linkTo(spec: object): string {
   return `#/open?${parametersFor(JSON.stringify(spec))}`;
 }
 
+/** The compressed form of the shared fixture's bar chart, "Life expectancy". */
+const COMPRESSED = chartLinks[0].payloads.playground;
+
 /** Every chart in the library, deleted ones included, by id and revision. */
 async function libraryCharts() {
   const { store } = await openStore();
   return (await store.list({ includeDeleted: true })).map(({ id, revision }) => ({ id, revision }));
+}
+
+/** Opens `hash` and returns the library as it was before the screen could touch it. */
+async function arriveAt(hash: string) {
+  let before: Awaited<ReturnType<typeof libraryCharts>> = [];
+  const studio = await renderStudio({
+    hash,
+    beforeMount: async () => {
+      before = await libraryCharts();
+    },
+  });
+  expect(before).toHaveLength(1);
+  return { studio, before };
+}
+
+/** Every address the page requests from here on, until the test ends. */
+function requestedAddresses(): string[] {
+  const addresses: string[] = [];
+  const observer = new PerformanceObserver((list) => {
+    addresses.push(...list.getEntries().map((entry) => entry.name));
+  });
+  observer.observe({ type: 'resource' });
+  onTestFinished(() => observer.disconnect());
+  return addresses;
 }
 
 function heading(studio: Studio, title: string) {
@@ -96,9 +124,7 @@ function spyOnErrors() {
 }
 
 test('a link shows its chart and where a copy will be kept, and saves nothing', async () => {
-  const studio = await renderStudio({ hash: linkTo(CHART) });
-  const before = await libraryCharts();
-  expect(before).toHaveLength(1);
+  const { studio, before } = await arriveAt(linkTo(CHART));
   await expect.element(heading(studio, 'Rents climb in every metro')).toBeVisible();
   const main = studio.getByRole('main');
   const picture = main.getByRole('img', { name: 'Preview: Line chart', exact: true });
@@ -192,6 +218,45 @@ test('a table shows its first rows and opens on Chart type', async () => {
   await expectOpenedOn(studio, 'Six cities', 'Chart type');
 });
 
+test('a compressed link shows its chart', async () => {
+  const studio = await renderStudio({ hash: `#/open?openchart=10&spec=${COMPRESSED}` });
+  await expect.element(heading(studio, 'Life expectancy')).toBeVisible();
+  await expect.element(studio.getByText('2 rows', { exact: true })).toBeVisible();
+});
+
+test('a picture the spec names is requested only once Edit chart is pressed', async () => {
+  const logo = new URL('/linked-logo.png', location.href).href;
+  let requested: string[] = [];
+  const studio = await renderStudio({
+    hash: linkTo({
+      type: 'table',
+      data: [{ city: 'Austin', logo }],
+      columns: [
+        { key: 'city', label: 'City' },
+        { key: 'logo', label: 'Logo', image: {} },
+      ],
+      chrome: { title: 'City logos' },
+    }),
+    beforeMount: () => {
+      requested = requestedAddresses();
+    },
+  });
+  const picture = studio.getByRole('img', { name: 'Preview: Table', exact: true });
+  await expect.element(picture).toBeVisible();
+  await expect.poll(() => (picture.element() as HTMLImageElement).naturalWidth).toBeGreaterThan(0);
+  // This request leaves after anything the screen asked for, so its entry arrives after theirs.
+  const marker = new URL('/after-the-preview.png', location.href).href;
+  await new Promise((settled) => {
+    const image = new Image();
+    image.onload = image.onerror = settled;
+    image.src = marker;
+  });
+  await expect.poll(() => requested).toContain(marker);
+  expect(requested).not.toContain(logo);
+  await editButton(studio).click();
+  await expect.poll(() => requested).toContain(logo);
+});
+
 test('a map shows its type drawing and opens on Refine', async () => {
   const studio = await renderStudio({ hash: linkTo(pointMap) });
   await expect.element(heading(studio, 'Places')).toBeVisible();
@@ -245,8 +310,7 @@ test('a second link in the same tab replaces the first chart', async () => {
 });
 
 test('leaving for the library saves nothing', async () => {
-  const studio = await renderStudio({ hash: linkTo(BAR) });
-  const before = await libraryCharts();
+  const { studio, before } = await arriveAt(linkTo(BAR));
   await studio.getByRole('main').getByRole('link', { name: 'Go to library', exact: true }).click();
   await expect.element(heading(studio, 'All charts')).toBeVisible();
   await expect
@@ -309,6 +373,12 @@ const REFUSALS = [
     message: 'This link has no chart in it. Go back to where you found it and open it again.',
   },
   {
+    link: 'a compressed chart cut short',
+    parameters: `openchart=10&spec=${COMPRESSED.slice(0, 120)}`,
+    message:
+      'This link is damaged or incomplete, often because an app cut it short. Copy the whole link and open it again.',
+  },
+  {
     link: 'more than 5 MB of text',
     parameters: `json=${'x'.repeat(5_000_001)}`,
     message: "This link's chart is larger than 5 MB, the most Studio opens from a link.",
@@ -367,11 +437,9 @@ const REFUSALS = [
 
 test.each(REFUSALS)('a link with $link says why and saves nothing', async (row) => {
   const log = spyOnErrors();
-  const studio = await renderStudio({ hash: `#/open?${row.parameters}` });
-  const before = await libraryCharts();
+  const { studio, before } = await arriveAt(`#/open?${row.parameters}`);
   await expectFailure(studio, row.message);
   expect(await libraryCharts()).toEqual(before);
-  expect(before).toHaveLength(1);
   expect(log).not.toHaveBeenCalled();
 });
 
