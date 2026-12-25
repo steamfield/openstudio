@@ -87,17 +87,26 @@ describe('the embed folder manifest', () => {
 });
 
 describe('the embed folder gzip budgets', () => {
+  /** Gzip bytes added up per budget name, since several chunks can share one. */
+  function builtGzip(): Map<string, number> {
+    const totals = new Map<string, number>();
+    for (const { path: file, gzip } of manifest.files) {
+      const name = budgetName(file);
+      totals.set(name, (totals.get(name) ?? 0) + gzip);
+    }
+    return totals;
+  }
+
   test('every built file has a budget and every budget has a built file', () => {
-    const names = manifest.files.map(({ path: file }) => budgetName(file)).sort();
-    expect(names).toEqual(Object.keys(MEASURED_GZIP_BYTES).sort());
+    expect([...builtGzip().keys()].sort()).toEqual(Object.keys(MEASURED_GZIP_BYTES).sort());
   });
 
   test('no file is over its budget', () => {
-    const overBudget = manifest.files
-      .map(({ path: file, gzip }) => ({
-        file,
+    const overBudget = [...builtGzip()]
+      .map(([name, gzip]) => ({
+        name,
         gzip,
-        allowed: allowedGzipBytes(MEASURED_GZIP_BYTES[budgetName(file)] ?? 0),
+        allowed: allowedGzipBytes(MEASURED_GZIP_BYTES[name] ?? 0),
       }))
       .filter(({ gzip, allowed }) => gzip > allowed);
     expect(overBudget).toEqual([]);

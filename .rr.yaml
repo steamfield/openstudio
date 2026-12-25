@@ -28,7 +28,7 @@ tasks:
   # for the old three equal shards. Check goes last because it takes a few
   # seconds.
   gate:
-    description: Lint, typecheck, Vitest, server, Playwright, site and deploy checks across hosts
+    description: Lint, typecheck, Vitest, server, embed build, Playwright, site and deploy checks across hosts
     # WebKit runs the built editor's CSP and blob-preview inheritance checks. WebKit and Firefox
     # open the longest supported chart link.
     # rr syncs without .git, and the site build reads git history for "Last updated"
@@ -55,7 +55,7 @@ tasks:
     run: bun run test:server
 
   check:
-    run: bun run lint && bun run typecheck
+    run: bun run lint && bun run typecheck && bun run test:embed-build
 
   vitest-1:
     run: bunx vitest run --shard=1/2
