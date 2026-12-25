@@ -10,8 +10,8 @@ const STANDARD_BASE64 = /^[A-Za-z0-9+/]+$/;
 /** The escapes of one UTF-8 character, by the length its first byte gives. */
 const ESCAPED_CHARACTER =
   /%[0-7][0-9A-F]|%[CD][0-9A-F]%[89AB][0-9A-F]|%E[0-9A-F](?:%[89AB][0-9A-F]){2}|%F[0-7](?:%[89AB][0-9A-F]){3}/gi;
-/** An escaped opening brace, after an escaped byte-order mark when there is one. */
-const ESCAPED_OBJECT = /^(%EF%BB%BF)?%7B/i;
+/** An escaped opening brace, after any byte-order mark and form-encoded whitespace. */
+const ESCAPED_OBJECT = /^(?:%EF%BB%BF)?(?:%09|%0A|%0D|%20|\+)*%7B/i;
 
 /** The refusal for a `spec` value that was cut or altered. `reason` says which step failed. */
 function damaged(reason: 'base64' | 'deflate' | 'utf8', cause?: unknown): ChartLinkError {

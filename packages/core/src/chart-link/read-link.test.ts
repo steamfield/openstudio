@@ -31,6 +31,7 @@ describe('the form a chart link carries', () => {
     ['an unknown parameter first', 'from=ask&spec=q1Yq', { form: 'spec', payload: 'q1Yq' }],
     ['an unknown parameter last', 'spec=q1Yq&from=ask', { form: 'spec', payload: 'q1Yq' }],
     ['an unknown parameter before json', 'from=ask&json={}', { form: 'json', payload: '{}' }],
+    ['the first of a repeated spec', 'spec=q1Yq&spec=AAAA', { form: 'spec', payload: 'q1Yq' }],
     [
       'standard base64, exactly as written',
       'openchart=10&spec=a+b/c+==&from=ask',
@@ -83,6 +84,10 @@ describe('the OpenChart version a chart link asks for', () => {
 
   it('refuses a newer version written after the spec', () => {
     expect(refusalOf('spec=q1Yq&openchart=11')).toStrictEqual(VERSION);
+  });
+
+  it('takes the first of a repeated version', () => {
+    expect(refusalOf('openchart=11&openchart=10&spec=q1Yq')).toStrictEqual(VERSION);
   });
 
   it('asks for an update, not a new link, when a newer link uses a form it does not know', () => {

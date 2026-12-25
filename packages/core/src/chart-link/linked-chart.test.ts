@@ -69,6 +69,14 @@ describe('opening the spec a link carries', () => {
 });
 
 describe('refusing what a link may not hold', () => {
+  it('keeps the original error as the cause of a refusal', () => {
+    const cutShort = refusalOf(linkedChart, vectors[0].text.slice(0, -1));
+    const layers = refusalOf(linkedChart, JSON.stringify({ layer: [barChart, barChart] }));
+
+    expect(cutShort.cause).toBeInstanceOf(SyntaxError);
+    expect(layers.cause).toBeInstanceOf(ProjectFormatError);
+  });
+
   it.each([
     ['text', 'Life expectancy'],
     ['JSON cut short', vectors[0].text.slice(0, -1)],
@@ -143,6 +151,18 @@ describe('refusing what a link may not hold', () => {
     [
       'a drawing with a stray spec field, still read as a drawing',
       { ...barChart, spec: { title: 'Draft' } },
+      ProjectFormatError,
+      'Unknown field "spec" at the top level',
+    ],
+    [
+      'a table with a stray spec field',
+      { ...tableSpec(rows), spec: { title: 'Draft' } },
+      ProjectFormatError,
+      'Unknown field "spec" at the top level',
+    ],
+    [
+      'layers with a stray spec field',
+      { layer: [barChart], spec: { title: 'Draft' } },
       ProjectFormatError,
       'Unknown field "spec" at the top level',
     ],

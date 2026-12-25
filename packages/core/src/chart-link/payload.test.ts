@@ -142,10 +142,15 @@ describe('the size a spec payload may inflate to', () => {
     // fall. This stands in for the platform's stream to make that happen on every run.
     class FailingDecompressionStream {
       readonly writable = new WritableStream();
-      readonly readable = new ReadableStream<Uint8Array>({
-        pull: (controller) => controller.enqueue(new Uint8Array(MAX_LINK_BYTES + 1)),
-        cancel: () => Promise.reject(new TypeError('Trailing junk')),
-      });
+      readonly readable = new ReadableStream<Uint8Array>(
+        {
+          start: (controller) => controller.enqueue(new Uint8Array(MAX_LINK_BYTES + 1)),
+          // Ends after one chunk, so a decoder with no limit fails this test instead of reading on.
+          pull: (controller) => controller.close(),
+          cancel: () => Promise.reject(new TypeError('Trailing junk')),
+        },
+        { highWaterMark: 0 },
+      );
     }
     vi.stubGlobal('DecompressionStream', FailingDecompressionStream);
 
@@ -171,6 +176,12 @@ describe('decoding a json payload', () => {
       "written by Python's urlencode",
       '%7B%22mark%22%3A+%22bar%22%2C+%22title%22%3A+%22R%2BD+up+100%25%22%7D',
       '{"mark": "bar", "title": "R+D up 100%"}',
+    ],
+    [
+      // The same text from a triple-quoted string, which starts with a line break.
+      'form-encoded after whitespace',
+      '%0A++%7B%22title%22%3A+%22R%2BD+up%22%7D',
+      '\n  {"title": "R+D up"}',
     ],
     ['that starts with a raw brace, keeping its +', '{"title":"R+D"}', '{"title":"R+D"}'],
   ])('reads a value %s', (_name, payload, decoded) => {
