@@ -74,6 +74,7 @@ export default {
         '**/accounts.spec.ts',
         '**/account-pages.spec.ts',
         '**/account-menu.spec.ts',
+        '**/open-link-sign-in.spec.ts',
         ...(process.env.DOCS_CAPTURES ? [] : ['**/docs-captures.spec.ts']),
       ],
       use: { browserName: 'chromium', viewport: { width: 1280, height: 900 } },
@@ -91,7 +92,7 @@ export default {
     {
       name: 'local-desktop',
       testMatch:
-        '**/{accounts,account-pages,account-menu,local-mode,studio,backup,two-tabs}.spec.ts',
+        '**/{accounts,account-pages,account-menu,open-link-sign-in,local-mode,studio,backup,two-tabs}.spec.ts',
       grep: /@local-store|^(?!.*studio\.spec\.ts)/,
       // Library covers IndexedDB migration/storage; embed covers the static embed files,
       // served identically in local mode.

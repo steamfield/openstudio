@@ -161,6 +161,7 @@ Fixture vectors live in `packages/core/test/fixtures/chart-links.json`: a docume
 ### Phase 1: Open a chart that is in the link (MVP)
 
 Scaffold: 1e5abeaa362752ee10dcd39e85d4476a5262749a
+Tag: 33-chart-links-phase-1
 Demo: `bun run dev`, open `/#/open?json=…` and `/#/open?spec=…` from the playground docs with the prefix changed, see the chart, press Edit chart, change its title, reload, and find one chart in the library.
 Test cases:
 - `readChartLink`: `openchart` as 9, 10, 11, `x` and missing, before each form; each form alone; `spec` before `json`; an unknown parameter before and after a form; `json` holding a raw `&` and `=`; standard base64 with `+`, `/` and `=`; `spec=` empty; no parameters; only parameters it does not know.
