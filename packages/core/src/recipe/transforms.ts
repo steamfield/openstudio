@@ -56,6 +56,10 @@ const OP_INFO: Record<
   median: { numeric: true, used: true, type: 'number' },
   variance: { numeric: true, used: true, type: 'number' },
   stdev: { numeric: true, used: true, type: 'number' },
+  variancep: { numeric: true, used: true, type: 'number' },
+  stdevp: { numeric: true, used: true, type: 'number' },
+  sampleVariance: { numeric: true, used: true, type: 'number' },
+  sampleStdev: { numeric: true, used: true, type: 'number' },
   q1: { numeric: true, used: true, type: 'number' },
   q3: { numeric: true, used: true, type: 'number' },
 };

@@ -115,6 +115,7 @@ describe('stable refs back to engine elements', () => {
       kind: 'axis',
       axis: 'x',
     });
+    expect(refFromElement({ type: 'axis', axis: 'x2' }, revenueSpec)).toBeNull();
     expect(refFromElement({ type: 'axis', axis: 'y2' }, revenueSpec)).toBeNull();
     expect(refFromElement({ type: 'series', series: 'Amazon' }, revenueSpec)).toEqual({
       kind: 'series',
