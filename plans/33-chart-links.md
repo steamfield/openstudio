@@ -205,6 +205,7 @@ Test cases:
 
 ### Phase 2: Sign-in and the public contract
 
+Scaffold: d3ade46010c288f48029aae0d5f728e0e55830ac
 Demo: on a local accounts server, sign out, open a `spec` link, sign in and see the chart. Read the docs page and run its three recipes.
 Depends on: phase 1
 Test cases:
@@ -217,8 +218,8 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/pages/scripts.ts, apps/api/src/pages/credentials.ts, apps/api/src/sign-in.ts, apps/api/src/guards.ts, apps/api/tests/pages/sign-in.test.ts, apps/api/tests/pages/organization-sign-in.test.ts, apps/api/tests/pages/oidc-flow.test.ts, apps/api/tests/pages/fixtures.ts, apps/api/tests/pages/countdown.test.ts, apps/api/tests/public-mode/, apps/api/tests/local-mode/token-flag.test.ts, apps/api/tests/docker/image.test.ts, docs/local-mode.md, apps/web/src/app/link-after-sign-in.ts, apps/web/src/app/link-after-sign-in.browser.test.ts, apps/web/src/main.tsx, e2e/open-link-sign-in.spec.ts, e2e/open-link.spec.ts | contracts, apps/web/src/app/preload-reload.ts | | opus | pending | | sign-in tests and the Playwright specs pass |
-| b | S | apps/site/src/content/docs/share/open-from-a-link.mdx, apps/site/tests/docs/chart-link-recipes.test.ts, apps/site/tests/docs/docs-guides.test.ts, apps/site/tests/build/build.test-support.ts | contracts | | sonnet | pending | | recipe tests and check:site pass |
+| a | M | apps/api/src/pages/scripts.ts, apps/api/src/pages/credentials.ts, apps/api/src/sign-in.ts, apps/api/src/guards.ts, apps/api/tests/pages/sign-in.test.ts, apps/api/tests/pages/organization-sign-in.test.ts, apps/api/tests/pages/oidc-flow.test.ts, apps/api/tests/pages/fixtures.ts, apps/api/tests/pages/countdown.test.ts, apps/api/tests/public-mode/, apps/api/tests/local-mode/token-flag.test.ts, apps/api/tests/docker/image.test.ts, docs/local-mode.md, apps/web/src/app/link-after-sign-in.ts, apps/web/src/app/link-after-sign-in.browser.test.ts, apps/web/src/main.tsx, e2e/open-link-sign-in.spec.ts, e2e/open-link.spec.ts | contracts, apps/web/src/app/preload-reload.ts | | opus | running | deliver/chart-links-2a | sign-in tests and the Playwright specs pass |
+| b | S | apps/site/src/content/docs/share/open-from-a-link.mdx, apps/site/tests/docs/chart-link-recipes.test.ts, apps/site/tests/docs/docs-guides.test.ts, apps/site/tests/build/build.test-support.ts | contracts | | sonnet | running | deliver/chart-links-2b | recipe tests and check:site pass |
 
 Lane a's approach: the sign-in pages' script writes a hash that starts with `#/open?` to `sessionStorage`, because `next` travels in a form body, a `Location` header and the organization sign-in state. It sets `next` to `#/open`, so someone whose browser refuses storage is told to open the link again. When Studio starts with an empty hash, `#/` or `#/open`, `resumeLinkAfterSignIn` takes the held link and puts it in the address before the first render. This works the same for passwords, organization sign-in and the public token page, which drops every hash today. Session storage stays in the tab and origin.
 
