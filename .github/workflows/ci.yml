@@ -68,7 +68,7 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Install browser dependencies (CSP checks also run in WebKit)
-        run: bunx playwright install --with-deps chromium webkit
+        run: bunx playwright install --with-deps chromium firefox webkit
       - name: Build and test the nested deployment
         env:
           STUDIO_TEST_BASE_PATH: /openstudio/

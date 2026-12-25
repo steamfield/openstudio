@@ -43,6 +43,12 @@ const routes: [string, AppRoute][] = [
     { name: 'new', view: 'find', q: 'rent & wages #? 年' },
   ],
   ['#/specimen', { name: 'specimen' }],
+  ['#/open', { name: 'open', parameters: '' }],
+  ['#/open?openchart=10&spec=a+b/c=', { name: 'open', parameters: 'openchart=10&spec=a+b/c=' }],
+  [
+    '#/open?json=%7B%22a%22:1}&project=texas?#/',
+    { name: 'open', parameters: 'json=%7B%22a%22:1}&project=texas?#/' },
+  ],
   ['#/admin/members', { name: 'admin', tab: 'members' }],
   ['#/admin/published', { name: 'admin', tab: 'published' }],
   ['#/admin/sign-in', { name: 'admin', tab: 'sign-in' }],
@@ -81,6 +87,9 @@ describe('routes', () => {
     ['#/project/bad%2Fpath', { name: 'library' }],
     ['#/new?project=bad%2Fpath', { name: 'library' }],
     ['#/new/other', { name: 'library' }],
+    ['#/open?', { name: 'open', parameters: '' }],
+    ['#/open/chart', { name: 'library' }],
+    ['#/opened?spec=a', { name: 'library' }],
     ['#/new/find/more', { name: 'library' }],
     ['#/new?q=rent', { name: 'library' }],
   ])('parses find-data route %s', (hash, expected) => {

@@ -233,6 +233,9 @@ Phase 2 is merged, pushed and live on studio.steamfield.io before OpenData switc
 - 2026-12-25, plan critique (`devils-advocate`, two reviews: the contract, and what people experience). Every finding checked against the code and applied. The ones that changed the format: `openchart` from the first release, plain specs only, handling for `+`, and a supported length.
 - 2026-12-25, owner's decision: `src` is deferred. No platform needs it yet, and without it a link can't make the reader's browser fetch an address just by being opened.
 
+- 2026-12-25, owner's request at the start of the run: OpenChart moves to 10.0.0-rc.4 in its own commit before the scaffold.
+- 2026-12-25, scaffold: Playwright gains a `studio-firefox` project, and WebKit runs `open-link.spec.ts` too, because no configured project covered Firefox. CI and `rr gate` install it. The first form present decides, so an empty `spec` beside a `json` is an empty link.
+
 ## Follow-ups
 
 - `src`, a link that holds the address of a stored chart, when a platform has charts that do not fit in a link. Installs from before it ignore the parameter and say the link has no chart. It has to follow these rules:

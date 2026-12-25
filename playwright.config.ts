@@ -46,7 +46,7 @@ if (!localOnly && !process.env.STUDIO_TEST_DIST) {
   process.env.STUDIO_TEST_DIST_OWNED = runFolder;
 }
 
-/** Exercises static artifacts in Chromium and CSP inheritance in WebKit. @throws Never. */
+/** Exercises static artifacts in Chromium, CSP inheritance in WebKit, and chart links in all three engines. @throws Never. */
 export default {
   testDir: './e2e',
   globalSetup:
@@ -80,8 +80,13 @@ export default {
     },
     {
       name: 'studio-webkit',
-      testMatch: '**/assistant-csp.spec.ts',
+      testMatch: '**/{assistant-csp,open-link}.spec.ts',
       use: { browserName: 'webkit', viewport: { width: 1280, height: 900 } },
+    },
+    {
+      name: 'studio-firefox',
+      testMatch: '**/open-link.spec.ts',
+      use: { browserName: 'firefox', viewport: { width: 1280, height: 900 } },
     },
     {
       name: 'local-desktop',
