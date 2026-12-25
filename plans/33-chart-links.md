@@ -274,9 +274,13 @@ Phase 2 is merged, pushed and live on studio.steamfield.io before OpenData switc
 - 2026-12-25, lane 2/b accepted choices: a two-day rides chart as the page's example; the browser recipe is tested in Node, whose Blob, streams and `CompressionStream` are the same web APIs, and was run once in Chromium; the page also names the bar and arc shapes that open as custom charts.
 - 2026-12-25, lane 2/a accepted choices: one script fills both `next` fields; the token page also listens for a new hash, since a second link pasted there loads no page; a link that does not fit in storage clears an earlier one; denied storage logs a warning without the link.
 - 2026-12-25, lane 2/a review (Astra): one `block`, fixed. A bare `#/open` resumed an earlier held link, as this plan said it should; it is now a destination that says the link is empty. Also fixed: the privacy check reads page headers and every `Set-Cookie`, and the resume tests run in a real tab.
+- 2026-12-25, tried by hand: all 42 charts in OpenData's recorded Ask answers open from `spec` links (577 to 1,753 characters) and reach Refine as editable copies, with no console errors.
+- 2026-12-25, final review (Opus): one `block`, in the OpenChart bump and not in links. rc.4 adds `stack: 'group'` and `'overlay'` for bars, and Studio read both as stacked. Fixed: `'group'` is grouped, and overlaid series are a custom chart, since no gallery type draws them.
 
 ## Follow-ups
 
+- `AGGREGATES` in `recipe/transform-parse.ts` leaves out rc.4's `variancep`, `stdevp`, `sampleVariance` and `sampleStdev`, so the assistant and MCP tools can't ask for them. A chart that already uses one still opens. Offering them is a change to those tools' schemas, so it is its own piece of work.
+- Refine says "Low contrast, NaN:1 on the background" beside a bar color when the theme's background is OpenChart's default, `transparent`. It predates this plan, and a linked chart with its own bar color and no theme shows it.
 - When the browser denies session storage and an address passes the sign-in limit, the limit page drops `next`, so signing in later opens the library instead of the empty-link message. Chart links lose their place there too.
 - A link opened on a new server before `/setup` is finished is lost.
 - The OpenChart playground's `#json=` fallback leaves a quote escaped beside a byte that is not UTF-8 (`%22%FF`), which this codec fixes. File it on tryopendata/openchart.

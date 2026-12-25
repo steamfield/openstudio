@@ -1,6 +1,6 @@
 /** Reads the structural facts used to identify a chart type. */
 
-import type { ChartSpec } from '@opendata-ai/openchart-core';
+import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
 import { chartOf, type SupportedSpec } from '../spec-kind';
 import type { ChartShape } from './types';
 
@@ -32,6 +32,11 @@ export function seriesField(chart: ChartSpec): string | undefined {
   return color.field === category ? undefined : color.field;
 }
 
+/** Whether a value channel's `stack` setting keeps series off each other: side by side or overlaid. @throws Never. */
+export function isUnstacked(stack: EncodingChannel['stack']): boolean {
+  return stack === null || stack === false || stack === 'group' || stack === 'overlay';
+}
+
 function arcShape(chart: ChartSpec): Pick<ChartShape, 'fullSweep' | 'halfSweep' | 'hole'> {
   if (markOf(chart) !== 'arc') return { fullSweep: false, halfSweep: false, hole: false };
   if (typeof chart.mark === 'string') return { fullSweep: true, halfSweep: false, hole: false };
@@ -55,6 +60,7 @@ export function chartShape(spec: SupportedSpec): ChartShape {
       orientation: 'other',
       series: false,
       stacked: false,
+      overlaid: false,
       facet: null,
       fullSweep: false,
       halfSweep: false,
@@ -70,7 +76,8 @@ export function chartShape(spec: SupportedSpec): ChartShape {
     mark,
     orientation,
     series: seriesField(chart) !== undefined,
-    stacked: stack !== false && stack !== null,
+    stacked: !isUnstacked(stack),
+    overlaid: stack === 'overlay',
     facet: column ? 'column' : facet ? 'facet' : row ? 'row' : null,
     ...arcShape(chart),
     categoryAxis:

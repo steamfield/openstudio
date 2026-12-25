@@ -71,6 +71,8 @@ export interface ChartShape {
   orientation: 'horizontal' | 'vertical' | 'other';
   series: boolean;
   stacked: boolean;
+  /** Bars that share one baseline and the full band, which no gallery type draws. */
+  overlaid: boolean;
   facet: 'column' | 'facet' | 'row' | null;
   /** An arc has no sweep limits or spans a full circle. */
   fullSweep: boolean;
