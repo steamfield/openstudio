@@ -1,5 +1,6 @@
 /** Real accounts router fixtures and complete expected HTML for each form state. */
 import { afterEach, expect } from 'bun:test';
+import { runInNewContext } from 'node:vm';
 import type { Role } from '../../src/accounts/types';
 import { accountPages } from '../../src/pages';
 import { PAGE_CSS } from '../../src/pages/styles';
@@ -12,10 +13,21 @@ const SETUP_SCRIPT = `<script>document.querySelector('form').addEventListener('f
   document.getElementById('creating').hidden = false;
 });</script>`;
 
-/** Preserves chart hashes and enables sign-in when the server's bounded wait expires. */
-const SIGN_IN_SCRIPT = `<script>if (location.hash) document.getElementById('next').value = location.hash;
-const countdown = document.getElementById('countdown');
-if (countdown) {
+/** Keeps a chart link in the tab, reporting whether the browser let it. */
+export const HOLD_LINK = `function holdLink(link) {
+  try {
+    sessionStorage.removeItem('openstudio:link-after-sign-in');
+    sessionStorage.setItem('openstudio:link-after-sign-in', link);
+    return true;
+  } catch {
+    return false;
+  }
+}`;
+
+/** Enables sign-in when the server's bounded wait expires. */
+const START_COUNTDOWN = `function startCountdown() {
+  const countdown = document.getElementById('countdown');
+  if (!countdown) return;
   const button = document.querySelector('button[type="submit"]');
   const seconds = Number(countdown.dataset.retryAfter);
   let remaining = Number.isFinite(seconds) ? Math.min(900, Math.max(0, Math.ceil(seconds))) : 0;
@@ -31,6 +43,22 @@ if (countdown) {
       if (remaining === 0) clearInterval(timer);
     }, 1000);
   }
+}`;
+
+/** Holds a chart link or carries any other hash, then counts down a wait. */
+const SIGN_IN_SCRIPT = `<script>${HOLD_LINK}
+${START_COUNTDOWN}
+function carryHash(hash) {
+  for (const id of ['next', 'organization-next']) {
+    const field = document.getElementById(id);
+    if (field) field.value = hash;
+  }
+}
+const isLink = location.hash.startsWith('#/open?');
+if (isLink && holdLink(location.hash)) location.replace("/");
+else {
+  if (location.hash) carryHash(isLink ? '#/open' : location.hash);
+  startCountdown();
 }</script>`;
 
 const opened: ReturnType<typeof accountsDeps>[] = [];
@@ -63,6 +91,65 @@ export async function pages(options: { setup?: boolean; secure?: boolean } = {})
         headers: { origin: deps.site.origin, ...headers },
         body: new URLSearchParams(values),
       }),
+  };
+}
+
+/** The session-storage key the editor reads a held link from. */
+export const HELD = 'openstudio:link-after-sign-in';
+
+/** A tab's session storage. A refusal throws when reached, or only when written, as a full one does. */
+export function tabStorage(refuses?: 'access' | 'write') {
+  const items = new Map<string, string>();
+  const refuse = (when: 'access' | 'write') => {
+    if (refuses === 'access' || refuses === when) throw new Error('Storage refused.');
+  };
+  return {
+    items,
+    setItem(key: string, value: string) {
+      refuse('write');
+      items.set(key, value);
+    },
+    removeItem(key: string) {
+      refuse('access');
+      items.delete(key);
+    },
+  };
+}
+
+/** Runs a delivered page's inline scripts at `hash` and reports what they did to the page. */
+export function runPageScripts(
+  html: string,
+  hash: string,
+  sessionStorage: ReturnType<typeof tabStorage> = tabStorage(),
+) {
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map((match) => match[1])
+    .join('\n');
+  const fields: Record<string, { value: string }> = {};
+  for (const [, id, value] of html.matchAll(/<input id="([\w-]*next)"[^>]* value="([^"]*)">/g))
+    if (id) fields[id] = { value: value ?? '' };
+  const form = { action: html.match(/<form method="post" action="([^"]*)">/)?.[1] };
+  const opened: string[] = [];
+  const location = { hash, replace: (url: string) => opened.push(url) };
+  const hashListeners: (() => void)[] = [];
+  runInNewContext(script, {
+    document: {
+      getElementById: (id: string) => fields[id] ?? null,
+      querySelector: () => form,
+    },
+    location,
+    sessionStorage,
+    addEventListener: (_type: 'hashchange', listener: () => void) => hashListeners.push(listener),
+  });
+  return {
+    next: Object.fromEntries(Object.entries(fields).map(([id, field]) => [id, field.value])),
+    held: Object.fromEntries(sessionStorage.items),
+    opened,
+    form,
+    changeHash(next: string) {
+      location.hash = next;
+      for (const listener of hashListeners) listener();
+    },
   };
 }
 

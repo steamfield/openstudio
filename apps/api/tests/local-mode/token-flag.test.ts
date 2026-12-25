@@ -85,7 +85,7 @@ test('the token flag refuses missing and invalid credentials on the page and eve
   expect([head.status, await head.text()]).toEqual([401, '']);
 });
 
-test('the token link sets a private strict cookie and redirects to the same path without its query', async () => {
+test('the token link sets a private lax cookie and redirects to the same path without its query', async () => {
   const { origin, token, cookie, html } = await local();
   for (const path of ['/', '/assets/editor.js', '/nested/editor']) {
     const response = await fetch(`${origin}${path}?token=${token}&extra=removed`, {
@@ -99,7 +99,7 @@ test('the token link sets a private strict cookie and redirects to the same path
       await response.text(),
     ]).toEqual([
       303,
-      `${cookie}; Path=/; HttpOnly; SameSite=Strict`,
+      `${cookie}; Path=/; HttpOnly; SameSite=Lax`,
       `${origin}${path}`,
       'no-store',
       '',
@@ -202,7 +202,7 @@ test('two token servers on different ports keep both session cookies working', a
     const header = link.headers.get('set-cookie');
     expect([link.status, header, link.headers.get('location'), await link.text()]).toEqual([
       303,
-      `${server.cookie}; Path=/; HttpOnly; SameSite=Strict`,
+      `${server.cookie}; Path=/; HttpOnly; SameSite=Lax`,
       `${server.origin}/`,
       '',
     ]);

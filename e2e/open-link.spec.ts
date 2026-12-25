@@ -1,7 +1,9 @@
 /** Chart links across the browser's own boundaries: its address length limit and a real reload. */
 
 import { expect, type Page, test } from '@playwright/test';
-import { libraryChart, openLibrary } from './support/library';
+import { LINK_AFTER_SIGN_IN } from '../apps/web/src/app/link-after-sign-in';
+import chartLinks from '../packages/core/test/fixtures/chart-links.json' with { type: 'json' };
+import { libraryChart, openLibrary, renameOpenChart } from './support/library';
 import { currentTab } from './support/steps';
 
 /** The longest link Studio supports, address included. */
@@ -74,4 +76,52 @@ test('a reload after creating stays on the chart, and the library holds one', as
   expect(await currentTab(page)).toBe('Refine');
   await openLibrary(page);
   await expect(libraryChart(page, TITLE)).toHaveCount(1);
+});
+
+/** A compressed link to the same chart, as a tool would build it. */
+const SPEC_LINK = `#/open?openchart=10&spec=${chartLinks[0].payloads.node}`;
+const EDITED_NAME = 'Life expectancy at birth';
+
+/** Loads the editor's root address, with no hash, up to its library or first-run screen. */
+async function openLibraryRoot(page: Page, root: string): Promise<void> {
+  await page.goto('about:blank');
+  await page.goto(root);
+  await expect(page.getByRole('heading', { name: /^(All charts|Make your first chart)$/ })).toBeVisible();
+}
+
+/** Makes a copy of the linked chart, renames it and checks both survive a reload. */
+async function expectEditableAfterReload(page: Page): Promise<void> {
+  await editCopy(page);
+  await renameOpenChart(page, EDITED_NAME);
+  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Saved');
+  const chart = page.url();
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: `${EDITED_NAME}, document menu`, exact: true }),
+  ).toBeVisible();
+  expect(page.url()).toBe(chart);
+}
+
+test('a compressed link opens a chart whose edits survive a reload', async ({ page, baseURL }) => {
+  await page.goto(`${baseURL}${SPEC_LINK}`);
+  await expectLinkedChart(page);
+  await expectEditableAfterReload(page);
+});
+
+// The static build has no sign-in page, so the link starts where that page would have left it.
+test('a link held for sign-in opens at the editor root and is used once', async ({
+  page,
+  baseURL,
+}) => {
+  await openLibraryRoot(page, baseURL ?? '');
+  await page.evaluate(([key, link]) => sessionStorage.setItem(key, link), [
+    LINK_AFTER_SIGN_IN,
+    SPEC_LINK,
+  ]);
+  await page.reload();
+  await expectLinkedChart(page);
+  expect(page.url()).toBe(`${baseURL}${SPEC_LINK}`);
+  await expectEditableAfterReload(page);
+  await openLibraryRoot(page, baseURL ?? '');
+  expect(page.url()).toBe(baseURL);
 });

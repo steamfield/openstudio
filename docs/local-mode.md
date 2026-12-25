@@ -57,7 +57,7 @@ it as `openstudio`, copy it under that name to a folder on your `PATH`.
 ## Shared machines
 
 Use `--token` on a shared machine. Open the token link printed in the terminal.
-The first visit sets an HttpOnly, SameSite=Strict session cookie for `127.0.0.1`
+The first visit sets an HttpOnly, SameSite=Lax session cookie for `127.0.0.1`
 and redirects to a URL without the token. After restarting the browser, open the
 terminal link again. Anyone who can read the folder's token file can use it.
 
