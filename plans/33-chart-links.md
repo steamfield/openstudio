@@ -276,6 +276,8 @@ Phase 2 is merged, pushed and live on studio.steamfield.io before OpenData switc
 - 2026-12-25, lane 2/a review (Astra): one `block`, fixed. A bare `#/open` resumed an earlier held link, as this plan said it should; it is now a destination that says the link is empty. Also fixed: the privacy check reads page headers and every `Set-Cookie`, and the resume tests run in a real tab.
 - 2026-12-25, tried by hand: all 42 charts in OpenData's recorded Ask answers open from `spec` links (577 to 1,753 characters) and reach Refine as editable copies, with no console errors.
 - 2026-12-25, final review (Opus): one `block`, in the OpenChart bump and not in links. rc.4 adds `stack: 'group'` and `'overlay'` for bars, and Studio read both as stacked. Fixed: `'group'` is grouped, and overlaid series are a custom chart, since no gallery type draws them.
+- 2026-12-25, fix review (Astra): grouped bars confirmed fixed. Rejected: overlaid bars with a `column` facet should be custom. Panels define split bars, which already keep that type for every other stack setting, and Refine shows no stack control for them.
+- 2026-12-25, first full gate on the finished branch: three failures, none in product code. The Playwright specs imported by path across workspaces, the docs page named OpenChart without linking it, and Firefox can't launch on one gate host (macOS there refuses it a profile folder). `rr gate` now runs Firefox as its own task on the hosts where it launches.
 
 ## Follow-ups
 

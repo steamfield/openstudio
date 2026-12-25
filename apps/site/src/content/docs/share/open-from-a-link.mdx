@@ -1,6 +1,6 @@
 ---
 title: Open a chart from a link
-description: Build a link that opens an OpenChart spec in Studio with JavaScript, Node or Python.
+description: Build a link that opens a chart in Studio with JavaScript, Node or Python.
 section: share
 order: 3
 updated: 2026-12-25
@@ -14,7 +14,7 @@ https://studio.steamfield.io/app/#/open?openchart=10&spec=TYwxDgIxDAT_srUbqJD_QE
 
 ## Make a link
 
-Each recipe prints a link to the same chart. Replace `spec` with one OpenChart spec, with the rows in `data`. Anyone with the link can read every row and column, including fields the chart doesn't show.
+Each recipe prints a link to the same chart. Replace `spec` with one [OpenChart](https://openchart.steamfield.io) spec, with the rows in `data`. Anyone with the link can read every row and column, including fields the chart doesn't show.
 
 ### Browser
 
@@ -73,7 +73,7 @@ Here's the same chart as a `json` link.
 https://studio.steamfield.io/app/#/open?openchart=10&json=%7B%22mark%22%3A%22bar%22%2C%22data%22%3A%5B%7B%22day%22%3A%22Mon%22%2C%22rides%22%3A12%7D%2C%7B%22day%22%3A%22Tue%22%2C%22rides%22%3A18%7D%5D%2C%22encoding%22%3A%7B%22x%22%3A%7B%22field%22%3A%22day%22%2C%22type%22%3A%22nominal%22%7D%2C%22y%22%3A%7B%22field%22%3A%22rides%22%2C%22type%22%3A%22quantitative%22%7D%7D%7D
 ```
 
-Include `openchart=10` for OpenChart 10. Studio checks the major version first. If you leave it out, Studio assumes version 10 or earlier and applies the same repairs as an import. It uses the first value of each parameter, prefers `spec` over `json` and ignores unknown parameters.
+Include `openchart=10`, the major version of [OpenChart](https://openchart.steamfield.io) the spec is written for. Studio checks it first. If you leave it out, Studio assumes version 10 or earlier and applies the same repairs as an import. It uses the first value of each parameter, prefers `spec` over `json` and ignores unknown parameters.
 
 Form encoders such as `URLSearchParams` and Python's `urlencode` write spaces as `+`. Studio reads them as spaces when the opening brace is encoded as `%7B`, even after encoded whitespace or a byte-order mark. Encode a literal plus as `%2B`.
 
@@ -112,9 +112,9 @@ Electron's `shell.openExternal` accepts up to 2,081 characters on Windows. Chat 
 | "This link is damaged or incomplete, often because an app cut it short. Copy the whole link and open it again." | Compare the pasted link with the original. Check for raw DEFLATE, base64url and UTF-8. |
 | "This link's chart is larger than 5 MB, the most Studio opens from a link." | Remove unused columns or summarize the rows before encoding. |
 | "This link does not hold a chart in JSON." | Encode one JSON object. Check for a cut-off value or extra parameters after `json`. |
-| "This chart was made for a newer OpenChart than this Studio reads. Update Studio, or open the link in the hosted one." | Write the major version as a whole number using digits only. For a newer spec, choose a Studio version that supports it. |
-| "Links hold a single OpenChart spec. Import this file from New chart instead." | Extract the spec from the project or chart result before building the link. |
-| "Studio edits single charts, tables and maps. This link holds a different kind of OpenChart graphic." | Choose one supported graphic and include its rows. |
+| "This chart was made for a newer [OpenChart](https://openchart.steamfield.io) than this Studio reads. Update Studio, or open the link in the hosted one." | Write the major version as a whole number using digits only. For a newer spec, choose a Studio version that supports it. |
+| "Links hold a single [OpenChart](https://openchart.steamfield.io) spec. Import this file from New chart instead." | Extract the spec from the project or chart result before building the link. |
+| "Studio edits single charts, tables and maps. This link holds a different kind of [OpenChart](https://openchart.steamfield.io) graphic." | Choose one supported graphic and include its rows. |
 | "Studio accepts up to 20,000 rows." | Filter or aggregate the rows before making the link. |
 | "Something went wrong while opening this link." | Reload Studio and try again. If it still fails, try importing the spec from **New chart**. |
 

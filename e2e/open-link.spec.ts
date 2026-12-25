@@ -1,8 +1,7 @@
 /** Chart links across the browser's own boundaries: its address length limit and a real reload. */
 
+import chartLinks from '@openstudio/core/test/fixtures/chart-links.json' with { type: 'json' };
 import { expect, type Page, test } from '@playwright/test';
-import { LINK_AFTER_SIGN_IN } from '../apps/web/src/app/link-after-sign-in';
-import chartLinks from '../packages/core/test/fixtures/chart-links.json' with { type: 'json' };
 import { libraryChart, openLibrary, renameOpenChart } from './support/library';
 import { currentTab } from './support/steps';
 
@@ -77,6 +76,9 @@ test('a reload after creating stays on the chart, and the library holds one', as
   await openLibrary(page);
   await expect(libraryChart(page, TITLE)).toHaveCount(1);
 });
+
+/** The session-storage key the sign-in pages and the editor share. */
+const LINK_AFTER_SIGN_IN = 'openstudio:link-after-sign-in';
 
 /** A compressed link to the same chart, as a tool would build it. */
 const SPEC_LINK = `#/open?openchart=10&spec=${chartLinks[0].payloads.node}`;

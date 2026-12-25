@@ -3,15 +3,16 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, type RequestListener } from 'node:http';
 import { deflateRawSync } from 'node:zlib';
+import chartLinks from '@openstudio/core/test/fixtures/chart-links.json' with { type: 'json' };
 import type { BrowserContext, Page } from '@playwright/test';
 import type { Accounts } from '../apps/web/src/test/local-server-process';
-import { LINK_AFTER_SIGN_IN } from '../apps/web/src/app/link-after-sign-in';
-import chartLinks from '../packages/core/test/fixtures/chart-links.json' with { type: 'json' };
 import { expect, test } from './support/accounts';
 import { createSampleChart, SAMPLE_TITLE } from './support/library';
 import { test as localTest } from './support/local';
 import { expectChartTitle } from './support/tabs';
 
+/** The session-storage key the sign-in pages and the editor share. */
+const LINK_AFTER_SIGN_IN = 'openstudio:link-after-sign-in';
 const TITLE = 'Life expectancy';
 const SHORT_PAYLOAD = chartLinks[0].payloads.node;
 const SHORT_LINK = `#/open?openchart=10&spec=${SHORT_PAYLOAD}`;
