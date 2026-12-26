@@ -20,8 +20,9 @@ import { OpenLinkScreen } from './OpenLinkScreen';
 
 const SAVED_WHERE =
   'Charts are saved in this browser as you work. Back up your library before clearing browser data.';
+const NARROW = { width: 900, height: 900 };
 const WIDTH_NOTE =
-  'The chart editor needs a window at least 1024 pixels wide. In a narrower window it scrolls sideways.';
+  'The editor scrolls sideways in windows narrower than 1024 pixels. Copy this link to open it on a computer.';
 const FEWER_SETTINGS =
   'Studio can add notes and change the size of this kind of chart, but has no settings for its marks.';
 
@@ -156,18 +157,67 @@ test('an untitled chart with authored alt text and a source that names itself re
   await expect.element(studio.getByText('Source: World Bank', { exact: true })).toBeVisible();
 });
 
-test('the editor width note shows in a narrow window', async () => {
-  const studio = await renderStudio({
-    hash: linkTo(CHART),
-    viewport: { width: 900, height: 900 },
-  });
+function copyButton(studio: Studio) {
+  return studio.getByRole('button', { name: 'Copy link', exact: true });
+}
+
+test('a narrow window offers the full chart address to open on a computer', async () => {
+  const studio = await renderStudio({ hash: linkTo(CHART), viewport: NARROW });
   await expect.element(studio.getByText(WIDTH_NOTE, { exact: true })).toBeVisible();
+  const address = location.href;
+  await copyButton(studio).click();
+  const confirmation = studio.getByRole('main').getByRole('status');
+  await expect.element(confirmation).toBeVisible();
+  expect(confirmation.element().textContent).toBe('Copied.');
+  expect(await navigator.clipboard.readText()).toBe(address);
+  await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
 });
 
-test('the editor width note stays hidden in a wide window', async () => {
-  const studio = await renderStudio({ hash: linkTo(CHART) });
+test('the width note and Copy link stay hidden at editor width', async () => {
+  const studio = await renderStudio({
+    hash: linkTo(CHART),
+    viewport: { width: 1024, height: 900 },
+  });
   await expect.element(editButton(studio)).toBeVisible();
   await expect.element(studio.getByText(WIDTH_NOTE, { exact: true })).not.toBeVisible();
+  await expect.element(copyButton(studio)).not.toBeInTheDocument();
+});
+
+test.each(['missing', 'refused'])(
+  'a %s clipboard offers a manual copy instead of success',
+  async (reason) => {
+    const studio = await renderStudio({ hash: linkTo(BAR), viewport: NARROW });
+    const clipboard = navigator.clipboard;
+    if (reason === 'missing') {
+      Object.defineProperty(navigator, 'clipboard', { value: undefined });
+      onTestFinished(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: clipboard });
+      });
+    } else {
+      const denied = vi
+        .spyOn(clipboard, 'writeText')
+        .mockRejectedValue(new DOMException('Denied', 'NotAllowedError'));
+      onTestFinished(() => denied.mockRestore());
+    }
+    await copyButton(studio).click();
+    const notice = studio.getByRole('alert');
+    await expect.element(notice).toBeVisible();
+    expect(notice.element().textContent).toBe(
+      'Could not copy the linkCopy the link from the address bar instead.',
+    );
+    await expect.element(studio.getByText('Copied.', { exact: true })).not.toBeInTheDocument();
+    await expect.element(copyButton(studio)).toBeEnabled();
+    expect(await clipboard.readText()).toBe('');
+  },
+);
+
+test('an empty #/open has no link to copy in a narrow window', async () => {
+  const studio = await renderStudio({ hash: '#/open', viewport: NARROW });
+  await expectFailure(
+    studio,
+    'This link has no chart in it. Go back to where you found it and open it again.',
+  );
+  await expect.element(copyButton(studio)).not.toBeInTheDocument();
 });
 
 test('Edit chart makes one copy in place of the link, which Back does not return to', async () => {

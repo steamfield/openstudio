@@ -1,13 +1,18 @@
 /** The project a link's spec opens as, and the documents a link may not hold. */
+import { compileChart } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
 import vectors from '../../test/fixtures/chart-links.json';
 import { US_STATES } from '../../test/fixtures/map-geographies';
+import { applyOk } from '../../test/fixtures/operation-assertions';
 import { regionMapSpec } from '../../test/generate/maps';
 import { tableSpec } from '../../test/generate/tables-custom';
+import { profileColumns } from '../chart-types/assign';
+import { suggestChartTypes } from '../chart-types/suggest';
 import { ImportRefusedError, ProjectFormatError } from '../errors';
 import { newChartFromText } from '../new-chart';
 import { newProject, parseProject, serializeProject } from '../project';
+import { chartOf } from '../spec-kind';
 import { ChartLinkError } from './errors';
 import { linkedChart } from './linked-chart';
 
@@ -65,6 +70,56 @@ describe('opening the spec a link carries', () => {
 
     expect(project).toMatchObject({ chartType, spec, recipe: [] });
     expect(project).toEqual(newChartFromText(text));
+  });
+});
+
+describe('years in a link', () => {
+  const data = [
+    { year: 2020, sales: 9, cost: 5, tax: 1 },
+    { year: 2021, sales: 12, cost: 7, tax: 2 },
+  ];
+
+  it('keeps the time suggestions after a year edit and draws Line after reopening', () => {
+    const text = JSON.stringify(tableSpec(data));
+    const table = linkedChart(text);
+    expect(newChartFromText(text).spec).toEqual(tableSpec(data));
+    expect(suggestChartTypes(profileColumns(table.spec))).toEqual(['line', 'area', 'column']);
+
+    // Editing rebuilds the spec from the source, which must still know how to read a year.
+    const edited = applyOk(table, 'data.setCells', {
+      start: { row: 1, column: 'year' },
+      cells: [['2024']],
+    }).project;
+    expect(edited.chartType).toBe('table');
+    expect(edited.spec.data).toEqual([
+      { year: '2020', sales: 9, cost: 5, tax: 1 },
+      { year: '2024', sales: 12, cost: 7, tax: 2 },
+    ]);
+    expect(suggestChartTypes(profileColumns(edited.spec))).toEqual(['line', 'area', 'column']);
+
+    const reopened = parseProject(serializeProject(edited));
+    expect(reopened).toEqual(edited);
+    const line = chartOf(applyOk(reopened, 'chartType.choose', { type: 'line' }).project.spec);
+    if (!line) throw new Error('Expected a chart');
+    expect(line.data).toEqual(edited.spec.data);
+    expect(line.encoding).toEqual({
+      x: { field: 'year', type: 'temporal' },
+      y: { field: 'sales', type: 'quantitative' },
+    });
+    const drawing = compileChart(structuredClone(line), { width: 640, height: 480 });
+    expect(drawing.marks.map((mark) => mark.type)).toEqual(['line']);
+  });
+
+  it('keeps a chart’s quantitative year axis as authored', () => {
+    const chart = {
+      mark: 'point',
+      data,
+      encoding: {
+        x: { field: 'year', type: 'quantitative' },
+        y: { field: 'sales', type: 'quantitative' },
+      },
+    };
+    expect(linkedChart(JSON.stringify(chart)).spec).toEqual(chart);
   });
 });
 

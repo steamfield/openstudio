@@ -36,16 +36,29 @@ export interface FormState {
   retryAfterSeconds?: number;
 }
 
-/** Renders one labeled input, preserving only non-secret values. */
+/**
+ * Renders one labeled input, preserving only non-secret values. `describedBy` is the id of text
+ * elsewhere on the page that is read out with the field.
+ */
 export function field(
   name: string,
   label: string,
-  input: { type: string; autocomplete: string; value?: string; help?: string },
+  input: {
+    type: string;
+    autocomplete: string;
+    value?: string;
+    help?: string;
+    describedBy?: string;
+  },
   issue?: FormIssue,
 ): string {
   const { type, autocomplete, value = '' } = input;
   const message = issue?.field === name ? issue.message : undefined;
-  const ids = [input.help ? `${name}-help` : '', message ? `${name}-error` : ''].filter(Boolean);
+  const ids = [
+    input.describedBy,
+    input.help ? `${name}-help` : '',
+    message ? `${name}-error` : '',
+  ].filter(Boolean);
   const described = `${ids.length ? ` aria-describedby="${ids.join(' ')}"` : ''}${message ? ' aria-invalid="true"' : ''}`;
   const inputValue = type === 'password' ? '' : value;
   return `<div class="field"><label for="${name}">${label}</label><input id="${name}" name="${name}" type="${type}" autocomplete="${autocomplete}" value="${escapeHtml(inputValue)}"${name === 'code' ? ' spellcheck="false"' : ''} required${described}>${message ? `<p class="error" id="${name}-error" role="alert">${escapeHtml(message)}</p>` : ''}${input.help ? `<p class="help" id="${name}-help">${input.help}</p>` : ''}</div>`;

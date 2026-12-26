@@ -13,7 +13,7 @@ import { ChartThumbnail } from '../shared/ChartThumbnail';
 import { svgDataUrl } from '../shared/svg-data-url';
 import { Button, Notice } from '../ui';
 import { LibraryTopBar } from './LibraryTopBar';
-import { EditorWidthNote } from './NewChartTopBar';
+import { LinkCopy } from './LinkCopy';
 import { isLinkRefusal, linkedChartRoute, openLink } from './open-link';
 import { SavedWhere } from './SavedWhere';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
@@ -127,16 +127,20 @@ function LinkedChart({ project }: { project: StudioProject }) {
         <LinkPreview project={project} />
         <div className="grid min-w-0 gap-4 lg:w-inspector">
           <LinkFacts project={project} />
-          <EditorWidthNote />
+          <p className="type-body text-ink-2 lg:hidden">
+            The editor scrolls sideways in windows narrower than 1024 pixels. Copy this link to open
+            it on a computer.
+          </p>
           {failure && (
             <Notice tone="danger" title="Could not create the chart">
               {failure}
             </Notice>
           )}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="primary" isDisabled={pending} onPress={edit}>
               Edit chart
             </Button>
+            <LinkCopy />
             <Button href={LIBRARY_HREF}>Go to library</Button>
           </div>
           <SavedWhere />
