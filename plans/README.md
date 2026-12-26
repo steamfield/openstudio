@@ -26,6 +26,7 @@ Verify the optional public deployment before opening the demo to visitors. **Liv
 | [21 · OpenChart engine](21-openchart-engine-work.md) and [23 · Animated changes](23-animated-chart-changes.md) | Land engine changes before their consumers. Check ordinary transitions against the installed OpenChart version. Timed playback shipped separately. |
 | [27 · Docs and demos](27-docs-and-demos/README.md) | All seven implementation phases landed. The five-tester session remains open. |
 | [33 · Chart link follow-ups](archive/33-chart-links.md#follow-ups) | Links that open an OpenChart spec in Studio shipped. The four new statistics functions for the assistant and MCP tools, links opened before server setup finishes, and links to stored charts remain open. |
+| [34 · Charts in a site's repository](34-charts-in-a-repo.md) | Draft. An agent or person makes charts in a folder inside a site's repo, and the site draws them from the files. OpenData Labs is the first user. |
 | [Blog articles](blog-seo-articles.md) | Eight published. Posts 2 and 4 remain drafts. |
 | [29 · Timed sequence follow-ups](archive/deliver-animation-sequences.md#follow-ups) | Timed line charts shipped. Author and reader studies, provider trials and a physical phone measurement remain open. |
 
