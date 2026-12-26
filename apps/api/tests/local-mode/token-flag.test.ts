@@ -127,7 +127,7 @@ test('the token flag leaves health open and keeps the API header check independe
   expect([health.status, health.headers.get('set-cookie'), await health.json()]).toEqual([
     200,
     null,
-    { version: APP_VERSION },
+    { version: APP_VERSION, folder: expect.stringMatching(/\/data$/), build: 'source' },
   ]);
   for (const suffix of ['', `?token=${token}`]) {
     const response = await fetch(`${origin}/_studio/v1/charts${suffix}`, { headers: { cookie } });

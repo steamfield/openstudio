@@ -55,7 +55,9 @@ test('local-mode guidance includes logging flags, MCP bearer auth and the log di
     [
       '| Flag | Effect |',
       '| --- | --- |',
-      '| `--port <number>` | Choose a port instead of `6170` outside Docker. |',
+      "| `--ensure` | Join the folder's server or start one in the [background](#run-in-the-background), then exit. |",
+      "| `--json` | With `--ensure`, print the server's details as JSON. |",
+      "| `--port <number>` | Choose a port instead of `6170` outside Docker. `--port auto` tries the folder's last port, then `6170`, then any free port. |",
       '| `--no-open` | Print the editor URL without opening the browser. |',
       '| `--public-url <url>` | Set the public origin; enables token mode outside accounts mode, which requires it. |',
       '| `--trust-proxy` | Trust forwarded headers; requires a public URL. |',

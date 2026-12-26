@@ -24,7 +24,10 @@ it('proxies health and lists a chart written into the local folder by a browser 
     version: APP_VERSION,
   });
   const health = await local.request('/health');
-  expect([health.status, await health.json()]).toEqual([200, { version: APP_VERSION }]);
+  expect([health.status, await health.json()]).toEqual([
+    200,
+    { version: APP_VERSION, folder: local.folder, build: expect.any(String) },
+  ]);
   const before: { charts: ChartMeta[]; misnamed: string[] } = await (
     await local.request('/charts')
   ).json();
@@ -61,7 +64,7 @@ it('proxies health and lists a chart written into the local folder by a browser 
   const restartedHealth = await local.request('/health');
   expect([restartedHealth.status, await restartedHealth.json()]).toEqual([
     200,
-    { version: APP_VERSION },
+    { version: APP_VERSION, folder: local.folder, build: expect.any(String) },
   ]);
 });
 

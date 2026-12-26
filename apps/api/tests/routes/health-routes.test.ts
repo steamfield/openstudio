@@ -39,14 +39,14 @@ test.each([
   expect(await health(app, '127.0.0.1:6170')).toEqual(FOUND);
 });
 
-test('a public site names its folder to this computer and never to its visitors', async () => {
+test('a public site never names its folder, since a proxy can make a visitor look local', async () => {
   const app = createApp({ ...base, mode: 'local', site });
   expect([
     await health(app, '127.0.0.1:6170'),
     await health(app, site.host),
     await health(app, '10.0.0.1:6170'),
     await health(app, '127.0.0.1.example.org'),
-  ]).toEqual([FOUND, VERSION_ONLY, VERSION_ONLY, VERSION_ONLY]);
+  ]).toEqual([VERSION_ONLY, VERSION_ONLY, VERSION_ONLY, VERSION_ONLY]);
 });
 
 test('accounts mode answers with its version alone, to a loopback request too', async () => {

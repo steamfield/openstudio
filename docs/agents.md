@@ -85,7 +85,7 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | `list_chart_types` | Lists chart types in gallery order, with what each is for. A map's line says what it needs and which geographies it takes. |
 | `list_charts` | Lists up to 200 charts, optionally filtered by title, chart ID or project, names the project each filed chart is in, and marks the default visible target. |
 | `read_chart` | Chart ID, revision, editor link, theme, columns, settings, prepared rows, recipe and publication details. Values in identity and hidden columns are withheld; their names and types are not. |
-| `create_chart` | Makes a chart from `csv`, `rows`, an OpenData `columnar` result or an OpenChart `spec`. Pass `id` to name it and `open: false` to leave the visible tab where it is. A map type also takes `geography`. `project` files it in an existing project by name. |
+| `create_chart` | Makes a chart from `csv`, `rows`, an OpenData `columnar` result or an [OpenChart](https://openchart.steamfield.io) `spec`. Pass `id` to name it and `open: false` to leave the visible tab where it is. A map type also takes `geography`. `project` files it in an existing project by name. |
 | `duplicate_chart` | Copies the chart `id` at a specific revision. Pass `newId` to name the copy and `operations` to change it. Returns links to both charts. `project` files the copy by name. Otherwise the copy stays in the source's active project. Copies of examples and archived charts start unfiled. |
 | `change_chart` | Applies a list of operation calls as one all-or-nothing change. |
 | `replace_data` | Previews or [replaces source data](#replace-source-data). A risky replacement requires confirmation against the chart ID and revision. |
@@ -107,7 +107,7 @@ Give `create_chart` one source. For `csv`, `rows` or `columnar`, Studio suggests
 a type unless you name one. If no type fits, the data stays in a table. Choose
 a type with `list_chart_types` and apply it with `change_chart`.
 
-For `spec`, pass a single OpenChart object with its rows inline. Studio keeps
+For `spec`, pass a single [OpenChart](https://openchart.steamfield.io) object with its rows inline. Studio keeps
 the drawing unless you supply `type`, which it applies after import. A chart
 or map uses the folder's height if it has none. A spec with its own theme
 keeps it. Otherwise it takes the folder's theme when available.
