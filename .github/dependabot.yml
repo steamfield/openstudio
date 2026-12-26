@@ -15,6 +15,9 @@ updates:
           - react-dom
           - '@types/react'
           - '@types/react-dom'
+      # One PR for the rest: each PR starts 18 CI jobs, and ten at once hold every runner.
+      minor-and-patch:
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:
