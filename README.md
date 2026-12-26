@@ -87,7 +87,7 @@ On Linux CI, install browsers with `bunx playwright install --with-deps chromium
 
 Charts live in the browser's storage for the address they were made at, so charts made at the earlier `tryopendata.github.io/openstudio/` address don't appear here. To move them, open the old address, use **Back up all** on the library, then **Import projects** with that `.zip` at the new address. Keep the old address up until people have moved.
 
-Links from before the editor moved keep working. `/#/chart/<id>` and every other editor hash route land on `/app/#/...` through a small script at the top of the landing page's head, right after its script policy (`apps/site/src/scripts/legacy-hash.ts`), since the hash never reaches the server. A forwarded visit sends no analytics. Sign-ins started before the move that return to `/opendata-callback.html` or `/openrouter-callback.html`, or the same paths without `.html`, are redirected (301) to the same page under `/app/` with their query.
+Links from before the editor moved keep working. `/#/chart/<id>` and every other editor hash route land on `/app/#/...` through a small script at the top of the landing page's head, right after its script policy (`apps/site/src/scripts/legacy-hash.ts`), since the hash never reaches the server. The landing page skips analytics when it forwards a visit. The hosted editor still counts a forwarded chart link by its source label. Sign-ins started before the move that return to `/opendata-callback.html` or `/openrouter-callback.html`, or the same paths without `.html`, are redirected (301) to the same page under `/app/` with their query.
 
 Cloudflare Workers Builds, connected to `steamfield/openstudio`, builds and deploys `main`. The Worker has no script: [`wrangler.jsonc`](wrangler.jsonc) serves `apps/site/dist` as static assets, with the site's `404.html` for an unknown path. Worker settings:
 
@@ -96,8 +96,10 @@ Cloudflare Workers Builds, connected to `steamfield/openstudio`, builds and depl
 | Build command | `bun run build:deploy` |
 | Deploy command | `npx wrangler deploy` (reads `wrangler.jsonc`) |
 | Root directory | (repository root) |
-| Build variables | `BUN_VERSION=1.4.2`, `NODE_VERSION=24`, `PUBLIC_POSTHOG_KEY=<the PostHog project key>` (a build variable, not a Worker variable: the site reads it at build time). Workers Builds sets `WORKERS_CI_BRANCH` itself, and a `main` build without the key fails. CI builds the same way with a probe key. |
+| Build variables | `BUN_VERSION=1.4.2`, `NODE_VERSION=24`, `PUBLIC_POSTHOG_KEY=<the PostHog project key>` (the site and editor read it at build time). Workers Builds sets `WORKERS_CI_BRANCH` itself, and a `main` build without the key fails. CI builds the same way with a probe key. |
 | Custom domain | `studio.steamfield.io` |
+
+The deploy build passes `PUBLIC_POSTHOG_KEY` and the optional `PUBLIC_POSTHOG_HOST` to Vite as `VITE_POSTHOG_KEY` and `VITE_POSTHOG_HOST`. The editor needs only one event, so it calls PostHog directly without loading the SDK. Only `https://studio.steamfield.io` reports chart links. Each attempt sends the source label, format and outcome, plus the referring host when the page was opened from a link on another site. The request carries a fresh random ID and omits credentials, the link address and the chart. The plain editor build doesn't pass the site's variables through.
 
 Neither sign-in needs registering. OpenData's connect flow accepts any https callback and binds the key to the callback's origin, which is still `https://studio.steamfield.io`, so keys connected before the move keep working. OpenRouter's PKCE sign-in takes the callback with each request.
 

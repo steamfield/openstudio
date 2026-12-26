@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ChartLinkError } from './errors';
-import { LINK_OPENCHART_MAJOR, readChartLink } from './read-link';
+import { LINK_OPENCHART_MAJOR, linkForm, readChartLink } from './read-link';
 
 const EMPTY = new ChartLinkError(
   'empty',
@@ -22,6 +22,14 @@ function refusalOf(parameters: string): unknown {
   }
   throw new Error('readChartLink accepted the link.');
 }
+
+it.each([
+  ['openchart=11&spec=&json={}', 'spec'],
+  ['json=&spec=abc', 'json'],
+  ['openchart=11&bundle=abc', 'none'],
+])('identifies the form even when Studio refuses %s', (parameters, form) => {
+  expect(linkForm(parameters)).toBe(form);
+});
 
 describe('the form a chart link carries', () => {
   it.each([
