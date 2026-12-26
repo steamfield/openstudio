@@ -1,6 +1,6 @@
 # OpenStudio roadmap
 
-Updated 25 December 2026 in the [organization hosting merge](archive/34-enterprise-hosting.md). [Completed plans and delivery records](archive/README.md) · [Original roadmap and research](archive/roadmap-2026-12-19.md)
+Updated 26 December 2026 in the [organization hosting merge](archive/34-enterprise-hosting.md). [Completed plans and delivery records](archive/README.md) · [Original roadmap and research](archive/roadmap-2026-12-19.md)
 
 A newsroom can run OpenStudio in Docker, invite members, sign in with an organization and publish a chart at a stable address. Corrections keep the same embed code. The default installation serves reader files from disk. No cloud account is required.
 
@@ -16,6 +16,17 @@ Verify the optional public deployment before opening the demo to visitors. **Liv
 | 4 | [15 · Teams and collaboration](15-teams-and-collaboration.md) | Build sharing permissions, roles, locking and history on the existing library and projects. |
 | 5 | [16 · API, CLI and MCP](16-api-and-automation.md) | Extend the existing local server and MCP tools with the public API, automation CLI and remote publishing workflow. |
 
+### Charts an agent makes for a site
+
+Two phases, both drafts. They share the agent's calls, the chart ids and the line in the page.
+
+| Phase | Plan | At its end |
+| --- | --- | --- |
+| 1 | [35 · Charts in a site's repository](35-charts-in-a-repo.md) · [RFC](technical/35-charts-in-a-repo.md) | An agent and a person make a chart in a folder of the site's repository, and the site draws the file. OpenData Labs is the first user. Lands first. |
+| 2 | [36 · Live charts](36-live-charts.md) · [RFC](technical/36-live-charts.md) · [architecture](technical/36-architecture.md) | The chart is published from OpenStudio and embedded, and a republish updates every page. Adds agent publishing with permissions, embeds that follow the page, previews and restore. Its last stage finishes plan 28's public host. |
+
+Live data, import and teams follow phase 2 for a full alternative to Datawrapper. Live data can start sooner, since it needs only today's publishing path.
+
 [Plan 13](archive/13-publish-and-hosted-embeds.md) and plan 28 share a [delivery record](archive/deliver-hosted-publishing.md). The [access and account boards](design/mocks/AccountPublishing.dc.html) accompany [Publish](design/mocks/PublishHosted.dc.html). A public rollout needs a hostname and a decision about who pays for public reads.
 
 ## Other open work
@@ -27,7 +38,6 @@ Verify the optional public deployment before opening the demo to visitors. **Liv
 | [27 · Docs and demos](27-docs-and-demos/README.md) | All seven implementation phases landed. The five-tester session remains open. |
 | [33 · Chart link follow-ups](archive/33-chart-links.md#follow-ups) | Links that open an OpenChart spec in Studio shipped. The four new statistics functions for the assistant and MCP tools, links opened before server setup finishes, and links to stored charts remain open. |
 | [34 · Hosting follow-ups](archive/34-enterprise-hosting.md#follow-ups) | On main; 0.2.0 isn't released yet and waits for npm publishing to be set up. Trying Entra ID, Okta and the AWS template on live accounts, CloudFront purge, a way to recover a sole admin without a password, and unlinking a member's organization sign-in remain open. |
-| [34 · Charts in a site's repository](34-charts-in-a-repo.md) | Draft. An agent or person makes charts in a folder inside a site's repo, and the site draws them from the files. OpenData Labs is the first user. |
 | [Blog articles](blog-seo-articles.md) | Eight published. Posts 2 and 4 remain drafts. |
 | [29 · Timed sequence follow-ups](archive/deliver-animation-sequences.md#follow-ups) | Timed line charts shipped. Author and reader studies, provider trials and a physical phone measurement remain open. |
 
