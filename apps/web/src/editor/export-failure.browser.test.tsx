@@ -17,8 +17,12 @@ test('a download the browser refuses shows a danger notice without the raw error
   await exportButton.click();
 
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
+  // The image is drawn before the browser refuses it, so this waits as long as a download does.
   await expect
-    .element(studio.getByRole('group', { name: 'Image', exact: true }).getByRole('alert'))
+    .element(
+      studio.getByRole('group', { name: 'Image', exact: true }).getByRole('alert'),
+      RENDERED_DOWNLOAD,
+    )
     .toHaveTextContent("The image couldn't be made.Try again, or export SVG.Try again");
   await expect
     .element(studio.getByRole('group', { name: 'Image', exact: true }).getByRole('alert'))
