@@ -4,6 +4,7 @@ import { expect, test } from 'bun:test';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import { parseProject, serializeProject } from '@openstudio/core/project';
+import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { writeResult } from '../../../src/mcp/results';
@@ -14,7 +15,7 @@ import { ENVELOPE, MCP_HEADERS, mcpTestApp } from '../../helpers/mcp-client';
 
 const resultMeta = {
   resultType: 'complete',
-  _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'openstudio', version: '0.1.0' } },
+  _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'openstudio', version: APP_VERSION } },
 };
 
 function memberMcp() {

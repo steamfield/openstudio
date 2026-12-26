@@ -143,7 +143,7 @@ test('the packed tarball has only the standalone package and runs through bunx',
     engines: { bun: '>=1.4.2' },
     repository: {
       type: 'git',
-      url: 'git+https://github.com/tryopendata/openstudio.git',
+      url: 'git+https://github.com/steamfield/openstudio.git',
       directory: 'apps/api',
     },
     bin: { openstudio: 'main.js' },

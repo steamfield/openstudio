@@ -40,7 +40,12 @@ const USE_PAGES: Record<string, string> = {
 /** The Run OpenStudio pages, by page id, with the title each must show. */
 const RUN_PAGES: Record<string, string> = {
   'choose-how-to-run/compare': 'Choose how to run it',
+  'self-hosting/set-up-for-a-team': 'Set it up for a team',
   'self-hosting/docker': 'Run it with Docker',
+  'self-hosting/organization-sign-in': 'Sign in with your organization',
+  'self-hosting/publish-to-your-cdn': 'Publish to your own CDN',
+  'self-hosting/kubernetes': 'Run it on Kubernetes',
+  'self-hosting/aws': 'Run it on AWS',
   'self-hosting/static-build': 'Host the static build',
   'self-hosting/back-up-and-upgrade': 'Back up, move and upgrade',
   'local-mode/security-model': 'Security model',

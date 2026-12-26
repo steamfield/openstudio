@@ -28,7 +28,7 @@
     },
     "apps/api": {
       "name": "@opendata-ai/openstudio",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "bin": {
         "openstudio": "dist/main.js",
       },
@@ -64,7 +64,7 @@
     },
     "apps/site": {
       "name": "@openstudio/site",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@astrojs/markdown-satteri": "^0.4.10",
         "@astrojs/mdx": "^8.1.6",
@@ -123,7 +123,7 @@
     },
     "apps/web": {
       "name": "@openstudio/web",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@opendata-ai/openchart-core": "catalog:",
         "@opendata-ai/openchart-engine": "catalog:",
@@ -176,7 +176,7 @@
     },
     "packages/assistant": {
       "name": "@openstudio/assistant",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@anthropic-ai/sdk": "catalog:",
         "@google/genai": "catalog:",
@@ -195,7 +195,7 @@
     },
     "packages/core": {
       "name": "@openstudio/core",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@opendata-ai/openchart-core": "catalog:",
         "@opendata-ai/openchart-engine": "catalog:",
@@ -213,7 +213,7 @@
     },
     "packages/embed": {
       "name": "@openstudio/embed",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@opendata-ai/openchart-vanilla": "catalog:",
         "@openstudio/core": "workspace:*",
@@ -227,11 +227,11 @@
     },
     "packages/fonts": {
       "name": "@openstudio/fonts",
-      "version": "0.1.0",
+      "version": "0.2.0",
     },
     "packages/geography": {
       "name": "@openstudio/geography",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@opendata-ai/openchart-core": "catalog:",
         "@openstudio/core": "workspace:*",
@@ -250,7 +250,7 @@
     },
     "packages/library": {
       "name": "@openstudio/library",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@opendata-ai/openchart-core": "catalog:",
         "@opendata-ai/openchart-vanilla": "catalog:",
@@ -265,7 +265,7 @@
     },
     "packages/mount": {
       "name": "@openstudio/mount",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@opendata-ai/openchart-core": "catalog:",
         "@opendata-ai/openchart-engine": "catalog:",
@@ -279,7 +279,7 @@
     },
     "packages/test-network": {
       "name": "@openstudio/test-network",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "devDependencies": {
         "@mswjs/interceptors": "catalog:",
         "msw": "catalog:",

@@ -38,7 +38,7 @@ test('modern client title and name are recorded per request', async () => {
     expect((await response.json()).result).toEqual({
       content: [{ type: 'text', text: 'No charts in this folder.' }],
       resultType: 'complete',
-      _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'openstudio', version: '0.1.0' } },
+      _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'openstudio', version: APP_VERSION } },
     });
   }
   expect(

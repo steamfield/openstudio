@@ -2,7 +2,7 @@
 title: Run it with Docker
 description: Run the published OpenStudio image on your computer or behind an HTTPS proxy.
 section: self-hosting
-order: 2
+order: 3
 updated: 2026-12-08
 ---
 
@@ -30,7 +30,7 @@ Create a folder and run the image:
 
 ```sh
 mkdir -p "$HOME/OpenStudio"
-docker run --rm -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" --user "$(id -u):$(id -g)" ghcr.io/steamfield/openstudio:0.1
+docker run --rm -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" --user "$(id -u):$(id -g)" ghcr.io/steamfield/openstudio:0.2
 ```
 
 Open `http://127.0.0.1:6170/`. Charts are saved in `charts/` inside the folder and remain there after the container stops. Press Ctrl+C to stop it. Keep the `127.0.0.1` port binding so the server stays on this computer.
@@ -40,12 +40,12 @@ Open `http://127.0.0.1:6170/`. Charts are saved in `charts/` inside the folder a
 Point DNS for your domain at the server, and allow inbound ports 80 and 443 for Caddy to obtain a certificate and serve HTTPS. In a directory on the server, save the following as `compose.yaml` and save the repository's [Caddyfile](https://github.com/steamfield/openstudio/blob/main/deploy/Caddyfile) beside it. The [compose file](https://github.com/steamfield/openstudio/blob/main/deploy/compose.yaml) is:
 
 ```yaml
-# OpenStudio on one machine. Put your settings in a .env file next to this one;
-# the self-hosting docs list every variable. Start it with `docker compose up -d`,
+# OpenStudio on one machine. Copy .env.example to .env next to this file and fill it in;
+# the server reads every setting from there. Start it with `docker compose up -d`,
 # or `docker compose --profile proxy up -d` to put Caddy and HTTPS in front.
 services:
   openstudio:
-    image: ghcr.io/steamfield/openstudio:${OPENSTUDIO_VERSION:-0.1}
+    image: ghcr.io/steamfield/openstudio:${OPENSTUDIO_VERSION:-0.2}
     restart: unless-stopped
     # The image runs as uid 1000. Set OPENSTUDIO_UID and OPENSTUDIO_GID to the owner of ./data.
     user: "${OPENSTUDIO_UID:-1000}:${OPENSTUDIO_GID:-1000}"
@@ -53,36 +53,13 @@ services:
       - "127.0.0.1:${OPENSTUDIO_PORT:-6170}:6170"
     volumes:
       - ./data:/data
+    env_file: .env
     environment:
-      OPENSTUDIO_PUBLIC_URL: ${OPENSTUDIO_PUBLIC_URL:-}
-      OPENSTUDIO_ACCOUNTS: ${OPENSTUDIO_ACCOUNTS:-0}
-      OPENSTUDIO_SECRET: ${OPENSTUDIO_SECRET:-}
-      OPENSTUDIO_TOKEN: ${OPENSTUDIO_TOKEN:-}
-      OPENSTUDIO_TRUST_PROXY: ${OPENSTUDIO_TRUST_PROXY:-0}
-      OPENSTUDIO_BACKUP_DIR: ${OPENSTUDIO_BACKUP_DIR:-}
-      OPENSTUDIO_OIDC_ISSUER: ${OPENSTUDIO_OIDC_ISSUER:-}
-      OPENSTUDIO_OIDC_CLIENT_ID: ${OPENSTUDIO_OIDC_CLIENT_ID:-}
-      OPENSTUDIO_OIDC_CLIENT_SECRET: ${OPENSTUDIO_OIDC_CLIENT_SECRET:-}
-      OPENSTUDIO_SMTP_HOST: ${OPENSTUDIO_SMTP_HOST:-}
-      OPENSTUDIO_SMTP_PORT: ${OPENSTUDIO_SMTP_PORT:-}
-      OPENSTUDIO_SMTP_FROM: ${OPENSTUDIO_SMTP_FROM:-}
-      OPENSTUDIO_SMTP_USER: ${OPENSTUDIO_SMTP_USER:-}
-      OPENSTUDIO_SMTP_PASSWORD: ${OPENSTUDIO_SMTP_PASSWORD:-}
-      OPENSTUDIO_EDITOR_PATH: ${OPENSTUDIO_EDITOR_PATH:-}
-      OPENSTUDIO_ORIGIN_SECRET: ${OPENSTUDIO_ORIGIN_SECRET:-}
-      OPENSTUDIO_PUBLISH_DAILY: ${OPENSTUDIO_PUBLISH_DAILY:-}
-      OPENSTUDIO_PUBLISH_BYTES: ${OPENSTUDIO_PUBLISH_BYTES:-}
-      OPENSTUDIO_PUBLISH_WRITES: ${OPENSTUDIO_PUBLISH_WRITES:-}
-      OPENSTUDIO_PUBLISH_URL: ${OPENSTUDIO_PUBLISH_URL:-}
-      OPENSTUDIO_R2_ACCOUNT_ID: ${OPENSTUDIO_R2_ACCOUNT_ID:-}
-      OPENSTUDIO_S3_ENDPOINT: ${OPENSTUDIO_S3_ENDPOINT:-}
-      OPENSTUDIO_S3_REGION: ${OPENSTUDIO_S3_REGION:-}
-      OPENSTUDIO_S3_BUCKET: ${OPENSTUDIO_S3_BUCKET:-}
-      OPENSTUDIO_S3_ACCESS_KEY_ID: ${OPENSTUDIO_S3_ACCESS_KEY_ID:-}
-      OPENSTUDIO_S3_SECRET_ACCESS_KEY: ${OPENSTUDIO_S3_SECRET_ACCESS_KEY:-}
-      OPENSTUDIO_CF_ZONE_ID: ${OPENSTUDIO_CF_ZONE_ID:-}
-      OPENSTUDIO_CF_PURGE_TOKEN: ${OPENSTUDIO_CF_PURGE_TOKEN:-}
-      OPENSTUDIO_LOG_LEVEL: ${OPENSTUDIO_LOG_LEVEL:-}
+      # Only Compose uses these. Emptied here so the server doesn't warn that it can't read them.
+      OPENSTUDIO_VERSION: ""
+      OPENSTUDIO_PORT: ""
+      OPENSTUDIO_UID: ""
+      OPENSTUDIO_GID: ""
 
   caddy:
     image: caddy:2
@@ -190,7 +167,7 @@ For nginx or another proxy, forward `Host`, `X-Forwarded-For` and `X-Forwarded-P
 
 ## Update and back up
 
-The default `0.1` tag follows the latest 0.1.x release; a tag such as `0.1.0` pins one version. Set `OPENSTUDIO_VERSION` in `.env` to the tag you want, then pull it and recreate the service:
+The default `0.2` tag follows the latest 0.2.x release; a tag such as `0.2.0` pins one version. Set `OPENSTUDIO_VERSION` in `.env` to the tag you want, then pull it and recreate the service:
 
 ```sh
 docker compose pull
@@ -226,7 +203,7 @@ Keep `OPENSTUDIO_SECRET` with the backups, separately and privately. [Back up, m
 
 ## Variables
 
-Flags take precedence over the corresponding server variables. An empty variable counts as unset. Compose passes the server variables shown in its environment block; the others configure Compose or can be passed to the image as noted.
+Flags take precedence over the corresponding server variables. An empty variable counts as unset. The server reads all of them from `.env`, except the version, port, UID and GID, which Compose uses itself.
 
 | Variable | Effect |
 | --- | --- |
@@ -241,10 +218,10 @@ Flags take precedence over the corresponding server variables. An empty variable
 | `OPENSTUDIO_SMTP_PORT` | Defaults to 587. Port 465 uses implicit TLS. Other ports require STARTTLS. |
 | `OPENSTUDIO_SMTP_USER`, `OPENSTUDIO_SMTP_PASSWORD` | Set both for an authenticated relay. Keep credentials private. |
 | `OPENSTUDIO_LOG_LEVEL` | Server file log level; defaults to `info`. |
-| `OPENSTUDIO_VERSION` | Compose image tag; defaults to `0.1`. |
+| `OPENSTUDIO_VERSION` | Compose image tag; defaults to `0.2`. |
 | `OPENSTUDIO_PORT` | Host port in Compose; defaults to `6170`. The container still uses `6170`. |
 | `OPENSTUDIO_UID` / `OPENSTUDIO_GID` | Compose container user and group; each defaults to `1000`. |
-| `OPENSTUDIO_FOLDER_LABEL` | Name shown for the folder in the editor and start-up lines. Pass it to the image environment; Compose does not pass it by default. |
+| `OPENSTUDIO_FOLDER_LABEL` | Name shown for the folder in the editor and start-up lines. |
 
 ## Troubleshooting
 

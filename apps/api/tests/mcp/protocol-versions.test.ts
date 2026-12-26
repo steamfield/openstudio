@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { ENVELOPE, mcpTestApp, TOOL_NAMES } from '../helpers/mcp-client';
 
 const versions = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05', '2024-10-07'];
@@ -23,7 +24,7 @@ test.each(versions)('negotiates %s and serves its tool calls', async (version) =
     result: {
       protocolVersion: version,
       capabilities: { tools: { listChanged: true } },
-      serverInfo: { name: 'openstudio', version: '0.1.0' },
+      serverInfo: { name: 'openstudio', version: APP_VERSION },
     },
   });
   const called = await post(
@@ -63,7 +64,7 @@ test('modern server/discover reports identity and the modern revision', async ()
   expect(body.error).toBeUndefined();
   expect(body.result.supportedVersions).toEqual(['2026-07-28']);
   expect(body.result._meta).toEqual({
-    'io.modelcontextprotocol/serverInfo': { name: 'openstudio', version: '0.1.0' },
+    'io.modelcontextprotocol/serverInfo': { name: 'openstudio', version: APP_VERSION },
   });
 });
 
