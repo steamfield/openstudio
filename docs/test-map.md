@@ -50,6 +50,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `packages/core/src` | Root modules: the project and its fidelity, history and undo, documents, new charts, prepare, embed documents, export options, shipped data, number formats, spec kinds, canvas edits, axis ticks, annotation placement, and `core-boundary` (core imports none of our packages). |
 | `packages/core/src/assistant` | The assistant's context, the `compute_rows` tool, figure checks, withheld columns, suggestions, find-data, the transcript and tool schemas. |
 | `packages/core/src/assistant/tool-specs` | Operation tool schemas for the refine and structure groups. |
+| `packages/core/src/changed-parts` | Naming what differs between two versions of a chart: every operation, every saved key, the wording and what only looks different. |
 | `packages/core/src/chart-link` | Reading a chart out of a link: its parameters, both encodings, the size limit and every refusal. |
 | `packages/core/src/chart-types` | The chart-type registry, assignment, carry-over, derive, the gallery and suggestions, bars, lines, columns, choropleth (`maps-*`) and symbol maps (`symbol-map-*`). |
 | `packages/core/src/evaluation` | Assistant evaluation cases and their runner. |
@@ -156,7 +157,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/api/tests/http-theme-store` | The HTTP theme store contract over the file theme store. |
 | `apps/api/tests/local-mode` | Local mode: guards, assets, the dev proxy and the token flag. |
 | `apps/api/tests/logs` | Log files: requests, rotation and arguments. |
-| `apps/api/tests/mcp` | The MCP server: chart tools (`chart-tools-*`), pinned chart copies (`duplicate-chart-*`), change tools, maps (`map-*`, `uploaded-*`), rendering, transport, guards, budgets and protocol versions. |
+| `apps/api/tests/mcp` | The MCP server: chart tools (`chart-tools-*`), pinned chart copies (`duplicate-chart-*`), change tools, maps (`map-*`, `uploaded-*`), rendering, transport, guards, budgets, protocol versions, the parts a person set (`person-parts-tools`) and the query a chart was made from (`query-input`). |
 | `apps/api/tests/pages` | The server-rendered pages: password and organization sign-in with a local identity provider, setup, invite, reset, demo access requests, fonts and styles. |
 | `apps/api/tests/presence` | Who has a chart open: the route, member scope and the presence list. |
 | `apps/api/tests/public-mode` | Public mode: config, startup, sign-in and rate limits. |

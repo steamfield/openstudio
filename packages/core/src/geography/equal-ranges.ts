@@ -67,6 +67,26 @@ export function areEqualRangeBreaks(values: readonly number[], breaks: readonly 
   return sameBreaks(values, breaks, equalRangeBreaks(values, breaks.length + 1));
 }
 
+/**
+ * Whether `breaks` are the equal-range breaks of some of `values`: evenly spaced, with the ends
+ * they imply both among them. For a map whose boundaries aren't loaded, where nobody can say which
+ * rows it colors. One break has no spacing to read, so it is never told apart from a custom one.
+ */
+export function cutsEqualRangesOfSome(
+  values: readonly number[],
+  breaks: readonly number[],
+): boolean {
+  const [first, second] = breaks;
+  const last = breaks.at(-1);
+  if (first === undefined || second === undefined || last === undefined) return false;
+  const width = second - first;
+  const near = (value: number, end: number) => Math.abs(value - end) <= width * BREAK_TOLERANCE;
+  const lowest = values.find((value) => near(value, first - width));
+  const highest = values.find((value) => near(value, last + width));
+  if (lowest === undefined || highest === undefined) return false;
+  return areEqualRangeBreaks([lowest, highest], breaks);
+}
+
 /** Whether `breaks` are the equal-count breaks of `values` for their class count. */
 export function areEqualCountBreaks(values: readonly number[], breaks: readonly number[]): boolean {
   return sameBreaks(values, breaks, equalCountBreaks(values, breaks.length + 1));
