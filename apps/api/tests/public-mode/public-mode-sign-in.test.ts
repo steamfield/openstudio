@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
 import { parseProject } from '@openstudio/core/project';
 import type { Site } from '../../src/public-url';
-import { HELD, runPageScripts, tabStorage } from '../pages/fixtures';
+import { HELD, LINK_MESSAGE, runPageScripts, tabStorage } from '../pages/fixtures';
 import {
   CLEARED,
   COOKIE,
@@ -356,6 +356,7 @@ test('the token page holds a chart link in the tab, and a newer link replaces it
   const { send } = await publicApp();
   const tab = tabStorage();
   const visit = runPageScripts(await tokenPage(send), '#/open?spec=first', tab);
+  expect(visit.linkStatus.textContent).toBe(LINK_MESSAGE);
   expect([visit.held, visit.form, visit.opened]).toEqual([
     { [HELD]: '#/open?spec=first' },
     { action: '/sign-in' },
@@ -373,6 +374,7 @@ test.each(['access', 'write'] as const)(
   async (refusal) => {
     const { send } = await publicApp();
     const visit = runPageScripts(await tokenPage(send), '#/open?spec=abc', tabStorage(refusal));
+    expect(visit.linkStatus.textContent).toBe('');
     expect([visit.held, visit.form]).toEqual([{}, { action: '/sign-in#/open' }]);
     const mismatch = await (await send('/sign-in', signIn('wrong'))).text();
     for (let attempt = 0; attempt < 10; attempt++) await send(wrong(attempt));
@@ -391,6 +393,22 @@ test('the token page leaves its form alone for any other hash', async () => {
   const html = await tokenPage(send);
   for (const hash of ['', '#/chart/abc']) {
     const visit = runPageScripts(html, hash);
+    expect(visit.linkStatus.textContent).toBe('');
     expect([visit.held, visit.form, visit.opened]).toEqual([{}, { action: '/sign-in' }, []]);
   }
+});
+
+test('a new link restores the token form action and message after an empty link', async () => {
+  const { send } = await publicApp();
+  const tab = tabStorage();
+  const visit = runPageScripts(await tokenPage(send), '#/open?spec=first', tab);
+  expect(visit.linkStatus.textContent).toBe(LINK_MESSAGE);
+  visit.changeHash('#/open');
+  expect([visit.form.action, visit.linkStatus.textContent]).toEqual(['/sign-in#/open', '']);
+  visit.changeHash('#/open?spec=second');
+  expect([visit.form.action, visit.linkStatus.textContent, tab.items.get(HELD)]).toEqual([
+    '/sign-in',
+    LINK_MESSAGE,
+    '#/open?spec=second',
+  ]);
 });

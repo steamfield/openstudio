@@ -2,6 +2,7 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
+Status: done 2026-12-26, merged to main.
 Started: 2026-12-25. Timebox: none. Landing branch: deliver/link-friction.
 Gate: `rr gate`. Filtered tests: `bun run test -- <path>`, server `cd apps/api && bun test <path>`. Typecheck: `bun run typecheck`.
 Runner: `rr` for the orchestrator's runs; lanes run filtered tests locally.
@@ -18,43 +19,37 @@ In scope:
 - The sign-in page says a chart is waiting when one is held.
 - The browser tab says "OpenStudio". It says "OpenStudio · OpenChart authoring demo" today.
 - The contrast warning never reads "NaN:1".
-- A link can name where it came from (`source=opendata-ask`), and the hosted editor counts opened links by source in PostHog. Asked for on 2026-12-25: "support post hog source tracking so we can see where inbound deeplinks come from".
 
-Out of scope: a chart default that draws every metric, reading other date formats in links, a phone editor, the link format, and any change to pasted or imported data.
+Out of scope: analytics in the editor (built as lane c, then taken out; see the Log), a chart default that draws every metric, reading other date formats in links, a phone editor, the link format, and any change to pasted or imported data.
 
 Assumptions, which the user can override:
 
 - Only a linked table is changed. A linked chart already says what its columns are.
 - On a transparent background there is no contrast to report, so the warning is left out. Theme checks already do this.
 
-- The editor stays free of the PostHog SDK, as `plans/archive/deliver-landing-site.md` decided. It sends one request of its own per opened link, only when the key is in the build and the page's origin is `https://studio.steamfield.io`. A self-hosted, local or npm editor sends nothing, even one packaged from a hosted build with `--reuse-web` or built with the variable set.
-- This changes a published promise: the launch post says "the editor has no analytics". The post, the README and the configuration reference are corrected in the same change.
-- The event stores nothing on the device and carries no visitor id, so it is sent whatever the visitor chose in the site's banner, as the site's own cookieless events are. It holds the source label, the form, the outcome and the referring host. It never holds the address, the spec, a title, a column name or an error message. PostHog sees the sender's IP address, as any server does, and the project discards it: none of the 1,585 web events stored in the three days before 2026-12-25 kept one.
-- Ad blockers will hide some opens, so the counts are for comparing sources.
-
-Error model: a failed or blocked analytics request changes nothing the person sees and is not logged. Otherwise no new failures. A column that does not read as years is left as it came. A clipboard refusal is shown on the link screen.
+Error model: no new failures. A column that does not read as years is left as it came. A clipboard refusal is shown on the link screen.
 
 ## Contracts (scaffold commit)
 
 None shared: no lane calls another's code.
 
     packages/core/src/chart-link/linked-years.ts   gives a linked table's year columns the reading pasting gives them; pure
-    packages/core/src/chart-link/link-source.ts    reads the source label from a link's parameters; pure
-    apps/web/src/app/link-analytics.ts             sends the one event about an opened link; the only analytics in the editor
 
 ## Phases
 
 ### Phase 1: links open well
 
+Scaffold: 53c90bbe
+Tag: link-friction-phase-1
 Demo: open a linked table of year and three metrics and see line, area and column suggested; open the same link at 390 pixels wide and copy it; open it on a signed-out server.
 Test cases: in each lane's brief.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/chart-link/linked-years.ts, packages/core/src/chart-link/linked-years.test.ts, packages/core/src/chart-link/linked-chart.ts, packages/core/src/chart-link/linked-chart.test.ts | packages/core/src/reading/detect.ts, packages/core/src/new-chart.ts, packages/core/src/chart-types/suggest.ts | packages/core/src/chart-types | opus | pending | | its filtered tests, lint and typecheck pass |
-| b | M | apps/web/index.html, apps/web/src/steps/visualize/refine/ContrastNote.tsx, apps/web/src/steps/visualize/refine/ShouldControls.browser.test.tsx, apps/web/src/library/OpenLinkScreen.tsx, apps/web/src/library/OpenLinkScreen.browser.test.tsx, apps/web/src/library/LinkCopy.tsx, e2e/open-link.spec.ts | apps/web/src/admin/LinkDialog.tsx, packages/core/src/theme/checks.ts | apps/web/src/app | opus | pending | | its filtered tests, lint and typecheck pass |
-| c | M | packages/core/src/chart-link/link-source.ts, packages/core/src/chart-link/link-source.test.ts, packages/core/src/chart-link/read-link.ts, packages/core/src/chart-link/read-link.test.ts, apps/web/src/app/link-analytics.ts, apps/web/src/app/link-analytics.test.ts, apps/web/src/library/open-link.ts, apps/web/src/library/open-link.test.ts, apps/web/src/vite-env.d.ts, apps/web/package.json, package.json, apps/site/e2e/routes.spec.ts, apps/site/e2e/routes.test-support.ts, apps/site/src/content/docs/share/open-from-a-link.mdx, apps/site/src/content/docs/configuration/reference.mdx, apps/site/src/content/blog/introducing-openstudio.md, apps/site/AGENTS.md, apps/site/tests/docs/chart-link-recipes.test.ts, README.md, docs/architecture.md, docs/test-map.md | packages/core/src/chart-link/errors.ts, apps/site/src/lib/analytics.ts, apps/site/e2e/analytics.spec.ts, apps/web/vite.config.ts | apps/web/src/library/OpenLinkScreen.browser.test.tsx | opus | pending | | its filtered tests, lint and typecheck pass |
-| d | S | apps/api/src/pages/credentials.ts, apps/api/src/pages/scripts.ts, apps/api/src/sign-in.ts, apps/api/tests/pages/sign-in.test.ts, apps/api/tests/public-mode, apps/api/tests/pages/fixtures.ts, e2e/open-link-sign-in.spec.ts | apps/web/src/app/link-after-sign-in.ts | apps/web/src/app | opus | pending | | its filtered tests, lint and typecheck pass |
+| a | M | packages/core/src/chart-link/linked-years.ts, packages/core/src/chart-link/linked-years.test.ts, packages/core/src/chart-link/linked-chart.ts, packages/core/src/chart-link/linked-chart.test.ts | packages/core/src/reading/detect.ts, packages/core/src/new-chart.ts, packages/core/src/chart-types/suggest.ts | packages/core/src/chart-types | opus | merged | deliver/link-friction-1a | its filtered tests, lint and typecheck pass |
+| b | M | apps/web/index.html, apps/web/src/steps/visualize/refine/ContrastNote.tsx, apps/web/src/steps/visualize/refine/ShouldControls.browser.test.tsx, apps/web/src/library/OpenLinkScreen.tsx, apps/web/src/library/OpenLinkScreen.browser.test.tsx, apps/web/src/library/LinkCopy.tsx, e2e/open-link.spec.ts | apps/web/src/admin/LinkDialog.tsx, packages/core/src/theme/checks.ts | apps/web/src/app | opus | merged | deliver/link-friction-1b | its filtered tests, lint and typecheck pass |
+| c | M | packages/core/src/chart-link/link-source.ts, packages/core/src/chart-link/link-source.test.ts, packages/core/src/chart-link/read-link.ts, packages/core/src/chart-link/read-link.test.ts, apps/web/src/app/link-analytics.ts, apps/web/src/app/link-analytics.test.ts, apps/web/src/library/open-link.ts, apps/web/src/library/open-link.test.ts, apps/web/src/vite-env.d.ts, apps/web/package.json, package.json, apps/site/e2e/routes.spec.ts, apps/site/e2e/routes.test-support.ts, apps/site/src/content/docs/share/open-from-a-link.mdx, apps/site/src/content/docs/configuration/reference.mdx, apps/site/src/content/blog/introducing-openstudio.md, apps/site/AGENTS.md, apps/site/tests/docs/chart-link-recipes.test.ts, README.md, docs/architecture.md, docs/test-map.md | packages/core/src/chart-link/errors.ts, apps/site/src/lib/analytics.ts, apps/site/e2e/analytics.spec.ts, apps/web/vite.config.ts | apps/web/src/library/OpenLinkScreen.browser.test.tsx | opus | merged | deliver/link-friction-1c | its filtered tests, lint and typecheck pass |
+| d | S | apps/api/src/pages/credentials.ts, apps/api/src/pages/scripts.ts, apps/api/src/sign-in.ts, apps/api/tests/pages/sign-in.test.ts, apps/api/tests/public-mode/, apps/api/tests/pages/fixtures.ts, e2e/open-link-sign-in.spec.ts | apps/web/src/app/link-after-sign-in.ts | apps/web/src/app | opus | merged | deliver/link-friction-1d | its filtered tests, lint and typecheck pass |
 
 #### Lane a brief
 
@@ -93,12 +88,12 @@ Test cases: in each lane's brief.
 - Interface:
   - `linkSource(parameters: string): string | undefined` returns the link's `source` when it matches `^[a-z0-9][a-z0-9._-]{0,63}$`, else undefined. It shares `read-link.ts`'s parameter splitting, so `json=` still runs to the end.
   - `linkForm(parameters: string): 'spec' | 'json' | 'none'` is exported from `read-link.ts`, never throws, and `readChartLink` picks its form with it. Without it a refused link has no form to report, since `readChartLink` throws first.
-  - `reportLinkOpened({ source, form, outcome })` in `link-analytics.ts` sends the event. `openLink` calls it once per call, when the link has settled either way, without waiting for it.
+  - `reportLinkOpened({ source, form, outcome, includeReferrer })` in `link-analytics.ts` sends the event. `openLink` calls it once per call, when the link has settled either way, without waiting for it.
 - Behavior:
   - Event `chart_link_opened`, to `<host>/i/v0/e/` as PostHog's capture API documents it (check the current documentation), with `site: "openstudio"`, `link_source` (`none` when the link has no valid source), `link_form` (`spec`, `json` or `none`), `outcome`, and `referrer_host` when `document.referrer` has another host. `outcome` is `opened`, a `ChartLinkError` reason, or one fixed word each for a refused spec, a passed limit and an unexpected failure.
   - A random id per event, `$process_person_profile: false`, and location lookup off. Nothing read from or written to storage. `keepalive`, no credentials, no referrer header.
   - `link_form` for a link refused before a form is chosen (`version`, `empty`) comes from `linkForm`: `spec` before `json`, `none` with neither.
-  - `referrer_host` goes only with the first link opened in a page load, and never when it is this site's own host. A second link pasted into an open editor did not come from the first one's referrer. A link forwarded from the old address has none, because the forwarder replaces the page; its `link_source` still says where it came from.
+  - `referrer_host` goes only with the link the page loaded on, and never when it is this site's own host. A second link pasted into an open editor did not come from the first one's referrer. A link forwarded from the old address has none, because the forwarder replaces the page; its `link_source` still says where it came from.
   - Off when the build has no key, and off on any origin but the hosted one. `build:deploy` passes `PUBLIC_POSTHOG_KEY` and `PUBLIC_POSTHOG_HOST` to the editor's build under Vite names; the plain `build` does not set them. The host defaults to the site's.
 - Entry points: `openLink` is the only reader of a link. Its thrown errors and results do not change.
 - Invalid inputs: an uppercase, spaced, empty, over-long or percent-encoded source; `source` after `json=`, which is part of the spec; `source` given twice (the first counts); a referrer that is not a URL; `fetch` that rejects or throws.
@@ -126,3 +121,8 @@ Test cases: in each lane's brief.
 
 - 2026-12-25: plan critique (Astra), 10 findings, all applied: years are read after `parseProject` with paste's own reader and format, so they stay editable and no import limit moves; analytics is gated on the hosted origin as well as the key; the sign-in message follows the editor's rule for when a held link is used; the token form is pointed back; the form of a refused link is defined; the fixtures, blog post, reference and README are owned.
 - 2026-12-25: second plan critique (opus), 8 findings, all applied: `sourceFields` carries the date type, so an edit keeps the years; the cells a column may hold are defined; `linkForm` serves refused links; the referrer is sent only when it is true of that link; the sign-in work is its own lane, and it and lane c get a lane review; three files gained an owner; the project's IP setting was checked.
+- 2026-12-25: lanes a, b and c merged. Lane c's review (opus) had 2 follow-ups, both fixed before the merge: a link pasted into an open editor took the page's referrer, and a default only tests used claimed it. `check-lane` refuses lane c's one-line change to the root `build:deploy` script, which the plan gives it; accepted, since no dependency changed. Lane b words the narrow-window note itself, because `EditorWidthNote` says nothing about copying.
+- 2026-12-25: lane d merged. Its review (opus) had 2 follow-ups. Fixed: the first sign-in field now describes itself with the message, because a live region filled while the page loads is usually not announced. Rejected: the page stays silent for a malformed `next` such as `#foo` that the server drops, which is rare and promises nothing false. `public-mode/` in lane d's Owns needed its trailing slash.
+- 2026-12-25: opening real links showed that an unpaged table of 3,000 rows takes 27 seconds to open in the editor and 5,000 takes over a minute, nearly all of it in OpenChart's `getAnimations({ subtree: true })`. OpenData now pages its tables, which open in 0.3 seconds, and the link docs tell other apps to. The slow path itself belongs to OpenChart.
+- 2026-12-25: final review (opus), 4 findings, all fixed: a test holds the analytics request open to show that a link never waits for it; a column with a unit, measure or interval is not read as years; a proxied PostHog host keeps its path; a `send` parameter only a test used is gone.
+- 2026-12-25: the owner decided the editor sends no analytics for now, so lane c was taken out after it merged: the event, the source label reader, the build variables and their docs. Lane c's row and brief above are kept as the record, and the code is in `201f73fa` for when tracking returns. The site already has PostHog and the consent banner from `@steamfield/ui/consent` on every page. OpenData still labels its links with `source`, which Studio ignores.

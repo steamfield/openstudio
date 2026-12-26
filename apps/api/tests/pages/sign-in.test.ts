@@ -5,35 +5,48 @@ import {
   expectPage,
   expectSignedIn,
   HELD,
+  LINK_MESSAGE,
   pages,
   runPageScripts,
   signInHtml,
   tabStorage,
 } from './fixtures';
 
+const LINK = '#/open?openchart=10&spec=abc';
 const values = { email: 'ada@example.org', password: PASSWORD };
 const member = { name: 'Ada', email: 'ada@example.org', role: 'admin' as const };
+
+function tabWithLink() {
+  const tab = tabStorage();
+  tab.items.set(HELD, LINK);
+  return tab;
+}
 
 test('sign-in GET shows the whole form and hash-preserving script', async () => {
   const f = await pages();
   await expectPage(await f.get('/sign-in'), 200, signInHtml());
 });
 
-test('a password mismatch keeps the email and clears the password', async () => {
+test('a password mismatch keeps the email and link message but clears the password', async () => {
   const f = await pages();
+  const response = await f.post('/sign-in', { ...values, password: 'wrong' });
+  const visit = runPageScripts(await response.clone().text(), '', tabWithLink());
+  expect(visit.linkStatus.textContent).toBe(LINK_MESSAGE);
   await expectPage(
-    await f.post('/sign-in', { ...values, password: 'wrong' }),
+    response,
     401,
     signInHtml({ values, message: 'Wrong email or password. Check both and try again.' }),
   );
 });
 
-test('sign-in wait reports the remaining seconds and Retry-After', async () => {
+test('a sign-in wait keeps the link message and reports the remaining seconds and Retry-After', async () => {
   const f = await pages();
   for (let i = 0; i < 8; i++) f.deps.backoff.failed(values.email);
   f.tick(35000);
   const response = await f.post('/sign-in', values);
   expect(response.headers.get('retry-after')).toBe('45');
+  const visit = runPageScripts(await response.clone().text(), '', tabWithLink());
+  expect(visit.linkStatus.textContent).toBe(LINK_MESSAGE);
   await expectPage(
     response,
     429,
@@ -126,8 +139,10 @@ test('a failed sign-in preserves the chart hash when the POST response has no ha
       message: 'Wrong email or password. Check both and try again.',
     }),
   );
+  const tab = tabWithLink();
   for (const hash of ['', '#/charts/another']) {
-    const { next: carried } = runPageScripts(html, hash);
+    const { next: carried, linkStatus } = runPageScripts(html, hash, tab);
+    expect(linkStatus.textContent).toBe('');
     expect(carried).toEqual({ next: hash || next });
     await expectSignedIn(
       f,
@@ -154,14 +169,13 @@ test('the fourth mismatch keeps its status and starts the five-second countdown'
   );
 });
 
-const LINK = '#/open?openchart=10&spec=abc';
-
 test('a chart link is held in the tab and the page opens the editor once', async () => {
   const f = await pages();
   const html = await (await f.get('/sign-in')).text();
   const tab = tabStorage();
   tab.items.set(HELD, '#/open?spec=earlier');
   const arrival = runPageScripts(html, LINK, tab);
+  expect(arrival.linkStatus.textContent).toBe('');
   expect({ next: arrival.next, held: arrival.held, opened: arrival.opened }).toEqual({
     next: { next: '' },
     held: { [HELD]: LINK },
@@ -169,6 +183,7 @@ test('a chart link is held in the tab and the page opens the editor once', async
   });
   // Someone signed out comes back without a hash, and stays on the form.
   const back = runPageScripts(html, '', tab);
+  expect(back.linkStatus.textContent).toBe(LINK_MESSAGE);
   expect({ next: back.next, held: back.held, opened: back.opened }).toEqual({
     next: { next: '' },
     held: { [HELD]: LINK },
@@ -190,6 +205,7 @@ test.each(['access', 'write'] as const)(
     const tab = tabStorage(refusal);
     if (refusal === 'write') tab.items.set(HELD, '#/open?spec=earlier');
     const refused = runPageScripts(await (await f.get('/sign-in')).text(), LINK, tab);
+    expect(refused.linkStatus.textContent).toBe('');
     expect({ next: refused.next, held: refused.held, opened: refused.opened }).toEqual({
       next: { next: '#/open' },
       held: {},
@@ -207,12 +223,38 @@ test.each(['access', 'write'] as const)(
   },
 );
 
-test('a hash of exactly #/open is carried like any other', async () => {
+test('a hash of exactly #/open takes precedence over a held link', async () => {
   const f = await pages();
-  const arrival = runPageScripts(await (await f.get('/sign-in')).text(), '#/open');
+  const arrival = runPageScripts(await (await f.get('/sign-in')).text(), '#/open', tabWithLink());
+  expect(arrival.linkStatus.textContent).toBe('');
   expect({ next: arrival.next, held: arrival.held, opened: arrival.opened }).toEqual({
     next: { next: '#/open' },
-    held: {},
+    held: { [HELD]: LINK },
     opened: [],
   });
+});
+
+test('sign-in stays quiet without a readable chart link', async () => {
+  const f = await pages();
+  const html = await (await f.get('/sign-in')).text();
+  const invalid = tabStorage();
+  invalid.items.set(HELD, '#/chart/abc');
+  for (const tab of [tabStorage(), invalid, tabStorage('access')]) {
+    expect(runPageScripts(html, '', tab).linkStatus.textContent).toBe('');
+  }
+});
+
+test('the library hash leaves a held link as the sign-in destination', async () => {
+  const f = await pages();
+  const visit = runPageScripts(await (await f.get('/sign-in')).text(), '#/', tabWithLink());
+  expect([visit.next, visit.linkStatus.textContent]).toEqual([{ next: '#/' }, LINK_MESSAGE]);
+});
+
+test('an organization refusal keeps another chart ahead of the held link', async () => {
+  const f = await pages();
+  const next = '#/chart/abc';
+  const refusal = await f.post('/sign-in/oidc', { next });
+  expect(refusal.status).toBe(403);
+  const visit = runPageScripts(await refusal.text(), '', tabWithLink());
+  expect([visit.next, visit.linkStatus.textContent]).toEqual([{ next }, '']);
 });

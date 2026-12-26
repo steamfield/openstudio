@@ -5,6 +5,7 @@ import { parseProject, type StudioProject, validateProjectSpec } from '../projec
 import { isPlainObject } from '../project-format/fields';
 import { supportedSpec } from '../spec-kind';
 import { ChartLinkError } from './errors';
+import { withLinkedYears } from './linked-years';
 
 /** @throws {ChartLinkError} `json` for anything but a JSON object. */
 function jsonObject(text: string): Record<string, unknown> {
@@ -41,7 +42,7 @@ export function linkedChart(text: string): StudioProject {
       'Links hold a single OpenChart spec. Import this file from New chart instead.',
     );
   try {
-    return parseProject(specText);
+    return withLinkedYears(parseProject(specText));
   } catch (cause) {
     const validation = validateProjectSpec(value);
     if (validation.valid && !supportedSpec(validation))

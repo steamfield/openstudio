@@ -34,7 +34,7 @@ export function signInPage(c: Context, deps: AccountsDeps, state: FormState = {}
     ? organization
     : `${passwordForm(state)}${organizationEnabled(deps) ? `<hr>${organization}` : ''}<p class="help footer">Forgot your password? Ask an admin for a reset link.</p>`;
   return document(c, `Sign in to ${workspace}`, {
-    content: `<p class="lede">OpenStudio on ${escapeHtml(deps.site.host)}</p>${formMessage(issue)}${forms}${signInScript(deps.site.editorPath ?? '/')}`,
+    content: `<div class="lede"><p>OpenStudio on ${escapeHtml(deps.site.host)}</p><p id="link-status" aria-live="polite"></p></div>${formMessage(issue)}${forms}${signInScript(deps.site.editorPath ?? '/')}`,
     status,
   });
 }
@@ -48,7 +48,7 @@ export function passwordsOffPage(c: Context, deps: AccountsDeps, values: Fields 
 
 /** The email and password form, with a countdown while the email has to wait. */
 function passwordForm({ values = {}, issue, retryAfterSeconds }: FormState): string {
-  return `<form method="post" action="/sign-in">${field('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, issue)}${field('password', 'Password', { type: 'password', autocomplete: 'current-password', value: '' }, issue)}<input id="next" name="next" type="hidden" value="${escapeHtml(values.next ?? '')}"><div class="actions"><button type="submit">Sign in</button>${retryAfterSeconds !== undefined ? `<span class="action-status" id="countdown" data-retry-after="${retryAfterSeconds}" role="status"></span>` : ''}</div></form>`;
+  return `<form method="post" action="/sign-in">${field('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email, describedBy: 'link-status' }, issue)}${field('password', 'Password', { type: 'password', autocomplete: 'current-password', value: '' }, issue)}<input id="next" name="next" type="hidden" value="${escapeHtml(values.next ?? '')}"><div class="actions"><button type="submit">Sign in</button>${retryAfterSeconds !== undefined ? `<span class="action-status" id="countdown" data-retry-after="${retryAfterSeconds}" role="status"></span>` : ''}</div></form>`;
 }
 
 /** Whether people can sign in with the configured provider.

@@ -8,19 +8,31 @@ export const SETUP_SCRIPT = `<script>document.querySelector('form').addEventList
 });</script>`;
 
 /**
- * Defines `holdLink`, which keeps a chart link in this tab's session storage while someone signs in.
+ * Holds a chart link in this tab and announces it when the editor will resume it.
  * A link holds the chart, so it must not travel in a form, a redirect or the organization sign-in
  * state. The key is the editor's `LINK_AFTER_SIGN_IN` in `apps/web/src/app/link-after-sign-in.ts`.
- * It returns false when the browser refuses storage, and an earlier link never outlives a newer one.
+ * `holdLink` returns false when the browser refuses storage, and an earlier link never outlives a newer one.
  */
-const HOLD_LINK = `function holdLink(link) {
+const HOLD_LINK = `const linkKey = 'openstudio:link-after-sign-in';
+function holdLink(link) {
   try {
-    sessionStorage.removeItem('openstudio:link-after-sign-in');
-    sessionStorage.setItem('openstudio:link-after-sign-in', link);
+    sessionStorage.removeItem(linkKey);
+    sessionStorage.setItem(linkKey, link);
     return true;
   } catch {
     return false;
   }
+}
+function hasHeldLink() {
+  try {
+    return sessionStorage.getItem(linkKey)?.startsWith('#/open?');
+  } catch {
+    return false;
+  }
+}
+function showLinkMessage(canResume) {
+  document.getElementById('link-status').textContent =
+    canResume && hasHeldLink() ? 'Sign in to open the chart from your link.' : '';
 }`;
 
 /** Defines `startCountdown`, which enables sign-in when the server's bounded wait expires. */
@@ -64,6 +76,8 @@ const isLink = location.hash.startsWith('#/open?');
 if (isLink && holdLink(location.hash)) location.replace(${scriptString(editorRoot)});
 else {
   if (location.hash) carryHash(isLink ? '#/open' : location.hash);
+  const next = document.getElementById('next');
+  if (next) showLinkMessage(next.value === '' || next.value === '#/');
   startCountdown();
 }</script>`;
 }
@@ -77,7 +91,10 @@ else {
 export const TOKEN_SIGN_IN_SCRIPT = `<script>${HOLD_LINK}
 function keepLink() {
   const { hash } = location;
-  if (hash === '#/open' || (hash.startsWith('#/open?') && !holdLink(hash))) document.querySelector('form').action = '/sign-in#/open';
+  const form = document.querySelector('form');
+  if (hash === '#/open') form.action = '/sign-in#/open';
+  if (hash.startsWith('#/open?')) form.action = holdLink(hash) ? '/sign-in' : '/sign-in#/open';
+  showLinkMessage(!form.action.endsWith('#/open'));
 }
 keepLink();
 addEventListener('hashchange', keepLink);</script>`;
