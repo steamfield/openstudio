@@ -232,7 +232,7 @@ Rules:
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/api/src/publish/credentials.ts, apps/api/src/publish/s3.ts, apps/api/src/publish/service-url.ts, apps/api/tests/accounts/s3.test.ts, apps/api/tests/accounts/s3-credentials.test.ts, deploy/publishing/bucket.test.ts, deploy/publishing/check-storage.sh | | | opus | running | deliver/enterprise-hosting-3a | |
-| b | M | apps/api/src/backup-schedule.ts, apps/api/src/backup.ts, apps/api/src/backup-format.ts, apps/api/tests/backup/backup-schedule.test.ts | | | opus | running | deliver/enterprise-hosting-3b | |
+| b | M | apps/api/src/backup-schedule.ts, apps/api/src/backup.ts, apps/api/src/backup-format.ts, apps/api/tests/backup/backup-schedule.test.ts | | | opus | merged | deliver/enterprise-hosting-3b | |
 | c | M | apps/api/src/audit.ts, apps/api/src/accounts/, apps/api/src/access-requests/, apps/api/src/pages/, apps/api/src/routes/, apps/api/src/publish/service.ts, apps/api/tests/accounts/mode/audit.test.ts | | | opus | running | deliver/enterprise-hosting-3c | |
 
 Contracts, implemented in the scaffold unless a lane is named:
@@ -375,3 +375,4 @@ Inline: version 0.2.0 in every workspace, CHANGELOG, docs/releasing.md, docs/tes
 ## Follow-ups
 
 - CDN purge for CloudFront. The stable page is cached for one minute, so an unpublished embed goes away quickly; numbered versions can stay cached for a day.
+- Lane 3b: an overdue backup waits 10 s after start and one that meets a manual backup retries after 30 s. The snapshot just taken is never pruned, even when a wrong clock dated older ones later. A backup folder reached through a link was copied into itself, so the copy compares real paths.
